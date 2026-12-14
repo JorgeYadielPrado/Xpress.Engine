@@ -96,6 +96,57 @@ public sealed class DeviceAttacherTests
         Assert.Single(engine.Targets);
     }
 
+    /// <summary>
+    /// Un celular no es una carpeta de este equipo: su ruta no se crea con Directory. En Windows salía
+    /// en el registro «no se pudo recrear la carpeta (…\\mtp:\\…)» en cada revisión.
+    /// </summary>
+    [Fact]
+    public async Task Never_tries_to_recreate_the_folder_of_a_phone()
+    {
+        using var dir = new TempDir();
+        await using var engine = CopyEngine.Create();
+        var phoneRoot = Path.Combine(dir.Path, "phone");   // no existe como carpeta: es un celular
+        var policy = new PhonePolicy(engine, dir.Path, phoneRoot);
+        var attacher = new DeviceAttacher<string>(engine, policy);
+        var failures = new List<Exception>();
+        var restored = 0;
+        attacher.FolderRestoreFailed += (_, e) => failures.Add(e);
+        attacher.FolderRestored += _ => restored++;
+
+        attacher.Scan();
+        attacher.Scan();
+        attacher.Scan();
+
+        Assert.Single(engine.Targets);
+        Assert.Empty(failures);
+        Assert.Equal(0, restored);
+        Assert.False(Directory.Exists(phoneRoot));
+    }
+
+    private sealed class PhonePolicy(CopyEngine engine, string device, string phoneRoot) : IAttachPolicy<string>
+    {
+        public IReadOnlyList<string> List() => [device];
+        public string RootOf(string d) => d;
+        public bool ShouldAttach(string d) => true;
+        public Target Attach(string d) => engine.AddTarget(new PhoneLike(phoneRoot));
+    }
+
+    /// <summary>Un destino que no es una carpeta de este equipo (como un celular), en una ruta dada.</summary>
+    private sealed class PhoneLike(string root) : ITargetDriver
+    {
+        public string Root => root;
+        public TargetDriverCapabilities Capabilities { get; } = TargetDriverCapabilities.FileSystemDefaults with { FileSystem = false };
+        public bool RootExists() => true;
+        public bool Responds() => true;
+        public long? FreeSpace() => 1L << 30;
+        public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths) => [.. paths.Select(_ => (TargetFileStat?)null)];
+        public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null) => throw new NotSupportedException();
+        public bool DeletePart(string path) => false;
+        public Guid? ReadMarker() => null;
+        public void WriteMarker(Guid sessionId) { }
+        public void DeleteMarker() { }
+    }
+
     [Fact]
     public async Task Does_not_recreate_the_folder_of_an_unplugged_device()
     {
