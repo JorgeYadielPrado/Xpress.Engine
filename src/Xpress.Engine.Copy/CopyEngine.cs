@@ -147,6 +147,9 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
 
     public IAsyncEnumerable<CopyEvent> SubscribeEvents(CancellationToken ct = default) => _hub.Subscribe(ct);
 
+    /// <summary>El reparto de eventos, para los tests: saber si un lector ya tiene todo lo publicado.</summary>
+    internal EventHub Hub => _hub;
+
     public IReadOnlyList<Target> Targets
     {
         get { lock (Sync) return [.. _state.Targets]; }
