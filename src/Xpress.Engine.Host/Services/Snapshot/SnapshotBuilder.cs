@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>La foto del estado para pintar la interfaz (<c>/api/snapshot</c>).</summary>
-public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info)
+public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info, ExplorerSessions sessions)
 {
     /// <param name="remote">
     /// Con los destinos que son discos de otro equipo. Sin ellos es la foto que se le enseña a otro
@@ -80,6 +80,8 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         Mode = t.IsIsolated ? "isolated" : "shared",
         State = TargetStates.StateOf(t),
         IsPaused = t.IsPaused,
+        IsPausing = t.IsPausing,
+        Exploring = sessions.IsExploring(t.Id),
         IsConnected = t.IsConnected,
         // Cuántos ficheros tiene su lista de trabajo (la pestaña del explorador lo enseña).
         WorkCount = engine.FindTarget(t.Id)?.WorkCount ?? 0,

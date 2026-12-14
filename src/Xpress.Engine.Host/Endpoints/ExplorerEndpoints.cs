@@ -15,11 +15,29 @@ public static class ExplorerEndpoints
         var feed = app.ServiceProvider.GetRequiredService<EventFeed>();
         var watches = app.ServiceProvider.GetRequiredService<FolderWatches>();
         var deletes = app.ServiceProvider.GetRequiredService<DeleteService>();
+        var sessions = app.ServiceProvider.GetRequiredService<ExplorerSessions>();
+
+        // Abrir y cerrar el explorador. En un celular, la copia se para entre ficheros mientras está
+        // abierto (ExplorerSessions); en un disco no cambia nada.
+        app.MapPost("/api/targets/{id:int}/explore", (int id) =>
+        {
+            var target = engine.FindTarget(id);
+            if (target is null) return Results.NotFound();
+            return Results.Ok(new { pausesCopy = sessions.Open(target) });
+        });
+        app.MapDelete("/api/targets/{id:int}/explore", (int id) =>
+        {
+            var target = engine.FindTarget(id);
+            if (target is null) return Results.NotFound();
+            sessions.Close(target);
+            return Results.Ok();
+        });
 
         app.MapGet("/api/targets/{id:int}/browse", (int id, string? path) =>
             engine.WithTarget(id, t =>
             {
                 // La versión se lee antes de leer la carpeta: lo que cambie mientras tanto se verá en la siguiente.
+                sessions.Touch(t);
                 var watch = watches.Of(t, path ?? "", create: true);
                 var version = watch?.Version ?? -1;
                 var listing = t.Browse(path ?? "");
@@ -28,10 +46,11 @@ public static class ExplorerEndpoints
                     Version = version,
                     Watching = watch?.IsWatching == true,
                     listing.FromCache,
+                    listing.AsOf,
                     listing.Folder,
                     listing.Free,
                     listing.Total,
-                    Entries = listing.Entries.Select(EntryJson),
+                    Entries = WithPending(listing, deletes.PendingOf(t.Id)),
                 });
             }));
 
@@ -40,6 +59,7 @@ public static class ExplorerEndpoints
         {
             var target = engine.FindTarget(id);
             if (target is null) return Results.NotFound();
+            sessions.Touch(target);
             var watch = watches.Of(target, path ?? "", create: false);
             if (watch is null || !watch.IsWatching) return Results.Ok(new { version = -1L, changed = true, watching = false });
             return Results.Ok(new { version = watch.Version, changed = watch.Version != since, watching = true });
@@ -55,16 +75,35 @@ public static class ExplorerEndpoints
             }), ct).ContinueWith(task => task.IsCanceled || task.Exception?.InnerException is OperationCanceledException
                 ? Results.StatusCode(499) : task.Result, TaskScheduler.Default));
 
-        app.MapPost("/api/targets/{id:int}/folder", (int id, ExplorerRequest request) =>
-            engine.WithTarget(id, t => Results.Ok(new { path = t.CreateFolder(request.Path ?? "", request.Name ?? "") })));
+        // En un disco se hace en el momento. En lo que no es una carpeta de este equipo (un celular) va
+        // por la cola del destino: si tarda (termina un fichero), queda pendiente y sigue detrás.
+        app.MapPost("/api/targets/{id:int}/folder", async (int id, ExplorerRequest request) =>
+        {
+            var t = engine.FindTarget(id);
+            if (t is null) return Results.NotFound();
+            var (folder, name) = (request.Path ?? "", request.Name ?? "");
+            if (t.Driver.Capabilities.FileSystem)
+                return engine.WithTarget(id, t => Results.Ok(new { path = t.CreateFolder(folder, name) }));
+            var where = folder.Length == 0 ? name : folder.TrimEnd('/', '\\') + "/" + name;
+            return Outcome(await deletes.EditAsync(t, new PendingEdit("create", where, name), () => new { path = t.CreateFolder(folder, name) }));
+        });
 
-        app.MapPost("/api/targets/{id:int}/rename", (int id, ExplorerRequest request) =>
-            engine.WithTarget(id, t =>
-            {
-                var to = t.Rename(request.Path ?? "", request.Name ?? "");
-                feed.Note($"{devices.NameOf(t.Root)}: renombrado {request.Path} → {Path.GetFileName(to)}", "acc");
-                return Results.Ok(new { path = to });
-            }));
+        app.MapPost("/api/targets/{id:int}/rename", async (int id, ExplorerRequest request) =>
+        {
+            var t = engine.FindTarget(id);
+            if (t is null) return Results.NotFound();
+            var (from, name) = (request.Path ?? "", request.Name ?? "");
+            string Note(string to) => $"renombrado {from} → {Path.GetFileName(to)}";
+            if (t.Driver.Capabilities.FileSystem)
+                return engine.WithTarget(id, t =>
+                {
+                    var to = t.Rename(from, name);
+                    feed.Note($"{devices.NameOf(t.Root)}: {Note(to)}", "acc");
+                    return Results.Ok(new { path = to });
+                });
+            return Outcome(await deletes.EditAsync(t, new PendingEdit("rename", from, name),
+                () => new RenameResult(t.Rename(from, name)), r => Note(((RenameResult)r).Path)));
+        });
 
         // Borrar. Si no acaba enseguida, sigue en segundo plano y el resultado llega al feed.
         app.MapPost("/api/targets/{id:int}/delete", async (int id, ExplorerRequest request) =>
@@ -77,11 +116,49 @@ public static class ExplorerEndpoints
         return app;
     }
 
-    private static object EntryJson(BrowseEntry e) => new
+    private sealed record RenameResult(string Path);
+
+    private static IResult Outcome(DeleteOutcome outcome) =>
+        outcome.Error is { } error ? Results.BadRequest(new { error }) : Results.Ok(outcome.Result);
+
+    private static object EntryJson(BrowseEntry e) => EntryJson(e, null, null);
+
+    /// <param name="edit">Lo que espera su turno sobre esta entrada: create, rename o delete.</param>
+    /// <param name="newName">Al renombrar, el nombre que tendrá.</param>
+    private static object EntryJson(BrowseEntry e, string? edit, string? newName) => new
     {
         e.Name, e.Path, e.IsFolder, e.Length,
-        Modified = e.LastWriteUtc == default ? (DateTime?)null : e.LastWriteUtc,
+        Modified = e.LastWriteUtc == default || e.LastWriteUtc == DateTime.MinValue ? (DateTime?)null : e.LastWriteUtc,
         State = e.State.ToString().ToLowerInvariant(),
         e.Progress, e.Pending, e.Failed, e.Items, e.Size,
+        Edit = edit,
+        NewName = newName,
     };
+
+    /// <summary>
+    /// Las entradas con lo que espera su turno encima: lo que se va a borrar o renombrar, marcado, y
+    /// las carpetas por crear de esta carpeta, ya en la lista.
+    /// </summary>
+    private static IEnumerable<object> WithPending(FolderListing listing, IReadOnlyList<PendingEdit> pending)
+    {
+        static string Norm(string p) => p.Replace('\\', '/').Trim('/');
+        if (pending.Count == 0) return listing.Entries.Select(EntryJson);
+        var byPath = new Dictionary<string, PendingEdit>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in pending) byPath[Norm(p.Path)] = p;
+        var result = listing.Entries
+            .Select(e => byPath.TryGetValue(Norm(e.Path), out var p) && p.Kind != "create"
+                ? EntryJson(e, p.Kind, p.Name) : EntryJson(e))
+            .ToList();
+        var folder = Norm(listing.Folder);
+        foreach (var p in pending.Where(p => p.Kind == "create"))
+        {
+            var path = Norm(p.Path);
+            var cut = path.LastIndexOf('/');
+            var parent = cut < 0 ? "" : path[..cut];
+            if (!string.Equals(parent, folder, StringComparison.OrdinalIgnoreCase)) continue;
+            if (listing.Entries.Any(e => string.Equals(Norm(e.Path), path, StringComparison.OrdinalIgnoreCase))) continue;
+            result.Insert(0, EntryJson(new BrowseEntry(p.Name ?? path[(cut + 1)..], path, true, 0, default, EntryState.None, 0, 0, 0), "create", null));
+        }
+        return result;
+    }
 }

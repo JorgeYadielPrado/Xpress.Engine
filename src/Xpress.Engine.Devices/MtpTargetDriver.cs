@@ -13,8 +13,14 @@ namespace Xpress.Engine.Devices;
 /// quitado, bloqueado o en «Solo cargar»), <see cref="RootExists"/> es false y el destino pasa a
 /// desconectado sin gastar reintentos.
 /// </para>
+/// <para>
+/// También es su explorador (<see cref="ITargetBrowser"/>). Mientras sube un fichero el teléfono no
+/// atiende a nadie más: mirar una carpeta enseña lo último que se vio en ella (lo de la copia
+/// incluido) o, si nunca se vio, avisa de que está ocupado (<see cref="ReasonCode.TargetBusy"/>). Crear,
+/// renombrar y borrar esperan a que termine el fichero en curso (<see cref="EditWait"/>).
+/// </para>
 /// </summary>
-public sealed class MtpTargetDriver : ITargetDriver
+public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
 {
     private const string MarkerName = ".xpress-session";
     private const string PartSuffix = ".xpart";
@@ -85,6 +91,7 @@ public sealed class MtpTargetDriver : ITargetDriver
             if (lease.List(folder).TryGetValue(partName, out var old)) lease.Run(s => s.Delete(old.Id));
             lease.Forget(folder);
             var upload = lease.Run(s => s.CreateFile(folder, partName, request.Length, request.LastWriteUtc));
+            lease.Uploading(request.Path);
             return new Part(lease, upload, request, folder, folderPath, name);
         }
         catch
@@ -229,6 +236,7 @@ public sealed class MtpTargetDriver : ITargetDriver
             finally
             {
                 CloseUpload();
+                lease.Uploading(null);
                 lease.Dispose();
             }
         }
@@ -252,6 +260,7 @@ public sealed class MtpTargetDriver : ITargetDriver
             finally
             {
                 CloseUpload();
+                lease.Uploading(null);
                 lease.Dispose();
             }
         }
@@ -266,4 +275,4 @@ public sealed class MtpTargetDriver : ITargetDriver
 }
 
 /// <summary>Dónde está ahora un almacenamiento: el teléfono (PnP), el id del almacenamiento y su espacio libre.</summary>
-internal sealed record MtpLocation(string PnpId, string StorageId, long Free);
+internal sealed record MtpLocation(string PnpId, string StorageId, long Free, long Capacity = 0);

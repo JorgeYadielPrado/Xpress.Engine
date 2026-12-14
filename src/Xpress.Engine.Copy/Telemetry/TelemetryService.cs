@@ -150,7 +150,8 @@ internal sealed class TelemetryService(
         var speed = target.Speed;
         speed.Update(options.TelemetryInterval,
             writing: target.Work.Running.Count > 0,
-            paused: !target.CanWork,
+            // Pausado entre ficheros pero terminando el que tiene: ese rato sí trabaja.
+            paused: !target.CanWork && !(target.IsHolding && target.Work.Running.Count > 0 && !target.Gate.IsPaused),
             idle: target.Work.Running.Count == 0 && target.Work.Deliveries.FilesDone == target.Work.Deliveries.FilesTotal,
             window: options.SpeedWindow);
         // Una escritura que no avanza: ¿sigue ahí el dispositivo? Si no, se corta.

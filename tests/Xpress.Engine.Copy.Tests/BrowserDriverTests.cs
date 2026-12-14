@@ -37,6 +37,9 @@ public sealed class BrowserDriverTests
             Interlocked.Increment(ref Lists);
             return _disk.List(folder, recursive, hidden);
         }
+        /// <summary>Para hacer de dispositivo ocupado: contesta en lugar de leer.</summary>
+        public Func<string, TargetListing>? Busy;
+        public TargetListing Browse(string folder) => Busy?.Invoke(folder) ?? new TargetListing(List(folder));
         public TargetEntry? Entry(string path) => _disk.Entry(path);
         public (long Free, long Total)? Space() => _disk.Space();
         public void CreateFolder(string path) => _disk.CreateFolder(path);
@@ -106,5 +109,29 @@ public sealed class BrowserDriverTests
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(new FakeMtpDriver());
         Assert.Throws<NotSupportedException>(() => target.Browse());
+    }
+
+    [Fact]
+    public async Task A_busy_device_shows_what_it_saw_last_or_says_it_is_busy()
+    {
+        using var disk = new TempDir("disk");
+        disk.File("Show/uno.bin", 1_000, seed: 1);
+        var remote = new RemoteLike(disk.Path);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(remote);
+
+        Assert.False(target.Browse("Show").FromCache);
+
+        var seen = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        remote.Busy = _ => new TargetListing([new TargetEntry("Show/visto.bin", false, 5, seen)], FromCache: true, AsOf: seen);
+        var cached = target.Browse("Show");
+        Assert.True(cached.FromCache);
+        Assert.Equal(seen, cached.AsOf);
+        Assert.Equal(["visto.bin"], cached.Entries.Select(e => e.Name));
+
+        remote.Busy = _ => throw EngineErrors.Reason(ReasonCode.TargetBusy, remote.Root, "video.mp4");
+        var busy = Assert.ThrowsAny<IOException>(() => target.Browse("Otra"));
+        Assert.Equal(ReasonCode.TargetBusy, EngineErrors.ReasonOf(busy));
+        Assert.Contains("video.mp4", busy.Message);
     }
 }

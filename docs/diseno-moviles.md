@@ -1,6 +1,7 @@
 # Diseño: celulares y tabletas (Android primero)
 
 **Estado:** M1 hecho y probado; M2 hecho en código, pendiente de probar con un teléfono real (2026-12-09).
+M3, el explorador del teléfono, hecho en código (2026-12-13); falta probarlo con un teléfono real.
 Lo que sigue es el diseño original. Los drivers (MTP) eran fase posterior
 en CLAUDE.md: nada de esto se implementa sin aprobarlo.
 
@@ -104,6 +105,27 @@ no responde a nada más: ni listar, ni borrar, ni crear carpetas.
   nunca lo cortan. El explorador enseña el índice que ya tiene y la marca «ocupado copiando».
 - Varios almacenamientos del mismo teléfono (interno y tarjeta SD) comparten esa cola: son dos
   destinos, pero un solo cable.
+
+### Explorar el teléfono mientras copia (M3, hecho)
+
+Como en la suite: explorar el celular para su copia, sin cortar nada.
+
+- **Abrir el explorador** (`POST /api/targets/{id}/explore`, `ExplorerSessions` en el host) pausa
+  todos los almacenamientos del teléfono con `Target.Pause(PauseAt.NextFile)`: el fichero en curso
+  termina entero y no empieza otro. Al cerrarlo (`DELETE`, o 20 s sin vistazos) siguen solos. Solo se
+  reanuda lo que se pausó así: lo pausado a mano se queda, y pausar o seguir a mano mientras se
+  explora manda sobre el explorador.
+- **Mirar una carpeta** (`MtpTargetDriver.Browse`): con el teléfono libre, en vivo. Subiendo un
+  fichero, lo último que se vio de esa carpeta (`MtpPhone.SeenAt`, una caché por ruta que llena
+  también la copia y sobrevive a reabrir la conexión), con su hora. Si nunca se vio,
+  `ReasonCode.TargetBusy` con el fichero en curso: el host da 409 y la interfaz espera y reintenta.
+- **Crear, renombrar y borrar** van por la cola de acciones del destino en el host
+  (`DeleteService.EditAsync`): si no acaban en 400 ms, quedan pendientes, la lista los enseña
+  atenuados y se hacen en orden en cuanto el teléfono queda libre. Renombrar solo dentro de la misma
+  carpeta (MTP no mueve). Borrar una carpeta usa `DeleteWithRecursion`.
+- Renombrar o borrar una carpeta olvida sus ids y los de dentro (`Lease.ForgetTree`): la copia
+  siguiente no escribe en un id que ya no existe.
+- Abrir un fichero del teléfono o mostrarlo en el Finder no está: sería leer de él (M4).
 
 ## 3. El engine: `ITargetDriver`
 
@@ -224,7 +246,7 @@ fichero.
 | **M0** | Este documento | No | Revisado y aprobado |
 | **M1** | Interop WPD mínima y `MtpDeviceProvider`: los teléfonos salen en la lista con su tipo, almacenamientos, espacio e identidad. Sin copiar. | No | Prueba manual con teléfonos reales (lista, bloqueado, «Solo cargar», quitar cable); tests del proveedor con un WPD falso. **Hecho** (`Platforms/Mtp`, 7 tests). Probado con un teléfono real en Windows el 8-12-2026: sale en Dispositivos |
 | **M2** | `ITargetDriver` en el engine (driver de serie sin cambios) y `MtpTargetDriver`: escritura a trozos en `.xpart`, `Commit`/`Revert`, verificar tamaño, renombrar, cola por dispositivo, desconexión, marca, watchdog con `Cancel` | **Sí** | Batería completa varias veces seguidas. Un **MTP falso en memoria** que se comporta como un teléfono (solo en orden, tamaño declarado, id que cambia al renombrar, `Revert`, cable quitado a mitad, cuelgue) pasa los tests de copia, cancelación, pausa, desconexión y `StressTests`. Prueba manual con la TUI y `--bench` frente al Copier con el mismo set. **Hecho en código** (9-12-2026): `ITargetDriver` ya estaba en el engine (con `FakeMtpDriver`); `MtpTargetDriver` en `Xpress.Engine.Devices` sobre WPD (`WindowsMtp.cs`), un candado por teléfono (`MtpPhone`) con watchdog, y el host engancha los celulares como destino. 7 tests con un teléfono falso a nivel de WPD (`MtpTargetDriverTests`). **Falta la prueba con un teléfono real en Windows** y el `--bench`. |
-| **M3** | Explorador del teléfono (listar, renombrar, borrar), mover hacia el teléfono, regla de omitir idénticos sin fecha, eventos de cambios hechos desde el teléfono | Sí | Tests con el MTP falso y prueba manual |
+| **M3** | Explorador del teléfono (listar, renombrar, borrar), mover hacia el teléfono, regla de omitir idénticos sin fecha, eventos de cambios hechos desde el teléfono | Sí | Tests con el MTP falso y prueba manual. **Explorador hecho en código** (13-12-2026): `ITargetBrowser` en `MtpTargetDriver`, caché de lo visto, pausa entre ficheros al explorar y acciones en cola (sección 2). Falta la prueba con un teléfono real, mover hacia el teléfono, omitir idénticos sin fecha y los eventos del teléfono. |
 | **M4** | Extensiones de Android: `Resume.Checkpoint` con `SendPartialObject`, y el teléfono como **origen** (`ISourceReader` con `GetPartialObject64`) | Sí | Tests de corte y reanudación con el MTP falso; prueba con teléfonos reales |
 | **M5** | macOS y Linux con libmtp | No (solo el driver) | Por definir |
 

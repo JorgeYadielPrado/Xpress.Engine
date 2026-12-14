@@ -265,4 +265,101 @@ public sealed class MtpTargetDriverTests
         Assert.Null(provider.DriverFor(@"E:\"));
         Assert.Null(new MtpDeviceProvider(phone).DriverFor(FakeMtpPhone.Root));   // sin conector, solo lista
     }
+
+    // ───────── el explorador del teléfono ─────────
+
+    [Fact]
+    public async Task Browsing_while_uploading_shows_what_was_seen_or_says_it_is_busy_and_never_cuts_the_file()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 3, size: 300_000);
+        var phone = new FakeMtpPhone();
+        phone.Put("Fotos/a.jpg", new byte[10]);
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+
+        var live = browser.Browse("Fotos");
+        Assert.False(live.FromCache);
+        Assert.Equal(["Fotos/a.jpg"], live.Entries!.Select(e => e.Path));
+        Assert.Contains(browser.Browse("").Entries!, e => e is { Path: "Fotos", IsFolder: true });
+
+        // Desde dentro de una subida (el teléfono está cogido): lo visto, o «ocupado».
+        TargetListing? cached = null;
+        Exception? busy = null;
+        phone.BeforeWrite = (_, written) =>
+        {
+            if (written == 0 || cached is not null) return;
+            cached = browser.Browse("Fotos");
+            try { browser.Browse("Nunca"); }
+            catch (Exception e) { busy = e; }
+        };
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        Assert.Equal(new JobResult(3, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+
+        Assert.NotNull(cached);
+        Assert.True(cached.FromCache);
+        Assert.NotNull(cached.AsOf);
+        Assert.Equal(["Fotos/a.jpg"], cached.Entries!.Select(e => e.Path));
+        Assert.NotNull(busy);
+        Assert.Equal(ReasonCode.TargetBusy, EngineErrors.ReasonOf(busy));
+        Assert.EndsWith(".bin", (string)EngineErrors.ArgsOf(busy)[1]!);
+        phone.BeforeWrite = null;
+
+        // Libre: se lee en vivo, con lo copiado y sin la marca.
+        var after = browser.Browse("Show");
+        Assert.False(after.FromCache);
+        Assert.Contains(after.Entries!, e => e is { Path: "Show/Extras", IsFolder: true });
+        Assert.DoesNotContain(browser.Browse("").Entries!, e => e.Path == ".xpress-session");
+        // Por el engine: el mismo explorador que un disco, con lo entregado marcado.
+        Assert.Contains(target.Browse("Show").Entries, e => e is { Name: "e0.bin", State: EntryState.Delivered });
+        var deleted = target.Delete(["Show/Extras"]);
+        Assert.Equal(1, deleted.Files);
+        Assert.Null(browser.Entry("Show/Extras"));
+        Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);   // los contadores dicen lo que hay
+        var files = phone.Files;
+        Assert.Equal(3, files.Count);   // los 2 que quedan y la foto que ya estaba
+        foreach (var f in Directory.EnumerateFiles(show))
+            Assert.Equal(File.ReadAllBytes(f), files["Show/" + Path.GetRelativePath(show, f).Replace('\\', '/')]);
+        Assert.Empty(phone.Violations);
+    }
+
+    [Fact]
+    public async Task Renaming_and_deleting_folders_from_the_explorer_never_leaves_stale_ids_for_the_copy()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 4, size: 100_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+
+        // Renombrar la carpeta (el teléfono le da otro id) y volver a copiar: se crea «Show» de nuevo.
+        browser.Move("Show", "Serie");
+        Assert.Null(browser.Entry("Show"));
+        Assert.True(browser.Entry("Serie")!.IsFolder);
+        Assert.Throws<NotSupportedException>(() => browser.Move("Serie/e0.bin", "Otra/e0.bin"));
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(8, phone.Files.Count);
+        Assert.Equal(phone.Files["Show/e0.bin"], phone.Files["Serie/e0.bin"]);
+
+        // Borrar una carpeta se lleva lo de dentro, y la copia vuelve a crearla.
+        browser.Delete("Serie");
+        Assert.Null(browser.Entry("Serie"));
+        Assert.All(phone.Files.Keys, k => Assert.StartsWith("Show/", k));
+        browser.Delete("Show/Extras");
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        SameTree(show, phone);
+
+        // Crear carpeta, el listado recursivo y el espacio.
+        browser.CreateFolder("Show/Nueva");
+        Assert.Throws<IOException>(() => browser.CreateFolder("Show/Nueva"));
+        Assert.True(browser.Entry("Show/Nueva")!.IsFolder);
+        var all = browser.List("Show", recursive: true)!;
+        Assert.Contains(all, e => e.Path == "Show/Extras/e1.bin");
+        Assert.Contains(all, e => e.Path == "Show/Nueva");
+        Assert.Equal((1L << 39, 1L << 40), browser.Space());
+    }
 }

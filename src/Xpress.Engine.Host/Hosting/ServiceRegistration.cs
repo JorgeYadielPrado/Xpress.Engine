@@ -153,6 +153,7 @@ public static class ServiceRegistration
         services.TryAddSingleton<JobRegistry>();
         services.TryAddSingleton<CopyRequestResolver>();
         services.TryAddSingleton<DeleteService>();
+        services.TryAddSingleton<ExplorerSessions>();
         services.TryAddSingleton<FolderWatches>();
         services.TryAddSingleton<SnapshotBuilder>();
         services.TryAddSingleton<SessionRestorer>();

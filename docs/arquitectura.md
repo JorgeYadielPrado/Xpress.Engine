@@ -73,7 +73,7 @@ al mover un fichero.
 | `Planning/` | Planificar, sincronizar, quitar tirando, estructura |
 | `Reading/` | Lectores compartido y aislado, registro de lectores, volúmenes |
 | `Resources/` | `Strings.resx` (inglés, neutro) y `Strings.es.resx`; `Texts`, que los sirve por código en el idioma de `CopyEngine.Culture` (cambiable en caliente: una sola instancia por engine, pasada por constructor) y crea las excepciones con su código en `Exception.Data`; `ReasonIOException`, un error de E/S con su `ReasonCode`. Ningún texto se escribe en el código: lo comprueba `LocalizationTests` |
-| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`) |
+| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`), `PauseAt` (pausar ya o entre ficheros: `Pause(PauseAt.NextFile)` no cierra `Gate`, solo deja de dar ficheros nuevos con `CanWork`) |
 | `Telemetry/` | `TelemetryService`, velocidad, foto |
 | `Writing/` | `FileSystemTargetDriver` (el driver de carpetas: `.xpart`, volcado, renombrado), escritura sin caché, `PartFiles` |
 

@@ -151,8 +151,10 @@ public sealed record TargetSnapshot(
     long BytesRemaining = 0,
     long? FreeBytes = null,
     long? FreeAfter = null,
-    string? Alias = null)
+    string? Alias = null,
+    bool IsPausing = false)
 {
+    // IsPausing: pausado entre ficheros (PauseAt.NextFile) y aún terminando lo que tenía en curso.
     // Alias: el que le puso el cliente (Target.Alias); null sin alias.
     // BytesRemaining: lo que aún falta por escribir en el dispositivo (lo pendiente y las recopias, menos
     // lo ya escrito de lo que está en curso). FreeBytes: su espacio libre ahora (la última vez que se le

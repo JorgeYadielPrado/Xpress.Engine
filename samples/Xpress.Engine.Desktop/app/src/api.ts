@@ -236,6 +236,10 @@ export interface TargetView {
   mode: 'shared' | 'isolated';
   state: TargetState;
   isPaused: boolean;
+  /** Pausado entre ficheros y aún terminando el que tiene (luego, en pausa). */
+  isPausing?: boolean;
+  /** En pausa porque se está explorando su celular: sigue solo al cerrar el explorador. */
+  exploring?: boolean;
   isConnected: boolean;
   priority: number;
   bytesDone: number;
@@ -448,9 +452,13 @@ export interface BrowseEntry {
   state: EntryState; progress: number; pending: number; failed: number;
   /** En carpetas, si ya se leyeron (memoria del explorador): elementos y tamaño de todo lo de dentro. */
   items?: number | null; size?: number | null;
+  /** Espera su turno (el celular termina un fichero): se creará, se renombrará a newName o se borrará. */
+  edit?: 'create' | 'rename' | 'delete' | null; newName?: string | null;
 }
 export interface FolderListing {
   folder: string; free: number; total: number; entries: BrowseEntry[];
+  /** Lo último que se vio (el celular estaba ocupado), y cuándo. */
+  fromCache?: boolean; asOf?: string | null;
   /** Versión de la carpeta vigilada (-1 si no se vigila) y si el sistema avisa de sus cambios. */
   version: number; watching: boolean;
 }
@@ -565,10 +573,15 @@ export const api = {
   /** Busca por nombre en la carpeta y todo lo de dentro (sin mayúsculas ni tildes). */
   search: (id: number, path: string, q: string, signal?: AbortSignal) =>
     call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`, { signal }),
+  /** Abre el explorador: en un celular, la copia se para entre ficheros mientras está abierto. */
+  exploreOpen: (id: number) => call<{ pausesCopy: boolean }>(`/targets/${id}/explore`, { method: 'POST' }),
+  /** Cierra el explorador: el celular sigue copiando. Sale aunque se esté cerrando la ventana. */
+  exploreClose: (id: number) => call<void>(`/targets/${id}/explore`, { method: 'DELETE', keepalive: true }),
+  /** Con pending, espera su turno (el celular termina un fichero) y se ve en la lista. */
   createFolder: (id: number, path: string, name: string) =>
-    call<{ path: string }>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
+    call<{ path?: string; pending?: boolean }>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
   rename: (id: number, path: string, name: string) =>
-    call<{ path: string }>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
+    call<{ path?: string; pending?: boolean }>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
   work: (id: number) => call<WorkItem[]>(`/targets/${id}/work`),
   cancelWork: (id: number, ids: number[]) =>
     call<{ cancelled: number }>(`/targets/${id}/work/cancel`, { method: 'POST', body: JSON.stringify({ ids }) }),

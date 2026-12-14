@@ -60,4 +60,9 @@ public enum ReasonCode
     /// (<see cref="Target.GetNoRoom"/>), no a fallidos. Ni él ni lo que lo sigue en la tirada se encola.
     /// </summary>
     NoRoom,
+    /// <summary>
+    /// El dispositivo está ocupado con otra operación (un teléfono MTP subiendo un fichero) y no hay
+    /// copia reciente de lo pedido: se podrá cuando termine. Datos: el destino y el fichero en curso.
+    /// </summary>
+    TargetBusy,
 }

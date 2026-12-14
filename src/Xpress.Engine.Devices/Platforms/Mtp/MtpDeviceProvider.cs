@@ -242,7 +242,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
         var result = new Dictionary<string, MtpLocation>(StringComparer.OrdinalIgnoreCase);
         if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase)) return result;
         foreach (var storage in device.Storages.Where(s => s.Capacity > 0))
-            result[RootFor(pnpId, device, storage)] = new MtpLocation(pnpId, storage.ObjectId, Math.Clamp(storage.Free, 0, storage.Capacity));
+            result[RootFor(pnpId, device, storage)] = new MtpLocation(pnpId, storage.ObjectId, Math.Clamp(storage.Free, 0, storage.Capacity), storage.Capacity);
         return result;
     }
 

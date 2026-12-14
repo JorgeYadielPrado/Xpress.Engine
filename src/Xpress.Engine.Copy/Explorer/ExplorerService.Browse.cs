@@ -22,10 +22,17 @@ internal sealed partial class ExplorerService
         var browser = BrowserOf(target);
         List<DiskEntry> disk;
         var fromCache = false;
+        DateTime? asOf = null;
         try
         {
-            disk = browser is not null
-                ? browser.List(DriverPath(target, dir))?.Where(e => !e.Hidden && !IsMarker(e.Path))
+            TargetListing? listing = null;
+            if (browser is not null)
+            {
+                listing = browser.Browse(DriverPath(target, dir));
+                (fromCache, asOf) = (listing.FromCache, listing.AsOf);
+            }
+            disk = listing is not null
+                ? listing.Entries?.Where(e => !e.Hidden && !IsMarker(e.Path))
                     .Select(e => new DiskEntry(e.Path[(e.Path.LastIndexOf('/') + 1)..], e.IsFolder, e.Length, e.LastWriteUtc)).ToList()
                   ?? throw texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone)
                 : index is not null ? index.Get(rel, out fromCache)
@@ -94,7 +101,7 @@ internal sealed partial class ExplorerService
             .OrderByDescending(e => e.IsFolder)
             .ThenBy(e => e.Name, NaturalComparer.Instance)
             .ToList();
-        return new FolderListing(rel, ordered, free, total) { FromCache = fromCache };
+        return new FolderListing(rel, ordered, free, total) { FromCache = fromCache, AsOf = asOf };
     }
 
     private static readonly EnumerationOptions SearchEnumeration = new()

@@ -41,6 +41,12 @@ public sealed record FolderListing(string Folder, IReadOnlyList<BrowseEntry> Ent
 {
     /// <summary>Salió de la memoria del explorador, sin leer el disco (se relee detrás).</summary>
     public bool FromCache { get; init; }
+
+    /// <summary>
+    /// Con <see cref="FromCache"/> de un dispositivo ocupado (<see cref="ITargetBrowser.Browse"/>):
+    /// cuándo se vio. Null si se acaba de leer o no se sabe.
+    /// </summary>
+    public DateTime? AsOf { get; init; }
 }
 
 /// <summary>Lo encontrado al buscar en un destino.</summary>

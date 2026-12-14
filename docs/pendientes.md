@@ -51,10 +51,9 @@ del candado), la prueba de identidad al reenganchar, los parciales que quedaron 
 diario que ya está completo. Lo demás sigue en el sistema de ficheros y solo está disponible si el
 driver declara `FileSystem` (si no, se rechaza con `DriverNoFileSystem`):
 
-- **Explorador e índice** (`Explorer/*`): listar, buscar, vigilar, crear, renombrar y borrar; el
-  índice de fondo, los borrados y copias hechos fuera, y el espacio total del dispositivo
-  (`ExplorerService.Browse` usa `DriveInfo`). Fase M3 (móviles) / R4 (remoto): `List`, `Rename`,
-  `Delete` en el driver.
+- **Índice del explorador** (`Explorer/DeviceIndex*`): el índice de fondo, la vigilancia y los
+  borrados y copias hechos fuera. El explorador en sí ya pasa por `ITargetBrowser` (remoto y celular,
+  este con caché de lo visto mientras copia); sin índice, la interfaz relee cada 5 s.
 - **Mover** (`Jobs/CopyEngine.Move.cs`): comprueba en disco que cada destino tiene el fichero completo
   antes de quitar el origen (`IsComplete` con rutas completas). Debe pasar a `Stat` del driver de
   cada pierna (`MoveLeg` ya guarda el destino y la ruta relativa).

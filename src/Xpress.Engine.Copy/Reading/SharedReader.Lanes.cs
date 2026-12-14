@@ -22,7 +22,7 @@ internal sealed partial class SharedReader
             // Hueco entre ficheros: el anterior ya se cerró y este aún no se abrió. Se mide exacto.
             await _engine.MeasureFreeAtBoundaryAsync(t.Target, lane.Token).ConfigureAwait(false);
             // Pausado mientras se medía: se suelta el carril (se copiará entero al continuar).
-            if (t.Target.IsPaused)
+            if (t.Target.Gate.IsPaused)
             {
                 lane.Detach();
                 lane.Token.ThrowIfCancellationRequested();
@@ -36,7 +36,7 @@ internal sealed partial class SharedReader
                 try
                 {
                     // Pausado a mitad: se suelta el carril (y su RAM) en lugar de quedarse esperando.
-                    if (t.Target.IsPaused)
+                    if (t.Target.Gate.IsPaused)
                     {
                         lane.Detach();
                         lane.Token.ThrowIfCancellationRequested();
@@ -75,7 +75,7 @@ internal sealed partial class SharedReader
             lane.Stage = "esperando turno";
             await WaitTurnAsync(lane).ConfigureAwait(false);
             lane.Token.ThrowIfCancellationRequested();
-            if (lane.Transfer.Target.IsPaused)
+            if (lane.Transfer.Target.Gate.IsPaused)
             {
                 lane.Detach();   // pausado antes de empezar: vuelve a la cola
                 lane.Token.ThrowIfCancellationRequested();

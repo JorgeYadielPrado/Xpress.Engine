@@ -1,0 +1,142 @@
+using Xpress.Engine.Copy;
+using Xpress.Engine.Devices.Platforms.Mtp;
+
+namespace Xpress.Engine.Devices;
+
+/// <summary>El explorador del teléfono: mirar, crear carpetas, renombrar y borrar, por el mismo cable que la copia.</summary>
+public sealed partial class MtpTargetDriver
+{
+    /// <summary>
+    /// Lo que espera mirar una carpeta a que el teléfono suelte una operación corta (una sonda, otra
+    /// carpeta). Si está subiendo un fichero, no espera: enseña lo último que vio. Por defecto, 5 s.
+    /// </summary>
+    public TimeSpan BrowseWait { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Lo que esperan crear, renombrar, borrar y buscar a que termine el fichero en curso. Por
+    /// defecto, 30 min (un vídeo grande por USB 2).
+    /// </summary>
+    public TimeSpan EditWait { get; init; } = TimeSpan.FromMinutes(30);
+
+    public TargetListing Browse(string folder)
+    {
+        var where = Need();
+        var lease = _phone.Uploading is null ? TryEnter(where, BrowseWait) : _phone.TryEnter(where.PnpId);
+        if (lease is null)
+        {
+            // Ocupado subiendo: lo último que se vio (también lo de la copia), o que espere.
+            if (_phone.SeenAt(where.StorageId, folder) is { } seen)
+                return new TargetListing([.. seen.Entries.Where(Shown).Select(e => ToEntry(folder, e))], FromCache: true, AsOf: seen.AtUtc);
+            throw EngineErrors.Reason(ReasonCode.TargetBusy, Root, NameOf(_phone.Uploading));
+        }
+        using (lease) return new TargetListing(ListWith(lease, where, folder, recursive: false));
+    }
+
+    public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false)
+    {
+        var where = Need();
+        using var lease = _phone.Enter(where.PnpId, EditWait);
+        return ListWith(lease, where, folder, recursive);
+    }
+
+    public TargetEntry? Entry(string path)
+    {
+        var where = Need();
+        using var lease = _phone.Enter(where.PnpId, EditWait);
+        if (path.Length == 0) return new TargetEntry("", true, 0, DateTime.MinValue);
+        var (folderPath, name) = Split(path);
+        var folder = lease.Folder(where.StorageId, folderPath, create: false);
+        return folder is not null && lease.List(folder).TryGetValue(name, out var entry) && Shown(entry) ? ToEntry(folderPath, entry) : null;
+    }
+
+    public (long Free, long Total)? Space() =>
+        _locate() is { Capacity: > 0 } where ? (where.Free, where.Capacity) : null;
+
+    public void CreateFolder(string path)
+    {
+        var where = Need();
+        using var lease = _phone.Enter(where.PnpId, EditWait);
+        var (folderPath, name) = Split(path);
+        var parent = lease.Folder(where.StorageId, folderPath, create: false)
+            ?? throw new DirectoryNotFoundException($"MTP: no está la carpeta «{folderPath}».");
+        if (lease.List(parent).ContainsKey(name)) throw new IOException($"MTP: ya hay algo llamado «{name}».");
+        lease.Run(s => s.CreateFolder(parent, name));
+        lease.Forget(parent);
+        lease.List(parent);   // lo visto, al día
+    }
+
+    public void Move(string from, string to)
+    {
+        var where = Need();
+        var (fromFolder, fromName) = Split(from);
+        var (toFolder, toName) = Split(to);
+        // MTP renombra; mover a otra carpeta sería copiar y borrar.
+        if (!string.Equals(fromFolder, toFolder, StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("MTP: solo se puede renombrar dentro de la misma carpeta.");
+        using var lease = _phone.Enter(where.PnpId, EditWait);
+        var parent = lease.Folder(where.StorageId, fromFolder, create: false)
+            ?? throw new DirectoryNotFoundException($"MTP: no está la carpeta «{fromFolder}».");
+        var entries = lease.List(parent);
+        if (!entries.TryGetValue(fromName, out var entry)) throw new FileNotFoundException($"MTP: no está «{from}».");
+        // Solo cambia mayúsculas: es el mismo; si no, no se pisa a otro.
+        if (!string.Equals(fromName, toName, StringComparison.OrdinalIgnoreCase) && entries.ContainsKey(toName))
+            throw new IOException($"MTP: ya hay algo llamado «{toName}».");
+        lease.Run(s => s.Rename(entry.Id, toName));
+        lease.Forget(parent);
+        if (entry.IsFolder) lease.ForgetTree(where.StorageId, from);   // el teléfono puede darle otro id
+        lease.List(parent);
+    }
+
+    public void Delete(string path)
+    {
+        if (path.Length == 0) throw new InvalidOperationException("MTP: la raíz no se borra.");
+        var where = Need();
+        using var lease = _phone.Enter(where.PnpId, EditWait);
+        var (folderPath, name) = Split(path);
+        var parent = lease.Folder(where.StorageId, folderPath, create: false);
+        if (parent is null || !lease.List(parent).TryGetValue(name, out var entry)) return;   // ya no está
+        lease.Run(s => s.Delete(entry.Id));   // con lo de dentro (DeleteWithRecursion)
+        lease.Forget(parent);
+        if (entry.IsFolder) lease.ForgetTree(where.StorageId, path);
+        lease.List(parent);
+    }
+
+    /// <summary>Con el teléfono cogido: lo de una carpeta, y con <paramref name="recursive"/> lo de todas las de dentro.</summary>
+    private static List<TargetEntry>? ListWith(MtpPhone.Lease lease, MtpLocation where, string folder, bool recursive)
+    {
+        var id = lease.Folder(where.StorageId, folder, create: false);
+        if (id is null) return null;
+        var result = new List<TargetEntry>();
+        var pending = new Queue<(string Path, string Id)>();
+        pending.Enqueue((folder, id));
+        while (pending.TryDequeue(out var current))
+        {
+            foreach (var entry in lease.List(current.Id).Values.Where(Shown))
+            {
+                result.Add(ToEntry(current.Path, entry));
+                if (recursive && entry.IsFolder)
+                {
+                    var child = current.Path.Length == 0 ? entry.Name : current.Path + "/" + entry.Name;
+                    // Por Folder: así queda su ruta para lo visto y su id en la caché.
+                    pending.Enqueue((child, lease.Folder(where.StorageId, child, create: false)!));
+                }
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Espera un poco a que suelte una operación corta; null si sigue ocupado.</summary>
+    private MtpPhone.Lease? TryEnter(MtpLocation where, TimeSpan wait)
+    {
+        try { return _phone.Enter(where.PnpId, wait); }
+        catch (IOException) { return null; }   // ocupado
+    }
+
+    // La marca de sesión no se enseña nunca.
+    private static bool Shown(MtpEntry entry) => !string.Equals(entry.Name, MarkerName, StringComparison.OrdinalIgnoreCase);
+
+    private static TargetEntry ToEntry(string folder, MtpEntry entry) =>
+        new(folder.Length == 0 ? entry.Name : folder + "/" + entry.Name, entry.IsFolder, entry.IsFolder ? 0 : entry.Length, entry.LastWriteUtc ?? DateTime.MinValue);
+
+    private static string NameOf(string? path) => path is null ? "" : path[(path.LastIndexOf('/') + 1)..];
+}

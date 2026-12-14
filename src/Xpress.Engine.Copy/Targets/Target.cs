@@ -140,37 +140,55 @@ public sealed class Target
         set { Volatile.Write(ref _priority, value); _engine.Kick(); }
     }
 
-    /// <summary>No trabaja: pausado él, o el engine entero (<see cref="CopyEngine.Pause"/>).</summary>
-    public bool IsPaused => Gate.IsPaused;
+    /// <summary>
+    /// No trabaja: pausado él, o el engine entero (<see cref="CopyEngine.Pause"/>). Con
+    /// <see cref="PauseAt.NextFile"/> ya cuenta como pausado mientras termina lo que tiene en curso.
+    /// </summary>
+    public bool IsPaused => Gate.IsPaused || _holding;
+
+    /// <summary>
+    /// Pausado con <see cref="PauseAt.NextFile"/> y aún terminando lo que tenía en curso: cuando acabe,
+    /// no empezará otro.
+    /// </summary>
+    public bool IsPausing => _holding && !Gate.IsPaused && Work.Running.Count > 0;
 
     /// <summary>Pausado él (no por la pausa general): sigue pausado al continuar el engine.</summary>
     public bool IsPausedByItself => Volatile.Read(ref _pausedByItself);
 
     private bool _pausedByItself;
+    private volatile bool _holding;
 
     /// <summary>
-    /// Pausa este destino. Si lee aislado, se queda en el mismo byte. Si lee compartido y su cola se
-    /// llena mientras está pausado, se suelta del fichero en curso para no frenar a los demás y lo
-    /// copiará entero al continuar.
+    /// Pausa este destino. Con <see cref="PauseAt.Now"/> (por defecto): si lee aislado, se queda en el
+    /// mismo byte; si lee compartido y su cola se llena mientras está pausado, se suelta del fichero en
+    /// curso para no frenar a los demás y lo copiará entero al continuar. Con
+    /// <see cref="PauseAt.NextFile"/>: termina enteros los ficheros que tiene en curso y no empieza otro.
     /// </summary>
-    public void Pause()
+    public void Pause(PauseAt at = PauseAt.Now)
     {
         Volatile.Write(ref _pausedByItself, true);
-        Gate.Pause();
+        if (at == PauseAt.NextFile) _holding = true;
+        else Gate.Pause();
     }
 
     /// <summary>Continúa este destino. Con el engine en pausa general, espera a que continúe.</summary>
     public void Resume()
     {
         Volatile.Write(ref _pausedByItself, false);
-        if (!_engine.IsPaused && Gate.Resume()) _engine.Kick();
+        var held = _holding;
+        _holding = false;
+        var opened = !_engine.IsPaused && Gate.Resume();
+        if (opened || held && !Gate.IsPaused) _engine.Kick();
     }
 
     internal PauseGate Gate { get; } = new();
     internal bool IsIsolated => Config.Read is IsolatedRead;
 
     /// <summary>Puede recibir trabajo ahora: ni pausado ni desconectado.</summary>
-    internal bool CanWork => _connected && !Gate.IsPaused;
+    internal bool CanWork => _connected && !Gate.IsPaused && !_holding;
+
+    /// <summary>Pausado con <see cref="PauseAt.NextFile"/>: lo que tiene en curso sigue, sin empezar otro.</summary>
+    internal bool IsHolding => _holding;
 
     internal void SetConnected(bool connected) => _connected = connected;
 
