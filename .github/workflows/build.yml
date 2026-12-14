@@ -27,14 +27,22 @@ jobs:
           dotnet-version: '11.0.x'
       - name: Tests
         run: dotnet test tests/Xpress.Engine.Copy.Tests --blame-hang --blame-hang-timeout 5m
-      - name: Tests de dispositivos, del host y de la plataforma
-        run: |
-          dotnet test tests/Xpress.Engine.Devices.Tests --blame-hang --blame-hang-timeout 5m
-          dotnet test tests/Xpress.Engine.Host.Tests --blame-hang --blame-hang-timeout 5m
-          dotnet test tests/Xpress.Engine.Platform.Tests --blame-hang --blame-hang-timeout 5m
+      # Cada proyecto en su paso y todos se ejecutan aunque falle uno: se ven todos los fallos de una
+      # vez. (En un solo paso de PowerShell, solo contaba el resultado del último dotnet test.)
+      - name: Tests de dispositivos
+        if: ${{ !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Devices.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests del host
+        if: ${{ !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Host.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests de la plataforma
+        if: ${{ !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Platform.Tests --blame-hang --blame-hang-timeout 5m
       - name: Tests del publicador de Telegram (solo demo)
+        if: ${{ !cancelled() }}
         run: dotnet test samples/Xpress.Engine.Desktop.Telegram.Tests --blame-hang --blame-hang-timeout 5m
       - name: Desconexión real
+        if: ${{ !cancelled() }}
         # Un VHD (diskpart; el runner es administrador) se desconecta a la fuerza a mitad de copia.
         env:
           XPRESS_REAL_DISCONNECT: "1"

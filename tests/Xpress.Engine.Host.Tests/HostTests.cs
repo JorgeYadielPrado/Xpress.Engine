@@ -44,6 +44,14 @@ public class HostFixture : IAsyncLifetime
         _app.StopEngineOnShutdown();
         await _app.StartAsync();
         Http.BaseAddress = new Uri(_app.Urls.First());
+        // En Windows la carpeta temporal está dentro de la del usuario, que es el dispositivo «Este
+        // equipo», oculto por defecto: sus destinos no saldrían en la foto. Aquí se muestra.
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrEmpty(home))
+        {
+            _app.Services.GetRequiredService<Services.Settings>().SetVisible([(home, true)], true);
+            _app.Services.GetRequiredService<Services.DeviceCatalog>().Invalidate();
+        }
     }
 
     /// <summary>Cómo se registra el host: por defecto, solo con los dispositivos falsos.</summary>
