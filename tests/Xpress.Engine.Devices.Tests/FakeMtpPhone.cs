@@ -46,6 +46,12 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Cuántas veces más contestará «ocupado» al borrar.</summary>
     public int BusyDeletes { get; set; }
 
+    /// <summary>Como algunos teléfonos: no borra una carpeta con cosas dentro (contesta S_FALSE).</summary>
+    public bool NoRecursiveDelete { get; set; }
+
+    /// <summary>Contesta S_FALSE a todo borrado: dice que no y no borra nada.</summary>
+    public bool RefusesDeletes { get; set; }
+
     /// <summary>El «ocupado» de WPD (ERROR_BUSY).</summary>
     public static IOException Busy() => new("Ya se está usando el recurso solicitado. (0x800700AA)", unchecked((int)0x800700AA));
     public int IdChanges { get; private set; }
@@ -208,6 +214,8 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 throw Busy();
             }
             if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
+            if (phone.RefusesDeletes || phone.NoRecursiveDelete && phone._objects.Values.Any(o => o.Parent == objectId))
+                throw new IOException("MTP: el teléfono no dejó borrarlo.");   // lo que da WindowsMtp con S_FALSE
             var gone = new Queue<string>([objectId]);
             while (gone.TryDequeue(out var id))
             {

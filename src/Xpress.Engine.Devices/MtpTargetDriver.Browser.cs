@@ -98,10 +98,48 @@ public sealed partial class MtpTargetDriver
         // Lo de ahora, no lo visto: pudo cambiar desde fuera (el Explorador de Windows, el propio teléfono).
         lease.Forget(parent);
         if (!lease.List(parent).TryGetValue(name, out var entry)) return;   // ya no está
-        lease.Run(s => s.Delete(entry.Id), EditWait);   // con lo de dentro (DeleteWithRecursion)
-        lease.Forget(parent);
-        if (entry.IsFolder) lease.ForgetTree(where.StorageId, path);
-        lease.List(parent);
+        try
+        {
+            try { lease.Run(s => s.Delete(entry.Id), EditWait); }   // con lo de dentro (DeleteWithRecursion)
+            catch (Exception e) when (entry.IsFolder && IsDeviceError(e) && !MtpPhone.IsBusy(e))
+            {
+                // Hay teléfonos que no borran una carpeta con cosas dentro: se vacía y se vuelve a probar.
+            }
+            if (entry.IsFolder && StillThere())
+            {
+                DeleteInside(lease, entry.Id);
+                lease.Run(s => s.Delete(entry.Id), EditWait);
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException e)
+        {
+            throw new IOException($"MTP: no se pudo borrar «{name}»: {e.Message}", e);
+        }
+        finally
+        {
+            lease.Forget(parent);
+            if (entry.IsFolder) lease.ForgetTree(where.StorageId, path);
+        }
+        // Se comprueba: solo está borrado si el teléfono ya no lo tiene.
+        if (StillThere()) throw new IOException($"MTP: el teléfono no dejó borrar «{name}».");
+
+        bool StillThere()
+        {
+            lease.Forget(parent);
+            return lease.List(parent).ContainsKey(name);
+        }
+    }
+
+    /// <summary>Borra lo de dentro de una carpeta, de abajo arriba, sin pedir al teléfono que lo haga él.</summary>
+    private void DeleteInside(MtpPhone.Lease lease, string folderId)
+    {
+        lease.Forget(folderId);
+        foreach (var child in lease.List(folderId).Values.ToList())
+        {
+            if (child.IsFolder) DeleteInside(lease, child.Id);
+            lease.Run(s => s.Delete(child.Id), EditWait);
+        }
+        lease.Forget(folderId);
     }
 
     /// <summary>Con el teléfono cogido: lo de una carpeta, y con <paramref name="recursive"/> lo de todas las de dentro.</summary>

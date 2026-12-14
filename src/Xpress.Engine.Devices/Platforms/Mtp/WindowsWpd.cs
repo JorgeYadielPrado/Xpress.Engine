@@ -245,7 +245,8 @@ internal unsafe partial interface IPortableDeviceContent
     IPortableDeviceResources Transfer();
     void CreateObjectWithPropertiesOnly(IPortableDeviceValues values, nint* objectId);
     void CreateObjectWithPropertiesAndData(IPortableDeviceValues values, out IStream data, uint* optimalWriteBufferSize, nint* cookie);
-    void Delete(uint options, IPortableDevicePropVariantCollection objectIds, nint* results);
+    // S_FALSE: no se borró todo. Sin PreserveSig, .NET lo da por bueno en silencio.
+    [PreserveSig] int Delete(uint options, IPortableDevicePropVariantCollection objectIds, nint* results);
 }
 
 [GeneratedComInterface, Guid("10ECE955-CF41-4728-BFA0-41EEDF1BBF19")]

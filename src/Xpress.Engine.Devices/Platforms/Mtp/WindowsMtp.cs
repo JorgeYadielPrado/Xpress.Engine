@@ -132,7 +132,10 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         {
             var item = new PropVariant { Vt = VtLpwstr, Value = text };
             ids.Add(&item);   // la colección guarda su propia copia
-            _content.Delete(DeleteWithRecursion, ids, null);
+            var hr = _content.Delete(DeleteWithRecursion, ids, null);
+            if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            // S_FALSE: el teléfono no lo borró (o no todo). Nunca se da por borrado.
+            if (hr != 0) throw new IOException("MTP: el teléfono no dejó borrarlo.");
         }
         finally
         {

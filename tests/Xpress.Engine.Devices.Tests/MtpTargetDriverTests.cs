@@ -208,6 +208,39 @@ public sealed class MtpTargetDriverTests
     }
 
     [Fact]
+    public void A_phone_that_will_not_delete_a_full_folder_gets_it_emptied_first()
+    {
+        var phone = new FakeMtpPhone { NoRecursiveDelete = true };
+        var (_, driver) = Connect(phone);
+        var browser = Assert.IsAssignableFrom<ITargetBrowser>(driver);
+        browser.CreateFolder("Show");
+        browser.CreateFolder("Show/Extras");
+        Assert.NotNull(browser.List("", recursive: true, hidden: false));
+        phone.Put("Show/a.bin", [1, 2, 3]);
+        phone.Put("Show/Extras/b.bin", [4, 5]);
+
+        browser.Delete("Show");
+
+        Assert.Null(browser.Entry("Show"));
+        Assert.Empty(phone.Files);
+    }
+
+    [Fact]
+    public void A_delete_the_phone_refuses_is_an_error_never_a_silent_success()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = Assert.IsAssignableFrom<ITargetBrowser>(driver);
+        browser.CreateFolder("Show");
+        phone.Put("Show/a.bin", [1, 2, 3]);
+        phone.RefusesDeletes = true;
+
+        Assert.Throws<IOException>(() => browser.Delete("Show/a.bin"));
+        Assert.Throws<IOException>(() => browser.Delete("Show"));
+        Assert.Single(phone.Files);
+    }
+
+    [Fact]
     public void Deleting_from_the_explorer_waits_out_a_busy_phone_and_sees_what_changed_outside()
     {
         var phone = new FakeMtpPhone();
