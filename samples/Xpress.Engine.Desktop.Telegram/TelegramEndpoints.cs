@@ -25,8 +25,13 @@ public static class TelegramEndpoints
                 if (!me.Ok) return Results.BadRequest(new { error = me.Error });
                 bot = me.Value;
             }
+            var before = settings.Snapshot();
             if (settings.Set(request.Enabled, request.Chat, request.Interval, request.Token, bot) is { } error)
                 return Results.BadRequest(new { error });
+            var after = settings.Snapshot();
+            if (before.Enabled != after.Enabled || before.Chat != after.Chat || before.Bot != after.Bot || bot is not null
+                || request.Token is { Length: 0 })
+                await service.ResetAsync(ct);
             return Results.Ok(service.Status());
         });
         // Un mensaje de prueba al canal: así se ve que el bot es administrador y puede publicar.

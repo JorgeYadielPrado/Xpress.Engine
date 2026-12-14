@@ -44,6 +44,18 @@ public sealed class TelegramService(
 
     private TimeSpan Period() => TimeSpan.FromSeconds(settings.Snapshot().Interval);
 
+    /// <summary>
+    /// Se cambió el canal, el bot o se encendió/apagó: lo publicado antes ya no es de este canal (o se
+    /// apagó), así que se olvida y la próxima vuelta empieza de cero. Sin esto, apagar y encender con el
+    /// mismo canal editaba un mensaje viejo en vez de publicar uno nuevo.
+    /// </summary>
+    internal async Task ResetAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try { Publisher.Reset(); }
+        finally { _gate.Release(); }
+    }
+
     /// <summary>Una vuelta (también la usan las pruebas, sin esperar al reloj).</summary>
     internal async Task TickAsync(CancellationToken ct)
     {
