@@ -37,6 +37,7 @@ app.MapXpressEngine();
 if (options.PipeName is { } pipeName) app.StartShellPipe(pipeName);
 app.StopEngineOnShutdown();
 if (options.ParentId is { } parentId) app.WatchParent(parentId);
+app.ExitForSureOnStop();
 
 Console.WriteLine($"xpress-engine-server escuchando en http://127.0.0.1:{options.Port}"
     + (network is null ? " (sin red)" : $" y en el puerto {network.AgentPort} para otros equipos"));

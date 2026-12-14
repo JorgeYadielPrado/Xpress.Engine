@@ -40,6 +40,12 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Cuántas veces más contestará «ocupado» al renombrar (otro programa usándolo).</summary>
     public int BusyRenames { get; set; }
 
+    /// <summary>Cuántas veces más contestará «ocupado» al empezar una subida.</summary>
+    public int BusyCreates { get; set; }
+
+    /// <summary>Cuántas veces más contestará «ocupado» al borrar.</summary>
+    public int BusyDeletes { get; set; }
+
     /// <summary>El «ocupado» de WPD (ERROR_BUSY).</summary>
     public static IOException Busy() => new("Ya se está usando el recurso solicitado. (0x800700AA)", unchecked((int)0x800700AA));
     public int IdChanges { get; private set; }
@@ -163,6 +169,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
 
         public IMtpUpload CreateFile(string parentId, string name, long length, DateTime lastWriteUtc) => Call(() =>
         {
+            if (phone.BusyCreates > 0 && name != ".xpress-session")
+            {
+                phone.BusyCreates--;
+                throw Busy();
+            }
             if (phone._objects.Values.Any(o => o.Upload is not null)) phone.Violations.Add($"Dos subidas a la vez: {name}");
             var o = new Obj("o" + phone._nextId++, parentId, name, false, []);
             var upload = new Upload(phone, o, length);
@@ -191,6 +202,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         // Como DeleteWithRecursion: una carpeta se va con todo lo de dentro.
         public void Delete(string objectId) => Call(() =>
         {
+            if (phone.BusyDeletes > 0)
+            {
+                phone.BusyDeletes--;
+                throw Busy();
+            }
             if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
             var gone = new Queue<string>([objectId]);
             while (gone.TryDequeue(out var id))

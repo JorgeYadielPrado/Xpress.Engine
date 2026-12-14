@@ -14,11 +14,12 @@ public sealed class MtpTargetDriverTests
 
     private static TargetConfig Config => new() { Read = Read.Isolated(chunk: 64.KB(), maxRam: 256.KB()) };
 
-    private static (MtpDeviceProvider Provider, ITargetDriver Driver) Connect(FakeMtpPhone phone, TimeSpan? watchdog = null)
+    private static (MtpDeviceProvider Provider, ITargetDriver Driver) Connect(FakeMtpPhone phone, TimeSpan? watchdog = null, TimeSpan? phoneWait = null)
     {
         var provider = new MtpDeviceProvider(phone, phone)
         {
             Watchdog = watchdog ?? TimeSpan.FromSeconds(60),
+            PhoneWait = phoneWait ?? TimeSpan.FromSeconds(30),
             HungPause = TimeSpan.FromMilliseconds(500),
             InfoInterval = TimeSpan.Zero,    // cada repaso vuelve a leerlo (si puede)
             RetryInterval = TimeSpan.Zero,
@@ -130,6 +131,94 @@ public sealed class MtpTargetDriverTests
         Assert.Equal(new JobResult(3, 0, 0, 0), result);
         Assert.Equal(0, phone.BusyRenames);
         SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task A_phone_held_by_the_explorer_makes_files_wait_their_turn_without_spending_retries()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 3, size: 100_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone, phoneWait: TimeSpan.FromMilliseconds(100));
+        var mtp = Assert.IsType<MtpTargetDriver>(driver);
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        var retries = 0;
+        var waits = 0;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var events = engine.SubscribeEvents(cts.Token);   // suscrito ya, antes de copiar
+        var reader = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var e in events)
+                    if (e is FileRetrying) Interlocked.Increment(ref retries);
+                    else if (e is FileRequeued { Code: ReasonCode.DeviceBusy }) Interlocked.Increment(ref waits);
+            }
+            catch (OperationCanceledException) { /* fin */ }
+        }, Ct);
+
+        // El explorador tiene el teléfono cogido un buen rato (mucho más que lo que espera la copia).
+        var lease = mtp.Phone.Enter(FakeMtpPhone.PnpId, Timeout);
+        var job = engine.Copy([show], [target]);
+        await WaitUntilAsync(() => Volatile.Read(ref waits) >= 1, "la copia espera su turno");
+        await Task.Delay(TimeSpan.FromSeconds(4), Ct);   // sigue esperando: varias vueltas sin turno
+        lease.Dispose();
+
+        Assert.Equal(new JobResult(3, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        await cts.CancelAsync();
+        await reader;
+        Assert.Equal(0, retries);
+        Assert.InRange(waits, 1, 3);   // como mucho un aviso por fichero, no uno en cada vuelta
+        SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task A_phone_that_says_busy_for_a_long_while_makes_files_wait_without_spending_retries()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 3, size: 100_000);
+        // Mucho más «ocupado» que lo que aguanta una operación (5 veces): al abrir y al renombrar.
+        var phone = new FakeMtpPhone { BusyCreates = 12, BusyRenames = 12 };
+        var (_, driver) = Connect(phone);
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        var retries = 0;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var events = engine.SubscribeEvents(cts.Token);
+        var reader = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var e in events)
+                    if (e is FileRetrying or FileFailed) Interlocked.Increment(ref retries);
+            }
+            catch (OperationCanceledException) { /* fin */ }
+        }, Ct);
+
+        Assert.Equal(new JobResult(3, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        await cts.CancelAsync();
+        await reader;
+        Assert.Equal(0, retries);
+        Assert.Equal(0, phone.BusyCreates);
+        Assert.Equal(0, phone.BusyRenames);
+        SameTree(show, phone);
+    }
+
+    [Fact]
+    public void Deleting_from_the_explorer_waits_out_a_busy_phone_and_sees_what_changed_outside()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = Assert.IsAssignableFrom<ITargetBrowser>(driver);
+        browser.CreateFolder("Show");
+        Assert.NotNull(browser.List("", recursive: false, hidden: false));   // lo visto: la carpeta está
+        phone.BusyDeletes = 8;   // más de lo que aguanta una operación normal
+        browser.Delete("Show");
+        Assert.Equal(0, phone.BusyDeletes);
+        Assert.Null(browser.Entry("Show"));
     }
 
     [Fact]

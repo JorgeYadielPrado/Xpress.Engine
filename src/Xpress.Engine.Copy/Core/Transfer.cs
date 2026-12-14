@@ -68,6 +68,9 @@ internal sealed class Transfer
     /// <summary>Falló por un error que no es definitivo: se recopia solo si su dispositivo se desconecta o vuelve.</summary>
     public bool Transient { get; set; }
 
+    /// <summary>Ya se avisó de que espera porque el dispositivo está ocupado (se avisa una vez). Bajo <c>Sync</c>.</summary>
+    public bool BusyNoted { get; set; }
+
     /// <summary>Viene de un diario: puede que ya se completara justo antes del apagón. Bajo <see cref="CopyEngine.Sync"/>.</summary>
     public bool Restored { get; set; }
 

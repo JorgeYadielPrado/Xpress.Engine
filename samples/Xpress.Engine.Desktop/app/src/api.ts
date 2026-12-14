@@ -545,6 +545,8 @@ export const api = {
   events: (after: number) => call<FeedItem[]>(`/events?after=${after}`),
   /** Guarda en Descargas un .zip con el resumen, el registro, el historial, los ajustes y las sesiones, y lo muestra en el Finder. */
   exportLog: () => call<{ path: string }>('/log/export', { method: 'POST' }),
+  /** Abre la carpeta del registro en el Finder / Explorador, con el fichero de hoy señalado. */
+  openLogFolder: () => call<{ path: string }>('/log/open', { method: 'POST' }),
   /** Muestra u oculta dispositivos (se recuerda). Uno visible se activa como destino. */
   setDevicesVisible: (ids: string[], visible: boolean) =>
     call<Device[]>('/devices/visible', { method: 'POST', body: JSON.stringify({ ids, visible }) }),

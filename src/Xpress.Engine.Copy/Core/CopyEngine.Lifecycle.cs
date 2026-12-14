@@ -143,6 +143,20 @@ public sealed partial class CopyEngine
             {
                 WaitForDevice(t);
             }
+            else if (error is ReasonIOException { Code: ReasonCode.DeviceBusy })
+            {
+                // Ocupado con otra cosa (el explorador, otro programa): espera su turno sin gastar
+                // reintentos. Vuelve a la cola tras una pausa, para no dar vueltas en vacío, y avisa una vez.
+                t.State = TransferState.Pending;
+                if (!t.BusyNoted)
+                {
+                    t.BusyNoted = true;
+                    var why = Texts.Reason(ReasonCode.DeviceBusy);
+                    _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+                }
+                _background.Track(RequeueAfterAsync(t, Timings.BusyPause));
+                return;
+            }
             else if (permanent is not null)
             {
                 Count(t, -1);

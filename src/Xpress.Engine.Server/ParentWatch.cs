@@ -18,6 +18,29 @@ public static class ParentWatch
         });
     }
 
+    /// <summary>Lo que se deja al cierre ordenado antes de salir igual.</summary>
+    internal static readonly TimeSpan StopDeadline = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// Al pedir el cierre, el proceso sale seguro: si el cierre ordenado no acaba en
+    /// <see cref="StopDeadline"/> (un dispositivo que no suelta una operación, un teléfono colgado),
+    /// sale igual. Un servidor que se queda vivo tiene cogidos el puerto y el teléfono, y no deja
+    /// borrar lo que tenía abierto.
+    /// </summary>
+    public static void ExitForSureOnStop(this WebApplication app)
+    {
+        app.Lifetime.ApplicationStopping.Register(() =>
+        {
+            var deadline = new Thread(() =>
+            {
+                Thread.Sleep(StopDeadline);
+                Console.Error.WriteLine("xpress-engine-server: el cierre no terminó a tiempo; se sale igual.");
+                Environment.Exit(0);
+            }) { IsBackground = true, Name = "cierre seguro" };
+            deadline.Start();
+        });
+    }
+
     private static bool IsAlive(int id)
     {
         try

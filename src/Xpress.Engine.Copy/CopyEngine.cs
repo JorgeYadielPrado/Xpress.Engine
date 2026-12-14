@@ -159,6 +159,9 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     /// lo devuelve (la configuración debe coincidir o no indicarse).
     /// </summary>
     /// <summary>Pausa general: está todo el engine en pausa (<see cref="Pause"/>).</summary>
+    /// <summary>Lo que se espera al cerrar a la E/S abandonada antes de seguir cerrando.</summary>
+    internal static readonly TimeSpan AbandonedOnClose = TimeSpan.FromSeconds(5);
+
     public bool IsPaused => Volatile.Read(ref _paused);
 
     private bool _paused;
@@ -285,7 +288,9 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
 
         // Las marcas de sesión pendientes (se ponen o quitan en otro hilo) terminan antes de cerrar.
         // Igual con las tareas de fondo (comprobar un dispositivo, cortar su E/S), que pueden lanzar otras.
-        await _background.DrainAsync(Options.StallTimeout).ConfigureAwait(false);
+        // Lo abandonado (E/S que no respondió) ya se dio por perdido: al cerrar se le dan unos segundos
+        // para soltar lo suyo, no el plazo entero; esperar más solo deja el proceso vivo sin hacer nada.
+        await _background.DrainAsync(TimeSpan.FromTicks(Math.Min(Options.StallTimeout.Ticks, AbandonedOnClose.Ticks))).ConfigureAwait(false);
 
         // Lo que quedó en cola o esperando un reintento se cierra como cancelado.
         lock (Sync)

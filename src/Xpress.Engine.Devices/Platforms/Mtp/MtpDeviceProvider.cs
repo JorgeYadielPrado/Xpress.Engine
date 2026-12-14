@@ -61,7 +61,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
             if (_drivers.TryGetValue(root, out var known)) return known;
             if (!_phones.TryGetValue(parts[0], out var phone))
                 _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause };
-            var driver = new MtpTargetDriver(root, phone, () => Locate(root));
+            var driver = new MtpTargetDriver(root, phone, () => Locate(root)) { ProbeWait = PhoneWait };
             _drivers[root] = driver;
             return driver;
         }
@@ -80,6 +80,12 @@ public sealed class MtpDeviceProvider : IDeviceProvider
 
     /// <summary>Lo que puede tardar una operación con el teléfono antes de darla por colgada y cancelarla. Por defecto, 60 s.</summary>
     public TimeSpan Watchdog { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Lo que espera la copia su turno con el teléfono (el explorador, otra subida) antes de volver a la
+    /// cola sin gastar reintentos. Por defecto, 30 s.
+    /// </summary>
+    public TimeSpan PhoneWait { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Tras colgarse, cuánto se da el teléfono por desconectado. Por defecto, 10 s.</summary>
     public TimeSpan HungPause { get; init; } = TimeSpan.FromSeconds(10);

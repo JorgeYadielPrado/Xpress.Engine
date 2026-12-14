@@ -78,4 +78,11 @@ public enum ReasonCode
     /// Definitivo.
     /// </summary>
     SessionMarkerNeverCopied,
+
+    /// <summary>
+    /// El dispositivo está atendiendo otra cosa (un teléfono MTP que se explora o que sube a otro
+    /// almacenamiento) y no dio turno a tiempo. No es un fallo del fichero: vuelve a su cola sin gastar
+    /// reintentos y espera su turno.
+    /// </summary>
+    DeviceBusy,
 }

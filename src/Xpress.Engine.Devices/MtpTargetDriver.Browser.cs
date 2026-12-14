@@ -94,8 +94,11 @@ public sealed partial class MtpTargetDriver
         using var lease = _phone.Enter(where.PnpId, EditWait);
         var (folderPath, name) = Split(path);
         var parent = lease.Folder(where.StorageId, folderPath, create: false);
-        if (parent is null || !lease.List(parent).TryGetValue(name, out var entry)) return;   // ya no está
-        lease.Run(s => s.Delete(entry.Id));   // con lo de dentro (DeleteWithRecursion)
+        if (parent is null) return;   // ya no está
+        // Lo de ahora, no lo visto: pudo cambiar desde fuera (el Explorador de Windows, el propio teléfono).
+        lease.Forget(parent);
+        if (!lease.List(parent).TryGetValue(name, out var entry)) return;   // ya no está
+        lease.Run(s => s.Delete(entry.Id), EditWait);   // con lo de dentro (DeleteWithRecursion)
         lease.Forget(parent);
         if (entry.IsFolder) lease.ForgetTree(where.StorageId, path);
         lease.List(parent);

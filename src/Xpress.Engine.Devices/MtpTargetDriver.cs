@@ -28,6 +28,9 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
     private readonly MtpPhone _phone;
     private readonly Func<MtpLocation?> _locate;
 
+    /// <summary>El teléfono (para las pruebas: cogerlo como lo coge el explorador).</summary>
+    internal MtpPhone Phone => _phone;
+
     internal MtpTargetDriver(string root, MtpPhone phone, Func<MtpLocation?> locate)
     {
         Root = root;
@@ -80,8 +83,9 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         var where = Need();
-        // Espera lo que haga falta: el teléfono puede estar subiendo un fichero grande a otro almacenamiento.
-        var lease = _phone.Enter(where.PnpId, Timeout.InfiniteTimeSpan);
+        // Espera su turno (el explorador o una subida a otro almacenamiento), pero no sin plazo: si no
+        // llega, el fichero vuelve a la cola sin gastar reintentos (DeviceBusy) y lo intenta otra vez.
+        var lease = _phone.Enter(where.PnpId, ProbeWait);
         try
         {
             var (folderPath, name) = Split(request.Path);
@@ -93,6 +97,11 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             var upload = lease.Run(s => s.CreateFile(folder, partName, request.Length, request.LastWriteUtc));
             lease.Uploading(request.Path);
             return new Part(lease, upload, request, folder, folderPath, name);
+        }
+        catch (Exception e) when (MtpPhone.IsBusy(e))
+        {
+            lease.Dispose();
+            throw Busy(e);
         }
         catch
         {
@@ -173,6 +182,17 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         return slash < 0 ? ("", path) : (path[..slash], path[(slash + 1)..]);
     }
 
+    /// <summary>
+    /// El teléfono contestó «ocupado» (otro programa, o él mismo tras borrar mucho) incluso tras
+    /// repetir: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
+    /// </summary>
+    private static IOException Busy(Exception e)
+    {
+        var busy = EngineErrors.Reason(ReasonCode.DeviceBusy);
+        busy.Data["MtpError"] = e.Message;
+        return busy;
+    }
+
     private static bool IsDeviceError(Exception e) =>
         e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException;
 
@@ -197,7 +217,8 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var piece = data.Slice(done, Math.Min(slice, data.Length - done));
-                lease.Once(_ => upload.Write(piece.Span));
+                try { lease.Once(_ => upload.Write(piece.Span)); }
+                catch (Exception e) when (MtpPhone.IsBusy(e)) { throw Busy(e); }
             }
             _written += data.Length;
             return ValueTask.CompletedTask;
@@ -232,6 +253,10 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
                 lease.Run(s => s.Rename(part.Id, name));
                 lease.Forget(folder);
                 return ValueTask.CompletedTask;
+            }
+            catch (Exception e) when (MtpPhone.IsBusy(e))
+            {
+                throw Busy(e);
             }
             finally
             {

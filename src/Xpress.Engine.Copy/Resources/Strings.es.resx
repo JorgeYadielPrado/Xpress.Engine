@@ -18,6 +18,7 @@
   <data name="Reason_AlreadyThere" xml:space="preserve"><value>Ya está en el destino.</value></data>
   <data name="Reason_NotEnoughSpace" xml:space="preserve"><value>No hay espacio suficiente en el destino.</value></data>
   <data name="Reason_NoRoom" xml:space="preserve"><value>No cabe en el espacio libre del destino.</value></data>
+  <data name="Reason_DeviceBusy" xml:space="preserve"><value>El dispositivo está ocupado con otra cosa: el fichero espera su turno sin gastar reintentos.</value></data>
   <data name="Reason_SessionMarkerNeverCopied" xml:space="preserve"><value>La marca de sesión es de su dispositivo y nunca se copia.</value></data>
   <data name="Reason_Stalled" xml:space="preserve"><value>El disco no respondió en {0} s: se abandona el intento y se reintenta.</value></data>
   <data name="StallTimeoutPositive" xml:space="preserve"><value>StallTimeout tiene que ser positivo.</value></data>

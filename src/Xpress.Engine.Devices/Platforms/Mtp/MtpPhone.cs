@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy;
 namespace Xpress.Engine.Devices.Platforms.Mtp;
 
 /// <summary>
@@ -76,7 +77,8 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>Lo mismo, sin esperar más de <paramref name="timeout"/> (las sondas).</summary>
     public Lease Enter(string pnpId, TimeSpan timeout)
     {
-        if (!_gate.Wait(timeout)) throw new IOException("MTP: el teléfono está ocupado.");
+        // Ocupado: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
+        if (!_gate.Wait(timeout)) throw EngineErrors.Reason(ReasonCode.DeviceBusy);
         return new Lease(this, pnpId);
     }
 
@@ -120,6 +122,24 @@ internal sealed class MtpPhone(IMtpConnector connector)
         }
 
         public void Run(Action<IMtpSession> operation) => Run(s => { operation(s); return true; });
+
+        /// <summary>
+        /// Como <see cref="Run{T}(Func{IMtpSession, T})"/>, pero aguanta el «ocupado» hasta
+        /// <paramref name="patience"/>: lo que pide el usuario (borrar desde el explorador) no falla porque
+        /// el teléfono esté un rato atareado (tras borrar mucho, Android vuelve a mirar su almacenamiento).
+        /// </summary>
+        public void Run(Action<IMtpSession> operation, TimeSpan patience)
+        {
+            var until = DateTime.UtcNow + patience;
+            for (var attempt = 1; ; attempt++)
+            {
+                try { Once(operation); return; }
+                catch (Exception e) when (IsBusy(e) && DateTime.UtcNow < until)
+                {
+                    Thread.Sleep(TimeSpan.FromTicks(Math.Min((BusyPause * attempt).Ticks, TimeSpan.FromSeconds(1).Ticks)));
+                }
+            }
+        }
 
         /// <summary>
         /// Hace una operación una sola vez, con plazo: las de una subida en curso (escribir, confirmar,

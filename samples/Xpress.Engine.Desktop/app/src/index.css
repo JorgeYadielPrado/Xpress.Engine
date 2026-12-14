@@ -205,7 +205,8 @@ button.chip:hover{border-color:var(--accent)}
 .loghead{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .loghead.sp{margin-top:18px}
 .loghead h2{margin:0}
-.loghead .export{margin-left:auto;height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:8px}
+.loghead .export:first-of-type{margin-left:auto}
+.loghead .export{height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:8px}
 .loghead .export:disabled{opacity:.5}
 .logbar .search:focus-within{border-color:var(--accent)}
 .loglist{display:flex;flex-direction:column;gap:3px;user-select:text;font-variant-numeric:tabular-nums}

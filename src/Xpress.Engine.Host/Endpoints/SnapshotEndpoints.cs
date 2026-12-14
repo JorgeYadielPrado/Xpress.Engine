@@ -32,6 +32,24 @@ public static class SnapshotEndpoints
                 return Results.BadRequest(new { error = $"No se pudo guardar el registro: {e.Message}" });
             }
         });
+
+        // La carpeta del registro en el Finder / Explorador, con el fichero de hoy señalado.
+        app.MapPost("/api/log/open", async () =>
+        {
+            try
+            {
+                await feed.FlushAsync();
+                var today = feed.FileOf(DateOnly.FromDateTime(DateTime.Now));
+                if (today is null) return Results.BadRequest(new { error = "Este servidor no guarda el registro en disco." });
+                Directory.CreateDirectory(Path.GetDirectoryName(today)!);
+                shell.Reveal(File.Exists(today) ? today : Path.GetDirectoryName(today)!);
+                return Results.Ok(new { path = today });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                return Results.BadRequest(new { error = $"No se pudo abrir la carpeta del registro: {e.Message}" });
+            }
+        });
         return app;
     }
 }
