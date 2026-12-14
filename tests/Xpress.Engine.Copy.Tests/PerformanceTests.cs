@@ -32,8 +32,11 @@ public sealed class PerformanceTests
 
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = sharedRamMb * 1024L * 1024, SharedChunk = Chunk, MemoryMode = MemoryMode.Throughput }, new EngineServices { Io = io });
-        var fast = engine.AddTarget(fastDir.Path);
-        var slow = engine.AddTarget(slowDir.Path);
+        // A trozos por el lector compartido: con la copia directa de pequeños (por defecto) cada
+        // fichero sería una sola escritura y el lento apenas se retrasaría; no se mediría nada.
+        var chunked = new TargetConfig { SmallFiles = SmallFileCopy.Shared };
+        var fast = engine.AddTarget(fastDir.Path, chunked);
+        var slow = engine.AddTarget(slowDir.Path, chunked);
         io.BeforeWrite = (target, _) => target == slow ? Task.Delay(SlowPerBlock) : Task.CompletedTask;
 
         var clock = Stopwatch.StartNew();
