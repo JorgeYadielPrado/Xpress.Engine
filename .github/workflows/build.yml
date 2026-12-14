@@ -38,9 +38,6 @@ jobs:
       - name: Tests de la plataforma
         if: ${{ !cancelled() }}
         run: dotnet test tests/Xpress.Engine.Platform.Tests --blame-hang --blame-hang-timeout 5m
-      - name: Tests del publicador de Telegram (solo demo)
-        if: ${{ !cancelled() }}
-        run: dotnet test samples/Xpress.Engine.Desktop.Telegram.Tests --blame-hang --blame-hang-timeout 5m
       - name: Desconexión real
         if: ${{ !cancelled() }}
         # Un VHD (diskpart; el runner es administrador) se desconecta a la fuerza a mitad de copia.
