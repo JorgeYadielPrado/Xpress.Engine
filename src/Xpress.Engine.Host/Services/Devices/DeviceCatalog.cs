@@ -1,4 +1,5 @@
 using Xpress.Engine.Host.Hosting;
+using Xpress.Engine.Devices;
 
 namespace Xpress.Engine.Host.Services;
 
@@ -45,8 +46,8 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
 
     /// <summary>El dispositivo que contiene esa ruta (el de raíz más larga).</summary>
     public Device? DeviceOf(string root) => Cached()
-        .Where(d => (Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar)
-            .StartsWith(Path.TrimEndingDirectorySeparator(d.Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        .Where(d => DevicePaths.WithSeparator(root)
+            .StartsWith(DevicePaths.WithSeparator(d.Root), StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(d => d.Root.Length)
         .FirstOrDefault();
 
@@ -76,8 +77,7 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     {
         var v = Path.TrimEndingDirectorySeparator(volume);
         if (v.Length == 0 || volume == "/" || (OperatingSystem.IsMacOS() && v == "/System/Volumes/Data")) return true;
-        return (Path.TrimEndingDirectorySeparator(home) + Path.DirectorySeparatorChar)
-            .StartsWith(v + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return DevicePaths.WithSeparator(home).StartsWith(DevicePaths.WithSeparator(v), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsVolumeRoot(string root) =>
@@ -91,7 +91,9 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     {
         // Con su dispositivo en la lista, su nombre; sin él (aunque el engine aún no lo haya dado por
         // desconectado), el último que tuvo, o el que recuerda la red para un disco de otro equipo.
-        if (DeviceOf(t.Root) is not null || (t.IsConnected && remoteLabel(t.Root) is null))
+        // El dispositivo del sistema es la carpeta del usuario: en Windows contiene AppData (y los discos
+        // de otros equipos que se montan ahí); no es «su» dispositivo, que ya no está.
+        if (DeviceOf(t.Root) is { IsSystem: false } || (t.IsConnected && remoteLabel(t.Root) is null))
         {
             var name = NameOf(t.Root);
             lock (_sync) _lastNames[t.Id] = name;
@@ -108,8 +110,7 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
         var v = Path.TrimEndingDirectorySeparator(volume);
         if (v.Length == 0 || volume == "/")
             return !Cached().Any(d => !d.IsSystem && (root + "/").StartsWith(Path.TrimEndingDirectorySeparator(d.Root) + "/", StringComparison.OrdinalIgnoreCase));
-        return (Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar)
-            .StartsWith(v + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return DevicePaths.WithSeparator(root).StartsWith(DevicePaths.WithSeparator(v), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Nombre de una carpeta sin dispositivo conocido: «padre · carpeta», o solo la carpeta en /Volumes.</summary>

@@ -65,4 +65,22 @@ public sealed class DeviceHelpersTests
     [InlineData("zfs", "zfs")]
     public void FileSystemName_is_the_same_on_every_system(string raw, string expected) =>
         Assert.Equal(expected, DeviceProvider.FileSystemName(raw));
+
+    /// <summary>
+    /// Una raíz de volumen («/», «C:\») ya acaba en separador y Trim no se lo quita: sumarle otro daba
+    /// «//» o «C:\\» y nada quedaba dentro del disco del sistema (en Windows, el lector del disco del
+    /// sistema salía como «Disco del sistema» en vez de «Este equipo»).
+    /// </summary>
+    [Fact]
+    public async Task A_volume_root_contains_its_folders()
+    {
+        var volume = Path.GetPathRoot(Path.GetTempPath())!;
+        Assert.Equal(volume, DevicePaths.WithSeparator(volume));
+        Assert.Equal(Path.Combine(volume, "x") + Path.DirectorySeparatorChar, DevicePaths.WithSeparator(Path.Combine(volume, "x") + Path.DirectorySeparatorChar));
+
+        using var dir = new TempDir();
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dir.Path);
+        Assert.Contains(target, DevicePaths.TargetsIn(engine.Targets, volume));
+    }
 }

@@ -24,8 +24,18 @@ public static class DevicePaths
     /// <summary>Destinos cuya carpeta está dentro de ese dispositivo.</summary>
     public static IEnumerable<Target> TargetsIn(IReadOnlyList<Target> targets, string root)
     {
-        var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
-        return targets.Where(t =>
-            (Path.TrimEndingDirectorySeparator(t.Root) + Path.DirectorySeparatorChar).StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        var prefix = WithSeparator(root);
+        return targets.Where(t => WithSeparator(t.Root).StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// La ruta acabada en un solo separador, para comparar prefijos. «C:\» y «/» ya lo llevan:
+    /// <see cref="Path.TrimEndingDirectorySeparator(string)"/> no se lo quita a una raíz, así que
+    /// sumarle otro daba «C:\\» y nada estaba nunca dentro del disco del sistema en Windows.
+    /// </summary>
+    public static string WithSeparator(string path)
+    {
+        var p = Path.TrimEndingDirectorySeparator(path);
+        return Path.EndsInDirectorySeparator(p) ? p : p + Path.DirectorySeparatorChar;
     }
 }

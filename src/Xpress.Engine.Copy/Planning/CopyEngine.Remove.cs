@@ -101,9 +101,11 @@ public sealed partial class CopyEngine
     {
         folder = Path.TrimEndingDirectorySeparator(folder);
         path = Path.TrimEndingDirectorySeparator(path);
+        // «D:\» y «/» ya acaban en separador (Trim no se lo quita): no se les añade otro.
+        var prefix = Path.EndsInDirectorySeparator(folder) ? folder[..^1] : folder;
         return Planner.PathComparer.Equals(folder, path)
-            || path.StartsWith(folder + Path.DirectorySeparatorChar, ExplorerPaths.PathCase)
-            || path.StartsWith(folder + Path.AltDirectorySeparatorChar, ExplorerPaths.PathCase);
+            || path.StartsWith(prefix + Path.DirectorySeparatorChar, ExplorerPaths.PathCase)
+            || path.StartsWith(prefix + Path.AltDirectorySeparatorChar, ExplorerPaths.PathCase);
     }
 
     private static int Depth(string relative) => relative.Count(c => c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar);
