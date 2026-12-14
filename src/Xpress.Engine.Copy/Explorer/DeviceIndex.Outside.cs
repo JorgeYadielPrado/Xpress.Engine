@@ -106,7 +106,7 @@ internal sealed partial class DeviceIndex
                 foreach (var (rel, length, since) in check)
                 {
                     long now;
-                    try { var info = new FileInfo(Full(rel)); if (!info.Exists) { Drop(rel); continue; } now = info.Length; }
+                    try { if (EntryAt(rel) is not { IsFolder: false } info) { Drop(rel); continue; } now = info.Length; }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Drop(rel); continue; }
                     lock (_sync)
                     {
@@ -166,7 +166,7 @@ internal sealed partial class DeviceIndex
         HashSet<string> ContentOf(string name)
         {
             if (contents.TryGetValue(name, out var c)) return c;
-            try { c = ReadDisk(Full(Path.Combine(rel, name))).Select(e => e.Name).ToHashSet(Planner.PathComparer); }
+            try { c = (List(Path.Combine(rel, name)) ?? []).Select(e => e.Name).ToHashSet(Planner.PathComparer); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { c = []; }
             return contents[name] = c;
         }

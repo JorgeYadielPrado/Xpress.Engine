@@ -122,10 +122,9 @@ internal sealed partial class DeviceIndex
         if (known is null) return false;
         try
         {
-            var full = Full(Path.Combine(rel, name));
-            if (known.IsFolder) return Directory.Exists(full);
-            var info = new FileInfo(full);
-            return info.Exists && info.Length == known.Length && info.LastWriteTimeUtc == known.LastWriteUtc;
+            var now = EntryAt(Path.Combine(rel, name));
+            if (known.IsFolder) return now is { IsFolder: true };
+            return now is { IsFolder: false } && now.Length == known.Length && now.LastWriteUtc == known.LastWriteUtc;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

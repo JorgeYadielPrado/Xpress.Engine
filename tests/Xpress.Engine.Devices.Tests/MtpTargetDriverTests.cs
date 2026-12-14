@@ -515,4 +515,37 @@ public sealed class MtpTargetDriverTests
         Assert.Equal(2, target.WorkCount);
         Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);
     }
+
+    /// <summary>
+    /// El celular se indexa como un disco (por su driver): se ve el pulso del indexado y el tamaño de
+    /// sus carpetas. Lo que borra la app no cuenta como «borrado fuera».
+    /// </summary>
+    [Fact]
+    public async Task A_phone_is_indexed_through_its_driver_like_a_disk()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 4, size: 100_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(4, target.WorkCount);
+
+        // Raíz, Show y Show/Extras, leídos por el driver.
+        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado entero");
+        Assert.Equal(4, target.WorkCount);   // indexar no da nada por borrado
+        var show0 = target.Browse("").Entries.Single(e => e.Name == "Show");
+        Assert.Equal(3, show0.Items);        // e0, e2 y Extras: del índice
+        Assert.NotNull(show0.Size);          // el tamaño de la carpeta sale del índice
+
+        // Borrar desde la app: deja de contar una vez, y no como «borrado fuera».
+        var result = target.Delete([Path.Combine("Show", "e0.bin")], cancellationToken: Ct);
+        Assert.Empty(result.Failed);
+        Assert.Equal(3, target.WorkCount);
+        await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el índice al día");
+        target.Browse("Show");
+        Assert.Equal(3, target.WorkCount);
+        Assert.Equal(3, engine.GetSnapshot().Targets.Single().FilesDone);
+    }
 }

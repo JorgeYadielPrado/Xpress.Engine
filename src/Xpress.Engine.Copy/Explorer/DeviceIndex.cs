@@ -45,6 +45,7 @@ internal sealed partial class DeviceIndex
     private readonly Func<bool> _connected;
     private readonly Func<bool> _busy;
     private readonly Func<string, bool> _ownLive;
+    private readonly ITargetBrowser? _browser;
     private readonly CancellationTokenSource _cts;
     private readonly CancellationToken _ct;
     private Task? _worker;
@@ -103,8 +104,14 @@ internal sealed partial class DeviceIndex
     /// <param name="ownLive">¿Esa ruta completa (o algo dentro) la está escribiendo ahora el engine?</param>
     /// <param name="texts">Los textos de los errores.</param>
     /// <param name="ct">Cierre del engine.</param>
-    public DeviceIndex(IClock clock, string root, IndexDepth depth, int maxFolders, Func<bool> connected, Func<bool> busy, Func<string, bool> ownLive, Texts texts, CancellationToken ct)
+    /// <param name="browser">
+    /// El explorador del driver si el destino no es una carpeta de este equipo (un celular): se lee a
+    /// través de él, y nunca mientras el destino escribe (solo hace una operación a la vez).
+    /// </param>
+    public DeviceIndex(IClock clock, string root, IndexDepth depth, int maxFolders, Func<bool> connected, Func<bool> busy, Func<string, bool> ownLive, Texts texts, CancellationToken ct,
+        ITargetBrowser? browser = null)
     {
+        _browser = browser;
         _clock = clock;
         _texts = texts;
         _ownLive = ownLive;
@@ -233,6 +240,8 @@ internal sealed partial class DeviceIndex
                 }
                 // Mientras el destino escribe, el lector de fondo va despacio para no quitarle velocidad.
                 if (_busy()) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
+                // Un celular hace una sola operación a la vez: mientras copia, el índice espera entero.
+                while (_browser is not null && _busy() && _connected()) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
                 await _diskTurn.WaitAsync(_ct).ConfigureAwait(false);
                 lock (_sync) _reading = true;
                 try { Read(next.Rel); }

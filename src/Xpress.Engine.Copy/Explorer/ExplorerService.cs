@@ -29,8 +29,9 @@ internal sealed partial class ExplorerService(
     /// </summary>
     public DeviceIndex? IndexFor(Target target)
     {
-        // De momento, el índice solo sabe recorrer carpetas de este equipo.
-        if (!options.ExplorerCache || !target.Driver.Capabilities.FileSystem) return null;
+        // Una carpeta de este equipo se lee del disco; un celular, por el explorador de su driver.
+        if (!options.ExplorerCache) return null;
+        if (!target.Driver.Capabilities.FileSystem && BrowserOf(target) is null) return null;
         DeviceIndex? old = null;
         DeviceIndex? result;
         lock (_sync)
@@ -151,7 +152,8 @@ internal sealed partial class ExplorerService(
             busy: () => host.IsWriting(target),
             ownLive: full => host.HasLiveAt(target, full),
             texts,
-            shutdown);
+            shutdown,
+            BrowserOf(target));
         // Lo que cambia en una carpeta se avisa a quien la mira (y a las que la contienen, por su tamaño).
         index.FolderChanged += folder =>
         {

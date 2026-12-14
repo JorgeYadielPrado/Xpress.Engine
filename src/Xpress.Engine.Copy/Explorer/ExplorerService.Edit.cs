@@ -14,7 +14,9 @@ internal sealed partial class ExplorerService
         {
             if (browser.Entry(DriverPath(target, full)) is not null) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
             browser.CreateFolder(DriverPath(target, full));
-            return Path.GetRelativePath(Path.GetFullPath(target.Root), full);
+            var made = Path.GetRelativePath(Path.GetFullPath(target.Root), full);
+            IndexFor(target)?.FolderCreated(made);
+            return made;
         }
         if (Directory.Exists(full) || File.Exists(full)) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
         Directory.CreateDirectory(full);
@@ -65,6 +67,7 @@ internal sealed partial class ExplorerService
         if (BrowserOf(target) is { } browser)
             return host.WhileDeleting(target, items, () =>
             {
+                using var quiet = IndexFor(target)?.HoldReading();   // el índice no lee el celular mientras
                 var result = DeleteWith(browser, target, root, items, progress, ct);
                 if (!result.Cancelled) RemoveEmptyFoldersWith(browser, target, root, parents);
                 return result;
@@ -128,9 +131,17 @@ internal sealed partial class ExplorerService
         if (browser.Entry(DriverPath(target, full)) is null) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
         if (!Planner.PathComparer.Equals(full, to) && browser.Entry(DriverPath(target, to)) is not null)
             throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
-        browser.Move(DriverPath(target, full), DriverPath(target, to));
         var root = Path.GetFullPath(target.Root);
         var (oldRel, newRel) = (Path.GetRelativePath(root, full), Path.GetRelativePath(root, to));
+        var index = IndexFor(target);
+        index?.Expect(oldRel);
+        index?.Expect(newRel);
+        try
+        {
+            browser.Move(DriverPath(target, full), DriverPath(target, to));
+            index?.Renamed(oldRel, newRel);
+        }
+        finally { index?.Done(oldRel); index?.Done(newRel); }
         host.Renamed(target, oldRel, newRel);   // lo entregado sigue siendo lo entregado, con su ruta nueva
         return newRel;
     }
@@ -141,6 +152,29 @@ internal sealed partial class ExplorerService
         var deleted = new List<(string Rel, long Length)>();
         var failed = new List<(string Path, string Reason)>();
         var missing = new List<string>();
+        // Lo que se va a borrar no es «borrado fuera de la app» aunque el índice lo note antes.
+        var index = IndexFor(target);
+        var rels = items.Select(full => Path.GetRelativePath(root, full)).ToList();
+        foreach (var rel in rels) index?.Expect(rel);
+        var gone = new HashSet<string>(Planner.PathComparer);   // lo pedido que ya no está
+        try { return DeleteWithCore(browser, target, root, items, progress, ct, deleted, failed, missing, gone); }
+        finally
+        {
+            if (index is not null)
+                foreach (var rel in rels)
+                {
+                    // Lo que ya no está sale de la memoria (no es «borrado fuera»); lo demás se relee.
+                    if (gone.Contains(rel)) index.Removed(rel);
+                    else index.MarkStale(rel);
+                    index.MarkStale(Path.GetDirectoryName(rel) ?? "");
+                    index.Done(rel);
+                }
+        }
+    }
+
+    private DeleteResult DeleteWithCore(ITargetBrowser browser, Target target, string root, List<string> items, IProgress<DeleteProgress>? progress, CancellationToken ct,
+        List<(string Rel, long Length)> deleted, List<(string Path, string Reason)> failed, List<string> missing, HashSet<string> gone)
+    {
         // Primero lo que hay (todo lo de dentro de cada carpeta, también lo oculto): así se sabe el total.
         var found = items.Select(full => (Full: full, Entry: browser.Entry(DriverPath(target, full)))).ToList();
         var filesOf = found.ToDictionary(f => f.Full,
@@ -175,15 +209,21 @@ internal sealed partial class ExplorerService
             {
                 // Ya no estaba (se borró desde fuera): no es un fallo, pero lo entregado ahí deja de contar.
                 missing.Add(rel);
+                gone.Add(rel);
                 progress?.Report(new DeleteProgress(++done, total, freed));
             }
-            else if (!entry.IsFolder) DeleteFile(entry);
+            else if (!entry.IsFolder)
+            {
+                var before = deleted.Count;
+                DeleteFile(entry);
+                if (deleted.Count > before) gone.Add(rel);
+            }
             else
             {
                 var before = failed.Count;
                 foreach (var file in filesOf[full]) DeleteFile(file);
                 if (failed.Count > before || ct.IsCancellationRequested) continue;   // la carpeta se queda con lo que no se pudo borrar
-                try { browser.Delete(entry.Path); }
+                try { browser.Delete(entry.Path); gone.Add(rel); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     failed.Add((rel, texts.Reason(ReasonCode.DeleteFailed, e.Message).Text));

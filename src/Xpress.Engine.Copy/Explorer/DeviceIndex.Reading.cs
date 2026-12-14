@@ -73,9 +73,9 @@ internal sealed partial class DeviceIndex
     /// <summary>Lee la carpeta del disco y la guarda. Avisa si cambió respecto a lo que se sabía.</summary>
     private List<DiskEntry> Read(string rel)
     {
-        var full = Full(rel);
         Interlocked.Increment(ref _diskReads);
-        if (!Directory.Exists(full))
+        var listed = List(rel);
+        if (listed is null)
         {
             // Con el dispositivo fuera no falta nada: solo no se ve.
             List<(string, long)> lost = [];
@@ -84,7 +84,7 @@ internal sealed partial class DeviceIndex
             Report(lost);
             throw _texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
         }
-        var entries = ReadDisk(full);
+        var entries = listed;
         bool changed;
         List<(string, long)> gone = [];
         lock (_sync)
@@ -152,7 +152,43 @@ internal sealed partial class DeviceIndex
         return entries;
     }
 
-    private bool Present() => _connected() && Directory.Exists(_root);
+    private bool Present() => _connected() && (_browser is not null || Directory.Exists(_root));
+
+    /// <summary>La ruta del driver (con <c>/</c>) de una ruta dentro del destino.</summary>
+    private static string DriverRel(string rel) => rel.Replace(Path.DirectorySeparatorChar, '/');
+
+    /// <summary>
+    /// Lo que hay en la carpeta, sin subcarpetas: del disco o, en un celular, de su driver. Null si la
+    /// carpeta no existe. Un celular ocupado contesta con lo último que vio: eso no vale para el índice
+    /// (podría dar por borrado lo recién copiado), así que se deja para luego.
+    /// </summary>
+    private List<DiskEntry>? List(string rel)
+    {
+        if (_browser is null)
+        {
+            var full = Full(rel);
+            return Directory.Exists(full) ? ReadDisk(full) : null;
+        }
+        var listing = _browser.Browse(DriverRel(rel));
+        if (listing.FromCache) throw EngineErrors.Reason(ReasonCode.TargetBusy, _root, "");
+        return listing.Entries?
+            .Where(e => !e.Hidden && !Planner.PathComparer.Equals(Name(e.Path), SessionMarker.FileName))
+            .Select(e => new DiskEntry(Name(e.Path), e.IsFolder, e.Length, e.LastWriteUtc))
+            .ToList();
+        static string Name(string path) => path[(path.LastIndexOf('/') + 1)..];
+    }
+
+    /// <summary>Esa entrada (fichero o carpeta), del disco o del driver; null si no está.</summary>
+    private DiskEntry? EntryAt(string rel)
+    {
+        var name = Path.GetFileName(rel);
+        if (_browser is not null)
+            return _browser.Entry(DriverRel(rel)) is { } e ? new DiskEntry(name, e.IsFolder, e.Length, e.LastWriteUtc) : null;
+        var full = Full(rel);
+        if (Directory.Exists(full)) return new DiskEntry(name, true, 0, Directory.GetLastWriteTimeUtc(full));
+        var info = new FileInfo(full);
+        return info.Exists ? new DiskEntry(name, false, info.Length, info.LastWriteTimeUtc) : null;
+    }
 
     private void Report(List<(string, long)> gone)
     {
