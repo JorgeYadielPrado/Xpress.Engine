@@ -146,6 +146,36 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
     }
 
     [Fact]
+    public async Task With_the_virtual_explorer_exploring_never_pauses_the_copy()
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var (_, inner) = AddPhone("SERIE5", "int");
+        var (_, sd) = AddPhone("SERIE5", "sd");
+        inner.SetVirtualExplorer(true);
+
+        // Abierto en virtual: ni este almacenamiento ni el otro se paran, y lo que se manda copiar termina.
+        var open = await (await host.Http.PostAsync($"/api/targets/{inner.Id}/explore", null, Ct)).EnsureSuccessStatusCode()
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.False(open.GetProperty("pausesCopy").GetBoolean());
+        Assert.False(inner.IsPaused);
+        Assert.False(sd.IsPaused);
+        var job = engine.Copy([MakeShow("origen-virtual", 3, 100_000)], [inner]);
+        Assert.Equal(3, (await job.Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct)).Completed);
+        Assert.False((await TargetView(inner.Id)).GetProperty("exploring").GetBoolean());
+        (await host.Http.DeleteAsync($"/api/targets/{inner.Id}/explore", Ct)).EnsureSuccessStatusCode();
+
+        // Abierto sin virtual (pausa) y pasado a virtual: el siguiente vistazo lo reanuda.
+        inner.SetVirtualExplorer(false);
+        (await host.Http.PostAsync($"/api/targets/{inner.Id}/explore", null, Ct)).EnsureSuccessStatusCode();
+        Assert.True(inner.IsPaused);
+        inner.SetVirtualExplorer(true);
+        (await host.Http.GetAsync($"/api/targets/{inner.Id}/browse", Ct)).EnsureSuccessStatusCode();
+        Assert.False(inner.IsPaused);
+        Assert.False(sd.IsPaused);
+        (await host.Http.DeleteAsync($"/api/targets/{inner.Id}/explore", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task An_explorer_that_stops_looking_expires_and_a_manual_pause_wins()
     {
         var engine = host.Services.GetRequiredService<CopyEngine>();
