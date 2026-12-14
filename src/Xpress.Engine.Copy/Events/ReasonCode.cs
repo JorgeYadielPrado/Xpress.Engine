@@ -136,4 +136,10 @@ public enum ReasonCode
 
     /// <summary>No se pudo renombrar en el teléfono ({0}: nombre; {1}: el error del sistema).</summary>
     PhoneRenameFailed,
+
+    /// <summary>
+    /// El dispositivo está pero no dejó leer su marca de sesión (ocupado): no se sabe si es una sesión que
+    /// vuelve, así que no se da de alta ahora; se reintenta ({0}: la raíz).
+    /// </summary>
+    MarkerUnreadable,
 }

@@ -15,8 +15,8 @@ internal sealed partial class ExplorerService
         if (remembered == true) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
         if (BrowserOf(target) is { } browser)
         {
-            // El driver no crea encima de un nombre cogido: sin virtual, se le pregunta antes, como siempre.
-            if (!IsVirtual(target) && browser.Entry(DriverPath(target, full)) is not null)
+            // Sin virtual, se le pregunta antes si el nombre está cogido, salvo que lo mire él al crear.
+            if (!IsVirtual(target) && !browser.ChecksNames && browser.Entry(DriverPath(target, full)) is not null)
                 throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
             browser.CreateFolder(DriverPath(target, full));
             var made = Path.GetRelativePath(Path.GetFullPath(target.Root), full);
@@ -140,14 +140,14 @@ internal sealed partial class ExplorerService
     private string RenameWith(ITargetBrowser browser, Target target, string full, string to, string newName)
     {
         // En virtual, en la memoria; lo que no sepa lo comprueba el driver al renombrar. Sin virtual, se
-        // le pregunta antes, como siempre.
+        // le pregunta antes, salvo que lo mire él al renombrar.
         var onlyCase = Planner.PathComparer.Equals(full, to);
         if (IsVirtual(target))
         {
             if (Remembered(target, full, out _) == false) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
             if (!onlyCase && Remembered(target, to, out _) == true) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
         }
-        else
+        else if (!browser.ChecksNames)
         {
             if (browser.Entry(DriverPath(target, full)) is null) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
             if (!onlyCase && browser.Entry(DriverPath(target, to)) is not null)

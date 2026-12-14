@@ -218,6 +218,26 @@ public sealed class MtpDeviceProvider : IDeviceProvider
         ReadFailed?.Invoke(name, e);
     }
 
+    /// <summary>
+    /// Lo corto de un almacenamiento: la inicial de cada palabra («Almacenamiento interno compartido» →
+    /// «AIC», «Tarjeta SD de SanDisk» → «TSDS»). Una sigla («SD») va entera; las palabras de enlace
+    /// («de», «of»: minúsculas de hasta tres letras) no cuentan. Una sola palabra se queda como está.
+    /// </summary>
+    internal static string Initials(string description)
+    {
+        var words = description.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length < 2) return description;
+        var result = new System.Text.StringBuilder();
+        foreach (var word in words)
+        {
+            if (!char.IsLetterOrDigit(word[0])) continue;
+            if (word.Length > 1 && word.All(c => char.IsUpper(c) || char.IsDigit(c))) result.Append(word);   // sigla
+            else if (word.Length <= 3 && word.All(char.IsLower)) continue;                                  // enlace
+            else result.Append(char.ToUpperInvariant(word[0]));
+        }
+        return result.Length < 2 ? description : result.ToString();
+    }
+
     /// <summary>Un dispositivo por almacenamiento; nada si no es MTP o no enseña almacenamientos.</summary>
     internal static IReadOnlyList<DeviceInfo> Describe(string pnpId, WpdDevice device, System.Globalization.CultureInfo? culture = null)
     {
@@ -234,9 +254,9 @@ public sealed class MtpDeviceProvider : IDeviceProvider
             result.Add(new DeviceInfo(
                 Id: $"mtp:{pnpId}|{storageKey}",
                 Root: RootFor(pnpId, device, storage),
-                // «Galaxy S21 (Tarjeta SD)»: entre paréntesis, como la letra de un disco, para que se vea
-                // de qué almacenamiento es también donde solo cabe el nombre.
-                Label: description is null ? name : DeviceTexts.Format("PhoneStorageName", culture, name, description),
+                // «Galaxy S21 (AIC)»: las iniciales entre paréntesis, como la letra de un disco, para que se
+                // vea de qué almacenamiento es también donde solo cabe el nombre.
+                Label: description is null ? name : DeviceTexts.Format("PhoneStorageName", culture, name, Initials(description)),
                 Kind: DeviceKind.Phone,
                 Bus: DeviceBus.Usb,
                 IsRemovable: true,

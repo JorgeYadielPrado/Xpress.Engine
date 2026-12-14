@@ -601,13 +601,8 @@ public sealed class MtpTargetDriverTests
     {
         var phone = new FakeMtpPhone();
         var (_, driver) = Connect(phone);
-        var browser = (ITargetBrowser)driver;
-        for (var i = 0; i < 6; i++)
-        {
-            browser.CreateFolder($"A{i}");
-            browser.CreateFolder($"A{i}/B");
-            browser.CreateFolder($"A{i}/B/C");
-        }
+        // Ya en el teléfono (no creadas por el driver, que las sabría sin leerlas): el índice las lee.
+        for (var i = 0; i < 6; i++) phone.Put($"A{i}/B/C/f.txt", [1]);
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
         phone.ComListFailures = 4;
@@ -774,5 +769,26 @@ public sealed class MtpTargetDriverTests
         phone.FoldersVanish = false;
         browser.CreateFolder("Nueva");
         Assert.True(browser.Entry("Nueva")!.IsFolder);
+    }
+
+    [Fact]
+    public void Creating_a_folder_asks_the_phone_for_it_alone_and_never_reads_its_parent_again()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+        phone.Put("Fotos/a.jpg", [1]);
+        Assert.Single(browser.Browse("Fotos").Entries!);
+
+        var before = phone.FolderLists;
+        browser.CreateFolder("Fotos/Nueva");
+        browser.CreateFolder("Fotos/Nueva/Dentro");   // la recién creada se sabe vacía: tampoco se lee
+
+        Assert.Equal(before, phone.FolderLists);
+        Assert.Contains(browser.Browse("Fotos").Entries!, e => e is { Path: "Fotos/Nueva", IsFolder: true });
+        Assert.True(browser.Entry("Fotos/Nueva/Dentro")!.IsFolder);
+        Assert.True(browser.ChecksNames);
+        var taken = Assert.Throws<IOException>(() => browser.CreateFolder("Fotos/Nueva"));
+        Assert.Equal(ReasonCode.PhoneNameTaken, EngineErrors.ReasonOf(taken));
     }
 }

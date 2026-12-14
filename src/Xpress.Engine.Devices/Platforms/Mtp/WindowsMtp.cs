@@ -49,20 +49,34 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         WindowsWpd.EnsureCom();
         var result = new List<MtpEntry>();
         foreach (var id in WindowsWpd.Children(_content, parentId))
-        {
-            var values = Properties.GetValues(id, 0);
-            try
-            {
-                var type = WindowsWpd.ReadGuid(values, Keys.ObjectContentType);
-                var name = WindowsWpd.ReadString(values, Keys.ObjectOriginalFileName) ?? WindowsWpd.ReadString(values, Keys.ObjectName);
-                if (name is null) continue;
-                var folder = type == ContentTypeFolder || type == WindowsWpd.ContentTypeFunctionalObject;
-                var length = folder ? 0 : (long)Math.Min(WindowsWpd.ReadUInt64(values, Keys.ObjectSize), long.MaxValue);
-                result.Add(new MtpEntry(id, name, folder, length, ReadDate(values, Keys.ObjectDateModified)));
-            }
-            finally { WindowsWpd.Release(values); }
-        }
+            if (Read(id) is { } entry) result.Add(entry);
         return result;
+    }
+
+    public MtpEntry? Entry(string objectId)
+    {
+        WindowsWpd.EnsureCom();
+        try { return Read(objectId); }
+        // El teléfono no tiene ese id (no se creó o ya no está); «ocupado» y lo demás siguen siendo errores.
+        catch (COMException e) when (e.HResult is unchecked((int)0x80070490) or unchecked((int)0x80070002))
+        {
+            return null;
+        }
+    }
+
+    private MtpEntry? Read(string id)
+    {
+        var values = Properties.GetValues(id, 0);
+        try
+        {
+            var type = WindowsWpd.ReadGuid(values, Keys.ObjectContentType);
+            var name = WindowsWpd.ReadString(values, Keys.ObjectOriginalFileName) ?? WindowsWpd.ReadString(values, Keys.ObjectName);
+            if (name is null) return null;
+            var folder = type == ContentTypeFolder || type == WindowsWpd.ContentTypeFunctionalObject;
+            var length = folder ? 0 : (long)Math.Min(WindowsWpd.ReadUInt64(values, Keys.ObjectSize), long.MaxValue);
+            return new MtpEntry(id, name, folder, length, ReadDate(values, Keys.ObjectDateModified));
+        }
+        finally { WindowsWpd.Release(values); }
     }
 
     public string CreateFolder(string parentId, string name)

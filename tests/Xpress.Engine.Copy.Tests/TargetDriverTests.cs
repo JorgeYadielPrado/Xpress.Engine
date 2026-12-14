@@ -291,6 +291,63 @@ public sealed class TargetDriverTests
     }
 
     [Fact]
+    public async Task A_phone_that_comes_back_busy_is_not_taken_for_a_new_one_and_reattaches_when_it_answers()
+    {
+        // Al volver a conectarlo, Windows lo tiene cogido un momento y no deja leer la marca. Darlo de
+        // alta como nuevo perdería su sesión: se rechaza para que se intente otra vez.
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 4, size: 600_000);
+        var phone = new FakeMtpDriver();
+        var pulled = 0;
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(phone);
+        phone.BeforeWrite = (_, written) =>
+        {
+            if (written >= 128.KB() && phone.Files.Count >= 1 && Interlocked.Exchange(ref pulled, 1) == 0) phone.Unplug();
+        };
+        var job = engine.Copy([show], [target]);
+        await WaitUntilAsync(() => !target.IsConnected, "desconectado");
+
+        phone.BeforeWrite = null;
+        phone.MarkerBusy = true;
+        phone.Plug();
+        var refused = Assert.ThrowsAny<IOException>(() => engine.AddTarget(new SameDevice(phone)));
+        Assert.Equal(ReasonCode.MarkerUnreadable, EngineErrors.ReasonOf(refused));
+        Assert.Single(engine.Targets);
+
+        phone.MarkerBusy = false;
+        var again = new SameDevice(phone);
+        Assert.Same(target, engine.AddTarget(again));
+        Assert.Single(engine.Targets);
+        Assert.Equal(new JobResult(4, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == target.Id && r.How == ReconnectHow.Marker);
+        SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task A_connected_phone_that_does_not_let_read_its_marker_is_not_disconnected()
+    {
+        // Una marca que no se deja leer (teléfono ocupado) no es una marca que falta: no se da por otro.
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 2, size: 100_000);
+        var phone = new FakeMtpDriver();
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(phone);
+        Assert.Equal(new JobResult(2, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.True(phone.HasMarker);
+
+        phone.MarkerBusy = true;
+        var ticks = engine.ReconnectTicks;
+        await WaitUntilAsync(() => engine.ReconnectTicks >= ticks + 4, "varias sondas con la marca ilegible");
+        Assert.True(target.IsConnected);
+        Assert.DoesNotContain(log.Of<TargetDisconnected>(), d => d.TargetId == target.Id);
+    }
+
+    [Fact]
     public async Task A_phone_that_hangs_is_cut_by_the_stall_probe_and_resumes_when_it_answers()
     {
         using var src = new TempDir("src");
@@ -405,6 +462,7 @@ public sealed class TargetDriverTests
         }
         public bool DeletePart(string path) => phone.DeletePart(path);
         public Guid? ReadMarker() => phone.ReadMarker();
+        public bool TryReadMarker(out Guid? marker) => phone.TryReadMarker(out marker);
         public void WriteMarker(Guid sessionId) => phone.WriteMarker(sessionId);
         public void DeleteMarker() => phone.DeleteMarker();
     }

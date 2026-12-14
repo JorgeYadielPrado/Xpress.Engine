@@ -18,6 +18,9 @@ public sealed partial class MtpTargetDriver
     /// </summary>
     public TimeSpan EditWait { get; init; } = TimeSpan.FromMinutes(30);
 
+    /// <summary>Crear y renombrar miran el nombre con el teléfono ya cogido: nadie pregunta antes.</summary>
+    public bool ChecksNames => true;
+
     public TargetListing Browse(string folder)
     {
         var where = Need();
@@ -72,15 +75,18 @@ public sealed partial class MtpTargetDriver
         var parent = lease.Folder(where.StorageId, folderPath, create: false)
             ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, folderPath);
         if (lease.List(parent).ContainsKey(name)) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, name);
-        try { lease.Run(s => s.CreateFolder(parent, name), EditWait); }
+        string id;
+        try { id = lease.Run(s => s.CreateFolder(parent, name), EditWait); }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneCreateFailed, name, e.Message);
         }
-        // Lo de ahora, no lo visto: nunca se da por creada una carpeta que el teléfono no enseña.
-        lease.Forget(parent);
-        if (!lease.List(parent).TryGetValue(name, out var made) || !made.IsFolder)
+        // Nunca se da por creada una carpeta que el teléfono no enseña: se le pregunta por ella sola, no
+        // se vuelve a leer la carpeta de arriba entera (con miles de fotos, tarda).
+        var made = lease.Run(s => s.Entry(id), EditWait);
+        if (made is not { IsFolder: true })
             throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneFolderNotCreated, name);
+        lease.Added(parent, made);
     }
 
     public void Move(string from, string to)

@@ -206,6 +206,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList();
         });
 
+        public MtpEntry? Entry(string objectId) => Call(() =>
+            phone._objects.TryGetValue(objectId, out var o) && o.Committed
+                ? new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)
+                : null);
+
         public string CreateFolder(string parentId, string name) => Call(() =>
         {
             if (phone.ComCreateFailures > 0)

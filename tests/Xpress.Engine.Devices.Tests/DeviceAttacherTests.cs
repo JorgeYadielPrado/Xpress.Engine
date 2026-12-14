@@ -123,6 +123,37 @@ public sealed class DeviceAttacherTests
         Assert.False(Directory.Exists(phoneRoot));
     }
 
+    [Fact]
+    public async Task A_phone_that_does_not_let_read_its_marker_is_retried_on_the_next_scan_and_warned_once()
+    {
+        // Recién conectado, Windows lo tiene ocupado: no se da de alta como nuevo ni se descarta hasta
+        // desenchufarlo; la próxima revisión lo intenta otra vez.
+        using var dir = new TempDir();
+        await using var engine = CopyEngine.Create();
+        var phone = new PhoneLike(Path.Combine(dir.Path, "tel")) { Busy = true };
+        var attacher = new DeviceAttacher<string>(engine, new BusyPhonePolicy(engine, phone));
+        var failures = new List<Exception>();
+        attacher.AttachFailed += (_, e) => failures.Add(e);
+
+        attacher.Scan();
+        attacher.Scan();
+        Assert.Empty(engine.Targets);
+        var failure = Assert.Single(failures);
+        Assert.Equal(ReasonCode.MarkerUnreadable, EngineErrors.ReasonOf(failure));
+
+        phone.Busy = false;
+        attacher.Scan();
+        Assert.Single(engine.Targets);
+    }
+
+    private sealed class BusyPhonePolicy(CopyEngine engine, PhoneLike phone) : IAttachPolicy<string>
+    {
+        public IReadOnlyList<string> List() => [phone.Root];
+        public string RootOf(string d) => d;
+        public bool ShouldAttach(string d) => true;
+        public Target Attach(string d) => engine.AddTarget(phone);
+    }
+
     private sealed class PhonePolicy(CopyEngine engine, string device, string phoneRoot) : IAttachPolicy<string>
     {
         public IReadOnlyList<string> List() => [device];
@@ -142,7 +173,9 @@ public sealed class DeviceAttacherTests
         public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths) => [.. paths.Select(_ => (TargetFileStat?)null)];
         public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null) => throw new NotSupportedException();
         public bool DeletePart(string path) => false;
+        public volatile bool Busy;
         public Guid? ReadMarker() => null;
+        public bool TryReadMarker(out Guid? marker) { marker = null; return !Busy; }
         public void WriteMarker(Guid sessionId) { }
         public void DeleteMarker() { }
     }

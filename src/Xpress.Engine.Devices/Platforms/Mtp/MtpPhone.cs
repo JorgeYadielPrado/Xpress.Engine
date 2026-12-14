@@ -158,12 +158,15 @@ internal sealed class MtpPhone(IMtpConnector connector)
         /// <paramref name="patience"/>: lo que pide el usuario (borrar desde el explorador) no falla porque
         /// el teléfono esté un rato atareado (tras borrar mucho, Android vuelve a mirar su almacenamiento).
         /// </summary>
-        public void Run(Action<IMtpSession> operation, TimeSpan patience)
+        public void Run(Action<IMtpSession> operation, TimeSpan patience) => Run(s => { operation(s); return true; }, patience);
+
+        /// <inheritdoc cref="Run(Action{IMtpSession}, TimeSpan)"/>
+        public T Run<T>(Func<IMtpSession, T> operation, TimeSpan patience)
         {
             var until = DateTime.UtcNow + patience;
             for (var attempt = 1; ; attempt++)
             {
-                try { Once(operation); return; }
+                try { return Once(operation); }
                 catch (Exception e) when (IsBusy(e) && DateTime.UtcNow < until)
                 {
                     Thread.Sleep(TimeSpan.FromTicks(Math.Min((BusyPause * attempt).Ticks, TimeSpan.FromSeconds(1).Ticks)));
@@ -233,6 +236,27 @@ internal sealed class MtpPhone(IMtpConnector connector)
             }
             lock (_phone._sync)
                 foreach (var k in _phone._seen.Keys.Where(Under).ToList()) _phone._seen.Remove(k);
+        }
+
+        /// <summary>
+        /// Se creó <paramref name="entry"/> en esa carpeta: se apunta en lo ya visto, sin volver a leer
+        /// la carpeta entera del teléfono (con miles de fotos, eso tarda).
+        /// </summary>
+        public void Added(string parentId, MtpEntry entry)
+        {
+            if (_phone._listings.TryGetValue(parentId, out var known))
+            {
+                known[entry.Name] = entry;
+                if (_phone._pathOf.TryGetValue(parentId, out var parentKey))
+                    lock (_phone._sync) _phone._seen[parentKey] = new Seen([.. known.Values], DateTime.UtcNow);
+            }
+            if (entry.IsFolder && _phone._pathOf.TryGetValue(parentId, out var key))
+            {
+                var path = (key.EndsWith('/') ? key : key + "/") + entry.Name;   // la raíz es «almacenamiento/»
+                _phone._folders[path] = entry.Id;
+                _phone._pathOf[entry.Id] = path;
+                _phone._listings.TryAdd(entry.Id, new(StringComparer.OrdinalIgnoreCase));   // recién creada: vacía
+            }
         }
 
         /// <summary>La carpeta ya cambió (se subió, borró o renombró algo): se volverá a mirar.</summary>

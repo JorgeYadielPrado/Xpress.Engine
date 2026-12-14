@@ -20,6 +20,9 @@ internal interface IMtpSession : IDisposable
     /// <summary>Los objetos de una carpeta (o de un almacenamiento).</summary>
     IReadOnlyList<MtpEntry> Children(string parentId);
 
+    /// <summary>Un objeto por su id, o null si el teléfono no lo tiene (solo él, sin leer su carpeta).</summary>
+    MtpEntry? Entry(string objectId);
+
     /// <summary>Crea una carpeta y devuelve su id.</summary>
     string CreateFolder(string parentId, string name);
 

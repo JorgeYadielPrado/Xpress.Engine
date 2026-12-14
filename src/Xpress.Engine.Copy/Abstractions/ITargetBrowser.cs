@@ -53,6 +53,14 @@ public interface ITargetBrowser
     /// <summary>Bytes libres y capacidad del dispositivo, o null si no se sabe.</summary>
     (long Free, long Total)? Space();
 
+    /// <summary>
+    /// <see cref="CreateFolder"/> y <see cref="Move"/> ya fallan, en la misma operación, si el nombre
+    /// está cogido o lo que se renombra no está: el explorador no se lo pregunta antes con
+    /// <see cref="Entry"/>. En un dispositivo que hace una cosa a la vez (MTP), preguntar es otro turno
+    /// de espera. Por defecto, no.
+    /// </summary>
+    bool ChecksNames => false;
+
     /// <summary>Crea la carpeta (su carpeta de arriba ya existe).</summary>
     void CreateFolder(string path);
 

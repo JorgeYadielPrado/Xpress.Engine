@@ -90,6 +90,17 @@ public interface ITargetDriver
     /// <summary>El id de sesión de la marca del dispositivo, o null si no hay marca legible. Nunca lanza.</summary>
     Guid? ReadMarker();
 
+    /// <summary>
+    /// Como <see cref="ReadMarker"/>, pero distingue «no hay marca» (true, null) de «el dispositivo no dejó
+    /// leerla» (false: ocupado, no respondió). Con la duda, el engine no decide nada: ni da de alta un destino
+    /// nuevo ni da por perdida la marca. Por defecto, la lectura de siempre. Nunca lanza.
+    /// </summary>
+    bool TryReadMarker(out Guid? marker)
+    {
+        marker = ReadMarker();
+        return true;
+    }
+
     /// <summary>Deja (o reescribe) la marca de sesión en la raíz.</summary>
     void WriteMarker(Guid sessionId);
 

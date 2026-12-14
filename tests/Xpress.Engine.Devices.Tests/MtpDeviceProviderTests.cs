@@ -32,7 +32,7 @@ public sealed class MtpDeviceProviderTests
         });
         var main = devices.Single(d => d.Identity.Values["storage"] == "{storage-int}");
         Assert.Equal("mtp://R58N123/%7Bstorage-int%7D/", main.Root);
-        Assert.Equal("Galaxy S21 (Almacenamiento interno compartido)", main.Label);
+        Assert.Equal("Galaxy S21 (AIC)", main.Label);
         Assert.Equal((128 * GB, 40 * GB), (main.TotalBytes, main.FreeBytes));
         Assert.Equal("R58N123", main.Identity.Values["mtp-serial"]);
         Assert.Equal("pnp-1", main.Identity.Values["pnp"]);
@@ -44,6 +44,16 @@ public sealed class MtpDeviceProviderTests
         Assert.NotEqual(main.Label, sd.Label);
         Assert.DoesNotContain(" · ", sd.Label);
     }
+
+    [Theory]
+    [InlineData("Almacenamiento interno compartido", "AIC")]
+    [InlineData("Internal shared storage", "ISS")]
+    [InlineData("Tarjeta SD", "TSD")]
+    [InlineData("Tarjeta SD de SanDisk", "TSDS")]
+    [InlineData("SD card", "SDC")]
+    [InlineData("Phone", "Phone")]
+    public void A_storage_shows_by_the_initials_of_its_words(string description, string expected) =>
+        Assert.Equal(expected, MtpDeviceProvider.Initials(description));
 
     [Fact]
     public void Cameras_locked_phones_and_empty_slots_are_not_listed_until_they_can_be_used()

@@ -138,10 +138,17 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
-    public Guid? ReadMarker()
+    public Guid? ReadMarker() => TryReadMarker(out var marker) ? marker : null;
+
+    /// <summary>
+    /// La marca, o false si el teléfono está pero no dejó leerla (ocupado por Windows u otro programa,
+    /// sin respuesta): no es lo mismo que no tenerla. Sin teléfono o sin la raíz, no hay marca (true, null).
+    /// </summary>
+    public bool TryReadMarker(out Guid? marker)
     {
+        marker = null;
         var where = _locate();
-        if (where is null || !RootExists()) return null;
+        if (where is null || !RootExists()) return true;
         try
         {
             // Ocupado con trabajo nuestro: es el mismo teléfono (otro tendría otro PnpId), y su marca la
@@ -150,24 +157,24 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             if (lease is null)
             {
                 lock (_markerSync)
-                    if (_knownMarker is { } known && known.PnpId == where.PnpId) return known.Marker;
+                    if (_knownMarker is { } known && known.PnpId == where.PnpId) { marker = known.Marker; return true; }
                 lease = _phone.Enter(where.PnpId, ProbeWait);
             }
             using (lease)
             {
-                Guid? marker = null;
                 if (lease.List(where.StorageId).TryGetValue(MarkerName, out var entry) && !entry.IsFolder)
                 {
                     var bytes = lease.Run(s => s.Read(entry.Id, 256));
                     marker = Guid.TryParse(Encoding.UTF8.GetString(bytes).Trim(), out var id) ? id : null;
                 }
                 RememberMarker(where.PnpId, marker);
-                return marker;
+                return true;
             }
         }
         catch (Exception e) when (IsDeviceError(e))
         {
-            return null;   // sin marca legible
+            marker = null;
+            return false;   // no se dejó leer: no se sabe si la tiene
         }
     }
 

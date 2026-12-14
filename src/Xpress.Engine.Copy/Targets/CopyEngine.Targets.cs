@@ -31,7 +31,9 @@ public sealed partial class CopyEngine
         var full = driver.Root;
         if (!driver.RootExists()) throw Texts.Error(m => new DirectoryNotFoundException(m), MessageCode.TargetNotFound, full);
         identity ??= DeviceIdentity.Empty;
-        var marker = driver.ReadMarker();
+        // Sin poder leer la marca no se sabe si es una sesión que vuelve: darlo de alta como nuevo la
+        // perdería. Se rechaza y quien engancha lo intenta otra vez.
+        if (!driver.TryReadMarker(out var marker)) throw EngineErrors.Reason(ReasonCode.MarkerUnreadable, full);
         // Una marca de una sesión que este engine no tiene solo vale un tiempo (SessionMarkerValidity).
         var markedUtc = marker is null ? null : driver.MarkerWrittenUtc();
         var markerValid = marker is not null && (markedUtc is not DateTime at || Clock.UtcNow - at <= Options.SessionMarkerValidity);

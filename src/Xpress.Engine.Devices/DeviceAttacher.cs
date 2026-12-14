@@ -37,6 +37,8 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
     public static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(1.5);
 
     private readonly HashSet<string> _failed = new(StringComparer.OrdinalIgnoreCase);
+    // Los que no dejaron leer su marca: se reintentan en cada revisión y se avisa solo la primera vez.
+    private readonly HashSet<string> _retrying = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _present = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Se activó como destino.</summary>
@@ -75,6 +77,7 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
         var devices = policy.List();
         var roots = devices.Select(policy.RootOf).ToList();
         _failed.IntersectWith(roots); // si lo quitan y vuelven a poner, se reintenta
+        _retrying.IntersectWith(roots);
         var previous = _present;
         _present = new HashSet<string>(roots, StringComparer.OrdinalIgnoreCase);
         foreach (var device in devices.Where(d => previous.Contains(policy.RootOf(d))))
@@ -91,12 +94,20 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
             {
                 target = policy.Attach(device);
             }
+            catch (IOException e) when (EngineErrors.ReasonOf(e) == ReasonCode.MarkerUnreadable)
+            {
+                // Está, pero ocupado: no se sabe si trae una sesión. Darlo de alta ahora como nuevo la
+                // perdería; se espera a la próxima revisión y se avisa solo la primera vez.
+                if (_retrying.Add(root)) AttachFailed?.Invoke(device, e);
+                continue;
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 _failed.Add(root);
                 AttachFailed?.Invoke(device, e);
                 continue;
             }
+            _retrying.Remove(root);
             Attached?.Invoke(device, target);
         }
         Scanned?.Invoke(devices);
