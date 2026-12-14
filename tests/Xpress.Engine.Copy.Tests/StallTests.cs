@@ -25,6 +25,18 @@ public sealed class StallTests
         SmallFiles = SmallFileCopy.Shared,
     };
 
+    /// <summary>
+    /// Lo colgado se reintentó, y todo reintento fue por no responder. Puede haber más de uno: en un
+    /// runner lento (Windows con el antivirus) una operación de verdad también pasa del plazo corto
+    /// de estos tests, y reintentarla es lo correcto.
+    /// </summary>
+    private static void OnlyStalls(EventLog log)
+    {
+        var retries = log.Of<FileRetrying>().ToList();
+        Assert.NotEmpty(retries);
+        Assert.All(retries, r => Assert.Equal(ReasonCode.Stalled, r.Code));
+    }
+
     private static void Clean(CopyEngine engine, Target target, string root)
     {
         Assertions.NoPartials(root);
@@ -52,8 +64,7 @@ public sealed class StallTests
         var result = await engine.Copy([show], [target], FastRetries).Completion.WaitAsync(Timeout, Ct);
 
         Assert.Equal(0, result.Failed);
-        var retry = Assert.Single(log.Of<FileRetrying>());
-        Assert.Equal(ReasonCode.Stalled, retry.Code);
+        OnlyStalls(log);
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
         Clean(engine, target, dst.Path);
         hang.SetResult();   // el disco «vuelve»: lo abandonado termina sin tocar nada
@@ -100,7 +111,7 @@ public sealed class StallTests
         var result = await engine.Copy([show], [target], FastRetries).Completion.WaitAsync(Timeout, Ct);
 
         Assert.Equal(0, result.Failed);
-        Assert.Equal(ReasonCode.Stalled, Assert.Single(log.Of<FileRetrying>()).Code);
+        OnlyStalls(log);
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
         Clean(engine, target, dst.Path);
         // El sellado colgado vuelve después: como su intento ya se canceló, no renombra nada.
@@ -127,7 +138,7 @@ public sealed class StallTests
         var result = await engine.Copy([show], [target], FastRetries).Completion.WaitAsync(Timeout, Ct);
 
         Assert.Equal(0, result.Failed);
-        Assert.Equal(ReasonCode.Stalled, Assert.Single(log.Of<FileRetrying>()).Code);
+        OnlyStalls(log);
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
         Clean(engine, target, dst.Path);
         hang.SetResult();
