@@ -86,7 +86,9 @@ public static class ExplorerEndpoints
             if (t.Driver.Capabilities.FileSystem)
                 return engine.WithTarget(id, t => Results.Ok(new { path = t.CreateFolder(folder, name) }));
             var where = folder.Length == 0 ? name : folder.TrimEnd('/', '\\') + "/" + name;
-            return Outcome(await deletes.EditAsync(t, new PendingEdit("create", where, name), () => new { path = t.CreateFolder(folder, name) }));
+            // Con el nombre que tenga al llegar su turno: si se renombra mientras espera, se crea ya con ese.
+            var edit = new PendingEdit("create", where, name);
+            return Outcome(await deletes.EditAsync(t, edit, () => new { path = t.CreateFolder(folder, edit.Name ?? name) }));
         });
 
         app.MapPost("/api/targets/{id:int}/rename", async (int id, ExplorerRequest request) =>
@@ -102,6 +104,8 @@ public static class ExplorerEndpoints
                     feed.Note($"{devices.NameOf(t.Root)}: {Note(to)}", "acc");
                     return Results.Ok(new { path = to });
                 });
+            // Una carpeta que aún espera para crearse se crea ya con el nombre nuevo.
+            if (deletes.RenamePending(t, from, name) is { } renamed) return Results.Ok(new { path = renamed, pending = true });
             return Outcome(await deletes.EditAsync(t, new PendingEdit("rename", from, name),
                 () => new RenameResult(t.Rename(from, name)), r => Note(((RenameResult)r).Path)));
         });

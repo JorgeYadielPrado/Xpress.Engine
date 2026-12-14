@@ -13,8 +13,17 @@ public sealed record DeleteStatus(DeleteProgress? Current, int Queued);
 /// Una acción del explorador que aún no se hizo (el celular está terminando un fichero): crear
 /// (<c>create</c>, en <paramref name="Path"/> la carpeta nueva), renombrar (<c>rename</c>, a
 /// <paramref name="Name"/>) o borrar (<c>delete</c>). La interfaz la enseña atenuada.
+/// Una carpeta por crear que aún no empezó se puede renombrar (<see cref="DeleteService.RenamePending"/>):
+/// se crea ya con el nombre final, en un solo viaje.
 /// </summary>
-public sealed record PendingEdit(string Kind, string Path, string? Name = null);
+public sealed class PendingEdit(string Kind, string Path, string? Name = null)
+{
+    public string Kind { get; } = Kind;
+    public string Path { get; internal set; } = Path;
+    public string? Name { get; internal set; } = Name;
+    /// <summary>Ya está en manos del dispositivo: no cambia más. Solo con el candado de su cola.</summary>
+    internal bool Started { get; set; }
+}
 
 /// <summary>
 /// Borrados en los destinos, en cola como en el Copier: un canal por destino con un solo consumidor.
@@ -131,6 +140,8 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         List<PendingEdit> edits = [edit];
         Enqueue(t, async _ =>
         {
+            // Desde aquí ya no se le cambia el nombre: lo que se haga, se hace con el que tenga ahora.
+            if (_queues.TryGetValue(t.Id, out var queue)) lock (queue.Pending) edit.Started = true;
             try { done.SetResult(await Task.Run(action).ConfigureAwait(false)); }
             catch (Exception e)
             {
@@ -141,7 +152,8 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         if (await Task.WhenAny(done.Task, Task.Delay(Wait)).ConfigureAwait(false) != done.Task)
         {
             Track(FinishEditAsync(t, done.Task, note));
-            return new(new { Pending = true }, null);
+            // La ruta que tendrá (la de la carpeta por crear): la interfaz la enseña y deja escribir su nombre.
+            return new(new { Pending = true, Path = edit.Kind == "create" ? edit.Path : null }, null);
         }
         try
         {
@@ -152,6 +164,28 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         catch (Exception e)
         {
             return new(null, HostError.From(e));
+        }
+    }
+
+    /// <summary>
+    /// Renombrar una carpeta que aún espera para crearse: se cambia lo pendiente y se crea ya con ese
+    /// nombre (un solo viaje al dispositivo). Devuelve su ruta nueva, o null si no hay tal cosa pendiente
+    /// o ya empezó (entonces se renombra como siempre, detrás).
+    /// </summary>
+    public string? RenamePending(Target t, string path, string name)
+    {
+        if (!_queues.TryGetValue(t.Id, out var queue)) return null;
+        static string Norm(string p) => p.Replace('\\', '/').Trim('/');
+        var wanted = Norm(path);
+        lock (queue.Pending)
+        {
+            var edit = queue.Pending.FirstOrDefault(e => e is { Kind: "create", Started: false }
+                && string.Equals(Norm(e.Path), wanted, StringComparison.OrdinalIgnoreCase));
+            if (edit is null) return null;
+            var cut = wanted.LastIndexOf('/');
+            edit.Name = name.Trim();
+            edit.Path = (cut < 0 ? "" : wanted[..(cut + 1)]) + edit.Name;
+            return edit.Path;
         }
     }
 

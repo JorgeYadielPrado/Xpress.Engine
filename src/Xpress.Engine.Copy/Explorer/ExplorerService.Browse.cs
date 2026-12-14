@@ -190,7 +190,7 @@ internal sealed partial class ExplorerService
         var hidden = showSkipped ? null : HiddenFolders(target);
         var from = RelativeFolder(root, dir);
 
-        foreach (var item in SearchSource(target, dir))
+        foreach (var item in IndexFor(target) is { IsVirtual: true } memory ? FromMemory(memory, root, from) : SearchSource(target, dir))
         {
             ct.ThrowIfCancellationRequested();
             var name = item.Name;
@@ -229,6 +229,13 @@ internal sealed partial class ExplorerService
 
         var ordered = found.Values.OrderBy(e => e.Path, NaturalComparer.Instance).ToList();
         return new SearchResult(ordered, truncated);
+    }
+
+    /// <summary>Con el explorador virtual se busca en lo que conoce la memoria, sin tocar el dispositivo.</summary>
+    private static IEnumerable<(string Full, string Name, bool IsFolder, long Length, DateTime LastWriteUtc)> FromMemory(DeviceIndex memory, string root, string from)
+    {
+        foreach (var (rel, e) in memory.Walk(from))
+            yield return (Path.Combine(root, rel), e.Name, e.IsFolder, e.Length, e.LastWriteUtc);
     }
 
     /// <summary>Todo lo que hay bajo la carpeta, sin ocultos: del disco, o del driver si no es una carpeta de este equipo.</summary>

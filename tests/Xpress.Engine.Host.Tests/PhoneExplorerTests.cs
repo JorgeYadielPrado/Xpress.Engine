@@ -277,6 +277,33 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
     }
 
     [Fact]
+    public async Task A_new_folder_waiting_its_turn_comes_back_with_its_path_and_is_created_with_the_name_typed()
+    {
+        var (phone, t) = AddPhone("SERIE6", "int");
+        var dir = Path.Combine(host.DataDir, "tel-SERIE6-int");
+        async Task<JsonElement> Post(string url, object body) =>
+            (await (await host.Http.PostAsJsonAsync(url, body, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct));
+
+        // El teléfono está con otra cosa (la primera carpeta, que ya empezó): la segunda espera detrás.
+        phone.Edits.Reset();
+        var first = await Post($"/api/targets/{t.Id}/folder", new { path = "", name = "Primera" });
+        Assert.True(first.GetProperty("pending").GetBoolean());
+        var created = await Post($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva carpeta" });
+        Assert.True(created.GetProperty("pending").GetBoolean());
+        Assert.Equal("Nueva carpeta", created.GetProperty("path").GetString());   // la interfaz pide el nombre aquí
+
+        // Se escribe su nombre mientras espera: se crea ya con ese, sin pasar por «Nueva carpeta».
+        var renamed = await Post($"/api/targets/{t.Id}/rename", new { path = "Nueva carpeta", name = "Viaje" });
+        Assert.Equal("Viaje", renamed.GetProperty("path").GetString());
+        var listing = await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{t.Id}/browse", Ct);
+        Assert.Contains(listing.GetProperty("entries").EnumerateArray(), e => e.GetProperty("name").GetString() == "Viaje");
+
+        phone.Edits.Set();
+        await WaitUntilAsync(() => Task.FromResult(Directory.Exists(Path.Combine(dir, "Viaje")) && Directory.Exists(Path.Combine(dir, "Primera"))), "las dos carpetas");
+        Assert.False(Directory.Exists(Path.Combine(dir, "Nueva carpeta")));
+    }
+
+    [Fact]
     public async Task A_device_that_cannot_be_explored_is_a_400_not_a_500()
     {
         var engine = host.Services.GetRequiredService<CopyEngine>();

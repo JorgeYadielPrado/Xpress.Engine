@@ -52,9 +52,10 @@ public sealed partial class MtpTargetDriver
 
     public TargetEntry? Entry(string path)
     {
+        // La raíz siempre está: no hace falta coger el teléfono (ni esperar a que termine un fichero).
+        if (path.Length == 0) return new TargetEntry("", true, 0, DateTime.MinValue);
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, EditWait);
-        if (path.Length == 0) return new TargetEntry("", true, 0, DateTime.MinValue);
         var (folderPath, name) = Split(path);
         var folder = lease.Folder(where.StorageId, folderPath, create: false);
         return folder is not null && lease.List(folder).TryGetValue(name, out var entry) && Shown(entry) ? ToEntry(folderPath, entry) : null;
@@ -113,6 +114,31 @@ public sealed partial class MtpTargetDriver
         if (path.Length == 0) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneRootNotDeletable);
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, EditWait);
+        // Hay teléfonos que a veces dicen que no, o que sí y no lo borran: se vuelve a probar unas veces,
+        // con una pausa corta, antes de darlo por fallido.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                DeleteOnce(lease, where, path);
+                return;
+            }
+            catch (IOException e) when (attempt < DeleteAttempts
+                && EngineErrors.ReasonOf(e) is ReasonCode.PhoneDeleteRefused or ReasonCode.PhoneDeleteFailed or ReasonCode.PhoneDeleteRefusedItem)
+            {
+                Thread.Sleep(DeleteRetryPause * attempt);
+            }
+        }
+    }
+
+    /// <summary>Intentos de borrar algo que el teléfono no borró a la primera. Por defecto, 3.</summary>
+    public int DeleteAttempts { get; init; } = 3;
+
+    /// <summary>Pausa antes del segundo intento de borrar (el tercero espera el doble). Por defecto, 300 ms.</summary>
+    public TimeSpan DeleteRetryPause { get; init; } = TimeSpan.FromMilliseconds(300);
+
+    private void DeleteOnce(MtpPhone.Lease lease, MtpLocation where, string path)
+    {
         var (folderPath, name) = Split(path);
         var parent = lease.Folder(where.StorageId, folderPath, create: false);
         if (parent is null) return;   // ya no está

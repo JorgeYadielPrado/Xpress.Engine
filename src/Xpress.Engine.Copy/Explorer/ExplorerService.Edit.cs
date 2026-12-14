@@ -10,15 +10,20 @@ internal sealed partial class ExplorerService
         EnsureConnected(target, texts);
         var dir = Resolve(target, folder, allowRoot: true, texts);
         var full = Path.Combine(dir, ValidName(name, texts));
+        // En virtual, el nombre se mira en la memoria; lo que no sepa lo comprueba el cambio en sí.
+        var remembered = Remembered(target, full, out _);
+        if (remembered == true) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
         if (BrowserOf(target) is { } browser)
         {
-            if (browser.Entry(DriverPath(target, full)) is not null) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
+            // El driver no crea encima de un nombre cogido: sin virtual, se le pregunta antes, como siempre.
+            if (!IsVirtual(target) && browser.Entry(DriverPath(target, full)) is not null)
+                throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
             browser.CreateFolder(DriverPath(target, full));
             var made = Path.GetRelativePath(Path.GetFullPath(target.Root), full);
             IndexFor(target)?.FolderCreated(made);
             return made;
         }
-        if (Directory.Exists(full) || File.Exists(full)) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
+        if (remembered is null && (Directory.Exists(full) || File.Exists(full))) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
         Directory.CreateDirectory(full);
         var created = Path.GetRelativePath(Path.GetFullPath(target.Root), full);
         IndexFor(target)?.FolderCreated(created);
@@ -32,10 +37,17 @@ internal sealed partial class ExplorerService
         var to = Path.Combine(Path.GetDirectoryName(full)!, ValidName(newName, texts));
         ThrowIfBusy(target, full);
         if (BrowserOf(target) is { } browser) return RenameWith(browser, target, full, to, newName);
-        var isFolder = Directory.Exists(full);
-        if (!isFolder && !File.Exists(full)) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
+        // En virtual, lo que hay se mira en la memoria; lo que no sepa, en el disco.
+        bool isFolder;
+        if (Remembered(target, full, out var known) == true) isFolder = known?.IsFolder ?? true;
+        else
+        {
+            isFolder = Directory.Exists(full);
+            if (!isFolder && !File.Exists(full)) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
+        }
         var onlyCase = Planner.PathComparer.Equals(full, to);
-        if (!onlyCase && (Directory.Exists(to) || File.Exists(to))) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
+        if (!onlyCase && (Remembered(target, to, out _) ?? (Directory.Exists(to) || File.Exists(to))))
+            throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
 
         var root = Path.GetFullPath(target.Root);
         var oldRel = Path.GetRelativePath(root, full);
@@ -127,9 +139,20 @@ internal sealed partial class ExplorerService
 
     private string RenameWith(ITargetBrowser browser, Target target, string full, string to, string newName)
     {
-        if (browser.Entry(DriverPath(target, full)) is null) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
-        if (!Planner.PathComparer.Equals(full, to) && browser.Entry(DriverPath(target, to)) is not null)
-            throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
+        // En virtual, en la memoria; lo que no sepa lo comprueba el driver al renombrar. Sin virtual, se
+        // le pregunta antes, como siempre.
+        var onlyCase = Planner.PathComparer.Equals(full, to);
+        if (IsVirtual(target))
+        {
+            if (Remembered(target, full, out _) == false) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
+            if (!onlyCase && Remembered(target, to, out _) == true) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
+        }
+        else
+        {
+            if (browser.Entry(DriverPath(target, full)) is null) throw texts.Error(m => new FileNotFoundException(m), ReasonCode.NoLongerExists);
+            if (!onlyCase && browser.Entry(DriverPath(target, to)) is not null)
+                throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
+        }
         var root = Path.GetFullPath(target.Root);
         var (oldRel, newRel) = (Path.GetRelativePath(root, full), Path.GetRelativePath(root, to));
         var index = IndexFor(target);

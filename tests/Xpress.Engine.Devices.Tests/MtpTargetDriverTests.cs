@@ -652,6 +652,61 @@ public sealed class MtpTargetDriverTests
         Assert.Equal(3, target.WorkCount);
     }
 
+    /// <summary>
+    /// Con el explorador virtual, mirar (navegar, vigilar, buscar, comprobar un nombre) sale de la memoria
+    /// aunque el teléfono esté a mitad de un fichero: no se le pregunta ni se le espera. Lo que sí cambia
+    /// el teléfono (crear) espera solo a ese fichero, no a toda la copia.
+    /// </summary>
+    [Fact]
+    public async Task With_the_virtual_explorer_looking_never_waits_for_a_busy_phone_and_a_new_folder_goes_before_the_next_file()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 4, size: 50_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, VirtualExplorer = true });
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado");
+
+        // Otra copia se queda a mitad de su primer fichero, con el teléfono cogido.
+        var more = Path.Combine(src.Path, "Mas");
+        Directory.CreateDirectory(more);
+        for (var i = 0; i < 3; i++) File.WriteAllBytes(Path.Combine(more, $"m{i}.bin"), new byte[200_000]);
+        using var release = new ManualResetEventSlim();
+        var holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var foldersAtNextFile = -1;
+        phone.BeforeWrite = (name, _) =>
+        {
+            if (name.StartsWith("m0", StringComparison.Ordinal) && holding.TrySetResult()) release.Wait(Timeout);
+            if (name.StartsWith("m1", StringComparison.Ordinal)) Interlocked.CompareExchange(ref foldersAtNextFile, phone.FoldersMade, -1);
+        };
+        var job = engine.Copy([more], [target]);
+        await holding.Task.WaitAsync(Timeout, Ct);
+
+        var lists = phone.FolderLists;
+        await Task.Run(() =>
+        {
+            using (target.Watch("")) using (target.Watch("Show")) { }
+            Assert.Contains(target.Browse("").Entries, e => e.Name == "Show");
+            Assert.Equal(3, target.Browse("Show").Entries.Count);
+            Assert.Contains(target.Search("e1", cancellationToken: Ct).Entries, e => e.Name == "e1.bin");
+            Assert.Throws<IOException>(() => target.CreateFolder("Show", "Extras"));   // cogido: lo sabe la memoria
+        }, Ct).WaitAsync(TimeSpan.FromSeconds(3), Ct);
+        Assert.Equal(lists, phone.FolderLists);
+
+        // Crear sí necesita el teléfono: espera al fichero en curso y pasa antes que el siguiente.
+        var made = phone.FoldersMade;
+        var created = Task.Run(() => target.CreateFolder("Show", "Nueva"), Ct);
+        await Task.Delay(300, Ct);
+        Assert.False(created.IsCompleted);
+        release.Set();
+        Assert.Equal(Path.Combine("Show", "Nueva"), await created.WaitAsync(Timeout, Ct));
+        Assert.Equal(new JobResult(3, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(made + 1, foldersAtNextFile);
+        Assert.Contains(target.Browse("Show").Entries, e => e.Name == "Nueva");
+    }
+
     /// <summary>Las carpetas excluidas (Android) no se indexan; entrar en ellas sí las lee, y solo esa.</summary>
     [Fact]
     public async Task Skipped_phone_folders_are_not_indexed_but_open_when_visited()
@@ -678,6 +733,26 @@ public sealed class MtpTargetDriverTests
         // Cambiarlas en caliente rehace el índice con las nuevas.
         target.SetIndexSkip(["DCIM"]);
         await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: 12 }, "el índice sin DCIM y con Android");
+    }
+
+    /// <summary>Un borrado que el teléfono no hace a la primera se vuelve a probar antes de darlo por fallido.</summary>
+    [Fact]
+    public void A_delete_the_phone_ignores_once_is_retried_and_one_it_always_refuses_still_fails()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+        phone.Put("Fotos/a.jpg", [1, 2, 3]);
+        phone.Put("Fotos/b.jpg", [4, 5, 6]);
+
+        phone.IgnoredDeletes = 2;   // dos veces «hecho» sin borrar: al tercero, borrado
+        browser.Delete("Fotos/a.jpg");
+        Assert.Null(browser.Entry("Fotos/a.jpg"));
+
+        phone.RefusesDeletes = true;   // siempre que no: falla, con su razón
+        var refused = Assert.Throws<IOException>(() => browser.Delete("Fotos/b.jpg"));
+        Assert.NotNull(EngineErrors.ReasonOf(refused));
+        Assert.NotNull(browser.Entry("Fotos/b.jpg"));
     }
 
     [Fact]

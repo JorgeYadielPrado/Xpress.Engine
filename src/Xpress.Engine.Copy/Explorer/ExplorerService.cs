@@ -27,6 +27,20 @@ internal sealed partial class ExplorerService(
     /// La memoria del explorador de ese destino (se crea al explorarlo). Null si está desactivada.
     /// Si el dispositivo volvió en otra ruta, se empieza de cero.
     /// </summary>
+    /// <summary>¿Este destino se explora en virtual (desde la memoria, sin tocar el dispositivo para mirar)?</summary>
+    private bool IsVirtual(Target target) => IndexFor(target) is { IsVirtual: true };
+
+    /// <summary>
+    /// Con el explorador virtual, lo que la memoria sabe de esa ruta, sin tocar el dispositivo; null si no
+    /// es virtual o la memoria no lo sabe.
+    /// </summary>
+    private bool? Remembered(Target target, string full, out DiskEntry? entry)
+    {
+        entry = null;
+        return IndexFor(target) is { IsVirtual: true } index
+            ? index.Remembers(RelativeFolder(Path.GetFullPath(target.Root), full), out entry) : null;
+    }
+
     public DeviceIndex? IndexFor(Target target)
     {
         // Una carpeta de este equipo se lee del disco; un celular, por el explorador de su driver.
@@ -165,8 +179,12 @@ internal sealed partial class ExplorerService(
         EnsureConnected(target, texts);
         var dir = Resolve(target, folder, allowRoot: true, texts);
         // Sin carpeta de este equipo no hay nada que vigilar: quien la muestra la relee de vez en cuando.
+        // Con el explorador virtual se mira en la memoria, nunca en el dispositivo; si no la conoce, ya
+        // lo dirá Browse.
         var browser = BrowserOf(target);
-        var exists = browser is null ? Directory.Exists(dir) : browser.Entry(DriverPath(target, dir)) is { IsFolder: true } || DriverPath(target, dir).Length == 0;
+        var exists = Remembered(target, dir, out var known) is { } remembered ? remembered && known is not { IsFolder: false }
+            : browser is null ? Directory.Exists(dir)
+            : IsVirtual(target) || DriverPath(target, dir).Length == 0 || browser.Entry(DriverPath(target, dir)) is { IsFolder: true };
         if (!exists) throw texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
         var rel = RelativeFolder(Path.GetFullPath(target.Root), dir);
         var index = IndexFor(target);

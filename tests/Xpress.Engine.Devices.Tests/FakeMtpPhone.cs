@@ -70,9 +70,16 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Contesta S_FALSE a todo borrado: dice que no y no borra nada.</summary>
     public bool RefusesDeletes { get; set; }
 
+    /// <summary>Tantos borrados que el teléfono da por buenos sin borrar nada (luego, normal).</summary>
+    public int IgnoredDeletes { get; set; }
+
     /// <summary>El «ocupado» de WPD (ERROR_BUSY).</summary>
     public static IOException Busy() => new("Ya se está usando el recurso solicitado. (0x800700AA)", unchecked((int)0x800700AA));
     public int IdChanges { get; private set; }
+
+    /// <summary>Cuántas carpetas ha creado el teléfono.</summary>
+    public int FoldersMade => Volatile.Read(ref _foldersMade);
+    private int _foldersMade;
 
     /// <summary>Antes de cada escritura (ruta del objeto, bytes ya escritos): para cortar en un momento exacto.</summary>
     public Action<string, long>? BeforeWrite { get; set; }
@@ -207,6 +214,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 throw new System.Runtime.InteropServices.COMException("WPD: error al crear", unchecked((int)0x80042009));
             }
             var made = phone.Add(parentId, name, true, []);
+            Interlocked.Increment(ref phone._foldersMade);
             if (phone.FoldersVanish) phone._objects.Remove(made.Id);
             return made.Id;
         });
@@ -252,6 +260,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 throw Busy();
             }
             if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
+            if (phone.IgnoredDeletes > 0)
+            {
+                phone.IgnoredDeletes--;
+                return true;
+            }
             if (phone.RefusesDeletes || phone.NoRecursiveDelete && phone._objects.Values.Any(o => o.Parent == objectId))
                 throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefusedItem);   // lo que da WindowsMtp con S_FALSE
             var gone = new Queue<string>([objectId]);

@@ -113,7 +113,9 @@ internal sealed class MtpPhone(IMtpConnector connector)
     // Espera el candado contando que se espera (el índice lo ve y no se cuela).
     private bool Wait(TimeSpan timeout)
     {
-        if (_gate.Wait(0)) return true;
+        // Quien ya espera (el explorador que crea o borra) pasa antes que quien llega (la copia, que
+        // pide el teléfono para el fichero siguiente): si no, la copia se lo quedaría fichero tras fichero.
+        if (Volatile.Read(ref _waiting) == 0 && _gate.Wait(0)) return true;
         Interlocked.Increment(ref _waiting);
         try { return _gate.Wait(timeout); }
         finally { Interlocked.Decrement(ref _waiting); }

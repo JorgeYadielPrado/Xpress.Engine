@@ -48,6 +48,43 @@ internal sealed partial class DeviceIndex
         lock (_sync) return _folders.TryGetValue(rel, out var f) && !f.Stale ? f.Entries : null;
     }
 
+    /// <summary>
+    /// Lo que la memoria sabe de esa ruta, sin tocar el dispositivo: true (con su entrada) si está, false
+    /// si su carpeta se conoce y no está, null si no se sabe. La raíz siempre está (sin entrada).
+    /// </summary>
+    public bool? Remembers(string rel, out DiskEntry? entry)
+    {
+        entry = null;
+        if (rel.Length == 0) return true;
+        var parent = Path.GetDirectoryName(rel) ?? "";
+        var name = Path.GetFileName(rel);
+        lock (_sync)
+        {
+            if (!_folders.TryGetValue(parent, out var f) || f.Stale) return null;
+            entry = f.Entries.FirstOrDefault(e => Planner.PathComparer.Equals(e.Name, name));
+            return entry is not null;
+        }
+    }
+
+    /// <summary>
+    /// Todo lo que la memoria conoce bajo esa carpeta (sin tocar el dispositivo), con su ruta relativa:
+    /// para buscar con el explorador virtual. Lo que no se conoce no sale.
+    /// </summary>
+    public List<(string Rel, DiskEntry Entry)> Walk(string rel)
+    {
+        // Cada carpeta que se conoce bajo esa (aunque no se conozca la de en medio), copiada bajo el candado.
+        var prefix = rel.Length == 0 ? "" : rel + Path.DirectorySeparatorChar;
+        var found = new List<(string, DiskEntry)>();
+        lock (_sync)
+            foreach (var (folder, f) in _folders)
+            {
+                if (f.Stale) continue;
+                if (rel.Length > 0 && !Planner.PathComparer.Equals(folder, rel) && !folder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var e in f.Entries) found.Add((Path.Combine(folder, e.Name), e));
+            }
+        return found;
+    }
+
     /// <summary>Lo que el explorador acaba de leer de un celular en la carpeta donde está: se recuerda tal cual.</summary>
     public void Learned(string rel, List<DiskEntry> entries)
     {

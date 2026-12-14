@@ -500,6 +500,32 @@ public sealed class ExplorerTests
         await Until(() => target.Browse("Fotos").Entries.Any(e => e.Name == "fuera.bin"), "lo de fuera, sin la opción");
     }
 
+    /// <summary>
+    /// En virtual, en un disco también: buscar y comprobar un nombre salen de la memoria, no del disco.
+    /// Sin la opción, del disco.
+    /// </summary>
+    [Fact]
+    public async Task On_a_disk_the_virtual_explorer_searches_and_checks_names_in_memory()
+    {
+        using var dst = new TempDir("dst");
+        dst.File("Fotos/vista.bin", 10, seed: 1);
+        await using var engine = CopyEngine.Create(new EngineOptions { WatchFolders = false });
+        var target = engine.AddTarget(dst.Path, new TargetConfig { VirtualExplorer = true });
+        Assert.Equal(["vista.bin"], target.Browse("Fotos").Entries.Select(e => e.Name));
+
+        dst.File("Fotos/fuera.bin", 10, seed: 2);   // de fuera, sin que la memoria lo sepa
+        Directory.CreateDirectory(Path.Combine(dst.Path, "Fotos", "Fuera"));
+        Assert.Contains(target.Search("vista", cancellationToken: Ct).Entries, e => e.Name == "vista.bin");
+        Assert.Empty(target.Search("fuera", cancellationToken: Ct).Entries);
+        // El nombre cogido según la memoria se rechaza sin mirar; el que la memoria no tiene, no se mira.
+        Assert.Throws<IOException>(() => target.CreateFolder("Fotos", "vista.bin"));
+        Assert.Equal(Path.Combine("Fotos", "Fuera"), target.CreateFolder("Fotos", "Fuera"));
+
+        target.SetVirtualExplorer(false);
+        await Until(() => target.Search("fuera", cancellationToken: Ct).Entries.Any(e => e.Name == "fuera.bin"), "lo de fuera, sin la opción");
+        Assert.Throws<IOException>(() => target.CreateFolder("Fotos", "Fuera"));
+    }
+
     private static async Task Until(Func<bool> condition, string what)
     {
         var until = DateTime.UtcNow.AddSeconds(20);
