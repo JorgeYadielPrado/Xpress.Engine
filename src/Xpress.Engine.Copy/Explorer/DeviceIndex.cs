@@ -48,6 +48,11 @@ internal sealed partial class DeviceIndex
     private readonly CancellationTokenSource _cts;
     private readonly CancellationToken _ct;
     private Task? _worker;
+    // El turno del disco del lector de fondo. Mientras se borra en el destino, el borrado lo coge y el
+    // lector espera: en macOS, en FAT/exFAT, una carpeta que alguien está leyendo no se deja quitar.
+    private readonly SemaphoreSlim _diskTurn = new(1, 1);
+    // Lo que se espera a que el lector suelte el disco antes de borrar igual (una lectura colgada).
+    private static readonly TimeSpan HoldWait = TimeSpan.FromSeconds(30);
     private bool _crawlStarted;
     private bool _reading;
     private long _diskReads;
@@ -111,6 +116,21 @@ internal sealed partial class DeviceIndex
         _busy = busy;
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _ct = _cts.Token;
+    }
+
+    /// <summary>
+    /// Aparta al lector de fondo del disco hasta soltar lo devuelto: espera a que termine la carpeta que
+    /// está leyendo (como mucho <see cref="HoldWait"/>) y no lee otra mientras tanto. Lo pide el borrado:
+    /// en macOS, en FAT/exFAT, una carpeta abierta para leerla no se deja quitar. Lo que se pida leer
+    /// mientras tanto espera en la cola.
+    /// </summary>
+    public IDisposable HoldReading() =>
+        _diskTurn.Wait(HoldWait) ? new Turn(_diskTurn) : new Turn(null);   // colgado: se borra igual
+
+    private sealed class Turn(SemaphoreSlim? turn) : IDisposable
+    {
+        private SemaphoreSlim? _turn = turn;
+        public void Dispose() => Interlocked.Exchange(ref _turn, null)?.Release();
     }
 
     /// <summary>Raíz del destino que se indexa (si el dispositivo vuelve en otra ruta, se empieza de cero).</summary>
@@ -213,10 +233,15 @@ internal sealed partial class DeviceIndex
                 }
                 // Mientras el destino escribe, el lector de fondo va despacio para no quitarle velocidad.
                 if (_busy()) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
+                await _diskTurn.WaitAsync(_ct).ConfigureAwait(false);
                 lock (_sync) _reading = true;
                 try { Read(next.Rel); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* ya no está o no se puede leer */ }
-                finally { lock (_sync) _reading = false; }
+                finally
+                {
+                    lock (_sync) _reading = false;
+                    _diskTurn.Release();
+                }
             }
         }
         catch (OperationCanceledException) { /* cierre del engine */ }

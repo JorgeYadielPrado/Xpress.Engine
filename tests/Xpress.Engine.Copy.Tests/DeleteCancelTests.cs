@@ -59,3 +59,74 @@ public sealed class DeleteCancelTests
         }
     }
 }
+
+public sealed class DeleteRetryTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_file_the_system_holds_for_a_while_is_retried_until_it_goes()
+    {
+        using var dst = new TempDir("dst");
+        dst.File("Show/a/retenido.bin", 100, seed: 1);
+        dst.File("Show/b/libre.bin", 100, seed: 2);
+        var io = new FakeEngineIo();
+        await using var engine = CopyEngine.Create(null, new EngineServices { Io = io });
+        var target = engine.AddTarget(dst.Path);
+        // Como Spotlight tras copiar: los primeros intentos, «ocupado».
+        var attempts = 0;
+        io.OnDelete = f => { if (f.EndsWith("retenido.bin", StringComparison.Ordinal) && ++attempts <= 4) throw new IOException("ocupado"); };
+
+        var result = target.Delete(["Show"], cancellationToken: Ct);
+
+        Assert.Empty(result.Failed);
+        Assert.Equal(2, result.Files);
+        Assert.Equal(5, attempts);
+        Assert.False(Directory.Exists(Path.Combine(dst.Path, "Show")));
+    }
+
+    [Fact]
+    public async Task Waiting_for_a_held_file_can_be_cancelled_and_never_outlasts_the_stall_timeout()
+    {
+        using var dst = new TempDir("dst");
+        dst.File("Show/retenido.bin", 100, seed: 1);
+        var io = new FakeEngineIo { OnDelete = _ => throw new IOException("ocupado") };
+        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = TimeSpan.FromSeconds(30) }, new EngineServices { Io = io });
+        var target = engine.AddTarget(dst.Path);
+
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = await Task.Run(() => target.Delete(["Show"], cancellationToken: cancel.Token), Ct);
+
+        Assert.True(result.Cancelled);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"tardó {watch.Elapsed}");
+        Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "retenido.bin")));
+    }
+}
+
+/// <summary>Mientras se borra, el lector de fondo del explorador no abre carpetas del destino.</summary>
+public sealed class IndexHoldTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_background_reader_waits_while_held_and_goes_on_after()
+    {
+        using var dst = new TempDir("dst");
+        for (var i = 0; i < 5; i++) dst.File($"d{i}/f.bin", 10, seed: i);
+        var index = new Internal.DeviceIndex(SystemClock.Instance, dst.Path, IndexDepth.Full, 1000,
+            connected: () => true, busy: () => false, ownLive: _ => false,
+            new Internal.Texts(System.Globalization.CultureInfo.InvariantCulture), Ct);
+
+        using (index.HoldReading())
+        {
+            index.Get("", out _);   // una visita lee al momento; lo de dentro queda para el lector de fondo
+            var visited = index.DiskReads;
+            await Task.Delay(300, Ct);
+            Assert.Equal(visited, index.DiskReads);
+        }
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (index.DiskReads < 6 && DateTime.UtcNow < deadline) await Task.Delay(20, Ct);
+        Assert.True(index.DiskReads >= 6, $"lecturas: {index.DiskReads}");
+    }
+}

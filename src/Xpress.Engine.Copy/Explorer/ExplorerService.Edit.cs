@@ -71,6 +71,7 @@ internal sealed partial class ExplorerService
             });
         return host.WhileDeleting(target, items, () =>
         {
+            using var quiet = IndexFor(target)?.HoldReading();   // el lector de fondo no abre carpetas mientras
             var result = DeleteCore(target, root, items, progress, ct);
             if (!result.Cancelled) RemoveEmptyFolders(target, root, parents);
             return result;
@@ -196,8 +197,9 @@ internal sealed partial class ExplorerService
         return new DeleteResult(deleted.Count, deleted.Sum(d => d.Length), failed) { Cancelled = ct.IsCancellationRequested };
     }
 
-    // Las esperas entre rondas de reintento de un borrado (unos 4 s en total, para todo lo que quedó).
-    private static readonly int[] RetryWaits = [250, 500, 1000, 2000];
+    // Entre rondas de reintento de un borrado: empieza corto y crece hasta este tope.
+    private static readonly TimeSpan FirstRetryWait = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(5);
 
     private static bool IsInside(string root, string relative, string folder)
     {
@@ -231,6 +233,7 @@ internal sealed partial class ExplorerService
             string error;
             try
             {
+                io.OnDelete(file);   // en cada intento
                 if (AppleDoubleOrphans.DeleteFile(file))
                 {
                     stubborn.Remove(file);
@@ -245,7 +248,14 @@ internal sealed partial class ExplorerService
                 stubborn.Remove(file);   // desapareció justo ahora: no es un fallo
                 return true;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (UnauthorizedAccessException e)
+            {
+                // Sin permiso: no se arregla esperando.
+                stubborn.Remove(file);
+                failed.Add((Path.GetRelativePath(root, file), texts.Reason(ReasonCode.DeleteFailed, e.Message).Text));
+                return false;
+            }
+            catch (IOException e)
             {
                 error = texts.Reason(ReasonCode.DeleteFailed, e.Message).Text;
             }
@@ -257,7 +267,6 @@ internal sealed partial class ExplorerService
             if (ct.IsCancellationRequested) return;
             try
             {
-                io.OnDelete(file);
                 var info = new FileInfo(file);
                 // Ya no está: otro lo borró entre contar y borrar. En macOS, en discos FAT/exFAT, al borrar
                 // un fichero el sistema borra con él su «._fichero» (AppleDouble). No es un fallo.
@@ -277,7 +286,7 @@ internal sealed partial class ExplorerService
         // La carpeta y lo que quede dentro, todo lo que se deje (lo que no, se reintenta al final).
         bool DeleteFolder(string full)
         {
-            try { return AppleDoubleOrphans.DeleteTree(full, ct); }
+            try { return AppleDoubleOrphans.DeleteTree(full, ct, io.OnDelete); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return false;
@@ -304,14 +313,21 @@ internal sealed partial class ExplorerService
             }
         }
 
-        // Justo después de copiar, una memoria FAT/exFAT en macOS puede no soltar algo unos segundos
-        // (borrar no da error y no borra, u «ocupado»). Se reintenta todo lo que quedó junto, con pocas
-        // esperas cortas: lo que tarde de más se cuenta una vez, no por fichero.
-        bool Left() => stubborn.Count > 0 || items.Any(f => Directory.Exists(AppleDoubleOrphans.Real(f)));
-        foreach (var wait in RetryWaits)
+        // Justo después de copiar, en macOS una memoria FAT/exFAT puede no soltar algo durante un rato
+        // (Spotlight lee los ficheros nuevos: borrar no da error y no borra, u «ocupado»). Se reintenta
+        // todo lo que quedó junto, con esperas que crecen, hasta el plazo de E/S del engine
+        // (StallTimeout): mejor tardar que dejarlo a medias, y se puede cancelar. Lo que no se borra por
+        // falta de permiso no se espera.
+        bool Left() => stubborn.Count > 0
+            || items.Any(f => Directory.Exists(AppleDoubleOrphans.Real(f)) && !failed.Any(x => IsInside(root, x.Path, f)));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, shutdown);
+        var waited = TimeSpan.Zero;
+        var wait = FirstRetryWait;
+        while (!stop.IsCancellationRequested && Left() && waited < options.StallTimeout)
         {
-            if (ct.IsCancellationRequested || !Left()) break;
-            if (ct.WaitHandle.WaitOne(wait)) break;   // cancelado mientras esperaba
+            if (stop.Token.WaitHandle.WaitOne(wait)) break;   // cancelado mientras esperaba
+            waited += wait;
+            wait = TimeSpan.FromTicks(Math.Min(wait.Ticks * 2, MaxRetryWait.Ticks));
             foreach (var (file, (length, _)) in stubborn.ToList())
                 if (!File.Exists(file) && !File.Exists(AppleDoubleOrphans.Real(file)))
                 {
@@ -359,6 +375,7 @@ internal sealed partial class ExplorerService
         var items = plan.Remove.Select(f => Resolve(target, f.Path, allowRoot: false, texts)).Distinct(Planner.PathComparer).ToList();
         return host.WhileDeleting(target, items, () =>
         {
+            using var quiet = IndexFor(target)?.HoldReading();   // el lector de fondo no abre carpetas mientras
             var result = DeleteCore(target, root, items, progress, ct);
             if (!result.Cancelled) RemoveEmptyFolders(target, root, plan.Folders);
             return result;

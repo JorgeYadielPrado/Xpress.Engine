@@ -24,6 +24,9 @@ public sealed class DeviceNameTests
     [Fact]
     public async Task Deleting_by_the_decomposed_name_the_disk_lists_leaves_the_counters_right()
     {
+        // Solo en macOS el disco da por iguales «í» compuesta y descompuesta (y lista la descompuesta).
+        // En NTFS o ext4 son dos nombres distintos: borrar por uno no toca el otro y el caso no se da.
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Solo macOS trata igual NFC y NFD en el disco");
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         src.File("Show/Química.bin", 10_000, seed: 1);

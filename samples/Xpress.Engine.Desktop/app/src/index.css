@@ -429,7 +429,7 @@ button.folder:hover{border-color:var(--accent)}
 .today-page > .tabs > .ib{margin-bottom:4px;border-radius:6px;padding:0;border:0}
 .today-page > .tabs > .grow{flex:1}
 .today-page > .tabs .exporterr + .export{margin-left:6px}
-.explorer{grid-row:2 / 4;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;min-width:0;min-height:0;outline:none}
+.explorer{grid-row:2 / 4;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;min-width:0;min-height:0;outline:none}
 .crumbs{display:flex;align-items:center;min-width:0;overflow:hidden;gap:1px;font-size:14px}
 .crumbs > span{display:flex;align-items:center;min-width:0}
 .crumbs > span > .ic{color:var(--mute);flex:none}

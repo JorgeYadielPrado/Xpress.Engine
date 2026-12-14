@@ -424,6 +424,8 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
           : <span className="ib locked" data-tip={'Este dispositivo no deja eliminar.\nSe cambia en Dispositivos.'} aria-label="No deja eliminar"><Icon name="trash" size={15} /></span>}
       </header>
 
+      {/* Siempre en su fila (vacía si no hay aviso): así la lista no pierde la fila que se estira. */}
+      <div className="enotes">
       {phone && target.isConnected && (target.exploring || listing?.fromCache) && (
         <div className="enote" role="status">
           <Icon name="clock" size={13} />
@@ -435,6 +437,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
           </span>
         </div>
       )}
+      </div>
 
       {!target.isConnected ? (
         <main className="list"><div className="blank"><Icon name="unplug" size={22} /><b>Dispositivo desconectado</b>

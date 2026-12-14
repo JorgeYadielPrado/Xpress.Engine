@@ -16,7 +16,7 @@ internal interface IEngineIo
     /// <summary>Antes de escribir cada bloque hacia un destino (destino, tamaño).</summary>
     Task BeforeWriteAsync(Target target, int size);
 
-    /// <summary>Antes de borrar cada fichero desde el explorador.</summary>
+    /// <summary>Antes de cada intento de borrar un fichero desde el explorador (se reintenta si no se deja).</summary>
     void OnDelete(string path);
 
     /// <summary>De forma síncrona, justo antes de empezar a copiar un fichero.</summary>
