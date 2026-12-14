@@ -50,13 +50,16 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         // Un preset manda: se resuelve para la RAM del equipo y sustituye a los valores sueltos.
         Memory = MemoryManager.Create(options, Timings, IsolatedBudgets, Texts);
         if (options.TelemetryInterval <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.TelemetryIntervalPositive);
+        if (options.StallTimeout <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.StallTimeoutPositive);
+        if (options.SpeedSamples < 1) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(options), m), MessageCode.SpeedSamplesPositive);
 
         Options = options;
         _health = new HealthMonitor(Clock, Texts, _shutdown.Token);
         _background = new BackgroundWork(_health);
-        _markers = new SessionMarkerService(Sync, _background, _shutdown.Token);
+        Guard = new IoGuard(options, _background);
+        _markers = new SessionMarkerService(Clock);
         _reconnect = new ReconnectMonitor(this, _health, Clock, Timings);
-        _readers = new ReaderRegistry(Sync, volume => new SharedReader(this, volume));
+        _readers = new ReaderRegistry(Sync, volume => new SharedReader(this, volume), options.SpeedSamples);
         _explorer = new ExplorerService(this, options, Clock, Io, Texts, _shutdown.Token);
         _journal = new SessionJournal(services.JournalStore, Clock, Timings, GetJournal);
         // El historial de serie se crea aquí, tras validar: si las opciones no valen, no queda un hilo abierto.
@@ -116,6 +119,9 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     /// <summary>Tiempos internos (sondas, mantenimiento, diario).</summary>
     internal EngineTimings Timings { get; }
 
+    /// <summary>El plazo de toda la E/S de ficheros: el engine nunca se queda esperando a un disco colgado.</summary>
+    internal IoGuard Guard { get; }
+
     /// <summary>Puntos de observación de la E/S (solo las pruebas ponen uno propio).</summary>
     internal IEngineIo Io { get; }
 
@@ -165,14 +171,14 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     public void Pause()
     {
         Volatile.Write(ref _paused, true);
-        foreach (var target in Targets) target.Gate.Pause();
+        foreach (var target in Targets) target.PauseState.EnginePaused();
     }
 
     /// <summary>Continúa tras <see cref="Pause"/>. Cada destino vuelve a su estado.</summary>
     public void Resume()
     {
         Volatile.Write(ref _paused, false);
-        foreach (var target in Targets.Where(t => !t.IsPausedByItself)) target.Gate.Resume();
+        foreach (var target in Targets) target.PauseState.EngineResumed();
         Kick();
     }
 
@@ -279,7 +285,7 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
 
         // Las marcas de sesión pendientes (se ponen o quitan en otro hilo) terminan antes de cerrar.
         // Igual con las tareas de fondo (comprobar un dispositivo, cortar su E/S), que pueden lanzar otras.
-        await _background.DrainAsync().ConfigureAwait(false);
+        await _background.DrainAsync(Options.StallTimeout).ConfigureAwait(false);
 
         // Lo que quedó en cola o esperando un reintento se cierra como cancelado.
         lock (Sync)

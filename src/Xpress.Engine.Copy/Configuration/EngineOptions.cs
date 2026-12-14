@@ -120,15 +120,42 @@ public sealed record EngineOptions
     /// </summary>
     public long OutsideCopyMinBytes { get; init; } = 1024 * 1024;
 
+    /// <summary>
+    /// Plazo de cada operación de E/S de un fichero (abrir, leer o escribir un trozo, volcar, sellar,
+    /// renombrar): si no responde en este tiempo, se abandona y el intento cuenta como reintento. El motor
+    /// nunca se queda esperando un disco colgado. El volcado final tiene además margen por lo que queda
+    /// por volcar (512 KB/s). Las esperas que no son E/S (RAM, pausa, turno) no tienen plazo. Por defecto
+    /// 2 min; tiene que ser positivo.
+    /// </summary>
+    public TimeSpan StallTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Cuánto vale la marca de sesión de un dispositivo para una sesión que este engine ya no tiene (otro
+    /// arranque): dentro de este plazo, el dispositivo vuelve con esa sesión (<see cref="SessionFound"/>);
+    /// pasado, entra como nuevo y su marca se reescribe. Una sesión viva en el engine siempre reconoce su
+    /// marca, sea cual sea su edad. Por defecto 24 h.
+    /// </summary>
+    public TimeSpan SessionMarkerValidity { get; init; } = TimeSpan.FromHours(24);
+
     /// <summary>Cada cuánto se recalculan velocidad y ETA.</summary>
     public TimeSpan TelemetryInterval { get; init; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
     /// Ventana de la velocidad del momento (<see cref="TargetSnapshot.CurrentBytesPerSecond"/> y la
-    /// de los lectores): lo movido en estos últimos segundos. Por defecto 3 s. La media de la sesión
+    /// de los lectores): lo movido en estos últimos segundos, repartido en
+    /// <see cref="SpeedSamples"/> muestras. Por defecto 3 s. La media de la sesión
     /// (<see cref="TargetSnapshot.BytesPerSecond"/>) no cambia: es la de las estadísticas y la ETA.
     /// </summary>
     public TimeSpan SpeedWindow { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Muestras de la velocidad del momento: la ventana (<see cref="SpeedWindow"/>) se parte en
+    /// muestras iguales y la velocidad es la media de las ya cerradas, como en el Copier. Por
+    /// defecto 3 (de 1 s con la ventana de 3 s): el número se actualiza al cerrar cada muestra, no
+    /// con cada pulso de telemetría. Antes de cerrar la primera se usa la muestra abierta, así que
+    /// no hay rampa al empezar.
+    /// </summary>
+    public int SpeedSamples { get; init; } = 3;
 
     /// <summary>
     /// Copiar ficheros vacíos (0 bytes). Por defecto no, como el Copier: suelen ser restos o

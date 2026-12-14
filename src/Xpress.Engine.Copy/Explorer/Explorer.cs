@@ -41,6 +41,12 @@ public sealed record FolderListing(string Folder, IReadOnlyList<BrowseEntry> Ent
 {
     /// <summary>Salió de la memoria del explorador, sin leer el disco (se relee detrás).</summary>
     public bool FromCache { get; init; }
+
+    /// <summary>
+    /// Con <see cref="FromCache"/> de un dispositivo ocupado (<see cref="ITargetBrowser.Browse"/>):
+    /// cuándo se vio. Null si se acaba de leer o no se sabe.
+    /// </summary>
+    public DateTime? AsOf { get; init; }
 }
 
 /// <summary>Lo encontrado al buscar en un destino.</summary>
@@ -55,4 +61,8 @@ public sealed record DeleteProgress(int Files, int Total, long Bytes);
 /// <param name="Files">Ficheros borrados.</param>
 /// <param name="Bytes">Bytes liberados.</param>
 /// <param name="Failed">Lo que no se pudo borrar (ruta dentro del destino y motivo).</param>
-public sealed record DeleteResult(int Files, long Bytes, IReadOnlyList<(string Path, string Reason)> Failed);
+public sealed record DeleteResult(int Files, long Bytes, IReadOnlyList<(string Path, string Reason)> Failed)
+{
+    /// <summary>Se canceló a mitad: lo que cuentan <c>Files</c> y <c>Bytes</c> sí se borró; el resto se quedó.</summary>
+    public bool Cancelled { get; init; }
+}

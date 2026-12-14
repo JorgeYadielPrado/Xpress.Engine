@@ -15,7 +15,7 @@ public sealed class Target
 
     internal Target(CopyEngine engine, int id, ITargetDriver driver, TargetConfig config, DeviceIdentity identity, Guid? sessionId = null)
     {
-        SessionId = sessionId ?? Guid.NewGuid();
+        _sessionId = sessionId ?? Guid.NewGuid();
         _engine = engine;
         Id = id;
         _driver = driver;
@@ -24,12 +24,27 @@ public sealed class Target
         IndexDepth = config.IndexDepth;
         Identity = identity;
         IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk) : null;
-        Speed = new TargetSpeed(engine.Clock);
+        Speed = new TargetSpeed(engine.Clock, engine.Options.SpeedSamples);
         // Llega con el engine en pausa general: espera como los demás.
-        if (engine.IsPaused) Gate.Pause();
+        PauseState = new TargetPause(engine.IsPaused);
     }
 
     public int Id { get; }
+
+    private Guid _sessionId;
+
+    /// <summary>
+    /// Su sesión: la de su marca en el dispositivo. Cambia solo con <see cref="ResetSession"/>.
+    /// </summary>
+    public Guid SessionId { get => _sessionId; internal set => _sessionId = value; }
+
+    /// <summary>
+    /// Empieza una sesión nueva en este dispositivo: id nuevo, lo entregado y los contadores de la sesión
+    /// se olvidan (los ficheros siguen en el dispositivo) y la marca se reescribe con el id nuevo. Se
+    /// niega mientras copia o tiene ficheros esperando (lo fallido y lo que no cabe siguen en la lista).
+    /// Devuelve el id nuevo.
+    /// </summary>
+    public Guid ResetSession() => _engine.ResetSession(this);
 
     /// <summary>Dónde se escribe. Puede cambiar si el dispositivo vuelve con otra ruta.</summary>
     public string Root => _driver.Root;
@@ -114,8 +129,6 @@ public sealed class Target
     public static string? NormalizeAlias(string? alias) =>
         string.IsNullOrWhiteSpace(alias) ? null : alias.Trim().ToUpperInvariant();
 
-    /// <summary>Id único de la sesión de este destino. Es el que se escribe en la marca del dispositivo.</summary>
-    public Guid SessionId { get; }
 
     /// <summary>False mientras el dispositivo está desconectado: su trabajo espera, sin gastar reintentos.</summary>
     public bool IsConnected => _connected;
@@ -140,37 +153,45 @@ public sealed class Target
         set { Volatile.Write(ref _priority, value); _engine.Kick(); }
     }
 
-    /// <summary>No trabaja: pausado él, o el engine entero (<see cref="CopyEngine.Pause"/>).</summary>
-    public bool IsPaused => Gate.IsPaused;
-
-    /// <summary>Pausado él (no por la pausa general): sigue pausado al continuar el engine.</summary>
-    public bool IsPausedByItself => Volatile.Read(ref _pausedByItself);
-
-    private bool _pausedByItself;
+    /// <summary>
+    /// No trabaja: pausado él, o el engine entero (<see cref="CopyEngine.Pause"/>). Con
+    /// <see cref="PauseAt.NextFile"/> ya cuenta como pausado mientras termina lo que tiene en curso.
+    /// </summary>
+    public bool IsPaused => PauseState.ShownPaused;
 
     /// <summary>
-    /// Pausa este destino. Si lee aislado, se queda en el mismo byte. Si lee compartido y su cola se
-    /// llena mientras está pausado, se suelta del fichero en curso para no frenar a los demás y lo
-    /// copiará entero al continuar.
+    /// Pausado con <see cref="PauseAt.NextFile"/> y aún terminando lo que tenía en curso: cuando acabe,
+    /// no empezará otro.
     /// </summary>
-    public void Pause()
+    public bool IsPausing => PauseState.ShownPausing(Work.Running.Count > 0);
+
+    /// <summary>Pausado él (no por la pausa general): sigue pausado al continuar el engine.</summary>
+    public bool IsPausedByItself => PauseState.ByItself;
+
+    /// <summary>
+    /// Pausa este destino. Con <see cref="PauseAt.Now"/> (por defecto): si lee aislado, se queda en el
+    /// mismo byte; si lee compartido y su cola se llena mientras está pausado, se suelta del fichero en
+    /// curso para no frenar a los demás y lo copiará entero al continuar. Con
+    /// <see cref="PauseAt.NextFile"/>: termina enteros los ficheros que tiene en curso y no empieza otro.
+    /// </summary>
+    public void Pause(PauseAt at = PauseAt.Now)
     {
-        Volatile.Write(ref _pausedByItself, true);
-        Gate.Pause();
+        if (at == PauseAt.NextFile) PauseState.PauseAtNextFile();
+        else PauseState.PauseNow();
     }
 
     /// <summary>Continúa este destino. Con el engine en pausa general, espera a que continúe.</summary>
     public void Resume()
     {
-        Volatile.Write(ref _pausedByItself, false);
-        if (!_engine.IsPaused && Gate.Resume()) _engine.Kick();
+        if (PauseState.Resume()) _engine.Kick();
     }
 
-    internal PauseGate Gate { get; } = new();
+    /// <summary>El estado de pausa del destino: su único dueño.</summary>
+    internal TargetPause PauseState { get; }
     internal bool IsIsolated => Config.Read is IsolatedRead;
 
     /// <summary>Puede recibir trabajo ahora: ni pausado ni desconectado.</summary>
-    internal bool CanWork => _connected && !Gate.IsPaused;
+    internal bool CanWork => _connected && PauseState.CanStartFile;
 
     internal void SetConnected(bool connected) => _connected = connected;
 
@@ -233,16 +254,37 @@ public sealed class Target
     /// tirada nueva lo vuelve a copiar) y va al historial del día como <see cref="HistoryEvent.Deleted"/>.
     /// <para><paramref name="progress"/> recibe cómo va tras cada fichero (en un dispositivo lento,
     /// borrar mucho tarda): primero cuenta lo que hay y luego borra.</para>
+    /// <para>Las carpetas que contenían lo borrado y se quedan vacías (o solo con ocultos o de sistema:
+    /// .DS_Store, Thumbs.db, los «._» de macOS) también se quitan, hacia arriba hasta la raíz, salvo
+    /// <paramref name="keep"/> (la carpeta abierta en el explorador) y las que la contienen, y nunca
+    /// una donde se esté copiando.</para>
+    /// <para>Con <paramref name="cancellationToken"/> se para entre un fichero y el siguiente: lo ya
+    /// borrado se queda borrado (y deja de contar) y el resultado sale con <c>Cancelled</c>.</para>
     /// </summary>
-    public DeleteResult Delete(IEnumerable<string> paths, IProgress<DeleteProgress>? progress = null) => _engine.Explorer.Delete(this, paths, progress);
+    public DeleteResult Delete(IEnumerable<string> paths, IProgress<DeleteProgress>? progress = null, string? keep = null, CancellationToken cancellationToken = default) =>
+        _engine.Explorer.Delete(this, paths, progress, keep, cancellationToken);
 
     /// <summary>
-    /// Quita lo que dice <paramref name="plan"/> (de <see cref="CopyEngine.PlanRemoval"/>), con las
-    /// mismas reglas que <see cref="Delete"/>: se niega sin borrar nada si algo de ahí se está copiando,
-    /// lo quitado deja de contar como entregado y va al historial. Después quita las carpetas de la
-    /// tirada que se quedaron vacías.
+    /// Quita lo que dice <paramref name="plan"/> (de <see cref="CopyEngine.PlanRemoval"/>). Primero saca
+    /// de la lista de trabajo todo lo tirado que esté en ella, sea cual sea su estado (lo que se copia se
+    /// cancela y se espera a que la cancelación sea real); después borra del disco lo que es el mismo
+    /// fichero, con las reglas de <see cref="Delete"/>: lo quitado deja de contar como entregado y va al
+    /// historial. Por último quita las carpetas de la tirada que se quedaron vacías.
     /// </summary>
-    public DeleteResult RemoveDropped(RemovalPlan plan, IProgress<DeleteProgress>? progress = null) => _engine.Explorer.RemoveDropped(this, plan, progress);
+    public Task<DeleteResult> RemoveDroppedAsync(RemovalPlan plan, IProgress<DeleteProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        _engine.RemoveDroppedAsync(this, plan, progress, cancellationToken);
+
+    /// <summary>
+    /// Quita de lo entregado esas rutas (o lo de dentro, si son carpetas) sin tocar el dispositivo: para
+    /// lo que ya no está y no se puede borrar (por ejemplo, con el dispositivo desconectado). Deja de
+    /// contar y va al historial como borrado fuera de la app. Lo que se está copiando ahí no se toca.
+    /// Devuelve cuántas entregas quitó.
+    /// </summary>
+    public int ForgetDelivered(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        return _engine.ForgetDelivered(this, paths, CopyEngine.OutsideDeleteReason);
+    }
 
     /// <summary>Su velocidad: la actualiza el bucle de telemetría.</summary>
     internal TargetSpeed Speed { get; }
@@ -251,6 +293,12 @@ public sealed class Target
 
     /// <summary>Su trabajo tal como lo lleva el núcleo (bajo <see cref="CopyEngine.Sync"/>).</summary>
     internal TargetWork Work { get; } = new();
+
+    /// <summary>Unos cuantos ficheros entregados (prueba de identidad), copiados bajo el candado del núcleo.</summary>
+    internal List<(string Relative, long Length)> DeliveredSample()
+    {
+        lock (_engine.Sync) return [.. Work.Deliveries.Sample];
+    }
 
     /// <summary>Su marca de sesión.</summary>
     internal TargetMarker Marker { get; } = new();

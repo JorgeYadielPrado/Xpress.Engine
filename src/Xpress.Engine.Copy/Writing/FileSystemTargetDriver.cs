@@ -87,7 +87,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         // operación de disco por fichero.
         var folder = Path.GetDirectoryName(destination)!;
         EnsureFolder(folder);
-        var partial = destination + PartFiles.Extension;
+        var partial = Unheld(destination);
         try
         {
             try { return OpenPartial(request, partial, destination); }
@@ -104,10 +104,17 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
             // El parcial de un intento anterior puede haber quedado dañado (el dispositivo se sacó
             // mientras se escribía: «dañado o ilegible») o retenido. Nunca hace falta: se escribe
             // en otro parcial y aquel se borra cuando se pueda.
-            if (!File.Exists(partial) && !Directory.Exists(partial)) throw;
+            if (!File.Exists(partial) && !Directory.Exists(partial)) { Release(partial); throw; }
             abandoned?.Invoke(Relative(partial));
-            var other = $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{PartFiles.Extension}";
-            return OpenPartial(request, other, destination);
+            Release(partial);
+            var other = Other(destination);
+            try { return OpenPartial(request, other, destination); }
+            catch { Release(other); throw; }
+        }
+        catch
+        {
+            Release(partial);
+            throw;
         }
     }
 
@@ -116,8 +123,9 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
     /// <c>CopyFileEx</c>, que ya deja la fecha del origen). Sin trozos, sin RAM del engine y sin
     /// asegurar en el disco: en discos mecánicos, eso era lo que más costaba por fichero.
     /// </summary>
+    /// <para>Va en otro hilo: si el disco se cuelga, el engine puede abandonar la copia por plazo.</para>
     public ValueTask<ITargetPart> CopyPartAsync(TargetPartRequest request, string sourcePath, Action<string>? abandoned, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(CopyPart(request, sourcePath, abandoned));
+        new(Task.Run(() => CopyPart(request, sourcePath, abandoned), cancellationToken));
 
     private ITargetPart CopyPart(TargetPartRequest request, string sourcePath, Action<string>? abandoned)
     {
@@ -126,7 +134,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         var destination = Full(request.Path);
         var folder = Path.GetDirectoryName(destination)!;
         EnsureFolder(folder);
-        var partial = destination + PartFiles.Extension;
+        var partial = Unheld(destination);
         try
         {
             try { return CopyPartial(request, sourcePath, partial, destination); }
@@ -143,15 +151,22 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         {
             // Un parcial de antes dañado o retenido: se copia a otro y aquel se borra cuando se pueda.
             abandoned?.Invoke(Relative(partial));
-            var other = $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{PartFiles.Extension}";
-            return CopyPartial(request, sourcePath, other, destination);
+            Release(partial);
+            var other = Other(destination);
+            try { return CopyPartial(request, sourcePath, other, destination); }
+            catch { Release(other); throw; }
+        }
+        catch
+        {
+            Release(partial);
+            throw;
         }
     }
 
     private FileSystemCopy CopyPartial(TargetPartRequest request, string source, string partial, string destination)
     {
         File.Copy(source, partial, overwrite: true);
-        return new FileSystemCopy(Relative(partial), partial, destination, request);
+        return new FileSystemCopy(Relative(partial), partial, destination, request, () => Release(partial));
     }
 
     public bool DeletePart(string path)
@@ -173,6 +188,8 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
 
     public void DeleteMarker() => SessionMarker.Delete(Root);
 
+    public DateTime? MarkerWrittenUtc() => SessionMarker.WrittenUtc(Root);
+
     private string Full(string path) => Path.GetFullPath(Path.Combine(Root, path));
 
     // Las carpetas ya creadas (o que ya estaban) en este destino.
@@ -187,13 +204,36 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
 
     private string Relative(string full) => PartFiles.Normalize(Path.GetRelativePath(Root, full));
 
+    // Parciales en uso por una parte viva, también por una que el engine abandonó por no responder
+    // (IoGuard) y que puede seguir escribiendo o renombrando. Un intento nuevo nunca reutiliza uno
+    // de estos: escribiría en el mismo fichero que la operación colgada.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _held = new(StringComparer.Ordinal);
+
+    /// <summary>El parcial de <paramref name="destination"/>, o uno con otro nombre si aquel está retenido; queda retenido.</summary>
+    private string Unheld(string destination)
+    {
+        var partial = destination + PartFiles.Extension;
+        return _held.TryAdd(partial, 0) ? partial : Other(destination);
+    }
+
+    private string Other(string destination)
+    {
+        while (true)
+        {
+            var other = $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{PartFiles.Extension}";
+            if (_held.TryAdd(other, 0)) return other;
+        }
+    }
+
+    private void Release(string partial) => _held.TryRemove(partial, out _);
+
     private FileSystemPart OpenPartial(TargetPartRequest request, string partial, string destination)
     {
         if (request.WriteMode == WriteMode.Unbuffered)
         {
             try
             {
-                return new FileSystemPart(Unbuffered.Open(partial, request.Length), Relative(partial), partial, destination, request, unbuffered: true);
+                return new FileSystemPart(Unbuffered.Open(partial, request.Length), Relative(partial), partial, destination, request, unbuffered: true, () => Release(partial));
             }
             catch (IOException e) when (Errors.UnbufferedRejected(e))
             {
@@ -204,7 +244,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         }
 
         var handle = File.OpenHandle(partial, FileMode.Create, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
-        if (!SetsLengthFirst) return new FileSystemPart(handle, Relative(partial), partial, destination, request, unbuffered: false);
+        if (!SetsLengthFirst) return new FileSystemPart(handle, Relative(partial), partial, destination, request, unbuffered: false, () => Release(partial));
         try
         {
             // Windows, como el Copier: el fichero tiene su tamaño final desde el principio
@@ -218,7 +258,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
             handle.Dispose();
             throw;
         }
-        return new FileSystemPart(handle, Relative(partial), partial, destination, request, unbuffered: false);
+        return new FileSystemPart(handle, Relative(partial), partial, destination, request, unbuffered: false, () => Release(partial));
     }
 }
 
@@ -233,7 +273,14 @@ internal sealed class FileSystemPart : ITargetPart
     private readonly string _destination;
     private readonly TargetPartRequest _request;
     private readonly AlignedBuffer? _aligned;   // solo sin caché
-    private bool _closed;
+    private readonly Action _release;
+    // Completar y cancelar no se cruzan: si el engine abandonó un completar colgado, cancelar no
+    // puede vaciar el parcial mientras aquel lo sella y renombra (quedaría un fichero incompleto con
+    // su nombre final). Cancelar no espera al candado: lo pide y completar lo atiende.
+    private readonly Lock _gate = new();
+    private volatile bool _abortRequested;
+    private bool _aborted;
+    private int _closed;
     private bool _sealed;
     private long _unflushed;
 
@@ -245,8 +292,9 @@ internal sealed class FileSystemPart : ITargetPart
     /// </summary>
     private static readonly long FlushEvery = OperatingSystem.IsWindows() ? 0 : 16L * 1024 * 1024;
 
-    public FileSystemPart(SafeFileHandle handle, string relative, string partial, string destination, TargetPartRequest request, bool unbuffered)
+    public FileSystemPart(SafeFileHandle handle, string relative, string partial, string destination, TargetPartRequest request, bool unbuffered, Action release)
     {
+        _release = release;
         _handle = handle;
         Path = relative;
         _partial = partial;
@@ -290,7 +338,8 @@ internal sealed class FileSystemPart : ITargetPart
         if (_unflushed >= FlushEvery)
         {
             _unflushed = 0;
-            Sync.Flush(_handle);
+            // En otro hilo: un volcado colgado se puede abandonar por plazo (IoGuard).
+            await Task.Run(() => Sync.Flush(_handle), ct).ConfigureAwait(false);
         }
     }
 
@@ -328,22 +377,63 @@ internal sealed class FileSystemPart : ITargetPart
         if (length != _request.Length) throw new ReasonIOException(ReasonCode.WrongSize, length, _request.Length);
     }
 
-    /// <summary>Lo deja listo (<see cref="Seal"/>) y renombra al nombre final.</summary>
-    public ValueTask CompleteAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Lo deja listo (<see cref="Seal"/>) y renombra al nombre final. En otro hilo: volcar y renombrar
+    /// pueden colgarse en un disco que no responde, y el engine debe poder abandonarlo por plazo.
+    /// </summary>
+    public ValueTask CompleteAsync(CancellationToken cancellationToken) => new(Task.Run(Complete, CancellationToken.None));
+
+    private void Complete()
     {
-        Seal();
-        File.Move(_partial, _destination, overwrite: true);
-        return ValueTask.CompletedTask;
+        try
+        {
+            lock (_gate)
+            {
+                if (_aborted) throw new OperationCanceledException();
+                Seal();
+                if (_abortRequested)
+                {
+                    // Se canceló mientras se sellaba: el intento ya se dio por fallido.
+                    AbortLocked();
+                    throw new OperationCanceledException();
+                }
+                File.Move(_partial, _destination, overwrite: true);
+            }
+        }
+        finally
+        {
+            _release();
+        }
     }
 
     /// <summary>Cierra y borra el parcial. Devuelve si se pudo borrar. Nunca lanza.</summary>
-    public ValueTask<bool> AbortAsync()
+    public ValueTask<bool> AbortAsync() => new(Task.Run(Abort, CancellationToken.None));
+
+    private bool Abort()
     {
+        if (!_gate.TryEnter())
+        {
+            // Un completar colgado tiene el candado: lo borrará él si llega a terminar. Mientras
+            // tanto, el parcial queda como resto y se limpia después.
+            _abortRequested = true;
+            return false;
+        }
+        try { return AbortLocked(); }
+        finally
+        {
+            _gate.Exit();
+            _release();
+        }
+    }
+
+    private bool AbortLocked()
+    {
+        _aborted = true;
         // Antes de cerrar, el parcial se deja vacío. En Windows se abrió con su tamaño final
         // (SetsLengthFirst): cerrarlo a medias obliga al sistema a rellenar con ceros todo lo que falta
         // (FAT/exFAT) y a volcar la caché, y en una memoria lenta cancelar tardaba minutos. Vacío, no
         // hay nada que rellenar ni que volcar. Es el mismo .xpart que se borra a continuación.
-        if (!_closed)
+        if (Volatile.Read(ref _closed) == 0)
         {
             try { RandomAccess.SetLength(_handle, 0); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
@@ -355,20 +445,19 @@ internal sealed class FileSystemPart : ITargetPart
         try
         {
             File.Delete(_partial);
-            return ValueTask.FromResult(true);
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // El dispositivo pudo desaparecer: el .xpart nunca se confunde con un fichero completo
             // y se borra cuando vuelva.
-            return ValueTask.FromResult(false);
+            return false;
         }
     }
 
     private void Close()
     {
-        if (_closed) return;
-        _closed = true;
+        if (Interlocked.Exchange(ref _closed, 1) != 0) return;
         try { _handle.Dispose(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -381,37 +470,78 @@ internal sealed class FileSystemPart : ITargetPart
 /// Un fichero pequeño ya copiado entero a su parcial (<see cref="FileSystemTargetDriver.CopyPart"/>):
 /// completar es comprobar el tamaño, poner la fecha donde el sistema no la copia y renombrar.
 /// </summary>
-internal sealed class FileSystemCopy(string relative, string partial, string destination, TargetPartRequest request) : ITargetPart
+internal sealed class FileSystemCopy(string relative, string partial, string destination, TargetPartRequest request, Action release) : ITargetPart
 {
+    // Como en FileSystemPart: completar y cancelar no se cruzan.
+    private readonly Lock _gate = new();
+    private volatile bool _abortRequested;
+    private bool _aborted;
+
     public string Path { get; } = relative;
 
     public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancellationToken) =>
         throw new NotSupportedException();   // ya está copiado entero
 
-    public ValueTask CompleteAsync(CancellationToken cancellationToken)
-    {
-        if (request.Verify == VerifyMode.Size)
-        {
-            var length = new FileInfo(partial).Length;
-            if (length != request.Length) throw new ReasonIOException(ReasonCode.WrongSize, length, request.Length);
-        }
-        // CopyFileEx ya deja la fecha del origen; fuera de Windows, no siempre.
-        if (!OperatingSystem.IsWindows()) File.SetLastWriteTimeUtc(partial, request.LastWriteUtc);
-        File.Move(partial, destination, overwrite: true);
-        return ValueTask.CompletedTask;
-    }
+    /// <summary>En otro hilo, para que el engine pueda abandonarlo por plazo si el disco no responde.</summary>
+    public ValueTask CompleteAsync(CancellationToken cancellationToken) => new(Task.Run(Complete, CancellationToken.None));
 
-    public ValueTask<bool> AbortAsync()
+    private void Complete()
     {
         try
         {
+            lock (_gate)
+            {
+                if (_aborted) throw new OperationCanceledException();
+                if (request.Verify == VerifyMode.Size)
+                {
+                    var length = new FileInfo(partial).Length;
+                    if (length != request.Length) throw new ReasonIOException(ReasonCode.WrongSize, length, request.Length);
+                }
+                // CopyFileEx ya deja la fecha del origen; fuera de Windows, no siempre.
+                if (!OperatingSystem.IsWindows()) File.SetLastWriteTimeUtc(partial, request.LastWriteUtc);
+                if (_abortRequested)
+                {
+                    DeleteLocked();
+                    throw new OperationCanceledException();
+                }
+                File.Move(partial, destination, overwrite: true);
+            }
+        }
+        finally
+        {
+            release();
+        }
+    }
+
+    public ValueTask<bool> AbortAsync() => new(Task.Run(Abort, CancellationToken.None));
+
+    private bool Abort()
+    {
+        if (!_gate.TryEnter())
+        {
+            _abortRequested = true;
+            return false;
+        }
+        try { return DeleteLocked(); }
+        finally
+        {
+            _gate.Exit();
+            release();
+        }
+    }
+
+    private bool DeleteLocked()
+    {
+        _aborted = true;
+        try
+        {
             File.Delete(partial);
-            return ValueTask.FromResult(true);
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // El dispositivo pudo desaparecer: el .xpart nunca se confunde con un fichero completo.
-            return ValueTask.FromResult(false);
+            return false;
         }
     }
 }

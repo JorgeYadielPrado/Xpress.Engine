@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>La foto del estado para pintar la interfaz (<c>/api/snapshot</c>).</summary>
-public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info)
+public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info, ExplorerSessions sessions)
 {
     /// <param name="remote">
     /// Con los destinos que son discos de otro equipo. Sin ellos es la foto que se le enseña a otro
@@ -80,6 +80,8 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         Mode = t.IsIsolated ? "isolated" : "shared",
         State = TargetStates.StateOf(t),
         IsPaused = t.IsPaused,
+        IsPausing = t.IsPausing,
+        Exploring = sessions.IsExploring(t.Id),
         IsConnected = t.IsConnected,
         // Cuántos ficheros tiene su lista de trabajo (la pestaña del explorador lo enseña).
         WorkCount = engine.FindTarget(t.Id)?.WorkCount ?? 0,
@@ -112,7 +114,7 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         ElapsedSeconds = (int)t.Elapsed.TotalSeconds,
         Device = devices.DeviceOf(t.Root) is { } d ? new { d.Id, d.Name, d.Alias, d.Format, d.FreeBytes, d.TotalBytes, d.Kind, d.DetectedKind, d.Bus } : null,
         Speed = Math.Round(t.BytesPerSecond),
-        // La del momento: lo escrito en los últimos segundos (EngineOptions.SpeedWindow).
+        // La del momento: la media de las muestras cerradas de la ventana (EngineOptions.SpeedWindow).
         CurrentSpeed = Math.Round(t.CurrentBytesPerSecond),
         // Lo leído que espera en RAM a escribirse en este destino, y su tope.
         RamInUse = t.RamInUse,

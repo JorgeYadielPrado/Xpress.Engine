@@ -18,8 +18,17 @@ internal sealed partial class SharedReader
             lane.Token.ThrowIfCancellationRequested();   // cancelado mientras esperaba: ni se abre
             lane.Stage = "escribiendo";
 
-            _engine.Markers.Ensure(t.Target);   // marca de sesión antes de escribir nada
-            lane.Writer = PartFiles.Open(t, partial => _engine.NoteLeftover(t, partial));
+            await _engine.Guard.EnsureMarkerAsync(_engine.Markers, t.Target).ConfigureAwait(false);   // marca de sesión antes de escribir nada
+            // Hueco entre ficheros: el anterior ya se cerró y este aún no se abrió. Se mide exacto.
+            await _engine.MeasureFreeAtBoundaryAsync(t.Target, lane.Token).ConfigureAwait(false);
+            // Pausado mientras se medía: se suelta el carril (se copiará entero al continuar).
+            if (t.Target.PauseState.MustStop)
+            {
+                lane.Detach();
+                lane.Token.ThrowIfCancellationRequested();
+            }
+            lane.Token.ThrowIfCancellationRequested();   // cancelado mientras se medía: ni se abre
+            lane.Writer = await _engine.Guard.OpenPartAsync(t, partial => _engine.NoteLeftover(t, partial)).ConfigureAwait(false);
             _engine.OnStarted(t);
 
             await foreach (var block in lane.Channel.Reader.ReadAllAsync(lane.Token).ConfigureAwait(false))
@@ -27,13 +36,12 @@ internal sealed partial class SharedReader
                 try
                 {
                     // Pausado a mitad: se suelta el carril (y su RAM) en lugar de quedarse esperando.
-                    if (t.Target.IsPaused)
+                    if (t.Target.PauseState.MustStop)
                     {
                         lane.Detach();
                         lane.Token.ThrowIfCancellationRequested();
                     }
-                    await _engine.Io.BeforeWriteAsync(t.Target, block.Length).ConfigureAwait(false);
-                    await lane.Writer!.WriteAsync(block.Data, block.Offset, lane.Token).ConfigureAwait(false);
+                    await _engine.Guard.WriteAsync(_engine.Io, t.Target, lane.Writer!, block, lane.Token).ConfigureAwait(false);
                     _engine.OnProgress(t, block.Length);
                 }
                 finally
@@ -44,7 +52,8 @@ internal sealed partial class SharedReader
 
             lane.Token.ThrowIfCancellationRequested();
             if (lane.Failure is { } failure) throw failure;
-            await lane.Writer!.CompleteAsync(lane.Token).ConfigureAwait(false);
+            lane.Stage = "sellando";
+            await _engine.Guard.CompleteAsync(lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
             _engine.OnCompleted(t);
         }
         catch (Exception e)
@@ -66,7 +75,7 @@ internal sealed partial class SharedReader
             lane.Stage = "esperando turno";
             await WaitTurnAsync(lane).ConfigureAwait(false);
             lane.Token.ThrowIfCancellationRequested();
-            if (lane.Transfer.Target.IsPaused)
+            if (lane.Transfer.Target.PauseState.MustStop)
             {
                 lane.Detach();   // pausado antes de empezar: vuelve a la cola
                 lane.Token.ThrowIfCancellationRequested();
@@ -92,7 +101,7 @@ internal sealed partial class SharedReader
         // Primero se cierra la cola (lo que el lector publique después se suelta allí) y luego se vacía.
         lane.Channel.Writer.TryComplete();
         while (lane.Channel.Reader.TryRead(out var block)) Release(lane, block);
-        if (lane.Writer is { } writer) _engine.NoteLeftover(t, writer, await writer.AbortAsync().ConfigureAwait(false));
+        if (lane.Writer is { } writer) _engine.NoteLeftover(t, writer, await _engine.Guard.AbortAsync(writer).ConfigureAwait(false));
 
         if (lane.IsDetached) _engine.Requeue(t, ReasonCode.TargetPaused);
         else if (t.IsCancelled || lane.EngineToken.IsCancellationRequested) _engine.OnCancelled(t);
@@ -121,7 +130,7 @@ internal sealed partial class SharedReader
     {
         if (lane.Previous.IsCompleted) return;
         var target = lane.Transfer.Target;
-        using var wake = CancellationTokenSource.CreateLinkedTokenSource(lane.Token, target.Gate.PausedToken);
+        using var wake = CancellationTokenSource.CreateLinkedTokenSource(lane.Token, target.PauseState.StoppedToken);
         try
         {
             await lane.Previous.WaitAsync(wake.Token).ConfigureAwait(false);

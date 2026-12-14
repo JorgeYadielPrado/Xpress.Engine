@@ -54,8 +54,11 @@ internal static class Assertions
     public static void SameTree(string sourceRoot, string destinationRoot)
     {
         var sourceFiles = Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) != Internal.SessionMarker.FileName)
             .Select(f => Path.GetRelativePath(sourceRoot, f)).Order().ToList();
+        // La marca de sesión es del engine, no de lo copiado: se queda en la raíz del dispositivo.
         var destinationFiles = Directory.EnumerateFiles(destinationRoot, "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) != Internal.SessionMarker.FileName)
             .Select(f => Path.GetRelativePath(destinationRoot, f)).Order().ToList();
 
         Assert.Equal(sourceFiles, destinationFiles);

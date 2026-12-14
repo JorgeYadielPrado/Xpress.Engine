@@ -78,9 +78,10 @@ public sealed class JournalTests
         Assert.Equal(8, target.GetDelivered().Count);
         Assert.True(deliveredBefore >= 3);
         Assert.Equal(8, engine.GetSnapshot().Targets.Single().FilesDone);
-        // Terminado: el diario se borra (no queda nada que recuperar) y la marca también.
-        await WaitUntilAsync(() => !File.Exists(journal), "el diario se borra al terminar");
-        await WaitUntilAsync(() => !File.Exists(SessionMarker.PathIn(dst.Path)), "la marca se quita al terminar");
+        // Terminado: el diario ya no tiene nada sin copiar, solo lo entregado (para reconocer la sesión).
+        await WaitUntilAsync(() => JournalSession.Read(journal) is { Unfinished: false } j && j.Targets[0].Delivered.Count == 8, "el diario se queda con lo entregado");
+        // La marca se queda: reconoce el dispositivo si vuelve o si otro ocupa su ruta.
+        Assert.Equal(engine.Targets.Single().SessionId, SessionMarker.Read(dst.Path));
     }
 
     [Fact]
@@ -192,7 +193,7 @@ public sealed class JournalTests
     }
 
     [Fact]
-    public async Task Without_pending_work_there_is_no_journal()
+    public async Task A_finished_copy_keeps_only_what_was_delivered_in_the_journal()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
@@ -203,9 +204,41 @@ public sealed class JournalTests
         await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
         engine.Timings.JournalDelay = TimeSpan.Zero;
         await engine.Copy([show], [engine.AddTarget(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
-        await WaitUntilAsync(() => !File.Exists(journal), "sin diario al terminar");
         await engine.DisposeAsync();
-        Assert.False(File.Exists(journal));
+        var saved = JournalSession.Read(journal);
+        Assert.NotNull(saved);
+        Assert.False(saved.Unfinished);
+        Assert.Equal(0, saved.Files);
+        Assert.Equal(3, Assert.Single(saved.Targets).Delivered.Count);
+    }
+
+    [Fact]
+    public async Task Reopening_with_the_device_plugged_in_brings_back_its_finished_session()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        using var data = new TempDir("data");
+        var show = MakeShow(src, files: 2);
+        var journal = Path.Combine(data.Path, "session.json");
+        Guid session;
+        await using (var first = CopyEngine.Create(new EngineOptions { JournalPath = journal }))
+        {
+            var target = first.AddTarget(dst.Path);
+            session = target.SessionId;
+            await first.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        }
+        var saved = JournalSession.Read(journal)!;
+
+        // Otro arranque: el dispositivo ya está conectado y se registra antes de recuperar nada.
+        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = Path.Combine(data.Path, "next.json") });
+        var again = engine.AddTarget(dst.Path);
+        Assert.Equal(session, again.SessionId);   // su marca vale: sigue con su sesión
+        engine.Restore(saved);
+
+        var t = Assert.Single(engine.GetSnapshot().Targets);
+        Assert.Equal((2, 2), (t.FilesDone, t.FilesTotal));
+        Assert.True(again.IsConnected);
+        Assert.Equal(2, again.GetDelivered().Count);
     }
 
     [Fact]

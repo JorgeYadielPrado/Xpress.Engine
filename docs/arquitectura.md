@@ -40,11 +40,13 @@ otra carpeta: es lo que usan los tests del Host y las pruebas con un servidor ap
 | La lista de trabajo y «Clonar lista» | `Jobs/CopyEngine.WorkList.cs` |
 | Mover: cuándo se quita un origen | `Jobs/MoveLedger.cs` (decide), `Jobs/CopyEngine.Move.cs` (comprueba y quita), `EngineState.SourceUsers` (quién puede leer aún cada origen) |
 | El explorador y el índice del dispositivo | `Explorer/ExplorerService*.cs`, `Explorer/DeviceIndex*.cs` |
-| Velocidad, ETA y el pulso del engine | `Telemetry/TelemetryService.cs`, `Telemetry/TargetSpeed.cs` |
+| Velocidad, ETA y el pulso del engine | `Telemetry/TelemetryService.cs`, `Telemetry/TargetSpeed.cs`, `Telemetry/SpeedSamples.cs` |
 | El historial del día | `History/History.cs`, `History/HistoryLog.cs` |
 | Lo que se guarda para reanudar | `Journal/Journal.cs`, `Journal/SessionJournal.cs`, `Journal/CopyEngine.Journal.cs` |
 | La foto para la interfaz | `Telemetry/Snapshot.cs`, `Telemetry/CopyEngine.Snapshot.cs` |
 | Salud de los servicios de fondo | `Health/HealthMonitor.cs` |
+| Plazo de la E/S (nunca atascarse) | `Health/IoGuard.cs` |
+| Nombres raros de macOS en FAT/exFAT al borrar | `Explorer/AppleDoubleOrphans.cs` |
 | Piezas que el cliente puede cambiar | `Abstractions/EngineServices.cs` |
 | Textos (inglés y español) y sus códigos | `Resources/Texts.cs`, `Resources/Strings*.resx`, `Events/ReasonCode.cs`, `Events/MessageCode.cs`, `Events/EngineErrors.cs` |
 
@@ -59,13 +61,13 @@ al mover un fichero.
 | raíz | `CopyEngine.cs`: la fachada (creación, `Copy`, `Clone`, pausa, cierre) |
 | `Abstractions/` | Interfaces enchufables (`IClock`, `IVolumeResolver`, `IDeviceProbe`, `IFileFilter`, `IHistorySink`, `IJournalStore`, `IPriorityStrategy`, `ICopyEngine`, `ITargetDriver`), `EngineServices` y costuras internas (`IEngineIo`, `EngineTimings`) |
 | `Configuration/` | Opciones públicas: `EngineOptions`, `TargetConfig`, `CopyOptions`, presets de memoria |
-| `Core/` | `EngineState` (estado y candado del núcleo), `Transfer`, `PauseGate`, colas y ciclo de vida |
+| `Core/` | `EngineState` (estado y candado del núcleo), `Transfer`, `TargetPause` (dueño único de la pausa de un destino; candado hoja), colas y ciclo de vida |
 | `Delivery/` | `TargetDeliveries`: lo que hay en cada dispositivo |
 | `Devices/` | Reconexión, marca de sesión, `TargetMarker` |
 | `Diagnostics/` | Contadores de solo lectura para tests |
 | `Events/` | Eventos públicos, `ReasonCode`, `MessageCode`, `EngineErrors` y `EventHub` |
 | `Explorer/` | `ExplorerService`, `DeviceIndex`, `FolderWatch`, reglas de rutas |
-| `Health/` | `HealthMonitor`, `BackgroundWork` |
+| `Health/` | `HealthMonitor`, `BackgroundWork`, `IoGuard` |
 | `History/` | Historial del día y su sumidero |
 | `Jobs/` | `CopyJob`, lista de trabajo, `CopyPipe`, mover (`MoveLedger`) |
 | `Journal/` | Diario de la sesión y reanudar |
@@ -73,7 +75,7 @@ al mover un fichero.
 | `Planning/` | Planificar, sincronizar, quitar tirando, estructura |
 | `Reading/` | Lectores compartido y aislado, registro de lectores, volúmenes |
 | `Resources/` | `Strings.resx` (inglés, neutro) y `Strings.es.resx`; `Texts`, que los sirve por código en el idioma de `CopyEngine.Culture` (cambiable en caliente: una sola instancia por engine, pasada por constructor) y crea las excepciones con su código en `Exception.Data`; `ReasonIOException`, un error de E/S con su `ReasonCode`. Ningún texto se escribe en el código: lo comprueba `LocalizationTests` |
-| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`) |
+| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`), `PauseAt` (pausar ya o entre ficheros: `Pause(PauseAt.NextFile)` no cierra `Gate`, solo deja de dar ficheros nuevos con `CanWork`) |
 | `Telemetry/` | `TelemetryService`, velocidad, foto |
 | `Writing/` | `FileSystemTargetDriver` (el driver de carpetas: `.xpart`, volcado, renombrado), escritura sin caché, `PartFiles` |
 
@@ -100,7 +102,7 @@ reciben lo que necesitan por constructor e interfaces (`IReconnectHost`, `IExplo
 Reglas:
 
 - **Orden fijo:** un candado propio puede coger el del núcleo dentro (diario → núcleo, marca →
-  núcleo). Con el del núcleo cogido solo se cogen candados hoja (explorador, índice, pool).
+  núcleo). Con el del núcleo cogido solo se cogen candados hoja (explorador, índice, pool, `TargetPause`).
   Nunca al revés.
 - Se decide bajo el candado y se dispara fuera: nunca `Cancel()`, `Release()` ni completar una
   tarea con un candado cogido.

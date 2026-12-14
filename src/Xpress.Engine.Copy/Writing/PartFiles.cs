@@ -20,6 +20,7 @@ internal static class PartFiles
     /// </summary>
     public static ITargetPart Open(Transfer t, Action<string>? abandoned)
     {
+        RefuseMarker(t);
         var target = t.Target;
         if (!target.RootExists) throw new ReasonIOException(ReasonCode.TargetUnavailable, target.Root);
         // Los pequeños, con caché aunque el destino escriba sin ella (como la suite): sin caché cada uno
@@ -28,6 +29,16 @@ internal static class PartFiles
         return target.Driver.OpenPart(
             new TargetPartRequest(RelativePath(t), t.File.Length, t.File.LastWriteUtc, mode, target.Config.Verify),
             abandoned);
+    }
+
+    /// <summary>
+    /// Última barrera: una marca de sesión nunca se escribe por una copia, venga de donde venga
+    /// (planificación, diario de otra versión, una estructura que renombre). Es un fallo definitivo.
+    /// </summary>
+    private static void RefuseMarker(Transfer t)
+    {
+        if (SessionMarker.IsMarker(t.File.FullPath) || SessionMarker.IsMarker(t.DestinationPath))
+            throw new ReasonIOException(ReasonCode.SessionMarkerNeverCopied);
     }
 
     /// <summary>Es un fichero pequeño para su destino (<see cref="TargetConfig.SmallFileLimit"/>).</summary>
@@ -43,6 +54,8 @@ internal static class PartFiles
     /// <summary>Copia entero <paramref name="source"/> al parcial de <paramref name="t"/> (ver <see cref="Open"/>).</summary>
     public static ValueTask<ITargetPart> CopyAsync(Transfer t, string source, Action<string>? abandoned, CancellationToken ct)
     {
+        RefuseMarker(t);
+        if (SessionMarker.IsMarker(source)) throw new ReasonIOException(ReasonCode.SessionMarkerNeverCopied);
         var target = t.Target;
         if (!target.RootExists) throw new ReasonIOException(ReasonCode.TargetUnavailable, target.Root);
         return target.Driver.CopyPartAsync(

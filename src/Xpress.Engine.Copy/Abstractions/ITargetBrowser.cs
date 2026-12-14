@@ -8,6 +8,12 @@ namespace Xpress.Engine.Copy;
 /// <param name="Hidden">Oculto o de sistema (el explorador no lo enseña, pero se borra con su carpeta).</param>
 public sealed record TargetEntry(string Path, bool IsFolder, long Length, DateTime LastWriteUtc, bool Hidden = false);
 
+/// <summary>Lo que hay en una carpeta, tal como lo da <see cref="ITargetBrowser.Browse"/>.</summary>
+/// <param name="Entries">Lo de dentro (sin ocultos ni la marca de sesión), o null si la carpeta no existe.</param>
+/// <param name="FromCache">No se leyó ahora del dispositivo (estaba ocupado): es lo último que se vio.</param>
+/// <param name="AsOf">Con <paramref name="FromCache"/>, cuándo se vio.</param>
+public sealed record TargetListing(IReadOnlyList<TargetEntry>? Entries, bool FromCache = false, DateTime? AsOf = null);
+
 /// <summary>
 /// Lo que necesita el explorador de un destino cuyo driver no es una carpeta de este equipo (sin
 /// <see cref="TargetDriverCapabilities.FileSystem"/>): mirar, crear carpetas, renombrar y borrar.
@@ -24,6 +30,14 @@ public interface ITargetBrowser
     /// carpeta no existe.
     /// </summary>
     IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false);
+
+    /// <summary>
+    /// Lo que hay en una carpeta para enseñarlo en el explorador. Un dispositivo que solo hace una
+    /// operación a la vez (MTP) puede contestar con lo último que vio mientras está ocupado
+    /// (<see cref="TargetListing.FromCache"/>), o lanzar <see cref="ReasonCode.TargetBusy"/>
+    /// (<see cref="EngineErrors.Reason"/>) si no lo vio nunca. Por defecto, <see cref="List"/> ahora.
+    /// </summary>
+    TargetListing Browse(string folder) => new(List(folder));
 
     /// <summary>Ese fichero o carpeta, o null si no existe.</summary>
     TargetEntry? Entry(string path);

@@ -27,6 +27,7 @@ public sealed record SettingsRequest(
     string? MoveRemoval = null,
     bool? CopyEmptyFiles = null,
     int? SharedChunkMb = null,
+    int? SessionValidityHours = null,
     bool? WatchFolders = null,
     bool? RecordOutsideDeletes = null,
     bool? RecordOutsideCopies = null,

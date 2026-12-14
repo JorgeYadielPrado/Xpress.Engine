@@ -27,16 +27,39 @@ public sealed class Sessions
     /// Antes de crear el engine: el diario que dejó la vez anterior pasa a ser lo que se puede
     /// recuperar. Si aún había otro sin decidir, ese se guarda con nombre: nunca se pierde nada.
     /// </summary>
-    public void TakePrevious()
+    /// <para>El diario también trae las sesiones terminadas (lo entregado): no son «sin terminar» y
+    /// no se preguntan, pero se guardan mientras su marca vale (<see cref="EngineOptions.SessionMarkerValidity"/>)
+    /// para que un dispositivo que vuelve recupere su sesión con lo copiado (<see cref="SessionFinder"/>).</para>
+    /// <param name="validity">Lo que vale la marca de una sesión (el ajuste; por defecto, el del engine).</param>
+    public void TakePrevious(TimeSpan? validity = null)
     {
+        var finishedValidity = validity ?? FinishedValidity;
         try
         {
-            if (JournalSession.Read(JournalPath) is null) { File.Delete(JournalPath); return; }
-            if (JournalSession.Read(RecoveryPath) is { } older)
+            var journal = JournalSession.Read(JournalPath);
+            var older = JournalSession.Read(RecoveryPath);
+            if (older is { Unfinished: false } && DateTime.UtcNow - older.SavedUtc > finishedValidity)
+            {
+                File.Delete(RecoveryPath);   // sesiones terminadas cuya marca ya no vale: nada que reconocer
+                older = null;
+            }
+            if (journal is null) { File.Delete(JournalPath); return; }
+            if (older is { Unfinished: true })
             {
                 Directory.CreateDirectory(SavedDir);
                 var name = Unique($"Sin terminar {older.SavedUtc.ToLocalTime().ToString("yyyy-MM-dd h.mm tt", System.Globalization.CultureInfo.InvariantCulture)}");
                 File.Move(RecoveryPath, PathOf(name));
+            }
+            else if (older is not null)
+            {
+                // Terminadas de antes que esta vez no volvieron: se suman, para reconocerlas aún.
+                var kept = older.Targets.Where(o => journal.Targets.All(t => t.SessionId != o.SessionId)).ToList();
+                if (kept.Count > 0)
+                {
+                    (journal with { Targets = [.. journal.Targets, .. kept] }).Write(RecoveryPath);
+                    File.Delete(JournalPath);
+                    return;
+                }
             }
             File.Move(JournalPath, RecoveryPath, overwrite: true);
         }
@@ -46,9 +69,19 @@ public sealed class Sessions
         }
     }
 
-    public JournalSession? Recovery()
+    /// <summary>Cuánto se recuerda una sesión terminada si no se dice otra cosa: lo que vale su marca por defecto.</summary>
+    public static readonly TimeSpan FinishedValidity = new EngineOptions().SessionMarkerValidity;
+
+    /// <summary>La copia de la vez anterior, con lo terminado (para <see cref="SessionFinder"/>).</summary>
+    public JournalSession? Previous()
     {
         lock (_sync) return JournalSession.Read(RecoveryPath);
+    }
+
+    /// <summary>La copia sin terminar de la vez anterior, si queda algo por copiar (lo que se le pregunta al operador).</summary>
+    public JournalSession? Recovery()
+    {
+        lock (_sync) return JournalSession.Read(RecoveryPath) is { Unfinished: true } r ? r : null;
     }
 
     public void DiscardRecovery()
@@ -63,7 +96,7 @@ public sealed class Sessions
         if (error is not null) return error;
         lock (_sync)
         {
-            if (!File.Exists(RecoveryPath)) return "No hay ninguna copia sin terminar.";
+            if (JournalSession.Read(RecoveryPath) is not { Unfinished: true }) return "No hay ninguna copia sin terminar.";
             var path = PathOf(name!);
             if (File.Exists(path) && !replace) return "exists";
             Directory.CreateDirectory(SavedDir);

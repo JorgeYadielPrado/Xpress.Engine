@@ -10,13 +10,13 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 internal sealed class TargetDeliveries
 {
-    private readonly Dictionary<string, DeliveredFile> _byPath = new(Planner.PathComparer);
+    private readonly Dictionary<string, DeliveredFile> _byPath = new(DeviceNameComparer.Instance);
 
     /// <summary>
     /// Lo entregado en la sesión que ya no está en el dispositivo. No cuenta en el dispositivo, pero
     /// si vuelve a copiarse es una recopia: una ruta nunca se cobra dos veces en la sesión.
     /// </summary>
-    private readonly Dictionary<string, DeliveredFile> _forgotten = new(Planner.PathComparer);
+    private readonly Dictionary<string, DeliveredFile> _forgotten = new(DeviceNameComparer.Instance);
 
     /// <summary>Lo entregado que sigue en el dispositivo, cada ruta una sola vez.</summary>
     public IReadOnlyCollection<DeliveredFile> All => _byPath.Values;
@@ -113,6 +113,16 @@ internal sealed class TargetDeliveries
         TotalBytes = Math.Max(0, TotalBytes - gone.Length);
         Sample.RemoveAll(s => Planner.PathComparer.Equals(s.Relative, relative));
         return true;
+    }
+
+    /// <summary>Sesión nueva: nada entregado, nada que cobrar dos veces.</summary>
+    public void Clear()
+    {
+        _byPath.Clear();
+        _forgotten.Clear();
+        FilesDone = FilesTotal = 0;
+        CompletedBytes = TotalBytes = 0;
+        Sample.Clear();
     }
 
     /// <summary>Una entrega movida conserva su registro, con la ruta nueva.</summary>

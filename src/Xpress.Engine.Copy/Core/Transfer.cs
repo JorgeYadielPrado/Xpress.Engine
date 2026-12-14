@@ -83,6 +83,12 @@ internal sealed class Transfer
     /// <summary>Está en la cola de su lector. Falso mientras espera un reintento.</summary>
     public bool Queued { get; set; }
 
+    /// <summary>
+    /// Se completa cuando el engine deja de seguirla (terminó, falló del todo o se canceló y soltó su
+    /// parcial). Para esperar a que una cancelación sea real.
+    /// </summary>
+    public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>Se cancela cuando el usuario cancela este fichero o el trabajo.</summary>
     public CancellationTokenSource Cts { get; } = new();
 

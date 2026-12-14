@@ -179,6 +179,7 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
         Assert.False(settings.GetProperty("copyEmptyFiles").GetBoolean());
         Assert.Equal(7, settings.GetProperty("sharedChunkMb").GetInt32());
+        Assert.Equal(24, settings.GetProperty("sessionValidityHours").GetInt32());
         Assert.True(settings.GetProperty("watchFolders").GetBoolean());
         Assert.True(settings.GetProperty("recordOutsideDeletes").GetBoolean());
         Assert.True(settings.GetProperty("recordOutsideCopies").GetBoolean());
@@ -194,13 +195,17 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
             settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
             Assert.True(settings.GetProperty("copyEmptyFiles").GetBoolean());
             Assert.True(settings.GetProperty("copyRestartRequired").GetBoolean());
+            (await host.Http.PostAsJsonAsync("/api/settings", new { sessionValidityHours = 72 }, Ct)).EnsureSuccessStatusCode();
+            settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+            Assert.Equal(72, settings.GetProperty("sessionValidityHours").GetInt32());
+            Assert.Equal(TimeSpan.FromHours(72), host.Services.GetRequiredService<Services.Settings>().ApplyCopy(new EngineOptions()).SessionMarkerValidity);
 
-            foreach (var wrong in new object[] { new { smallFiles = "rapido" }, new { smallFileLimitKb = 3 }, new { sharedChunkMb = 64 } })
+            foreach (var wrong in new object[] { new { smallFiles = "rapido" }, new { smallFileLimitKb = 3 }, new { sharedChunkMb = 64 }, new { sessionValidityHours = 5 } })
                 Assert.Equal(HttpStatusCode.BadRequest, (await host.Http.PostAsJsonAsync("/api/settings", wrong, Ct)).StatusCode);
         }
         finally
         {
-            (await host.Http.PostAsJsonAsync("/api/settings", new { copyEmptyFiles = false }, Ct)).EnsureSuccessStatusCode();
+            (await host.Http.PostAsJsonAsync("/api/settings", new { copyEmptyFiles = false, sessionValidityHours = 24 }, Ct)).EnsureSuccessStatusCode();
         }
     }
 

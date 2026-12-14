@@ -12,7 +12,7 @@ public sealed partial class CopyEngine
         target.SetConnected(false);
         _hub.Publish(new TargetDisconnected(target.Id, target.Root));
         // Se corta la E/S que aún espera al dispositivo: sus ficheros se cierran y no quedan bloqueados.
-        // Fuera del candado (ver la regla en PauseGate).
+        // Fuera del candado (ver la regla en TargetPause).
         var offline = target.Offline;
         _background.Track(Task.Run(offline.Cancel));
         // Lo que falló antes de notar la desconexión seguramente falló por ella: espera a que vuelva.
@@ -113,6 +113,8 @@ public sealed partial class CopyEngine
         target.SetDriver(driver);
         // Reconocido por su marca, la tiene; si no, se reescribirá antes del próximo fichero.
         target.Marker.OnDisk = how == "marca";
+        if (target.Marker.OnDisk) target.Marker.Ever = true;
+        target.Marker.MissingProbes = 0;
         target.Offline = new CancellationTokenSource();   // la vieja no se libera: puede estar cancelándose
         target.SetConnected(true);
         target.Work.FreeStale = true;   // vuelve: pudo cambiar estando fuera
@@ -127,6 +129,36 @@ public sealed partial class CopyEngine
         SkipRestoredDone(target);
         RoomMayHaveFreed(target);   // vuelve: puede que con más sitio (se liberó estando fuera)
         Kick();
+    }
+
+    internal Guid ResetSession(Target target)
+    {
+        Guid old, fresh;
+        lock (Sync)
+        {
+            if (target.Work.HasOpenWork || _state.Transfers.Values.Any(t => t.Target == target && !t.IsTerminal))
+                throw Texts.Error(m => new InvalidOperationException(m), MessageCode.SessionHasWork, target.Root);
+            old = target.SessionId;
+            fresh = Guid.NewGuid();
+            target.SessionId = fresh;
+            var work = target.Work;
+            work.Deliveries.Clear();
+            work.RepeatsOpen = 0;
+            work.RepeatBytesOpen = 0;
+            work.FilesRecopied = 0;
+            work.RecopiedBytes = 0;
+            work.FilesCancelled = 0;
+            work.CancelledRecentFiles = 0;
+            work.CancelledRecentBytes = 0;
+            work.FilesSkipped = 0;
+            work.FilesDeleted = 0;
+            work.FilesMoved = 0;
+            work.FilesFailed = work.Failed.Count;
+            _journal.MarkDirty();
+            _hub.Publish(new SessionReset(target.Id, old, fresh));
+        }
+        _markers.Rewrite(target);   // E/S fuera del candado del núcleo
+        return fresh;
     }
 
     internal void ReconnectManually(Target target, string? newRoot)
@@ -166,10 +198,14 @@ public sealed partial class CopyEngine
     void ITelemetryHost.MarkDisconnected(Target target) => MarkDisconnected(target);
 
     /// <summary>
-    /// El libre medido de fondo deja entrar lo primero de «No caben»: se re-encola solo. Cubre lo que
-    /// no avisa (un borrado desde fuera que el explorador no vio, o un disco que suelta tarde lo borrado).
+    /// El libre medido (de fondo o en el hueco entre ficheros) deja entrar lo primero de «No caben»:
+    /// se re-encola solo. Cubre lo que no avisa (un borrado desde fuera que el explorador no vio, o un
+    /// disco que suelta tarde lo borrado).
     /// </summary>
-    void ITelemetryHost.FreeSampled(Target target, long free)
+    void ITelemetryHost.FreeSampled(Target target, long free) => FreeSampled(target, free);
+
+    /// <summary>Ver <see cref="ITelemetryHost.FreeSampled"/>.</summary>
+    internal void FreeSampled(Target target, long free)
     {
         bool fits;
         lock (Sync)

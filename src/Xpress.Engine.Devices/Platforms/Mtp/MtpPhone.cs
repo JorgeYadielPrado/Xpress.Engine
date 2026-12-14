@@ -32,6 +32,27 @@ internal sealed class MtpPhone(IMtpConnector connector)
     // Solo con el candado: ids de carpetas por ruta y lo que hay en cada carpeta ya mirada.
     private readonly Dictionary<string, string> _folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, MtpEntry>> _listings = new(StringComparer.Ordinal);
+    // Solo con el candado: la ruta («almacenamiento/ruta») de cada carpeta cuyo id se conoce.
+    private readonly Dictionary<string, string> _pathOf = new(StringComparer.Ordinal);
+
+    // Con _sync (hoja), sin el candado del teléfono: lo último que se vio en cada carpeta, por ruta.
+    // Sobrevive a Drop: es lo que enseña el explorador mientras el teléfono está ocupado.
+    private readonly Dictionary<string, Seen> _seen = new(StringComparer.OrdinalIgnoreCase);
+    private volatile string? _uploading;
+
+    /// <summary>Lo que se vio en una carpeta y cuándo.</summary>
+    internal sealed record Seen(IReadOnlyList<MtpEntry> Entries, DateTime AtUtc);
+
+    /// <summary>El fichero que se está subiendo ahora (su ruta dentro del almacenamiento), o null.</summary>
+    public string? Uploading => _uploading;
+
+    /// <summary>Lo último que se vio en esa carpeta (ruta con «/», «» la raíz), o null si nunca se miró.</summary>
+    public Seen? SeenAt(string storageId, string path)
+    {
+        lock (_sync) return _seen.TryGetValue(Key(storageId, path), out var seen) ? seen : null;
+    }
+
+    private static string Key(string storageId, string path) => storageId + "/" + path;
 
     /// <summary>Lo que puede tardar una operación antes de darla por colgada. Por defecto, 60 s.</summary>
     public TimeSpan Watchdog { get; init; } = TimeSpan.FromSeconds(60);
@@ -138,7 +159,30 @@ internal sealed class MtpPhone(IMtpConnector connector)
             var byName = new Dictionary<string, MtpEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in entries) byName.TryAdd(entry.Name, entry);
             _phone._listings[folderId] = byName;
+            if (_phone._pathOf.TryGetValue(folderId, out var key))
+                lock (_phone._sync) _phone._seen[key] = new Seen([.. byName.Values], DateTime.UtcNow);
             return byName;
+        }
+
+        /// <summary>Se empieza a subir ese fichero (o null: ya no se sube nada).</summary>
+        public void Uploading(string? path) => _phone._uploading = path;
+
+        /// <summary>
+        /// Una carpeta se renombró o se borró: se olvidan su id, los de dentro y lo que se vio en ellas.
+        /// </summary>
+        public void ForgetTree(string storageId, string path)
+        {
+            var key = Key(storageId, path);
+            bool Under(string k) => k.Equals(key, StringComparison.OrdinalIgnoreCase) || k.StartsWith(key + "/", StringComparison.OrdinalIgnoreCase);
+            foreach (var k in _phone._folders.Keys.Where(Under).ToList())
+            {
+                var id = _phone._folders[k];
+                _phone._folders.Remove(k);
+                _phone._listings.Remove(id);
+                _phone._pathOf.Remove(id);
+            }
+            lock (_phone._sync)
+                foreach (var k in _phone._seen.Keys.Where(Under).ToList()) _phone._seen.Remove(k);
         }
 
         /// <summary>La carpeta ya cambió (se subió, borró o renombró algo): se volverá a mirar.</summary>
@@ -150,6 +194,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
         /// </summary>
         public string? Folder(string storageId, string path, bool create)
         {
+            _phone._pathOf.TryAdd(storageId, Key(storageId, ""));
             if (path.Length == 0) return storageId;
             var key = storageId + "/" + path;
             if (_phone._folders.TryGetValue(key, out var cached)) return cached;
@@ -174,6 +219,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                     Forget(parent);
                 }
                 _phone._folders[walkedKey] = id;
+                _phone._pathOf[id] = walkedKey;
                 current = id;
             }
             return current;
@@ -239,6 +285,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
         _pnpId = null;
         _folders.Clear();
         _listings.Clear();
+        _pathOf.Clear();   // lo visto (_seen) se queda: es la caché del explorador
         if (session is null) return;
         // Si ya no está, cerrar lanza: da igual, queda cerrada.
         try { session.Dispose(); }

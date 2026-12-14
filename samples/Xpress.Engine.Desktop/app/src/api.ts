@@ -54,6 +54,7 @@ export interface AppSettings {
   /** Ajustes del engine (Configuración › General). Estos cinco valen al reiniciar la app. */
   copyEmptyFiles: boolean;
   sharedChunkMb: number;
+  sessionValidityHours: number;
   watchFolders: boolean;
   recordOutsideDeletes: boolean;
   recordOutsideCopies: boolean;
@@ -98,7 +99,8 @@ export interface MemoryInfo {
 /** Copiar, o dejar el destino igual que lo tirado. */
 export type CopyMode = 'copy' | 'differences' | 'mirror' | 'sync';
 /** Lo que hace una tirada: un modo del engine, o mover (copiar y quitar el origen cuando todos los destinos lo tienen). */
-export type DropMode = CopyMode | 'move';
+/** Lo que hace una tirada: copiar en uno de sus modos, mover o quitar lo tirado (de la lista y del dispositivo). */
+export type DropMode = CopyMode | 'move' | 'remove';
 /** Cómo se quita el origen al mover: borrado o a la papelera. */
 export type MoveRemoval = 'delete' | 'recycle';
 
@@ -125,6 +127,8 @@ export interface RemovePreview {
   differentCount: number;
   different: string[];
   missing: number;
+  /** En la lista de trabajo (en cola, copiando, fallidos o sin sitio): salen de ella. */
+  inWork: number;
 }
 
 export type TargetState = 'copy' | 'off' | 'paused' | 'queued' | 'done' | 'errors' | 'idle' | 'cancelled';
@@ -236,6 +240,10 @@ export interface TargetView {
   mode: 'shared' | 'isolated';
   state: TargetState;
   isPaused: boolean;
+  /** Pausado entre ficheros y aún terminando el que tiene (luego, en pausa). */
+  isPausing?: boolean;
+  /** En pausa porque se está explorando su celular: sigue solo al cerrar el explorador. */
+  exploring?: boolean;
   isConnected: boolean;
   priority: number;
   bytesDone: number;
@@ -267,7 +275,7 @@ export interface TargetView {
   device?: { id: string; name: string; alias?: string | null; format: string; freeBytes: number; totalBytes: number; kind: DeviceKind; detectedKind: DeviceKind; bus: string };
   /** Media de la sesión: estadísticas y tiempo que queda. */
   speed: number;
-  /** La del momento: lo escrito en los últimos 3 s. */
+  /** La del momento: la media de las 3 muestras de 1 s. */
   currentSpeed: number;
   /** Lo leído que espera en RAM a escribirse aquí, y su tope. */
   ramInUse: number;
@@ -448,9 +456,13 @@ export interface BrowseEntry {
   state: EntryState; progress: number; pending: number; failed: number;
   /** En carpetas, si ya se leyeron (memoria del explorador): elementos y tamaño de todo lo de dentro. */
   items?: number | null; size?: number | null;
+  /** Espera su turno (el celular termina un fichero): se creará, se renombrará a newName o se borrará. */
+  edit?: 'create' | 'rename' | 'delete' | null; newName?: string | null;
 }
 export interface FolderListing {
   folder: string; free: number; total: number; entries: BrowseEntry[];
+  /** Lo último que se vio (el celular estaba ocupado), y cuándo. */
+  fromCache?: boolean; asOf?: string | null;
   /** Versión de la carpeta vigilada (-1 si no se vigila) y si el sistema avisa de sus cambios. */
   version: number; watching: boolean;
 }
@@ -551,7 +563,7 @@ export const api = {
     call<Device[]>('/devices/alias', { method: 'POST', body: JSON.stringify({ id, alias }) }),
   /** Guarda solo lo que se pasa; devuelve los ajustes completos. */
   saveSettings: (change: Partial<AppSettings>) => call<AppSettings>('/settings', { method: 'POST', body: JSON.stringify(change) }),
-  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'priority' | 'unpriority' | 'open' | 'retry', delta?: number) =>
+  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'priority' | 'unpriority' | 'open' | 'retry' | 'new-session', delta?: number) =>
     call<void>(`/targets/${id}/${action}`, { method: 'POST', body: JSON.stringify({ delta: delta ?? 1 }) }),
   /** Abre en el Finder / Explorador la raíz, una carpeta del destino, o señala un fichero en la suya. */
   reveal: (id: number, path = '') => call<void>(`/targets/${id}/open`, { method: 'POST', body: JSON.stringify({ path }) }),
@@ -565,15 +577,23 @@ export const api = {
   /** Busca por nombre en la carpeta y todo lo de dentro (sin mayúsculas ni tildes). */
   search: (id: number, path: string, q: string, signal?: AbortSignal) =>
     call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`, { signal }),
+  /** Abre el explorador: en un celular, la copia se para entre ficheros mientras está abierto. */
+  exploreOpen: (id: number) => call<{ pausesCopy: boolean }>(`/targets/${id}/explore`, { method: 'POST' }),
+  /** Cierra el explorador: el celular sigue copiando. Sale aunque se esté cerrando la ventana. */
+  exploreClose: (id: number) => call<void>(`/targets/${id}/explore`, { method: 'DELETE', keepalive: true }),
+  /** Con pending, espera su turno (el celular termina un fichero) y se ve en la lista. */
   createFolder: (id: number, path: string, name: string) =>
-    call<{ path: string }>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
+    call<{ path?: string; pending?: boolean }>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
   rename: (id: number, path: string, name: string) =>
-    call<{ path: string }>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
+    call<{ path?: string; pending?: boolean }>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
   work: (id: number) => call<WorkItem[]>(`/targets/${id}/work`),
   cancelWork: (id: number, ids: number[]) =>
     call<{ cancelled: number }>(`/targets/${id}/work/cancel`, { method: 'POST', body: JSON.stringify({ ids }) }),
   removeWork: (id: number, ids: number[]) =>
     call<{ removed: number }>(`/targets/${id}/work/remove`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  /** Lo copiado que no se puede borrar (dispositivo desconectado): sale de la lista sin tocar el dispositivo. */
+  forgetWork: (id: number, paths: string[]) =>
+    call<{ forgotten: number }>(`/targets/${id}/work/forget`, { method: 'POST', body: JSON.stringify({ paths }) }),
   /** «No caben»: encolar otra vez los elegidos (todos si no se pasa ninguno). Lo que siga sin caber vuelve a la lista. */
   requeueNoRoom: (id: number, ids?: number[]) =>
     call<{ requeued: number; jobId?: number | null }>(`/targets/${id}/work/requeue`, { method: 'POST', body: JSON.stringify({ ids: ids ?? [] }) }),
@@ -581,8 +601,11 @@ export const api = {
   clearNoRoom: (id: number) => call<{ cleared: number }>(`/targets/${id}/work/clear-noroom`, { method: 'POST' }),
   firstWork: (id: number, ids: number[]) =>
     call<{ first: number }>(`/targets/${id}/work/first`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  deleteEntries: (id: number, paths: string[]) =>
-    call<{ files: number; bytes: number; running: boolean; queued: number; failed: { path: string; reason: string }[] }>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths }) }),
+  /** `keep`: la carpeta abierta en el explorador; las demás que se queden vacías se quitan. */
+  /** Cancela el borrado en curso de ese destino y los que esperan: lo ya borrado se queda borrado. */
+  cancelDelete: (id: number) => call<{ cancelled: boolean }>(`/targets/${id}/delete/cancel`, { method: 'POST' }),
+  deleteEntries: (id: number, paths: string[], keep?: string) =>
+    call<{ files: number; bytes: number; running: boolean; queued: number; failed: { path: string; reason: string }[] }>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths, path: keep }) }),
   pause: () => call<void>('/pause', { method: 'POST' }),
   resume: () => call<void>('/resume', { method: 'POST' }),
   /** Clonar lista: los destinos reciben lo que tiene el origen, en la misma ruta. */

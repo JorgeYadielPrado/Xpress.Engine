@@ -71,7 +71,7 @@ public sealed class TargetDriverTests
         Assertions.SameTree(show, Path.Combine(disk.Path, "Show"));
         Assert.Equal(6, phone.IdChanges);            // cada renombrado cambió el id del objeto
         Assert.False(Directory.Exists(phone.Root));  // el engine nunca abrió su raíz como carpeta
-        await WaitUntilAsync(() => !phone.HasMarker, "la marca se quita al terminar");
+        Assert.Equal(target.SessionId, phone.ReadMarker());   // la marca se queda al terminar
         Assert.Empty(log.Of<FileRetrying>());
         Assert.Equal(6, target.GetDelivered().Count);
     }
@@ -163,6 +163,64 @@ public sealed class TargetDriverTests
 
     [Theory]
     [MemberData(nameof(Isolated))]
+    public async Task Pausing_at_the_next_file_finishes_the_current_one_and_frees_the_phone(bool isolated)
+    {
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 4, size: 1_000_000);
+        var phone = new FakeMtpDriver();
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(phone, Config(isolated));
+        var sawPausing = false;
+        // Se pausa a mitad del primer fichero, desde la propia escritura: así es seguro que hay uno en curso.
+        phone.BeforeWrite = (_, written) =>
+        {
+            if (written == 0 || target.IsPaused) return;
+            target.Pause(PauseAt.NextFile);
+            sawPausing = target.IsPausing && engine.GetSnapshot().Targets.Single(t => t.Id == target.Id).IsPausing;
+        };
+        var job = engine.Copy([show], [target]);
+
+        // El que estaba en curso termina entero; no empieza otro.
+        await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single(t => t.Id == target.Id) is { FilesDone: 1, Running.Count: 0 }, "el primero entero");
+        Assert.True(sawPausing);
+        Assert.True(target.IsPaused);
+        Assert.False(target.IsPausing);
+        await Task.Delay(300, Ct);
+        var pausedAt = engine.GetSnapshot().Targets.Single(t => t.Id == target.Id).Elapsed;
+        await Task.Delay(600, Ct);
+        var snap = engine.GetSnapshot().Targets.Single(t => t.Id == target.Id);
+        // El tiempo en pausa no cuenta en la velocidad media.
+        Assert.True(snap.Elapsed - pausedAt < TimeSpan.FromMilliseconds(300), $"{pausedAt} → {snap.Elapsed}");
+        Assert.Equal(1, snap.FilesDone);
+        Assert.True(snap.IsPaused);
+        Assert.Single(phone.Files);   // nada a medias: el teléfono queda libre
+        Assert.False(job.Completion.IsCompleted);
+
+        phone.BeforeWrite = null;
+        target.Resume();
+        Assert.False(target.IsPaused);
+        Assert.Equal(new JobResult(4, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task Closing_the_engine_while_pausing_at_the_next_file_ends_every_job()
+    {
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 4, size: 1_000_000);
+        var phone = new FakeMtpDriver();
+        var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(phone, Config(isolated: true));
+        phone.BeforeWrite = (_, written) => { if (written > 0 && !target.IsPaused) target.Pause(PauseAt.NextFile); };
+        var job = engine.Copy([show], [target]);
+        await WaitUntilAsync(() => target.IsPaused, "pausado");
+        await engine.DisposeAsync();
+        await job.Completion.WaitAsync(Timeout, Ct);
+        Assert.Empty(phone.Violations);
+    }
+
+    [Theory]
+    [MemberData(nameof(Isolated))]
     public async Task Pulling_the_cable_mid_file_waits_without_retries_and_reattaches_by_its_marker(bool isolated)
     {
         using var src = new TempDir("src");
@@ -198,7 +256,7 @@ public sealed class TargetDriverTests
         Assert.Empty(log.Of<FileRetrying>());
         await WaitUntilAsync(() => !phone.Files.Keys.Any(k => k.EndsWith(PartFiles.Extension, StringComparison.Ordinal)), "el parcial viejo se borra al volver");
         SameTree(show, phone);
-        await WaitUntilAsync(() => !phone.HasMarker, "la marca se quita al terminar");
+        Assert.Equal(target.SessionId, phone.ReadMarker());   // la marca se queda al terminar
     }
 
     [Fact]

@@ -237,4 +237,50 @@ public sealed class WorkListTests
         Assert.All(work, w => Assert.Equal(WorkState.Done, w.State));
         Assert.Equal(work.Count, target.WorkCount);
     }
+
+    [Fact]
+    public async Task Removing_a_delivered_file_that_is_no_longer_there_works_and_the_counters_match()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = Show(src, 3);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path);
+        await engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(3, target.GetWork().Count(w => w.State == WorkState.Done));
+
+        // Se borra desde fuera y luego se quita de la lista: no es un fallo y deja de contar.
+        var gone = Path.Combine("Show", "e0.bin");
+        File.Delete(Path.Combine(dst.Path, gone));
+        var result = target.Delete([gone], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Empty(result.Failed);
+        Assert.DoesNotContain(target.GetWork(), w => w.Path == gone);
+        Assert.Equal(2, target.WorkCount);
+        var snap = engine.GetSnapshot().Targets.Single();
+        Assert.Equal(2, snap.FilesDone);
+        Assert.Equal(2, snap.FilesTotal);
+
+        // Una carpeta borrada desde fuera: todo lo entregado dentro se va de la lista.
+        Directory.Delete(Path.Combine(dst.Path, "Show"), recursive: true);
+        Assert.Empty(target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken).Failed);
+        Assert.Empty(target.GetWork());
+        Assert.Equal(0, engine.GetSnapshot().Targets.Single().FilesDone);
+    }
+
+    [Fact]
+    public async Task Forgetting_delivered_files_does_not_touch_the_device()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = Show(src, 2);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path);
+        await engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(1, target.ForgetDelivered([Path.Combine("Show", "e1.bin")]));
+        Assert.Equal(0, target.ForgetDelivered([Path.Combine("Show", "e1.bin")]));
+        Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "e1.bin")));
+        Assert.Single(target.GetWork());
+        Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesDone);
+    }
 }

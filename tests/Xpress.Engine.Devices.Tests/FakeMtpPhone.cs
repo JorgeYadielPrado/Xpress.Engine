@@ -136,7 +136,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     private sealed class Obj(string id, string parent, string name, bool folder, byte[] data)
     {
         public string Id { get; set; } = id;
-        public string Parent { get; } = parent;
+        public string Parent { get; set; } = parent;
         public string Name { get; set; } = name;
         public bool IsFolder { get; } = folder;
         public MemoryStream Data { get; } = CopyOf(data);
@@ -183,13 +183,21 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             o.Name = name;
             o.Id = "o" + phone._nextId++;   // el teléfono le da otro id
             phone._objects[o.Id] = o;
+            foreach (var child in phone._objects.Values.Where(c => c.Parent == objectId)) child.Parent = o.Id;   // lo de dentro sigue dentro
             phone.IdChanges++;
             return true;
         });
 
+        // Como DeleteWithRecursion: una carpeta se va con todo lo de dentro.
         public void Delete(string objectId) => Call(() =>
         {
-            if (!phone._objects.Remove(objectId)) throw new IOException($"WPD: no existe {objectId}.");
+            if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
+            var gone = new Queue<string>([objectId]);
+            while (gone.TryDequeue(out var id))
+            {
+                phone._objects.Remove(id);
+                foreach (var child in phone._objects.Values.Where(o => o.Parent == id).Select(o => o.Id).ToList()) gone.Enqueue(child);
+            }
             return true;
         });
 

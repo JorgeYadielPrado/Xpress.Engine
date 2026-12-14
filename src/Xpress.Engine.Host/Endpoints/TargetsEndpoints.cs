@@ -14,6 +14,7 @@ public static class TargetsEndpoints
         var feed = app.ServiceProvider.GetRequiredService<EventFeed>();
         var shell = app.ServiceProvider.GetRequiredService<DesktopShell>();
         var options = app.ServiceProvider.GetRequiredService<XpressEngineHostOptions>();
+        var sessions = app.ServiceProvider.GetRequiredService<ExplorerSessions>();
 
         // Usar un dispositivo como destino a mano (los externos se activan solos; el del equipo, no).
         app.MapPost("/api/targets", (AddTargetRequest request) =>
@@ -29,7 +30,12 @@ public static class TargetsEndpoints
         {
             var target = engine.FindTarget(id);
             if (target is null) return Results.NotFound();
+            // Pausar o seguir a mano manda sobre la pausa del explorador del celular.
+            if (action is "pause" or "resume") sessions.Forget(target.Id);
             if (TargetActions.Apply(target, action, body?.Delta)) return Results.Ok();
+            // Un celular no es una carpeta de este equipo: abrir sus ficheros sería leer de él.
+            if (action is "open" or "launch" && !target.Driver.Capabilities.FileSystem)
+                return Results.BadRequest(new { error = "Los ficheros de este dispositivo no se pueden abrir desde aquí." });
             switch (action)
             {
                 case "open":
@@ -43,6 +49,11 @@ public static class TargetsEndpoints
                     // Abrir un fichero del destino con su aplicación (reproducir un vídeo, ver una foto…).
                     if (TargetPaths.Inside(target, body?.Path) is not { } file || !File.Exists(file)) return Results.BadRequest(new { error = "El fichero ya no existe." });
                     shell.Launch(file);
+                    break;
+                case "new-session":
+                    // Empezar otra sesión en el dispositivo: lo copiado antes deja de contar (sigue en él).
+                    try { target.ResetSession(); }
+                    catch (InvalidOperationException e) { return Results.BadRequest(new { error = e.Message }); }
                     break;
                 default: return Results.BadRequest(new { error = $"Acción desconocida: {action}" });
             }

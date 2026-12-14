@@ -66,8 +66,8 @@ internal static class Errors
     /// <summary>El código si el error es definitivo; null si merece reintento.</summary>
     public static ReasonCode? Permanent(Exception error)
     {
-        if (error is ReasonIOException { Code: ReasonCode.UnbufferedNotSupported })
-            return ReasonCode.UnbufferedNotSupported;
+        if (error is ReasonIOException { Code: ReasonCode.UnbufferedNotSupported or ReasonCode.SessionMarkerNeverCopied } reason)
+            return reason.Code;
         if (error is PathTooLongException)
             return ReasonCode.PathTooLong;
         if (error is not IOException io)

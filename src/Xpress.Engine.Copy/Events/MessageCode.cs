@@ -9,6 +9,7 @@ namespace Xpress.Engine.Copy;
 public enum MessageCode
 {
     TelemetryIntervalPositive,
+    StallTimeoutPositive,
     SharedRamPositive,
     SharedChunkOutOfRange,
     SharedChunkTooBig,
@@ -37,6 +38,7 @@ public enum MessageCode
     ReadRequired,
     FolderNotFound,
     OtherTargetBusy,
+    SessionHasWork,
     DeviceNotConnected,
     PathOutsideDevice,
     InvalidPath,
@@ -81,4 +83,6 @@ public enum MessageCode
     DriverNoUnbuffered,
     /// <summary>El destino no es una carpeta de este equipo: explorador, mover, quitar y los modos que borran no están.</summary>
     DriverNoFileSystem,
+    /// <summary><see cref="EngineOptions.SpeedSamples"/> tiene que ser al menos 1.</summary>
+    SpeedSamplesPositive,
 }

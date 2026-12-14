@@ -1,23 +1,34 @@
 namespace Xpress.Engine.Copy.Internal;
 
 /// <summary>
-/// La marca de sesión en cada dispositivo: se deja antes de escribir y se quita cuando el destino
-/// se queda sin trabajo. Cada destino tiene su candado de marca; dentro de él se puede coger el del
-/// núcleo para mirar si queda trabajo (orden fijo: marca → núcleo, nunca al revés).
+/// La marca de sesión en cada dispositivo: se deja antes de escribir y se queda al terminar (su fecha
+/// dice si aún vale). Mientras copia se refresca como mucho una vez por hora. Cada destino tiene su
+/// candado de marca; nunca se coge el del núcleo dentro.
 /// </summary>
-internal sealed class SessionMarkerService(Lock coreSync, BackgroundWork background, CancellationToken shutdown)
+internal sealed class SessionMarkerService(IClock clock)
 {
-    /// <summary>Antes de escribir en un dispositivo: deja su marca si aún no la tiene. Nunca bloquea la copia.</summary>
-    public void Ensure(Target target)
+    private static readonly TimeSpan Refresh = TimeSpan.FromHours(1);
+
+    /// <summary>Antes de escribir en un dispositivo: deja su marca si aún no la tiene (o la refresca). Nunca bloquea la copia.</summary>
+    public void Ensure(Target target) => Ensure(target, Timeout.InfiniteTimeSpan);
+
+    /// <summary>
+    /// Como <see cref="Ensure(Target)"/>, sin esperar al candado más de <paramref name="wait"/>: si otra
+    /// escritura de la marca está colgada en el disco, esta no se queda detrás para siempre.
+    /// </summary>
+    public void Ensure(Target target, TimeSpan wait)
     {
         if (!target.Config.SessionMarker) return;
-        lock (target.Marker.Lock)
+        if (!target.Marker.Lock.TryEnter(wait)) throw new ReasonIOException(ReasonCode.Stalled, (int)Math.Ceiling(wait.TotalSeconds));
+        try
         {
-            if (target.Marker.OnDisk) return;
+            if (target.Marker.OnDisk && clock.UtcNow - target.Marker.WrittenUtc < Refresh) return;
             try
             {
                 target.Driver.WriteMarker(target.SessionId);
                 target.Marker.OnDisk = true;
+                target.Marker.Ever = true;
+                target.Marker.WrittenUtc = clock.UtcNow;
                 target.Marker.Failed = false;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -28,36 +39,16 @@ internal sealed class SessionMarkerService(Lock coreSync, BackgroundWork backgro
                 if (target.RootExists) target.Marker.Failed = true;
             }
         }
-    }
-
-    /// <summary>Si el dispositivo ya no tiene trabajo, quita su marca. E/S fuera del candado del núcleo.</summary>
-    public void ReleaseIfIdle(Target target)
-    {
-        // Al cerrar el engine, lo que queda se cancela, pero sigue pendiente en el diario: la marca se
-        // queda para reconocer el dispositivo al continuar.
-        if (shutdown.IsCancellationRequested) return;
-        lock (target.Marker.Lock)
+        finally
         {
-            bool open;
-            lock (coreSync) open = target.Work.HasOpenWork;
-            // Con ficheros fallidos que se copiarán al volver, la marca se queda: es la que lo reconoce.
-            lock (coreSync) open |= target.Work.Failed.Any(f => f.Transient);
-            if (open || !target.Marker.OnDisk || !target.IsConnected) return;
-            try
-            {
-                target.Driver.DeleteMarker();
-                target.Marker.OnDisk = false;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // Se reintentará la próxima vez que el destino quede sin trabajo.
-            }
+            target.Marker.Lock.Exit();
         }
     }
 
-    /// <summary>
-    /// Igual que <see cref="ReleaseIfIdle"/>, pero para llamarlo con el candado del núcleo cogido:
-    /// se hace en otro hilo. El cierre del engine lo espera: después no se toca el disco.
-    /// </summary>
-    public void ReleaseLater(Target target) => background.Add(Task.Run(() => ReleaseIfIdle(target)));
+    /// <summary>La sesión cambió (<see cref="Target.ResetSession"/>): la marca se reescribe con la nueva antes del próximo fichero, o ya.</summary>
+    public void Rewrite(Target target)
+    {
+        lock (target.Marker.Lock) target.Marker.OnDisk = false;
+        if (target.IsConnected && target.Marker.Ever) Ensure(target);
+    }
 }

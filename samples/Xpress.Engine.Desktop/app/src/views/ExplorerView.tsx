@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatBytes, formatTime, type BrowseEntry, type FolderListing, type SearchResult, type TargetView } from '../api';
+import { api, ApiError, formatBytes, formatTime, type BrowseEntry, type FolderListing, type SearchResult, type TargetView } from '../api';
 import { Icon } from '../icons';
 import { Confirm } from '../Confirm';
 import { FileRing } from '../FileRing';
@@ -51,8 +51,22 @@ function FolderInfo({ e }: { e: BrowseEntry }) {
   return <span data-tip={`${items} · ${formatBytes(e.size)}`}>{formatBytes(e.size)}</span>;
 }
 
+/** Lo que espera su turno sobre una fila (el celular termina un fichero), en palabras. */
+const editTip = (e: BrowseEntry) =>
+  e.edit === 'create' ? 'Se creará cuando el celular termine el fichero en curso'
+  : e.edit === 'rename' ? `Se renombrará a «${e.newName}» cuando el celular termine el fichero en curso`
+  : e.edit === 'delete' ? 'Se borrará cuando el celular termine el fichero en curso'
+  : '';
+
+/** Hace cuánto, en corto: «hace 12 s», «hace 3 min». */
+function ago(iso: string) {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `a las ${formatTime(iso)}`;
+}
+
 /** El estado de una fila: solo un icono (el texto, en el tooltip), para que la columna sea estrecha. */
 function EntryStateTag({ e }: { e: BrowseEntry }) {
+  if (e.edit) return <span className="estate mute" data-tip={editTip(e)}><Icon name="clock" size={14} /></span>;
   if (e.isFolder) {
     if (e.failed > 0) return <span className="estate bad" data-tip={`${e.failed} con error`}><Icon name="alert" size={14} /></span>;
     if (e.pending > 0) return <span className="estate acc" data-tip={`${e.pending} pendiente${e.pending === 1 ? '' : 's'}`}><Icon name="clock" size={14} /></span>;
@@ -103,6 +117,19 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
 }) {
   // Pestañas: explorar el dispositivo o su lista de trabajo (lo que el copiador tiene para él).
   const [tab, setTab] = useState<'explore' | 'work'>('explore');
+  // Un celular (MTP) hace una cosa a la vez: mientras se explora, su copia se para entre ficheros y
+  // sigue sola al salir. Sus ficheros no se abren desde aquí (sería leer de él).
+  const phone = target.root.startsWith('mtp://');
+  // Ocupado subiendo un fichero y sin nada visto de esta carpeta: el aviso, y se reintenta solo.
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    if (!phone) return;
+    const id = target.id;
+    api.exploreOpen(id).catch(() => { /* el explorador funciona igual; la copia no se para */ });
+    const close = () => { api.exploreClose(id).catch(() => { /* caduca sola en el servidor */ }); };
+    window.addEventListener('pagehide', close);
+    return () => { window.removeEventListener('pagehide', close); close(); };
+  }, [phone, target.id]);
   const [listing, setListing] = useState<FolderListing | undefined>(() => seen.get(seenKey(target.id, target.root, path)));
   const [selection, setSelection] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string>();
@@ -157,7 +184,9 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
   const load = useCallback(() => {
     if (!target.isConnected) return;
     const key = seenKey(target.id, target.root, path);
-    api.browse(target.id, path).then(l => { remember(key, l); setListing(l); }).catch(e => {
+    api.browse(target.id, path).then(l => { remember(key, l); setListing(l); setBusy(null); }).catch(e => {
+      // El celular está subiendo un fichero y esta carpeta no se ha visto aún: se espera.
+      if (e instanceof ApiError && e.status === 409) { setBusy(e.message); return; }
       // La carpeta ya no está (la borraron o renombraron fuera): un nivel arriba.
       if (path) go(parentOf(path)); else fail(e);
     });
@@ -169,7 +198,10 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
   // de un cambio en la carpeta (también los de fuera de la app) o el destino entrega, falla o cancela
   // un fichero. Si el sistema no la puede vigilar, cada 5 s. Buscando, no: los resultados se quedan
   // quietos hasta que cambie lo buscado.
-  const copyingHere = !!listing?.entries.some(e => e.state === 'copying');
+  // En un celular no: cada vistazo le quita el turno a la copia.
+  const copyingHere = !phone && !!listing?.entries.some(e => e.state === 'copying');
+  // Algo espera su turno o se espera al celular: se mira cada 2 s hasta que pase.
+  const waiting = !!busy || !!listing?.entries.some(e => e.edit);
   const watched = useRef({ version: -1, watching: false });
   useEffect(() => { if (listing) watched.current = { version: listing.version, watching: listing.watching }; }, [listing]);
   useEffect(() => {
@@ -179,11 +211,11 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
       tick++;
       if (copyingHere) { load(); return; }
       const w = watched.current;
-      if (!w.watching) { if (tick % 5 === 0) load(); return; }
+      if (!w.watching) { if (tick % (waiting ? 2 : 5) === 0) load(); return; }
       api.changed(target.id, path, w.version).then(r => { if (r.changed) load(); }).catch(() => { /* la siguiente vez */ });
     }, 1000);
     return () => clearInterval(id);
-  }, [load, inSearch, copyingHere, target.id, path]);
+  }, [load, inSearch, copyingHere, waiting, target.id, path]);
   const activity = `${target.filesDone}|${target.filesFailed}|${target.filesCancelled}|${target.filesSkipped}|${target.filesTotal}|${target.current?.name ?? ''}`;
   const lastActivity = useRef(activity);
   useEffect(() => {
@@ -229,8 +261,9 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
   }, [path, go, onBack, searchOpen, query]);
 
   const open = (e: BrowseEntry) => {
+    if (e.edit === 'create' || e.edit === 'delete') return;   // aún no está, o ya se va
     if (e.isFolder) go(e.path);
-    else if (e.state === 'none' || e.state === 'delivered') api.launch(target.id, e.path).catch(fail);
+    else if (!phone && (e.state === 'none' || e.state === 'delivered')) api.launch(target.id, e.path).catch(fail);
   };
 
   const select = (e: BrowseEntry, ev: React.MouseEvent) => {
@@ -253,7 +286,12 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
     let name = 'Nueva carpeta';
     for (let i = 2; names.has(name.toLowerCase()); i++) name = `Nueva carpeta ${i}`;
     api.createFolder(target.id, path, name)
-      .then(r => { closeSearch(); setSelection([r.path]); startRename(r.path); load(); })
+      .then(r => {
+        closeSearch();
+        // En el celular puede esperar su turno: se ve en la lista y se renombra cuando exista.
+        if (r.path) { setSelection([r.path]); startRename(r.path); }
+        load();
+      })
       .catch(fail);
   };
 
@@ -267,13 +305,13 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
     box.current?.focus();
     if (!name.trim() || name.trim() === e.name) return;
     api.rename(target.id, e.path, name.trim())
-      .then(r => { setSelection([r.path]); refresh(); })
+      .then(r => { if (r.path) setSelection([r.path]); refresh(); })
       .catch(fail);
   };
 
   const remove = () => {
     setAskDelete(false);
-    api.deleteEntries(target.id, selection)
+    api.deleteEntries(target.id, selection, path)
       .then(r => {
         setSelection([]);
         // Si tarda, sigue en segundo plano: el progreso sale abajo y el resultado, en el registro.
@@ -306,7 +344,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
       if (next) { setSelection([next.path]); setAnchor(next.path); document.querySelector(`[data-path="${CSS.escape(next.path)}"]`)?.scrollIntoView({ block: 'nearest' }); }
     }
     else if (mod && key.toLowerCase() === 'a') { ev.preventDefault(); setSelection(entries.map(e => e.path)); }
-    else if (key === 'F2' && chosen.length === 1) { ev.preventDefault(); startRename(chosen[0].path); }
+    else if (key === 'F2' && chosen.length === 1 && !chosen[0].edit) { ev.preventDefault(); startRename(chosen[0].path); }
     // Carpeta nueva: F7 (Copier), ⇧⌘N (Finder) o Ctrl+Mayús+N (Explorador), y también ⌘N / Ctrl+N.
     else if (key === 'F7' || (mod && key.toLowerCase() === 'n')) { ev.preventDefault(); newFolder(); }
   };
@@ -379,17 +417,32 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
         <span className="grow" />
         <button className="ib" data-tip={`Buscar en el dispositivo (${isWindows ? 'Ctrl+F' : '⌘F'})`} aria-label="Buscar en el dispositivo" onClick={() => setSearchOpen(true)} disabled={!target.isConnected}><Icon name="search" size={15} /></button>
         </>}
-        <button className="ib" data-tip={`Abrir esta carpeta en ${systemExplorer}`} aria-label={revealTip} onClick={() => api.reveal(target.id, path).catch(fail)}><Icon name="folder" size={15} /></button>
+        {!phone && <button className="ib" data-tip={`Abrir esta carpeta en ${systemExplorer}`} aria-label={revealTip} onClick={() => api.reveal(target.id, path).catch(fail)}><Icon name="folder" size={15} /></button>}
         <button className="ib" data-tip={`Nueva carpeta (${newFolderKeys})`} aria-label="Nueva carpeta" onClick={newFolder} disabled={!target.isConnected}><Icon name="folderPlus" size={15} /></button>
         {canDelete
           ? <button className="ib danger" data-tip={`Eliminar (${deleteKeys})`} aria-label="Eliminar" disabled={!chosen.length} onClick={() => setAskDelete(true)}><Icon name="trash" size={15} /></button>
           : <span className="ib locked" data-tip={'Este dispositivo no deja eliminar.\nSe cambia en Dispositivos.'} aria-label="No deja eliminar"><Icon name="trash" size={15} /></span>}
       </header>
 
+      {phone && target.isConnected && (target.exploring || listing?.fromCache) && (
+        <div className="enote" role="status">
+          <Icon name="clock" size={13} />
+          <span>
+            {target.exploring && (target.isPausing && target.current
+              ? `Copia en pausa mientras exploras: termina «${target.current.name}» y para.`
+              : 'Copia en pausa mientras exploras. Sigue sola al salir.')}
+            {listing?.fromCache && listing.asOf && ` Mostrando lo último visto (${ago(listing.asOf)}).`}
+          </span>
+        </div>
+      )}
+
       {!target.isConnected ? (
         <main className="list"><div className="blank"><Icon name="unplug" size={22} /><b>Dispositivo desconectado</b>
           <button className="link" style={{ pointerEvents: 'auto' }} onClick={onBack}>Volver a los destinos</button></div></main>
       ) : (
+        busy && !listing ? (
+        <main className="list"><div className="blank"><Icon name="clock" size={22} /><b>Esperando al celular</b><span>{busy}</span></div></main>
+        ) : (
         <main ref={listRef} onMouseDown={marquee.onMouseDown} className="list" onClick={e => e.target === e.currentTarget && setSelection([])} onContextMenu={e => menuAt(e, false)}>
           <Marquee box={marquee.box} />
           <table className="etable" aria-label={`Contenido de ${crumbs[crumbs.length - 1] ?? deviceName(target)}`} aria-multiselectable="true">
@@ -410,7 +463,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
             <tbody>
               {entries.map((e, i) => (
                 <tr key={e.path} data-path={e.path} aria-selected={selection.includes(e.path)}
-                  className={`${selection.includes(e.path) ? 'sel' : ''}${dropping && dropFolder === e.path ? ' dropon' : ''}`}
+                  className={`${selection.includes(e.path) ? 'sel' : ''}${dropping && dropFolder === e.path ? ' dropon' : ''}${e.edit ? ' pending' : ''}`}
                   onClick={ev => select(e, ev)} onDoubleClick={() => open(e)}
                   onContextMenu={ev => { if (!selection.includes(e.path)) { setSelection([e.path]); setAnchor(e.path); } menuAt(ev, true); }}>
                   <td className="r num">{i + 1}</td>
@@ -427,7 +480,8 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
                             onClick={ev => ev.stopPropagation()} onDoubleClick={ev => ev.stopPropagation()}
                             onKeyDown={ev => { ev.stopPropagation(); if (ev.key === 'Enter') rename(e, ev.currentTarget.value); if (ev.key === 'Escape') { editing.current = null; setRenaming(null); box.current?.focus(); } }}
                             onBlur={ev => rename(e, ev.currentTarget.value)} />
-                        : <span className={e.state === 'queued' ? 'mute' : ''} data-folder={e.isFolder ? e.path : undefined}>{e.name}</span>}
+                        : <span className={e.state === 'queued' || e.edit ? 'mute' : ''} data-folder={e.isFolder ? e.path : undefined} data-tip={e.edit ? editTip(e) : undefined}>
+                            {e.edit === 'rename' ? `${e.name} → ${e.newName}` : e.name}</span>}
                       {inSearch && renaming !== e.path && (
                         <button className="eparent" data-tip={`Ir a su carpeta (${isWindows ? 'Ctrl+R' : '⌘R'})`} aria-label={`Ir a la carpeta de ${e.name}`}
                           onClick={ev => { ev.stopPropagation(); showInFolder(e); }} onDoubleClick={ev => ev.stopPropagation()}>
@@ -452,6 +506,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
             <div className="blank"><Icon name="folder" size={22} /><b>Carpeta vacía</b><span>Arrastra aquí ficheros o carpetas para copiarlos en ella.</span></div>
           )}
         </main>
+        )
       )}
 
       <div className="efoot">
@@ -464,18 +519,19 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
             Borrando {target.deleting.files.toLocaleString('es')} de {target.deleting.total.toLocaleString('es')}…
             {target.deleting.queued > 0 && ` (${target.deleting.queued} más en cola)`}
             <i className="track"><i style={{ width: `${target.deleting.total ? (100 * target.deleting.files) / target.deleting.total : 0}%` }} /></i>
+            <button className="link" onClick={() => api.cancelDelete(target.id).catch(() => undefined)} data-tip="Para el borrado: lo ya borrado se queda borrado">Cancelar</button>
           </span>
         )}
       </div>
 
       {menu && (
         <div className="menu" style={{ left: menu.x, top: menu.y }} role="menu" onClick={e => e.stopPropagation()}>
-          {menu.row && chosen.length === 1 && <button role="menuitem" onClick={() => { setMenu(null); open(chosen[0]); }}><Icon name={chosen[0].isFolder ? 'folder' : 'play'} size={13} />Abrir</button>}
+          {menu.row && chosen.length === 1 && (chosen[0].isFolder || !phone) && !chosen[0].edit && <button role="menuitem" onClick={() => { setMenu(null); open(chosen[0]); }}><Icon name={chosen[0].isFolder ? 'folder' : 'play'} size={13} />Abrir</button>}
           {menu.row && inSearch && chosen.length === 1 && <button role="menuitem" onClick={() => { setMenu(null); showInFolder(chosen[0]); }}><Icon name="folderUp" size={13} />Ir a su carpeta</button>}
-          {menu.row && chosen.length === 1 && <button role="menuitem" onClick={() => { setMenu(null); startRename(chosen[0].path); }}><Icon name="edit" size={13} />Renombrar</button>}
+          {menu.row && chosen.length === 1 && !chosen[0].edit && <button role="menuitem" onClick={() => { setMenu(null); startRename(chosen[0].path); }}><Icon name="edit" size={13} />Renombrar</button>}
           <button role="menuitem" onClick={newFolder}><Icon name="folderPlus" size={13} />Nueva carpeta</button>
-          <button role="menuitem" onClick={() => { setMenu(null); api.reveal(target.id, menu.row && chosen.length === 1 ? chosen[0].path : path).catch(fail); }}>
-            <Icon name="folder" size={13} />Mostrar en {systemExplorer}</button>
+          {!phone && <button role="menuitem" onClick={() => { setMenu(null); api.reveal(target.id, menu.row && chosen.length === 1 ? chosen[0].path : path).catch(fail); }}>
+            <Icon name="folder" size={13} />Mostrar en {systemExplorer}</button>}
           {menu.row && chosen.length > 0 && canDelete && <><hr />
             <button role="menuitem" className="danger" onClick={() => { setMenu(null); setAskDelete(true); }}><Icon name="trash" size={13} />Eliminar{chosen.length > 1 ? ` (${chosen.length})` : ''}</button></>}
         </div>

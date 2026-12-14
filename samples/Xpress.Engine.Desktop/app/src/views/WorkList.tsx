@@ -145,8 +145,10 @@ export function WorkList({ target, canDelete, onBack, fail }: {
   // Eliminar: lo que falta, lo fallido y lo cancelado sale de la lista (lo que espera no se copia);
   // lo ya copiado se borra del dispositivo, si deja borrar.
   const toRemove = chosen.filter(w => w.state !== 'done' && w.id > 0);
-  const toDelete = canDelete ? chosen.filter(w => w.state === 'done') : [];
-  const toEliminate = toRemove.length + toDelete.length;
+  // Desconectado no se puede borrar: lo copiado sale de la lista sin tocar el dispositivo.
+  const toForget = !target.isConnected ? chosen.filter(w => w.state === 'done') : [];
+  const toDelete = canDelete && target.isConnected ? chosen.filter(w => w.state === 'done') : [];
+  const toEliminate = toRemove.length + toDelete.length + toForget.length;
   const pendingBytes = useMemo(() => (items ?? []).reduce((n, { w }) => (w.state === 'queued' || w.state === 'copying' ? n + w.length - w.written : n), 0), [items]);
   // Las filas que se ven, con un margen arriba y abajo.
   const start = Math.max(0, Math.floor(view.top / rowHeight) - overscan);
@@ -215,7 +217,9 @@ export function WorkList({ target, canDelete, onBack, fail }: {
     setAskDelete(false);
     const removing = toRemove.map(w => w.id);
     const deleting = toDelete.map(w => w.path);
+    const forgetting = toForget.map(w => w.path);
     setSelection([]);
+    if (forgetting.length) api.forgetWork(target.id, forgetting).then(() => setTick(t => t + 1)).catch(fail);
     if (removing.length) api.removeWork(target.id, removing).then(() => setTick(t => t + 1)).catch(fail);
     if (deleting.length) api.deleteEntries(target.id, deleting)
       .then(r => {

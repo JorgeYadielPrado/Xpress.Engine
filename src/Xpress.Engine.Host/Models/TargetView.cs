@@ -16,6 +16,10 @@ public sealed class TargetView
     /// <summary>off, cancelled, paused, copy, queued, errors, done o idle.</summary>
     public required string State { get; init; }
     public bool IsPaused { get; init; }
+    /// <summary>Pausado entre ficheros y aún terminando el que tiene en curso (luego, en pausa).</summary>
+    public bool IsPausing { get; init; }
+    /// <summary>En pausa porque se está explorando su celular: sigue solo al cerrar el explorador.</summary>
+    public bool Exploring { get; init; }
     public bool IsConnected { get; init; }
     public int WorkCount { get; init; }
     public object? Deleting { get; init; }

@@ -10,10 +10,22 @@ public sealed record DeleteOutcome(object? Result, string? Error);
 public sealed record DeleteStatus(DeleteProgress? Current, int Queued);
 
 /// <summary>
+/// Una acción del explorador que aún no se hizo (el celular está terminando un fichero): crear
+/// (<c>create</c>, en <paramref name="Path"/> la carpeta nueva), renombrar (<c>rename</c>, a
+/// <paramref name="Name"/>) o borrar (<c>delete</c>). La interfaz la enseña atenuada.
+/// </summary>
+public sealed record PendingEdit(string Kind, string Path, string? Name = null);
+
+/// <summary>
 /// Borrados en los destinos, en cola como en el Copier: un canal por destino con un solo consumidor.
 /// Se pueden pedir borrados seguidos aunque otro esté en marcha: esperan su turno y se hacen en orden,
 /// de uno en uno en cada destino. En un dispositivo lento tardan: su progreso sale en la foto del
 /// destino («deleting») y el resultado llega al feed.
+/// <para>
+/// En un destino que no es una carpeta de este equipo (un celular), crear carpeta y renombrar van
+/// por la misma cola (<see cref="EditAsync"/>): el teléfono solo hace una cosa a la vez y puede estar
+/// terminando un fichero. Lo pendiente se ve en el explorador (<see cref="PendingOf"/>).
+/// </para>
 /// </summary>
 public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyncDisposable
 {
@@ -21,7 +33,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     private static readonly TimeSpan Wait = TimeSpan.FromMilliseconds(400);
 
     /// <summary>Un borrado en cola: lo que hace y cómo avisa de que terminó.</summary>
-    private sealed record Work(Func<DeleteJob, Task> Run);
+    private sealed record Work(Func<DeleteJob, Task> Run, CancellationToken Token);
 
     /// <summary>La cola de un destino: su canal, su consumidor y lo que está haciendo.</summary>
     private sealed class TargetQueue
@@ -30,7 +42,14 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         public Task Consumer { get; set; } = Task.CompletedTask;
         public int Queued;
         public DeleteJob? Current;
+        public List<PendingEdit> Pending { get; } = [];   // con su propio candado
+        // Lo encolado hasta ahora se cancela junto: cancelar cambia el de los que vengan después.
+        public CancellationTokenSource Cancel = new();
     }
+
+    /// <summary>¿Es un error del explorador que se le cuenta al usuario (y no un fallo del servidor)?</summary>
+    public static bool IsRefusal(Exception e) =>
+        e is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or NotSupportedException;
 
     private readonly ConcurrentDictionary<int, TargetQueue> _queues = new();
     private readonly Lock _sync = new();
@@ -48,20 +67,23 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     /// <summary>
     /// Borra esas rutas del destino. Si es lo único en cola y acaba enseguida, devuelve el resultado;
     /// si no, sigue en segundo plano (o espera su turno) y devuelve <c>running = true</c>.
+    /// <paramref name="keep"/>: la carpeta abierta en el explorador, que se queda aunque se vacíe.
     /// </summary>
-    public async Task<DeleteOutcome> DeleteAsync(Target t, string[] paths)
+    public async Task<DeleteOutcome> DeleteAsync(Target t, string[] paths, string? keep = null)
     {
         if (devices.DeviceOf(t.Root) is { CanDelete: false } device)
             return new(null, $"{device.Name} no deja borrar: actívalo en Dispositivos.");
         var done = new TaskCompletionSource<DeleteResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var edits = paths.Select(p => new PendingEdit("delete", p)).ToList();
         var queued = Enqueue(t, async job =>
         {
-            try { done.SetResult(await Task.Run(() => t.Delete(paths, job)).ConfigureAwait(false)); }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            try { done.SetResult(await Task.Run(() => t.Delete(paths, job, keep, job.Token)).ConfigureAwait(false)); }
+            catch (Exception e) when (IsRefusal(e) || e is OperationCanceledException)
             {
                 done.SetException(e);
             }
-        });
+            finally { Unmark(t, edits); }
+        }, edits);
         if (await Task.WhenAny(done.Task, Task.Delay(Wait)).ConfigureAwait(false) != done.Task)
         {
             // Sigue borrando, o espera a los de antes: el resultado irá al feed.
@@ -69,9 +91,93 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
             return new(new { Files = 0, Bytes = 0L, Running = true, Queued = queued, Failed = Array.Empty<object>() }, null);
         }
         try { return new(Done(t, await done.Task.ConfigureAwait(false)), null); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
+        {
+            return new(new { Files = 0, Bytes = 0L, Cancelled = true, Running = false, Queued = 0, Failed = Array.Empty<object>() }, null);
+        }
+        catch (Exception e) when (IsRefusal(e))
         {
             return new(null, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Cancela los borrados de ese destino: el que se hace ahora (se para tras el fichero en curso; lo
+    /// borrado se queda borrado) y los que esperan su turno. Lo que se pida después va normal.
+    /// Devuelve si había algo que cancelar.
+    /// </summary>
+    public bool Cancel(int targetId)
+    {
+        if (!_queues.TryGetValue(targetId, out var queue)) return false;
+        CancellationTokenSource old;
+        lock (_sync)
+        {
+            old = queue.Cancel;
+            queue.Cancel = new CancellationTokenSource();
+        }
+        var busy = Volatile.Read(ref queue.Current) is not null || Volatile.Read(ref queue.Queued) > 0;
+        old.Cancel();   // fuera del candado
+        return busy;
+    }
+
+    /// <summary>
+    /// Crear carpeta o renombrar por la cola del destino. Si acaba enseguida, devuelve su resultado;
+    /// si no (el celular está terminando un fichero), sigue detrás, se ve como pendiente y devuelve
+    /// <c>pending = true</c>; cómo acabó llega al feed.
+    /// </summary>
+    public async Task<DeleteOutcome> EditAsync(Target t, PendingEdit edit, Func<object> action, Func<object, string>? note = null)
+    {
+        var done = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<PendingEdit> edits = [edit];
+        Enqueue(t, async _ =>
+        {
+            try { done.SetResult(await Task.Run(action).ConfigureAwait(false)); }
+            catch (Exception e) when (IsRefusal(e))
+            {
+                done.SetException(e);
+            }
+            finally { Unmark(t, edits); }
+        }, edits);
+        if (await Task.WhenAny(done.Task, Task.Delay(Wait)).ConfigureAwait(false) != done.Task)
+        {
+            Track(FinishEditAsync(t, done.Task, note));
+            return new(new { Pending = true }, null);
+        }
+        try
+        {
+            var result = await done.Task.ConfigureAwait(false);
+            if (note?.Invoke(result) is { } text) feed.Note($"{devices.NameOf(t.Root)}: {text}", "acc");
+            return new(result, null);
+        }
+        catch (Exception e) when (IsRefusal(e))
+        {
+            return new(null, e.Message);
+        }
+    }
+
+    /// <summary>Lo que espera su turno en ese destino (crear, renombrar, borrar), en orden.</summary>
+    public IReadOnlyList<PendingEdit> PendingOf(int targetId)
+    {
+        if (!_queues.TryGetValue(targetId, out var queue)) return [];
+        lock (queue.Pending) return [.. queue.Pending];
+    }
+
+    private void Unmark(Target t, List<PendingEdit> edits)
+    {
+        if (!_queues.TryGetValue(t.Id, out var queue)) return;
+        lock (queue.Pending) foreach (var e in edits) queue.Pending.Remove(e);
+    }
+
+    private async Task FinishEditAsync(Target t, Task<object> task, Func<object, string>? note)
+    {
+        try
+        {
+            var result = await task.ConfigureAwait(false);
+            if (note?.Invoke(result) is { } text) feed.Note($"{devices.NameOf(t.Root)}: {text}", "acc");
+        }
+        catch (Exception e) when (IsRefusal(e))
+        {
+            feed.Note($"{devices.NameOf(t.Root)}: no se pudo: {e.Message}", "warn");
         }
     }
 
@@ -86,7 +192,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         {
             var t = targets.First(x => x.Id == plan.TargetId);
             var name = devices.NameOf(t.Root);
-            if (plan.Refused is not null || devices.DeviceOf(t.Root) is { CanDelete: false } || plan.Remove.Count == 0)
+            if (plan.Refused is not null || devices.DeviceOf(t.Root) is { CanDelete: false } || plan.Remove.Count == 0 && plan.InWork.Count == 0)
             {
                 if (plan.Different.Count > 0) feed.Note($"{name}: {plan.Different.Count} distintos de lo tirado, se dejan", "warn");
                 continue;
@@ -101,16 +207,22 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     /// Pone un borrado en la cola del destino (creándola, con su consumidor, si no existe). Nunca
     /// bloquea. Devuelve cuántos tiene delante.
     /// </summary>
-    private int Enqueue(Target t, Func<DeleteJob, Task> run)
+    private int Enqueue(Target t, Func<DeleteJob, Task> run, List<PendingEdit>? edits = null)
     {
         var queue = _queues.GetOrAdd(t.Id, _ => new TargetQueue());
+        if (edits is not null) lock (queue.Pending) queue.Pending.AddRange(edits);
         lock (_sync)
         {
             if (queue.Consumer.IsCompleted) queue.Consumer = ConsumeAsync(queue);
         }
         var ahead = Interlocked.Increment(ref queue.Queued) - 1 + (Volatile.Read(ref queue.Current) is null ? 0 : 1);
-        if (!queue.Channel.Writer.TryWrite(new Work(run)))
+        CancellationToken token;
+        lock (_sync) token = queue.Cancel.Token;
+        if (!queue.Channel.Writer.TryWrite(new Work(run, token)))
+        {
             Interlocked.Decrement(ref queue.Queued);   // solo al cerrar: no se acepta nada más
+            if (edits is not null) lock (queue.Pending) foreach (var e in edits) queue.Pending.Remove(e);
+        }
         return ahead;
     }
 
@@ -121,7 +233,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         await foreach (var work in queue.Channel.Reader.ReadAllAsync().ConfigureAwait(false))
         {
             Interlocked.Decrement(ref queue.Queued);
-            var job = new DeleteJob();
+            var job = new DeleteJob(work.Token);
             Volatile.Write(ref queue.Current, job);
             try { await work.Run(job).ConfigureAwait(false); }
             finally { Volatile.Write(ref queue.Current, null); }
@@ -132,13 +244,18 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     {
         try
         {
-            var result = await Task.Run(() => t.RemoveDropped(plan, job)).ConfigureAwait(false);
-            feed.Note($"{name}: quitados {result.Files} ficheros ({Format.Size(result.Bytes)})"
+            var result = await t.RemoveDroppedAsync(plan, job, job.Token).ConfigureAwait(false);
+            feed.Note($"{name}: {(result.Cancelled ? "cancelado; " : "")}quitados {result.Files} ficheros ({Format.Size(result.Bytes)})"
+                + (plan.InWork.Count > 0 ? $", {plan.InWork.Count} fuera de la lista de trabajo" : "")
                 + (plan.Different.Count > 0 ? $", {plan.Different.Count} distintos se dejaron" : "")
                 + (result.Failed.Count > 0 ? $", {result.Failed.Count} sin quitar: {result.Failed[0].Reason}" : ""),
                 result.Failed.Count > 0 || plan.Different.Count > 0 ? "warn" : "acc");
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
+        {
+            feed.Note($"{name}: quitar lo tirado cancelado", "warn");
+        }
+        catch (Exception e) when (IsRefusal(e))
         {
             feed.Note($"{name}: no se pudo quitar: {e.Message}", "warn");
         }
@@ -146,16 +263,20 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
 
     private object Done(Target t, DeleteResult result)
     {
-        feed.Note($"{devices.NameOf(t.Root)}: borrados {result.Files} ficheros ({Format.Size(result.Bytes)})"
+        feed.Note($"{devices.NameOf(t.Root)}: {(result.Cancelled ? "borrado cancelado; " : "")}borrados {result.Files} ficheros ({Format.Size(result.Bytes)})"
             + (result.Failed.Count > 0 ? $", {result.Failed.Count} sin borrar: {result.Failed[0].Reason}" : ""),
             result.Failed.Count > 0 ? "warn" : "acc");
-        return new { result.Files, result.Bytes, Running = false, Queued = 0, Failed = result.Failed.Select(f => new { f.Path, f.Reason }) };
+        return new { result.Files, result.Bytes, result.Cancelled, Running = false, Queued = 0, Failed = result.Failed.Select(f => new { f.Path, f.Reason }) };
     }
 
     private async Task FinishAsync(Target t, Task<DeleteResult> task)
     {
         try { Done(t, await task.ConfigureAwait(false)); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
+        {
+            feed.Note($"{devices.NameOf(t.Root)}: borrado cancelado", "warn");
+        }
+        catch (Exception e) when (IsRefusal(e))
         {
             feed.Note($"{devices.NameOf(t.Root)}: no se pudo borrar: {e.Message}", "warn");
         }

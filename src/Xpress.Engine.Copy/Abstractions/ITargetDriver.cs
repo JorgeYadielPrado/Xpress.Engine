@@ -95,6 +95,11 @@ public interface ITargetDriver
 
     /// <summary>Quita la marca de sesión, si está.</summary>
     void DeleteMarker();
+
+    /// <summary>
+    /// Cuándo se escribió la marca por última vez, o null si no se sabe (entonces vale siempre). Nunca lanza.
+    /// </summary>
+    DateTime? MarkerWrittenUtc() => null;
 }
 
 /// <summary>

@@ -120,6 +120,19 @@ public sealed record TargetReconnected(int TargetId, string OldRoot, string NewR
 public sealed record ReconnectAmbiguous(int NewTargetId, IReadOnlyList<int> CandidateTargetIds) : CopyEvent;
 
 /// <summary>Llegó un dispositivo con los mismos datos de identidad que otro conectado. Aviso informativo.</summary>
+/// <summary>
+/// Un dispositivo trae la marca válida de una sesión que este engine no tiene (de otro arranque): el
+/// destino nuevo sigue con esa sesión. El cliente puede continuar su trabajo guardado
+/// (<see cref="CopyEngine.Restore"/>) o empezar otra con <see cref="Target.ResetSession"/>.
+/// </summary>
+/// <param name="TargetId">El destino.</param>
+/// <param name="SessionId">La sesión de la marca.</param>
+/// <param name="MarkedUtc">Cuándo se escribió la marca por última vez, si el dispositivo lo sabe.</param>
+public sealed record SessionFound(int TargetId, Guid SessionId, DateTime? MarkedUtc) : CopyEvent;
+
+/// <summary>Se empezó una sesión nueva en un destino (<see cref="Target.ResetSession"/>): lo entregado se olvidó.</summary>
+public sealed record SessionReset(int TargetId, Guid OldSessionId, Guid NewSessionId) : CopyEvent;
+
 public sealed record DuplicateIdentity(int NewTargetId, int ExistingTargetId) : CopyEvent;
 
 /// <summary>Una ruta que se tiró al engine no se pudo recorrer (no existe, sin permisos...).</summary>
@@ -162,6 +175,12 @@ public sealed record RemovalPlan(int TargetId, string Root, IReadOnlyList<SyncFi
 {
     /// <summary>Código estable de <c>Refused</c> (null si se puede).</summary>
     public MessageCode? RefusedCode { get; init; }
+
+    /// <summary>
+    /// Ficheros de lo tirado que están en la lista de trabajo (en cola, copiando, fallidos o en «No
+    /// caben»), por su id: se quitan de la lista, sea cual sea su estado, antes de borrar del disco.
+    /// </summary>
+    public IReadOnlyList<long> InWork { get; init; } = [];
 
     public long RemoveBytes => Remove.Sum(f => f.Length);
 }

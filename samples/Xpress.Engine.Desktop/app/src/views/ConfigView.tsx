@@ -485,6 +485,10 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
           <Dropdown label="Trozo compartido" value={String(settings.sharedChunkMb)} onChange={v => onSave({ sharedChunkMb: Number(v) })}
             options={[1, 2, 4, 7, 8, 16].map(v => ({ value: String(v), label: `${v} MB` }))} />
         </Row>
+        <Row icon="retry" label="Validez de la sesión" hint="Un dispositivo que vuelve dentro de este tiempo recupera su sesión con lo copiado · al reiniciar">
+          <Dropdown label="Validez de la sesión" value={String(settings.sessionValidityHours)} onChange={v => onSave({ sessionValidityHours: Number(v) })}
+            options={[1, 6, 12, 24, 48, 72, 168].map(v => ({ value: String(v), label: v < 24 ? `${v} h` : v === 24 ? '24 h (1 día)' : `${v / 24} días` }))} />
+        </Row>
         <Row icon="search" label="Vigilar carpetas" hint="El explorador se entera solo de los cambios · al reiniciar">
           {toggle('watchFolders', 'Vigilar carpetas')}
         </Row>

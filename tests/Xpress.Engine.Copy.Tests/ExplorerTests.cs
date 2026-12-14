@@ -58,7 +58,7 @@ public sealed class ExplorerTests
         Assert.All(target.Browse("Show").Entries, e => Assert.Equal(EntryState.Queued, e.State));
 
         // Lo que espera turno no se borra ni se renombra.
-        var refused = Assert.Throws<InvalidOperationException>(() => target.Delete(["Show"]));
+        var refused = Assert.Throws<InvalidOperationException>(() => target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("cancel it first", refused.Message);   // por defecto, en inglés
         Assert.Throws<InvalidOperationException>(() => target.Rename("Show", "Otro"));
 
@@ -89,8 +89,8 @@ public sealed class ExplorerTests
 
         Assert.Throws<ArgumentException>(() => target.Browse(".."));
         Assert.Throws<ArgumentException>(() => target.Browse(Path.GetTempPath()));
-        Assert.Throws<ArgumentException>(() => target.Delete([Path.Combine("..", "x")]));
-        Assert.Throws<InvalidOperationException>(() => target.Delete([""]));
+        Assert.Throws<ArgumentException>(() => target.Delete([Path.Combine("..", "x")], cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidOperationException>(() => target.Delete([""], cancellationToken: TestContext.Current.CancellationToken));
         Assert.Throws<InvalidOperationException>(() => target.Rename("", "x"));
         Assert.Throws<ArgumentException>(() => target.CreateFolder("", "a/b"));
         Assert.Throws<ArgumentException>(() => target.Rename("a.bin", ".."));
@@ -115,10 +115,11 @@ public sealed class ExplorerTests
         var target = engine.AddTarget(dst.Path);
 
         var progress = new Collect();
-        var result = target.Delete(["Show", "suelto.bin", "no-esta.bin"], progress);
+        var result = target.Delete(["Show", "suelto.bin", "no-esta.bin"], progress, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, result.Files);
-        Assert.Single(result.Failed);
+        // Lo que ya no está no es un fallo: borrarlo era quitarlo, y ya no está.
+        Assert.Empty(result.Failed);
         Assert.Equal(new DeleteProgress(0, 4, 0), progress.Seen[0]);
         Assert.Equal(new DeleteProgress(4, 4, 6_000), progress.Seen[^1]);
         Assert.Equal([0, 1, 2, 3, 4], progress.Seen.Select(p => p.Files));
@@ -144,7 +145,7 @@ public sealed class ExplorerTests
             File.Delete(both.Single(f => f != file));
         };
 
-        var result = target.Delete(["Show"]);
+        var result = target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Failed);
         Assert.False(Directory.Exists(Path.Combine(dst.Path, "Show")));
@@ -162,7 +163,7 @@ public sealed class ExplorerTests
         var options = new CopyOptions { Structure = Structure.KeepFolder };
         await engine.Copy([show], [target], options).Completion.WaitAsync(Timeout, Ct);
 
-        var result = target.Delete([Path.Combine("Show", "e1.bin")]);
+        var result = target.Delete([Path.Combine("Show", "e1.bin")], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, result.Files);
         Assert.Equal(50_000, result.Bytes);
         Assert.Empty(result.Failed);
@@ -182,7 +183,7 @@ public sealed class ExplorerTests
         Assert.Equal((3, 150_000L), (t.FilesTotal, t.BytesTotal));
         Assert.Equal(1, t.FilesRecopied);                       // ya se entregó en la sesión: no se cobra otra vez
 
-        var folder = target.Delete(["Show"]);
+        var folder = target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(3, folder.Files);
         Assert.False(Directory.Exists(Path.Combine(dst.Path, "Show")));
         Assert.Empty(target.GetWork());
@@ -508,7 +509,7 @@ public sealed class ExplorerTests
 
         // Lo que hace el explorador actualiza la memoria sin releer.
         target.Rename(Path.Combine("Series", "Show", "e2.bin"), "e3.bin");
-        target.Delete([Path.Combine("Series", "Otra")]);
+        target.Delete([Path.Combine("Series", "Otra")], cancellationToken: TestContext.Current.CancellationToken);
         target.CreateFolder("Series", "Nueva");
         Assert.Equal(["Nueva", "Show"], target.Browse("Series").Entries.Select(e => e.Name));
         Assert.Equal(["e1.bin", "e3.bin"], target.Browse(Path.Combine("Series", "Show")).Entries.Select(e => e.Name));
@@ -607,7 +608,7 @@ public sealed class ExplorerTests
             target.Browse("Show/T2");
 
             // Desde la app: no es «de fuera».
-            target.Delete(["Show/mia.bin"]);
+            target.Delete(["Show/mia.bin"], cancellationToken: TestContext.Current.CancellationToken);
             // Desde fuera: un fichero borrado, uno renombrado, una carpeta borrada y otra renombrada.
             File.Delete(Path.Combine(dst.Path, "Show", "a.bin"));
             File.Move(Path.Combine(dst.Path, "Show", "b.bin"), Path.Combine(dst.Path, "Show", "b2.bin"));
@@ -714,5 +715,37 @@ public sealed class ExplorerTests
             outside.Select(e => e.Path).Order(StringComparer.Ordinal));
         Assert.Equal(4_000_000, outside.Single(e => e.Path.EndsWith("video.mp4")).Size);
         Assert.DoesNotContain(DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now)), e => e.Event == HistoryEvent.Deleted);
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_file_of_a_folder_removes_the_folders_left_empty_up_to_the_root()
+    {
+        using var dst = new TempDir("dst");
+        dst.File("a/b/c/solo.bin", 1_000, seed: 1);
+        dst.File("a/b/c/.DS_Store", 10, seed: 2);   // basura del sistema: no cuenta como contenido
+        dst.File("x/y/uno.bin", 1_000, seed: 3);
+        dst.File("x/otro.bin", 1_000, seed: 4);     // x se queda: tiene algo visible
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path);
+
+        Assert.Empty(target.Delete([Path.Combine("a", "b", "c", "solo.bin"), Path.Combine("x", "y", "uno.bin")], cancellationToken: TestContext.Current.CancellationToken).Failed);
+
+        Assert.False(Directory.Exists(Path.Combine(dst.Path, "a")));
+        Assert.False(Directory.Exists(Path.Combine(dst.Path, "x", "y")));
+        Assert.True(File.Exists(Path.Combine(dst.Path, "x", "otro.bin")));
+        Assert.True(Directory.Exists(dst.Path));
+    }
+
+    [Fact]
+    public async Task Deleting_keeps_the_folder_open_in_the_explorer_even_if_it_empties()
+    {
+        using var dst = new TempDir("dst");
+        dst.File("a/b/solo.bin", 1_000, seed: 1);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path);
+
+        Assert.Empty(target.Delete([Path.Combine("a", "b", "solo.bin")], keep: Path.Combine("a", "b"), cancellationToken: TestContext.Current.CancellationToken).Failed);
+
+        Assert.True(Directory.Exists(Path.Combine(dst.Path, "a", "b")));
     }
 }

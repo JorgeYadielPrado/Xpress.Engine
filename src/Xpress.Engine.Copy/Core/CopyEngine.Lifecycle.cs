@@ -74,10 +74,8 @@ public sealed partial class CopyEngine
             if (!idle) t.Job.TryFinish(_hub);
         }
         if (!idle) return;
-        // Era lo último de este dispositivo: se quita su marca ANTES de dar el trabajo por terminado,
-        // así nunca queda en la memoria del cliente aunque la retire en cuanto termina.
+        // Era lo último de este dispositivo. Su marca se queda: lo reconoce si vuelve o si otro ocupa su ruta.
         CleanLeftovers(t.Target);   // parciales viejos (dañados o sin borrar): se intenta otra vez
-        _markers.ReleaseIfIdle(t.Target);
         lock (Sync) t.Job.TryFinish(_hub);
     }
 
@@ -379,12 +377,11 @@ public sealed partial class CopyEngine
     }
 
     /// <summary>
-    /// Un destino se quedó sin trabajo: se le quita la marca de sesión y, por si al final quedó más
-    /// sitio del que se contaba, se mira su «No caben». Bajo <see cref="Sync"/>.
+    /// Un destino se quedó sin trabajo: por si al final quedó más sitio del que se contaba, se mira su
+    /// «No caben». Bajo <see cref="Sync"/>.
     /// </summary>
     private void TargetIdle(Target target)
     {
-        _markers.ReleaseLater(target);
         RoomMayHaveFreed(target);
     }
 

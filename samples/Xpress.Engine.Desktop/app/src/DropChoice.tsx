@@ -53,7 +53,7 @@ export function DropChoice({ ask, onClose }: { ask: DropAsk; onClose: () => void
   const top: Choice[] = ask.peer
     ? [plain('copy', false), plain('copy', true)]
     : [plain('copy', false), plain('copy', true), plain('move', false), plain('move', true),
-      { key: 'remove', icon: 'trash', label: 'Quitar lo tirado', short: 'Lo borra del destino', hint: 'Como soltar con ⌘/Ctrl: quita del dispositivo lo que es el mismo fichero (se confirma)', mode: 'copy', only: ask.only, remove: true, cur: false }];
+      { key: 'remove', icon: 'trash', label: 'Quitar lo tirado', short: 'De la lista y del destino', hint: 'Como soltar con ⌘/Ctrl: lo saca de la lista de trabajo (se esté copiando o no) y quita del dispositivo lo que es el mismo fichero (se confirma)', mode: 'remove', only: ask.only, remove: true, cur: ask.mode === 'remove' }];
   const erase: Choice[] = ask.peer ? [] : (['differences', 'mirror', 'sync'] as DropMode[])
     .map(m => ({ ...plain(m, false), only: ask.only, cur: ask.mode === m }));
   // Si lo puesto no está entre las opciones (otro equipo), sale marcado Copiar.

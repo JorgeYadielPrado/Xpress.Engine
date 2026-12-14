@@ -60,4 +60,22 @@ public enum ReasonCode
     /// (<see cref="Target.GetNoRoom"/>), no a fallidos. Ni él ni lo que lo sigue en la tirada se encola.
     /// </summary>
     NoRoom,
+    /// <summary>
+    /// El dispositivo está ocupado con otra operación (un teléfono MTP subiendo un fichero) y no hay
+    /// copia reciente de lo pedido: se podrá cuando termine. Datos: el destino y el fichero en curso.
+    /// </summary>
+    TargetBusy,
+
+    /// <summary>
+    /// Una operación de E/S (leer o escribir un trozo, volcar, renombrar…) no respondió en su plazo
+    /// (<see cref="EngineOptions.StallTimeout"/>): se abandona y el intento cuenta como reintento.
+    /// Dato: el plazo en segundos.
+    /// </summary>
+    Stalled,
+
+    /// <summary>
+    /// Es una marca de sesión (<c>.xpress-session</c>): es del dispositivo y el motor nunca la copia.
+    /// Definitivo.
+    /// </summary>
+    SessionMarkerNeverCopied,
 }

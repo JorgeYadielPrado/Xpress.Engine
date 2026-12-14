@@ -116,7 +116,7 @@ public sealed class DisconnectTests
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         Assertions.NoPartials(b.Path);
         Assert.Empty(log.Of<FileRetrying>());
-        Assert.False(File.Exists(SessionMarker.PathIn(b.Path)), "la marca se borra al terminar");
+        Assert.Equal(tb.SessionId, SessionMarker.Read(b.Path));   // la marca se queda al terminar
     }
 
     /// <summary>
@@ -445,7 +445,7 @@ public sealed class DisconnectTests
     }
 
     [Fact]
-    public async Task The_marker_exists_only_while_there_is_work_and_can_be_turned_off()
+    public async Task The_marker_is_written_before_copying_stays_after_and_can_be_turned_off()
     {
         using var src = new TempDir("src");
         using var withMarker = new TempDir("with");
@@ -466,7 +466,7 @@ public sealed class DisconnectTests
         await engine.Copy([show], [t1, t2]).Completion.WaitAsync(Timeout, Ct);
 
         lock (seenWhileCopying) Assert.All(seenWhileCopying, Assert.True);
-        Assert.False(File.Exists(SessionMarker.PathIn(t1.Root)), "se borra al terminar");
+        Assert.Equal(t1.SessionId, SessionMarker.Read(t1.Root));   // se queda al terminar
         Assert.False(File.Exists(SessionMarker.PathIn(t2.Root)), "desactivada: nunca se escribe");
         Assert.Equal(t1.SessionId, t1.SessionId);
     }

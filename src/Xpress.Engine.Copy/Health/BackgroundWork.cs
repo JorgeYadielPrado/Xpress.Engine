@@ -25,6 +25,42 @@ internal sealed class BackgroundWork(HealthMonitor health)
         health.Observe(task, "fondo");
     }
 
+    private readonly List<Task> _abandoned = [];
+
+    /// <summary>
+    /// Sigue una operación de E/S abandonada por no responder (<see cref="IoGuard"/>): el cierre la
+    /// espera, pero con tope, porque puede no volver nunca.
+    /// </summary>
+    public void AddAbandoned(Task task)
+    {
+        lock (_abandoned)
+        {
+            _abandoned.RemoveAll(t => t.IsCompleted);
+            _abandoned.Add(task);
+        }
+    }
+
+    /// <summary>Abandonadas que aún no han vuelto.</summary>
+    public int AbandonedPending
+    {
+        get { lock (_abandoned) return _abandoned.Count(t => !t.IsCompleted); }
+    }
+
+    /// <summary>
+    /// Espera hasta que no quede ninguna, y a lo abandonado como mucho <paramref name="abandonedLimit"/>.
+    /// Nunca lanza: nada debe impedir el cierre.
+    /// </summary>
+    public async Task DrainAsync(TimeSpan abandonedLimit)
+    {
+        await DrainAsync().ConfigureAwait(false);
+        Task[] abandoned;
+        lock (_abandoned) abandoned = [.. _abandoned.Where(t => !t.IsCompleted)];
+        if (abandoned.Length == 0) return;
+        try { await Task.WhenAll(abandoned).WaitAsync(abandonedLimit).ConfigureAwait(false); }
+        catch (TimeoutException) { health.Fault("e/s abandonada sin volver al cerrar", new TimeoutException()); }
+        catch (Exception e) when (e is not OutOfMemoryException) { health.Fault("e/s abandonada", e); }
+    }
+
     /// <summary>Espera hasta que no quede ninguna. Nunca lanza: nada debe impedir el cierre.</summary>
     public async Task DrainAsync()
     {

@@ -46,7 +46,8 @@ public sealed partial class CopyEngine
                     BytesRemaining: remaining,
                     FreeBytes: freeNow,
                     FreeAfter: freeNow - remaining,
-                    Alias: t.Alias);
+                    Alias: t.Alias,
+                    IsPausing: t.IsPausing);
             }).ToList();
             // Lo que le queda a cada lector: cada fichero de origen una vez, aunque vaya a varios destinos.
             static ReaderSnapshot WithPending(ReaderStats stats, TransferQueue pending) => stats.Snapshot(pending.Bytes, pending.Files);

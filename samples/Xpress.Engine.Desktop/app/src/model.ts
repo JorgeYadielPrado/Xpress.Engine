@@ -131,7 +131,11 @@ export const ramTip = (t: TargetView) => table('RAM del destino', [
 /** Lo que pasa ahora en el destino, en una línea corta. */
 export function nowText(t: TargetView): string {
   if (t.state === 'off') return 'Desconectado: su trabajo espera';
-  if (t.state === 'paused') return 'En pausa';
+  if (t.state === 'paused') {
+    // Pausado entre ficheros (explorando el celular): termina el que tenía y para.
+    if (t.isPausing && t.current) return `${t.exploring ? 'Explorando' : 'En pausa'} al terminar «${t.current.name}»`;
+    return t.exploring ? 'En pausa: explorando' : 'En pausa';
+  }
   if (t.current) return t.current.name;
   if (t.state === 'queued') {
     const n = t.filesTotal - t.filesDone + t.filesRecopying;
