@@ -6,6 +6,16 @@ namespace Xpress.Engine.Copy.Internal;
 /// <summary>Mirar y buscar: lo que hay en el dispositivo, con el estado de cada fichero para el engine.</summary>
 internal sealed partial class ExplorerService
 {
+    /// <summary>Lo entregado justo en la carpeta <paramref name="rel"/> que no está en lo leído: deja de contar.</summary>
+    private void ForgetGone(Target target, string rel, List<DiskEntry> disk, HashSet<string> delivered)
+    {
+        var present = disk.Where(e => !e.IsFolder).Select(e => e.Name).ToHashSet(Planner.PathComparer);
+        var gone = delivered
+            .Where(d => Planner.PathComparer.Equals(Path.GetDirectoryName(d) ?? "", rel) && !present.Contains(Path.GetFileName(d)))
+            .ToList();
+        if (gone.Count > 0) host.Missing(target, gone);
+    }
+
     public FolderListing Browse(Target target, string folder)
     {
         EnsureConnected(target, texts);
@@ -40,6 +50,9 @@ internal sealed partial class ExplorerService
                 : throw texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
         }
         catch (DirectoryNotFoundException) when (live.Count > 0) { disk = []; }
+        // Sin vigilante (celular): lo entregado aquí que la lectura en vivo ya no ve se borró desde
+        // fuera (en el propio teléfono, otro programa): deja de contar, como en un disco vigilado.
+        if (browser is not null && !fromCache) ForgetGone(target, rel, disk, delivered);
         var liveByPath = new Dictionary<string, (EntryState State, double Progress, long Length)>(Planner.PathComparer);
         foreach (var l in live) liveByPath[l.Path] = (l.State, l.Progress, l.Length);
 

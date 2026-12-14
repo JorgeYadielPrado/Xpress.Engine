@@ -484,4 +484,35 @@ public sealed class MtpTargetDriverTests
         Assert.Contains(all, e => e.Path == "Show/Nueva");
         Assert.Equal((1L << 39, 1L << 40), browser.Space());
     }
+    [Fact]
+    public async Task Deleting_from_the_explorer_takes_the_files_off_the_work_list_like_a_disk()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 4, size: 100_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(4, target.WorkCount);
+
+        // Un fichero y una carpeta: dejan la lista y los contadores, como en un disco.
+        var result = target.Delete([Path.Combine("Show", "e0.bin"), Path.Combine("Show", "Extras")], cancellationToken: Ct);
+        Assert.Empty(result.Failed);
+        Assert.Equal(3, result.Files);
+        Assert.Equal(1, target.WorkCount);
+        Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesDone);
+
+        // Borrado en el propio teléfono: al leer la carpeta en vivo deja de contar, como en un disco vigilado.
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(4, target.WorkCount);
+        var browser = (ITargetBrowser)driver;
+        browser.Delete("Show/e2.bin");
+        browser.Delete("Show/Extras/e1.bin");
+        target.Browse("Show");
+        Assert.Equal(3, target.WorkCount);
+        target.Browse(Path.Combine("Show", "Extras"));
+        Assert.Equal(2, target.WorkCount);
+        Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);
+    }
 }
