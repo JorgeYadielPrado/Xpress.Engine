@@ -87,6 +87,7 @@ internal sealed partial class DeviceIndex
     /// </summary>
     public void OutsideChange(string rel, string name)
     {
+        if (Virtual) return;   // virtual: no se mira fuera; lo que cambia lo sabe la app
         // Lo que no se ve en el explorador (partes de copia, la marca, ocultos) no obliga a releer.
         if (name.StartsWith('.') || name.EndsWith(PartFiles.Extension, StringComparison.OrdinalIgnoreCase)
             || Planner.PathComparer.Equals(name, SessionMarker.FileName)) return;

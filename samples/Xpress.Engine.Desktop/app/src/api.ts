@@ -45,6 +45,11 @@ export interface AppSettings {
   indexDisk: IndexDepthMode;
   indexMemory: IndexDepthMode;
   indexCell: IndexDepthMode;
+  /** Carpetas del celular que no se indexan (ni lo de dentro), por ejemplo «Android». */
+  indexCellSkip: string[];
+  /** Explorador virtual (navegar desde la memoria) para discos y red, y para memorias. Los celulares siempre. */
+  virtualDisk: boolean;
+  virtualMemory: boolean;
   /** Al soltar en el explorador, usar la estructura de la categoría (si no, como un explorador). */
   explorerStructureDisk: boolean;
   explorerStructureMemory: boolean;

@@ -97,6 +97,20 @@ public sealed record TargetConfig
     public IndexDepth IndexDepth { get; init; } = IndexDepth.Root;
 
     /// <summary>
+    /// Carpetas (rutas dentro del destino, con «/») que el recorrido de fondo no indexa, ni lo de dentro:
+    /// por ejemplo «Android» en un celular. Entrar en ellas desde el explorador sí las lee. Por defecto, ninguna.
+    /// </summary>
+    public IReadOnlyList<string> IndexSkip { get; init; } = [];
+
+    /// <summary>
+    /// Explorador virtual: lo indexado más lo que hace la propia app (copiar, borrar, renombrar, crear).
+    /// Navegar sale de la memoria, no se relee nada de fondo ni se buscan cambios de fuera; el
+    /// dispositivo solo se lee en la carpeta donde se entra si aún no se conoce. Facilita navegar y
+    /// evita bloqueos. Un celular (driver sin sistema de ficheros) siempre se explora así. Por defecto, no.
+    /// </summary>
+    public bool VirtualExplorer { get; init; }
+
+    /// <summary>
     /// Escribe en la raíz del dispositivo un fichero oculto con el id de la sesión antes del primer
     /// fichero, para reconocerlo con certeza si se desconecta y vuelve (aunque cambie de ruta o lo
     /// sustituya otro en la misma). Se queda al terminar: vale lo que diga

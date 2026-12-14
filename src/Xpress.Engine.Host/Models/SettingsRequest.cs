@@ -35,4 +35,7 @@ public sealed record SettingsRequest(
     int? SmallFileLimitKb = null,
     bool? VerifySize = null,
     bool? AutoRequeueNoRoom = null,
-    string? Language = null);
+    string? Language = null,
+    IReadOnlyList<string>? IndexCellSkip = null,
+    bool? VirtualDisk = null,
+    bool? VirtualMemory = null);

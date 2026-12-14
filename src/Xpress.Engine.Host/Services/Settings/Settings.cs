@@ -107,7 +107,7 @@ public sealed partial class Settings
                 SharedRamMb, MemoryMode, MemoryPreset,
                 // Los tres niveles y su reparto para este equipo los da el engine, no el cliente.
                 memory = MemoryCatalog(engine),
-                IndexDisk, IndexMemory, IndexCell,
+                IndexDisk, IndexMemory, IndexCell, IndexCellSkip, VirtualDisk, VirtualMemory,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
                 MoveRemoval, Language,
                 CopyEmptyFiles, SharedChunkMb, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
@@ -161,6 +161,10 @@ public sealed partial class Settings
             if (r.IndexDisk is not null) IndexDisk = NormalizeIndex(r.IndexDisk);
             if (r.IndexMemory is not null) IndexMemory = NormalizeIndex(r.IndexMemory);
             if (r.IndexCell is not null) IndexCell = NormalizeIndex(r.IndexCell);
+            if (r.VirtualDisk is { } vd) VirtualDisk = vd;
+            if (r.VirtualMemory is { } vm) VirtualMemory = vm;
+            if (r.IndexCellSkip is not null)
+                IndexCellSkip = [.. r.IndexCellSkip.Select(f => f.Trim().Trim('/', '\\')).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
             if (r.ExplorerStructureDisk is { } ed) ExplorerStructureDisk = ed;
             if (r.ExplorerStructureMemory is { } em2) ExplorerStructureMemory = em2;
             if (r.ExplorerStructureCell is { } ec) ExplorerStructureCell = ec;

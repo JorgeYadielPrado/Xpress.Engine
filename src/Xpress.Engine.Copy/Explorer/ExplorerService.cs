@@ -68,11 +68,14 @@ internal sealed partial class ExplorerService(
     /// demás se nota al releer. Así el indexado nunca compite con la copia. Lo llama la reconexión
     /// cada segundo.
     /// </summary>
-    public void WatchDevices(ISet<Target> alive)
+    public void WatchDevices(ISet<Target> alive, ISet<Target>? unsure = null)
     {
         if (!options.ExplorerCache) return;
         foreach (var target in host.TargetsSnapshot())
         {
+            // La sonda tardó (un celular ocupado, un disco saturado): no es desconectado. El índice se
+            // queda con lo que sabe y sigue; tirarlo lo haría empezar de cero cada vez.
+            if (target.IsConnected && unsure?.Contains(target) == true) continue;
             if (!target.IsConnected || !alive.Contains(target))
             {
                 // Desconectado: se suelta el lector de fondo y lo que sabía (puede volver en otra ruta).
@@ -100,6 +103,40 @@ internal sealed partial class ExplorerService(
         }
         old?.Dispose();
         if (depth != IndexDepth.Off && target.IsConnected) IndexFor(target)?.Prime();
+    }
+
+    /// <summary>Cambia las carpetas que no se indexan: si cambian, el índice se rehace con ellas.</summary>
+    public void SetIndexSkip(Target target, IReadOnlyList<string> folders)
+    {
+        if (!host.IsRegistered(target)) return;
+        var clean = folders.Select(f => f.Trim().Trim('/', '\\')).Where(f => f.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        DeviceIndex? old;
+        lock (_sync)
+        {
+            if (target.IndexSkip.SequenceEqual(clean, StringComparer.OrdinalIgnoreCase)) return;
+            target.IndexSkip = clean;
+            old = _indexes.GetValueOrDefault(target);
+            _indexes.Remove(target);
+        }
+        old?.Dispose();
+        if (target.IndexDepth != IndexDepth.Off && target.IsConnected) IndexFor(target)?.Prime();
+    }
+
+    /// <summary>Activa o quita el explorador virtual: si cambia, el índice se rehace.</summary>
+    public void SetVirtualExplorer(Target target, bool on)
+    {
+        if (!host.IsRegistered(target)) return;
+        DeviceIndex? old;
+        lock (_sync)
+        {
+            if (target.VirtualExplorer == on || !target.Driver.Capabilities.FileSystem) return;
+            target.VirtualExplorer = on;
+            old = _indexes.GetValueOrDefault(target);
+            _indexes.Remove(target);
+        }
+        old?.Dispose();
+        if (target.IndexDepth != IndexDepth.Off && target.IsConnected) IndexFor(target)?.Prime();
     }
 
     /// <summary>Al cerrar el engine: se para el lector de fondo de cada índice; no queda nada abierto.</summary>
@@ -166,7 +203,9 @@ internal sealed partial class ExplorerService(
             ownLive: full => host.HasLiveAt(target, full),
             texts,
             shutdown,
-            BrowserOf(target));
+            BrowserOf(target),
+            target.IndexSkip,
+            target.VirtualExplorer);
         // Lo que cambia en una carpeta se avisa a quien la mira (y a las que la contienen, por su tamaño).
         index.FolderChanged += folder =>
         {

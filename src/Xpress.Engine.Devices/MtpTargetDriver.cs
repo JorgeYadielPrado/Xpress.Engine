@@ -27,6 +27,14 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
 
     private readonly MtpPhone _phone;
     private readonly Func<MtpLocation?> _locate;
+    // La última marca leída o escrita y de qué teléfono (PnpId): la sonda no coge un teléfono ocupado.
+    private readonly Lock _markerSync = new();
+    private (string PnpId, Guid? Marker)? _knownMarker;
+
+    private void RememberMarker(string pnpId, Guid? marker)
+    {
+        lock (_markerSync) _knownMarker = (pnpId, marker);
+    }
 
     /// <summary>El teléfono (para las pruebas: cogerlo como lo coge el explorador).</summary>
     internal MtpPhone Phone => _phone;
@@ -136,10 +144,26 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         if (where is null || !RootExists()) return null;
         try
         {
-            using var lease = _phone.Enter(where.PnpId, ProbeWait);
-            if (!lease.List(where.StorageId).TryGetValue(MarkerName, out var entry) || entry.IsFolder) return null;
-            var bytes = lease.Run(s => s.Read(entry.Id, 256));
-            return Guid.TryParse(Encoding.UTF8.GetString(bytes).Trim(), out var id) ? id : null;
+            // Ocupado con trabajo nuestro: es el mismo teléfono (otro tendría otro PnpId), y su marca la
+            // última que se vio. La sonda no le habla ni lo espera.
+            var lease = _phone.TryEnter(where.PnpId);
+            if (lease is null)
+            {
+                lock (_markerSync)
+                    if (_knownMarker is { } known && known.PnpId == where.PnpId) return known.Marker;
+                lease = _phone.Enter(where.PnpId, ProbeWait);
+            }
+            using (lease)
+            {
+                Guid? marker = null;
+                if (lease.List(where.StorageId).TryGetValue(MarkerName, out var entry) && !entry.IsFolder)
+                {
+                    var bytes = lease.Run(s => s.Read(entry.Id, 256));
+                    marker = Guid.TryParse(Encoding.UTF8.GetString(bytes).Trim(), out var id) ? id : null;
+                }
+                RememberMarker(where.PnpId, marker);
+                return marker;
+            }
         }
         catch (Exception e) when (IsDeviceError(e))
         {
@@ -161,6 +185,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             upload.Write(data);
             upload.Commit();
         });
+        RememberMarker(where.PnpId, sessionId);
     }
 
     public void DeleteMarker()
@@ -170,6 +195,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         if (!lease.List(where.StorageId).TryGetValue(MarkerName, out var old)) return;
         lease.Run(s => s.Delete(old.Id));
         lease.Forget(where.StorageId);
+        RememberMarker(where.PnpId, null);
     }
 
     private MtpLocation Need() =>

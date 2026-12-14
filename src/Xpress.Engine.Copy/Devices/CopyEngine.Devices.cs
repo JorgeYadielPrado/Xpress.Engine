@@ -217,5 +217,5 @@ public sealed partial class CopyEngine
     void IReconnectHost.MarkDisconnected(Target target) => MarkDisconnected(target);
     void IReconnectHost.Reattach(Target target, ITargetDriver driver, ReconnectHow how) => Reattach(target, driver, how);
     void IReconnectHost.AfterReattach(Target target) => AfterReattach(target);
-    void IReconnectHost.WatchDevices(ISet<Target> alive) => _explorer.WatchDevices(alive);
+    void IReconnectHost.WatchDevices(ISet<Target> alive, ISet<Target> unsure) => _explorer.WatchDevices(alive, unsure);
 }

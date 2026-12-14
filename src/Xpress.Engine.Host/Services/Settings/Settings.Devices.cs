@@ -9,6 +9,27 @@ public sealed partial class Settings
     public string IndexMemory { get; set; } = "root";
     public string IndexCell { get; set; } = "root";
 
+    // Carpetas del celular que no se indexan (ni lo de dentro): las del sistema, que no son del usuario.
+    // Entrar en ellas desde el explorador sí las lee.
+    public List<string> IndexCellSkip { get; set; } = ["Android"];
+
+    // Explorador virtual por categoría (navegar desde la memoria, sin releer ni mirar fuera). Los
+    // celulares siempre lo son: el motor lo impone.
+    public bool VirtualDisk { get; set; }
+    public bool VirtualMemory { get; set; }
+
+    /// <summary>¿Ese tipo de dispositivo se explora desde la memoria?</summary>
+    public bool VirtualFor(string kind)
+    {
+        lock (_sync) return kind switch { "memory" => VirtualMemory, "cell" => true, _ => VirtualDisk };
+    }
+
+    /// <summary>Las carpetas que no se indexan en ese tipo de dispositivo (solo los celulares tienen).</summary>
+    public IReadOnlyList<string> IndexSkipFor(string kind)
+    {
+        lock (_sync) return kind == "cell" ? [.. IndexCellSkip] : [];
+    }
+
     // Profundidad elegida a mano por dispositivo (Id del volumen); sin entrada, la de su categoría.
     public Dictionary<string, string> IndexDepths { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

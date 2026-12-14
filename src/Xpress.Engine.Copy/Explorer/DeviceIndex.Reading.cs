@@ -17,7 +17,7 @@ internal sealed partial class DeviceIndex
             if (_folders.TryGetValue(rel, out var f) && !f.Stale)
             {
                 cached = f.Entries;
-                revalidate = _clock.UtcNow - f.ReadUtc > Fresh;
+                revalidate = !Virtual && _clock.UtcNow - f.ReadUtc > Fresh;
             }
         }
         fromCache = cached is not null;
@@ -37,6 +37,28 @@ internal sealed partial class DeviceIndex
         }
         if (_maxDepth > 0) StartCrawl();
         return entries;
+    }
+
+    /// <summary>
+    /// Para el explorador de un celular: lo que se sabe de esa carpeta, sin tocar el teléfono. Null si no
+    /// se conoce o la propia app la dejó en duda: entonces se lee esa carpeta, y solo esa.
+    /// </summary>
+    public List<DiskEntry>? Known(string rel)
+    {
+        lock (_sync) return _folders.TryGetValue(rel, out var f) && !f.Stale ? f.Entries : null;
+    }
+
+    /// <summary>Lo que el explorador acaba de leer de un celular en la carpeta donde está: se recuerda tal cual.</summary>
+    public void Learned(string rel, List<DiskEntry> entries)
+    {
+        bool changed;
+        lock (_sync)
+        {
+            changed = !_folders.TryGetValue(rel, out var old) || !Same(old.Entries, entries);
+            _folders[rel] = new Folder { Entries = entries, ReadUtc = _clock.UtcNow };
+            TrimLocked();
+        }
+        if (changed) Changed(rel);
     }
 
     /// <summary>Elementos y tamaño de una carpeta, si se sabe (tamaño: solo si todo lo de dentro está leído).</summary>
@@ -92,7 +114,8 @@ internal sealed partial class DeviceIndex
             changed = !_folders.TryGetValue(rel, out var old) || !Same(old.Entries, entries);
             // Una carpeta que llegó desde fuera: todo lo suyo es nuevo.
             var before = old?.Entries ?? (_fresh.Remove(rel) ? [] : null);
-            if (before is not null && changed && Present()) Compare(rel, before, entries, gone);
+            // Un celular no busca cambios de fuera: lo que cambia lo sabe la app porque lo hace ella.
+            if (!Virtual && before is not null && changed && Present()) Compare(rel, before, entries, gone);
             _folders[rel] = new Folder { Entries = entries, ReadUtc = _clock.UtcNow };
             TrimLocked();
         }
@@ -103,7 +126,7 @@ internal sealed partial class DeviceIndex
         foreach (var sub in entries.Where(e => e.IsFolder))
         {
             var child = Path.Combine(rel, sub.Name);
-            if (DepthOf(child) <= _maxDepth) Enqueue(child, Priority.Crawl);
+            if (DepthOf(child) <= _maxDepth && !Skipped(child)) Enqueue(child, Priority.Crawl);
         }
         if (changed) Changed(rel);
         return entries;

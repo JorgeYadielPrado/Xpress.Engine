@@ -22,6 +22,8 @@ public sealed class Target
         Config = config;
         _writeMode = config.WriteMode;
         IndexDepth = config.IndexDepth;
+        IndexSkip = config.IndexSkip;
+        VirtualExplorer = config.VirtualExplorer;
         Identity = identity;
         IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk) : null;
         Speed = new TargetSpeed(engine.Clock, engine.Options.SpeedSamples);
@@ -87,6 +89,30 @@ public sealed class Target
         get => _indexDepth;
         internal set => _indexDepth = value;
     }
+
+    private volatile IReadOnlyList<string> _indexSkip = [];
+
+    /// <summary>Carpetas que el recorrido de fondo no indexa (<see cref="TargetConfig.IndexSkip"/>); se cambia con <see cref="SetIndexSkip"/>.</summary>
+    public IReadOnlyList<string> IndexSkip
+    {
+        get => _indexSkip;
+        internal set => _indexSkip = value;
+    }
+
+    private volatile bool _virtualExplorer;
+
+    /// <summary>¿Se explora desde la memoria? (<see cref="TargetConfig.VirtualExplorer"/>; un celular, siempre).</summary>
+    public bool VirtualExplorer
+    {
+        get => _virtualExplorer || !Driver.Capabilities.FileSystem;
+        internal set => _virtualExplorer = value;
+    }
+
+    /// <summary>Activa o quita el explorador virtual y rehace el índice si cambia, sin tocar la copia.</summary>
+    public void SetVirtualExplorer(bool on) => _engine.Explorer.SetVirtualExplorer(this, on);
+
+    /// <summary>Cambia las carpetas que no se indexan y rehace el índice si cambian, sin tocar la copia.</summary>
+    public void SetIndexSkip(IReadOnlyList<string> folders) => _engine.Explorer.SetIndexSkip(this, folders);
 
     /// <summary>
     /// Cómo va el indexado de este dispositivo, o null si no indexa o aún no se ha creado.

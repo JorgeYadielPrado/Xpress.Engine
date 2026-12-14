@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatBytes, type AppSettings, type IndexDepthMode, type MemoryPreset, type MoveRemoval, type Snapshot } from '../api';
 import { Confirm } from '../Confirm';
 import { Dropdown } from '../Dropdown';
@@ -385,6 +385,13 @@ const indexModes: { mode: IndexDepthMode; label: string; hint: string }[] = [
 ];
 
 function IndexTab({ settings, onSave }: { settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
+  const skipText = (settings.indexCellSkip ?? []).join(', ');
+  const [skip, setSkip] = useState(skipText);
+  useEffect(() => setSkip(skipText), [skipText]);
+  const saveSkip = () => {
+    const folders = skip.split(',').map(f => f.trim()).filter(f => f.length > 0);
+    if (folders.join(', ') !== skipText) onSave({ indexCellSkip: folders });
+  };
   return (
     <div className="page wide" role="tabpanel">
       <h2>Indexado</h2>
@@ -406,6 +413,34 @@ function IndexTab({ settings, onSave }: { settings: AppSettings; onSave: (change
         })}
       </div>
       <p className="mute note">«Todo» recorre el dispositivo entero de fondo; en un disco grande tarda y gasta batería. Lo normal es la raíz o dos niveles.</p>
+      <h3>Explorador virtual</h3>
+      <p className="mute">Navegar desde lo que el explorador recuerda: lo indexado más lo que hace la app (copiar, borrar, renombrar). No relee de fondo ni busca cambios de fuera, y solo lee el dispositivo en la carpeta donde entras si aún no la conoce. Navegar es más rápido y no bloquea el dispositivo. Los celulares siempre se exploran así.</p>
+      <div className="devlist">
+        {([['virtualDisk', 'disk', 'Discos y red'], ['virtualMemory', 'usb', 'Memorias']] as const).map(([key, icon, label]) => (
+          <label className="dev" key={key}>
+            <Icon name={icon} size={16} />
+            <div className="dinfo">
+              <span>{label}</span>
+              <small>{settings[key] ? 'Desde la memoria' : 'Relee el dispositivo al navegar'}</small>
+            </div>
+            <button className="switch" role="switch" aria-checked={!!settings[key]} aria-label={`Explorador virtual: ${label}`}
+              onClick={e => { e.preventDefault(); onSave({ [key]: !settings[key] }); }} />
+          </label>
+        ))}
+      </div>
+      <div className="devlist">
+        <label className="dev">
+          <Icon name="phone" size={16} />
+          <div className="dinfo">
+            <span>Carpetas del celular que no se indexan</span>
+            <small>Separadas por comas, como Android o DCIM. Al entrar en ellas se leen igual.</small>
+          </div>
+          <input type="text" aria-label="Carpetas del celular que no se indexan" value={skip}
+            onChange={e => setSkip(e.target.value)} onBlur={saveSkip}
+            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+        </label>
+      </div>
+      <p className="mute note">El celular se indexa una sola vez al conectarlo. Después el explorador usa lo que recuerda más lo que hace la app (copiar, borrar, renombrar) y solo lee el teléfono en la carpeta donde entras si aún no la conoce.</p>
     </div>
   );
 }

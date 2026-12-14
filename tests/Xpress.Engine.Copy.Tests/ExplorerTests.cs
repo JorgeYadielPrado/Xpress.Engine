@@ -471,6 +471,35 @@ public sealed class ExplorerTests
         Assert.Equal(10, engine.Explorer.IndexOf(target)!.Info("", []).Items);
     }
 
+    /// <summary>
+    /// Explorador virtual en un disco: navegar sale de la memoria (lo de fuera no se ve, ni se relee de
+    /// fondo), pero lo que copia la app aparece al momento. Sin la opción, lo de fuera sí se ve.
+    /// </summary>
+    [Fact]
+    public async Task A_virtual_explorer_browses_from_memory_and_still_sees_its_own_copies()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        Directory.CreateDirectory(Path.Combine(dst.Path, "Fotos"));
+        src.File("Fotos/nueva.bin", 1_000, seed: 3);
+        await using var engine = CopyEngine.Create(new EngineOptions { WatchFolders = false });
+        var target = engine.AddTarget(dst.Path, new TargetConfig { VirtualExplorer = true });
+
+        Assert.Empty(target.Browse("Fotos").Entries);
+        dst.File("Fotos/fuera.bin", 10, seed: 1);   // de fuera: no se mira
+        await Task.Delay(TimeSpan.FromSeconds(4), Ct);
+        Assert.Empty(target.Browse("Fotos").Entries);
+
+        // Lo que copia la app aparece sin releer el disco.
+        await engine.Copy([Path.Combine(src.Path, "Fotos")], [target], new CopyOptions { Structure = Structure.KeepFolder })
+            .Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(["nueva.bin"], target.Browse("Fotos").Entries.Select(e => e.Name));
+
+        // Quitar la opción vuelve a leer el disco: entonces sí se ve lo de fuera.
+        target.SetVirtualExplorer(false);
+        await Until(() => target.Browse("Fotos").Entries.Any(e => e.Name == "fuera.bin"), "lo de fuera, sin la opción");
+    }
+
     private static async Task Until(Func<bool> condition, string what)
     {
         var until = DateTime.UtcNow.AddSeconds(20);

@@ -69,6 +69,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         var results = await Task.WhenAll(probes).ConfigureAwait(false);
 
         var alive = new HashSet<Target>();
+        var unsure = new HashSet<Target>();
         List<Target> reconnected = [];
         foreach (var (target, result) in results)
         {
@@ -85,12 +86,13 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
                     // La raíz ya no está: se da por desconectado y su E/S se corta. El resto sigue.
                     host.MarkDisconnected(target);
                 }
+                else if (result == ProbeResult.Unknown) unsure.Add(target);
                 // Unknown (la sonda tardó): un dispositivo lento o saturado no es uno desconectado.
                 // Se deja como está; si su escritura de verdad se colgó, lo corta la sonda de atasco.
             }
         }
 
-        try { host.WatchDevices(alive); }
+        try { host.WatchDevices(alive, unsure); }
         catch (Exception e) when (e is not OperationCanceledException) { health.Fault(MessageCode.HealthWatcher, e); }
 
         foreach (var target in reconnected) await TryReattachAsync(target, ct).ConfigureAwait(false);

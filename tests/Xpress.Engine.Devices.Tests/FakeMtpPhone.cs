@@ -41,6 +41,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Cuántas veces más fallará un listado con un error de WPD (COM), no de E/S.</summary>
     public int ComListFailures { get; set; }
 
+    private int _folderLists;
+
+    /// <summary>Veces que se le preguntó qué hay en una carpeta que no es la raíz del almacenamiento.</summary>
+    public int FolderLists => Volatile.Read(ref _folderLists);
+
     /// <summary>Lo que tarda en contestar qué hay en una carpeta (un teléfono real tarda).</summary>
     public TimeSpan ListDelay { get; set; }
 
@@ -178,6 +183,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         {
             // Un teléfono real tarda en listar: mientras, está ocupado (con el candado del falso cogido).
             if (phone.ListDelay > TimeSpan.Zero) Thread.Sleep(phone.ListDelay);
+            if (parentId != StorageId) Interlocked.Increment(ref phone._folderLists);
             if (phone.ComListFailures > 0)
             {
                 phone.ComListFailures--;

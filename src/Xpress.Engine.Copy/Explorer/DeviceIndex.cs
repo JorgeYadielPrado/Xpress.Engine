@@ -33,12 +33,6 @@ internal sealed partial class DeviceIndex
     /// <summary>Espera entre carpetas mientras el destino está escribiendo.</summary>
     internal static TimeSpan BusyPause { get; set; } = TimeSpan.FromMilliseconds(100);
 
-    /// <summary>
-    /// Entre dos carpetas de un celular: un respiro para que lo demás (borrar, renombrar, el explorador,
-    /// la copia) coja el teléfono. El índice nunca es prioridad.
-    /// </summary>
-    internal static TimeSpan PhonePace { get; set; } = TimeSpan.FromMilliseconds(200);
-
     private readonly Lock _sync = new();
     private readonly Dictionary<string, Folder> _folders = new(Planner.PathComparer);
     private readonly LinkedList<(string Rel, Priority Priority)> _queue = new();
@@ -52,6 +46,25 @@ internal sealed partial class DeviceIndex
     private readonly Func<bool> _busy;
     private readonly Func<string, bool> _ownLive;
     private readonly ITargetBrowser? _browser;
+    // Carpetas (rutas relativas) que el recorrido no indexa, ni lo de dentro.
+    private readonly HashSet<string> _skip;
+
+    /// <summary>
+    /// Un celular se explora como algo virtual: lo indexado al conectarlo, más lo que hace la propia app
+    /// (copiar, borrar, renombrar, crear). Nada se relee de fondo ni se buscan cambios de fuera; el
+    /// teléfono solo se lee donde el usuario entra y no se conoce (o la app la dejó en duda).
+    /// </summary>
+    private readonly bool _virtual;
+    private bool Virtual => _virtual;
+
+    /// <summary>¿Esa carpeta (o una que la contiene) se dejó fuera del recorrido?</summary>
+    private bool Skipped(string rel)
+    {
+        if (_skip.Count == 0) return false;
+        for (var r = rel; r.Length > 0; r = ParentOf(r))
+            if (_skip.Contains(r)) return true;
+        return false;
+    }
     private readonly CancellationTokenSource _cts;
     private readonly CancellationToken _ct;
     private Task? _worker;
@@ -117,10 +130,15 @@ internal sealed partial class DeviceIndex
     /// El explorador del driver si el destino no es una carpeta de este equipo (un celular): se lee a
     /// través de él, y nunca mientras el destino escribe (solo hace una operación a la vez).
     /// </param>
+    /// <param name="virtualExplorer">Explorador virtual (<see cref="TargetConfig.VirtualExplorer"/>); un celular, siempre.</param>
+    /// <param name="skip">Carpetas (rutas dentro del destino) que el recorrido no indexa, ni lo de dentro.</param>
     public DeviceIndex(IClock clock, string root, IndexDepth depth, int maxFolders, Func<bool> connected, Func<bool> busy, Func<string, bool> ownLive, Texts texts, CancellationToken ct,
-        ITargetBrowser? browser = null)
+        ITargetBrowser? browser = null, IReadOnlyList<string>? skip = null, bool virtualExplorer = false)
     {
         _browser = browser;
+        _virtual = virtualExplorer || browser is not null;
+        _skip = (skip ?? []).Select(s => s.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar))
+            .ToHashSet(Planner.PathComparer);
         _clock = clock;
         _texts = texts;
         _ownLive = ownLive;
@@ -278,8 +296,7 @@ internal sealed partial class DeviceIndex
                     _diskTurn.Release();
                 }
                 if (yielded || retry) Enqueue(next.Rel, next.Priority);   // se vuelve a intentar, detrás de lo demás
-                if (_browser is null && !retry) continue;
-                await Task.Delay(yielded || retry ? BusyPause : PhonePace, _ct).ConfigureAwait(false);
+                if (yielded || retry) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { /* cierre del engine */ }

@@ -31,17 +31,20 @@ internal sealed partial class ExplorerService
         var index = IndexFor(target);
         var browser = BrowserOf(target);
         List<DiskEntry> disk;
+        // Un celular se explora desde la memoria: el teléfono solo se lee si esta carpeta no se conoce.
+        var known = browser is not null ? index?.Known(rel) : null;
         var fromCache = false;
         DateTime? asOf = null;
         try
         {
             TargetListing? listing = null;
-            if (browser is not null)
+            if (browser is not null && known is null)
             {
                 listing = browser.Browse(DriverPath(target, dir));
                 (fromCache, asOf) = (listing.FromCache, listing.AsOf);
             }
-            disk = listing is not null
+            disk = known is not null ? known
+                : listing is not null
                 ? listing.Entries?.Where(e => !e.Hidden && !IsMarker(e.Path))
                     .Select(e => new DiskEntry(e.Path[(e.Path.LastIndexOf('/') + 1)..], e.IsFolder, e.Length, e.LastWriteUtc)).ToList()
                   ?? throw texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone)
@@ -52,7 +55,11 @@ internal sealed partial class ExplorerService
         catch (DirectoryNotFoundException) when (live.Count > 0) { disk = []; }
         // Sin vigilante (celular): lo entregado aquí que la lectura en vivo ya no ve se borró desde
         // fuera (en el propio teléfono, otro programa): deja de contar, como en un disco vigilado.
-        if (browser is not null && !fromCache) ForgetGone(target, rel, disk, delivered);
+        if (browser is not null && known is null && !fromCache)
+        {
+            ForgetGone(target, rel, disk, delivered);
+            index?.Learned(rel, disk);
+        }
         var liveByPath = new Dictionary<string, (EntryState State, double Progress, long Length)>(Planner.PathComparer);
         foreach (var l in live) liveByPath[l.Path] = (l.State, l.Progress, l.Length);
 

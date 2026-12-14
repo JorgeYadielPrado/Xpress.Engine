@@ -15,7 +15,9 @@ public static class IndexDepths
     public static void Apply(CopyEngine engine, Settings settings, Device device)
     {
         if (device.TargetId is not { } id) return;
-        engine.Targets.FirstOrDefault(t => t.Id == id)
-            ?.SetIndexDepth(settings.IndexDepthFor(device.Id, device.Kind));
+        if (engine.Targets.FirstOrDefault(t => t.Id == id) is not { } target) return;
+        target.SetIndexSkip(settings.IndexSkipFor(device.Kind));
+        target.SetVirtualExplorer(settings.VirtualFor(device.Kind));
+        target.SetIndexDepth(settings.IndexDepthFor(device.Id, device.Kind));
     }
 }

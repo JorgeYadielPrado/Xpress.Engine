@@ -616,4 +616,67 @@ public sealed class MtpTargetDriverTests
         await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 19 }, "el celular indexado entero");
         Assert.Equal(0, phone.ComListFailures);
     }
+
+    /// <summary>
+    /// Un celular se explora como algo virtual: indexado al conectarlo, después navegar sale de la memoria
+    /// y no se relee nada de fondo. Lo que hace la app (borrar) se apunta sin preguntar al teléfono.
+    /// </summary>
+    [Fact]
+    public async Task Browsing_an_indexed_phone_comes_from_memory_and_never_asks_the_phone()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 4, size: 50_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado");
+
+        var before = phone.FolderLists;
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Contains(target.Browse("").Entries, e => e.Name == "Show");
+            Assert.Equal(3, target.Browse("Show").Entries.Count);
+            Assert.NotEmpty(target.Browse(Path.Combine("Show", "Extras")).Entries);
+        }
+        // Ni la navegación ni el índice vuelven a preguntar al teléfono (unos segundos de margen).
+        await Task.Delay(TimeSpan.FromSeconds(4), Ct);
+        Assert.Equal(before, phone.FolderLists);
+
+        // Borrar desde la app: la memoria lo apunta y la carpeta se sigue viendo sin preguntar.
+        Assert.Empty(target.Delete([Path.Combine("Show", "e0.bin")], cancellationToken: Ct).Failed);
+        var after = phone.FolderLists;
+        Assert.DoesNotContain(target.Browse("Show").Entries, e => e.Name == "e0.bin");
+        Assert.Equal(after, phone.FolderLists);
+        Assert.Equal(3, target.WorkCount);
+    }
+
+    /// <summary>Las carpetas excluidas (Android) no se indexan; entrar en ellas sí las lee, y solo esa.</summary>
+    [Fact]
+    public async Task Skipped_phone_folders_are_not_indexed_but_open_when_visited()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+        browser.CreateFolder("DCIM");
+        browser.CreateFolder("DCIM/Camera");
+        browser.CreateFolder("Android");
+        for (var i = 0; i < 10; i++) browser.CreateFolder($"Android/data{i}");
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, IndexSkip = ["Android"] });
+
+        // Raíz, DCIM y DCIM/Camera: Android y lo de dentro quedan fuera.
+        await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el celular indexado");
+        Assert.Equal(3, target.IndexState!.Folders);
+
+        // Entrar en Android lo lee (solo esa carpeta), y no arranca el recorrido de lo de dentro.
+        Assert.Equal(10, target.Browse("Android").Entries.Count);
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        Assert.Equal(4, target.IndexState!.Folders);
+
+        // Cambiarlas en caliente rehace el índice con las nuevas.
+        target.SetIndexSkip(["DCIM"]);
+        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: 12 }, "el índice sin DCIM y con Android");
+    }
 }

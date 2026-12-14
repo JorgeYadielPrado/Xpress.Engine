@@ -22,5 +22,5 @@ internal interface IReconnectHost
     void AfterReattach(Target target);
 
     /// <summary>Ajusta los watchers del explorador a los dispositivos que responden. Sin el candado.</summary>
-    void WatchDevices(ISet<Target> alive);
+    void WatchDevices(ISet<Target> alive, ISet<Target> unsure);
 }
