@@ -19,7 +19,10 @@ public sealed class SessionRestorer(CopyEngine engine, JobRegistry jobs, EventFe
         {
             var job = engine.Restore(session);
             if (job is not null) jobs.Add(job);
-            feed.Note($"{what}: {session.Files} fichero{(session.Files == 1 ? "" : "s")} en {session.Targets.Count} dispositivo{(session.Targets.Count == 1 ? "" : "s")}; cada uno sigue al conectarlo", "acc");
+            if (session.Unfinished)
+                feed.Note($"{what}: {session.Files} fichero{(session.Files == 1 ? "" : "s")} en {session.Targets.Count} dispositivo{(session.Targets.Count == 1 ? "" : "s")}; cada uno sigue al conectarlo", "acc");
+            else
+                feed.Note($"{what}: con lo que ya tenía copiado", "acc");
             return null;
         }
         catch (ArgumentException e)

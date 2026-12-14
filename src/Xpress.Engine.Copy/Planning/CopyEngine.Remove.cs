@@ -38,9 +38,11 @@ public sealed partial class CopyEngine
         var different = new List<SyncFile>();
         var folders = new HashSet<string>(Planner.PathComparer);
         var missing = 0;
+        var relatives = new HashSet<string>(Planner.PathComparer);
         foreach (var file in files)
         {
             var relative = StructureResolver.Relative(file, structure, options.OnlyFiles);
+            relatives.Add(relative);
             var full = Path.GetFullPath(Path.Combine(root, relative));
             var info = new FileInfo(full);
             if (!info.Exists) { missing++; continue; }
@@ -55,7 +57,43 @@ public sealed partial class CopyEngine
         }
         // De la más honda hacia arriba: así una carpeta se vacía antes de mirar la que la contiene.
         var order = folders.OrderByDescending(Depth).ThenBy(d => d, Planner.PathComparer).ToList();
-        return new RemovalPlan(target.Id, target.Root, remove, different, missing, order, null);
+        return new RemovalPlan(target.Id, target.Root, remove, different, missing, order, null) { InWork = WorkAt(target, relatives) };
+    }
+
+    /// <summary>Lo de la lista de trabajo del destino en esas rutas, sea cual sea su estado.</summary>
+    private List<long> WorkAt(Target target, HashSet<string> relatives)
+    {
+        List<long> ids = [];
+        if (relatives.Count == 0) return ids;
+        lock (Sync)
+        {
+            foreach (var t in _state.Transfers.Values)
+                if (t.Target == target && !t.IsTerminal && !t.IsCancelled && relatives.Contains(RelativeOf(t))) ids.Add(t.Id);
+            foreach (var f in target.Work.Failed)
+                if (!_state.Transfers.ContainsKey(f.Id) && relatives.Contains(RelativeOf(f))) ids.Add(f.Id);
+            foreach (var e in target.Work.NoRoom.All)
+                if (relatives.Contains(e.Relative)) ids.Add(e.Id);
+        }
+        return ids;
+    }
+
+    /// <summary>
+    /// Quitar tirando: primero sale de la lista de trabajo todo lo de esas rutas (lo que se copia se
+    /// cancela y se espera a que suelte su parcial), después se borra del disco lo que es el mismo fichero.
+    /// </summary>
+    internal async Task<DeleteResult> RemoveDroppedAsync(Target target, RemovalPlan plan, IProgress<DeleteProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.InWork.Count > 0)
+        {
+            List<Task> ending;
+            lock (Sync)
+                ending = [.. plan.InWork.Select(id => _state.Transfers.GetValueOrDefault(id)).OfType<Transfer>()
+                    .Where(t => t.Target == target && !t.IsTerminal).Select(t => t.Ended.Task)];
+            RemoveFromWork(target, plan.InWork);
+            await Task.WhenAll(ending).WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        return await Task.Run(() => _explorer.RemoveDropped(target, plan, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><paramref name="folder"/> es <paramref name="path"/> o la contiene.</summary>

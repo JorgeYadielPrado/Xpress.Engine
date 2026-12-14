@@ -88,6 +88,10 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
 - Lectores y escritores aislados desaparecen al quedarse sin trabajo.
 - Un destino pausado nunca frena a los demás.
 - Todo trabajo termina (`Completion`), también si se cierra el engine a mitad.
+- El engine nunca se queda esperando a la E/S sin plazo (`IoGuard`, `EngineOptions.StallTimeout`):
+  abrir, leer, escribir, volcar, sellar, renombrar, la marca y el libre. Lo que no responde se abandona
+  y el intento se reintenta solo; mejor fallar un intento que atascarse. Las esperas legítimas (RAM,
+  pausa, turno) no tienen plazo. Un intento nuevo nunca escribe en el parcial de uno abandonado.
 - Al terminar no queda ningún `.xpart`, la RAM vuelve a 0 y no quedan transferencias activas.
 - Todo fichero con su nombre final es idéntico al origen.
 - Un destino desconectado nunca gasta reintentos ni pierde su sesión; nunca se reengancha a un

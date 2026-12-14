@@ -216,7 +216,7 @@ public sealed class NoRoomTests
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
         Assert.Equal(Rel(2), Assert.Single(target.GetNoRoom()).Path);
 
-        target.Delete([Rel(1)]);   // libera 300: C ya cabe
+        target.Delete([Rel(1)], cancellationToken: TestContext.Current.CancellationToken);   // libera 300: C ya cabe
 
         await log.WaitForAsync(e => e is NoRoomRequeued { Auto: true }, Timeout);
         await WaitUntilAsync(() => File.Exists(Path.Combine(dst.Path, Rel(2))), "C se copia solo");
@@ -259,7 +259,7 @@ public sealed class NoRoomTests
         var target = engine.AddTarget(driver, new TargetConfig { AutoRequeueNoRoom = false });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
 
-        target.Delete([Rel(1)]);
+        target.Delete([Rel(1)], cancellationToken: TestContext.Current.CancellationToken);
         await Task.Delay(500, Ct);
 
         Assert.Empty(log.Of<NoRoomRequeued>());

@@ -32,12 +32,15 @@ public sealed partial class CopyEngine
         if (!driver.RootExists()) throw Texts.Error(m => new DirectoryNotFoundException(m), MessageCode.TargetNotFound, full);
         identity ??= DeviceIdentity.Empty;
         var marker = driver.ReadMarker();
+        // Una marca de una sesión que este engine no tiene solo vale un tiempo (SessionMarkerValidity).
+        var markedUtc = marker is null ? null : driver.MarkerWrittenUtc();
+        var markerValid = marker is not null && (markedUtc is not DateTime at || Clock.UtcNow - at <= Options.SessionMarkerValidity);
 
         Target? reattached = null;
         Target created;
         lock (Sync)
         {
-            // 1. La marca de sesión manda: es ese dispositivo, con certeza.
+            // 1. La marca de sesión manda: es ese dispositivo, con certeza (sea cual sea su edad).
             var owner = marker is Guid id ? _state.Targets.FirstOrDefault(t => t.SessionId == id) : null;
             if (owner is { IsConnected: false })
             {
@@ -50,19 +53,26 @@ public sealed partial class CopyEngine
             }
             else
             {
-                // 2. Ya hay un destino conectado en esa ruta.
+                // 2. Ya hay un destino conectado en esa ruta: solo es él si el disco lo confirma. Si no, es
+                //    otro dispositivo en la misma ruta (se cambió sin notar la desconexión): el de antes se
+                //    da por desconectado y conserva su sesión.
                 var existing = _state.Targets.FirstOrDefault(t => t.IsConnected && Planner.PathComparer.Equals(t.Root, full));
                 if (existing is not null && owner is null)
                 {
-                    if (config is not null && config != existing.Config)
-                        throw Texts.Error(m => new InvalidOperationException(m), MessageCode.TargetOtherConfig, full);
-                    return existing;
+                    if (IsSameDevice(existing, marker, identity))
+                    {
+                        if (config is not null && config != existing.Config)
+                            throw Texts.Error(m => new InvalidOperationException(m), MessageCode.TargetOtherConfig, full);
+                        return existing;
+                    }
+                    MarkDisconnected(existing);
                 }
 
-                // 3. Sin marca: por identidad, solo con sesiones desconectadas, todas las claves
-                //    comunes iguales y algún fichero ya completado presente en la nueva ruta.
-                var candidates = owner is null && !identity.IsEmpty
-                    ? _state.Targets.Where(t => !t.IsConnected && t.Identity.Matches(identity) && ReconnectMonitor.HasEvidence(t, driver)).ToList()
+                // 3. Sin marca en el disco: por identidad, solo con sesiones desconectadas que nunca
+                //    tuvieron marca, todas las claves comunes iguales y algún fichero ya completado
+                //    presente en la nueva ruta. Una sesión con marca solo se reconoce por ella.
+                var candidates = marker is null && !identity.IsEmpty
+                    ? _state.Targets.Where(t => !t.IsConnected && !HadMarker(t) && t.Identity.Matches(identity) && ReconnectMonitor.HasEvidence(t, driver)).ToList()
                     : [];
                 if (candidates.Count == 1)
                 {
@@ -73,9 +83,17 @@ public sealed partial class CopyEngine
                 {
                     config ??= new TargetConfig();
                     Validate(config, driver.Capabilities);
-                    created = new Target(this, _state.NextTargetId(), driver, config, identity);
+                    // 4. Marca válida de una sesión que este engine no tiene (otro arranque): sigue con ella.
+                    var adopt = markerValid && owner is null ? marker : null;
+                    created = new Target(this, _state.NextTargetId(), driver, config, identity, adopt);
+                    if (adopt is not null)
+                    {
+                        created.Marker.OnDisk = true;
+                        created.Marker.Ever = true;
+                    }
                     _state.Targets.Add(created);
 
+                    if (adopt is Guid found) _hub.Publish(new SessionFound(created.Id, found, markedUtc));
                     if (candidates.Count > 1)
                         _hub.Publish(new ReconnectAmbiguous(created.Id, [.. candidates.Select(c => c.Id)]));
                     // Mismos datos que un dispositivo conectado (o una marca clonada): se acepta y se avisa.
@@ -89,6 +107,20 @@ public sealed partial class CopyEngine
         AfterReattach(reattached!);
         return reattached!;
     }
+
+    /// <summary>
+    /// ¿El disco de esa ruta es el de <paramref name="existing"/>? Si le dejó su marca, solo si la marca
+    /// sigue siendo la suya; si no la tiene, por identidad (sin identidad no hay con qué dudar).
+    /// </summary>
+    private static bool IsSameDevice(Target existing, Guid? marker, DeviceIdentity identity)
+    {
+        if (existing.Marker.OnDisk && !existing.Marker.Failed) return marker == existing.SessionId;
+        if (marker is not null && existing.Marker.Ever) return marker == existing.SessionId;
+        return identity.IsEmpty || existing.Identity.IsEmpty || existing.Identity.Matches(identity);
+    }
+
+    /// <summary>La sesión tuvo marca en su dispositivo: solo se la reconoce por ella.</summary>
+    internal static bool HadMarker(Target t) => t.Config.SessionMarker && !t.Marker.Failed && t.Marker.Ever;
 
     private static string NormalizeRoot(string root)
     {

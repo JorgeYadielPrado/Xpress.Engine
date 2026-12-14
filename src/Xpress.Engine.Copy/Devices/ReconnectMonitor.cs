@@ -105,7 +105,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         var (markerOk, marker) = await ProbeValueAsync(driver.ReadMarker, ct).ConfigureAwait(false);
         if (!markerOk) return;
 
-        var hadMarker = target.Config.SessionMarker && !target.Marker.Failed;
+        var hadMarker = CopyEngine.HadMarker(target);
         var same = marker == target.SessionId;
         if (!same)
         {
@@ -130,7 +130,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
     /// </summary>
     public static bool HasEvidence(Target target, ITargetDriver driver)
     {
-        var sample = target.Work.Deliveries.Sample.ToList();
+        var sample = target.DeliveredSample();
         if (sample.Count == 0) return false;
         var stats = driver.Stat([.. sample.Select(c => PartFiles.Normalize(c.Relative))]);
         for (var i = 0; i < sample.Count; i++)
@@ -151,13 +151,28 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
     /// <summary>Sondea un destino con plazo y recuerda un tiempo de espera si quedó colgado.</summary>
     private async Task<(Target Target, ProbeResult Result)> ProbeTargetAsync(Target target, CancellationToken ct)
     {
-        var result = await ProbeAsync(() => target.RootExists, ct).ConfigureAwait(false);
+        var result = await ProbeAsync(() => target.RootExists && StillSameDevice(target), ct).ConfigureAwait(false);
         lock (_sync)
         {
             if (result == ProbeResult.Unknown) _backoff[target] = clock.UtcNow + timings.ProbeBackoff;
             else _backoff.Remove(target);
         }
         return (target, result);
+    }
+
+    /// <summary>
+    /// Un destino conectado que dejó su marca: el disco de su ruta tiene que seguir teniéndola. Otra marca
+    /// es otro dispositivo en la misma ruta (se cambió sin notar la desconexión): se da por desconectado.
+    /// Sin marca dos sondas seguidas (una lectura fallida en un disco ocupado no basta), también: ante la
+    /// duda, no se sigue escribiendo su sesión en un disco que puede ser otro. Fuera del candado del núcleo.
+    /// </summary>
+    private static bool StillSameDevice(Target target)
+    {
+        if (!target.IsConnected || !target.Config.SessionMarker || !target.Marker.OnDisk) return true;
+        var marker = target.Driver.ReadMarker();
+        if (marker == target.SessionId) { target.Marker.MissingProbes = 0; return true; }
+        if (marker is not null) return false;
+        return ++target.Marker.MissingProbes < 2;
     }
 
     /// <summary>

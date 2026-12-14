@@ -113,6 +113,8 @@ public sealed partial class CopyEngine
         target.SetDriver(driver);
         // Reconocido por su marca, la tiene; si no, se reescribirá antes del próximo fichero.
         target.Marker.OnDisk = how == "marca";
+        if (target.Marker.OnDisk) target.Marker.Ever = true;
+        target.Marker.MissingProbes = 0;
         target.Offline = new CancellationTokenSource();   // la vieja no se libera: puede estar cancelándose
         target.SetConnected(true);
         target.Work.FreeStale = true;   // vuelve: pudo cambiar estando fuera
@@ -127,6 +129,36 @@ public sealed partial class CopyEngine
         SkipRestoredDone(target);
         RoomMayHaveFreed(target);   // vuelve: puede que con más sitio (se liberó estando fuera)
         Kick();
+    }
+
+    internal Guid ResetSession(Target target)
+    {
+        Guid old, fresh;
+        lock (Sync)
+        {
+            if (target.Work.HasOpenWork || _state.Transfers.Values.Any(t => t.Target == target && !t.IsTerminal))
+                throw Texts.Error(m => new InvalidOperationException(m), MessageCode.SessionHasWork, target.Root);
+            old = target.SessionId;
+            fresh = Guid.NewGuid();
+            target.SessionId = fresh;
+            var work = target.Work;
+            work.Deliveries.Clear();
+            work.RepeatsOpen = 0;
+            work.RepeatBytesOpen = 0;
+            work.FilesRecopied = 0;
+            work.RecopiedBytes = 0;
+            work.FilesCancelled = 0;
+            work.CancelledRecentFiles = 0;
+            work.CancelledRecentBytes = 0;
+            work.FilesSkipped = 0;
+            work.FilesDeleted = 0;
+            work.FilesMoved = 0;
+            work.FilesFailed = work.Failed.Count;
+            _journal.MarkDirty();
+            _hub.Publish(new SessionReset(target.Id, old, fresh));
+        }
+        _markers.Rewrite(target);   // E/S fuera del candado del núcleo
+        return fresh;
     }
 
     internal void ReconnectManually(Target target, string? newRoot)

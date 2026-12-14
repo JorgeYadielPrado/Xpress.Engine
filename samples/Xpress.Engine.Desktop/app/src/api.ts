@@ -54,6 +54,7 @@ export interface AppSettings {
   /** Ajustes del engine (Configuración › General). Estos cinco valen al reiniciar la app. */
   copyEmptyFiles: boolean;
   sharedChunkMb: number;
+  sessionValidityHours: number;
   watchFolders: boolean;
   recordOutsideDeletes: boolean;
   recordOutsideCopies: boolean;
@@ -98,7 +99,8 @@ export interface MemoryInfo {
 /** Copiar, o dejar el destino igual que lo tirado. */
 export type CopyMode = 'copy' | 'differences' | 'mirror' | 'sync';
 /** Lo que hace una tirada: un modo del engine, o mover (copiar y quitar el origen cuando todos los destinos lo tienen). */
-export type DropMode = CopyMode | 'move';
+/** Lo que hace una tirada: copiar en uno de sus modos, mover o quitar lo tirado (de la lista y del dispositivo). */
+export type DropMode = CopyMode | 'move' | 'remove';
 /** Cómo se quita el origen al mover: borrado o a la papelera. */
 export type MoveRemoval = 'delete' | 'recycle';
 
@@ -125,6 +127,8 @@ export interface RemovePreview {
   differentCount: number;
   different: string[];
   missing: number;
+  /** En la lista de trabajo (en cola, copiando, fallidos o sin sitio): salen de ella. */
+  inWork: number;
 }
 
 export type TargetState = 'copy' | 'off' | 'paused' | 'queued' | 'done' | 'errors' | 'idle' | 'cancelled';
@@ -559,7 +563,7 @@ export const api = {
     call<Device[]>('/devices/alias', { method: 'POST', body: JSON.stringify({ id, alias }) }),
   /** Guarda solo lo que se pasa; devuelve los ajustes completos. */
   saveSettings: (change: Partial<AppSettings>) => call<AppSettings>('/settings', { method: 'POST', body: JSON.stringify(change) }),
-  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'priority' | 'unpriority' | 'open' | 'retry', delta?: number) =>
+  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'priority' | 'unpriority' | 'open' | 'retry' | 'new-session', delta?: number) =>
     call<void>(`/targets/${id}/${action}`, { method: 'POST', body: JSON.stringify({ delta: delta ?? 1 }) }),
   /** Abre en el Finder / Explorador la raíz, una carpeta del destino, o señala un fichero en la suya. */
   reveal: (id: number, path = '') => call<void>(`/targets/${id}/open`, { method: 'POST', body: JSON.stringify({ path }) }),
@@ -587,6 +591,9 @@ export const api = {
     call<{ cancelled: number }>(`/targets/${id}/work/cancel`, { method: 'POST', body: JSON.stringify({ ids }) }),
   removeWork: (id: number, ids: number[]) =>
     call<{ removed: number }>(`/targets/${id}/work/remove`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  /** Lo copiado que no se puede borrar (dispositivo desconectado): sale de la lista sin tocar el dispositivo. */
+  forgetWork: (id: number, paths: string[]) =>
+    call<{ forgotten: number }>(`/targets/${id}/work/forget`, { method: 'POST', body: JSON.stringify({ paths }) }),
   /** «No caben»: encolar otra vez los elegidos (todos si no se pasa ninguno). Lo que siga sin caber vuelve a la lista. */
   requeueNoRoom: (id: number, ids?: number[]) =>
     call<{ requeued: number; jobId?: number | null }>(`/targets/${id}/work/requeue`, { method: 'POST', body: JSON.stringify({ ids: ids ?? [] }) }),
@@ -594,8 +601,11 @@ export const api = {
   clearNoRoom: (id: number) => call<{ cleared: number }>(`/targets/${id}/work/clear-noroom`, { method: 'POST' }),
   firstWork: (id: number, ids: number[]) =>
     call<{ first: number }>(`/targets/${id}/work/first`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  deleteEntries: (id: number, paths: string[]) =>
-    call<{ files: number; bytes: number; running: boolean; queued: number; failed: { path: string; reason: string }[] }>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths }) }),
+  /** `keep`: la carpeta abierta en el explorador; las demás que se queden vacías se quitan. */
+  /** Cancela el borrado en curso de ese destino y los que esperan: lo ya borrado se queda borrado. */
+  cancelDelete: (id: number) => call<{ cancelled: boolean }>(`/targets/${id}/delete/cancel`, { method: 'POST' }),
+  deleteEntries: (id: number, paths: string[], keep?: string) =>
+    call<{ files: number; bytes: number; running: boolean; queued: number; failed: { path: string; reason: string }[] }>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths, path: keep }) }),
   pause: () => call<void>('/pause', { method: 'POST' }),
   resume: () => call<void>('/resume', { method: 'POST' }),
   /** Clonar lista: los destinos reciben lo que tiene el origen, en la misma ruta. */

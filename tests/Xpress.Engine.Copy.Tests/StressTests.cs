@@ -142,8 +142,11 @@ public sealed class StressTests
             Assert.All(engine.MaxReadsByVolume, v => Assert.Equal(1, v.Value));
             // Lectores y escritores son temporales: al terminar todo, no queda ninguno.
             await WaitUntilAsync(() => engine.ActiveReaderCount == 0 && engine.ActiveIsolatedWriterCount == 0, ct);
-            // Sin trabajo, ningún dispositivo conserva la marca de sesión.
-            await WaitUntilAsync(() => dirs.All(d => !File.Exists(Internal.SessionMarker.PathIn(d.Path))) && phones.All(p => !p.HasMarker), ct);
+            // Cada dispositivo conserva la marca de su propia sesión, nunca la de otro.
+            for (var i = 0; i < dirs.Count; i++)
+                if (Internal.SessionMarker.Read(dirs[i].Path) is Guid mark) Assert.Equal(targets[i].SessionId, mark);
+            for (var i = 0; i < phones.Length; i++)
+                if (phones[i].ReadMarker() is Guid mark) Assert.Equal(targets[dirs.Count + i].SessionId, mark);
         }
         finally
         {

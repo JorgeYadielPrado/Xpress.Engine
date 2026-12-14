@@ -15,7 +15,7 @@ public sealed class Target
 
     internal Target(CopyEngine engine, int id, ITargetDriver driver, TargetConfig config, DeviceIdentity identity, Guid? sessionId = null)
     {
-        SessionId = sessionId ?? Guid.NewGuid();
+        _sessionId = sessionId ?? Guid.NewGuid();
         _engine = engine;
         Id = id;
         _driver = driver;
@@ -30,6 +30,21 @@ public sealed class Target
     }
 
     public int Id { get; }
+
+    private Guid _sessionId;
+
+    /// <summary>
+    /// Su sesión: la de su marca en el dispositivo. Cambia solo con <see cref="ResetSession"/>.
+    /// </summary>
+    public Guid SessionId { get => _sessionId; internal set => _sessionId = value; }
+
+    /// <summary>
+    /// Empieza una sesión nueva en este dispositivo: id nuevo, lo entregado y los contadores de la sesión
+    /// se olvidan (los ficheros siguen en el dispositivo) y la marca se reescribe con el id nuevo. Se
+    /// niega mientras copia o tiene ficheros esperando (lo fallido y lo que no cabe siguen en la lista).
+    /// Devuelve el id nuevo.
+    /// </summary>
+    public Guid ResetSession() => _engine.ResetSession(this);
 
     /// <summary>Dónde se escribe. Puede cambiar si el dispositivo vuelve con otra ruta.</summary>
     public string Root => _driver.Root;
@@ -114,8 +129,6 @@ public sealed class Target
     public static string? NormalizeAlias(string? alias) =>
         string.IsNullOrWhiteSpace(alias) ? null : alias.Trim().ToUpperInvariant();
 
-    /// <summary>Id único de la sesión de este destino. Es el que se escribe en la marca del dispositivo.</summary>
-    public Guid SessionId { get; }
 
     /// <summary>False mientras el dispositivo está desconectado: su trabajo espera, sin gastar reintentos.</summary>
     public bool IsConnected => _connected;
@@ -251,16 +264,37 @@ public sealed class Target
     /// tirada nueva lo vuelve a copiar) y va al historial del día como <see cref="HistoryEvent.Deleted"/>.
     /// <para><paramref name="progress"/> recibe cómo va tras cada fichero (en un dispositivo lento,
     /// borrar mucho tarda): primero cuenta lo que hay y luego borra.</para>
+    /// <para>Las carpetas que contenían lo borrado y se quedan vacías (o solo con ocultos o de sistema:
+    /// .DS_Store, Thumbs.db, los «._» de macOS) también se quitan, hacia arriba hasta la raíz, salvo
+    /// <paramref name="keep"/> (la carpeta abierta en el explorador) y las que la contienen, y nunca
+    /// una donde se esté copiando.</para>
+    /// <para>Con <paramref name="cancellationToken"/> se para entre un fichero y el siguiente: lo ya
+    /// borrado se queda borrado (y deja de contar) y el resultado sale con <c>Cancelled</c>.</para>
     /// </summary>
-    public DeleteResult Delete(IEnumerable<string> paths, IProgress<DeleteProgress>? progress = null) => _engine.Explorer.Delete(this, paths, progress);
+    public DeleteResult Delete(IEnumerable<string> paths, IProgress<DeleteProgress>? progress = null, string? keep = null, CancellationToken cancellationToken = default) =>
+        _engine.Explorer.Delete(this, paths, progress, keep, cancellationToken);
 
     /// <summary>
-    /// Quita lo que dice <paramref name="plan"/> (de <see cref="CopyEngine.PlanRemoval"/>), con las
-    /// mismas reglas que <see cref="Delete"/>: se niega sin borrar nada si algo de ahí se está copiando,
-    /// lo quitado deja de contar como entregado y va al historial. Después quita las carpetas de la
-    /// tirada que se quedaron vacías.
+    /// Quita lo que dice <paramref name="plan"/> (de <see cref="CopyEngine.PlanRemoval"/>). Primero saca
+    /// de la lista de trabajo todo lo tirado que esté en ella, sea cual sea su estado (lo que se copia se
+    /// cancela y se espera a que la cancelación sea real); después borra del disco lo que es el mismo
+    /// fichero, con las reglas de <see cref="Delete"/>: lo quitado deja de contar como entregado y va al
+    /// historial. Por último quita las carpetas de la tirada que se quedaron vacías.
     /// </summary>
-    public DeleteResult RemoveDropped(RemovalPlan plan, IProgress<DeleteProgress>? progress = null) => _engine.Explorer.RemoveDropped(this, plan, progress);
+    public Task<DeleteResult> RemoveDroppedAsync(RemovalPlan plan, IProgress<DeleteProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        _engine.RemoveDroppedAsync(this, plan, progress, cancellationToken);
+
+    /// <summary>
+    /// Quita de lo entregado esas rutas (o lo de dentro, si son carpetas) sin tocar el dispositivo: para
+    /// lo que ya no está y no se puede borrar (por ejemplo, con el dispositivo desconectado). Deja de
+    /// contar y va al historial como borrado fuera de la app. Lo que se está copiando ahí no se toca.
+    /// Devuelve cuántas entregas quitó.
+    /// </summary>
+    public int ForgetDelivered(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        return _engine.ForgetDelivered(this, paths, CopyEngine.OutsideDeleteReason);
+    }
 
     /// <summary>Su velocidad: la actualiza el bucle de telemetría.</summary>
     internal TargetSpeed Speed { get; }
@@ -269,6 +303,12 @@ public sealed class Target
 
     /// <summary>Su trabajo tal como lo lleva el núcleo (bajo <see cref="CopyEngine.Sync"/>).</summary>
     internal TargetWork Work { get; } = new();
+
+    /// <summary>Unos cuantos ficheros entregados (prueba de identidad), copiados bajo el candado del núcleo.</summary>
+    internal List<(string Relative, long Length)> DeliveredSample()
+    {
+        lock (_engine.Sync) return [.. Work.Deliveries.Sample];
+    }
 
     /// <summary>Su marca de sesión.</summary>
     internal TargetMarker Marker { get; } = new();

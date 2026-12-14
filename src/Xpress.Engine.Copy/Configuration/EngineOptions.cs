@@ -120,6 +120,23 @@ public sealed record EngineOptions
     /// </summary>
     public long OutsideCopyMinBytes { get; init; } = 1024 * 1024;
 
+    /// <summary>
+    /// Plazo de cada operación de E/S de un fichero (abrir, leer o escribir un trozo, volcar, sellar,
+    /// renombrar): si no responde en este tiempo, se abandona y el intento cuenta como reintento. El motor
+    /// nunca se queda esperando un disco colgado. El volcado final tiene además margen por lo que queda
+    /// por volcar (512 KB/s). Las esperas que no son E/S (RAM, pausa, turno) no tienen plazo. Por defecto
+    /// 2 min; tiene que ser positivo.
+    /// </summary>
+    public TimeSpan StallTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Cuánto vale la marca de sesión de un dispositivo para una sesión que este engine ya no tiene (otro
+    /// arranque): dentro de este plazo, el dispositivo vuelve con esa sesión (<see cref="SessionFound"/>);
+    /// pasado, entra como nuevo y su marca se reescribe. Una sesión viva en el engine siempre reconoce su
+    /// marca, sea cual sea su edad. Por defecto 24 h.
+    /// </summary>
+    public TimeSpan SessionMarkerValidity { get; init; } = TimeSpan.FromHours(24);
+
     /// <summary>Cada cuánto se recalculan velocidad y ETA.</summary>
     public TimeSpan TelemetryInterval { get; init; } = TimeSpan.FromMilliseconds(250);
 

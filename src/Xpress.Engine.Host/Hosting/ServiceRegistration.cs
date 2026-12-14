@@ -110,10 +110,11 @@ public static class ServiceRegistration
 
         // La copia sin terminar de la vez anterior (apagón, cierre) se aparta antes de que el engine
         // empiece su propio diario: el operador decide si continuarla, guardarla o descartarla.
+        var settings = Settings.Load();
         var sessions = new Sessions(Settings.DataDir);
-        sessions.TakePrevious();
+        sessions.TakePrevious(TimeSpan.FromHours(settings.SessionValidityHours));
         services.AddSingleton(sessions);
-        services.AddSingleton(_ => Settings.Load());
+        services.AddSingleton(settings);
         services.AddSingleton(options);
         services.TryAddSingleton<HistoryFile>();
         services.AddSingleton(sp => CreateEngine(sp.GetRequiredService<Settings>(), sessions, sp, options.EngineServices));
@@ -157,6 +158,7 @@ public static class ServiceRegistration
         services.TryAddSingleton<FolderWatches>();
         services.TryAddSingleton<SnapshotBuilder>();
         services.TryAddSingleton<SessionRestorer>();
+        services.TryAddSingleton<SessionFinder>();
         services.TryAddSingleton<LogExporter>();
         return services;
     }

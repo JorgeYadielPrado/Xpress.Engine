@@ -110,6 +110,49 @@ public sealed partial class CopyEngine : IExplorerHost
             }
     }
 
+    void IExplorerHost.Missing(Target target, IReadOnlyList<string> rels)
+    {
+        if (ForgetDelivered(target, rels, OutsideDeleteReason) > 0) RoomMayHaveFreed(target);
+    }
+
+    /// <summary>
+    /// Olvida lo entregado en esas rutas (o dentro, si son carpetas) sin tocar el disco: deja de contar,
+    /// va al historial con <paramref name="reason"/> y se avisa. Lo que se está copiando ahí no se toca.
+    /// Devuelve cuántas entregas olvidó.
+    /// </summary>
+    internal int ForgetDelivered(Target target, IEnumerable<string> rels, string reason)
+    {
+        var forgotten = 0;
+        lock (Sync)
+        {
+            var root = target.Root;
+            var wanted = rels.Select(r => Path.TrimEndingDirectorySeparator(r)).Where(r => r.Length > 0 && r != ".").ToList();
+            if (wanted.Count == 0) return 0;
+            List<DeliveredFile> gone = [];
+            foreach (var d in target.Work.Deliveries.All)
+                if (wanted.Any(w => Planner.PathComparer.Equals(d.RelativePath, w) || IsInside(d.RelativePath, w)))
+                    gone.Add(d);
+            foreach (var d in gone)
+            {
+                if (_state.ActiveDestinations.ContainsKey(Path.GetFullPath(Path.Combine(root, d.RelativePath)))) continue;
+                if (!target.Work.Deliveries.Forget(d.RelativePath)) continue;
+                _history.Device(target, HistoryEvent.Deleted, d.RelativePath, "", d.Length, reason);
+                _hub.Publish(new FileDeleted(0, target.Id, d.RelativePath, d.Length));
+                forgotten++;
+            }
+            if (forgotten > 0)
+            {
+                target.Work.FreeStale = true;
+                _journal.MarkDirty();
+            }
+        }
+        return forgotten;
+    }
+
+    private static bool IsInside(string path, string folder) =>
+        path.StartsWith(folder + Path.DirectorySeparatorChar, PathCase)
+        || path.StartsWith(folder + Path.AltDirectorySeparatorChar, PathCase);
+
     void IExplorerHost.DeletedOutside(Target target, IReadOnlyList<(string Rel, long Length)> gone, ISet<string> back)
     {
         var root = target.Root;

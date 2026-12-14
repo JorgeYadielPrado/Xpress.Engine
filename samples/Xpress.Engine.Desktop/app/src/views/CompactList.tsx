@@ -1,6 +1,7 @@
 import { NowFile, RamRing } from '../FileRing';
 import { formatEta, formatSpeed, shownSpeed, speedTip } from '../api';
 import { StructureTag } from './StructureTag';
+import { DeletingTag } from './DeletingTag';
 import { PriorityTag } from './PriorityTag';
 import { RemoteTag } from './RemoteTag';
 import { IndexPulse, iconTip } from './IndexPulse';
@@ -29,6 +30,7 @@ export function CompactList(p: ViewProps) {
                   </button>
                     <span className="name" data-tip={deviceTip(t)}>{deviceName(t)}</span>
                 <RemoteTag t={t} />
+                <DeletingTag t={t} />
                     <PriorityTag t={t} />
                     <StructureTag t={t} p={p} />
                     {!(t.state === 'copy' && t.current && !dropping) &&

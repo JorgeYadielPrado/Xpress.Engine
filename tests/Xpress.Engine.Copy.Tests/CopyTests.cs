@@ -128,7 +128,7 @@ public sealed class CopyTests
 
         Assert.Equal(new JobResult(2, 1, 0, 0), result);
         Assert.Equal(["E01.mkv", "E02.mkv"],
-            Directory.GetFiles(dst.Path).Select(f => Path.GetFileName(f)!).Order().ToArray());
+            Directory.GetFiles(dst.Path).Select(f => Path.GetFileName(f)!).Where(n => n != Internal.SessionMarker.FileName).Order().ToArray());
     }
 
     [Fact]

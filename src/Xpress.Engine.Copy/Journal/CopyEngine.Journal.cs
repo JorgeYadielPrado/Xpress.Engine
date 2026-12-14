@@ -6,7 +6,11 @@ namespace Xpress.Engine.Copy;
 public sealed partial class CopyEngine
 {
 
-    /// <summary>Lo que le queda a cada destino, para el diario. Null si no queda nada.</summary>
+    /// <summary>
+    /// Cada destino con algo que recordar, para el diario: lo que le queda y lo que ya tiene entregado.
+    /// Un destino terminado también va: si su dispositivo vuelve con su marca (otro arranque), recupera
+    /// su sesión con lo copiado. Null si no hay nada.
+    /// </summary>
     public JournalSession? GetJournal()
     {
         lock (Sync)
@@ -18,7 +22,7 @@ public sealed partial class CopyEngine
                     .OrderBy(t => t.Id).Select(FileOf).ToList();
                 var failed = target.Work.Failed.Where(f => !f.Transient).OrderBy(t => t.Id).Select(FileOf).ToList();
                 var noRoom = target.Work.NoRoom.All.Select(e => new JournalFile(e.File.FullPath, e.File.Length, e.File.LastWriteUtc, e.Relative)).ToList();
-                if (open.Count + failed.Count + noRoom.Count == 0) continue;
+                if (open.Count + failed.Count + noRoom.Count == 0 && target.Work.Deliveries.Count == 0) continue;
                 targets.Add(new JournalTarget(target.SessionId, target.Root, target.Identity.Values, JournalConfig.Of(target.Config),
                     target.Marker.Failed, [.. target.Work.Deliveries.All], open, failed, target.Labels, noRoom.Count == 0 ? null : noRoom, target.Alias));
             }
@@ -119,7 +123,9 @@ public sealed partial class CopyEngine
                         Alias = entry.Alias,
                     };
                     target.Marker.Failed = entry.MarkerFailed;
-                    target.Marker.OnDisk = found is not null;   // su marca está ahí: se quita al terminar
+                    target.Marker.OnDisk = found is not null;   // su marca está ahí: se refresca antes del próximo fichero
+                    // Si la sesión tuvo marca, solo se la reconoce por ella (aunque ahora no se vea).
+                    target.Marker.Ever = found is not null || entry.Config.SessionMarker && !entry.MarkerFailed;
                     target.SetConnected(found is not null);
                     _state.Targets.Add(target);
                 }
@@ -235,7 +241,6 @@ public sealed partial class CopyEngine
         var done = CompleteAt(driver, [.. restored.Select(t => (t.File, PartFiles.RelativePath(t)))]).Select(i => restored[i]).ToList();
         if (done.Count == 0) return;
 
-        bool idle;
         lock (Sync)
         {
             foreach (var t in done)
@@ -244,9 +249,7 @@ public sealed partial class CopyEngine
                 Dequeue(t);
                 CompleteAlreadyThere(t);
             }
-            idle = !target.Work.HasOpenWork;
         }
-        if (idle) _markers.ReleaseIfIdle(target);
     }
 
     /// <summary>

@@ -45,6 +45,8 @@ otra carpeta: es lo que usan los tests del Host y las pruebas con un servidor ap
 | Lo que se guarda para reanudar | `Journal/Journal.cs`, `Journal/SessionJournal.cs`, `Journal/CopyEngine.Journal.cs` |
 | La foto para la interfaz | `Telemetry/Snapshot.cs`, `Telemetry/CopyEngine.Snapshot.cs` |
 | Salud de los servicios de fondo | `Health/HealthMonitor.cs` |
+| Plazo de la E/S (nunca atascarse) | `Health/IoGuard.cs` |
+| Nombres raros de macOS en FAT/exFAT al borrar | `Explorer/AppleDoubleOrphans.cs` |
 | Piezas que el cliente puede cambiar | `Abstractions/EngineServices.cs` |
 | Textos (inglés y español) y sus códigos | `Resources/Texts.cs`, `Resources/Strings*.resx`, `Events/ReasonCode.cs`, `Events/MessageCode.cs`, `Events/EngineErrors.cs` |
 
@@ -65,7 +67,7 @@ al mover un fichero.
 | `Diagnostics/` | Contadores de solo lectura para tests |
 | `Events/` | Eventos públicos, `ReasonCode`, `MessageCode`, `EngineErrors` y `EventHub` |
 | `Explorer/` | `ExplorerService`, `DeviceIndex`, `FolderWatch`, reglas de rutas |
-| `Health/` | `HealthMonitor`, `BackgroundWork` |
+| `Health/` | `HealthMonitor`, `BackgroundWork`, `IoGuard` |
 | `History/` | Historial del día y su sumidero |
 | `Jobs/` | `CopyJob`, lista de trabajo, `CopyPipe`, mover (`MoveLedger`) |
 | `Journal/` | Diario de la sesión y reanudar |

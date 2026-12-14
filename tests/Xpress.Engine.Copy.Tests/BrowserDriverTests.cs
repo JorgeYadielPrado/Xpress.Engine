@@ -74,7 +74,7 @@ public sealed class BrowserDriverTests
         Assert.All(files, e => Assert.Equal((EntryState.Delivered, 50_000L), (e.State, e.Length)));
         Assert.True(remote.Lists > 0);
         Assert.Throws<ArgumentException>(() => target.Browse(".."));
-        Assert.Throws<InvalidOperationException>(() => target.Delete([""]));
+        Assert.Throws<InvalidOperationException>(() => target.Delete([""], cancellationToken: TestContext.Current.CancellationToken));
 
         // Buscar, carpeta nueva y renombrar.
         Assert.Equal(Path.Combine("Show", "e2.bin"), Assert.Single(target.Search("E2", "", 10, Ct).Entries).Path);
@@ -86,7 +86,7 @@ public sealed class BrowserDriverTests
         Assert.Contains(target.Browse("Show").Entries, e => e is { Name: "uno.bin", State: EntryState.Delivered });
 
         // Borrar: lo borrado deja de contar.
-        var result = target.Delete([Path.Combine("Show", "e1.bin"), "Nueva"]);
+        var result = target.Delete([Path.Combine("Show", "e1.bin"), "Nueva"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((1, 50_000L), (result.Files, result.Bytes));
         Assert.Empty(result.Failed);
         Assert.False(File.Exists(Path.Combine(disk.Path, "Show", "e1.bin")));
@@ -97,7 +97,7 @@ public sealed class BrowserDriverTests
 
         // Una carpeta entera, también lo oculto de dentro.
         File.WriteAllText(Path.Combine(disk.Path, "Show", ".oculto"), "x");
-        var all = target.Delete(["Show"]);
+        var all = target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(all.Failed);
         Assert.False(Directory.Exists(Path.Combine(disk.Path, "Show")));
         Assert.Equal(0, engine.GetSnapshot().Targets.Single().FilesDone);

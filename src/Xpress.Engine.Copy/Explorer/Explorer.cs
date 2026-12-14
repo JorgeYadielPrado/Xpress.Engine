@@ -61,4 +61,8 @@ public sealed record DeleteProgress(int Files, int Total, long Bytes);
 /// <param name="Files">Ficheros borrados.</param>
 /// <param name="Bytes">Bytes liberados.</param>
 /// <param name="Failed">Lo que no se pudo borrar (ruta dentro del destino y motivo).</param>
-public sealed record DeleteResult(int Files, long Bytes, IReadOnlyList<(string Path, string Reason)> Failed);
+public sealed record DeleteResult(int Files, long Bytes, IReadOnlyList<(string Path, string Reason)> Failed)
+{
+    /// <summary>Se canceló a mitad: lo que cuentan <c>Files</c> y <c>Bytes</c> sí se borró; el resto se quedó.</summary>
+    public bool Cancelled { get; init; }
+}

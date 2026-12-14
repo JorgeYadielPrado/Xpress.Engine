@@ -35,11 +35,11 @@ public sealed class RemoveDroppedTests
         Assert.Equal(0, plan.Missing);
         Assert.Equal([Path.Combine("Show", "T1"), "Show"], plan.Folders);
 
-        var result = target.RemoveDropped(plan);
+        var result = await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
 
         Assert.Equal((3, 600_000L), (result.Files, result.Bytes));
         Assert.Empty(result.Failed);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(dst.Path));
+        Assert.DoesNotContain(Directory.EnumerateFileSystemEntries(dst.Path), e => Path.GetFileName(e) != Internal.SessionMarker.FileName);
         // Los contadores dicen lo que hay en el dispositivo: nada.
         var stats = engine.GetSnapshot().Targets.Single();
         Assert.Equal((0, 0L), (stats.FilesDone, stats.BytesDone));
@@ -65,7 +65,7 @@ public sealed class RemoveDroppedTests
         Assert.Equal((Path.Combine("Show", "e3.bin"), 1234L), (different.Path, different.Length));
         Assert.Equal(2, plan.Remove.Count);
 
-        target.RemoveDropped(plan);
+        await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
 
         Assert.True(File.Exists(e3));                                    // lo distinto se queda
         Assert.Equal(1234, new FileInfo(e3).Length);
@@ -86,7 +86,7 @@ public sealed class RemoveDroppedTests
         dst.File("Show/T1/.DS_Store", 10, seed: 8);      // lo que deja el Finder al mirar la carpeta
 
         var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
-        target.RemoveDropped(plan);
+        await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
 
         Assert.False(Directory.Exists(Path.Combine(dst.Path, "Show", "T1")));
         Assert.Equal(["mio.txt"], Directory.EnumerateFileSystemEntries(Path.Combine(dst.Path, "Show")).Select(Path.GetFileName));
@@ -111,18 +111,18 @@ public sealed class RemoveDroppedTests
         var plan = Assert.Single(engine.PlanRemoval([show], [target], inside));
         Assert.All(plan.Remove, f => Assert.StartsWith("Docs", f.Path));
         Assert.DoesNotContain("Docs", plan.Folders);
-        target.RemoveDropped(plan);
+        await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
         Assert.Equal(["mia.txt"], Directory.EnumerateFileSystemEntries(Path.Combine(dst.Path, "Docs")).Select(Path.GetFileName));
         Assertions.SameTree(show, Path.Combine(dst.Path, "Xpress_Copy", "Show"));
 
         // Con la carpeta personalizada: se va todo, también Xpress_Copy, que la creó la tirada.
-        target.RemoveDropped(Assert.Single(engine.PlanRemoval([show], [target], custom)));
+        await target.RemoveDroppedAsync(Assert.Single(engine.PlanRemoval([show], [target], custom)), cancellationToken: Ct);
         Assert.False(Directory.Exists(Path.Combine(dst.Path, "Xpress_Copy")));
         Assert.True(File.Exists(Path.Combine(dst.Path, "Docs", "mia.txt")));
     }
 
     [Fact]
-    public async Task While_something_there_is_being_copied_nothing_is_removed()
+    public async Task What_is_in_the_work_list_leaves_it_whatever_its_state_and_then_leaves_the_disk()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
@@ -137,16 +137,48 @@ public sealed class RemoveDroppedTests
         await job.WhenPlanned.WaitAsync(Timeout, Ct);
 
         var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
-        var refused = Assert.Throws<InvalidOperationException>(() => target.RemoveDropped(plan));
-        Assert.Contains("cancel it first", refused.Message);   // por defecto, en inglés
-        Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));      // no se quitó nada
+        Assert.Equal(3, plan.InWork.Count);
+        var result = await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
 
-        target.Resume();
+        // Fuera de la lista (cancelado de verdad) y fuera del disco, sin parciales.
+        Assert.Equal(3, result.Files);
         await job.Completion.WaitAsync(Timeout, Ct);
+        Assert.DoesNotContain(target.GetWork(), w => w.State is WorkState.Queued or WorkState.Copying);
+        Assert.Empty(target.GetWork());
+        Assert.DoesNotContain(Directory.EnumerateFileSystemEntries(dst.Path), e => Path.GetFileName(e) != Internal.SessionMarker.FileName);
+        target.Resume();
     }
 
     [Fact]
-    public async Task A_folder_where_something_waits_its_turn_stays()
+    public async Task Throwing_to_remove_in_the_middle_of_a_copy_cancels_it_and_leaves_nothing()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        src.File("Big/grande.bin", 40_000_000, seed: 7);
+        var big = Path.Combine(src.Path, "Big");
+        var io = new FakeEngineIo();
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Cada trozo tarda un poco: la copia sigue en marcha cuando se quita.
+        io.BeforeWrite = async (_, _) => { writing.TrySetResult(); await Task.Delay(20); };
+        await using var engine = CopyEngine.Create(null, new EngineServices { Io = io });
+        var target = engine.AddTarget(dst.Path);
+        var job = engine.Copy([big], [target]);
+        await writing.Task.WaitAsync(Timeout, Ct);
+
+        var plan = Assert.Single(engine.PlanRemoval([big], [target], new CopyOptions()));
+        Assert.Single(plan.InWork);
+        await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
+
+        await job.Completion.WaitAsync(Timeout, Ct);
+        Assert.Empty(target.GetWork());
+        Assertions.NoPartials(dst.Path);
+        Assert.False(File.Exists(Path.Combine(dst.Path, "Big", "grande.bin")));
+        var stats = engine.GetSnapshot().Targets.Single();
+        Assert.Equal((0, 0), (stats.FilesDone, stats.FilesTotal));
+    }
+
+    [Fact]
+    public async Task A_folder_where_something_else_waits_its_turn_stays()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
@@ -154,6 +186,8 @@ public sealed class RemoveDroppedTests
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(dst.Path);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        // Lo que se quita es lo tirado antes; lo que llega después no es de esa tirada.
+        var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
 
         // Llega un capítulo nuevo y se tira con el destino en pausa: espera turno dentro de T1.
         src.File("Show/T1/e4.bin", 50_000, seed: 4);
@@ -161,9 +195,9 @@ public sealed class RemoveDroppedTests
         var job = engine.Copy([show], [target]);
         await job.WhenPlanned.WaitAsync(Timeout, Ct);
 
-        var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
-        Assert.Equal((3, 1), (plan.Remove.Count, plan.Missing));
-        target.RemoveDropped(plan);
+        Assert.Equal((3, 0), (plan.Remove.Count, plan.Missing));
+        Assert.Empty(plan.InWork);
+        await target.RemoveDroppedAsync(plan, cancellationToken: Ct);
         Assert.True(Directory.Exists(Path.Combine(dst.Path, "Show", "T1")));
 
         target.Resume();
@@ -180,7 +214,7 @@ public sealed class RemoveDroppedTests
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(dst.Path);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        target.RemoveDropped(Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions())));
+        await target.RemoveDroppedAsync(Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions())), cancellationToken: Ct);
 
         var again = await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
 
@@ -205,6 +239,6 @@ public sealed class RemoveDroppedTests
         var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
         Assert.NotNull(plan.Refused);
         Assert.Empty(plan.Remove);
-        Assert.Throws<InvalidOperationException>(() => target.RemoveDropped(plan));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => target.RemoveDroppedAsync(plan, cancellationToken: Ct));
     }
 }

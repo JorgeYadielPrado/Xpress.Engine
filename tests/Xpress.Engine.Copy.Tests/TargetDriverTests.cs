@@ -71,7 +71,7 @@ public sealed class TargetDriverTests
         Assertions.SameTree(show, Path.Combine(disk.Path, "Show"));
         Assert.Equal(6, phone.IdChanges);            // cada renombrado cambió el id del objeto
         Assert.False(Directory.Exists(phone.Root));  // el engine nunca abrió su raíz como carpeta
-        await WaitUntilAsync(() => !phone.HasMarker, "la marca se quita al terminar");
+        Assert.Equal(target.SessionId, phone.ReadMarker());   // la marca se queda al terminar
         Assert.Empty(log.Of<FileRetrying>());
         Assert.Equal(6, target.GetDelivered().Count);
     }
@@ -256,7 +256,7 @@ public sealed class TargetDriverTests
         Assert.Empty(log.Of<FileRetrying>());
         await WaitUntilAsync(() => !phone.Files.Keys.Any(k => k.EndsWith(PartFiles.Extension, StringComparison.Ordinal)), "el parcial viejo se borra al volver");
         SameTree(show, phone);
-        await WaitUntilAsync(() => !phone.HasMarker, "la marca se quita al terminar");
+        Assert.Equal(target.SessionId, phone.ReadMarker());   // la marca se queda al terminar
     }
 
     [Fact]

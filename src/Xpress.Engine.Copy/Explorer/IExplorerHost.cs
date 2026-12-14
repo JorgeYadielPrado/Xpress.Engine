@@ -39,6 +39,12 @@ internal interface IExplorerHost
     /// <summary>La app borró esto: deja de contar, va al historial y se avisa.</summary>
     void Deleted(Target target, IReadOnlyList<(string Rel, long Length)> deleted);
 
+    /// <summary>
+    /// Se pidió borrar esto y ya no estaba: lo entregado ahí (o dentro, si era carpeta) deja de contar y
+    /// va al historial como borrado fuera de la app.
+    /// </summary>
+    void Missing(Target target, IReadOnlyList<string> rels);
+
     /// <summary>Alguien de fuera borró esto (salvo lo que está en <paramref name="back"/>, que volvió).</summary>
     void DeletedOutside(Target target, IReadOnlyList<(string Rel, long Length)> gone, ISet<string> back);
 

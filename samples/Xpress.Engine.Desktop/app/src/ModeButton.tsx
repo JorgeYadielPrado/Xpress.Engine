@@ -6,6 +6,7 @@ import { Icon, type IconName } from './icons';
 export const modes: { mode: DropMode; icon: IconName; label: string; hint: string }[] = [
   { mode: 'copy', icon: 'modeCopy', label: 'Copiar', hint: 'Copia lo tirado; no borra nada' },
   { mode: 'move', icon: 'modeMove', label: 'Mover', hint: 'Copia lo tirado y quita el origen cuando todos los destinos lo tienen (papelera o borrado, en Configuración › General)' },
+  { mode: 'remove', icon: 'trash', label: 'Quitar lo tirado', hint: `Lo saca de la lista de trabajo (se esté copiando o no) y quita del dispositivo lo que es el mismo fichero; se confirma antes. Como soltar con ${navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'}` },
   { mode: 'differences', icon: 'modeDiff', label: 'Eliminar diferencias', hint: 'Borra del destino lo que no está en lo tirado, sin copiar' },
   { mode: 'mirror', icon: 'modeMirror', label: 'Espejo', hint: 'Borra lo que sobra y copia lo que falta' },
   { mode: 'sync', icon: 'modeSync', label: 'Sincronizar', hint: 'Como Espejo, pero lo que está en otra carpeta se mueve' },

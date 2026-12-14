@@ -3,7 +3,8 @@ namespace Xpress.Engine.Copy.Internal;
 /// <summary>
 /// Marca de sesión: un fichero oculto en la raíz del dispositivo con el id de la sesión que le
 /// está copiando. Sirve para reconocer el dispositivo con certeza si se desconecta y vuelve, aunque
-/// cambie de ruta, de puerto o de datos de identidad. Solo existe mientras hay trabajo pendiente.
+/// cambie de ruta, de puerto o de datos de identidad, o si otro dispositivo ocupa su ruta. Se queda al
+/// terminar: su fecha (la del fichero) dice si aún vale (<see cref="EngineOptions.SessionMarkerValidity"/>).
 /// </summary>
 internal static class SessionMarker
 {
@@ -11,6 +12,12 @@ internal static class SessionMarker
     private const string Header = "XPRESS-COPY-SESSION";
 
     public static string PathIn(string root) => Path.Combine(root, FileName);
+
+    /// <summary>
+    /// Si la ruta es una marca de sesión. El motor nunca la copia, ni como origen ni como destino: es
+    /// del dispositivo, y copiarla a otro le daría la sesión ajena.
+    /// </summary>
+    public static bool IsMarker(string path) => Path.GetFileName(path).Equals(FileName, StringComparison.OrdinalIgnoreCase);
 
     public static void Write(string root, Guid sessionId)
     {
@@ -29,6 +36,20 @@ internal static class SessionMarker
             if (!File.Exists(path)) return null;
             var lines = File.ReadAllLines(path);
             return lines.Length >= 2 && lines[0] == Header && Guid.TryParse(lines[1], out var id) ? id : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Cuándo se escribió la marca (la fecha del fichero), o null si no hay. Nunca lanza.</summary>
+    public static DateTime? WrittenUtc(string root)
+    {
+        try
+        {
+            var path = PathIn(root);
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -175,6 +175,7 @@ public sealed class EventFeed : IAsyncDisposable
             TargetDisconnected d => ($"Destino {d.TargetId} desconectado: su trabajo espera a que vuelva", "bad"),
             TargetReconnected r => ($"Destino {r.TargetId} reconectado ({r.How}): continúa", "ok"),
             ReconnectAmbiguous a => ($"Un dispositivo podría ser de varias sesiones ({string.Join(", ", a.CandidateTargetIds)}): decide tú", "warn"),
+            SessionReset r => ($"Destino {r.TargetId}: sesión nueva; lo copiado antes ya no cuenta", "acc"),
             DuplicateIdentity d => ($"El destino {d.NewTargetId} tiene los mismos datos que el {d.ExistingTargetId}", "warn"),
             _ => null,
         };

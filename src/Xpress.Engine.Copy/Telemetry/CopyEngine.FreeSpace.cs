@@ -29,11 +29,18 @@ public sealed partial class CopyEngine
             long? free;
             try
             {
-                free = await Task.Run(() =>
+                free = await Guard.RunAsync(Task.Run(() =>
                 {
                     try { return target.Driver.FreeSpace(); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (long?)null; }
-                }, token).WaitAsync(token).ConfigureAwait(false);
+                }, token), Guard.Limit).WaitAsync(token).ConfigureAwait(false);
+            }
+            catch (ReasonIOException e) when (e.Code == ReasonCode.Stalled)
+            {
+                // El disco no contesta cuánto le queda: se copia sin saberlo (la escritura tiene su
+                // propio plazo) y se vuelve a preguntar en el siguiente hueco.
+                lock (Sync) target.Work.FreeStale = true;
+                return;
             }
             catch (OperationCanceledException)
             {

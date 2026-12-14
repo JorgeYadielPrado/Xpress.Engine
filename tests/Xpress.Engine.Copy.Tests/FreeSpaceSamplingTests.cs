@@ -268,7 +268,7 @@ public sealed class FreeSpaceSamplingTests
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single().FreeBytes == driver.Actual(), "muestra al terminar");
         var freeBefore = engine.GetSnapshot().Targets.Single().FreeBytes!.Value;
 
-        target.Delete([Path.Combine("Show", "b.bin")]);
+        target.Delete([Path.Combine("Show", "b.bin")], cancellationToken: TestContext.Current.CancellationToken);
 
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single().FreeBytes == freeBefore + 3_000_000, "el borrado se ve en el libre");
     }

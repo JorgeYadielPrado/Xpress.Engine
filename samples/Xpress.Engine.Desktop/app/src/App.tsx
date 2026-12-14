@@ -95,6 +95,8 @@ export default function App() {
   const [aliasFor, setAliasFor] = useState<{ id: string; name: string; alias?: string | null } | null>(null);
   const modeRef = useRef<DropMode>('copy');
   // Quitar tirando (⌘ en Mac, Ctrl en Windows, al soltar): lo que se quitaría, para confirmar.
+  // Empezar otra sesión en un dispositivo: se confirma (lo copiado antes deja de contar).
+  const [newSessionFor, setNewSessionFor] = useState<{ id: number; name: string } | null>(null);
   const [removeAsk, setRemoveAsk] = useState<{ paths: string[]; ids?: number[]; only: boolean; folder?: string; explorer?: boolean; plans: RemovePreview[] } | null>(null);
   // Lo soltado con el botón derecho, esperando a que se elija qué hacer.
   const [dropAsk, setDropAsk] = useState<DropAsk | null>(null);
@@ -399,8 +401,11 @@ export default function App() {
   }, []);
 
   // Con selección, todo va SOLO a la selección. Sin ella: sobre un destino, a ese; fuera, a todos.
+  // A qué destinos va una tirada: los seleccionados o, sin selección, el que está debajo. Nunca a todos
+  // sin pedirlo: sin selección y fuera de un destino, no se tira nada.
   const dropTargets = (over: number | undefined, sel: number[]) =>
     sel.length > 0 ? sel : over == null ? undefined : [over];
+  const noTargets = () => new Error('Selecciona los destinos o suelta encima de uno: sin selección no se tira a todos.');
 
   useEffect(() => {
     if (!('__TAURI_INTERNALS__' in window)) return;
@@ -449,7 +454,9 @@ export default function App() {
           done();
           return;
         }
-        const ids = remote.ids(dropTargets(at.over, selectionRef.current));
+        const wanted = dropTargets(at.over, selectionRef.current);
+        if (!wanted) { fail(noTargets()); return; }
+        const ids = remote.ids(wanted);
         if (!ids) { fail(new Error(`Ese disco de ${remote.name} no está disponible desde este equipo.`)); return; }
         api.copy(paths, ids, only).catch(fail);
         done();
@@ -458,8 +465,9 @@ export default function App() {
       const into = exploreRef.current;
       const inExplorer = !!into && targetsRef.current.some(t => t.id === into.id && t.root === into.root);
       // ⌘/Ctrl al soltar (o «Quitar lo tirado» en el menú del botón derecho): quitar del dispositivo lo que se tira (solo lo que es el mismo fichero), siempre confirmado.
-      if (remove || removeKey(keys)) {
+      if (remove || m === 'remove' || removeKey(keys)) {
         const ids = inExplorer ? [into!.id] : dropTargets(at.over, selectionRef.current);
+        if (!ids) { fail(noTargets()); return; }
         const folder = inExplorer ? (at.folder ?? into!.path) || undefined : undefined;
         api.removePreview(paths, ids, only, folder, inExplorer ? true : undefined)
           .then(plans => setRemoveAsk({ paths, ids, only, folder, explorer: inExplorer ? true : undefined, plans }))
@@ -476,7 +484,7 @@ export default function App() {
         return;
       }
       const ids = dropTargets(at.over, selectionRef.current);
-      if (!ids && !targetsRef.current.some(t => t.isConnected)) { fail(new Error('No hay destinos conectados.')); return; }
+      if (!ids) { fail(noTargets()); return; }
       if (m === 'copy') api.copy(paths, ids, only).catch(fail);
       // Mover: el origen se quita (papelera o borrado, según Configuración) cuando todos los destinos lo tienen completo.
       else if (m === 'move') api.copy(paths, ids, only, 'copy', undefined, undefined, moveRemovalRef.current).catch(fail);
@@ -553,7 +561,7 @@ export default function App() {
   const dropIds = drag ? dropTargets(drag.over, selection) : undefined;
   const dropFolder = drag?.folder ?? explore?.path;
   const dropLabel = !drag ? '' : explored ? `Soltar: en ${dropFolder ? dropFolder.split(/[\\/]/).pop() : deviceName(explored)}`
-    : dropIds == null ? 'Soltar: a todos los destinos'
+    : dropIds == null ? 'Selecciona destinos o suelta encima de uno'
     : dropIds.length === 1 ? `Soltar: solo a ${(n => n ? deviceName(n) : '')(targets.find(t => t.id === dropIds[0]))}`
     : `Soltar: a los ${dropIds.length} seleccionados`;
   const dropText = onlyNext ? `${dropLabel} · solo ficheros` : dropLabel;
@@ -619,8 +627,8 @@ export default function App() {
         <button className={page === 'config' ? 'on' : ''} data-tip="Configuración" data-tip-right="" aria-label="Configuración" onClick={() => goTo('config')}><Icon name="gear" size={17} /></button>
       </nav>
 
-      <div className={`main${drag?.remove ? ' removing' : ''}`}>
-        {drag?.remove && <div className="removehint"><Icon name="trash" size={13} />Soltar para quitar del dispositivo lo que es el mismo fichero</div>}
+      <div className={`main${drag?.remove || (drag && mode === 'remove') ? ' removing' : ''}`}>
+        {(drag?.remove || (drag && mode === 'remove')) && <div className="removehint"><Icon name="trash" size={13} />Soltar para quitarlo de la lista y del dispositivo (lo que es el mismo fichero)</div>}
         <div className="rslot">{recovery && <RecoveryBar recovery={recovery} onDone={afterRecovery} fail={fail} />}</div>
         {page === 'targets' && explore && explored && (
           <ExplorerView target={explorerTarget!} path={explore.path} onPath={explorePath} onBack={closeExplorer} fail={fail} dropping={!!drag} dropFolder={drag?.folder}
@@ -733,25 +741,36 @@ export default function App() {
           <button role="menuitem" disabled={onPeer} data-tip={onPeer ? 'Llega en el siguiente paso' : undefined}
             onClick={() => { setMenu(null); setCloneOpen(true); }}><Icon name="clone" size={13} />Clonar lista desde…</button>
           {chosen.some(t => t.filesFailed > 0) && <button role="menuitem" onClick={() => act(chosen.filter(t => t.filesFailed > 0).map(t => t.id), 'retry')}><Icon name="retry" size={13} />Copiar ficheros con errores</button>}
+          {!onPeer && chosen.length === 1 && <button role="menuitem" data-tip="Lo copiado antes deja de contar (los ficheros siguen en el dispositivo)"
+            onClick={() => { setNewSessionFor({ id: chosen[0].id, name: deviceName(chosen[0]) }); setMenu(null); }}><Icon name="retry" size={13} />Empezar sesión nueva</button>}
           <hr />
           <button role="menuitem" className="danger" onClick={() => act(selection, 'cancel')}><Icon name="x" size={13} />Cancelar{chosen.length > 1 ? ` (${chosen.length})` : ''}</button>
         </div>
       )}
 
+      {newSessionFor && (
+        <Confirm text={`¿Empezar una sesión nueva en ${newSessionFor.name}?`}
+          detail="Lo copiado en la sesión anterior deja de contar en sus contadores y estadísticas. Los ficheros siguen en el dispositivo."
+          yes="Empezar sesión nueva"
+          onYes={() => { api.targetAction(newSessionFor.id, 'new-session').catch(fail); setNewSessionFor(null); }}
+          onNo={() => setNewSessionFor(null)} />
+      )}
+
       {aliasFor && <AliasDialog device={aliasFor} onDone={() => setAliasFor(null)} fail={fail} />}
 
       {drag && (
-        <div className={`overlay${dropIds == null && !explored ? ' all' : ''}`}>
+        <div className="overlay">
           <div><Icon name="drag" size={15} />{dropText}</div>
         </div>
       )}
       {error && <div className="banner" role="alert">{error}</div>}
       {removeAsk && (() => {
         const plans = removeAsk.plans;
-        const total = plans.filter(x => !x.refused).reduce((n, x) => n + x.removeCount, 0);
+        const total = plans.filter(x => !x.refused).reduce((n, x) => n + x.removeCount + (x.inWork ?? 0), 0);
         const lines = plans.map(x => x.refused
           ? `${x.name}: no se toca. ${x.refused}`
           : [`${x.name}: se quitan ${x.removeCount} fichero${x.removeCount === 1 ? '' : 's'} (${formatBytes(x.removeBytes)})`,
+            x.inWork > 0 ? `${x.inWork} sale${x.inWork === 1 ? '' : 'n'} de la lista de trabajo` : '',
             x.differentCount > 0 ? `${x.differentCount} distinto${x.differentCount === 1 ? '' : 's'} se deja${x.differentCount === 1 ? '' : 'n'}` : '',
             x.missing > 0 ? `${x.missing} no está${x.missing === 1 ? '' : 'n'}` : ''].filter(Boolean).join(', '));
         const different = plans.flatMap(x => x.different.map(d => `${x.name}: ${d}`));
@@ -762,8 +781,8 @@ export default function App() {
             list={different.length > 0 ? different : undefined} onYes={done} onNo={done} />
         ) : (
           <Confirm
-            text={`¿Quitar del dispositivo lo tirado? (${total} fichero${total === 1 ? '' : 's'})`}
-            detail={`${lines.join('\n')}\nSolo lo que es el mismo fichero que se tira; lo distinto se deja. Las carpetas que se queden vacías, también se quitan. No se puede deshacer.`}
+            text={`¿Quitar lo tirado de la lista y del dispositivo? (${total} fichero${total === 1 ? '' : 's'})`}
+            detail={`${lines.join('\n')}\nDe la lista sale todo lo tirado, se esté copiando o no. Del dispositivo, solo lo que es el mismo fichero que se tira; lo distinto se deja. Las carpetas que se queden vacías, también se quitan. No se puede deshacer.`}
             list={different.length > 0 ? different : undefined}
             yes="Quitar"
             onYes={() => { api.remove(removeAsk.paths, removeAsk.ids, removeAsk.only, removeAsk.folder, removeAsk.explorer).catch(fail); done(); }}

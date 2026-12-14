@@ -50,6 +50,11 @@ public static class TargetsEndpoints
                     if (TargetPaths.Inside(target, body?.Path) is not { } file || !File.Exists(file)) return Results.BadRequest(new { error = "El fichero ya no existe." });
                     shell.Launch(file);
                     break;
+                case "new-session":
+                    // Empezar otra sesión en el dispositivo: lo copiado antes deja de contar (sigue en él).
+                    try { target.ResetSession(); }
+                    catch (InvalidOperationException e) { return Results.BadRequest(new { error = e.Message }); }
+                    break;
                 default: return Results.BadRequest(new { error = $"Acción desconocida: {action}" });
             }
             return Results.Ok();

@@ -11,7 +11,7 @@ namespace Xpress.Engine.Copy;
 /// También sirve para guardar una sesión con nombre y cargarla más tarde, como el Copier.
 /// </summary>
 /// <param name="SavedUtc">Cuándo se escribió.</param>
-/// <param name="Targets">Los destinos con trabajo pendiente o ficheros con errores.</param>
+/// <param name="Targets">Los destinos con trabajo pendiente, ficheros con errores o algo entregado.</param>
 /// <param name="Moves">Los orígenes que se están moviendo y aún no se han quitado: al continuar, se
 /// quitan solo cuando todos sus destinos los tengan (nunca antes por haberse ido la luz).</param>
 public sealed record JournalSession(DateTime SavedUtc, IReadOnlyList<JournalTarget> Targets, IReadOnlyList<JournalMove>? Moves = null)
@@ -24,6 +24,10 @@ public sealed record JournalSession(DateTime SavedUtc, IReadOnlyList<JournalTarg
     /// <summary>Ficheros sin copiar (pendientes, con errores y que no cabían) de todos los destinos.</summary>
     [JsonIgnore]
     public int Files => Targets.Sum(t => t.Pending.Count + t.Failed.Count + (t.NoRoom?.Count ?? 0));
+
+    /// <summary>Si queda algo sin copiar. Sin nada, solo sirve para reconocer las sesiones terminadas.</summary>
+    [JsonIgnore]
+    public bool Unfinished => Files > 0 || Moves is { Count: > 0 };
 
     /// <summary>Bytes sin copiar de todos los destinos.</summary>
     [JsonIgnore]

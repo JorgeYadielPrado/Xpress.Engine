@@ -81,7 +81,7 @@ public sealed class MtpTargetDriverTests
         Assert.Equal(new JobResult(6, 0, 0, 0), result);
         SameTree(show, phone);
         Assert.Equal(6, phone.IdChanges);   // cada renombrado cambió el id: el driver lo volvió a buscar
-        await WaitUntilAsync(() => !phone.HasMarker, "la marca se quita al terminar");
+        Assert.True(phone.HasMarker, "la marca se queda al terminar");
     }
 
     [Fact]
@@ -313,7 +313,7 @@ public sealed class MtpTargetDriverTests
         Assert.DoesNotContain(browser.Browse("").Entries!, e => e.Path == ".xpress-session");
         // Por el engine: el mismo explorador que un disco, con lo entregado marcado.
         Assert.Contains(target.Browse("Show").Entries, e => e is { Name: "e0.bin", State: EntryState.Delivered });
-        var deleted = target.Delete(["Show/Extras"]);
+        var deleted = target.Delete(["Show/Extras"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted.Files);
         Assert.Null(browser.Entry("Show/Extras"));
         Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);   // los contadores dicen lo que hay

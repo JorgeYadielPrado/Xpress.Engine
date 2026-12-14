@@ -25,7 +25,8 @@ internal static class Planner
             var full = Path.GetFullPath(item);
             if (File.Exists(full))
             {
-                files.Add(Describe(full, volumeOf(full), dropFolder: null));
+                // La marca de sesión nunca se copia, ni tirada suelta.
+                if (!SessionMarker.IsMarker(full)) files.Add(Describe(full, volumeOf(full), dropFolder: null));
             }
             else if (Directory.Exists(full))
             {
@@ -42,11 +43,15 @@ internal static class Planner
         return files;
     }
 
-    /// <summary>Los ficheros de una carpeta y sus subcarpetas que deja pasar el filtro.</summary>
+    /// <summary>
+    /// Los ficheros de una carpeta y sus subcarpetas que deja pasar el filtro. La marca de sesión nunca:
+    /// es del dispositivo (copiar una memoria a otra le daría la sesión ajena).
+    /// </summary>
     private static IEnumerable<string> FilesIn(string root, IFileFilter filter) =>
         new FileSystemEnumerable<string>(root, (ref entry) => entry.ToFullPath(), Enumeration)
         {
             ShouldIncludePredicate = (ref entry) => !entry.IsDirectory
+                && !SessionMarker.IsMarker(entry.FileName.ToString())
                 && filter.IncludeFile(entry.ToFullPath(), entry.Attributes, entry.Length),
             ShouldRecursePredicate = (ref entry) => filter.IncludeFolder(entry.ToFullPath(), entry.Attributes),
         };

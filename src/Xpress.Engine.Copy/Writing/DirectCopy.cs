@@ -15,25 +15,27 @@ internal static class DirectCopy
     {
         // Se relee tamaño y fecha: se copia el fichero tal como está ahora, no como se planificó.
         var file = engine.RefreshSource(t);
-        engine.Markers.Ensure(t.Target);   // marca de sesión antes de escribir nada
+        await engine.Guard.EnsureMarkerAsync(engine.Markers, t.Target).ConfigureAwait(false);   // marca de sesión antes de escribir nada
         // Hueco entre ficheros: el anterior ya se cerró y este aún no se abrió. Se mide exacto.
         await engine.MeasureFreeAtBoundaryAsync(t.Target, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         engine.Io.OnRead(file.FullPath);
         var size = (int)Math.Min(file.Length, int.MaxValue);
-        await engine.Io.BeforeReadAsync(file.FullPath, size).ConfigureAwait(false);
-        await engine.Io.BeforeWriteAsync(t.Target, size).ConfigureAwait(false);
-        token.ThrowIfCancellationRequested();
         engine.OnStarted(t);
 
-        var part = await PartFiles.CopyAsync(t, file.FullPath, partial => engine.NoteLeftover(t, partial), token).ConfigureAwait(false);
+        var part = await engine.Guard.CopyPartAsync(t, file.FullPath, partial => engine.NoteLeftover(t, partial), token, async () =>
+        {
+            await engine.Io.BeforeReadAsync(file.FullPath, size).ConfigureAwait(false);
+            await engine.Io.BeforeWriteAsync(t.Target, size).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+        }).ConfigureAwait(false);
         opened(part);
         // Si el origen cambió mientras se copiaba, este intento no vale.
         Planner.EnsureUnchanged(file);
         token.ThrowIfCancellationRequested();
         for (var left = file.Length; left > 0; left -= int.MaxValue)
             engine.OnProgress(t, (int)Math.Min(left, int.MaxValue));
-        await part.CompleteAsync(token).ConfigureAwait(false);
+        await engine.Guard.CompleteAsync(part, file.Length, token).ConfigureAwait(false);
         engine.OnCompleted(t);
     }
 }

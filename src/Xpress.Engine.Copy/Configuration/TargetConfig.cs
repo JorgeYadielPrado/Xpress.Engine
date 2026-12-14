@@ -97,9 +97,10 @@ public sealed record TargetConfig
     public IndexDepth IndexDepth { get; init; } = IndexDepth.Root;
 
     /// <summary>
-    /// Escribe en la raíz del dispositivo un fichero oculto con el id de la sesión mientras tenga
-    /// trabajo pendiente, para reconocerlo con certeza si se desconecta y vuelve (aunque cambie de
-    /// ruta). Se borra al terminar. Activada por defecto.
+    /// Escribe en la raíz del dispositivo un fichero oculto con el id de la sesión antes del primer
+    /// fichero, para reconocerlo con certeza si se desconecta y vuelve (aunque cambie de ruta o lo
+    /// sustituya otro en la misma). Se queda al terminar: vale lo que diga
+    /// <see cref="EngineOptions.SessionMarkerValidity"/>. Activada por defecto.
     /// </summary>
     public bool SessionMarker { get; init; } = true;
 

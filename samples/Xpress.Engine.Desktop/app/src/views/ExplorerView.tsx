@@ -311,7 +311,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
 
   const remove = () => {
     setAskDelete(false);
-    api.deleteEntries(target.id, selection)
+    api.deleteEntries(target.id, selection, path)
       .then(r => {
         setSelection([]);
         // Si tarda, sigue en segundo plano: el progreso sale abajo y el resultado, en el registro.
@@ -519,6 +519,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
             Borrando {target.deleting.files.toLocaleString('es')} de {target.deleting.total.toLocaleString('es')}…
             {target.deleting.queued > 0 && ` (${target.deleting.queued} más en cola)`}
             <i className="track"><i style={{ width: `${target.deleting.total ? (100 * target.deleting.files) / target.deleting.total : 0}%` }} /></i>
+            <button className="link" onClick={() => api.cancelDelete(target.id).catch(() => undefined)} data-tip="Para el borrado: lo ya borrado se queda borrado">Cancelar</button>
           </span>
         )}
       </div>

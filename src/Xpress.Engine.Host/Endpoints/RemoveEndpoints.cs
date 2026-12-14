@@ -31,6 +31,7 @@ public static class RemoveEndpoints
                     DifferentCount = p.Different.Count,
                     Different = p.Different.Take(50).Select(f => f.Path),
                     p.Missing,
+                    InWork = p.InWork.Count,
                 }));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

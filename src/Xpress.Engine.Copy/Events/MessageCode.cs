@@ -9,6 +9,7 @@ namespace Xpress.Engine.Copy;
 public enum MessageCode
 {
     TelemetryIntervalPositive,
+    StallTimeoutPositive,
     SharedRamPositive,
     SharedChunkOutOfRange,
     SharedChunkTooBig,
@@ -37,6 +38,7 @@ public enum MessageCode
     ReadRequired,
     FolderNotFound,
     OtherTargetBusy,
+    SessionHasWork,
     DeviceNotConnected,
     PathOutsideDevice,
     InvalidPath,

@@ -14,12 +14,17 @@ public sealed partial class Settings
     /// <summary>Trozos compartidos que se ofrecen, en MB.</summary>
     public static readonly int[] SharedChunksMb = [1, 2, 4, 7, 8, 16];
 
+    /// <summary>Validez de la marca de sesión que se ofrece, en horas (de 1 h a 7 días).</summary>
+    public static readonly int[] SessionValiditiesHours = [1, 6, 12, 24, 48, 72, 168];
+
     // EngineOptions (al reiniciar).
     public bool CopyEmptyFiles { get; set; }
     public int SharedChunkMb { get; set; } = 7;
     public bool WatchFolders { get; set; } = true;
     public bool RecordOutsideDeletes { get; set; } = true;
     public bool RecordOutsideCopies { get; set; } = true;
+    /// <summary>Cuánto vale la marca de sesión de un dispositivo: dentro, al volver recupera su sesión.</summary>
+    public int SessionValidityHours { get; set; } = (int)new EngineOptions().SessionMarkerValidity.TotalHours;
 
     // TargetConfig (al conectar cada dispositivo).
     public string SmallFiles { get; set; } = "direct";
@@ -51,6 +56,7 @@ public sealed partial class Settings
                 WatchFolders = WatchFolders,
                 RecordOutsideDeletes = RecordOutsideDeletes,
                 RecordOutsideCopies = RecordOutsideCopies,
+                SessionMarkerValidity = TimeSpan.FromHours(SessionValidityHours),
             };
     }
 
@@ -60,7 +66,8 @@ public sealed partial class Settings
         || engine.Options.SharedChunk != SharedChunkMb * 1024L * 1024
         || engine.Options.WatchFolders != WatchFolders
         || engine.Options.RecordOutsideDeletes != RecordOutsideDeletes
-        || engine.Options.RecordOutsideCopies != RecordOutsideCopies);
+        || engine.Options.RecordOutsideCopies != RecordOutsideCopies
+        || engine.Options.SessionMarkerValidity != TimeSpan.FromHours(SessionValidityHours));
 
     private string? ValidateCopy(SettingsRequest r)
     {
@@ -70,6 +77,8 @@ public sealed partial class Settings
             return $"Límite de pequeños no admitido: {kb} KB";
         if (r.SharedChunkMb is { } mb && !SharedChunksMb.Contains(mb))
             return $"Trozo compartido no admitido: {mb} MB";
+        if (r.SessionValidityHours is { } h && !SessionValiditiesHours.Contains(h))
+            return $"Validez de sesión no admitida: {h} h";
         return null;
     }
 
@@ -80,6 +89,7 @@ public sealed partial class Settings
         if (r.WatchFolders is { } watch) WatchFolders = watch;
         if (r.RecordOutsideDeletes is { } deletes) RecordOutsideDeletes = deletes;
         if (r.RecordOutsideCopies is { } copies) RecordOutsideCopies = copies;
+        if (r.SessionValidityHours is { } validity) SessionValidityHours = validity;
         if (r.SmallFiles is not null) SmallFiles = r.SmallFiles;
         if (r.SmallFileLimitKb is { } limit) SmallFileLimitKb = limit;
         if (r.VerifySize is { } verify) VerifySize = verify;

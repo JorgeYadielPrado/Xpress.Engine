@@ -41,8 +41,7 @@ internal sealed partial class SharedReader
                 if (file.Length != original.Length) throw new ReasonIOException(ReasonCode.SourceChanged);
             }
             _engine.Io.OnRead(file.FullPath);
-            source = File.OpenHandle(file.FullPath, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            source = await _engine.Guard.OpenSourceAsync(file.FullPath).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -149,8 +148,8 @@ internal sealed partial class SharedReader
             _step = $"reservando RAM offset={offset}";
             if (!await RentAsync(size, live, ct).ConfigureAwait(false)) continue;
 
-            await _engine.Io.BeforeReadAsync(file.FullPath, size).ConfigureAwait(false);
-            var block = await Block.ReadAsync(source, offset, size, _engine.Memory.Shared, ct).ConfigureAwait(false);
+            _step = $"leyendo offset={offset}";
+            var block = await _engine.Guard.ReadAsync(_engine.Io, source, file.FullPath, offset, size, _engine.Memory.Shared, ct).ConfigureAwait(false);
             Stats.Read(block.Length, slot);
 
             live = lanes.Where(l => l.IsAlive).ToList();

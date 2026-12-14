@@ -106,11 +106,15 @@ public static class ExplorerEndpoints
         });
 
         // Borrar. Si no acaba enseguida, sigue en segundo plano y el resultado llega al feed.
+        // Cancela el borrado en curso de ese destino y los que esperan detrás.
+        app.MapPost("/api/targets/{id:int}/delete/cancel", (int id) =>
+            engine.FindTarget(id) is null ? Results.NotFound() : Results.Ok(new { cancelled = deletes.Cancel(id) }));
+
         app.MapPost("/api/targets/{id:int}/delete", async (int id, ExplorerRequest request) =>
         {
             var t = engine.FindTarget(id);
             if (t is null) return Results.NotFound();
-            var outcome = await deletes.DeleteAsync(t, request.Paths ?? []);
+            var outcome = await deletes.DeleteAsync(t, request.Paths ?? [], request.Path);
             return outcome.Error is { } error ? Results.BadRequest(new { error }) : Results.Ok(outcome.Result);
         });
         return app;

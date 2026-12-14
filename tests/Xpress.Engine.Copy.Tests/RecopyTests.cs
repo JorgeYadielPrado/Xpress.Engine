@@ -68,7 +68,7 @@ public sealed class RecopyTests
         Assert.Equal((3, 6_000_000L), (first.FilesDone, first.BytesDone));
 
         // Se borra uno desde la app: las estadísticas dicen lo que hay ahora, no lo que hubo.
-        var deleted = target.Delete([Path.Combine("Show", "E02.mkv")]);
+        var deleted = target.Delete([Path.Combine("Show", "E02.mkv")], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted.Files);
         Assert.Equal(2, target.GetDelivered().Count);
         var afterDelete = engine.GetSnapshot().Targets.Single();
@@ -88,7 +88,7 @@ public sealed class RecopyTests
         Assert.Equal(2, target.GetDelivered().Single(d => d.RelativePath.EndsWith("E02.mkv")).Copies);
 
         // Y así todas las veces: nunca se cuentan 6 ficheros.
-        target.Delete([Path.Combine("Show", "E02.mkv")]);
+        target.Delete([Path.Combine("Show", "E02.mkv")], cancellationToken: TestContext.Current.CancellationToken);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
         var thrice = engine.GetSnapshot().Targets.Single();
         Assert.Equal((3, 6_000_000L), (thrice.FilesDone, thrice.BytesDone));

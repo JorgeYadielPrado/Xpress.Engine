@@ -99,13 +99,12 @@ internal sealed class IsolatedWorker
         {
             // Se relee tamaño y fecha: copiamos el fichero tal como está ahora, no como se planificó.
             var file = _engine.RefreshSource(t);
-            source = File.OpenHandle(file.FullPath, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            _engine.Markers.Ensure(t.Target);   // marca de sesión antes de escribir nada
+            source = await _engine.Guard.OpenSourceAsync(file.FullPath).ConfigureAwait(false);
+            await _engine.Guard.EnsureMarkerAsync(_engine.Markers, t.Target).ConfigureAwait(false);   // marca de sesión antes de escribir nada
             // Hueco entre ficheros: el anterior ya se cerró y este aún no se abrió. Se mide exacto.
             await _engine.MeasureFreeAtBoundaryAsync(t.Target, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            writer = PartFiles.Open(t, partial => _engine.NoteLeftover(t, partial));
+            writer = await _engine.Guard.OpenPartAsync(t, partial => _engine.NoteLeftover(t, partial)).ConfigureAwait(false);
             _engine.OnStarted(t);
 
             writeTask = WriteAsync(t, writer, channel.Reader, cts);
@@ -118,7 +117,7 @@ internal sealed class IsolatedWorker
                 var size = (int)Math.Min(_read.Chunk, file.Length - offset);
                 await _engine.Memory.WaitForFreeRamAsync(token, Stats).ConfigureAwait(false);
                 await Stats.WaitAsync(Budget.RentAsync(Budget.CapacityFor(size), token), ReaderState.WaitingWriters).ConfigureAwait(false);
-                var block = await Block.ReadAsync(source, offset, size, Budget, token).ConfigureAwait(false);
+                var block = await _engine.Guard.ReadAsync(_engine.Io, source, file.FullPath, offset, size, Budget, token).ConfigureAwait(false);
                 Stats.Read(block.Length);
                 block.SetReferences(1);
                 try { await Stats.WaitAsync(channel.Writer.WriteAsync(block, token), ReaderState.WaitingWriters).ConfigureAwait(false); }
@@ -133,7 +132,7 @@ internal sealed class IsolatedWorker
             Planner.EnsureUnchanged(file);
             channel.Writer.Complete();
             await writeTask.ConfigureAwait(false);
-            await writer.CompleteAsync(token).ConfigureAwait(false);
+            await _engine.Guard.CompleteAsync(writer, file.Length, token).ConfigureAwait(false);
             _engine.OnCompleted(t);
         }
         catch (Exception e)
@@ -146,7 +145,7 @@ internal sealed class IsolatedWorker
             catch (Exception we) when (we is not OperationCanceledException) { writeFailure = we; }
             catch (OperationCanceledException) { /* el escritor se detuvo por la cancelación de arriba */ }
             while (channel.Reader.TryRead(out var block)) block.Release();
-            if (writer is not null) _engine.NoteLeftover(t, writer, await writer.AbortAsync().ConfigureAwait(false));
+            if (writer is not null) _engine.NoteLeftover(t, writer, await _engine.Guard.AbortAsync(writer).ConfigureAwait(false));
 
             if (t.IsCancelled || engineToken.IsCancellationRequested) _engine.OnCancelled(t);
             else _engine.OnAttemptFailed(t, writeFailure ?? e);
@@ -166,8 +165,7 @@ internal sealed class IsolatedWorker
                 try
                 {
                     await _target.Gate.WaitAsync(cts.Token).ConfigureAwait(false);
-                    await _engine.Io.BeforeWriteAsync(_target, block.Length).ConfigureAwait(false);
-                    await writer.WriteAsync(block.Data, block.Offset, cts.Token).ConfigureAwait(false);
+                    await _engine.Guard.WriteAsync(_engine.Io, _target, writer, block, cts.Token).ConfigureAwait(false);
                     _engine.OnProgress(t, block.Length);
                 }
                 finally

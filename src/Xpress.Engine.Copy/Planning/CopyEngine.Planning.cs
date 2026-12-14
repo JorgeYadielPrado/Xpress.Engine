@@ -152,6 +152,7 @@ public sealed partial class CopyEngine
                     var file = files[i];
                     var relative = look.Relatives[i];
                     var destination = Path.GetFullPath(Path.Combine(target.Root, relative));
+                    if (SessionMarker.IsMarker(destination)) continue;   // la marca de sesión nunca se escribe por una copia
                     var volume = file.VolumeRoot;
                     var t = new Transfer(_state.NextTransferId(), job, target, volume, file, destination);
                     job.Transfers.Add(t);

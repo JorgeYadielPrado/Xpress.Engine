@@ -47,6 +47,15 @@ public static class WorkEndpoints
                 return Results.Ok(new { removed = n });
             }));
 
+        // Lo entregado que no se puede borrar (desconectado): sale de la lista sin tocar el dispositivo.
+        app.MapPost("/api/targets/{id:int}/work/forget", (int id, ExplorerRequest request) =>
+            engine.WithTarget(id, t =>
+            {
+                var n = t.ForgetDelivered(request.Paths ?? []);
+                if (n > 0) feed.Note($"{devices.NameOf(t.Root)}: {n} fichero{(n == 1 ? "" : "s")} copiado{(n == 1 ? "" : "s")} quitado{(n == 1 ? "" : "s")} de la lista", "warn");
+                return Results.Ok(new { forgotten = n });
+            }));
+
         // «No caben»: encolar otra vez (los elegidos, o todos sin ids) y vaciar la lista.
         app.MapPost("/api/targets/{id:int}/work/requeue", (int id, WorkRequest? request) =>
             engine.WithTarget(id, t =>
