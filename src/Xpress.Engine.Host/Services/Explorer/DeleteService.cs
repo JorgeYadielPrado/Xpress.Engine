@@ -42,7 +42,8 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     private static readonly TimeSpan Wait = TimeSpan.FromMilliseconds(400);
 
     /// <summary>Un borrado en cola: lo que hace y cómo avisa de que terminó.</summary>
-    private sealed record Work(Func<DeleteJob, Task> Run, CancellationToken Token);
+    /// <paramref name="Deletes"/>: borra (crear y renombrar van por la misma cola, pero no son borrados).
+    private sealed record Work(Func<DeleteJob, Task> Run, CancellationToken Token, bool Deletes);
 
     /// <summary>La cola de un destino: su canal, su consumidor y lo que está haciendo.</summary>
     private sealed class TargetQueue
@@ -51,6 +52,9 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         public Task Consumer { get; set; } = Task.CompletedTask;
         public int Queued;
         public DeleteJob? Current;
+        // Lo mismo contando solo los borrados: es lo que se enseña como «borrando».
+        public int QueuedDeletes;
+        public DeleteJob? CurrentDelete;
         public List<PendingEdit> Pending { get; } = [];   // con su propio candado
         // Lo encolado hasta ahora se cancela junto: cancelar cambia el de los que vengan después.
         public CancellationTokenSource Cancel = new();
@@ -68,8 +72,8 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     public DeleteStatus? StatusOf(int targetId)
     {
         if (!_queues.TryGetValue(targetId, out var queue)) return null;
-        var current = Volatile.Read(ref queue.Current);
-        var queued = Volatile.Read(ref queue.Queued);
+        var current = Volatile.Read(ref queue.CurrentDelete);
+        var queued = Volatile.Read(ref queue.QueuedDeletes);
         return current is null && queued == 0 ? null : new DeleteStatus(current?.Last, queued);
     }
 
@@ -148,7 +152,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
                 done.SetException(e);
             }
             finally { Unmark(t, edits); }
-        }, edits);
+        }, edits, deletes: false);
         if (await Task.WhenAny(done.Task, Task.Delay(Wait)).ConfigureAwait(false) != done.Task)
         {
             Track(FinishEditAsync(t, done.Task, note));
@@ -241,7 +245,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     /// Pone un borrado en la cola del destino (creándola, con su consumidor, si no existe). Nunca
     /// bloquea. Devuelve cuántos tiene delante.
     /// </summary>
-    private int Enqueue(Target t, Func<DeleteJob, Task> run, List<PendingEdit>? edits = null)
+    private int Enqueue(Target t, Func<DeleteJob, Task> run, List<PendingEdit>? edits = null, bool deletes = true)
     {
         var queue = _queues.GetOrAdd(t.Id, _ => new TargetQueue());
         if (edits is not null) lock (queue.Pending) queue.Pending.AddRange(edits);
@@ -250,11 +254,13 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
             if (queue.Consumer.IsCompleted) queue.Consumer = ConsumeAsync(queue, t);
         }
         var ahead = Interlocked.Increment(ref queue.Queued) - 1 + (Volatile.Read(ref queue.Current) is null ? 0 : 1);
+        if (deletes) Interlocked.Increment(ref queue.QueuedDeletes);
         CancellationToken token;
         lock (_sync) token = queue.Cancel.Token;
-        if (!queue.Channel.Writer.TryWrite(new Work(run, token)))
+        if (!queue.Channel.Writer.TryWrite(new Work(run, token, deletes)))
         {
             Interlocked.Decrement(ref queue.Queued);   // solo al cerrar: no se acepta nada más
+            if (deletes) Interlocked.Decrement(ref queue.QueuedDeletes);
             if (edits is not null) lock (queue.Pending) foreach (var e in edits) queue.Pending.Remove(e);
         }
         return ahead;
@@ -266,14 +272,21 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         await Task.Yield();
         await foreach (var work in queue.Channel.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            Interlocked.Decrement(ref queue.Queued);
             var job = new DeleteJob(work.Token);
+            if (work.Deletes) Volatile.Write(ref queue.CurrentDelete, job);
             Volatile.Write(ref queue.Current, job);
+            // Primero el que está en curso y luego se descuenta de la cola: nunca se ve vacía a mitad.
+            if (work.Deletes) Interlocked.Decrement(ref queue.QueuedDeletes);
+            Interlocked.Decrement(ref queue.Queued);
             // Cada trabajo responde de sus propios errores; si aun así se escapa uno, la cola no muere
             // con él: lo que viene detrás se sigue haciendo.
             try { await work.Run(job).ConfigureAwait(false); }
             catch (Exception e) { feed.Note(HostTexts.Format("NoteActionFailed", devices.NameOf(t.Root), e.Message), "warn"); }
-            finally { Volatile.Write(ref queue.Current, null); }
+            finally
+            {
+                if (work.Deletes) Volatile.Write(ref queue.CurrentDelete, null);
+                Volatile.Write(ref queue.Current, null);
+            }
         }
     }
 

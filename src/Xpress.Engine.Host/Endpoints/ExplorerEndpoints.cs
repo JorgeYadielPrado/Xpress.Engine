@@ -96,12 +96,12 @@ public static class ExplorerEndpoints
             var t = engine.FindTarget(id);
             if (t is null) return Results.NotFound();
             var (from, name) = (request.Path ?? "", request.Name ?? "");
-            string Note(string to) => $"renombrado {from} → {Path.GetFileName(to)}";
+            string Note(string to) => HostTexts.Format("NoteRenamed", from, Path.GetFileName(to));
             if (t.Driver.Capabilities.FileSystem)
                 return engine.WithTarget(id, t =>
                 {
                     var to = t.Rename(from, name);
-                    feed.Note($"{devices.NameOf(t.Root)}: {Note(to)}", "acc");
+                    feed.Note(HostTexts.Format("NoteDeviceText", devices.NameOf(t.Root), Note(to)), "acc");
                     return Results.Ok(new { path = to });
                 });
             // Una carpeta que aún espera para crearse se crea ya con el nombre nuevo.

@@ -18,4 +18,8 @@ internal static class DeviceTexts
     /// <summary>El texto de una clave en esa cultura (null: la de la interfaz del hilo).</summary>
     public static string Get(string key, CultureInfo? culture) =>
         Strings.GetString(key, culture ?? CultureInfo.CurrentUICulture) ?? key;   // nunca lanza: si faltara, la clave
+
+    /// <summary>El texto de una clave con sus marcadores rellenos, en esa cultura.</summary>
+    public static string Format(string key, CultureInfo? culture, params object?[] args) =>
+        string.Format(culture ?? CultureInfo.CurrentUICulture, Get(key, culture), args);
 }

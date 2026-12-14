@@ -248,6 +248,36 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
     }
 
     [Fact]
+    public async Task Creating_or_renaming_in_the_queue_never_shows_as_deleting()
+    {
+        // Crear y renombrar van por la cola de borrados del teléfono, pero no son borrados: la foto no
+        // dice «borrando» mientras esperan ni mientras se hacen.
+        var (phone, t) = AddPhone("SERIE9", "int");
+        Directory.CreateDirectory(Path.Combine(host.DataDir, "tel-SERIE9-int", "Fotos"));
+        File.WriteAllBytes(Path.Combine(host.DataDir, "tel-SERIE9-int", "Fotos", "a.jpg"), new byte[10]);
+        var deletes = host.Services.GetRequiredService<DeleteService>();
+
+        phone.Edits.Reset();   // el teléfono está terminando un fichero: lo primero queda en curso y lo demás en cola
+        var created = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(created.GetProperty("pending").GetBoolean());
+        var renamed = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/rename", new { path = "Fotos/a.jpg", name = "b.jpg" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(renamed.GetProperty("pending").GetBoolean());
+
+        Assert.Null(deletes.StatusOf(t.Id));
+        var snapshot = await host.Http.GetFromJsonAsync<JsonElement>("/api/snapshot", Ct);
+        var view = snapshot.GetProperty("targets").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == t.Id);
+        Assert.True(!view.TryGetProperty("deleting", out var deleting) || deleting.ValueKind == JsonValueKind.Null);
+
+        phone.Edits.Set();
+        await WaitUntilAsync(() => Task.FromResult(
+            Directory.Exists(Path.Combine(host.DataDir, "tel-SERIE9-int", "Nueva"))
+            && File.Exists(Path.Combine(host.DataDir, "tel-SERIE9-int", "Fotos", "b.jpg"))), "creada y renombrado");
+        Assert.Null(deletes.StatusOf(t.Id));
+    }
+
+    [Fact]
     public async Task A_create_that_fails_with_any_error_is_reported_and_the_queue_keeps_working()
     {
         var (phone, t) = AddPhone("SERIE4", "int");

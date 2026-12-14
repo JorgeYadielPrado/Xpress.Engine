@@ -234,7 +234,9 @@ public sealed class MtpDeviceProvider : IDeviceProvider
             result.Add(new DeviceInfo(
                 Id: $"mtp:{pnpId}|{storageKey}",
                 Root: RootFor(pnpId, device, storage),
-                Label: description is null ? name : $"{name} · {description}",
+                // «Galaxy S21 (Tarjeta SD)»: entre paréntesis, como la letra de un disco, para que se vea
+                // de qué almacenamiento es también donde solo cabe el nombre.
+                Label: description is null ? name : DeviceTexts.Format("PhoneStorageName", culture, name, description),
                 Kind: DeviceKind.Phone,
                 Bus: DeviceBus.Usb,
                 IsRemovable: true,

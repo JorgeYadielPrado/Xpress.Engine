@@ -70,11 +70,27 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         return Target(t, name);
     }
 
+    /// <summary>
+    /// La letra de la unidad siempre detrás del nombre, sea la etiqueta o el alias: «ANA (E:)». Una carpeta
+    /// dentro del disco, también («Fotos (E:)»). Si el nombre ya la lleva, se deja; sin letra (Mac, Linux,
+    /// un celular, una ruta de red), el nombre tal cual. Va detrás de la primera parte, antes de « · », que
+    /// es la que enseña la interfaz.
+    /// </summary>
+    internal static string WithDriveLetter(string name, string root)
+    {
+        if (root.Length < 2 || !char.IsAsciiLetter(root[0]) || root[1] != ':' || (root.Length > 2 && root[2] is not ('\\' or '/')))
+            return name;
+        var letter = $"({char.ToUpperInvariant(root[0])}:)";
+        if (name.Contains(letter, StringComparison.OrdinalIgnoreCase)) return name;
+        var cut = name.IndexOf(" · ", StringComparison.Ordinal);
+        return cut < 0 ? $"{name} {letter}" : $"{name[..cut]} {letter}{name[cut..]}";
+    }
+
     private TargetView Target(TargetSnapshot t, string name) => new()
     {
         Id = t.Id,
         Root = t.Root,
-        Name = t.Alias ?? name,
+        Name = WithDriveLetter(t.Alias ?? name, t.Root),
         Alias = t.Alias,
         DeviceName = name,
         Mode = t.IsIsolated ? "isolated" : "shared",

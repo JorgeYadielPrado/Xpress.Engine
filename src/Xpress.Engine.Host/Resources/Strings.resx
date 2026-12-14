@@ -133,6 +133,7 @@
   <data name="CountDevices_Other" xml:space="preserve"><value>{0} devices</value></data>
   <data name="DeviceDeleteNotAllowed" xml:space="preserve"><value>{0} does not allow deleting: turn it on in Devices.</value></data>
   <data name="NoteDeviceText" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="NoteRenamed" xml:space="preserve"><value>renamed {0} → {1}</value></data>
   <data name="NoteActionFailed" xml:space="preserve"><value>{0}: could not do it: {1}</value></data>
   <data name="NoteSkipHidden" xml:space="preserve"><value>«{0}» is no longer indexed or shown on {1}. Change it in Settings › Indexing.</value></data>
   <data name="NoteSkipOnly" xml:space="preserve"><value>«{0}» is no longer indexed on {1}. Change it in Settings › Indexing.</value></data>

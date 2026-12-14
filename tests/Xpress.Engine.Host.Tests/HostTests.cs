@@ -664,6 +664,31 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
     }
 
     [Theory]
+    [InlineData("ANA", @"E:\", "ANA (E:)")]                       // el alias, con su letra detrás
+    [InlineData("DATOS (D:)", @"D:\", "DATOS (D:)")]              // la etiqueta ya la trae: no se repite
+    [InlineData("Fotos", @"e:\Fotos", "Fotos (E:)")]              // una carpeta dentro del disco, también
+    [InlineData("Copias · Fotos", @"F:\Copias\Fotos", "Copias (F:) · Fotos")]   // detrás de lo que se enseña
+    [InlineData("Este Mac", "/Users/ana", "Este Mac")]            // sin letra: tal cual
+    [InlineData("Pixel 8", "mtp://SERIE/int", "Pixel 8")]
+    [InlineData("Datos", @"\\servidor\datos", "Datos")]
+    public void A_target_name_always_carries_its_drive_letter(string name, string root, string expected) =>
+        Assert.Equal(expected, Services.SnapshotBuilder.WithDriveLetter(name, root));
+
+    [Fact]
+    public void A_file_in_a_target_at_the_root_of_a_disk_resolves()
+    {
+        // Un destino en la raíz del disco (E:\ en Windows; aquí, la del sistema): sus ficheros se abren.
+        // Antes se buscaba el prefijo con el separador repetido y todo salía «ya no existe».
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        Assert.Equal(Path.Combine(root, "Fotos", "a.jpg"), Services.TargetPaths.Inside(root, "Fotos/a.jpg"));
+        Assert.Null(Services.TargetPaths.Inside(root, "../a.jpg"));
+        // Una carpeta normal sigue igual, y lo de al lado con el mismo comienzo no cuenta como dentro.
+        var folder = Path.Combine(root, "destino");
+        Assert.Equal(Path.Combine(folder, "a.jpg"), Services.TargetPaths.Inside(folder, "a.jpg"));
+        Assert.Null(Services.TargetPaths.Inside(folder, "../destino-otro/a.jpg"));
+    }
+
+    [Theory]
     [InlineData("/docs/../Xpress.Engine.Host.dll")]
     [InlineData("/docs/%2e%2e/%2e%2e/settings.json")]
     [InlineData("/docs/..%2f..%2fsettings.json")]

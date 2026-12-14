@@ -133,6 +133,7 @@
   <data name="CountDevices_Other" xml:space="preserve"><value>{0} dispositivos</value></data>
   <data name="DeviceDeleteNotAllowed" xml:space="preserve"><value>{0} no deja borrar: actívalo en Dispositivos.</value></data>
   <data name="NoteDeviceText" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="NoteRenamed" xml:space="preserve"><value>renombrado {0} → {1}</value></data>
   <data name="NoteActionFailed" xml:space="preserve"><value>{0}: no se pudo: {1}</value></data>
   <data name="NoteSkipHidden" xml:space="preserve"><value>«{0}» ya no se indexa ni se ve en {1}. Se cambia en Ajustes › Indexado.</value></data>
   <data name="NoteSkipOnly" xml:space="preserve"><value>«{0}» ya no se indexa en {1}. Se cambia en Ajustes › Indexado.</value></data>
