@@ -283,7 +283,7 @@ public sealed class Target
     public int ForgetDelivered(IEnumerable<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        return _engine.ForgetDelivered(this, paths, CopyEngine.OutsideDeleteReason);
+        return _engine.ForgetDelivered(this, paths, ReasonCode.DeletedOutside);
     }
 
     /// <summary>Su velocidad: la actualiza el bucle de telemetría.</summary>

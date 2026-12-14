@@ -48,7 +48,7 @@ otra carpeta: es lo que usan los tests del Host y las pruebas con un servidor ap
 | Plazo de la E/S (nunca atascarse) | `Health/IoGuard.cs` |
 | Nombres raros de macOS en FAT/exFAT al borrar | `Explorer/AppleDoubleOrphans.cs` |
 | Piezas que el cliente puede cambiar | `Abstractions/EngineServices.cs` |
-| Textos (inglés y español) y sus códigos | `Resources/Texts.cs`, `Resources/Strings*.resx`, `Events/ReasonCode.cs`, `Events/MessageCode.cs`, `Events/EngineErrors.cs` |
+| Textos (inglés y español) y sus códigos | `Resources/Texts.cs`, `Resources/Strings*.resx`, `Events/ReasonCode.cs`, `Events/MessageCode.cs`, `Events/EngineErrors.cs`. Fuera del engine: `Xpress.Engine.Devices/Resources/DeviceTexts.cs` y `Xpress.Engine.Host/Resources/HostTexts.cs`, cada una con sus `Strings*.resx` |
 
 ## Mapa de carpetas
 

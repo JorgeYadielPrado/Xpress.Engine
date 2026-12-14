@@ -87,7 +87,7 @@ public sealed class AgentFiles(DeviceCatalog devices, EventFeed feed)
             }
             a.LastUtc = now;
         }
-        if (started is not null) feed.Note($"{peer.Name} está copiando a {started} por la red", "acc");
+        if (started is not null) feed.Note(HostTexts.Format("NotePeerCopying", peer.Name, started), "acc");
         return new AgentPartOpened(id, part.Path, abandoned);
     }
 

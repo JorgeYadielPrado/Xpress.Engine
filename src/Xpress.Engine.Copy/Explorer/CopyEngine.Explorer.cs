@@ -9,12 +9,6 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 public sealed partial class CopyEngine : IExplorerHost
 {
-    /// <summary>Motivo en el historial de lo que se borró sin el engine.</summary>
-    public const string OutsideDeleteReason = "Borrado fuera de la app";
-
-    /// <summary>Motivo en el historial de lo que se copió al destino sin el engine.</summary>
-    public const string OutsideCopyReason = "Copiado fuera de la app";
-
     /// <summary>El explorador de los destinos.</summary>
     internal ExplorerService Explorer => _explorer;
 
@@ -112,17 +106,18 @@ public sealed partial class CopyEngine : IExplorerHost
 
     void IExplorerHost.Missing(Target target, IReadOnlyList<string> rels)
     {
-        if (ForgetDelivered(target, rels, OutsideDeleteReason) > 0) RoomMayHaveFreed(target);
+        if (ForgetDelivered(target, rels, ReasonCode.DeletedOutside) > 0) RoomMayHaveFreed(target);
     }
 
     /// <summary>
     /// Olvida lo entregado en esas rutas (o dentro, si son carpetas) sin tocar el disco: deja de contar,
-    /// va al historial con <paramref name="reason"/> y se avisa. Lo que se está copiando ahí no se toca.
+    /// va al historial con la razón <paramref name="reason"/> y se avisa. Lo que se está copiando ahí no se toca.
     /// Devuelve cuántas entregas olvidó.
     /// </summary>
-    internal int ForgetDelivered(Target target, IEnumerable<string> rels, string reason)
+    internal int ForgetDelivered(Target target, IEnumerable<string> rels, ReasonCode reason)
     {
         var forgotten = 0;
+        var why = Texts.Reason(reason);
         lock (Sync)
         {
             var root = target.Root;
@@ -136,7 +131,7 @@ public sealed partial class CopyEngine : IExplorerHost
             {
                 if (_state.ActiveDestinations.ContainsKey(Path.GetFullPath(Path.Combine(root, d.RelativePath)))) continue;
                 if (!target.Work.Deliveries.Forget(d.RelativePath)) continue;
-                _history.Device(target, HistoryEvent.Deleted, d.RelativePath, "", d.Length, reason);
+                _history.Device(target, HistoryEvent.Deleted, d.RelativePath, "", d.Length, why);
                 _hub.Publish(new FileDeleted(0, target.Id, d.RelativePath, d.Length));
                 forgotten++;
             }
@@ -156,6 +151,7 @@ public sealed partial class CopyEngine : IExplorerHost
     void IExplorerHost.DeletedOutside(Target target, IReadOnlyList<(string Rel, long Length)> gone, ISet<string> back)
     {
         var root = target.Root;
+        var why = Texts.Reason(ReasonCode.DeletedOutside);
         lock (Sync)
         {
             foreach (var (rel, length) in gone)
@@ -163,7 +159,7 @@ public sealed partial class CopyEngine : IExplorerHost
                 if (back.Contains(rel) || _state.ActiveDestinations.ContainsKey(Path.GetFullPath(Path.Combine(root, rel)))) continue;
                 // Ya no está: una tirada nueva lo vuelve a copiar y deja de contar en el dispositivo.
                 target.Work.Deliveries.Forget(rel);
-                _history.Device(target, HistoryEvent.Deleted, rel, "", length, OutsideDeleteReason);
+                _history.Device(target, HistoryEvent.Deleted, rel, "", length, why);
                 _hub.Publish(new FileDeleted(0, target.Id, rel, length));
             }
             // Se borró desde fuera: el libre cambió y hay que preguntarlo otra vez.
@@ -174,9 +170,10 @@ public sealed partial class CopyEngine : IExplorerHost
 
     void IExplorerHost.CopiedOutside(Target target, IReadOnlyList<(string Rel, long Length)> arrived)
     {
+        var why = Texts.Reason(ReasonCode.CopiedOutside);
         lock (Sync)
             foreach (var (rel, length) in arrived)
-                _history.Device(target, HistoryEvent.Copied, rel, "", length, OutsideCopyReason);
+                _history.Device(target, HistoryEvent.Copied, rel, "", length, why);
     }
 
     void IExplorerHost.Renamed(Target target, string oldRel, string newRel)

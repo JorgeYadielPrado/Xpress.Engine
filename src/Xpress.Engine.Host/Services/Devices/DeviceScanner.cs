@@ -52,7 +52,7 @@ public sealed class DeviceScanner(IDeviceProvider provider)
     private static string NameOf(DeviceInfo info)
     {
         if (OperatingSystem.IsWindows() && IsDriveRoot(info.Root))
-            return $"{info.Label ?? (info.Kind == DeviceKind.Network ? "Unidad de red" : "Disco local")} ({info.Root.TrimEnd('\\')})";
+            return $"{info.Label ?? (info.Kind == DeviceKind.Network ? HostTexts.Get("NetworkDrive") : HostTexts.Get("LocalDisk"))} ({info.Root.TrimEnd('\\')})";
         return info.Label ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(info.Root));
     }
 
@@ -101,7 +101,7 @@ public sealed class DeviceScanner(IDeviceProvider provider)
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (string.IsNullOrEmpty(home) || !Directory.Exists(home)) return null;
-            var name = OperatingSystem.IsMacOS() ? "Este Mac" : "Este equipo";
+            var name = HostTexts.Get(OperatingSystem.IsMacOS() ? "ThisMac" : "ThisComputer");
             if (system is not null) return ToDevice(system, home, name, true, targets, settings);
             var drive = new DriveInfo(Path.GetPathRoot(home)!);
             var target = DevicePaths.TargetsIn(targets, home).FirstOrDefault();

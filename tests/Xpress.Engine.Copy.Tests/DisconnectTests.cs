@@ -112,7 +112,7 @@ public sealed class DisconnectTests
         Directory.Move(away, b.Path);                       // vuelve en la misma ruta, con su marca
 
         Assert.Equal(new JobResult(12, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == tb.Id && r.How == "marca");
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == tb.Id && r.How == ReconnectHow.Marker);
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         Assertions.NoPartials(b.Path);
         Assert.Empty(log.Of<FileRetrying>());
@@ -295,7 +295,7 @@ public sealed class DisconnectTests
         Assert.Equal(new JobResult(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
         Assertions.SameTree(show, Path.Combine(newRoot, "Show"));
         Assertions.NoPartials(newRoot);
-        Assert.Contains(log.Of<TargetReconnected>(), r => r.How == "marca");
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.How == ReconnectHow.Marker);
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public sealed class DisconnectTests
         Assert.Equal(new JobResult(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
         Assertions.SameTree(show, Path.Combine(newRoot, "Show"));
         Assert.DoesNotContain(engine.Targets, t => t == lookalike);
-        Assert.Contains(log.Of<TargetReconnected>(), r => r.How == "manual");
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.How == ReconnectHow.Manual);
     }
 
     [Fact]
@@ -393,7 +393,7 @@ public sealed class DisconnectTests
         Assert.Same(tb, again);
         Assert.Equal(new JobResult(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
         Assertions.SameTree(show, Path.Combine(newRoot, "Show"));
-        Assert.Contains(log.Of<TargetReconnected>(), r => r.How == "identidad");
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.How == ReconnectHow.Identity);
     }
 
     [Fact]

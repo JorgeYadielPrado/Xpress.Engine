@@ -1,3 +1,4 @@
+using Xpress.Engine.Host;
 using System.Globalization;
 using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Internal;
@@ -21,8 +22,8 @@ public static class DemoMode
         var write = Rate("XPRESS_DEMO_MBPS");
         var read = Rate("XPRESS_DEMO_READ_MBPS");
         if (write is null && read is null) return null;
-        if (write is { } w) Console.WriteLine($"Modo demo: escritura limitada a {w} MB/s por destino");
-        if (read is { } r) Console.WriteLine($"Modo demo: cada lectura limitada a {r} MB/s");
+        if (write is { } w) Console.WriteLine(HostTexts.Format("ConsoleDemoWrite", w));
+        if (read is { } r) Console.WriteLine(HostTexts.Format("ConsoleDemoRead", r));
         return new EngineServices { Io = new SlowIo(read, write), RecycleBin = Platform.RecycleBin.Default };
     }
 

@@ -90,7 +90,7 @@ public sealed partial class CopyEngine
     /// Reengancha una sesión desconectada en una ruta (la misma u otra): reubica las rutas de destino
     /// de todo lo pendiente y la marca como conectada. Bajo <see cref="Sync"/>.
     /// </summary>
-    private void Reattach(Target target, ITargetDriver driver, string how)
+    private void Reattach(Target target, ITargetDriver driver, ReconnectHow how)
     {
         var oldRoot = target.Root;
         var newRoot = driver.Root;
@@ -112,7 +112,7 @@ public sealed partial class CopyEngine
         // El dispositivo puede volver con otro driver (otra conexión): se escribe por el nuevo.
         target.SetDriver(driver);
         // Reconocido por su marca, la tiene; si no, se reescribirá antes del próximo fichero.
-        target.Marker.OnDisk = how == "marca";
+        target.Marker.OnDisk = how == ReconnectHow.Marker;
         if (target.Marker.OnDisk) target.Marker.Ever = true;
         target.Marker.MissingProbes = 0;
         target.Offline = new CancellationTokenSource();   // la vieja no se libera: puede estar cancelándose
@@ -181,7 +181,7 @@ public sealed partial class CopyEngine
                 _state.Targets.Remove(other);
                 other.IsolatedBudget?.Pool.Clear();   // ese destino ya no existe: su RAM no se retiene
             }
-            Reattach(target, driver, "manual");
+            Reattach(target, driver, ReconnectHow.Manual);
         }
         AfterReattach(target);
     }
@@ -215,7 +215,7 @@ public sealed partial class CopyEngine
     }
     IReadOnlyCollection<Target> IReconnectHost.RegisteredTargets => _state.Targets;
     void IReconnectHost.MarkDisconnected(Target target) => MarkDisconnected(target);
-    void IReconnectHost.Reattach(Target target, ITargetDriver driver, string how) => Reattach(target, driver, how);
+    void IReconnectHost.Reattach(Target target, ITargetDriver driver, ReconnectHow how) => Reattach(target, driver, how);
     void IReconnectHost.AfterReattach(Target target) => AfterReattach(target);
     void IReconnectHost.WatchDevices(ISet<Target> alive) => _explorer.WatchDevices(alive);
 }

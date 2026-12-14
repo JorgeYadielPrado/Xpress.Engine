@@ -104,7 +104,7 @@ public sealed partial class Settings
                 return new
                 {
                     id = MemoryPresets.Name(preset),
-                    label = MemoryPresets.Label(preset, ServerCulture.Spanish),
+                    label = MemoryPresets.Label(preset, ServerCulture.Current),
                     targetPcRamGb = preset switch
                     {
                         Preset.Basic => MemoryPresets.BasicPcRamGb,
@@ -135,6 +135,9 @@ public sealed partial class Settings
     {
         lock (_sync)
         {
+            // El idioma, en caliente: lo que se publique desde ahora sale en el nuevo.
+            Hosting.ServerCulture.Current = Hosting.ServerCulture.Of(Language);
+            engine.Culture = Hosting.ServerCulture.Current;
             var preset = MemoryPresets.Parse(MemoryPreset);
             var profile = preset == Preset.Advanced
                 ? new MemoryProfile(preset, ToMemoryMode(MemoryMode), SharedRamBytes(),

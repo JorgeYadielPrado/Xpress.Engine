@@ -35,14 +35,14 @@ public static class LiveEndpoints
         {
             var address = request?.Address;
             if (address is not null && !live.Status().Addresses.Contains(address))
-                return Results.BadRequest(new { error = $"Este equipo no tiene la dirección {address}." });
+                return Results.BadRequest(HostTexts.Error("LiveNoSuchAddress", address));
             if (!settings.Live().Enabled)
             {
                 settings.SetLive(true, null);
                 await live.ApplyAsync(ct);
             }
             if (live.LocalUrl() is not { } url)
-                return Results.Problem(live.Status().Error ?? "La página en vivo no está abierta.", statusCode: 409);
+                return Results.Json(live.Status().Error is { } why ? new HostError(why, "LivePortFailed") : HostTexts.Error("LiveNotOpen"), statusCode: 409);
             if (address is not null) url = $"http://{address}:{live.Port}/";
             shell.Launch(url);
             return Results.Ok(live.Status());

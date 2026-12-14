@@ -13,29 +13,29 @@ public static class Format
 
     /// <summary>Lo tirado: el nombre si es uno, o cuántos elementos.</summary>
     public static string Describe(IReadOnlyList<string> paths) =>
-        paths.Count == 1 ? Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[0])) : $"{paths.Count} elementos";
+        paths.Count == 1 ? Path.GetFileName(Path.TrimEndingDirectorySeparator(paths[0])) : HostTexts.Plural("CountItems", paths.Count);
 
     public static string KindText(string kind) => kind switch
     {
-        "boot" => "disco del sistema",
-        "hdd" => "disco interno",
-        "external" => "disco externo",
-        "network" => "red",
-        "memory" => "memoria",
-        "cell" => "celular",
+        "boot" => HostTexts.Get("KindBoot"),
+        "hdd" => HostTexts.Get("KindHdd"),
+        "external" => HostTexts.Get("KindExternal"),
+        "network" => HostTexts.Get("KindNetwork"),
+        "memory" => HostTexts.Get("KindMemory"),
+        "cell" => HostTexts.Get("KindCell"),
         _ => kind,
     };
 
     public static string StateText(string state) => state switch
     {
-        "copy" => "copiando",
-        "queued" => "en cola",
-        "paused" => "en pausa",
-        "off" => "desconectado",
-        "done" => "terminado",
-        "errors" => "con errores",
-        "cancelled" => "cancelado",
-        "idle" => "sin trabajo",
+        "copy" => HostTexts.Get("StateCopy"),
+        "queued" => HostTexts.Get("StateQueued"),
+        "paused" => HostTexts.Get("StatePaused"),
+        "off" => HostTexts.Get("StateOff"),
+        "done" => HostTexts.Get("StateDone"),
+        "errors" => HostTexts.Get("StateErrors"),
+        "cancelled" => HostTexts.Get("StateCancelled"),
+        "idle" => HostTexts.Get("StateIdle"),
         _ => state,
     };
 }

@@ -29,7 +29,7 @@ public static class SnapshotEndpoints
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return Results.BadRequest(new { error = $"No se pudo guardar el registro: {e.Message}" });
+                return Results.BadRequest(HostTexts.Error("LogSaveFailed", e.Message));
             }
         });
 
@@ -40,14 +40,14 @@ public static class SnapshotEndpoints
             {
                 await feed.FlushAsync();
                 var today = feed.FileOf(DateOnly.FromDateTime(DateTime.Now));
-                if (today is null) return Results.BadRequest(new { error = "Este servidor no guarda el registro en disco." });
+                if (today is null) return Results.BadRequest(HostTexts.Error("LogNotOnDisk"));
                 Directory.CreateDirectory(Path.GetDirectoryName(today)!);
                 shell.Reveal(File.Exists(today) ? today : Path.GetDirectoryName(today)!);
                 return Results.Ok(new { path = today });
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                return Results.BadRequest(new { error = $"No se pudo abrir la carpeta del registro: {e.Message}" });
+                return Results.BadRequest(HostTexts.Error("LogFolderOpenFailed", e.Message));
             }
         });
         return app;

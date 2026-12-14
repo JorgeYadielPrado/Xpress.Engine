@@ -208,9 +208,9 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!_uploadOpen) throw new InvalidOperationException("MTP: la subida ya está cerrada.");
+            if (!_uploadOpen) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneUploadClosed);
             // MTP solo escribe a continuación: el engine nunca deja huecos.
-            if (offset != _written) throw new InvalidOperationException($"MTP: escritura en {offset} tras {_written} bytes.");
+            if (offset != _written) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneWriteNotSequential, offset, _written);
             if (_written + data.Length > request.Length) throw EngineErrors.Reason(ReasonCode.WrongSize, _written + data.Length, request.Length);
             var slice = upload.OptimalBufferSize > 0 ? upload.OptimalBufferSize : data.Length;
             for (var done = 0; done < data.Length; done += slice)
@@ -240,7 +240,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
                 lease.Forget(folder);
                 var entries = lease.List(folder);
                 if (!entries.TryGetValue(name + PartSuffix, out var part))
-                    throw new IOException($"MTP: el teléfono no guardó «{name}{PartSuffix}».");
+                    throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNotSaved, name + PartSuffix);
                 // Verify.Size: el tamaño que dice el teléfono del objeto ya confirmado.
                 if (request.Verify == VerifyMode.Size && part.Length != request.Length)
                 {

@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos del host (servidor) en español. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="CopyModeDifferences" xml:space="preserve"><value> (eliminar diferencias)</value></data>
+  <data name="CopyModeMirror" xml:space="preserve"><value> (espejo)</value></data>
+  <data name="CopyModeSync" xml:space="preserve"><value> (sincronizar)</value></data>
+  <data name="CopyModeOnlyFiles" xml:space="preserve"><value> (solo ficheros)</value></data>
+  <data name="NoteCopyStarted_One" xml:space="preserve"><value>Tirado: {1} a {0} destino{2}</value></data>
+  <data name="NoteCopyStarted_Other" xml:space="preserve"><value>Tirado: {1} a {0} destinos{2}</value></data>
+  <data name="CloneSourceMissing" xml:space="preserve"><value>No existe el dispositivo de origen.</value></data>
+  <data name="CloneNoTargets" xml:space="preserve"><value>Selecciona los dispositivos que recibirán la lista.</value></data>
+  <data name="NoteCloned_One" xml:space="preserve"><value>Clonado {1} → {0} dispositivo</value></data>
+  <data name="NoteCloned_Other" xml:space="preserve"><value>Clonado {1} → {0} dispositivos</value></data>
+  <data name="DeviceUnavailable" xml:space="preserve"><value>Ese dispositivo no está disponible.</value></data>
+  <data name="DeviceUnknownKind" xml:space="preserve"><value>Tipo desconocido: {0}</value></data>
+  <data name="NoteKindChanged" xml:space="preserve"><value>{0}: tipo cambiado a mano; la lectura y la escritura se aplican al volver a conectarlo</value></data>
+  <data name="AliasTooLong" xml:space="preserve"><value>El alias no puede pasar de 40 caracteres.</value></data>
+  <data name="NoteCannotBeTarget" xml:space="preserve"><value>{0}: no se puede usar como destino ({1})</value></data>
+  <data name="UnknownIndexMode" xml:space="preserve"><value>Modo de indexado desconocido: {0}</value></data>
+  <data name="DocsPageMissing" xml:space="preserve"><value>Esa página de la documentación no existe.</value></data>
+  <data name="LiveNoSuchAddress" xml:space="preserve"><value>Este equipo no tiene la dirección {0}.</value></data>
+  <data name="LiveNotOpen" xml:space="preserve"><value>La página en vivo no está abierta.</value></data>
+  <data name="NetworkNeedAddress" xml:space="preserve"><value>Escribe la IP del otro equipo.</value></data>
+  <data name="NetworkNeedAddressAndCode" xml:space="preserve"><value>Falta la IP o el código.</value></data>
+  <data name="PeerNotPaired" xml:space="preserve"><value>Ese equipo no está emparejado.</value></data>
+  <data name="PairCodeWrong" xml:space="preserve"><value>Código incorrecto o caducado.</value></data>
+  <data name="AgentDiskGone" xml:space="preserve"><value>Ese disco ya no está en este equipo.</value></data>
+  <data name="InvalidPath" xml:space="preserve"><value>Ruta no válida.</value></data>
+  <data name="AgentPartGone" xml:space="preserve"><value>Ese fichero ya no se está escribiendo.</value></data>
+  <data name="PeerNoAnswerHint" xml:space="preserve"><value>{0} no responde. ¿Está la app abierta allí y el cortafuegos deja pasar el puerto 5200?</value></data>
+  <data name="PeerCannotTalk" xml:space="preserve"><value>No se pudo hablar con {0}: {1}</value></data>
+  <data name="NoteShareAdded" xml:space="preserve"><value>Carpeta de red añadida: {0}</value></data>
+  <data name="ShareNotRegistered" xml:space="preserve"><value>Esa carpeta de red no está registrada.</value></data>
+  <data name="NoteShareRemoved" xml:space="preserve"><value>Carpeta de red quitada: {0}</value></data>
+  <data name="NotePeerPausedAll" xml:space="preserve"><value>{0} puso todo en pausa</value></data>
+  <data name="NotePeerResumedAll" xml:space="preserve"><value>{0} reanudó todo</value></data>
+  <data name="PeerTargetGone" xml:space="preserve"><value>Ese destino ya no está en ese equipo.</value></data>
+  <data name="UnknownAction" xml:space="preserve"><value>Acción desconocida: {0}</value></data>
+  <data name="NoteReaderSwitched_One" xml:space="preserve"><value>Lector {1} → {2}: {0} fichero pendiente se lee ahora de {3}</value></data>
+  <data name="NoteReaderSwitched_Other" xml:space="preserve"><value>Lector {1} → {2}: {0} ficheros pendientes se leen ahora de {3}</value></data>
+  <data name="NoteReaderHelps" xml:space="preserve"><value>{0} ayuda a {1}: tiene {2} de los ficheros pendientes</value></data>
+  <data name="NoteReaderNoLongerHelps" xml:space="preserve"><value>{0} ya no ayuda a {1}</value></data>
+  <data name="NoteReaderPaused" xml:space="preserve"><value>Lector {0} en pausa: termina lo que lee y no empieza nada más</value></data>
+  <data name="NoteReaderResumed" xml:space="preserve"><value>Lector {0} continúa</value></data>
+  <data name="NoteReaderCancelled_One" xml:space="preserve"><value>Lector {1} cancelado: {0} copia pendiente sin hacer</value></data>
+  <data name="NoteReaderCancelled_Other" xml:space="preserve"><value>Lector {1} cancelado: {0} copias pendientes sin hacer</value></data>
+  <data name="DeleteNotAllowed" xml:space="preserve"><value>No deja borrar: actívalo en Dispositivos.</value></data>
+  <data name="SessionGone" xml:space="preserve"><value>Esa sesión ya no existe.</value></data>
+  <data name="NoUnfinishedCopy" xml:space="preserve"><value>No hay ninguna copia sin terminar.</value></data>
+  <data name="UnfinishedResumed" xml:space="preserve"><value>Copia sin terminar retomada</value></data>
+  <data name="NoteUnfinishedDiscarded" xml:space="preserve"><value>Copia sin terminar descartada</value></data>
+  <data name="SessionNameExists" xml:space="preserve"><value>Ya hay una sesión guardada con ese nombre.</value></data>
+  <data name="NoteUnfinishedSaved" xml:space="preserve"><value>Copia sin terminar guardada como «{0}»</value></data>
+  <data name="SessionLoaded" xml:space="preserve"><value>Sesión «{0}» cargada</value></data>
+  <data name="NoteSessionDeleted" xml:space="preserve"><value>Sesión «{0}» borrada</value></data>
+  <data name="LogSaveFailed" xml:space="preserve"><value>No se pudo guardar el registro: {0}</value></data>
+  <data name="LogNotOnDisk" xml:space="preserve"><value>Este servidor no guarda el registro en disco.</value></data>
+  <data name="LogFolderOpenFailed" xml:space="preserve"><value>No se pudo abrir la carpeta del registro: {0}</value></data>
+  <data name="PeerActionPause" xml:space="preserve"><value>{0} pausó {1}</value></data>
+  <data name="PeerActionResume" xml:space="preserve"><value>{0} reanudó {1}</value></data>
+  <data name="PeerActionCancel" xml:space="preserve"><value>{0} canceló {1}</value></data>
+  <data name="PeerActionRetry" xml:space="preserve"><value>{0} reintentó los fallidos de {1}</value></data>
+  <data name="PeerActionPriorityDown" xml:space="preserve"><value>{0} bajó la prioridad de {1}</value></data>
+  <data name="PeerActionPriorityUp" xml:space="preserve"><value>{0} subió la prioridad de {1}</value></data>
+  <data name="PeerActionUnpriority" xml:space="preserve"><value>{0} quitó la prioridad de {1}</value></data>
+  <data name="PhoneBusy" xml:space="preserve"><value>El celular está ocupado copiando. Podrás entrar en cuanto termine el fichero en curso.</value></data>
+  <data name="PhoneBusyFile" xml:space="preserve"><value>El celular está copiando «{0}». Podrás entrar en cuanto termine ese fichero.</value></data>
+  <data name="CannotOpenFilesHere" xml:space="preserve"><value>Los ficheros de este dispositivo no se pueden abrir desde aquí.</value></data>
+  <data name="DeviceFolderUnavailable" xml:space="preserve"><value>La carpeta del dispositivo no está disponible.</value></data>
+  <data name="FileGone" xml:space="preserve"><value>El fichero ya no existe.</value></data>
+  <data name="NoteAllPaused" xml:space="preserve"><value>Todo en pausa</value></data>
+  <data name="NoteAllResumed" xml:space="preserve"><value>Todo continúa</value></data>
+  <data name="TodaySaveFailed" xml:space="preserve"><value>No se pudo guardar el día: {0}</value></data>
+  <data name="NoteWorkCancelled_One" xml:space="preserve"><value>{1}: {0} fichero cancelado desde la lista</value></data>
+  <data name="NoteWorkCancelled_Other" xml:space="preserve"><value>{1}: {0} ficheros cancelados desde la lista</value></data>
+  <data name="NoteWorkRemoved_One" xml:space="preserve"><value>{1}: {0} fichero quitado de la lista</value></data>
+  <data name="NoteWorkRemoved_Other" xml:space="preserve"><value>{1}: {0} ficheros quitados de la lista</value></data>
+  <data name="NoteWorkForgotten_One" xml:space="preserve"><value>{1}: {0} fichero copiado quitado de la lista</value></data>
+  <data name="NoteWorkForgotten_Other" xml:space="preserve"><value>{1}: {0} ficheros copiados quitados de la lista</value></data>
+  <data name="NoteNoRoomRequeued" xml:space="preserve"><value>{0}: «No caben» se encola otra vez</value></data>
+  <data name="NoteNoRoomCleared_One" xml:space="preserve"><value>{1}: «No caben» vaciada ({0} fichero)</value></data>
+  <data name="NoteNoRoomCleared_Other" xml:space="preserve"><value>{1}: «No caben» vaciada ({0} ficheros)</value></data>
+  <data name="NoteCopyFirst_One" xml:space="preserve"><value>{1}: {0} fichero se copia primero</value></data>
+  <data name="NoteCopyFirst_Other" xml:space="preserve"><value>{1}: {0} ficheros se copian primero</value></data>
+  <data name="PipeAllTargets" xml:space="preserve"><value>todos los destinos</value></data>
+  <data name="NoteShellCopy" xml:space="preserve"><value>Shell: {0} a {1}</value></data>
+  <data name="ConsolePipe" xml:space="preserve"><value>Tareas de copia por pipe: {0}</value></data>
+  <data name="SettingsUnknownSmallFiles" xml:space="preserve"><value>Copia de pequeños desconocida: {0}</value></data>
+  <data name="SettingsBadSmallLimit" xml:space="preserve"><value>Límite de pequeños no admitido: {0} KB</value></data>
+  <data name="SettingsBadSharedChunk" xml:space="preserve"><value>Trozo compartido no admitido: {0} MB</value></data>
+  <data name="SettingsBadSessionValidity" xml:space="preserve"><value>Validez de sesión no admitida: {0} h</value></data>
+  <data name="ShareNeedPath" xml:space="preserve"><value>Escribe la ruta de la carpeta de red.</value></data>
+  <data name="ShareWindowsFormat" xml:space="preserve"><value>Escribe la ruta como \\servidor\recurso.</value></data>
+  <data name="ShareMountFirst" xml:space="preserve"><value>Monta antes el recurso en el sistema y escribe la carpeta donde quedó (por ejemplo /Volumes/recurso).</value></data>
+  <data name="ShareNeedFullPath" xml:space="preserve"><value>La ruta tiene que ser completa.</value></data>
+  <data name="ShareIsFile" xml:space="preserve"><value>Eso es un fichero: arrastra o escribe una carpeta.</value></data>
+  <data name="ShareAlreadyRegistered" xml:space="preserve"><value>Esa carpeta de red ya está registrada.</value></data>
+  <data name="SettingsUnknownStructure" xml:space="preserve"><value>Estructura desconocida: {0}</value></data>
+  <data name="SettingsUnknownMemoryMode" xml:space="preserve"><value>Modo de memoria desconocido: {0}</value></data>
+  <data name="SettingsUnknownMemoryPreset" xml:space="preserve"><value>Nivel de memoria desconocido: {0}</value></data>
+  <data name="SettingsUnknownMoveRemoval" xml:space="preserve"><value>Forma de quitar el origen desconocida: {0}</value></data>
+  <data name="SettingsBadCustomFolder" xml:space="preserve"><value>Ese nombre de carpeta personalizada no es válido.</value></data>
+  <data name="SettingsUnknownLanguage" xml:space="preserve"><value>Idioma desconocido: {0}</value></data>
+  <data name="NotePeerCopying" xml:space="preserve"><value>{0} está copiando a {1} por la red</value></data>
+  <data name="NotePairCodeCreated" xml:space="preserve"><value>Red: código para emparejar creado (vale 5 minutos)</value></data>
+  <data name="PeerNotXpress" xml:space="preserve"><value>No es una app de Xpress Copy.</value></data>
+  <data name="PeerIsSelf" xml:space="preserve"><value>Es este mismo equipo.</value></data>
+  <data name="PairCodeRejected" xml:space="preserve"><value>El código no es correcto o ya caducó: pide otro en el otro equipo.</value></data>
+  <data name="PeerBadAnswer" xml:space="preserve"><value>El otro equipo no respondió bien.</value></data>
+  <data name="NotePaired" xml:space="preserve"><value>Red: emparejado con {0} ({1})</value></data>
+  <data name="NotePairBadCode" xml:space="preserve"><value>Red: intento de emparejar con un código que no vale desde {0}</value></data>
+  <data name="NotePairedFromPeer" xml:space="preserve"><value>Red: {0} ({1}) se emparejó con este equipo</value></data>
+  <data name="NoteUnpairNoAnswer" xml:space="preserve"><value>Red: {0} no respondió al quitarlo; se quita solo aquí</value></data>
+  <data name="NoteUnpaired" xml:space="preserve"><value>Red: {0} quitado</value></data>
+  <data name="NotePeerUnpaired" xml:space="preserve"><value>Red: {0} quitó el emparejamiento</value></data>
+  <data name="NoteDiscoveryFailed" xml:space="preserve"><value>Red: no se puede escuchar anuncios en el puerto {0} ({1}). Añade los equipos por su IP.</value></data>
+  <data name="PeerCertificateChanged" xml:space="preserve"><value>El certificado de {0} cambió: quítalo y vuelve a emparejar</value></data>
+  <data name="PeerNoLongerPaired" xml:space="preserve"><value>{0} ya no está emparejado con este equipo</value></data>
+  <data name="PeerOldVersion" xml:space="preserve"><value>{0} tiene una versión anterior de la app: actualízala allí para manejarla desde aquí</value></data>
+  <data name="PeerNotResponding" xml:space="preserve"><value>{0} no responde</value></data>
+  <data name="RemoteBadAnswer" xml:space="preserve"><value>{0} no respondió bien.</value></data>
+  <data name="RemoteNotResponding" xml:space="preserve"><value>{0} no responde.</value></data>
+  <data name="RemoteNoLongerPaired" xml:space="preserve"><value>{0} ya no está emparejado con este equipo.</value></data>
+  <data name="RemoteAnswered" xml:space="preserve"><value>{0} respondió {1}.</value></data>
+  <data name="CountFiles_One" xml:space="preserve"><value>{0} fichero</value></data>
+  <data name="CountFiles_Other" xml:space="preserve"><value>{0} ficheros</value></data>
+  <data name="CountDevices_One" xml:space="preserve"><value>{0} dispositivo</value></data>
+  <data name="CountDevices_Other" xml:space="preserve"><value>{0} dispositivos</value></data>
+  <data name="DeviceDeleteNotAllowed" xml:space="preserve"><value>{0} no deja borrar: actívalo en Dispositivos.</value></data>
+  <data name="NoteDeviceText" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="NoteActionFailed" xml:space="preserve"><value>{0}: no se pudo: {1}</value></data>
+  <data name="NoteRemoveDifferentKept" xml:space="preserve"><value>{0}: {1} distintos de lo tirado, se dejan</value></data>
+  <data name="NoteRemoveDone" xml:space="preserve"><value>{0}: {1}quitados {2} ({3})</value></data>
+  <data name="NoteRemoveCancelledPrefix" xml:space="preserve"><value>cancelado; </value></data>
+  <data name="NoteRemoveOutsideWork" xml:space="preserve"><value>, {0} fuera de la lista de trabajo</value></data>
+  <data name="NoteRemoveDifferentLeft" xml:space="preserve"><value>, {0} distintos se dejaron</value></data>
+  <data name="NoteRemoveNotRemoved" xml:space="preserve"><value>, {0} sin quitar: {1}</value></data>
+  <data name="NoteRemoveCancelled" xml:space="preserve"><value>{0}: quitar lo tirado cancelado</value></data>
+  <data name="NoteRemoveFailed" xml:space="preserve"><value>{0}: no se pudo quitar: {1}</value></data>
+  <data name="NoteDeleteDone" xml:space="preserve"><value>{0}: {1}borrados {2} ({3})</value></data>
+  <data name="NoteDeleteCancelledPrefix" xml:space="preserve"><value>borrado cancelado; </value></data>
+  <data name="NoteDeleteNotDeleted" xml:space="preserve"><value>, {0} sin borrar: {1}</value></data>
+  <data name="NoteDeleteCancelled" xml:space="preserve"><value>{0}: borrado cancelado</value></data>
+  <data name="NoteDeleteFailed" xml:space="preserve"><value>{0}: no se pudo borrar: {1}</value></data>
+  <data name="SessionAge" xml:space="preserve"><value> (de hace {0})</value></data>
+  <data name="SessionUnfinishedOnConnect" xml:space="preserve"><value>copia sin terminar retomada al conectarlo</value></data>
+  <data name="SessionPreviousOnConnect" xml:space="preserve"><value>sesión anterior recuperada al conectarlo</value></data>
+  <data name="SessionSavedOnConnect" xml:space="preserve"><value>{0}: sesión «{1}» retomada al conectarlo</value></data>
+  <data name="NoteSessionContinues" xml:space="preserve"><value>{0}: sigue con su sesión anterior{1}. Si es otra copia, empieza una sesión nueva.</value></data>
+  <data name="NoteSessionResumeFailed" xml:space="preserve"><value>{0}: no se pudo retomar su sesión anterior: {1}</value></data>
+  <data name="AgoMoment" xml:space="preserve"><value>un momento</value></data>
+  <data name="AgoMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="AgoHours" xml:space="preserve"><value>{0} h</value></data>
+  <data name="NoteSessionRestoredUnfinished" xml:space="preserve"><value>{0}: {1} en {2}; cada uno sigue al conectarlo</value></data>
+  <data name="NoteSessionRestored" xml:space="preserve"><value>{0}: con lo que ya tenía copiado</value></data>
+  <data name="SessionCannotContinue" xml:space="preserve"><value>No se puede continuar esa sesión: {0}</value></data>
+  <data name="UnfinishedSessionName" xml:space="preserve"><value>Sin terminar {0}</value></data>
+  <data name="SessionNeedName" xml:space="preserve"><value>Escribe un nombre para la sesión.</value></data>
+  <data name="SessionNameTooLong" xml:space="preserve"><value>El nombre es demasiado largo (máximo 80 caracteres).</value></data>
+  <data name="SessionNameBadChars" xml:space="preserve"><value>El nombre no puede llevar \ / : * ? " &lt; &gt; |</value></data>
+  <data name="SessionNameEndsInDot" xml:space="preserve"><value>El nombre no puede terminar en punto.</value></data>
+  <data name="LivePortFailed" xml:space="preserve"><value>No se pudo abrir el puerto {0}: {1}</value></data>
+  <data name="CopyNothing" xml:space="preserve"><value>No hay nada que copiar.</value></data>
+  <data name="CopyNoTargets" xml:space="preserve"><value>No hay destinos activos. Activa algún dispositivo.</value></data>
+  <data name="CopyUnknownMode" xml:space="preserve"><value>Modo desconocido: {0}</value></data>
+  <data name="CopyUnknownMove" xml:space="preserve"><value>Forma de mover desconocida: {0}</value></data>
+  <data name="CopyMoveOnlyCopy" xml:space="preserve"><value>Mover solo se puede con el modo Copiar.</value></data>
+  <data name="CopyDropOneTarget" xml:space="preserve"><value>Soltar en una carpeta es para un solo destino.</value></data>
+  <data name="CountItems_One" xml:space="preserve"><value>{0} elemento</value></data>
+  <data name="CountItems_Other" xml:space="preserve"><value>{0} elementos</value></data>
+  <data name="KindBoot" xml:space="preserve"><value>disco del sistema</value></data>
+  <data name="KindHdd" xml:space="preserve"><value>disco interno</value></data>
+  <data name="KindExternal" xml:space="preserve"><value>disco externo</value></data>
+  <data name="KindNetwork" xml:space="preserve"><value>red</value></data>
+  <data name="KindMemory" xml:space="preserve"><value>memoria</value></data>
+  <data name="KindCell" xml:space="preserve"><value>celular</value></data>
+  <data name="StateCopy" xml:space="preserve"><value>copiando</value></data>
+  <data name="StateQueued" xml:space="preserve"><value>en cola</value></data>
+  <data name="StatePaused" xml:space="preserve"><value>en pausa</value></data>
+  <data name="StateOff" xml:space="preserve"><value>desconectado</value></data>
+  <data name="StateDone" xml:space="preserve"><value>terminado</value></data>
+  <data name="StateErrors" xml:space="preserve"><value>con errores</value></data>
+  <data name="StateCancelled" xml:space="preserve"><value>cancelado</value></data>
+  <data name="StateIdle" xml:space="preserve"><value>sin trabajo</value></data>
+  <data name="NoteScanFailed" xml:space="preserve"><value>Error al revisar dispositivos: {0}</value></data>
+  <data name="NotePhoneReadFailed" xml:space="preserve"><value>No se pudo leer el celular ({0}): {1}</value></data>
+  <data name="NoteAttached" xml:space="preserve"><value>{0} conectado: listo como destino ({1}, {2})</value></data>
+  <data name="ReadIsolated" xml:space="preserve"><value>aislado</value></data>
+  <data name="ReadShared" xml:space="preserve"><value>compartido</value></data>
+  <data name="WriteUnbuffered" xml:space="preserve"><value>sin búfer</value></data>
+  <data name="WriteBuffered" xml:space="preserve"><value>con búfer</value></data>
+  <data name="NoteFolderRestored" xml:space="preserve"><value>{0}: su carpeta se había borrado; se creó otra vez</value></data>
+  <data name="NoteFolderRestoreFailed" xml:space="preserve"><value>{0}: no se pudo recrear la carpeta ({1})</value></data>
+  <data name="SystemDisk" xml:space="preserve"><value>Disco del sistema</value></data>
+  <data name="NetworkDrive" xml:space="preserve"><value>Unidad de red</value></data>
+  <data name="LocalDisk" xml:space="preserve"><value>Disco local</value></data>
+  <data name="ThisMac" xml:space="preserve"><value>Este Mac</value></data>
+  <data name="ThisComputer" xml:space="preserve"><value>Este equipo</value></data>
+  <data name="NoteNoUnbuffered" xml:space="preserve"><value>{0} no admite escritura sin búfer: se usa con búfer</value></data>
+  <data name="NoteBufferedSwitchFailed" xml:space="preserve"><value>No se pudo pasar {0} a escritura con búfer: {1}</value></data>
+  <data name="LevelError" xml:space="preserve"><value>ERROR</value></data>
+  <data name="LevelWarn" xml:space="preserve"><value>AVISO</value></data>
+  <data name="LevelOk" xml:space="preserve"><value>OK</value></data>
+  <data name="LevelInfo" xml:space="preserve"><value>INFO</value></data>
+  <data name="FeedCopiedAgain" xml:space="preserve"><value>{0} copiado otra vez (ya se había entregado: no cuenta)</value></data>
+  <data name="FeedCopied" xml:space="preserve"><value>{0} copiado</value></data>
+  <data name="FeedRetry" xml:space="preserve"><value>{0}: reintento {1} ({2})</value></data>
+  <data name="FeedFailed" xml:space="preserve"><value>{0} falló: {1}</value></data>
+  <data name="FeedCancelled" xml:space="preserve"><value>{0} cancelado</value></data>
+  <data name="FeedNoRoom_One" xml:space="preserve"><value>Destino {1}: {0} fichero ({2}) no cabe: van a «No caben»</value></data>
+  <data name="FeedNoRoom_Other" xml:space="preserve"><value>Destino {1}: {0} ficheros ({2}) no caben: van a «No caben»</value></data>
+  <data name="FeedNoRoomAutoRequeued" xml:space="preserve"><value>Destino {0}: hay sitio, se encolan solos {1} de «No caben»</value></data>
+  <data name="FeedNoRoomRequeued_One" xml:space="preserve"><value>Destino {1}: {0} de «No caben» encolado otra vez</value></data>
+  <data name="FeedNoRoomRequeued_Other" xml:space="preserve"><value>Destino {1}: {0} de «No caben» encolados otra vez</value></data>
+  <data name="FeedDeleted" xml:space="preserve"><value>Destino {0}: borrado {1} (no está en lo tirado)</value></data>
+  <data name="FeedMoved" xml:space="preserve"><value>Destino {0}: movido {1} → {2}</value></data>
+  <data name="FeedSourceRecycled" xml:space="preserve"><value>{0} movido: el origen va a la papelera</value></data>
+  <data name="FeedSourceDeleted" xml:space="preserve"><value>{0} movido: origen borrado</value></data>
+  <data name="FeedSourceKept" xml:space="preserve"><value>{0}: el origen se queda ({1})</value></data>
+  <data name="FeedDisconnected" xml:space="preserve"><value>Destino {0} desconectado: su trabajo espera a que vuelva</value></data>
+  <data name="FeedReconnected" xml:space="preserve"><value>Destino {0} reconectado ({1}): continúa</value></data>
+  <data name="ReconnectMarker" xml:space="preserve"><value>marca</value></data>
+  <data name="ReconnectIdentity" xml:space="preserve"><value>identidad</value></data>
+  <data name="ReconnectPath" xml:space="preserve"><value>ruta</value></data>
+  <data name="ReconnectManual" xml:space="preserve"><value>manual</value></data>
+  <data name="FeedAmbiguous" xml:space="preserve"><value>Un dispositivo podría ser de varias sesiones ({0}): decide tú</value></data>
+  <data name="FeedSessionReset" xml:space="preserve"><value>Destino {0}: sesión nueva; lo copiado antes ya no cuenta</value></data>
+  <data name="FeedDuplicateIdentity" xml:space="preserve"><value>El destino {0} tiene los mismos datos que el {1}</value></data>
+  <data name="SummarySystem" xml:space="preserve"><value>Sistema: {0} ({1})</value></data>
+  <data name="SummaryRuntime" xml:space="preserve"><value>.NET: {0} · Engine: {1} · Abierta desde: {2}</value></data>
+  <data name="SummaryRam" xml:space="preserve"><value>RAM: {0} libres de {1}</value></data>
+  <data name="SummaryDevices" xml:space="preserve"><value>== Dispositivos ==</value></data>
+  <data name="SummaryDevice" xml:space="preserve"><value>{0} · {1} ({2}, {3}) · {4} · {5} libres de {6}{7}{8}</value></data>
+  <data name="SummaryHidden" xml:space="preserve"><value> · oculto</value></data>
+  <data name="SummaryTargetId" xml:space="preserve"><value> · destino {0}</value></data>
+  <data name="SummaryTargets" xml:space="preserve"><value>== Destinos ==</value></data>
+  <data name="SummaryRunning" xml:space="preserve"><value>En marcha</value></data>
+  <data name="SummaryTarget" xml:space="preserve"><value>{0}: {1} · {2} · {3}/{4} ficheros · {5} de {6} · {7} con error{8}</value></data>
+  <data name="SummaryDisconnected" xml:space="preserve"><value> · desconectado</value></data>
+  <data name="SummaryZip" xml:space="preserve"><value>En el .zip: log/ (lo que se ve en Registro) e history/ (cada fichero copiado o fallido), de los últimos {0} días; settings.json y sessions/.</value></data>
+  <data name="Day0" xml:space="preserve"><value>domingo</value></data>
+  <data name="Day1" xml:space="preserve"><value>lunes</value></data>
+  <data name="Day2" xml:space="preserve"><value>martes</value></data>
+  <data name="Day3" xml:space="preserve"><value>miércoles</value></data>
+  <data name="Day4" xml:space="preserve"><value>jueves</value></data>
+  <data name="Day5" xml:space="preserve"><value>viernes</value></data>
+  <data name="Day6" xml:space="preserve"><value>sábado</value></data>
+  <data name="Month1" xml:space="preserve"><value>enero</value></data>
+  <data name="Month2" xml:space="preserve"><value>febrero</value></data>
+  <data name="Month3" xml:space="preserve"><value>marzo</value></data>
+  <data name="Month4" xml:space="preserve"><value>abril</value></data>
+  <data name="Month5" xml:space="preserve"><value>mayo</value></data>
+  <data name="Month6" xml:space="preserve"><value>junio</value></data>
+  <data name="Month7" xml:space="preserve"><value>julio</value></data>
+  <data name="Month8" xml:space="preserve"><value>agosto</value></data>
+  <data name="Month9" xml:space="preserve"><value>septiembre</value></data>
+  <data name="Month10" xml:space="preserve"><value>octubre</value></data>
+  <data name="Month11" xml:space="preserve"><value>noviembre</value></data>
+  <data name="Month12" xml:space="preserve"><value>diciembre</value></data>
+  <data name="TodayTitle" xml:space="preserve"><value>{0}, {1} de {2} de {3}</value></data>
+  <data name="TodayGenerated" xml:space="preserve"><value>Generado el {0} de {1}, {2}</value></data>
+  <data name="DecimalSeparator" xml:space="preserve"><value>,</value></data>
+  <data name="GroupSeparator" xml:space="preserve"><value>.</value></data>
+  <data name="TodayLead" xml:space="preserve"><value>Lo copiado y lo borrado en cada dispositivo.</value></data>
+  <data name="TodayCopied" xml:space="preserve"><value>Copiado</value></data>
+  <data name="TodayDeletedTab" xml:space="preserve"><value>Borrados</value></data>
+  <data name="TodayDevices" xml:space="preserve"><value>Dispositivos</value></data>
+  <data name="TodayFiles" xml:space="preserve"><value>Ficheros</value></data>
+  <data name="TodayWithErrors" xml:space="preserve"><value>Con error</value></data>
+  <data name="TodayCopiedOutside" xml:space="preserve"><value>Copiado fuera de la app</value></data>
+  <data name="TodayNothingCopied" xml:space="preserve"><value>Este día no se copió nada.</value></data>
+  <data name="TodayFilesSmall" xml:space="preserve"><value>ficheros</value></data>
+  <data name="TodayCopiedOutsideCount" xml:space="preserve"><value>{0} copiados fuera de la app</value></data>
+  <data name="TodayErrorsCount" xml:space="preserve"><value>{0} con error</value></data>
+  <data name="TodayError" xml:space="preserve"><value>Error</value></data>
+  <data name="TodayRepeated" xml:space="preserve"><value>Repetido</value></data>
+  <data name="TodayOutside" xml:space="preserve"><value>Fuera de la app</value></data>
+  <data name="TodayDeleted" xml:space="preserve"><value>Borrado</value></data>
+  <data name="TodayDeletedOutside" xml:space="preserve"><value>Borrado fuera de la app</value></data>
+  <data name="TodayNothingDeleted" xml:space="preserve"><value>Este día no se borró nada.</value></data>
+  <data name="TodayDeletedOutsideCount" xml:space="preserve"><value>{0} borrados fuera de la app</value></data>
+  <data name="TodayKindBoot" xml:space="preserve"><value>Disco del sistema</value></data>
+  <data name="TodayKindHdd" xml:space="preserve"><value>Disco interno</value></data>
+  <data name="TodayKindExternal" xml:space="preserve"><value>Disco externo</value></data>
+  <data name="TodayKindNetwork" xml:space="preserve"><value>Red</value></data>
+  <data name="TodayKindMemory" xml:space="preserve"><value>Memoria</value></data>
+  <data name="TodayKindCell" xml:space="preserve"><value>Celular</value></data>
+  <data name="ConsoleDemoWrite" xml:space="preserve"><value>Modo demo: escritura limitada a {0} MB/s por destino</value></data>
+  <data name="ConsoleDemoRead" xml:space="preserve"><value>Modo demo: cada lectura limitada a {0} MB/s</value></data>
+  <data name="ConsoleStopTimeout" xml:space="preserve"><value>xpress-engine-server: el cierre no terminó a tiempo; se sale igual.</value></data>
+  <data name="ConsoleListening" xml:space="preserve"><value>xpress-engine-server escuchando en http://127.0.0.1:{0}{1}</value></data>
+  <data name="ConsoleNoNetwork" xml:space="preserve"><value> (sin red)</value></data>
+  <data name="ConsoleAgentPort" xml:space="preserve"><value> y en el puerto {0} para otros equipos</value></data>
+  <data name="LogZipName" xml:space="preserve"><value>Registro Xpress Copy {0}.zip</value></data>
+</root>

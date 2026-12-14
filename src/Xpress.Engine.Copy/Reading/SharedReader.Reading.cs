@@ -135,7 +135,7 @@ internal sealed partial class SharedReader
                 // «Limitar RAM»: ningún destino pasa de su tope ni a mitad de fichero.
                 while (live.Any(l => l.IsAlive && l.Transfer.Target.Work.SharedQueued + size > _engine.Memory.SharedRamWithExtraOf(l.Transfer.Target)))
                 {
-                    _step = $"limitando RAM offset={offset}";
+                    _step = $"limiting RAM offset={offset}";
                     Stats.State = ReaderState.WaitingWriters;
                     foreach (var lane in live.Where(l => l.Transfer.Target.PauseState.MustStop)) lane.Detach();
                     try { await _signal.WaitAsync(TimeSpan.FromMilliseconds(20), ct).ConfigureAwait(false); }
@@ -145,10 +145,10 @@ internal sealed partial class SharedReader
                 live = lanes.Where(l => l.IsAlive).ToList();
                 if (live.Count == 0) return false;
             }
-            _step = $"reservando RAM offset={offset}";
+            _step = $"reserving RAM offset={offset}";
             if (!await RentAsync(size, live, ct).ConfigureAwait(false)) continue;
 
-            _step = $"leyendo offset={offset}";
+            _step = $"reading offset={offset}";
             var block = await _engine.Guard.ReadAsync(_engine.Io, source, file.FullPath, offset, size, _engine.Memory.Shared, ct).ConfigureAwait(false);
             Stats.Read(block.Length, slot);
 
@@ -164,7 +164,7 @@ internal sealed partial class SharedReader
             block.SetReferences(live.Count);
             foreach (var lane in live)
             {
-                _step = $"publicando offset={offset} a T{lane.Transfer.Id}";
+                _step = $"publishing offset={offset} to T{lane.Transfer.Id}";
                 await PublishAsync(lane, block).ConfigureAwait(false);
             }
 

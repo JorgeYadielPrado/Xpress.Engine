@@ -38,13 +38,13 @@ public sealed class SessionFinder(CopyEngine engine, Sessions sessions, SessionR
     {
         if (engine.FindTarget(found.TargetId) is not { } target) return;
         var name = devices.NameOf(target.Root);
-        var age = found.MarkedUtc is DateTime at ? $" (de hace {Ago(DateTime.UtcNow - at)})" : "";
+        var age = found.MarkedUtc is DateTime at ? HostTexts.Format("SessionAge", Ago(DateTime.UtcNow - at)) : "";
         try
         {
             if (sessions.Previous() is { } recovery && recovery.Targets.Any(t => t.SessionId == found.SessionId))
             {
-                var what = recovery.Unfinished ? "copia sin terminar retomada al conectarlo" : "sesión anterior recuperada al conectarlo";
-                if (restorer.Continue(recovery, $"{name}: {what}") is null)
+                var what = HostTexts.Get(recovery.Unfinished ? "SessionUnfinishedOnConnect" : "SessionPreviousOnConnect");
+                if (restorer.Continue(recovery, HostTexts.Format("NoteDeviceText", name, what)) is null)
                 {
                     sessions.DiscardRecovery();
                     return;
@@ -54,16 +54,18 @@ public sealed class SessionFinder(CopyEngine engine, Sessions sessions, SessionR
             {
                 if (!session.Targets.Any(t => t.SessionId == found.SessionId)) continue;
                 lock (_sync) if (!_continued.Add(saved)) return;
-                if (restorer.Continue(session, $"{name}: sesión «{saved}» retomada al conectarlo") is null) return;
+                if (restorer.Continue(session, HostTexts.Format("SessionSavedOnConnect", name, saved)) is null) return;
             }
-            feed.Note($"{name}: sigue con su sesión anterior{age}. Si es otra copia, empieza una sesión nueva.", "acc");
+            feed.Note(HostTexts.Format("NoteSessionContinues", name, age), "acc");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            feed.Note($"{name}: no se pudo retomar su sesión anterior: {e.Message}", "warn");
+            feed.Note(HostTexts.Format("NoteSessionResumeFailed", name, e.Message), "warn");
         }
     }
 
     private static string Ago(TimeSpan span) =>
-        span.TotalMinutes < 1 ? "un momento" : span.TotalHours < 1 ? $"{(int)span.TotalMinutes} min" : $"{(int)span.TotalHours} h";
+        span.TotalMinutes < 1 ? HostTexts.Get("AgoMoment")
+        : span.TotalHours < 1 ? HostTexts.Format("AgoMinutes", (int)span.TotalMinutes)
+        : HostTexts.Format("AgoHours", (int)span.TotalHours);
 }

@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services.Network;
 public sealed record RemoteDevice(string Id, string Name, string Kind, long TotalBytes, long FreeBytes, string Format, string? Model);
 
 /// <summary>Cómo está un equipo emparejado.</summary>
-public sealed record PeerState(bool Online, string? Error, int Devices, DateTime? CheckedUtc);
+public sealed record PeerState(bool Online, HostError? Error, int Devices, DateTime? CheckedUtc);
 
 /// <summary>
 /// Los discos de los equipos emparejados, como dispositivos de esta app: salen visibles y se
@@ -107,7 +107,7 @@ public sealed class RemoteDeviceProvider(PeerStore store, XpressNetworkOptions o
     {
         List<DeviceInfo> devices = [];
         Dictionary<string, RemoteDevice> raw = new(StringComparer.OrdinalIgnoreCase);
-        string? error = null;
+        HostError? error = null;
         try
         {
             using var http = PeerHttp.Create(peer.CertificateHash, options.RequestTimeout, token: peer.Token);
@@ -166,7 +166,7 @@ public sealed class RemoteDeviceProvider(PeerStore store, XpressNetworkOptions o
         public bool Running;
         public DateTime NextUtc;
         public DateTime? CheckedUtc;
-        public string? Error;
+        public HostError? Error;
         public List<DeviceInfo> Devices = [];
         public Dictionary<string, RemoteDevice> Raw = new(StringComparer.OrdinalIgnoreCase);
         public DateTime OkUtc;

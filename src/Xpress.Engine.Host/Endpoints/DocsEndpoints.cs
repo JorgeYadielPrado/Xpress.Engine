@@ -42,7 +42,7 @@ public static class DocsEndpoints
         app.MapPost("/api/docs/open", (HttpRequest request, string? page, string? lang) =>
         {
             page = string.IsNullOrEmpty(page) ? "index" : page;
-            if (!Files.ContainsKey(page + ".html")) return Results.NotFound(new { error = "Esa página de la documentación no existe." });
+            if (!Files.ContainsKey(page + ".html")) return Results.NotFound(HostTexts.Error("DocsPageMissing"));
             var url = $"{request.Scheme}://{request.Host}/docs/{Uri.EscapeDataString(page)}.html";
             if (lang is "es" or "en") url += "?lang=" + lang;
             shell.Launch(url);

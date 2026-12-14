@@ -1,3 +1,4 @@
+using Xpress.Engine.Host;
 using System.Diagnostics;
 
 namespace Xpress.Engine.Server;
@@ -34,9 +35,9 @@ public static class ParentWatch
             var deadline = new Thread(() =>
             {
                 Thread.Sleep(StopDeadline);
-                Console.Error.WriteLine("xpress-engine-server: el cierre no terminó a tiempo; se sale igual.");
+                Console.Error.WriteLine(HostTexts.Get("ConsoleStopTimeout"));
                 Environment.Exit(0);
-            }) { IsBackground = true, Name = "cierre seguro" };
+            }) { IsBackground = true, Name = "safe shutdown" };
             deadline.Start();
         });
     }

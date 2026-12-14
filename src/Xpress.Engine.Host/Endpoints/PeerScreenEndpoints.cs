@@ -30,7 +30,7 @@ internal static class PeerScreenEndpoints
         {
             if (network.Authenticate(context) is not { } peer) return Results.Unauthorized();
             engine.Pause();
-            feed.Note($"{peer.Name} puso todo en pausa", "warn");
+            feed.Note(HostTexts.Format("NotePeerPausedAll", peer.Name), "warn");
             return Results.Ok();
         });
 
@@ -38,7 +38,7 @@ internal static class PeerScreenEndpoints
         {
             if (network.Authenticate(context) is not { } peer) return Results.Unauthorized();
             engine.Resume();
-            feed.Note($"{peer.Name} reanudó todo", "ok");
+            feed.Note(HostTexts.Format("NotePeerResumedAll", peer.Name), "ok");
             return Results.Ok();
         });
 
@@ -47,11 +47,11 @@ internal static class PeerScreenEndpoints
             if (network.Authenticate(context) is not { } peer) return Results.Unauthorized();
             // Solo los destinos que maneja esta app: un disco de otro equipo se maneja en el suyo.
             if (engine.FindTarget(id) is not { } target || RemoteDeviceProvider.IsRemoteRoot(target.Root))
-                return Results.NotFound(new { error = "Ese destino ya no está en ese equipo." });
+                return Results.NotFound(HostTexts.Error("PeerTargetGone"));
             if (!TargetActions.Apply(target, action, body?.Delta))
-                return Results.BadRequest(new { error = $"Acción desconocida: {action}" });
+                return Results.BadRequest(HostTexts.Error("UnknownAction", action));
             var name = devices.DeviceOf(target.Root)?.Name ?? DeviceCatalog.DisplayName(target.Root);
-            feed.Note($"{peer.Name} {TargetActions.Verb(action, body?.Delta)} {name}", action == "cancel" ? "warn" : "acc");
+            feed.Note(TargetActions.Note(action, body?.Delta, peer.Name, name), action == "cancel" ? "warn" : "acc");
             return Results.Ok();
         });
 

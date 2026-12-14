@@ -68,7 +68,7 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
         if (DeviceOf(root) is { } device) return device.Name;
         // El dispositivo del sistema es la carpeta del usuario: su volumen (/, C:\) está por encima de ella.
         if (Cached().FirstOrDefault(d => d.IsSystem) is { } system && HoldsSystem(root, system.Root)) return system.Name;
-        return IsVolumeRoot(root) ? "Disco del sistema" : DisplayName(root);
+        return IsVolumeRoot(root) ? HostTexts.Get("SystemDisk") : DisplayName(root);
     }
 
     // ¿Ese volumen contiene la carpeta del usuario? En macOS, /Users está en el volumen de datos.

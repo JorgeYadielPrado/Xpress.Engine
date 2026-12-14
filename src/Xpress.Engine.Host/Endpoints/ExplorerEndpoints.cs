@@ -115,7 +115,7 @@ public static class ExplorerEndpoints
             var t = engine.FindTarget(id);
             if (t is null) return Results.NotFound();
             var outcome = await deletes.DeleteAsync(t, request.Paths ?? [], request.Path);
-            return outcome.Error is { } error ? Results.BadRequest(new { error }) : Results.Ok(outcome.Result);
+            return outcome.Error is { } error ? Results.BadRequest(error) : Results.Ok(outcome.Result);
         });
         return app;
     }
@@ -123,7 +123,7 @@ public static class ExplorerEndpoints
     private sealed record RenameResult(string Path);
 
     private static IResult Outcome(DeleteOutcome outcome) =>
-        outcome.Error is { } error ? Results.BadRequest(new { error }) : Results.Ok(outcome.Result);
+        outcome.Error is { } error ? Results.BadRequest(error) : Results.Ok(outcome.Result);
 
     private static object EntryJson(BrowseEntry e) => EntryJson(e, null, null);
 

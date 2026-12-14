@@ -34,4 +34,5 @@ public sealed record SettingsRequest(
     string? SmallFiles = null,
     int? SmallFileLimitKb = null,
     bool? VerifySize = null,
-    bool? AutoRequeueNoRoom = null);
+    bool? AutoRequeueNoRoom = null,
+    string? Language = null);

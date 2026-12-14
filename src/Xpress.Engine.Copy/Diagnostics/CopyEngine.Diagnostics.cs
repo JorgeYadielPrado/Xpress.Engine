@@ -23,20 +23,21 @@ public sealed partial class CopyEngine
         get => _readers.MaxReadsByVolume();
     }
 
-    /// <summary>Volcado del estado interno, para diagnosticar un test que no termina.</summary>
+    /// <summary>Volcado del estado interno, para diagnosticar un test que no termina. Es para
+    /// desarrolladores: va siempre en inglés, no por recursos.</summary>
     internal string DebugState()
     {
         lock (Sync)
         {
-            var lines = new List<string> { $"SharedRam en uso: {Memory.Shared.InUse}/{Memory.Shared.Capacity}" };
+            var lines = new List<string> { $"SharedRam in use: {Memory.Shared.InUse}/{Memory.Shared.Capacity}" };
             lines.AddRange(_state.Targets.Select(t =>
-                $"Destino {t.Id} pausado={t.IsPaused} aislado={t.IsIsolated} running={t.Work.Running.Count} " +
-                $"hechos={t.Work.Deliveries.FilesDone}/{t.Work.Deliveries.FilesTotal} ram={(t.IsolatedBudget?.InUse ?? 0)} " +
-                $"escritor={(t.Work.Isolated is null ? "no" : $"cola {t.Work.Isolated.Pending.Count}")}"));
-            lines.AddRange(_readers.Live.Select(r => $"Lector {r.Volume} cola={r.Pending.Count} {r.DebugState}"));
+                $"Target {t.Id} paused={t.IsPaused} isolated={t.IsIsolated} running={t.Work.Running.Count} " +
+                $"done={t.Work.Deliveries.FilesDone}/{t.Work.Deliveries.FilesTotal} ram={(t.IsolatedBudget?.InUse ?? 0)} " +
+                $"writer={(t.Work.Isolated is null ? "none" : $"queue {t.Work.Isolated.Pending.Count}")}"));
+            lines.AddRange(_readers.Live.Select(r => $"Reader {r.Volume} queue={r.Pending.Count} {r.DebugState}"));
             lines.AddRange(_state.Transfers.Values.Select(t =>
-                $"T{t.Id} job={t.Job.Id} destino={t.Target.Id} estado={t.State} enCola={t.Queued} " +
-                $"intentos={t.Attempts} cancelado={t.IsCancelled} {Path.GetFileName(t.DestinationPath)}"));
+                $"T{t.Id} job={t.Job.Id} target={t.Target.Id} state={t.State} queued={t.Queued} " +
+                $"attempts={t.Attempts} cancelled={t.IsCancelled} {Path.GetFileName(t.DestinationPath)}"));
             return string.Join(Environment.NewLine, lines);
         }
     }

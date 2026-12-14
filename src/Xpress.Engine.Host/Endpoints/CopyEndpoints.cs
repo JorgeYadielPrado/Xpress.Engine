@@ -17,24 +17,24 @@ public static class CopyEndpoints
         // «mode»: copy (por defecto), differences, mirror o sync: dejar el destino igual que lo tirado.
         app.MapPost("/api/copy", (CopyRequest request) =>
         {
-            if (resolver.Resolve(request, out var error) is not { } copy) return Results.BadRequest(new { error });
+            if (resolver.Resolve(request, out var error) is not { } copy) return Results.BadRequest(error);
             var job = engine.Copy(copy.Paths, copy.Targets, copy.Options);
             jobs.Add(job);
             var how = copy.Options.Mode switch
             {
-                CopyMode.Differences => " (eliminar diferencias)",
-                CopyMode.Mirror => " (espejo)",
-                CopyMode.Sync => " (sincronizar)",
-                _ => copy.Options.OnlyFiles ? " (solo ficheros)" : "",
+                CopyMode.Differences => HostTexts.Get("CopyModeDifferences"),
+                CopyMode.Mirror => HostTexts.Get("CopyModeMirror"),
+                CopyMode.Sync => HostTexts.Get("CopyModeSync"),
+                _ => copy.Options.OnlyFiles ? HostTexts.Get("CopyModeOnlyFiles") : "",
             };
-            feed.Note($"Tirado: {Format.Describe(copy.Paths)} a {copy.Targets.Count} destino{(copy.Targets.Count == 1 ? "" : "s")}{how}", "acc");
+            feed.Note(HostTexts.Plural("NoteCopyStarted", copy.Targets.Count, Format.Describe(copy.Paths), how), "acc");
             return Results.Ok(new { jobId = job.Id });
         });
 
         // Lo que haría una tirada en cada destino, sin tocar nada: para confirmar antes de borrar.
         app.MapPost("/api/copy/preview", (CopyRequest request) =>
         {
-            if (resolver.Resolve(request, out var error) is not { } copy) return Results.BadRequest(new { error });
+            if (resolver.Resolve(request, out var error) is not { } copy) return Results.BadRequest(error);
             try
             {
                 var plans = engine.PlanSync(copy.Paths, copy.Targets, copy.Options);
@@ -54,7 +54,7 @@ public static class CopyEndpoints
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return Results.BadRequest(new { error = e.Message });
+                return Results.BadRequest(HostError.From(e));
             }
         });
 
@@ -62,19 +62,19 @@ public static class CopyEndpoints
         app.MapPost("/api/clone", (CloneRequest request) =>
         {
             var from = engine.FindTarget(request.FromId);
-            if (from is null) return Results.BadRequest(new { error = "No existe el dispositivo de origen." });
+            if (from is null) return Results.BadRequest(HostTexts.Error("CloneSourceMissing"));
             var to = engine.Targets.Where(t => request.ToIds?.Contains(t.Id) == true && t != from).ToList();
-            if (to.Count == 0) return Results.BadRequest(new { error = "Selecciona los dispositivos que recibirán la lista." });
+            if (to.Count == 0) return Results.BadRequest(HostTexts.Error("CloneNoTargets"));
             try
             {
                 var job = engine.Clone(from, to);
                 jobs.Add(job);
-                feed.Note($"Clonado {devices.DeviceOf(from.Root)?.Name ?? from.Root} → {to.Count} dispositivo{(to.Count == 1 ? "" : "s")}", "acc");
+                feed.Note(HostTexts.Plural("NoteCloned", to.Count, devices.DeviceOf(from.Root)?.Name ?? from.Root), "acc");
                 return Results.Ok(new { jobId = job.Id });
             }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException)
             {
-                return Results.BadRequest(new { error = e.Message });
+                return Results.BadRequest(HostError.From(e));
             }
         });
         return app;

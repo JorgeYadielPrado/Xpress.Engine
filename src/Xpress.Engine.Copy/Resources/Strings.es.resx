@@ -122,4 +122,30 @@
   <data name="DriverNoUnbuffered" xml:space="preserve"><value>WriteMode.Unbuffered: este dispositivo no se puede escribir sin la caché del sistema.</value></data>
   <data name="DriverNoFileSystem" xml:space="preserve"><value>{0} no es una carpeta de este equipo: explorar, mover, quitar y los modos que borran no están disponibles ahí.</value></data>
   <data name="SpeedSamplesPositive" xml:space="preserve"><value>SpeedSamples debe ser al menos 1.</value></data>
+  <data name="Reason_DeletedOutside" xml:space="preserve"><value>Borrado fuera de la app</value></data>
+  <data name="Reason_CopiedOutside" xml:space="preserve"><value>Copiado fuera de la app</value></data>
+  <data name="Reason_PhoneNotSaved" xml:space="preserve"><value>MTP: el teléfono no guardó «{0}».</value></data>
+  <data name="Reason_PhoneFolderMissing" xml:space="preserve"><value>MTP: no está la carpeta «{0}».</value></data>
+  <data name="Reason_PhoneNameTaken" xml:space="preserve"><value>MTP: ya hay algo llamado «{0}».</value></data>
+  <data name="Reason_PhoneItemMissing" xml:space="preserve"><value>MTP: no está «{0}».</value></data>
+  <data name="Reason_PhoneDeleteFailed" xml:space="preserve"><value>MTP: no se pudo borrar «{0}»: {1}</value></data>
+  <data name="Reason_PhoneDeleteRefused" xml:space="preserve"><value>MTP: el teléfono no dejó borrar «{0}».</value></data>
+  <data name="Reason_PhoneDeleteRefusedItem" xml:space="preserve"><value>MTP: el teléfono no dejó borrarlo.</value></data>
+  <data name="Reason_PhoneFolderNotReturned" xml:space="preserve"><value>MTP: el teléfono no devolvió la carpeta «{0}».</value></data>
+  <data name="Reason_PhoneRenameRefused" xml:space="preserve"><value>MTP: el teléfono no deja renombrar a «{0}».</value></data>
+  <data name="Reason_PhoneDataRejected" xml:space="preserve"><value>MTP: el teléfono no aceptó los datos.</value></data>
+  <data name="Reason_PhoneNoResponse" xml:space="preserve"><value>MTP: el teléfono no respondió y se canceló la operación.</value></data>
+  <data name="Reason_PhoneNotAFolder" xml:space="preserve"><value>MTP: «{0}» es un fichero, no una carpeta.</value></data>
+  <data name="HealthTelemetry" xml:space="preserve"><value>telemetría</value></data>
+  <data name="HealthPlanner" xml:space="preserve"><value>planificador</value></data>
+  <data name="HealthReconnect" xml:space="preserve"><value>reconexión</value></data>
+  <data name="HealthWatcher" xml:space="preserve"><value>vigilante de dispositivos</value></data>
+  <data name="HealthDeviceProbe" xml:space="preserve"><value>sonda de dispositivo</value></data>
+  <data name="HealthBackground" xml:space="preserve"><value>trabajo de fondo</value></data>
+  <data name="HealthAbandonedIo" xml:space="preserve"><value>e/s abandonada</value></data>
+  <data name="HealthAbandonedIoOnClose" xml:space="preserve"><value>e/s abandonada sin volver al cerrar</value></data>
+  <data name="PhoneUploadClosed" xml:space="preserve"><value>MTP: la subida ya está cerrada.</value></data>
+  <data name="PhoneRenameSameFolder" xml:space="preserve"><value>MTP: solo se puede renombrar dentro de la misma carpeta.</value></data>
+  <data name="PhoneRootNotDeletable" xml:space="preserve"><value>MTP: la raíz no se borra.</value></data>
+  <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: escritura en {0} tras {1} bytes.</value></data>
 </root>

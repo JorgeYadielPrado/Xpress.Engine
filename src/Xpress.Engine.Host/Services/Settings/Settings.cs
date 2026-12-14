@@ -45,6 +45,9 @@ public sealed partial class Settings
     // Al mover, el origen va a la papelera por defecto: se puede recuperar. «delete» lo borra sin más.
     public string MoveRemoval { get; set; } = "recycle";
 
+    // El idioma del servidor y del engine (ServerCulture.Languages). Por defecto, español: el de la app.
+    public string Language { get; set; } = "es";
+
     // XPRESS_ENGINE_SETTINGS permite usar otro fichero (pruebas con un servidor aparte).
     private static string FilePath => Environment.GetEnvironmentVariable("XPRESS_ENGINE_SETTINGS") is { Length: > 0 } custom
         ? custom
@@ -106,7 +109,7 @@ public sealed partial class Settings
                 memory = MemoryCatalog(engine),
                 IndexDisk, IndexMemory, IndexCell,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
-                MoveRemoval,
+                MoveRemoval, Language,
                 CopyEmptyFiles, SharedChunkMb, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
                 SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom,
                 // Lo que vale al reiniciar: si el engine en marcha tiene otro valor, la app lo avisa.
@@ -115,24 +118,26 @@ public sealed partial class Settings
     }
 
 
-    /// <summary>Aplica un cambio. Devuelve el error (en español) o null si todo fue bien.</summary>
-    public string? Apply(SettingsRequest r)
+    /// <summary>Aplica un cambio. Devuelve el error (texto y código fijo) o null si todo fue bien.</summary>
+    public HostError? Apply(SettingsRequest r)
     {
         foreach (var mode in new[] { r.DiskStructure, r.MemoryStructure, r.CellStructure })
-            if (mode is not null && !Modes.Contains(mode)) return $"Estructura desconocida: {mode}";
+            if (mode is not null && !Modes.Contains(mode)) return HostTexts.Error("SettingsUnknownStructure", mode);
         foreach (var mode in new[] { r.IndexDisk, r.IndexMemory, r.IndexCell })
-            if (mode is not null && !IndexModes.Contains(mode)) return $"Modo de indexado desconocido: {mode}";
+            if (mode is not null && !IndexModes.Contains(mode)) return HostTexts.Error("UnknownIndexMode", mode);
         if (r.MemoryMode is not null && !MemoryModes.Contains(r.MemoryMode))
-            return $"Modo de memoria desconocido: {r.MemoryMode}";
+            return HostTexts.Error("SettingsUnknownMemoryMode", r.MemoryMode);
         if (r.MemoryPreset is not null && !MemoryPresets.TryParse(r.MemoryPreset, out _))
-            return $"Nivel de memoria desconocido: {r.MemoryPreset}";
+            return HostTexts.Error("SettingsUnknownMemoryPreset", r.MemoryPreset);
         if (r.MoveRemoval is not null && !MoveRemovals.Contains(r.MoveRemoval))
-            return $"Forma de quitar el origen desconocida: {r.MoveRemoval}";
+            return HostTexts.Error("SettingsUnknownMoveRemoval", r.MoveRemoval);
+        if (r.Language is not null && !Hosting.ServerCulture.Languages.Contains(r.Language, StringComparer.OrdinalIgnoreCase))
+            return HostTexts.Error("SettingsUnknownLanguage", r.Language);
         if (ValidateCopy(r) is { } copyError) return copyError;
         if (r.CustomFolder is { } custom)
         {
             try { _ = Structure.Custom(custom); }
-            catch (ArgumentException) { return "Ese nombre de carpeta personalizada no es válido."; }
+            catch (ArgumentException) { return HostTexts.Error("SettingsBadCustomFolder"); }
         }
 
         lock (_sync)
@@ -160,6 +165,7 @@ public sealed partial class Settings
             if (r.ExplorerStructureMemory is { } em2) ExplorerStructureMemory = em2;
             if (r.ExplorerStructureCell is { } ec) ExplorerStructureCell = ec;
             if (r.MoveRemoval is not null) MoveRemoval = r.MoveRemoval;
+            if (r.Language is not null) Language = r.Language.ToLowerInvariant();
             ApplyCopy(r);
             // El preset manda: Básico e Intermedio aplican lo que resuelve el engine para este equipo.
             ApplyPreset(MemoryPresets.Parse(MemoryPreset));

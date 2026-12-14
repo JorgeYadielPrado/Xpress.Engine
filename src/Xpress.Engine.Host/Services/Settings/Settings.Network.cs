@@ -11,22 +11,22 @@ public sealed partial class Settings
         lock (_sync) return [.. NetworkShares];
     }
 
-    /// <summary>Registra una carpeta de red. Devuelve el error (en español) o null si todo fue bien.</summary>
-    public string? AddNetworkShare(string? path)
+    /// <summary>Registra una carpeta de red. Devuelve el error (texto y código fijo) o null si todo fue bien.</summary>
+    public HostError? AddNetworkShare(string? path)
     {
         var clean = path?.Trim() ?? "";
-        if (clean.Length == 0) return "Escribe la ruta de la carpeta de red.";
+        if (clean.Length == 0) return HostTexts.Error("ShareNeedPath");
         if (clean.Contains("://", StringComparison.Ordinal))
             return OperatingSystem.IsWindows()
-                ? @"Escribe la ruta como \\servidor\recurso."
-                : "Monta antes el recurso en el sistema y escribe la carpeta donde quedó (por ejemplo /Volumes/recurso).";
-        if (!Path.IsPathFullyQualified(clean)) return "La ruta tiene que ser completa.";
+                ? HostTexts.Error("ShareWindowsFormat")
+                : HostTexts.Error("ShareMountFirst");
+        if (!Path.IsPathFullyQualified(clean)) return HostTexts.Error("ShareNeedFullPath");
         clean = Path.TrimEndingDirectorySeparator(clean);
         // Al arrastrar puede llegar un fichero: solo valen carpetas.
-        if (File.Exists(clean)) return "Eso es un fichero: arrastra o escribe una carpeta.";
+        if (File.Exists(clean)) return HostTexts.Error("ShareIsFile");
         lock (_sync)
         {
-            if (NetworkShares.Contains(clean, StringComparer.OrdinalIgnoreCase)) return "Esa carpeta de red ya está registrada.";
+            if (NetworkShares.Contains(clean, StringComparer.OrdinalIgnoreCase)) return HostTexts.Error("ShareAlreadyRegistered");
             NetworkShares.Add(clean);
             Save();
         }

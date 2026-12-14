@@ -58,8 +58,8 @@ public sealed partial class MtpTargetDriver
         using var lease = _phone.Enter(where.PnpId, EditWait);
         var (folderPath, name) = Split(path);
         var parent = lease.Folder(where.StorageId, folderPath, create: false)
-            ?? throw new DirectoryNotFoundException($"MTP: no está la carpeta «{folderPath}».");
-        if (lease.List(parent).ContainsKey(name)) throw new IOException($"MTP: ya hay algo llamado «{name}».");
+            ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, folderPath);
+        if (lease.List(parent).ContainsKey(name)) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, name);
         lease.Run(s => s.CreateFolder(parent, name));
         lease.Forget(parent);
         lease.List(parent);   // lo visto, al día
@@ -72,15 +72,15 @@ public sealed partial class MtpTargetDriver
         var (toFolder, toName) = Split(to);
         // MTP renombra; mover a otra carpeta sería copiar y borrar.
         if (!string.Equals(fromFolder, toFolder, StringComparison.OrdinalIgnoreCase))
-            throw new NotSupportedException("MTP: solo se puede renombrar dentro de la misma carpeta.");
+            throw EngineErrors.Message(m => new NotSupportedException(m), MessageCode.PhoneRenameSameFolder);
         using var lease = _phone.Enter(where.PnpId, EditWait);
         var parent = lease.Folder(where.StorageId, fromFolder, create: false)
-            ?? throw new DirectoryNotFoundException($"MTP: no está la carpeta «{fromFolder}».");
+            ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, fromFolder);
         var entries = lease.List(parent);
-        if (!entries.TryGetValue(fromName, out var entry)) throw new FileNotFoundException($"MTP: no está «{from}».");
+        if (!entries.TryGetValue(fromName, out var entry)) throw EngineErrors.Reason(m => new FileNotFoundException(m), ReasonCode.PhoneItemMissing, from);
         // Solo cambia mayúsculas: es el mismo; si no, no se pisa a otro.
         if (!string.Equals(fromName, toName, StringComparison.OrdinalIgnoreCase) && entries.ContainsKey(toName))
-            throw new IOException($"MTP: ya hay algo llamado «{toName}».");
+            throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, toName);
         lease.Run(s => s.Rename(entry.Id, toName));
         lease.Forget(parent);
         if (entry.IsFolder) lease.ForgetTree(where.StorageId, from);   // el teléfono puede darle otro id
@@ -89,7 +89,7 @@ public sealed partial class MtpTargetDriver
 
     public void Delete(string path)
     {
-        if (path.Length == 0) throw new InvalidOperationException("MTP: la raíz no se borra.");
+        if (path.Length == 0) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneRootNotDeletable);
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, EditWait);
         var (folderPath, name) = Split(path);
@@ -113,7 +113,7 @@ public sealed partial class MtpTargetDriver
         }
         catch (System.Runtime.InteropServices.COMException e)
         {
-            throw new IOException($"MTP: no se pudo borrar «{name}»: {e.Message}", e);
+            throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneDeleteFailed, name, e.Message);
         }
         finally
         {
@@ -121,7 +121,7 @@ public sealed partial class MtpTargetDriver
             if (entry.IsFolder) lease.ForgetTree(where.StorageId, path);
         }
         // Se comprueba: solo está borrado si el teléfono ya no lo tiene.
-        if (StillThere()) throw new IOException($"MTP: el teléfono no dejó borrar «{name}».");
+        if (StillThere()) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefused, name);
 
         bool StillThere()
         {

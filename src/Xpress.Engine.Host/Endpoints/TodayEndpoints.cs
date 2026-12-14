@@ -26,7 +26,7 @@ public static class TodayEndpoints
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return Results.BadRequest(new { error = $"No se pudo guardar el día: {e.Message}" });
+                return Results.BadRequest(HostTexts.Error("TodaySaveFailed", e.Message));
             }
         });
         return app;

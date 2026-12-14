@@ -97,7 +97,7 @@ public sealed class LiveServer(XpressLiveOptions options, Settings settings, Sna
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or InvalidOperationException)
         {
             await app.DisposeAsync();
-            _error = $"No se pudo abrir el puerto {options.Port}: {e.Message}";
+            _error = HostTexts.Format("LivePortFailed", options.Port, e.Message);
             return;
         }
         _port = new Uri(app.Urls.First()).Port;
@@ -134,7 +134,7 @@ public sealed class LiveServer(XpressLiveOptions options, Settings settings, Sna
     private static readonly Lazy<string> Page = new(() =>
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("live/index.html")
-            ?? throw new InvalidOperationException("Falta la página en vivo en el ensamblado.");
+            ?? throw new InvalidOperationException("The live page is missing from the assembly.");   // error de compilación: en inglés, no por recursos
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     });

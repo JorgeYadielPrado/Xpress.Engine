@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatBytes, peerApi, type AppSettings, type CopyMode, type DropMode, type Device, type FeedItem, type MoveRemoval, type RemovePreview, type SessionView, type Snapshot, type SyncPreview, type TargetView } from './api';
+import { api, ApiError, formatBytes, peerApi, type AppSettings, type CopyMode, type DropMode, type Device, type FeedItem, type MoveRemoval, type RemovePreview, type SessionView, type Snapshot, type SyncPreview, type TargetView } from './api';
 import { Icon } from './icons';
 import { Confirm } from './Confirm';
 import { FilterSelect } from './FilterSelect';
@@ -128,7 +128,7 @@ export default function App() {
   const peerName = peerInfo?.name ?? 'el otro equipo';
   // Su foto, cada segundo, solo mientras se está en su página.
   const wanted = onPeer ? peer : null;
-  const [peerError, setPeerError] = useState<string>();
+  const [peerError, setPeerError] = useState<{ text: string; code?: string }>();
   const loadPeer = useCallback(async () => {
     if (!wanted) return undefined;
     try {
@@ -136,7 +136,7 @@ export default function App() {
       setPeerError(undefined);
       return { peer: wanted, snap };
     } catch (e) {
-      setPeerError(e instanceof Error ? e.message : String(e));
+      setPeerError(e instanceof ApiError ? { text: e.message, code: e.code } : { text: e instanceof Error ? e.message : String(e) });
       throw e;
     }
   }, [wanted]);
@@ -661,8 +661,8 @@ export default function App() {
             {onPeer && <div className="lhead"><Icon name="computer" size={12} />Destinos de {peerName}<span>{visible.length}</span></div>}
             {onPeer && !peerOnline && (
               <div className="blank"><Icon name="computer" size={22} />
-                <b>{peerError && !peerError.endsWith('no responde') && !peerError.startsWith('Failed') ? peerError : `${peerName} no responde`}</b>
-                <span>{peerError?.includes('versión anterior') ? 'Cuando tenga la última versión, sus destinos salen aquí.' : '¿Está su app abierta y en la misma red?'}</span>
+                <b>{peerError?.code && peerError.code !== 'PeerNotResponding' ? peerError.text : `${peerName} no responde`}</b>
+                <span>{peerError?.code === 'PeerOldVersion' ? 'Cuando tenga la última versión, sus destinos salen aquí.' : '¿Está su app abierta y en la misma red?'}</span>
               </div>
             )}
             {!onPeer && (isEmptyFilter(filter) || filter.readers) && readers.some(r => !r.isIsolated) && visible.length > 0 && (

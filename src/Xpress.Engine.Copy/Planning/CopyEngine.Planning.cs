@@ -36,11 +36,11 @@ public sealed partial class CopyEngine
                 {
                     await WaitForDeletesAsync(request.Job.Targets, ct).ConfigureAwait(false);
                     Plan(request);
-                    _health.Clear("planificador");
+                    _health.Clear(MessageCode.HealthPlanner);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    _health.Fault("planificador", e);
+                    _health.Fault(MessageCode.HealthPlanner, e);
                     PlanDropped(request.Job);
                 }
             }

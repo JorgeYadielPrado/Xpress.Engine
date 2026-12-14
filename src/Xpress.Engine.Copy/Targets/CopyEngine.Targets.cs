@@ -44,7 +44,7 @@ public sealed partial class CopyEngine
             var owner = marker is Guid id ? _state.Targets.FirstOrDefault(t => t.SessionId == id) : null;
             if (owner is { IsConnected: false })
             {
-                Reattach(owner, driver, "marca");
+                Reattach(owner, driver, ReconnectHow.Marker);
                 reattached = owner;
             }
             else if (owner is not null && Planner.PathComparer.Equals(owner.Root, full))
@@ -76,7 +76,7 @@ public sealed partial class CopyEngine
                     : [];
                 if (candidates.Count == 1)
                 {
-                    Reattach(candidates[0], driver, "identidad");
+                    Reattach(candidates[0], driver, ReconnectHow.Identity);
                     reattached = candidates[0];
                 }
                 else

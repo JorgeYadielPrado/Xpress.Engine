@@ -16,16 +16,16 @@ internal static class TargetLookup
         catch (IOException e) when (EngineErrors.ReasonOf(e) == ReasonCode.TargetBusy)
         {
             var file = EngineErrors.ArgsOf(e) is [_, string name, ..] ? name : "";
-            return Results.Json(new { error = Busy(file), busy = true, file }, statusCode: StatusCodes.Status409Conflict);
+            return Results.Json(new { error = Busy(file), code = file.Length == 0 ? "PhoneBusy" : "PhoneBusyFile", busy = true, file }, statusCode: StatusCodes.Status409Conflict);
         }
         catch (Exception e) when (DeleteService.IsRefusal(e))
         {
-            return Results.BadRequest(new { error = e.Message });
+            return Results.BadRequest(HostError.From(e));
         }
     }
 
     /// <summary>El aviso de «ocupado» de un celular, en palabras del usuario.</summary>
     public static string Busy(string file) => file.Length == 0
-        ? "El celular está ocupado copiando. Podrás entrar en cuanto termine el fichero en curso."
-        : $"El celular está copiando «{file}». Podrás entrar en cuanto termine ese fichero.";
+        ? HostTexts.Get("PhoneBusy")
+        : HostTexts.Format("PhoneBusyFile", file);
 }

@@ -29,10 +29,10 @@ public static class ShellPipe
             (job, copy) =>
             {
                 jobs.Add(job);
-                var to = copy.Target is null ? "todos los destinos"
+                var to = copy.Target is null ? HostTexts.Get("PipeAllTargets")
                     : devices.NameOf(engine.Targets.Where(t => DevicePaths.IsUnder(Path.GetFullPath(copy.Target), t.Root)).MaxBy(t => t.Root.Length)?.Root ?? copy.Target);
-                feed.Note($"Shell: {Format.Describe([.. copy.Sources])} a {to}", "acc");
+                feed.Note(HostTexts.Format("NoteShellCopy", Format.Describe([.. copy.Sources]), to), "acc");
             });
-        Console.WriteLine($"Tareas de copia por pipe: {pipeName}");
+        Console.WriteLine(HostTexts.Format("ConsolePipe", pipeName));
     }
 }

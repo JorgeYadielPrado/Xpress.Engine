@@ -159,7 +159,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 // Cancel (teléfono colgado) no es cancelar la copia: es un fallo del teléfono.
                 _phone.Drop();
                 _phone.CheckStillThere(_pnpId);
-                throw new IOException("MTP: el teléfono no respondió y se canceló la operación.", e);
+                throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneNoResponse);
             }
             catch
             {
@@ -228,7 +228,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 var entries = List(current);
                 if (entries.TryGetValue(part, out var entry))
                 {
-                    if (!entry.IsFolder) throw new IOException($"MTP: «{walked}» es un fichero, no una carpeta.");
+                    if (!entry.IsFolder) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNotAFolder, walked);
                     id = entry.Id;
                 }
                 else if (!create) return null;

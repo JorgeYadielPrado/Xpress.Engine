@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy;
 using Xpress.Engine.Devices.Platforms.Mtp;
 
 namespace Xpress.Engine.Devices.Tests;
@@ -215,7 +216,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             }
             if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
             if (phone.RefusesDeletes || phone.NoRecursiveDelete && phone._objects.Values.Any(o => o.Parent == objectId))
-                throw new IOException("MTP: el teléfono no dejó borrarlo.");   // lo que da WindowsMtp con S_FALSE
+                throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefusedItem);   // lo que da WindowsMtp con S_FALSE
             var gone = new Queue<string>([objectId]);
             while (gone.TryDequeue(out var id))
             {

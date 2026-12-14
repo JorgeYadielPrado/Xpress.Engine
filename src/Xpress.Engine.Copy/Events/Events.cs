@@ -110,8 +110,21 @@ public sealed record TargetDisconnected(int TargetId, string Root) : CopyEvent;
 /// </summary>
 public sealed record SourceSwitched(Guid ReaderId, string FromVolume, string ToVolume, string FromFolder, string ToFolder, int Files, long Bytes) : CopyEvent;
 
-/// <summary>Un destino desconectado volvió y continúa. <c>How</c>: marca, identidad, ruta o manual.</summary>
-public sealed record TargetReconnected(int TargetId, string OldRoot, string NewRoot, string How) : CopyEvent;
+/// <summary>Cómo se reconoció un destino que volvió.</summary>
+public enum ReconnectHow
+{
+    /// <summary>Por su marca de sesión en el disco.</summary>
+    Marker,
+    /// <summary>Por su identidad (todas las claves comunes iguales y lo ya copiado presente).</summary>
+    Identity,
+    /// <summary>Volvió en la misma ruta y sin marca que lo contradiga.</summary>
+    Path,
+    /// <summary>Lo reenganchó el cliente a mano.</summary>
+    Manual,
+}
+
+/// <summary>Un destino desconectado volvió y continúa. <c>How</c>: cómo se reconoció.</summary>
+public sealed record TargetReconnected(int TargetId, string OldRoot, string NewRoot, ReconnectHow How) : CopyEvent;
 
 /// <summary>
 /// Llegó un dispositivo que podría ser el de varias sesiones desconectadas: el engine no adivina.

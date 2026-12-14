@@ -19,5 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Host.Tests" />
+    <InternalsVisibleTo Include="xpress-engine-server" />
   </ItemGroup>
 </Project>

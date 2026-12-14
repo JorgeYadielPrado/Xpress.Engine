@@ -40,11 +40,12 @@ internal sealed partial class SharedReader
         get
         {
             // Se llama con CopyEngine.Sync ya cogido.
-            return $"paso={_step} escritores=[{string.Join("; ", _active.Select(l => $"T{l.Transfer.Id} {Path.GetFileName(l.Transfer.File.FullPath)} {l.Stage} prev={(l.Previous.IsCompleted ? "ok" : "esperando")}"))}]";
+            return $"step={_step} writers=[{string.Join("; ", _active.Select(l => $"T{l.Transfer.Id} {Path.GetFileName(l.Transfer.File.FullPath)} {l.Stage} prev={(l.Previous.IsCompleted ? "ok" : "waiting")}"))}]";
         }
     }
     private readonly HashSet<Lane> _active = [];
-    private volatile string _step = "inicio";
+    // Paso actual, solo para el volcado de diagnóstico (en inglés, no por recursos).
+    private volatile string _step = "start";
 
     /// <summary>Pendientes de este lector. Bajo <see cref="CopyEngine.Sync"/>.</summary>
     public TransferQueue Pending { get; } = new();
@@ -117,7 +118,7 @@ internal sealed partial class SharedReader
                 Stats.State = ReaderState.Idle;
                 return;
             }
-            _step = $"esperando a {lanes.Length} escritores";
+            _step = $"waiting for {lanes.Length} writers";
             Stats.State = ReaderState.Finished;
             await Task.WhenAll(lanes).ConfigureAwait(false);
         }
@@ -148,12 +149,12 @@ internal sealed partial class SharedReader
                 // Si otro obrero lee, el lector está leyendo: no se dice que espera.
                 if (batch.Count == 0 && helper is null && index == 0 && !Stats.IsReading && paused)
                 {
-                    _step = "lector en pausa";
+                    _step = "reader paused";
                     Stats.State = ReaderState.Paused;
                 }
                 else if (batch.Count == 0 && helper is null && index == 0 && !Stats.IsReading)
                 {
-                    _step = waitingForRoom ? "esperando a que un destino escriba lo que tiene" : "esperando a destinos pausados";
+                    _step = waitingForRoom ? "waiting for a target to write what it has" : "waiting for paused targets";
                     Stats.State = waitingForRoom ? ReaderState.WaitingWriters
                         : Pending.Any(t => t.Target.CanWork) ? ReaderState.WaitingWriters : ReaderState.WaitingPaused;
                 }
@@ -170,7 +171,7 @@ internal sealed partial class SharedReader
                 continue;
             }
 
-            _step = $"leyendo {Path.GetFileName(batch[0].File.FullPath)}";
+            _step = $"reading {Path.GetFileName(batch[0].File.FullPath)}";
             try { await CopyFileAsync(batch, helper, slot, ct).ConfigureAwait(false); }
             finally
             {

@@ -10,6 +10,7 @@ public static class SettingsEndpoints
         var engine = app.ServiceProvider.GetRequiredService<CopyEngine>();
         var settings = app.ServiceProvider.GetRequiredService<Settings>();
         var devices = app.ServiceProvider.GetRequiredService<DeviceCatalog>();
+        var shares = app.ServiceProvider.GetRequiredService<Xpress.Engine.Devices.NetworkShareProvider>();
 
         app.MapGet("/api/settings", () => settings.View(engine));
 
@@ -18,9 +19,10 @@ public static class SettingsEndpoints
         {
             var error = settings.Apply(request);
             settings.ApplyTo(engine);
+            shares.Culture = Hosting.ServerCulture.Current;   // el idioma, también en las carpetas de red
             IndexDepths.ApplyAll(engine, settings, devices.Scan());
             devices.Invalidate();   // que la próxima lectura de dispositivos ya vea la profundidad nueva
-            return error is null ? Results.Ok(settings.View(engine)) : Results.BadRequest(new { error });
+            return error is null ? Results.Ok(settings.View(engine)) : Results.BadRequest(error);
         });
         return app;
     }

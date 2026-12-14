@@ -69,16 +69,16 @@ public sealed partial class Settings
         || engine.Options.RecordOutsideCopies != RecordOutsideCopies
         || engine.Options.SessionMarkerValidity != TimeSpan.FromHours(SessionValidityHours));
 
-    private string? ValidateCopy(SettingsRequest r)
+    private HostError? ValidateCopy(SettingsRequest r)
     {
         if (r.SmallFiles is not null && !SmallFileModes.Contains(r.SmallFiles))
-            return $"Copia de pequeños desconocida: {r.SmallFiles}";
+            return HostTexts.Error("SettingsUnknownSmallFiles", r.SmallFiles);
         if (r.SmallFileLimitKb is { } kb && !SmallFileLimitsKb.Contains(kb))
-            return $"Límite de pequeños no admitido: {kb} KB";
+            return HostTexts.Error("SettingsBadSmallLimit", kb);
         if (r.SharedChunkMb is { } mb && !SharedChunksMb.Contains(mb))
-            return $"Trozo compartido no admitido: {mb} MB";
+            return HostTexts.Error("SettingsBadSharedChunk", mb);
         if (r.SessionValidityHours is { } h && !SessionValiditiesHours.Contains(h))
-            return $"Validez de sesión no admitida: {h} h";
+            return HostTexts.Error("SettingsBadSessionValidity", h);
         return null;
     }
 

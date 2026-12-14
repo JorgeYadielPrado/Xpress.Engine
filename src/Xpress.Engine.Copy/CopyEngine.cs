@@ -71,9 +71,9 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
 
         // Los servicios de fondo arrancan los últimos, con todo lo demás ya listo. Se supervisan: si
         // uno falla, se registra y se reinicia. Un bucle nunca puede quedarse muerto en silencio.
-        _telemetry = _health.SuperviseAsync("telemetría", _telemetryService.RunAsync, _shutdown.Token);
-        _planner = _health.SuperviseAsync("planificador", RunPlannerAsync, _shutdown.Token);
-        _watch = _health.SuperviseAsync("reconexión", _reconnect.RunAsync, _shutdown.Token);
+        _telemetry = _health.SuperviseAsync(MessageCode.HealthTelemetry, _telemetryService.RunAsync, _shutdown.Token);
+        _planner = _health.SuperviseAsync(MessageCode.HealthPlanner, RunPlannerAsync, _shutdown.Token);
+        _watch = _health.SuperviseAsync(MessageCode.HealthReconnect, _reconnect.RunAsync, _shutdown.Token);
     }
 
     /// <summary>Crea un engine. Sin argumentos, usa los valores por defecto.</summary>

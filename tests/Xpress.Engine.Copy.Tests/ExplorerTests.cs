@@ -621,7 +621,7 @@ public sealed class ExplorerTests
         Assert.Equal([Path.Combine("Show", "mia.bin")], deleted.Where(e => e.Reason is null).Select(e => e.Path));
         Assert.Equal(
             new[] { Path.Combine("Show", "T1", "x.bin"), Path.Combine("Show", "T1", "y.bin"), Path.Combine("Show", "a.bin") },
-            deleted.Where(e => e.Reason == CopyEngine.OutsideDeleteReason).Select(e => e.Path).Order(StringComparer.Ordinal));
+            deleted.Where(e => e.Code == ReasonCode.DeletedOutside).Select(e => e.Path).Order(StringComparer.Ordinal));
         Assert.Equal(1_000, deleted.Single(e => e.Path == Path.Combine("Show", "a.bin")).Size);
     }
 
@@ -671,7 +671,7 @@ public sealed class ExplorerTests
         Assert.Equal(
             new[] { Path.Combine("Fotos", "2024", "viaje.jpg"), Path.Combine("Musica", "tema.mp3") },
             deleted.Select(e => e.Path).Order(StringComparer.Ordinal));
-        Assert.All(deleted, e => Assert.Equal(CopyEngine.OutsideDeleteReason, e.Reason));
+        Assert.All(deleted, e => Assert.Equal(ReasonCode.DeletedOutside, e.Code));
     }
 
     [Fact]
@@ -705,10 +705,10 @@ public sealed class ExplorerTests
             File.Move(Path.Combine(dst.Path, "Fotos", "vieja.jpg"), Path.Combine(dst.Path, "Fotos", "renombrada.jpg"));
             dst.File("Pelis/Nueva/peli.mkv", 2_000_000, seed: 2);
             await Until(() => DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now))
-                .Count(e => e.Reason == CopyEngine.OutsideCopyReason) == 2, "copias de fuera anotadas");
+                .Count(e => e.Code == ReasonCode.CopiedOutside) == 2, "copias de fuera anotadas");
             await Task.Delay(4000, Ct);   // nada más llega tarde
         }
-        var outside = DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now)).Where(e => e.Reason == CopyEngine.OutsideCopyReason).ToList();
+        var outside = DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now)).Where(e => e.Code == ReasonCode.CopiedOutside).ToList();
         Assert.All(outside, e => Assert.Equal(HistoryEvent.Copied, e.Event));
         Assert.Equal(
             new[] { Path.Combine("Fotos", "video.mp4"), Path.Combine("Pelis", "Nueva", "peli.mkv") },

@@ -15,14 +15,16 @@ public sealed class AutoAttach
     public AutoAttach(CopyEngine engine, EventFeed feed, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options)
     {
         _attacher = new DeviceAttacher<Device>(engine, new Policy(engine, settings, scanner, options));
-        _attacher.ScanFailed += e => feed.Note($"Error al revisar dispositivos: {e.Message}", "bad");
+        _attacher.ScanFailed += e => feed.Note(HostTexts.Format("NoteScanFailed", e.Message), "bad");
         if (DeviceProvider.Phones is { } phones)
-            phones.ReadFailed += (device, e) => feed.Note($"No se pudo leer el celular ({device}): {e.Message}", "warn");
+            phones.ReadFailed += (device, e) => feed.Note(HostTexts.Format("NotePhoneReadFailed", device, e.Message), "warn");
         _attacher.Attached += (device, target) =>
-            feed.Note($"{device.Name} conectado: listo como destino ({(target.Config.Read is IsolatedRead ? "aislado" : "compartido")}, {(target.WriteMode == WriteMode.Unbuffered ? "sin búfer" : "con búfer")})", "acc");
-        _attacher.AttachFailed += (device, e) => feed.Note($"{device.Name}: no se puede usar como destino ({e.Message})", "bad");
-        _attacher.FolderRestored += device => feed.Note($"{device.Name}: su carpeta se había borrado; se creó otra vez", "warn");
-        _attacher.FolderRestoreFailed += (device, e) => feed.Note($"{device.Name}: no se pudo recrear la carpeta ({e.Message})", "bad");
+            feed.Note(HostTexts.Format("NoteAttached", device.Name,
+                HostTexts.Get(target.Config.Read is IsolatedRead ? "ReadIsolated" : "ReadShared"),
+                HostTexts.Get(target.WriteMode == WriteMode.Unbuffered ? "WriteUnbuffered" : "WriteBuffered")), "acc");
+        _attacher.AttachFailed += (device, e) => feed.Note(HostTexts.Format("NoteCannotBeTarget", device.Name, e.Message), "bad");
+        _attacher.FolderRestored += device => feed.Note(HostTexts.Format("NoteFolderRestored", device.Name), "warn");
+        _attacher.FolderRestoreFailed += (device, e) => feed.Note(HostTexts.Format("NoteFolderRestoreFailed", device.Name, e.Message), "bad");
         // Si la categoría o el override cambiaron mientras estaba desconectado, al volver se aplica
         // la profundidad que dicen los ajustes (antes se quedaba la de cuando se conectó).
         _attacher.Scanned += devices =>

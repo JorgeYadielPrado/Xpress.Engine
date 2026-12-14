@@ -89,7 +89,7 @@ public sealed partial class CopyEngine
         foreach (var (path, reason) in done.Failed ?? [])
         {
             job.PlanFailures++;
-            _history.Device(target, HistoryEvent.Failed, Rel(path), "", 0, reason.Text);
+            _history.Device(target, HistoryEvent.Failed, Rel(path), "", 0, reason);
             _hub.Publish(new ItemFailed(job.Id, path, reason.Text) { Code = reason.Code });
         }
         return placed;

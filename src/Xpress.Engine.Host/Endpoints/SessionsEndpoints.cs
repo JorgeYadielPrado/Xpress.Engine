@@ -5,7 +5,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// <summary>Copia sin terminar (apagón, cierre) y sesiones guardadas.</summary>
 public static class SessionsEndpoints
 {
-    private const string Gone = "Esa sesión ya no existe.";
+    private static string Gone => HostTexts.Get("SessionGone");
 
     public static IEndpointRouteBuilder MapSessionsEndpoints(this IEndpointRouteBuilder app)
     {
@@ -17,8 +17,8 @@ public static class SessionsEndpoints
 
         app.MapPost("/api/recovery/continue", () =>
         {
-            if (sessions.Recovery() is not { } r) return Results.BadRequest(new { error = "No hay ninguna copia sin terminar." });
-            if (restorer.Continue(r, "Copia sin terminar retomada") is { } error) return Results.BadRequest(new { error });
+            if (sessions.Recovery() is not { } r) return Results.BadRequest(HostTexts.Error("NoUnfinishedCopy"));
+            if (restorer.Continue(r, HostTexts.Get("UnfinishedResumed")) is { } error) return Results.BadRequest(error);
             sessions.DiscardRecovery();
             return Results.Ok();
         });
@@ -26,16 +26,16 @@ public static class SessionsEndpoints
         app.MapPost("/api/recovery/discard", () =>
         {
             sessions.DiscardRecovery();
-            feed.Note("Copia sin terminar descartada", "warn");
+            feed.Note(HostTexts.Get("NoteUnfinishedDiscarded"), "warn");
             return Results.Ok();
         });
 
         app.MapPost("/api/recovery/save", (SaveSessionRequest request) =>
         {
             var error = sessions.SaveRecovery(request.Name, request.Replace ?? false);
-            if (error == "exists") return Results.Conflict(new { error = "Ya hay una sesión guardada con ese nombre." });
-            if (error is not null) return Results.BadRequest(new { error });
-            feed.Note($"Copia sin terminar guardada como «{request.Name!.Trim()}»", "acc");
+            if (error?.Code == "SessionNameExists") return Results.Conflict(error);
+            if (error is not null) return Results.BadRequest(error);
+            feed.Note(HostTexts.Format("NoteUnfinishedSaved", request.Name!.Trim()), "acc");
             return Results.Ok();
         });
 
@@ -44,16 +44,16 @@ public static class SessionsEndpoints
         // Cargar una sesión guardada: se continúa y deja de estar en la lista (ahora es trabajo en curso).
         app.MapPost("/api/sessions/{name}/load", (string name) =>
         {
-            if (sessions.Load(name) is not { } session) return Results.NotFound(new { error = Gone });
-            if (restorer.Continue(session, $"Sesión «{name}» cargada") is { } error) return Results.BadRequest(new { error });
+            if (sessions.Load(name) is not { } session) return Results.NotFound(HostTexts.Error("SessionGone"));
+            if (restorer.Continue(session, HostTexts.Format("SessionLoaded", name)) is { } error) return Results.BadRequest(error);
             sessions.Delete(name);
             return Results.Ok();
         });
 
         app.MapDelete("/api/sessions/{name}", (string name) =>
         {
-            if (!sessions.Delete(name)) return Results.NotFound(new { error = Gone });
-            feed.Note($"Sesión «{name}» borrada", "warn");
+            if (!sessions.Delete(name)) return Results.NotFound(HostTexts.Error("SessionGone"));
+            feed.Note(HostTexts.Format("NoteSessionDeleted", name), "warn");
             return Results.Ok();
         });
         return app;

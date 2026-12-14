@@ -434,7 +434,7 @@ public sealed partial class CopyEngine
         if (countAsOpen) t.Job.Open--;
         Forget(t);
         _journal.MarkDirty();
-        _history.File(t, HistoryEvent.Failed, reason);
+        _history.File(t, HistoryEvent.Failed, why);
         _hub.Publish(new FileFailed(t.Info, reason) { Code = why.Code });
         t.Job.TryFinish(_hub);
         if (!t.Target.Work.HasOpenWork) TargetIdle(t.Target);

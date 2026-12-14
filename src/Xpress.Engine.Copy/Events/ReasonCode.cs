@@ -85,4 +85,46 @@ public enum ReasonCode
     /// reintentos y espera su turno.
     /// </summary>
     DeviceBusy,
+
+    /// <summary>Lo borraron fuera de la app (no lo borró el engine).</summary>
+    DeletedOutside,
+
+    /// <summary>Lo copiaron al destino fuera de la app.</summary>
+    CopiedOutside,
+
+    /// <summary>El teléfono no guardó el fichero ({0}: su nombre).</summary>
+    PhoneNotSaved,
+
+    /// <summary>No está esa carpeta en el teléfono ({0}).</summary>
+    PhoneFolderMissing,
+
+    /// <summary>En el teléfono ya hay algo con ese nombre ({0}).</summary>
+    PhoneNameTaken,
+
+    /// <summary>No está eso en el teléfono ({0}).</summary>
+    PhoneItemMissing,
+
+    /// <summary>No se pudo borrar en el teléfono ({0}: nombre; {1}: el error del sistema).</summary>
+    PhoneDeleteFailed,
+
+    /// <summary>El teléfono no dejó borrar ({0}).</summary>
+    PhoneDeleteRefused,
+
+    /// <summary>El teléfono no dejó borrar un objeto sin nombre conocido.</summary>
+    PhoneDeleteRefusedItem,
+
+    /// <summary>El teléfono no devolvió la carpeta creada ({0}).</summary>
+    PhoneFolderNotReturned,
+
+    /// <summary>El teléfono no deja renombrar ({0}: el nombre nuevo).</summary>
+    PhoneRenameRefused,
+
+    /// <summary>El teléfono no aceptó los datos.</summary>
+    PhoneDataRejected,
+
+    /// <summary>El teléfono no respondió y se canceló la operación.</summary>
+    PhoneNoResponse,
+
+    /// <summary>En el camino hay un fichero donde se esperaba una carpeta ({0}).</summary>
+    PhoneNotAFolder,
 }

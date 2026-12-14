@@ -85,4 +85,28 @@ public enum MessageCode
     DriverNoFileSystem,
     /// <summary><see cref="EngineOptions.SpeedSamples"/> tiene que ser al menos 1.</summary>
     SpeedSamplesPositive,
+    /// <summary>Nombre del servicio de telemetría en la salud.</summary>
+    HealthTelemetry,
+    /// <summary>Nombre del planificador en la salud.</summary>
+    HealthPlanner,
+    /// <summary>Nombre de la reconexión en la salud.</summary>
+    HealthReconnect,
+    /// <summary>Nombre del vigilante de dispositivos en la salud.</summary>
+    HealthWatcher,
+    /// <summary>Nombre de la sonda de dispositivo en la salud.</summary>
+    HealthDeviceProbe,
+    /// <summary>Nombre del trabajo de fondo en la salud.</summary>
+    HealthBackground,
+    /// <summary>Una E/S abandonada falló al volver.</summary>
+    HealthAbandonedIo,
+    /// <summary>Una E/S abandonada no volvió al cerrar.</summary>
+    HealthAbandonedIoOnClose,
+    /// <summary>La subida al teléfono ya se cerró.</summary>
+    PhoneUploadClosed,
+    /// <summary>El teléfono solo renombra dentro de la misma carpeta.</summary>
+    PhoneRenameSameFolder,
+    /// <summary>La raíz del teléfono no se borra.</summary>
+    PhoneRootNotDeletable,
+    /// <summary>MTP solo escribe a continuación: llegó una escritura fuera de orden ({0}: posición; {1}: lo escrito).</summary>
+    PhoneWriteNotSequential,
 }

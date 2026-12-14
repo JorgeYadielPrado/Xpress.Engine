@@ -31,7 +31,8 @@ public enum HistoryEvent
 /// <param name="Size">Tamaño en bytes.</param>
 /// <param name="Repeat">Ya se había entregado a ese destino en la sesión: no es una entrega nueva.</param>
 /// <param name="Ms">Lo que tardó en copiarse (0 si no se sabe).</param>
-/// <param name="Reason">Por qué falló.</param>
+/// <param name="Reason">Por qué falló, o por qué se anotó (un cambio de fuera), en el idioma del engine.</param>
+/// <param name="Code">El código estable de <paramref name="Reason"/>, para reconocerla sin mirar el texto.</param>
 public sealed record HistoryEntry(
     DateTime At,
     HistoryEvent Event,
@@ -44,7 +45,8 @@ public sealed record HistoryEntry(
     long Size,
     bool Repeat,
     long Ms,
-    string? Reason);
+    string? Reason,
+    ReasonCode? Code = null);
 
 /// <summary>
 /// Historial del engine: lo copiado y lo fallido, un fichero por día (<c>aaaa-mm-dd.jsonl</c>, día

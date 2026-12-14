@@ -52,7 +52,7 @@ public sealed class PeerDiscovery(EventFeed feed) : IDisposable
         }
         catch (SocketException e)
         {
-            feed.Note($"Red: no se puede escuchar anuncios en el puerto {port} ({e.Message}). Añade los equipos por su IP.", "warn");
+            feed.Note(HostTexts.Format("NoteDiscoveryFailed", port, e.Message), "warn");
             return;
         }
         _ = Listen(udp, me.Id);

@@ -16,7 +16,7 @@ public static class ReadersEndpoints
         {
             var result = engine.SwitchSource(request.Root, request.To);
             if (result.Switched)
-                feed.Note($"Lector {devices.ReaderName(request.Root)} → {devices.ReaderName(request.To)}: {result.Files} fichero{(result.Files == 1 ? "" : "s")} pendiente{(result.Files == 1 ? "" : "s")} se leen ahora de {result.ToFolder}", "acc");
+                feed.Note(HostTexts.Plural("NoteReaderSwitched", result.Files, devices.ReaderName(request.Root), devices.ReaderName(request.To), result.ToFolder), "acc");
             return Results.Ok(new
             {
                 result.Switched,
@@ -39,14 +39,14 @@ public static class ReadersEndpoints
         {
             var result = engine.AddReaderHelper(request.Root, request.Folder);
             if (result.Added)
-                feed.Note($"{devices.ReaderName(request.Folder)} ayuda a {devices.ReaderName(request.Root)}: tiene {result.Files} de los ficheros pendientes", "acc");
+                feed.Note(HostTexts.Format("NoteReaderHelps", devices.ReaderName(request.Folder), devices.ReaderName(request.Root), result.Files), "acc");
             return Results.Ok(result);
         });
 
         app.MapPost("/api/readers/unhelp", (ReaderHelperRequest request) =>
         {
             if (engine.RemoveReaderHelper(request.Root, request.Folder))
-                feed.Note($"{devices.ReaderName(request.Folder)} ya no ayuda a {devices.ReaderName(request.Root)}", "mute");
+                feed.Note(HostTexts.Format("NoteReaderNoLongerHelps", devices.ReaderName(request.Folder), devices.ReaderName(request.Root)), "mute");
             return Results.Ok();
         });
 
@@ -54,14 +54,14 @@ public static class ReadersEndpoints
         app.MapPost("/api/readers/pause", (ReaderRequest request) =>
         {
             if (engine.PauseReader(request.Root))
-                feed.Note($"Lector {devices.ReaderName(request.Root)} en pausa: termina lo que lee y no empieza nada más", "warn");
+                feed.Note(HostTexts.Format("NoteReaderPaused", devices.ReaderName(request.Root)), "warn");
             return Results.Ok();
         });
 
         app.MapPost("/api/readers/resume", (ReaderRequest request) =>
         {
             if (engine.ResumeReader(request.Root))
-                feed.Note($"Lector {devices.ReaderName(request.Root)} continúa", "ok");
+                feed.Note(HostTexts.Format("NoteReaderResumed", devices.ReaderName(request.Root)), "ok");
             return Results.Ok();
         });
 
@@ -69,7 +69,7 @@ public static class ReadersEndpoints
         {
             var cancelled = engine.CancelReader(request.Root);
             if (cancelled > 0)
-                feed.Note($"Lector {devices.ReaderName(request.Root)} cancelado: {cancelled} copia{(cancelled == 1 ? "" : "s")} pendiente{(cancelled == 1 ? "" : "s")} sin hacer", "warn");
+                feed.Note(HostTexts.Plural("NoteReaderCancelled", cancelled, devices.ReaderName(request.Root)), "warn");
             return Results.Ok(new { cancelled });
         });
         return app;

@@ -13,10 +13,10 @@ internal sealed partial class SharedReader
             await Task.Yield();
             // Su turno: el destino termina antes el fichero anterior. Si se pausa mientras espera,
             // se suelta (se copiará entero al continuar) para no retener RAM.
-            lane.Stage = "esperando turno";
+            lane.Stage = "waiting for turn";
             await WaitTurnAsync(lane).ConfigureAwait(false);
             lane.Token.ThrowIfCancellationRequested();   // cancelado mientras esperaba: ni se abre
-            lane.Stage = "escribiendo";
+            lane.Stage = "writing";
 
             await _engine.Guard.EnsureMarkerAsync(_engine.Markers, t.Target).ConfigureAwait(false);   // marca de sesión antes de escribir nada
             // Hueco entre ficheros: el anterior ya se cerró y este aún no se abrió. Se mide exacto.
@@ -52,7 +52,7 @@ internal sealed partial class SharedReader
 
             lane.Token.ThrowIfCancellationRequested();
             if (lane.Failure is { } failure) throw failure;
-            lane.Stage = "sellando";
+            lane.Stage = "sealing";
             await _engine.Guard.CompleteAsync(lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
             _engine.OnCompleted(t);
         }
@@ -72,7 +72,7 @@ internal sealed partial class SharedReader
         try
         {
             await Task.Yield();
-            lane.Stage = "esperando turno";
+            lane.Stage = "waiting for turn";
             await WaitTurnAsync(lane).ConfigureAwait(false);
             lane.Token.ThrowIfCancellationRequested();
             if (lane.Transfer.Target.PauseState.MustStop)
@@ -80,7 +80,7 @@ internal sealed partial class SharedReader
                 lane.Detach();   // pausado antes de empezar: vuelve a la cola
                 lane.Token.ThrowIfCancellationRequested();
             }
-            lane.Stage = "copiando entero";
+            lane.Stage = "copying whole";
             await DirectCopy.CopyAsync(_engine, lane.Transfer, part => lane.Writer = part, lane.Token).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -181,7 +181,7 @@ internal sealed partial class SharedReader
                 });
         }
 
-        public volatile string Stage = "creado";
+        public volatile string Stage = "created";
 
         /// <summary>El fichero anterior de este destino: este empieza a escribir cuando aquel termina.</summary>
         public Task Previous { get; set; } = Task.CompletedTask;

@@ -36,11 +36,11 @@ internal sealed class TelemetryService(
                 {
                     io.OnTelemetryTick();
                     Tick();
-                    health.Clear("telemetría");
+                    health.Clear(MessageCode.HealthTelemetry);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    health.Fault("telemetría", e);
+                    health.Fault(MessageCode.HealthTelemetry, e);
                 }
             }
         }

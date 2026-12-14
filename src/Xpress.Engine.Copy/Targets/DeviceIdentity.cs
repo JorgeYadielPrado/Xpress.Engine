@@ -42,5 +42,5 @@ public sealed class DeviceIdentity
         return common > 0;
     }
 
-    public override string ToString() => IsEmpty ? "(sin identidad)" : string.Join(", ", Values.Select(kv => $"{kv.Key}={kv.Value}"));
+    public override string ToString() => IsEmpty ? "(no identity)" : string.Join(", ", Values.Select(kv => $"{kv.Key}={kv.Value}"));
 }

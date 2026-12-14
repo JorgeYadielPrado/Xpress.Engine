@@ -31,15 +31,14 @@ internal static class PeerHttp
 
     public static Uri Url(string address, int port, string path) => new UriBuilder(Uri.UriSchemeHttps, address, port, path).Uri;
 
-    /// <summary>El motivo de un fallo, dicho para el usuario.</summary>
-    public static string Describe(Exception e, string name) => e switch
+    /// <summary>El motivo de un fallo, dicho para el usuario y con su código fijo.</summary>
+    public static HostError Describe(Exception e, string name) => e switch
     {
         HttpRequestException { InnerException: AuthenticationException } =>
-            $"El certificado de {name} cambió: quítalo y vuelve a emparejar",
+            HostTexts.Error("PeerCertificateChanged", name),
         HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized } =>
-            $"{name} ya no está emparejado con este equipo",
-        TaskCanceledException or TimeoutException => "No responde",
-        HttpRequestException h => h.Message,
-        _ => e.Message,
+            HostTexts.Error("PeerNoLongerPaired", name),
+        TaskCanceledException or TimeoutException => HostTexts.Error("PeerNotResponding", name),
+        _ => HostError.From(e),   // sin código: es el mensaje del sistema, tal cual
     };
 }

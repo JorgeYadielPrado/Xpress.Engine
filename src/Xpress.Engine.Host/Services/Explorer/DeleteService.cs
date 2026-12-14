@@ -4,7 +4,7 @@ using System.Threading.Channels;
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Resultado de un borrado pedido desde el explorador: lo que devolver, o el error.</summary>
-public sealed record DeleteOutcome(object? Result, string? Error);
+public sealed record DeleteOutcome(object? Result, HostError? Error);
 
 /// <summary>Cómo van los borrados de un destino: el que se hace ahora y cuántos esperan detrás.</summary>
 public sealed record DeleteStatus(DeleteProgress? Current, int Queued);
@@ -72,7 +72,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     public async Task<DeleteOutcome> DeleteAsync(Target t, string[] paths, string? keep = null)
     {
         if (devices.DeviceOf(t.Root) is { CanDelete: false } device)
-            return new(null, $"{device.Name} no deja borrar: actívalo en Dispositivos.");
+            return new(null, HostTexts.Error("DeviceDeleteNotAllowed", device.Name));
         var done = new TaskCompletionSource<DeleteResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var edits = paths.Select(p => new PendingEdit("delete", p)).ToList();
         var queued = Enqueue(t, async job =>
@@ -97,7 +97,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         }
         catch (Exception e) when (IsRefusal(e))
         {
-            return new(null, e.Message);
+            return new(null, HostError.From(e));
         }
     }
 
@@ -146,12 +146,12 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         try
         {
             var result = await done.Task.ConfigureAwait(false);
-            if (note?.Invoke(result) is { } text) feed.Note($"{devices.NameOf(t.Root)}: {text}", "acc");
+            if (note?.Invoke(result) is { } text) feed.Note(HostTexts.Format("NoteDeviceText", devices.NameOf(t.Root), text), "acc");
             return new(result, null);
         }
         catch (Exception e) when (IsRefusal(e))
         {
-            return new(null, e.Message);
+            return new(null, HostError.From(e));
         }
     }
 
@@ -173,11 +173,11 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         try
         {
             var result = await task.ConfigureAwait(false);
-            if (note?.Invoke(result) is { } text) feed.Note($"{devices.NameOf(t.Root)}: {text}", "acc");
+            if (note?.Invoke(result) is { } text) feed.Note(HostTexts.Format("NoteDeviceText", devices.NameOf(t.Root), text), "acc");
         }
         catch (Exception e) when (IsRefusal(e))
         {
-            feed.Note($"{devices.NameOf(t.Root)}: no se pudo: {e.Message}", "warn");
+            feed.Note(HostTexts.Format("NoteActionFailed", devices.NameOf(t.Root), e.Message), "warn");
         }
     }
 
@@ -194,7 +194,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
             var name = devices.NameOf(t.Root);
             if (plan.Refused is not null || devices.DeviceOf(t.Root) is { CanDelete: false } || plan.Remove.Count == 0 && plan.InWork.Count == 0)
             {
-                if (plan.Different.Count > 0) feed.Note($"{name}: {plan.Different.Count} distintos de lo tirado, se dejan", "warn");
+                if (plan.Different.Count > 0) feed.Note(HostTexts.Format("NoteRemoveDifferentKept", name, plan.Different.Count), "warn");
                 continue;
             }
             started++;
@@ -245,26 +245,28 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         try
         {
             var result = await t.RemoveDroppedAsync(plan, job, job.Token).ConfigureAwait(false);
-            feed.Note($"{name}: {(result.Cancelled ? "cancelado; " : "")}quitados {result.Files} ficheros ({Format.Size(result.Bytes)})"
-                + (plan.InWork.Count > 0 ? $", {plan.InWork.Count} fuera de la lista de trabajo" : "")
-                + (plan.Different.Count > 0 ? $", {plan.Different.Count} distintos se dejaron" : "")
-                + (result.Failed.Count > 0 ? $", {result.Failed.Count} sin quitar: {result.Failed[0].Reason}" : ""),
+            feed.Note(HostTexts.Format("NoteRemoveDone", name, result.Cancelled ? HostTexts.Get("NoteRemoveCancelledPrefix") : "",
+                    HostTexts.Plural("CountFiles", result.Files), Format.Size(result.Bytes))
+                + (plan.InWork.Count > 0 ? HostTexts.Format("NoteRemoveOutsideWork", plan.InWork.Count) : "")
+                + (plan.Different.Count > 0 ? HostTexts.Format("NoteRemoveDifferentLeft", plan.Different.Count) : "")
+                + (result.Failed.Count > 0 ? HostTexts.Format("NoteRemoveNotRemoved", result.Failed.Count, result.Failed[0].Reason) : ""),
                 result.Failed.Count > 0 || plan.Different.Count > 0 ? "warn" : "acc");
         }
         catch (OperationCanceledException)
         {
-            feed.Note($"{name}: quitar lo tirado cancelado", "warn");
+            feed.Note(HostTexts.Format("NoteRemoveCancelled", name), "warn");
         }
         catch (Exception e) when (IsRefusal(e))
         {
-            feed.Note($"{name}: no se pudo quitar: {e.Message}", "warn");
+            feed.Note(HostTexts.Format("NoteRemoveFailed", name, e.Message), "warn");
         }
     }
 
     private object Done(Target t, DeleteResult result)
     {
-        feed.Note($"{devices.NameOf(t.Root)}: {(result.Cancelled ? "borrado cancelado; " : "")}borrados {result.Files} ficheros ({Format.Size(result.Bytes)})"
-            + (result.Failed.Count > 0 ? $", {result.Failed.Count} sin borrar: {result.Failed[0].Reason}" : ""),
+        feed.Note(HostTexts.Format("NoteDeleteDone", devices.NameOf(t.Root), result.Cancelled ? HostTexts.Get("NoteDeleteCancelledPrefix") : "",
+                HostTexts.Plural("CountFiles", result.Files), Format.Size(result.Bytes))
+            + (result.Failed.Count > 0 ? HostTexts.Format("NoteDeleteNotDeleted", result.Failed.Count, result.Failed[0].Reason) : ""),
             result.Failed.Count > 0 ? "warn" : "acc");
         return new { result.Files, result.Bytes, result.Cancelled, Running = false, Queued = 0, Failed = result.Failed.Select(f => new { f.Path, f.Reason }) };
     }
@@ -274,11 +276,11 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         try { Done(t, await task.ConfigureAwait(false)); }
         catch (OperationCanceledException)
         {
-            feed.Note($"{devices.NameOf(t.Root)}: borrado cancelado", "warn");
+            feed.Note(HostTexts.Format("NoteDeleteCancelled", devices.NameOf(t.Root)), "warn");
         }
         catch (Exception e) when (IsRefusal(e))
         {
-            feed.Note($"{devices.NameOf(t.Root)}: no se pudo borrar: {e.Message}", "warn");
+            feed.Note(HostTexts.Format("NoteDeleteFailed", devices.NameOf(t.Root), e.Message), "warn");
         }
     }
 

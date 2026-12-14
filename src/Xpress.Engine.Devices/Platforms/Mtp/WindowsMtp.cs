@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Platforms.Mtp;
 
@@ -77,7 +78,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
             values.SetGuidValue(Keys.ObjectFormat, FormatPropertiesOnly);
             nint id = 0;
             _content.CreateObjectWithPropertiesOnly(values, &id);
-            return TakeString(id) ?? throw new IOException($"MTP: el teléfono no devolvió la carpeta «{name}».");
+            return TakeString(id) ?? throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneFolderNotReturned, name);
         }
         finally { WindowsWpd.Release(values); }
     }
@@ -118,7 +119,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
             if (results != 0) Marshal.Release(results);
             if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             // S_FALSE: el teléfono no dejó cambiarlo. No se puede dar el fichero por bueno.
-            if (hr != 0) throw new IOException($"MTP: el teléfono no deja renombrar a «{name}».");
+            if (hr != 0) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneRenameRefused, name);
         }
         finally { WindowsWpd.Release(values); }
     }
@@ -135,7 +136,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
             var hr = _content.Delete(DeleteWithRecursion, ids, null);
             if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             // S_FALSE: el teléfono no lo borró (o no todo). Nunca se da por borrado.
-            if (hr != 0) throw new IOException("MTP: el teléfono no dejó borrarlo.");
+            if (hr != 0) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefusedItem);
         }
         finally
         {
@@ -222,7 +223,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
                     uint written = 0;
                     var hr = stream.Write(p + done, (uint)(data.Length - done), &written);
                     if (hr < 0) Marshal.ThrowExceptionForHR(hr);
-                    if (written == 0) throw new IOException("MTP: el teléfono no aceptó los datos.");
+                    if (written == 0) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDataRejected);
                     done += (int)written;
                 }
             }

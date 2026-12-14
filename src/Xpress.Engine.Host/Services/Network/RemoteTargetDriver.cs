@@ -58,13 +58,13 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
     public long? FreeSpace() => _listed()?.FreeBytes;
 
     public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths) =>
-        Send<List<TargetFileStat?>>(_data, HttpMethod.Post, "stat", paths) ?? throw new IOException($"{_peer.Name} no respondió bien.");
+        Send<List<TargetFileStat?>>(_data, HttpMethod.Post, "stat", paths) ?? throw new IOException(HostTexts.Format("RemoteBadAnswer", _peer.Name));
 
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         var opened = Send<AgentPartOpened>(_data, HttpMethod.Post, "parts",
             new AgentPartRequest(request.Path, request.Length, request.LastWriteUtc, request.Verify))
-            ?? throw new IOException($"{_peer.Name} no respondió bien.");
+            ?? throw new IOException(HostTexts.Format("RemoteBadAnswer", _peer.Name));
         foreach (var path in opened.Abandoned) abandoned?.Invoke(path);
         return new Part(this, opened.Id, opened.Path);
     }
@@ -97,11 +97,11 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
     public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false) =>
         (Send<AgentListing>(recursive ? _data : _quick, HttpMethod.Get, "list",
             extra: $"&path={Uri.EscapeDataString(folder)}&recursive={(recursive ? "true" : "false")}&hidden={(hidden ? "true" : "false")}")
-            ?? throw new IOException($"{_peer.Name} no respondió bien.")).Entries;
+            ?? throw new IOException(HostTexts.Format("RemoteBadAnswer", _peer.Name))).Entries;
 
     public TargetEntry? Entry(string path) =>
         (Send<AgentFound>(_quick, HttpMethod.Get, "entry", extra: $"&path={Uri.EscapeDataString(path)}")
-            ?? throw new IOException($"{_peer.Name} no respondió bien.")).Entry;
+            ?? throw new IOException(HostTexts.Format("RemoteBadAnswer", _peer.Name))).Entry;
 
     public (long Free, long Total)? Space() => _listed() is { } d ? (d.FreeBytes, d.TotalBytes) : null;
 
@@ -124,8 +124,8 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
         if (body is not null) request.Content = JsonContent.Create(body, body.GetType(), options: Json);
         HttpResponseMessage response;
         try { response = http.Send(request); }
-        catch (HttpRequestException e) { throw new IOException(PeerHttp.Describe(e, _peer.Name), e); }
-        catch (TaskCanceledException e) { throw new IOException($"{_peer.Name} no responde.", e); }
+        catch (HttpRequestException e) { throw new IOException(PeerHttp.Describe(e, _peer.Name).Error, e); }
+        catch (TaskCanceledException e) { throw new IOException(HostTexts.Format("RemoteNotResponding", _peer.Name), e); }
         using (response)
         {
             using var stream = response.Content.ReadAsStream();
@@ -139,8 +139,8 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
         using var request = new HttpRequestMessage(method, Url(action, extra)) { Content = content };
         HttpResponseMessage response;
         try { response = await _data.SendAsync(request, ct).ConfigureAwait(false); }
-        catch (HttpRequestException e) { throw new IOException(PeerHttp.Describe(e, _peer.Name), e); }
-        catch (TaskCanceledException e) when (!ct.IsCancellationRequested) { throw new IOException($"{_peer.Name} no responde.", e); }
+        catch (HttpRequestException e) { throw new IOException(PeerHttp.Describe(e, _peer.Name).Error, e); }
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested) { throw new IOException(HostTexts.Format("RemoteNotResponding", _peer.Name), e); }
         using (response)
         {
             var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -158,8 +158,8 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
         try { error = JsonSerializer.Deserialize<AgentError>(body, Json)?.Error; }
         catch (JsonException) { error = null; }   // sin cuerpo legible: vale el código
         return status == HttpStatusCode.Unauthorized
-            ? new IOException($"{_peer.Name} ya no está emparejado con este equipo.")
-            : new IOException(error ?? $"{_peer.Name} respondió {(int)status}.");
+            ? new IOException(HostTexts.Format("RemoteNoLongerPaired", _peer.Name))
+            : new IOException(error ?? HostTexts.Format("RemoteAnswered", _peer.Name, (int)status));
     }
 
     private sealed record AgentError(string? Error);

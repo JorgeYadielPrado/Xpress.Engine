@@ -19,9 +19,19 @@ de botella.
 
 Léelos antes de cambiar el comportamiento del engine.
 
-Toda comunicación con el usuario es en español. Los nombres de código y los mensajes de
-excepción van en inglés o en español, según el fichero que se toque; los comentarios, en
-español.
+Toda comunicación con el usuario es en español. Los nombres de código van en inglés; los
+comentarios, en español.
+
+**Textos e idioma (sin excepciones):** todo texto que pueda ver un usuario (excepciones, razones,
+notas del registro, errores HTTP, informes, consola) sale de los recursos por su clave o código, en
+el motor y en todas sus librerías: `Texts` + `MessageCode`/`ReasonCode` en el motor,
+`DeviceTexts` en Devices, `HostTexts` en Host y Server (idioma del ajuste `Language`,
+`ServerCulture`). Nunca un literal, tampoco en español «porque la app es en español». Cada texto
+nuevo va en `Strings.resx` (inglés) y `Strings.es.resx` con los mismos marcadores. Solo el volcado
+de diagnóstico para desarrolladores (`DebugState`, `ToString`, nombres de hilo) va en inglés fijo.
+Lo vigila `tests/Xpress.Engine.Host.Tests/LocalizationTests.cs` sobre todo `src/`.
+Todo error HTTP lleva además un código fijo (`{ error, code }`, `HostError`: la clave del texto o el
+código del engine); la interfaz decide por `code`, nunca buscando palabras en `error`.
 
 ## Estructura
 

@@ -15,7 +15,7 @@ public sealed class Sessions
     {
         JournalPath = Path.Combine(dataDir, "session.json");
         RecoveryPath = Path.Combine(dataDir, "recovery.json");
-        SavedDir = Path.Combine(dataDir, "sesiones");
+        SavedDir = Path.Combine(dataDir, "sesiones");   // nombre de carpeta ya guardado en disco: no es un texto
     }
 
     /// <summary>El diario del engine de esta ejecución.</summary>
@@ -47,7 +47,7 @@ public sealed class Sessions
             if (older is { Unfinished: true })
             {
                 Directory.CreateDirectory(SavedDir);
-                var name = Unique($"Sin terminar {older.SavedUtc.ToLocalTime().ToString("yyyy-MM-dd h.mm tt", System.Globalization.CultureInfo.InvariantCulture)}");
+                var name = Unique(HostTexts.Format("UnfinishedSessionName", older.SavedUtc.ToLocalTime().ToString("yyyy-MM-dd h.mm tt", System.Globalization.CultureInfo.InvariantCulture)));
                 File.Move(RecoveryPath, PathOf(name));
             }
             else if (older is not null)
@@ -89,16 +89,16 @@ public sealed class Sessions
         lock (_sync) File.Delete(RecoveryPath);
     }
 
-    /// <summary>Guarda lo pendiente de la vez anterior con un nombre. Devuelve el error o null.</summary>
-    public string? SaveRecovery(string? name, bool replace)
+    /// <summary>Guarda lo pendiente de la vez anterior con un nombre. Devuelve el error (con código fijo) o null.</summary>
+    public HostError? SaveRecovery(string? name, bool replace)
     {
         var error = Validate(ref name);
         if (error is not null) return error;
         lock (_sync)
         {
-            if (JournalSession.Read(RecoveryPath) is not { Unfinished: true }) return "No hay ninguna copia sin terminar.";
+            if (JournalSession.Read(RecoveryPath) is not { Unfinished: true }) return HostTexts.Error("NoUnfinishedCopy");
             var path = PathOf(name!);
-            if (File.Exists(path) && !replace) return "exists";
+            if (File.Exists(path) && !replace) return HostTexts.Error("SessionNameExists");
             Directory.CreateDirectory(SavedDir);
             File.Move(RecoveryPath, path, overwrite: true);
             return null;
@@ -146,14 +146,14 @@ public sealed class Sessions
     }
 
     /// <summary>Un nombre que sirve de nombre de fichero en Windows, macOS y Linux.</summary>
-    private static string? Validate(ref string? name)
+    private static HostError? Validate(ref string? name)
     {
         name = name?.Trim();
-        if (string.IsNullOrEmpty(name)) return "Escribe un nombre para la sesión.";
-        if (name.Length > 80) return "El nombre es demasiado largo (máximo 80 caracteres).";
+        if (string.IsNullOrEmpty(name)) return HostTexts.Error("SessionNeedName");
+        if (name.Length > 80) return HostTexts.Error("SessionNameTooLong");
         if (name.IndexOfAny(Invalid) >= 0 || name.Any(char.IsControl))
-            return "El nombre no puede llevar \\ / : * ? \" < > |";
-        if (name.EndsWith('.') || name is "." or "..") return "El nombre no puede terminar en punto.";
+            return HostTexts.Error("SessionNameBadChars");
+        if (name.EndsWith('.') || name is "." or "..") return HostTexts.Error("SessionNameEndsInDot");
         return null;
     }
 }

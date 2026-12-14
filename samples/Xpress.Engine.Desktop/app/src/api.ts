@@ -185,7 +185,7 @@ export interface NetworkStatus {
   /** Equipos con la app vistos en la red (o añadidos por IP) y aún sin emparejar. */
   found: { id: string; name: string; address: string; port: number; manual: boolean }[];
   /** Equipos emparejados: sus discos salen en Dispositivos. */
-  peers: { id: string; name: string; address: string; port: number; online: boolean; error?: string | null; devices: number; checkedUtc?: string | null; incoming: NetworkIncoming[] }[];
+  peers: { id: string; name: string; address: string; port: number; online: boolean; error?: string | null; errorCode?: string | null; devices: number; checkedUtc?: string | null; incoming: NetworkIncoming[] }[];
 }
 
 /** La página en vivo para los clientes: solo lectura, en su propio puerto (5202), apagada de fábrica. */
@@ -427,10 +427,14 @@ export interface SessionView {
   bytes: number;
 }
 
-/** Error de la API con su código (409: ya existe). */
+/**
+ * Error de la API: el texto (en el idioma del servidor) solo se enseña; para decidir se usa
+ * `code`, fijo en cualquier idioma (la clave del texto en el servidor, p. ej. `PeerNotResponding`).
+ */
 export class ApiError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) { super(message); this.status = status; }
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) { super(message); this.status = status; this.code = code ?? undefined; }
 }
 
 async function callAt<T>(base: string, path: string, init?: RequestInit): Promise<T> {
@@ -440,7 +444,7 @@ async function callAt<T>(base: string, path: string, init?: RequestInit): Promis
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new ApiError(body?.error ?? `Error ${response.status}`, response.status);
+    throw new ApiError(body?.error ?? `Error ${response.status}`, response.status, body?.code);
   }
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;

@@ -111,6 +111,7 @@ public static class ServiceRegistration
         // La copia sin terminar de la vez anterior (apagón, cierre) se aparta antes de que el engine
         // empiece su propio diario: el operador decide si continuarla, guardarla o descartarla.
         var settings = Settings.Load();
+        ServerCulture.Current = ServerCulture.Of(settings.Language);
         var sessions = new Sessions(Settings.DataDir);
         sessions.TakePrevious(TimeSpan.FromHours(settings.SessionValidityHours));
         services.AddSingleton(sessions);
@@ -124,7 +125,7 @@ public static class ServiceRegistration
         services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<Settings>();
-            return new NetworkShareProvider(settings.NetworkShareList);
+            return new NetworkShareProvider(settings.NetworkShareList) { Culture = ServerCulture.Current };
         });
         if (options.Network is { } network)
         {
@@ -185,7 +186,7 @@ public static class ServiceRegistration
         Preset = MemoryPresets.Parse(settings.MemoryPreset),
         SharedRam = settings.SharedRamBytes(),
         MemoryMode = Settings.ToMemoryMode(settings.MemoryMode),
-        // La app habla español: razones, resultados y errores del engine, en español.
-        Culture = ServerCulture.Spanish,
+        // El idioma del servidor (ajuste Language): razones, resultados y errores del engine.
+        Culture = ServerCulture.Current,
     });
 }

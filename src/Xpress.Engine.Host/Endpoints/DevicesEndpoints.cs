@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// <summary>Dispositivos detectados (esto es del cliente, no del engine) y sus ajustes.</summary>
 public static class DevicesEndpoints
 {
-    private const string Unavailable = "Ese dispositivo no está disponible.";
+    private static string Unavailable => HostTexts.Get("DeviceUnavailable");
 
     public static IEndpointRouteBuilder MapDevicesEndpoints(this IEndpointRouteBuilder app)
     {
@@ -23,16 +23,16 @@ public static class DevicesEndpoints
         app.MapPost("/api/devices/kind", (DeviceKindRequest request) =>
         {
             if (request.Kind is not null && !DeviceScanner.Kinds.Contains(request.Kind))
-                return Results.BadRequest(new { error = $"Tipo desconocido: {request.Kind}" });
+                return Results.BadRequest(HostTexts.Error("DeviceUnknownKind", request.Kind));
             var device = devices.Scan().FirstOrDefault(d => d.Id == request.Id);
-            if (device is null) return Results.BadRequest(new { error = Unavailable });
+            if (device is null) return Results.BadRequest(HostTexts.Error("DeviceUnavailable"));
             settings.SetKind(device.Id, request.Kind == device.DetectedKind ? null : request.Kind);
             devices.Invalidate();
             // Lo que copie desde ahora se anota en el historial con su tipo nuevo.
             var kind = request.Kind ?? device.DetectedKind;
             foreach (var t in engine.Targets.Where(t => Path.GetFullPath(t.Root) == Path.GetFullPath(device.Root)))
                 t.Labels = new Dictionary<string, string>(t.Labels) { ["kind"] = kind };
-            feed.Note($"{device.Name}: tipo cambiado a mano; la lectura y la escritura se aplican al volver a conectarlo", "acc");
+            feed.Note(HostTexts.Format("NoteKindChanged", device.Name), "acc");
             IndexDepths.ApplyAll(engine, settings, devices.Scan());
             return Results.Ok(devices.Scan());
         });
@@ -41,9 +41,9 @@ public static class DevicesEndpoints
         app.MapPost("/api/devices/alias", (DeviceAliasRequest request) =>
         {
             var device = devices.Scan().FirstOrDefault(d => d.Id == request.Id);
-            if (device is null) return Results.BadRequest(new { error = Unavailable });
+            if (device is null) return Results.BadRequest(HostTexts.Error("DeviceUnavailable"));
             var alias = Target.NormalizeAlias(request.Alias);
-            if (alias is { Length: > 40 }) return Results.BadRequest(new { error = "El alias no puede pasar de 40 caracteres." });
+            if (alias is { Length: > 40 }) return Results.BadRequest(HostTexts.Error("AliasTooLong"));
             settings.SetAlias(device.Id, alias);
             foreach (var t in engine.Targets.Where(t => Path.GetFullPath(t.Root) == Path.GetFullPath(device.Root)))
             {
@@ -62,14 +62,14 @@ public static class DevicesEndpoints
         app.MapPost("/api/devices/visible", (DeviceVisibleRequest request) =>
         {
             var chosen = devices.Scan().Where(d => request.Ids?.Contains(d.Id) == true).ToList();
-            if (chosen.Count == 0) return Results.BadRequest(new { error = Unavailable });
+            if (chosen.Count == 0) return Results.BadRequest(HostTexts.Error("DeviceUnavailable"));
             settings.SetVisible(chosen.Select(d => (d.Id, d.IsSystem)), request.Visible);
             devices.Invalidate();
             if (request.Visible)
                 foreach (var d in chosen.Where(d => d.TargetId is null && AutoAttach.Available(d, options)))
                 {
                     try { AutoAttach.Activate(engine, settings, d with { Visible = true }, options); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { feed.Note($"{d.Name}: no se puede usar como destino ({e.Message})", "bad"); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { feed.Note(HostTexts.Format("NoteCannotBeTarget", d.Name, e.Message), "bad"); }
                 }
             return Results.Ok(devices.Scan());
         });
@@ -78,7 +78,7 @@ public static class DevicesEndpoints
         app.MapPost("/api/devices/delete-allowed", (DeviceDeleteRequest request) =>
         {
             var chosen = devices.Scan().Where(d => request.Ids?.Contains(d.Id) == true).ToList();
-            if (chosen.Count == 0) return Results.BadRequest(new { error = Unavailable });
+            if (chosen.Count == 0) return Results.BadRequest(HostTexts.Error("DeviceUnavailable"));
             settings.SetCanDelete(chosen.Select(d => (d.Id, d.IsSystem)), request.Allowed);
             devices.Invalidate();
             return Results.Ok(devices.Scan());
@@ -88,9 +88,9 @@ public static class DevicesEndpoints
         app.MapPost("/api/devices/index", (DeviceIndexRequest request) =>
         {
             if (request.Depth is not null && !Settings.IndexModes.Contains(request.Depth))
-                return Results.BadRequest(new { error = $"Modo de indexado desconocido: {request.Depth}" });
+                return Results.BadRequest(HostTexts.Error("UnknownIndexMode", request.Depth));
             var chosen = devices.Scan().Where(d => request.Ids?.Contains(d.Id) == true).ToList();
-            if (chosen.Count == 0) return Results.BadRequest(new { error = Unavailable });
+            if (chosen.Count == 0) return Results.BadRequest(HostTexts.Error("DeviceUnavailable"));
             settings.SetIndexDepth(chosen.Select(d => (d.Id, d.Kind)), request.Depth);
             IndexDepths.ApplyAll(engine, settings, devices.Scan());
             devices.Invalidate();

@@ -103,6 +103,12 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     public TimeSpan RetryInterval { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
+    /// El idioma del nombre de un teléfono que no dice el suyo («Phone», «Celular»). Null: el de la
+    /// interfaz del hilo (<see cref="System.Globalization.CultureInfo.CurrentUICulture"/>).
+    /// </summary>
+    public System.Globalization.CultureInfo? Culture { get; set; }
+
+    /// <summary>
     /// No se pudo leer un dispositivo (o la lista entera, con nombre «WPD»). Se avisa una vez por
     /// error distinto, no en cada vuelta. Se lanza desde el hilo de fondo, sin candados.
     /// </summary>
@@ -194,7 +200,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
                 // bueno. Solo una lectura buena sin almacenamientos (bloqueado, «Solo cargar») lo quita.
                 if (read is not null)
                 {
-                    entry.Devices = Describe(id, read);
+                    entry.Devices = Describe(id, read, Culture);
                     entry.Locations = Locations(id, read);
                     entry.PhoneKey ??= PhoneKey(id, read);
                 }
@@ -213,10 +219,10 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     }
 
     /// <summary>Un dispositivo por almacenamiento; nada si no es MTP o no enseña almacenamientos.</summary>
-    internal static IReadOnlyList<DeviceInfo> Describe(string pnpId, WpdDevice device)
+    internal static IReadOnlyList<DeviceInfo> Describe(string pnpId, WpdDevice device, System.Globalization.CultureInfo? culture = null)
     {
         if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase)) return [];
-        var name = Clean(device.FriendlyName) ?? Clean(device.Model) ?? "Celular";
+        var name = Clean(device.FriendlyName) ?? Clean(device.Model) ?? DeviceTexts.Get("PhoneDefaultName", culture);
         var model = string.Join(' ', new[] { Clean(device.Manufacturer), Clean(device.Model) }.OfType<string>());
         var serial = Clean(device.Serial);
         var result = new List<DeviceInfo>();

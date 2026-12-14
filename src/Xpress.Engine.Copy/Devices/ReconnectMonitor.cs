@@ -36,11 +36,11 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
                 try
                 {
                     await TickAsync(ct).ConfigureAwait(false);
-                    health.Clear("reconexión");
+                    health.Clear(MessageCode.HealthReconnect);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    health.Fault("reconexión", e);
+                    health.Fault(MessageCode.HealthReconnect, e);
                 }
             }
         }
@@ -91,7 +91,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         }
 
         try { host.WatchDevices(alive); }
-        catch (Exception e) when (e is not OperationCanceledException) { health.Fault("watcher", e); }
+        catch (Exception e) when (e is not OperationCanceledException) { health.Fault(MessageCode.HealthWatcher, e); }
 
         foreach (var target in reconnected) await TryReattachAsync(target, ct).ConfigureAwait(false);
 
@@ -118,7 +118,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         lock (host.Sync)
         {
             if (target.IsConnected || !host.RegisteredTargets.Contains(target)) return;
-            host.Reattach(target, driver, marker is null ? "ruta" : "marca");
+            host.Reattach(target, driver, marker is null ? ReconnectHow.Path : ReconnectHow.Marker);
         }
         host.AfterReattach(target);
     }
@@ -188,7 +188,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         }
         catch (TimeoutException)
         {
-            health.Observe(task, "sonda de dispositivo");
+            health.Observe(task, MessageCode.HealthDeviceProbe);
             return ProbeResult.Unknown;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -211,7 +211,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         }
         catch (TimeoutException)
         {
-            health.Observe(task, "sonda de dispositivo");
+            health.Observe(task, MessageCode.HealthDeviceProbe);
             return (false, default);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

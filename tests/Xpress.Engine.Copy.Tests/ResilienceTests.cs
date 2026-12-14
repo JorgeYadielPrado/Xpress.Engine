@@ -43,8 +43,12 @@ public sealed class ResilienceTests
 
         var health = engine.GetSnapshot().Health;
         Assert.NotNull(health);
-        Assert.Equal("telemetría", health.Component);
+        Assert.Equal("telemetry", health.Component);   // el nombre del servicio, en el idioma del engine
         Assert.True(health.Faults > 0);
+
+        // Se traduce al pedir la salud: cambiar el idioma cambia el nombre ya apuntado.
+        engine.Culture = System.Globalization.CultureInfo.GetCultureInfo("es");
+        Assert.Equal("telemetría", engine.GetSnapshot().Health?.Component);
     }
 
     [Fact]

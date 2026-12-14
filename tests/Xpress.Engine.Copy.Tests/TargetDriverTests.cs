@@ -252,7 +252,7 @@ public sealed class TargetDriverTests
         phone.Plug();   // vuelve con su marca
 
         Assert.Equal(new JobResult(10, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == target.Id && r.How == "marca");
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == target.Id && r.How == ReconnectHow.Marker);
         Assert.Empty(log.Of<FileRetrying>());
         await WaitUntilAsync(() => !phone.Files.Keys.Any(k => k.EndsWith(PartFiles.Extension, StringComparison.Ordinal)), "el parcial viejo se borra al volver");
         SameTree(show, phone);

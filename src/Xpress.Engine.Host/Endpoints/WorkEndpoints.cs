@@ -35,7 +35,7 @@ public static class WorkEndpoints
             engine.WithTarget(id, t =>
             {
                 var n = request.Ids.Count(t.CancelFile);
-                if (n > 0) feed.Note($"{devices.NameOf(t.Root)}: {n} fichero{(n == 1 ? "" : "s")} cancelado{(n == 1 ? "" : "s")} desde la lista", "warn");
+                if (n > 0) feed.Note(HostTexts.Plural("NoteWorkCancelled", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { cancelled = n });
             }));
 
@@ -43,7 +43,7 @@ public static class WorkEndpoints
             engine.WithTarget(id, t =>
             {
                 var n = t.RemoveFromWork(request.Ids);
-                if (n > 0) feed.Note($"{devices.NameOf(t.Root)}: {n} fichero{(n == 1 ? "" : "s")} quitado{(n == 1 ? "" : "s")} de la lista", "warn");
+                if (n > 0) feed.Note(HostTexts.Plural("NoteWorkRemoved", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { removed = n });
             }));
 
@@ -52,7 +52,7 @@ public static class WorkEndpoints
             engine.WithTarget(id, t =>
             {
                 var n = t.ForgetDelivered(request.Paths ?? []);
-                if (n > 0) feed.Note($"{devices.NameOf(t.Root)}: {n} fichero{(n == 1 ? "" : "s")} copiado{(n == 1 ? "" : "s")} quitado{(n == 1 ? "" : "s")} de la lista", "warn");
+                if (n > 0) feed.Note(HostTexts.Plural("NoteWorkForgotten", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { forgotten = n });
             }));
 
@@ -63,7 +63,7 @@ public static class WorkEndpoints
                 var ids = request?.Ids is { Length: > 0 } chosen ? chosen : null;
                 var n = ids?.Length ?? t.GetNoRoom().Count;
                 var job = t.RequeueNoRoom(ids);
-                if (job is not null) feed.Note($"{devices.NameOf(t.Root)}: «No caben» se encola otra vez", "acc");
+                if (job is not null) feed.Note(HostTexts.Format("NoteNoRoomRequeued", devices.NameOf(t.Root)), "acc");
                 return Results.Ok(new { requeued = job is null ? 0 : n, jobId = job?.Id });
             }));
 
@@ -71,7 +71,7 @@ public static class WorkEndpoints
             engine.WithTarget(id, t =>
             {
                 var n = t.ClearNoRoom();
-                if (n > 0) feed.Note($"{devices.NameOf(t.Root)}: «No caben» vaciada ({n} fichero{(n == 1 ? "" : "s")})", "warn");
+                if (n > 0) feed.Note(HostTexts.Plural("NoteNoRoomCleared", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { cleared = n });
             }));
 
@@ -80,7 +80,7 @@ public static class WorkEndpoints
             {
                 // En el orden en que se eligieron: el primero de la selección se copia primero.
                 var n = request.Ids.Count(t.CopyFirst);
-                if (n > 0) feed.Note($"{devices.NameOf(t.Root)}: {n} fichero{(n == 1 ? "" : "s")} se copia{(n == 1 ? "" : "n")} primero", "acc");
+                if (n > 0) feed.Note(HostTexts.Plural("NoteCopyFirst", n, devices.NameOf(t.Root)), "acc");
                 return Results.Ok(new { first = n });
             }));
         return app;
