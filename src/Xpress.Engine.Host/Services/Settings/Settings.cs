@@ -112,7 +112,7 @@ public sealed partial class Settings
                 IndexDiskSkip = DiskSkipFolders, IndexMemorySkip = MemorySkipFolders, IndexCellSkip = CellSkipFolders,
                 IndexDiskSkipDefault = DiskSkipDefault, IndexMemorySkipDefault = MemorySkipDefault, IndexCellSkipDefault = CellSkipDefault,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
-                MoveRemoval, Language,
+                MoveRemoval, Language, AutoMount,
                 CopyEmptyFiles, SharedChunkMb, BlockMemory, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
                 SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom,
                 // Lo que vale al reiniciar: si el engine en marcha tiene otro valor, la app lo avisa.
@@ -178,6 +178,7 @@ public sealed partial class Settings
             if (r.ExplorerStructureCell is { } ec) ExplorerStructureCell = ec;
             if (r.MoveRemoval is not null) MoveRemoval = r.MoveRemoval;
             if (r.Language is not null) Language = r.Language.ToLowerInvariant();
+            if (r.AutoMount is { } am) AutoMount = am;
             ApplyCopy(r);
             // El preset manda: Básico e Intermedio aplican lo que resuelve el engine para este equipo.
             ApplyPreset(MemoryPresets.Parse(MemoryPreset));

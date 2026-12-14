@@ -44,13 +44,13 @@ public class HostFixture : IAsyncLifetime
         _app.StopEngineOnShutdown();
         await _app.StartAsync();
         Http.BaseAddress = new Uri(_app.Urls.First());
-        // En Windows la carpeta temporal está dentro de la del usuario, que es el dispositivo «Este
-        // equipo», oculto por defecto: sus destinos no saldrían en la foto. Aquí se muestra.
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (!string.IsNullOrEmpty(home))
+        // La carpeta temporal está en el disco del sistema (en Windows, su unidad; en Mac, la carpeta del
+        // usuario), oculto por defecto: sus destinos no saldrían en la foto. Aquí se muestra.
+        var catalog = _app.Services.GetRequiredService<Services.DeviceCatalog>();
+        if (catalog.Cached().FirstOrDefault(d => d.IsSystem) is { } system)
         {
-            _app.Services.GetRequiredService<Services.Settings>().SetVisible([(home, true)], true);
-            _app.Services.GetRequiredService<Services.DeviceCatalog>().Invalidate();
+            _app.Services.GetRequiredService<Services.Settings>().SetVisible([(system.Id, true)], true);
+            catalog.Invalidate();
         }
     }
 
@@ -111,6 +111,24 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
     }
 
     [Fact]
+    public async Task Auto_mount_is_on_by_default_and_can_be_turned_off()
+    {
+        var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+        Assert.True(settings.GetProperty("autoMount").GetBoolean());
+
+        try
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { autoMount = false }, Ct)).EnsureSuccessStatusCode();
+            settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+            Assert.False(settings.GetProperty("autoMount").GetBoolean());
+        }
+        finally
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { autoMount = true }, Ct)).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
     public async Task Moving_sends_the_source_to_the_bin_by_default_and_can_delete_it()
     {
         var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
@@ -152,6 +170,35 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         var volume = OperatingSystem.IsWindows() ? Path.GetPathRoot(system.Root)! : "/";
         Assert.Equal(system.Name, catalog.ReaderName(volume));
         if (OperatingSystem.IsMacOS()) Assert.Equal(system.Name, catalog.ReaderName("/System/Volumes/Data"));
+    }
+
+    [Fact]
+    public void The_system_disk_is_its_drive_on_windows_and_the_user_folder_elsewhere()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var volume = OperatingSystem.IsWindows() ? Path.GetPathRoot(home)! : "/";
+        var provider = new FakeProvider();
+        provider.Add(new DeviceInfo("sistema", volume, "SISTEMA", DeviceKind.Boot, DeviceBus.Nvme,
+            false, true, "NTFS", 512L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024, null, DeviceIdentity.Empty));
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+
+        var system = Assert.Single(new Services.DeviceScanner(provider).List([], settings), d => d.IsSystem);
+
+        // El mismo Id en los dos casos: los ajustes guardados del disco siguen valiendo.
+        Assert.Equal("sistema", system.Id);
+        Assert.Equal("boot", system.Kind);
+        Assert.False(system.Visible);
+        if (OperatingSystem.IsWindows())
+        {
+            // Como las demás unidades: su etiqueta, su letra y su raíz.
+            Assert.Equal(volume, system.Root);
+            Assert.Equal($"SISTEMA ({volume.TrimEnd('\\')})", system.Name);
+        }
+        else
+        {
+            // «/» no es escribible: se ofrece la carpeta del usuario.
+            Assert.Equal(home, system.Root);
+        }
     }
 
     [Fact]
@@ -322,8 +369,8 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         }
         var target = engine.AddTarget(root);
 
-        // En Windows la carpeta temporal está dentro de la del usuario, que es «Este equipo», y ahí
-        // borrar está desactivado por defecto. Lo que se prueba es la cola: se permite y se deja igual.
+        // En Windows la carpeta temporal está en el disco del sistema, y ahí borrar está desactivado
+        // por defecto. Lo que se prueba es la cola: se permite y se deja igual.
         var catalog = host.Services.GetRequiredService<Services.DeviceCatalog>();
         var settings = host.Services.GetRequiredService<Services.Settings>();
         var device = catalog.DeviceOf(root);

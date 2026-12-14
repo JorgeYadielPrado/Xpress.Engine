@@ -4,6 +4,7 @@ import { Confirm } from '../Confirm';
 import { Dropdown } from '../Dropdown';
 import { Icon, type IconName } from '../icons';
 import { structureCategories, structureOf, structures } from '../model';
+import { isLinux } from '../platform';
 import { savedTheme, setTheme, type Theme } from '../theme';
 import { TelegramTab } from './TelegramTab';
 
@@ -494,7 +495,7 @@ const themes: { value: Theme; label: string; hint: string }[] = [
   { value: 'dark', label: 'Oscuro', hint: 'Siempre oscuro' },
 ];
 
-type SwitchKey = 'copyEmptyFiles' | 'verifySize' | 'autoRequeueNoRoom' | 'watchFolders' | 'recordOutsideDeletes' | 'recordOutsideCopies';
+type SwitchKey = 'copyEmptyFiles' | 'verifySize' | 'autoRequeueNoRoom' | 'watchFolders' | 'recordOutsideDeletes' | 'recordOutsideCopies' | 'autoMount';
 
 /** Una fila de General: icono, nombre, una línea de pista y su control. */
 function Row({ icon, label, hint, children }: { icon: IconName; label: string; hint: string; children: React.ReactNode }) {
@@ -529,6 +530,12 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
           <Dropdown label="Al mover, el origen" value={removal.value} onChange={v => onSave({ moveRemoval: v as MoveRemoval })}
             options={moveRemovals.map(m => ({ value: m.value, label: m.label }))} />
         </Row>
+        {isLinux && (
+          <Row icon="usb" label="Montar solos los discos USB"
+            hint={settings.autoMount ? 'Lo que se enchufa sin montar se monta y sale en Destinos' : 'Solo lo que el sistema ya montó'}>
+            {toggle('autoMount', 'Montar solos los discos USB')}
+          </Row>
+        )}
       </div>
 
       <h2 className="sp">Copia</h2>

@@ -75,6 +75,8 @@ export interface AppSettings {
   blockMemory: BlockMemory;
   sessionValidityHours: number;
   watchFolders: boolean;
+  /** Linux: montar solos los discos USB y las tarjetas que se enchufan sin montar. */
+  autoMount: boolean;
   recordOutsideDeletes: boolean;
   recordOutsideCopies: boolean;
   /** Y estos, al conectar cada dispositivo. Los pequeños por copia directa: solo discos. */

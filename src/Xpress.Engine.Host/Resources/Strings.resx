@@ -297,4 +297,8 @@
   <data name="ConsoleNoNetwork" xml:space="preserve"><value> (no network)</value></data>
   <data name="ConsoleAgentPort" xml:space="preserve"><value> and on port {0} for other computers</value></data>
   <data name="LogZipName" xml:space="preserve"><value>Xpress Copy log {0}.zip</value></data>
+  <data name="NoteMounted" xml:space="preserve"><value>{0} was mounted automatically</value></data>
+  <data name="NoteMountFailed" xml:space="preserve"><value>{0}: could not be mounted ({1})</value></data>
+  <data name="NoteMountTimedOut" xml:space="preserve"><value>{0}: mounting did not respond</value></data>
+  <data name="NoteMountUnavailable" xml:space="preserve"><value>Disks cannot be mounted automatically: udisksctl is not installed</value></data>
 </root>

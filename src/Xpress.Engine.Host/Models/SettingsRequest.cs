@@ -45,4 +45,5 @@ public sealed record SettingsRequest(
     bool? HideSkipCell = null,
     IReadOnlyList<string>? IndexDiskSkip = null,
     IReadOnlyList<string>? IndexMemorySkip = null,
-    string? BlockMemory = null);
+    string? BlockMemory = null,
+    bool? AutoMount = null);

@@ -6,6 +6,10 @@ public sealed partial class Settings
     // Indexado por categoría, como la estructura: por defecto solo la raíz (el primer nivel visible).
     // Recorrer todo el dispositivo es una decisión manual.
     public string IndexDisk { get; set; } = "root";
+
+    // Linux: montar solos los discos USB y las tarjetas que se enchufan sin montar (sin escritorio, o
+    // con algunos, el sistema no lo hace). En los demás sistemas no hace nada.
+    public bool AutoMount { get; set; } = true;
     public string IndexMemory { get; set; } = "root";
     public string IndexCell { get; set; } = "root";
 
@@ -18,7 +22,7 @@ public sealed partial class Settings
 
     /// <summary>
     /// Las de sistema de un disco, según el sistema de este equipo: las de la raíz del disco y las de la
-    /// carpeta personal («Este equipo» es la carpeta del usuario).
+    /// carpeta personal (en Windows el disco del sistema es su unidad; en Mac y Linux, la carpeta del usuario).
     /// </summary>
     public static readonly IReadOnlyList<string> DiskSkipDefault =
         OperatingSystem.IsWindows()

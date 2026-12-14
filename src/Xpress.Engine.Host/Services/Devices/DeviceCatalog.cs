@@ -67,7 +67,7 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     public string ReaderName(string root)
     {
         if (DeviceOf(root) is { } device) return device.Name;
-        // El dispositivo del sistema es la carpeta del usuario: su volumen (/, C:\) está por encima de ella.
+        // En Mac y Linux el dispositivo del sistema es la carpeta del usuario: su volumen (/) está por encima.
         if (Cached().FirstOrDefault(d => d.IsSystem) is { } system && HoldsSystem(root, system.Root)) return system.Name;
         return IsVolumeRoot(root) ? HostTexts.Get("SystemDisk") : DisplayName(root);
     }
@@ -91,8 +91,8 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     {
         // Con su dispositivo en la lista, su nombre; sin él (aunque el engine aún no lo haya dado por
         // desconectado), el último que tuvo, o el que recuerda la red para un disco de otro equipo.
-        // El dispositivo del sistema es la carpeta del usuario: en Windows contiene AppData (y los discos
-        // de otros equipos que se montan ahí); no es «su» dispositivo, que ya no está.
+        // El dispositivo del sistema (la unidad C: en Windows, la carpeta del usuario en Mac y Linux)
+        // contiene AppData y los discos de otros equipos que se montan ahí; no es «su» dispositivo, que ya no está.
         if (DeviceOf(t.Root) is { IsSystem: false } || (t.IsConnected && remoteLabel(t.Root) is null))
         {
             var name = NameOf(t.Root);

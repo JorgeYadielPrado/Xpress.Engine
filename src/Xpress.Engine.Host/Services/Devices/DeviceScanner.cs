@@ -5,7 +5,8 @@ namespace Xpress.Engine.Host.Services;
 /// <summary>
 /// Dispositivos para la app, a partir del proveedor de <c>Xpress.Engine.Devices</c> (tipo por bus,
 /// nunca por tamaño). Aquí solo se decide lo que es de esta app: nombres, tipo cambiado a mano y el
-/// disco del equipo, que se ofrece por la carpeta del usuario.
+/// disco del equipo: en Windows, su unidad como las demás («Windows (C:)»); en Mac y Linux, la
+/// carpeta del usuario.
 /// </summary>
 public sealed class DeviceScanner(IDeviceProvider provider)
 {
@@ -94,9 +95,13 @@ public sealed class DeviceScanner(IDeviceProvider provider)
     /// <summary>Memorias y celulares leen aislados; los discos comparten lector. Por tipo, nunca por tamaño.</summary>
     public static bool ReadsIsolated(Device device) => device.Kind is "memory" or "cell";
 
-    // El disco del equipo se ofrece por la carpeta del usuario (la raíz del sistema no es escribible).
+    // El disco del equipo. En Windows, su unidad con su etiqueta y su letra, como las demás (sin ser
+    // administrador no se crean ficheros sueltos en C:\, pero sí carpetas). En Mac y Linux, la carpeta
+    // del usuario: «/» no es escribible.
     private static Device? SystemDevice(IReadOnlyList<Target> targets, Settings settings, DeviceInfo? system)
     {
+        if (OperatingSystem.IsWindows() && system is not null && IsDriveRoot(system.Root))
+            return ToDevice(system, system.Root, NameOf(system), true, targets, settings);
         try
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

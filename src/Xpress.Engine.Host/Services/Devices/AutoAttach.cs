@@ -1,5 +1,6 @@
 using Xpress.Engine.Host.Hosting;
 using Xpress.Engine.Devices;
+using Xpress.Engine.Devices.Platforms;
 
 namespace Xpress.Engine.Host.Services;
 
@@ -14,7 +15,18 @@ public sealed class AutoAttach
 
     public AutoAttach(CopyEngine engine, EventFeed feed, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options)
     {
-        _attacher = new DeviceAttacher<Device>(engine, new Policy(engine, settings, scanner, options));
+        // Linux: lo enchufado sin montar se monta antes de cada revisión (ajuste AutoMount).
+        var mounter = OperatingSystem.IsLinux() ? new LinuxAutoMount() : null;
+        Action? mountNew = mounter is null ? null : () =>
+        {
+            if (!settings.AutoMount || mounter.Unavailable) return;
+            foreach (var attempt in mounter.MountNew())
+                if (attempt.Mounted) feed.Note(HostTexts.Format("NoteMounted", attempt.Device), "acc");
+                else if (attempt.TimedOut) feed.Note(HostTexts.Format("NoteMountTimedOut", attempt.Device), "warn");
+                else feed.Note(HostTexts.Format("NoteMountFailed", attempt.Device, attempt.Detail ?? ""), "warn");
+            if (mounter.Unavailable) feed.Note(HostTexts.Get("NoteMountUnavailable"), "warn");
+        };
+        _attacher = new DeviceAttacher<Device>(engine, new Policy(engine, settings, scanner, options, mountNew));
         _attacher.ScanFailed += e => feed.Note(HostTexts.Format("NoteScanFailed", e.Message), "bad");
         if (DeviceProvider.Phones is { } phones)
             phones.ReadFailed += (device, e) => feed.Note(HostTexts.Format("NotePhoneReadFailed", device, e.Message), "warn");
@@ -75,9 +87,14 @@ public sealed class AutoAttach
     /// <summary>
     /// Los visibles se activan solos; el del equipo empieza oculto (suele ser el origen).
     /// </summary>
-    private sealed class Policy(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options) : IAttachPolicy<Device>
+    private sealed class Policy(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options, Action? mountNew)
+        : IAttachPolicy<Device>
     {
-        public IReadOnlyList<Device> List() => scanner.List(engine.Targets, settings);
+        public IReadOnlyList<Device> List()
+        {
+            mountNew?.Invoke();   // lo recién montado ya sale en esta misma revisión
+            return scanner.List(engine.Targets, settings);
+        }
 
         public string RootOf(Device device) => device.Root;
 
