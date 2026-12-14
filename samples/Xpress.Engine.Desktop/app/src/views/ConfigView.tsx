@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatBytes, type AppSettings, type IndexDepthMode, type MemoryPreset, type MoveRemoval, type Snapshot } from '../api';
+import { formatBytes, type AppSettings, type BlockMemory, type IndexDepthMode, type MemoryPreset, type MoveRemoval, type Snapshot } from '../api';
 import { Confirm } from '../Confirm';
 import { Dropdown } from '../Dropdown';
 import { Icon, type IconName } from '../icons';
@@ -473,6 +473,11 @@ const moveRemovals: { value: MoveRemoval; label: string; hint: string }[] = [
   { value: 'delete', label: 'Borrar', hint: 'El origen se borra directamente, sin pasar por la papelera' },
 ];
 
+const blockMemories: { value: BlockMemory; label: string; hint: string }[] = [
+  { value: 'managed', label: 'Del runtime', hint: 'La RAM vuelve al sistema con una limpieza de memoria · al reiniciar' },
+  { value: 'native', label: 'Nativos', hint: 'Fuera del recolector: la RAM vuelve en el acto, sin pausas · al reiniciar' },
+];
+
 const themes: { value: Theme; label: string; hint: string }[] = [
   { value: 'system', label: 'Del sistema', hint: 'Claro u oscuro, como el sistema' },
   { value: 'light', label: 'Claro', hint: 'Siempre claro' },
@@ -542,6 +547,10 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
         <Row icon="stack" label="Trozo compartido" hint="Lo que lee de una vez el lector de cada origen · al reiniciar">
           <Dropdown label="Trozo compartido" value={String(settings.sharedChunkMb)} onChange={v => onSave({ sharedChunkMb: Number(v) })}
             options={[1, 2, 4, 7, 8, 16].map(v => ({ value: String(v), label: `${v} MB` }))} />
+        </Row>
+        <Row icon="stack" label="Búferes de copia" hint={blockMemories.find(b => b.value === settings.blockMemory)?.hint ?? blockMemories[0].hint}>
+          <Dropdown label="Búferes de copia" value={settings.blockMemory ?? 'managed'} onChange={v => onSave({ blockMemory: v as BlockMemory })}
+            options={blockMemories.map(b => ({ value: b.value, label: b.label }))} />
         </Row>
         <Row icon="retry" label="Validez de la sesión" hint="Un dispositivo que vuelve dentro de este tiempo recupera su sesión con lo copiado · al reiniciar">
           <Dropdown label="Validez de la sesión" value={String(settings.sessionValidityHours)} onChange={v => onSave({ sessionValidityHours: Number(v) })}

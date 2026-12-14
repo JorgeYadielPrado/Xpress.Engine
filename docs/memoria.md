@@ -101,6 +101,50 @@ del trozo compartido. Básico es el valor por defecto. El engine recomienda un n
 detectada (~4 GB → Básico, ~8 GB → Intermedio, más de 10 GB → Avanzado), pero solo avisa: no cambia
 nada por detrás. Avanzado no impone valores y usa los ajustes explícitos.
 
+## Dónde viven los búferes: `BlockMemory`
+
+| | `Managed` (por defecto) | `Native` |
+|---|---|---|
+| Búfer | `byte[]` en el heap del GC | Páginas del sistema (`mmap`/`munmap` en macOS y Linux, `VirtualAlloc`/`VirtualFree` en Windows) |
+| Devolver la RAM | Vaciar el pool + GC completo con compactación (también con trabajo en curso) | Vaciar el pool la devuelve en el acto; solo en reposo, un GC normal sin compactar para lo demás del motor |
+| Ajuste | `EngineOptions.BlockMemory`, en el Host `blockMemory` (`managed`/`native`); vale al reiniciar | |
+
+**Por qué páginas y no `NativeMemory.AlignedAlloc`:** el `malloc` de macOS se queda con lo liberado de
+hasta ~8 MB (sus zonas de bloques medianos). Medido: con 0 bytes nativos vivos, la huella del
+proceso seguía en 500–770 MB. Pidiendo páginas al sistema, vuelve a la base.
+
+**Contrato:** los datos que recibe un `ITargetPart.WriteAsync` solo valen durante la llamada (ya lo
+decía la interfaz). Una escritura abandonada por atasco (`IoGuard`) marca su búfer en uso
+(`Block.BeginUse`/`EndUse`): la reserva del presupuesto se devuelve como siempre (la RAM contable
+vuelve a 0), pero el búfer no vuelve al pool ni se libera hasta que la escritura termina de verdad.
+Esto también vale en `Managed`: antes, un búfer abandonado podía reutilizarse mientras el sistema aún
+lo leía (basura en un parcial descartado; con nativos habría sido uso tras liberar). Al cerrar el
+engine se vacían todos los pools.
+
+### Medición (macOS, Apple Silicon, 2026-12-14)
+
+`BlockMemoryBenchmarks` (`XPRESS_BENCH=1`, cada caso en su proceso, dos pasadas, valores
+parecidos). Opciones por defecto salvo los pequeños por el lector compartido. «Huella» es
+`phys_footprint`, la del Monitor de Actividad; «reposo», 4 s después de terminar.
+
+| Caso | Modo | Tiempo | Huella pico | Huella en reposo | GC gen2 | Pausas GC |
+|---|---|---|---|---|---|---|
+| 1 fichero de 2 GB → 3 destinos | Managed | 1,6–1,9 s | ~1,75 GB | 54 MB | 4 | 48–63 ms |
+| | Native | 1,6–1,9 s | ~1,80 GB | 55 MB | 1 | 1 ms |
+| 10.000 pequeños → 2 destinos | Managed | 4,7–5,0 s | ~790 MB | 73 MB | 7 | ~270 ms |
+| | Native | 4,6–4,7 s | ~770 MB | 90 MB | 5 | ~235 ms |
+
+**Lectura:**
+- **El pico no cambia.** Lo marcan los presupuestos (`SharedRam`, `ProcessRam`…), no el GC: en
+  nativo, en Rust o en C ocuparía lo mismo.
+- **El reposo, igual.** El GC forzado de `Managed` ya devolvía la RAM; en pequeños, `Managed` queda
+  incluso algo más bajo porque compacta también los metadatos de las transferencias.
+- **Lo que gana `Native`:** casi cero pausas de GC por los búferes (de ~50 ms a 1 ms en el fichero
+  grande) y la RAM vuelve en el acto, sin esperar a una recolección. En pequeños las pausas son de
+  los metadatos de miles de ficheros, no de los búferes, y apenas cambian.
+- **Velocidad:** igual, dentro del ruido (la copia es de E/S).
+- Pendiente: repetir en Windows, donde el Administrador de tareas mide otra cosa (memoria privada).
+
 ## Ciclo de vida de la memoria
 
 1. **Reservar por capacidad real, no por bytes útiles.** El presupuesto reserva el tamaño del

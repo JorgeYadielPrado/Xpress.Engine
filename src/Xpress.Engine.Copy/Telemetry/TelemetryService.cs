@@ -140,7 +140,7 @@ internal sealed class TelemetryService(
         }
         else if (clock.UtcNow - _idleSince > IdleRelease && memory.ReleaseIdle())
         {
-            BlockPool.ReleaseToSystem();
+            memory.ReleaseIdleToSystem();
         }
     }
 

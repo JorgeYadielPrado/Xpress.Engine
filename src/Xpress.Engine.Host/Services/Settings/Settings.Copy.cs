@@ -11,6 +11,9 @@ public sealed partial class Settings
     /// <summary>Límites de «pequeño» que se ofrecen, en KB.</summary>
     public static readonly int[] SmallFileLimitsKb = [256, 512, 1024, 2048, 4096, 8192];
 
+    /// <summary>Dónde viven los búferes de copia: «managed» (heap del runtime) o «native» (memoria nativa).</summary>
+    public static readonly string[] BlockMemoryModes = ["managed", "native"];
+
     /// <summary>Trozos compartidos que se ofrecen, en MB.</summary>
     public static readonly int[] SharedChunksMb = [1, 2, 4, 7, 8, 16];
 
@@ -20,6 +23,7 @@ public sealed partial class Settings
     // EngineOptions (al reiniciar).
     public bool CopyEmptyFiles { get; set; }
     public int SharedChunkMb { get; set; } = 7;
+    public string BlockMemory { get; set; } = "managed";
     public bool WatchFolders { get; set; } = true;
     public bool RecordOutsideDeletes { get; set; } = true;
     public bool RecordOutsideCopies { get; set; } = true;
@@ -53,6 +57,7 @@ public sealed partial class Settings
             {
                 CopyEmptyFiles = CopyEmptyFiles,
                 SharedChunk = SharedChunkMb * 1024L * 1024,
+                BlockMemory = ToBlockMemory(BlockMemory),
                 WatchFolders = WatchFolders,
                 RecordOutsideDeletes = RecordOutsideDeletes,
                 RecordOutsideCopies = RecordOutsideCopies,
@@ -64,10 +69,14 @@ public sealed partial class Settings
     private bool CopyRestartRequired(CopyEngine? engine) => engine is not null && (
         engine.Options.CopyEmptyFiles != CopyEmptyFiles
         || engine.Options.SharedChunk != SharedChunkMb * 1024L * 1024
+        || engine.Options.BlockMemory != ToBlockMemory(BlockMemory)
         || engine.Options.WatchFolders != WatchFolders
         || engine.Options.RecordOutsideDeletes != RecordOutsideDeletes
         || engine.Options.RecordOutsideCopies != RecordOutsideCopies
         || engine.Options.SessionMarkerValidity != TimeSpan.FromHours(SessionValidityHours));
+
+    public static Xpress.Engine.Copy.BlockMemory ToBlockMemory(string? mode) =>
+        mode == "native" ? Xpress.Engine.Copy.BlockMemory.Native : Xpress.Engine.Copy.BlockMemory.Managed;
 
     private HostError? ValidateCopy(SettingsRequest r)
     {
@@ -75,6 +84,8 @@ public sealed partial class Settings
             return HostTexts.Error("SettingsUnknownSmallFiles", r.SmallFiles);
         if (r.SmallFileLimitKb is { } kb && !SmallFileLimitsKb.Contains(kb))
             return HostTexts.Error("SettingsBadSmallLimit", kb);
+        if (r.BlockMemory is not null && !BlockMemoryModes.Contains(r.BlockMemory))
+            return HostTexts.Error("SettingsUnknownBlockMemory", r.BlockMemory);
         if (r.SharedChunkMb is { } mb && !SharedChunksMb.Contains(mb))
             return HostTexts.Error("SettingsBadSharedChunk", mb);
         if (r.SessionValidityHours is { } h && !SessionValiditiesHours.Contains(h))
@@ -86,6 +97,7 @@ public sealed partial class Settings
     {
         if (r.CopyEmptyFiles is { } empty) CopyEmptyFiles = empty;
         if (r.SharedChunkMb is { } chunk) SharedChunkMb = chunk;
+        if (r.BlockMemory is not null) BlockMemory = r.BlockMemory;
         if (r.WatchFolders is { } watch) WatchFolders = watch;
         if (r.RecordOutsideDeletes is { } deletes) RecordOutsideDeletes = deletes;
         if (r.RecordOutsideCopies is { } copies) RecordOutsideCopies = copies;

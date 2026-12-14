@@ -21,7 +21,7 @@ internal sealed class MemoryManager
         _timings = timings;
         _isolatedBudgets = isolatedBudgets;
         _texts = texts;
-        Shared = new RamBudget(profile.SharedRam, options.SharedChunk);
+        Shared = new RamBudget(profile.SharedRam, options.SharedChunk, options.BlockMemory);
         Use(profile);
     }
 
@@ -173,8 +173,14 @@ internal sealed class MemoryManager
         var retained = Retained();
         if (retained <= _timings.MaintainMinRetained || retained <= inUse) return;
         ReleaseIdle();
-        BlockPool.ReleaseToSystem();
+        BlockPool.ReleaseToSystem(_options.BlockMemory, idle: false);
     }
+
+    /// <summary>En reposo, devuelve al sistema lo ya soltado (ver <see cref="BlockPool.ReleaseToSystem"/>).</summary>
+    public void ReleaseIdleToSystem() => BlockPool.ReleaseToSystem(_options.BlockMemory, idle: true);
+
+    /// <summary>Búferes nativos vivos de todos los pools (0 con <see cref="BlockMemory.Managed"/>).</summary>
+    public long NativeLiveBytes() => Shared.Pool.NativeLiveBytes + _isolatedBudgets().Sum(b => b.Pool.NativeLiveBytes);
 
     /// <summary>Bytes que los pools guardan libres ahora mismo (no es RAM en uso).</summary>
     public long Retained() => Shared.Pool.RetainedBytes + _isolatedBudgets().Sum(b => b.Pool.RetainedBytes);

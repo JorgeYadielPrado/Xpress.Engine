@@ -1,3 +1,5 @@
+using Xpress.Engine.Copy.Internal;
+
 namespace Xpress.Engine.Copy.Tests;
 
 /// <summary>
@@ -17,11 +19,12 @@ public sealed class StressTests
         }
     }
 
-    public static TheoryData<int> Seeds => [.. Enumerable.Range(1, 20)];
+    public static TheoryData<int, BlockMemory> Seeds =>
+        [.. Enumerable.Range(1, 20).SelectMany(seed => new[] { (seed, BlockMemory.Managed), (seed, BlockMemory.Native) })];
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public async Task Chaos_never_breaks_the_invariants(int seed)
+    public async Task Chaos_never_breaks_the_invariants(int seed, BlockMemory memory)
     {
         var ct = TestContext.Current.CancellationToken;
         var random = new Random(seed);
@@ -38,7 +41,7 @@ public sealed class StressTests
         var dirs = Enumerable.Range(0, 5).Select(i => new TempDir($"stress{seed}-t{i}")).ToList();
         try
         {
-            await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 1.MB(), SharedChunk = 64.KB() });
+            await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 1.MB(), SharedChunk = 64.KB(), BlockMemory = memory });
             await using var log = await EventLog.StartAsync(engine);
             // Dos teléfonos de mentira (MTP: solo en orden, tamaño declarado, id que cambia al renombrar).
             var phones = new[] { new FakeMtpDriver(), new FakeMtpDriver() };
@@ -139,6 +142,10 @@ public sealed class StressTests
             Assert.All(targets.Where(t => t.IsolatedBudget is not null), t => Assert.Equal(0, t.IsolatedBudget!.InUse));
             Assert.Equal(0, engine.ActiveTransferCount);
             Assert.Equal(0, engine.ActiveDestinationCount);
+            // Ningún búfer nativo queda alquilado: todos volvieron al pool (y lo nativo, liberable).
+            if (memory == BlockMemory.Native)
+                foreach (var pool in targets.Select(t => t.IsolatedBudget?.Pool).Append(engine.Memory.Shared.Pool).OfType<BlockPool>())
+                    Assert.Equal(pool.Retained, pool.NativeLive);
             Assert.All(engine.MaxReadsByVolume, v => Assert.Equal(1, v.Value));
             // Lectores y escritores son temporales: al terminar todo, no queda ninguno.
             await WaitUntilAsync(() => engine.ActiveReaderCount == 0 && engine.ActiveIsolatedWriterCount == 0, ct);

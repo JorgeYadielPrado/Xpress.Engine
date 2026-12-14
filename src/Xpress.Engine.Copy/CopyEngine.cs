@@ -300,6 +300,8 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         {
             foreach (var t in _state.Transfers.Values.ToList()) OnCancelled(t);
         }
+        // Los búferes guardados se sueltan: con memoria nativa, si no, nadie los liberaría.
+        Memory.ReleaseIdle();
         await _history.DisposeAsync().ConfigureAwait(false);
         _hub.Complete();
         _shutdown.Dispose();

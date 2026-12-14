@@ -41,4 +41,5 @@ public sealed record SettingsRequest(
     bool? VirtualMemory = null,
     bool? VirtualCell = null,
     IReadOnlyList<string>? IndexDiskSkip = null,
-    IReadOnlyList<string>? IndexMemorySkip = null);
+    IReadOnlyList<string>? IndexMemorySkip = null,
+    string? BlockMemory = null);

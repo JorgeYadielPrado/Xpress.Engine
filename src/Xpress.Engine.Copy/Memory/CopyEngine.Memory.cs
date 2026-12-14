@@ -18,6 +18,12 @@ public sealed partial class CopyEngine
     public long SharedRam => Memory.Shared.Capacity;
 
     /// <summary>
+    /// Bytes de búferes nativos vivos (en uso o guardados en los pools), con
+    /// <see cref="BlockMemory.Native"/>. Siempre 0 con <see cref="BlockMemory.Managed"/>.
+    /// </summary>
+    public long NativeLiveBytes => Memory.NativeLiveBytes();
+
+    /// <summary>
     /// Nivel de memoria con el que se creó el engine (ver <see cref="EngineOptions.Preset"/>). Un
     /// preset se resuelve para este equipo y no deja valores sueltos a medias.
     /// </summary>

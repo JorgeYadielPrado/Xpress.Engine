@@ -112,7 +112,7 @@ public sealed partial class Settings
                 IndexDiskSkipDefault = DiskSkipDefault, IndexMemorySkipDefault = MemorySkipDefault, IndexCellSkipDefault = CellSkipDefault,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
                 MoveRemoval, Language,
-                CopyEmptyFiles, SharedChunkMb, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
+                CopyEmptyFiles, SharedChunkMb, BlockMemory, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
                 SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom,
                 // Lo que vale al reiniciar: si el engine en marcha tiene otro valor, la app lo avisa.
                 copyRestartRequired = CopyRestartRequired(engine),

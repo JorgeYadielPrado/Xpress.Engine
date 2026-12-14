@@ -69,15 +69,27 @@ internal sealed class IoGuard(EngineOptions options, BackgroundWork background)
         }
     }
 
-    /// <summary>Escribe un trozo en el parcial.</summary>
+    /// <summary>
+    /// Escribe un trozo en el parcial. La escritura marca el búfer en uso hasta terminar de verdad:
+    /// si se abandona por atasco y quien llama suelta el bloque, el búfer no vuelve al pool (ni se
+    /// libera, si es nativo) mientras el sistema aún lo lee.
+    /// </summary>
     public Task WriteAsync(IEngineIo io, Target target, ITargetPart part, Block block, CancellationToken ct)
     {
+        block.BeginUse();
         return RunAsync(Write(), Limit);
 
         async Task Write()
         {
-            await io.BeforeWriteAsync(target, block.Length).ConfigureAwait(false);
-            await part.WriteAsync(block.Data, block.Offset, ct).ConfigureAwait(false);
+            try
+            {
+                await io.BeforeWriteAsync(target, block.Length).ConfigureAwait(false);
+                await part.WriteAsync(block.Data, block.Offset, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                block.EndUse();
+            }
         }
     }
 

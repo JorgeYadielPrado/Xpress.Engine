@@ -25,7 +25,7 @@ public sealed class Target
         IndexSkip = config.IndexSkip;
         VirtualExplorer = config.VirtualExplorer;
         Identity = identity;
-        IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk) : null;
+        IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk, engine.Options.BlockMemory) : null;
         Speed = new TargetSpeed(engine.Clock, engine.Options.SpeedSamples);
         // Llega con el engine en pausa general: espera como los demás.
         PauseState = new TargetPause(engine.IsPaused);

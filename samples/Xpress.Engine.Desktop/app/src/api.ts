@@ -67,6 +67,8 @@ export interface AppSettings {
   /** Ajustes del engine (Configuración › General). Estos cinco valen al reiniciar la app. */
   copyEmptyFiles: boolean;
   sharedChunkMb: number;
+  /** Dónde viven los búferes de copia: en el runtime (`managed`) o en memoria nativa (`native`). */
+  blockMemory: BlockMemory;
   sessionValidityHours: number;
   watchFolders: boolean;
   recordOutsideDeletes: boolean;
@@ -407,8 +409,14 @@ export interface ProcessMemoryView {
   committed: number;
 }
 
+export type BlockMemory = 'managed' | 'native';
+
 export interface EngineMemoryView {
   mode: 'bounded' | 'throughput';
+  /** Dónde viven los búferes de copia del engine en marcha. */
+  blockMemory?: BlockMemory;
+  /** Bytes de búferes nativos vivos (0 con `managed`). */
+  nativeLive?: number;
   sharedRamInUse: number;
   sharedRamCapacity: number;
   sharedRamRetained: number;

@@ -90,6 +90,7 @@
   <data name="NoteShellCopy" xml:space="preserve"><value>Shell: {0} to {1}</value></data>
   <data name="ConsolePipe" xml:space="preserve"><value>Copy tasks over pipe: {0}</value></data>
   <data name="SettingsUnknownSmallFiles" xml:space="preserve"><value>Unknown small-file copy: {0}</value></data>
+  <data name="SettingsUnknownBlockMemory" xml:space="preserve"><value>Unknown copy buffer memory: {0}</value></data>
   <data name="SettingsBadSmallLimit" xml:space="preserve"><value>Small-file limit not supported: {0} KB</value></data>
   <data name="SettingsBadSharedChunk" xml:space="preserve"><value>Shared chunk not supported: {0} MB</value></data>
   <data name="SettingsBadSessionValidity" xml:space="preserve"><value>Session validity not supported: {0} h</value></data>

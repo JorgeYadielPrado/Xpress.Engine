@@ -34,14 +34,14 @@ public sealed class MemoryModeTests
         pool.Return(final);
         Assert.Equal(1, pool.Retained);
         Assert.Equal(4096, pool.RetainedBytes);
-        Assert.Same(final, pool.Rent(3000));
+        Assert.Equal(final, pool.Rent(3000));
         Assert.Equal(0, pool.Allocated);           // no gastó un búfer de trozo completo
 
         // El trozo completo también se reutiliza.
         var whole = pool.Rent(Chunk);
         Assert.Equal(Chunk, whole.Length);
         pool.Return(whole);
-        Assert.Same(whole, pool.Rent(Chunk));
+        Assert.Equal(whole, pool.Rent(Chunk));
     }
 
     [Fact]

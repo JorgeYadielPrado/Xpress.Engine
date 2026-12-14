@@ -24,6 +24,8 @@ public static class HealthEndpoints
                 memory = new
                 {
                     mode = EngineStatus.MemoryModeText(engine),
+                    blockMemory = engine.Options.BlockMemory == BlockMemory.Native ? "native" : "managed",
+                    nativeLive = engine.NativeLiveBytes,
                     sharedRamInUse = snapshot.SharedRamInUse,
                     sharedRamCapacity = snapshot.SharedRamCapacity,
                     sharedRamRetained = snapshot.SharedRamRetained,

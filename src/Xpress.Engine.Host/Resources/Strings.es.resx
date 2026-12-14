@@ -90,6 +90,7 @@
   <data name="NoteShellCopy" xml:space="preserve"><value>Shell: {0} a {1}</value></data>
   <data name="ConsolePipe" xml:space="preserve"><value>Tareas de copia por pipe: {0}</value></data>
   <data name="SettingsUnknownSmallFiles" xml:space="preserve"><value>Copia de pequeños desconocida: {0}</value></data>
+  <data name="SettingsUnknownBlockMemory" xml:space="preserve"><value>Memoria de búferes de copia desconocida: {0}</value></data>
   <data name="SettingsBadSmallLimit" xml:space="preserve"><value>Límite de pequeños no admitido: {0} KB</value></data>
   <data name="SettingsBadSharedChunk" xml:space="preserve"><value>Trozo compartido no admitido: {0} MB</value></data>
   <data name="SettingsBadSessionValidity" xml:space="preserve"><value>Validez de sesión no admitida: {0} h</value></data>

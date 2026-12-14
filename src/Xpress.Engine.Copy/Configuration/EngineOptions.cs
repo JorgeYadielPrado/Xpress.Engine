@@ -30,6 +30,25 @@ public enum MemoryMode
     Bounded,
 }
 
+/// <summary>
+/// Dónde viven los búferes de los bloques de copia.
+/// </summary>
+public enum BlockMemory
+{
+    /// <summary>
+    /// Arrays del runtime (<c>byte[]</c>) en el heap del GC. Para devolver la RAM al sistema, el
+    /// engine fuerza una recolección completa con compactación al vaciar el pool. Es el modo por defecto.
+    /// </summary>
+    Managed,
+
+    /// <summary>
+    /// Memoria nativa alineada a 4 KB, fuera del heap del GC: se libera en el acto al vaciar el pool,
+    /// sin recolección forzada. Los datos que recibe un <see cref="ITargetPart"/> solo son válidos
+    /// durante la llamada.
+    /// </summary>
+    Native,
+}
+
 /// <summary>Opciones globales del engine. Todo tiene un valor por defecto pensado para PCs modestos.</summary>
 public sealed record EngineOptions
 {
@@ -58,6 +77,12 @@ public sealed record EngineOptions
     /// subir hasta <see cref="SharedRam"/>.
     /// </summary>
     public MemoryMode MemoryMode { get; init; } = MemoryMode.Bounded;
+
+    /// <summary>
+    /// Dónde viven los búferes de los bloques (<see cref="Copy.BlockMemory"/>). Por defecto
+    /// <see cref="BlockMemory.Managed"/>. Se fija al crear el engine.
+    /// </summary>
+    public BlockMemory BlockMemory { get; init; } = BlockMemory.Managed;
 
     /// <summary>
     /// Tamaño de trozo de los lectores compartidos (uno por volumen de origen). Es el mismo para
