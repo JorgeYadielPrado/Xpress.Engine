@@ -31,8 +31,8 @@ internal sealed partial class ExplorerService
         var index = IndexFor(target);
         var browser = BrowserOf(target);
         List<DiskEntry> disk;
-        // Un celular se explora desde la memoria: el teléfono solo se lee si esta carpeta no se conoce.
-        var known = browser is not null ? index?.Known(rel) : null;
+        // Explorador virtual: desde la memoria; el dispositivo solo se lee si esta carpeta no se conoce.
+        var known = index is { IsVirtual: true } ? index.Known(rel) : null;
         var fromCache = false;
         DateTime? asOf = null;
         try
@@ -58,7 +58,7 @@ internal sealed partial class ExplorerService
         if (browser is not null && known is null && !fromCache)
         {
             ForgetGone(target, rel, disk, delivered);
-            index?.Learned(rel, disk);
+            if (index is { IsVirtual: true }) index.Learned(rel, disk);
         }
         var liveByPath = new Dictionary<string, (EntryState State, double Progress, long Length)>(Planner.PathComparer);
         foreach (var l in live) liveByPath[l.Path] = (l.State, l.Progress, l.Length);

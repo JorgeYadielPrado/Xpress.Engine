@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatBytes, type AppSettings, type IndexDepthMode, type MemoryPreset, type MoveRemoval, type Snapshot } from '../api';
 import { Confirm } from '../Confirm';
 import { Dropdown } from '../Dropdown';
@@ -369,79 +369,102 @@ function RamTab({ settings, onSave, snapshot }: {
   );
 }
 
-type IndexKey = 'indexDisk' | 'indexMemory' | 'indexCell';
-
-const indexRows: { key: IndexKey; icon: IconName; label: string }[] = [
-  { key: 'indexDisk', icon: 'disk', label: 'Discos y red' },
-  { key: 'indexMemory', icon: 'usb', label: 'Memorias' },
-  { key: 'indexCell', icon: 'phone', label: 'Celulares y tablets' },
-];
-
 const indexModes: { mode: IndexDepthMode; label: string; hint: string }[] = [
   { mode: 'off', label: 'No', hint: 'Cada visita lee el dispositivo' },
   { mode: 'root', label: 'Solo la raíz', hint: 'Solo la carpeta que abres; lo de dentro se lee al entrar' },
   { mode: 'two', label: 'Dos niveles', hint: 'La carpeta que abres y un nivel más' },
-  { mode: 'full', label: 'Todo el dispositivo', hint: 'Se recorre de fondo, poco a poco; solo se elige a mano' },
+  { mode: 'full', label: 'Todo el dispositivo', hint: 'Se recorre de fondo, poco a poco' },
 ];
 
+/** Cada tipo de dispositivo, con sus tres ajustes de indexado. */
+const indexKinds = [
+  { id: 'disk', icon: 'disk', label: 'Discos y red', depth: 'indexDisk', virtual: 'virtualDisk', skip: 'indexDiskSkip', skipDefault: 'indexDiskSkipDefault', example: 'Juegos' },
+  { id: 'memory', icon: 'usb', label: 'Memorias', depth: 'indexMemory', virtual: 'virtualMemory', skip: 'indexMemorySkip', skipDefault: 'indexMemorySkipDefault', example: 'Backup' },
+  { id: 'cell', icon: 'phone', label: 'Celulares y tablets', depth: 'indexCell', virtual: 'virtualCell', skip: 'indexCellSkip', skipDefault: 'indexCellSkipDefault', example: 'Xiaomi' },
+] as const;
+type IndexKind = typeof indexKinds[number];
+
 function IndexTab({ settings, onSave }: { settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
-  const skipText = (settings.indexCellSkip ?? []).join(', ');
-  const [skip, setSkip] = useState(skipText);
-  useEffect(() => setSkip(skipText), [skipText]);
-  const saveSkip = () => {
-    const folders = skip.split(',').map(f => f.trim()).filter(f => f.length > 0);
-    if (folders.join(', ') !== skipText) onSave({ indexCellSkip: folders });
-  };
+  const [id, setId] = useState<IndexKind['id']>(() => {
+    const saved = localStorage.getItem('indexCategory');
+    return indexKinds.some(k => k.id === saved) ? saved as IndexKind['id'] : indexKinds[0].id;
+  });
+  const choose = (k: IndexKind['id']) => { setId(k); localStorage.setItem('indexCategory', k); };
+  const k = indexKinds.find(x => x.id === id)!;
+  const mode = indexModes.find(m => m.mode === settings[k.depth]) ?? indexModes[1];
+  const virtual = !!settings[k.virtual];
   return (
     <div className="page wide" role="tabpanel">
-      <h2>Indexado</h2>
-      <p className="mute">Cuánto recuerda el explorador de cada dispositivo. La profundidad se cuenta desde la carpeta que abres: «Dos niveles» guarda esa carpeta y un nivel más, estés donde estés. El índice va de fondo y nunca quita velocidad a la copia. En Dispositivos se puede ajustar uno a uno.</p>
-      <div className="devlist">
-        {indexRows.map(r => {
-          const mode = indexModes.find(m => m.mode === settings[r.key]) ?? indexModes[1];
-          return (
-            <label className="dev" key={r.key}>
-              <Icon name={r.icon} size={16} />
-              <div className="dinfo">
-                <span>{r.label}</span>
-                <small>{mode.hint}</small>
-              </div>
-              <Dropdown label={`Indexado: ${r.label}`} value={settings[r.key]} onChange={v => onSave({ [r.key]: v })}
-                options={indexModes.map(m => ({ value: m.mode, label: m.label }))} />
-            </label>
-          );
-        })}
+      <div className="ramhead">
+        <h2>Indexado</h2>
+        <div className="segmini" role="group" aria-label="Tipo de dispositivo">
+          {indexKinds.map(x => (
+            <button key={x.id} type="button" className={x.id === id ? 'chip on' : 'chip'}
+              aria-pressed={x.id === id} onClick={() => choose(x.id)}>{x.label}</button>
+          ))}
+        </div>
       </div>
-      <p className="mute note">«Todo» recorre el dispositivo entero de fondo; en un disco grande tarda y gasta batería. Lo normal es la raíz o dos niveles.</p>
-      <h3>Explorador virtual</h3>
-      <p className="mute">Navegar desde lo que el explorador recuerda: lo indexado más lo que hace la app (copiar, borrar, renombrar). No relee de fondo ni busca cambios de fuera, y solo lee el dispositivo en la carpeta donde entras si aún no la conoce. Navegar es más rápido y no bloquea el dispositivo. Los celulares siempre se exploran así.</p>
+      <p className="mute">Cuánto recuerda el explorador de {k.label.toLowerCase()}.</p>
       <div className="devlist">
-        {([['virtualDisk', 'disk', 'Discos y red'], ['virtualMemory', 'usb', 'Memorias']] as const).map(([key, icon, label]) => (
-          <label className="dev" key={key}>
-            <Icon name={icon} size={16} />
-            <div className="dinfo">
-              <span>{label}</span>
-              <small>{settings[key] ? 'Desde la memoria' : 'Relee el dispositivo al navegar'}</small>
-            </div>
-            <button className="switch" role="switch" aria-checked={!!settings[key]} aria-label={`Explorador virtual: ${label}`}
-              onClick={e => { e.preventDefault(); onSave({ [key]: !settings[key] }); }} />
-          </label>
-        ))}
-      </div>
-      <div className="devlist">
-        <label className="dev">
-          <Icon name="phone" size={16} />
+        <div className="dev">
+          <Icon name={k.icon} size={16} />
           <div className="dinfo">
-            <span>Carpetas del celular que no se indexan</span>
-            <small>Separadas por comas, como Android o DCIM. Al entrar en ellas se leen igual.</small>
+            <span>Profundidad</span>
+            <small>{mode.hint}</small>
           </div>
-          <input type="text" aria-label="Carpetas del celular que no se indexan" value={skip}
-            onChange={e => setSkip(e.target.value)} onBlur={saveSkip}
-            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-        </label>
+          <Dropdown label={`Indexado: ${k.label}`} value={settings[k.depth]} onChange={v => onSave({ [k.depth]: v })}
+            options={indexModes.map(m => ({ value: m.mode, label: m.label }))} />
+        </div>
+        <div className="dev">
+          <Icon name="search" size={16} />
+          <div className="dinfo">
+            <span>Explorador virtual</span>
+            <small>{virtual ? 'Navega desde la memoria; solo lee la carpeta que aún no conoce' : 'Relee el dispositivo al navegar'}</small>
+          </div>
+          <button className="switch" role="switch" aria-checked={virtual} aria-label={`Explorador virtual: ${k.label}`}
+            onClick={() => onSave({ [k.virtual]: !virtual })} />
+        </div>
       </div>
-      <p className="mute note">El celular se indexa una sola vez al conectarlo. Después el explorador usa lo que recuerda más lo que hace la app (copiar, borrar, renombrar) y solo lee el teléfono en la carpeta donde entras si aún no la conoce.</p>
+      <SkipList key={k.id} kind={k} settings={settings} onSave={onSave} />
     </div>
+  );
+}
+
+/** Carpetas que no se indexan en ese tipo: vienen las de sistema; se quitan o se añaden. */
+function SkipList({ kind, settings, onSave }: { kind: IndexKind; settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
+  const folders = settings[kind.skip] ?? [];
+  const defaults = settings[kind.skipDefault] ?? [];
+  const [name, setName] = useState('');
+  const save = (list: string[]) => onSave({ [kind.skip]: list });
+  const add = () => {
+    const clean = name.trim().replace(/^[\\/]+|[\\/]+$/g, '');
+    if (clean.length > 0 && !folders.some(f => f.toLowerCase() === clean.toLowerCase())) save([...folders, clean]);
+    setName('');
+  };
+  const isDefault = folders.length === defaults.length && defaults.every(d => folders.some(f => f.toLowerCase() === d.toLowerCase()));
+  return (
+    <>
+      <div className="ramhead">
+        <h2 className="sp">Carpetas que no se indexan</h2>
+        {!isDefault && <button className="dbtn" onClick={() => save([...defaults])}>Restaurar la lista</button>}
+      </div>
+      <p className="mute">Al entrar en ellas se leen igual.</p>
+      <div className="devlist">
+        {folders.map(f => (
+          <div className="dev" key={f}>
+            <Icon name="folder" size={16} />
+            <div className="dinfo"><span>{f}</span></div>
+            <button className="dbtn" aria-label={`Indexar ${f}`} onClick={() => save(folders.filter(x => x !== f))}>Quitar</button>
+          </div>
+        ))}
+        <div className="dev">
+          <Icon name="folder" size={16} />
+          <input className="txtin" type="text" placeholder={`Otra carpeta, por ejemplo ${kind.example}`} aria-label={`Carpeta que no se indexa: ${kind.label}`}
+            value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
+          <button className="dbtn" onClick={add} disabled={name.trim().length === 0}>Añadir</button>
+        </div>
+      </div>
+    </>
   );
 }
 

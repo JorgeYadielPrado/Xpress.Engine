@@ -130,7 +130,7 @@ internal sealed partial class ExplorerService(
         DeviceIndex? old;
         lock (_sync)
         {
-            if (target.VirtualExplorer == on || !target.Driver.Capabilities.FileSystem) return;
+            if (target.VirtualExplorer == on) return;
             target.VirtualExplorer = on;
             old = _indexes.GetValueOrDefault(target);
             _indexes.Remove(target);

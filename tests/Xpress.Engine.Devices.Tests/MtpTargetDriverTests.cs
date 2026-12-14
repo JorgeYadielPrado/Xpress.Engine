@@ -629,7 +629,7 @@ public sealed class MtpTargetDriverTests
         var phone = new FakeMtpPhone();
         var (_, driver) = Connect(phone);
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
-        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, VirtualExplorer = true });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
         await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado");
 
@@ -664,7 +664,7 @@ public sealed class MtpTargetDriverTests
         browser.CreateFolder("Android");
         for (var i = 0; i < 10; i++) browser.CreateFolder($"Android/data{i}");
         await using var engine = CopyEngine.Create();
-        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, IndexSkip = ["Android"] });
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, IndexSkip = ["Android"], VirtualExplorer = true });
 
         // Raíz, DCIM y DCIM/Camera: Android y lo de dentro quedan fuera.
         await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el celular indexado");

@@ -356,6 +356,43 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         }
     }
 
+    /// <summary>
+    /// Explorador virtual por tipo: encendido en celulares y apagado en discos y memorias por defecto, y
+    /// cada tipo trae su lista de carpetas de sistema que no se indexan.
+    /// </summary>
+    [Fact]
+    public void The_virtual_explorer_goes_by_type_and_phones_skip_their_stock_folders()
+    {
+        var fresh = new Services.Settings();
+        Assert.True(fresh.VirtualFor("cell"));
+        Assert.False(fresh.VirtualFor("external"));
+        Assert.False(fresh.VirtualFor("memory"));
+        Assert.Contains("Android", fresh.IndexSkipFor("cell"));
+        Assert.Contains("DCIM", fresh.IndexSkipFor("cell"));
+        // Discos: las de sistema de este equipo; memorias: las que crean los sistemas.
+        Assert.Contains(OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Library" : "proc", fresh.IndexSkipFor("external"));
+        Assert.Contains("System Volume Information", fresh.IndexSkipFor("memory"));
+
+        // Lo que manda la interfaz se guarda tal cual (limpio); el tipo cambia solo el suyo.
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+        var (cell, disk, skip, diskSkip) = (settings.VirtualFor("cell"), settings.VirtualFor("external"), settings.IndexSkipFor("cell"), settings.IndexSkipFor("external"));
+        try
+        {
+            Assert.Null(settings.Apply(new Models.SettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                IndexCellSkip: [" Android ", "/Mis cosas/", "android"], VirtualDisk: true, VirtualCell: false, IndexDiskSkip: ["Juegos"])));
+            Assert.Equal(["Juegos"], settings.IndexSkipFor("external"));
+            Assert.Equal(["Android", "Mis cosas"], settings.IndexSkipFor("cell"));
+            Assert.True(settings.VirtualFor("external"));
+            Assert.False(settings.VirtualFor("cell"));
+            Assert.False(settings.VirtualFor("memory"));
+        }
+        finally
+        {
+            settings.Apply(new Models.SettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                IndexCellSkip: [.. skip], VirtualDisk: disk, VirtualCell: cell, IndexDiskSkip: [.. diskSkip]));
+        }
+    }
+
     /// <summary>Una carpeta con capacidad de mentira: el libre es la capacidad menos lo que hay dentro.</summary>
     private sealed class SmallDriver(string root, long capacity) : ITargetDriver
     {

@@ -9,26 +9,60 @@ public sealed partial class Settings
     public string IndexMemory { get; set; } = "root";
     public string IndexCell { get; set; } = "root";
 
-    // Carpetas del celular que no se indexan (ni lo de dentro): las del sistema, que no son del usuario.
-    // Entrar en ellas desde el explorador sí las lee.
-    public List<string> IndexCellSkip { get; set; } = ["Android"];
+    // Carpetas que no se indexan (ni lo de dentro), por tipo: las del sistema, que no son del usuario.
+    // Vienen rellenas con las de serie y el usuario quita o añade. Entrar en ellas desde el explorador
+    // sí las lee. (CellSkipFolders es un nombre nuevo: el ajuste anterior, solo «Android», no se arrastra.)
+    public List<string> DiskSkipFolders { get; set; } = [.. DiskSkipDefault];
+    public List<string> MemorySkipFolders { get; set; } = [.. MemorySkipDefault];
+    public List<string> CellSkipFolders { get; set; } = [.. CellSkipDefault];
 
-    // Explorador virtual por categoría (navegar desde la memoria, sin releer ni mirar fuera). Los
-    // celulares siempre lo son: el motor lo impone.
+    /// <summary>
+    /// Las de sistema de un disco, según el sistema de este equipo: las de la raíz del disco y las de la
+    /// carpeta personal («Este equipo» es la carpeta del usuario).
+    /// </summary>
+    public static readonly IReadOnlyList<string> DiskSkipDefault =
+        OperatingSystem.IsWindows()
+            ? ["Windows", "Program Files", "Program Files (x86)", "ProgramData", "$Recycle.Bin", "System Volume Information",
+               "Recovery", "PerfLogs", "$WinREAgent", "AppData"]
+        : OperatingSystem.IsMacOS()
+            ? ["System", "Library", "Applications", "private", "usr", "bin", "sbin", "cores", "opt", "Volumes",
+               ".Spotlight-V100", ".fseventsd", ".Trashes"]
+            : ["proc", "sys", "dev", "run", "usr", "bin", "sbin", "lib", "lib64", "boot", "etc", "var", "snap",
+               "tmp", "lost+found", ".cache", ".local"];
+
+    /// <summary>Las que crean los sistemas en una memoria USB o una tarjeta.</summary>
+    public static readonly IReadOnlyList<string> MemorySkipDefault =
+        ["System Volume Information", "$RECYCLE.BIN", ".Trashes", ".Spotlight-V100", ".fseventsd", "LOST.DIR", "lost+found"];
+
+    /// <summary>Las carpetas que trae de serie un Android (y las de apps habituales).</summary>
+    public static readonly IReadOnlyList<string> CellSkipDefault =
+    [
+        "Android", "Alarms", "Audiobooks", "DCIM", "Documents", "Download", "Movies", "Music",
+        "Notifications", "Pictures", "Podcasts", "Recordings", "Ringtones",
+        "WhatsApp", "Telegram", "MIUI", "bluetooth",
+    ];
+
+    // Explorador virtual por tipo (navegar desde la memoria, sin releer ni mirar fuera). En los
+    // celulares, encendido por defecto: hacen una sola operación a la vez.
     public bool VirtualDisk { get; set; }
     public bool VirtualMemory { get; set; }
+    public bool VirtualCell { get; set; } = true;
 
     /// <summary>¿Ese tipo de dispositivo se explora desde la memoria?</summary>
     public bool VirtualFor(string kind)
     {
-        lock (_sync) return kind switch { "memory" => VirtualMemory, "cell" => true, _ => VirtualDisk };
+        lock (_sync) return kind switch { "memory" => VirtualMemory, "cell" => VirtualCell, _ => VirtualDisk };
     }
 
-    /// <summary>Las carpetas que no se indexan en ese tipo de dispositivo (solo los celulares tienen).</summary>
+    /// <summary>Las carpetas que no se indexan en ese tipo de dispositivo.</summary>
     public IReadOnlyList<string> IndexSkipFor(string kind)
     {
-        lock (_sync) return kind == "cell" ? [.. IndexCellSkip] : [];
+        lock (_sync) return kind switch { "memory" => [.. MemorySkipFolders], "cell" => [.. CellSkipFolders], _ => [.. DiskSkipFolders] };
     }
+
+    // Lo que manda la interfaz, limpio: sin barras ni espacios de más y sin repetidas.
+    private static List<string> CleanFolders(IEnumerable<string> folders) =>
+        [.. folders.Select(f => f.Trim().Trim('/', '\\')).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     // Profundidad elegida a mano por dispositivo (Id del volumen); sin entrada, la de su categoría.
     public Dictionary<string, string> IndexDepths { get; set; } = new(StringComparer.OrdinalIgnoreCase);

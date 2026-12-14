@@ -50,12 +50,15 @@ internal sealed partial class DeviceIndex
     private readonly HashSet<string> _skip;
 
     /// <summary>
-    /// Un celular se explora como algo virtual: lo indexado al conectarlo, más lo que hace la propia app
-    /// (copiar, borrar, renombrar, crear). Nada se relee de fondo ni se buscan cambios de fuera; el
-    /// teléfono solo se lee donde el usuario entra y no se conoce (o la app la dejó en duda).
+    /// Explorador virtual: lo indexado al conectarlo, más lo que hace la propia app (copiar, borrar,
+    /// renombrar, crear). Nada se relee de fondo ni se buscan cambios de fuera; el dispositivo solo se
+    /// lee donde el usuario entra y no se conoce (o la app la dejó en duda).
     /// </summary>
     private readonly bool _virtual;
     private bool Virtual => _virtual;
+
+    /// <summary>¿Se explora desde la memoria? (<see cref="TargetConfig.VirtualExplorer"/>).</summary>
+    public bool IsVirtual => _virtual;
 
     /// <summary>¿Esa carpeta (o una que la contiene) se dejó fuera del recorrido?</summary>
     private bool Skipped(string rel)
@@ -130,13 +133,13 @@ internal sealed partial class DeviceIndex
     /// El explorador del driver si el destino no es una carpeta de este equipo (un celular): se lee a
     /// través de él, y nunca mientras el destino escribe (solo hace una operación a la vez).
     /// </param>
-    /// <param name="virtualExplorer">Explorador virtual (<see cref="TargetConfig.VirtualExplorer"/>); un celular, siempre.</param>
+    /// <param name="virtualExplorer">Explorador virtual (<see cref="TargetConfig.VirtualExplorer"/>).</param>
     /// <param name="skip">Carpetas (rutas dentro del destino) que el recorrido no indexa, ni lo de dentro.</param>
     public DeviceIndex(IClock clock, string root, IndexDepth depth, int maxFolders, Func<bool> connected, Func<bool> busy, Func<string, bool> ownLive, Texts texts, CancellationToken ct,
         ITargetBrowser? browser = null, IReadOnlyList<string>? skip = null, bool virtualExplorer = false)
     {
         _browser = browser;
-        _virtual = virtualExplorer || browser is not null;
+        _virtual = virtualExplorer;
         _skip = (skip ?? []).Select(s => s.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar))
             .ToHashSet(Planner.PathComparer);
         _clock = clock;

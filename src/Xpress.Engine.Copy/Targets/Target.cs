@@ -101,10 +101,10 @@ public sealed class Target
 
     private volatile bool _virtualExplorer;
 
-    /// <summary>¿Se explora desde la memoria? (<see cref="TargetConfig.VirtualExplorer"/>; un celular, siempre).</summary>
+    /// <summary>¿Se explora desde la memoria? (<see cref="TargetConfig.VirtualExplorer"/>).</summary>
     public bool VirtualExplorer
     {
-        get => _virtualExplorer || !Driver.Capabilities.FileSystem;
+        get => _virtualExplorer;
         internal set => _virtualExplorer = value;
     }
 

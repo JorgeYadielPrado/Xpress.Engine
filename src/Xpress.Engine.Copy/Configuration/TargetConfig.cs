@@ -106,7 +106,7 @@ public sealed record TargetConfig
     /// Explorador virtual: lo indexado más lo que hace la propia app (copiar, borrar, renombrar, crear).
     /// Navegar sale de la memoria, no se relee nada de fondo ni se buscan cambios de fuera; el
     /// dispositivo solo se lee en la carpeta donde se entra si aún no se conoce. Facilita navegar y
-    /// evita bloqueos. Un celular (driver sin sistema de ficheros) siempre se explora así. Por defecto, no.
+    /// evita bloqueos, sobre todo en un celular (una sola operación a la vez). Por defecto, no.
     /// </summary>
     public bool VirtualExplorer { get; init; }
 

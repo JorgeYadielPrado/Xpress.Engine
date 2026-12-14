@@ -123,10 +123,8 @@ public sealed class BrowserDriverTests
         Assert.False(target.Browse("Show").FromCache);
 
         var seen = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
-        remote.Busy = _ => new TargetListing([new TargetEntry("Nueva/visto.bin", false, 5, seen)], FromCache: true, AsOf: seen);
-        // Lo ya visto se enseña de la memoria, sin preguntar al dispositivo ocupado.
-        Assert.Equal(["uno.bin"], target.Browse("Show").Entries.Select(e => e.Name));
-        var cached = target.Browse("Nueva");
+        remote.Busy = _ => new TargetListing([new TargetEntry("Show/visto.bin", false, 5, seen)], FromCache: true, AsOf: seen);
+        var cached = target.Browse("Show");
         Assert.True(cached.FromCache);
         Assert.Equal(seen, cached.AsOf);
         Assert.Equal(["visto.bin"], cached.Entries.Select(e => e.Name));
