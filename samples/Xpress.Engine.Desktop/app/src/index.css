@@ -552,4 +552,7 @@ button.folder:hover{border-color:var(--accent)}
 @media (prefers-reduced-motion: reduce){.ipulse{animation:none;opacity:.6}}
 .page ol.steps{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.5}
 .deltag{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--bad)}
-.deltag .link,.efoot .deleting .link{background:none;border:0;padding:0;color:var(--bad);text-decoration:underline;cursor:pointer;font:inherit}
+.stopdel{background:none;border:0;padding:0;color:var(--bad);cursor:pointer}
+.deltag .stopdel{width:18px;height:18px;border-radius:4px}
+.efoot .deleting .stopdel{width:22px;height:22px}
+.stopdel:hover{background:color-mix(in srgb,var(--bad) 14%,transparent)}
