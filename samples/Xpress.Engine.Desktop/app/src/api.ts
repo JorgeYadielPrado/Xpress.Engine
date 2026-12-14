@@ -58,6 +58,10 @@ export interface AppSettings {
   virtualDisk: boolean;
   virtualMemory: boolean;
   virtualCell: boolean;
+  /** Las carpetas que no se indexan tampoco se ven en el explorador, por tipo. */
+  hideSkipDisk: boolean;
+  hideSkipMemory: boolean;
+  hideSkipCell: boolean;
   /** Al soltar en el explorador, usar la estructura de la categoría (si no, como un explorador). */
   explorerStructureDisk: boolean;
   explorerStructureMemory: boolean;
@@ -483,11 +487,15 @@ export interface BrowseEntry {
   items?: number | null; size?: number | null;
   /** Espera su turno (el celular termina un fichero): se creará, se renombrará a newName o se borrará. */
   edit?: 'create' | 'rename' | 'delete' | null; newName?: string | null;
+  /** Carpeta que no se indexa, enseñada con el ojo (normalmente oculta). */
+  skipped?: boolean | null;
 }
 export interface FolderListing {
   folder: string; free: number; total: number; entries: BrowseEntry[];
   /** Lo último que se vio (el celular estaba ocupado), y cuándo. */
   fromCache?: boolean; asOf?: string | null;
+  /** Carpetas que no se indexan y se ocultan aquí (o se enseñan marcadas, con el ojo). */
+  hiddenCount?: number;
   /** Versión de la carpeta vigilada (-1 si no se vigila) y si el sistema avisa de sus cambios. */
   version: number; watching: boolean;
 }
@@ -597,13 +605,13 @@ export const api = {
   /** Abre un fichero del destino con su aplicación. */
   launch: (id: number, path: string) => call<void>(`/targets/${id}/launch`, { method: 'POST', body: JSON.stringify({ path }) }),
   /** Explorador interno: una carpeta del destino con el estado de cada fichero. */
-  browse: (id: number, path: string) => call<FolderListing>(`/targets/${id}/browse?path=${encodeURIComponent(path)}`),
+  browse: (id: number, path: string, all = false) => call<FolderListing>(`/targets/${id}/browse?path=${encodeURIComponent(path)}${all ? '&all=true' : ''}`),
   /** ¿Cambió la carpeta desde esa versión? No lee el disco. */
   changed: (id: number, path: string, since: number) =>
     call<{ version: number; changed: boolean; watching: boolean }>(`/targets/${id}/changed?path=${encodeURIComponent(path)}&since=${since}`),
   /** Busca por nombre en la carpeta y todo lo de dentro (sin mayúsculas ni tildes). */
-  search: (id: number, path: string, q: string, signal?: AbortSignal) =>
-    call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}`, { signal }),
+  search: (id: number, path: string, q: string, signal?: AbortSignal, all = false) =>
+    call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}${all ? '&all=true' : ''}`, { signal }),
   /** Abre el explorador: en un celular, la copia se para entre ficheros mientras está abierto. */
   exploreOpen: (id: number) => call<{ pausesCopy: boolean }>(`/targets/${id}/explore`, { method: 'POST' }),
   /** Cierra el explorador: el celular sigue copiando. Sale aunque se esté cerrando la ventana. */

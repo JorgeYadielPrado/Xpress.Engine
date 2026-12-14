@@ -23,6 +23,7 @@ public sealed class Target
         _writeMode = config.WriteMode;
         IndexDepth = config.IndexDepth;
         IndexSkip = config.IndexSkip;
+        _hideIndexSkip = config.HideIndexSkip;
         VirtualExplorer = config.VirtualExplorer;
         Identity = identity;
         IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk, engine.Options.BlockMemory) : null;
@@ -98,6 +99,14 @@ public sealed class Target
         get => _indexSkip;
         internal set => _indexSkip = value;
     }
+
+    private volatile bool _hideIndexSkip;
+
+    /// <summary>¿El explorador oculta las carpetas que no se indexan? (<see cref="TargetConfig.HideIndexSkip"/>).</summary>
+    public bool HideIndexSkip => _hideIndexSkip;
+
+    /// <summary>Oculta o enseña en el explorador las carpetas que no se indexan; no rehace el índice.</summary>
+    public void SetHideIndexSkip(bool on) => _hideIndexSkip = on;
 
     private volatile bool _virtualExplorer;
 
@@ -248,7 +257,8 @@ public sealed class Target
     /// </summary>
     /// <exception cref="InvalidOperationException">El dispositivo no está conectado.</exception>
     /// <exception cref="ArgumentException">La ruta sale del dispositivo.</exception>
-    public FolderListing Browse(string folder = "") => _engine.Explorer.Browse(this, folder);
+    /// <remarks>Con <c>showSkipped</c> enseña también las carpetas que <see cref="HideIndexSkip"/> oculta.</remarks>
+    public FolderListing Browse(string folder = "", bool showSkipped = false) => _engine.Explorer.Browse(this, folder, showSkipped);
 
     /// <summary>
     /// Busca por nombre en <paramref name="folder"/> y todo lo que cuelga de ella: cada palabra de
@@ -256,8 +266,9 @@ public sealed class Target
     /// Incluye carpetas, y lo que está en cola aunque aún no exista. Para en <paramref name="limit"/>
     /// resultados. Recorre el dispositivo: fuera del hilo de la interfaz y cancelable.
     /// </summary>
-    public SearchResult Search(string query, string folder = "", int limit = 500, CancellationToken cancellationToken = default) =>
-        _engine.Explorer.Search(this, query, folder, limit, cancellationToken);
+    /// <remarks>Con <c>showSkipped</c> busca también dentro de las carpetas que <see cref="HideIndexSkip"/> oculta.</remarks>
+    public SearchResult Search(string query, string folder = "", int limit = 500, CancellationToken cancellationToken = default, bool showSkipped = false) =>
+        _engine.Explorer.Search(this, query, folder, limit, cancellationToken, showSkipped);
 
     /// <summary>
     /// Empieza a vigilar una carpeta del dispositivo (sin sus subcarpetas): su <see cref="FolderWatch.Version"/>

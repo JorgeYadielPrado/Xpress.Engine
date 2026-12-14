@@ -777,4 +777,48 @@ public sealed class ExplorerTests
 
         Assert.True(Directory.Exists(Path.Combine(dst.Path, "a", "b")));
     }
+    [Fact]
+    public async Task Folders_that_are_not_indexed_are_hidden_only_when_asked_and_never_while_the_app_copies_into_them()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        dst.File("Android/data/a.bin", 1_000, seed: 1);
+        dst.File("DCIM/foto.jpg", 1_000, seed: 2);
+        dst.File("Peliculas/Sistema/b.bin", 1_000, seed: 3);
+        dst.File("Peliculas/c.bin", 1_000, seed: 4);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path, new TargetConfig { IndexSkip = ["Android", "DCIM", "Peliculas/Sistema"] });
+
+        // Sin el ajuste se ve todo, como siempre.
+        Assert.Equal(["Android", "DCIM", "Peliculas"], target.Browse().Entries.Select(e => e.Name));
+        Assert.Equal(0, target.Browse().HiddenCount);
+
+        // Con el ajuste no salen (tampoco las de dentro de otra carpeta), y se cuentan.
+        target.SetHideIndexSkip(true);
+        var root = target.Browse();
+        Assert.Equal(["Peliculas"], root.Entries.Select(e => e.Name));
+        Assert.Equal(2, root.HiddenCount);
+        Assert.Equal(["c.bin"], target.Browse("Peliculas").Entries.Select(e => e.Name));
+
+        // Pedidas, salen marcadas; entrar a mano en una sí la lista.
+        var all = target.Browse(showSkipped: true);
+        Assert.Equal(["Android", "DCIM", "Peliculas"], all.Entries.Select(e => e.Name));
+        Assert.Equal([true, true, false], all.Entries.Select(e => e.Skipped));
+        Assert.Equal(["foto.jpg"], target.Browse("DCIM").Entries.Select(e => e.Name));
+
+        // Buscar no entra en las ocultas, salvo si se pide o se busca desde una de ellas.
+        Assert.Equal(["c.bin"], target.Search(".bin", cancellationToken: Ct).Entries.Select(e => e.Name));
+        Assert.Equal(3, target.Search(".bin", cancellationToken: Ct, showSkipped: true).Entries.Count);
+        Assert.Single(target.Search(".bin", "Android", cancellationToken: Ct).Entries);
+
+        // Lo que la app está copiando ahí dentro nunca se esconde.
+        src.File("DCIM/n.jpg", 1_000, seed: 5);
+        target.Pause();
+        var job = engine.Copy([Path.Combine(src.Path, "DCIM")], [target], new CopyOptions { Structure = Structure.KeepFolder });
+        await job.WhenPlanned.WaitAsync(Timeout, Ct);
+        Assert.Contains(target.Browse().Entries, e => e.Name == "DCIM" && e.Pending == 1);
+        Assert.Equal(1, target.Browse().HiddenCount);
+        target.Resume();
+        await job.Completion.WaitAsync(Timeout, Ct);
+    }
 }

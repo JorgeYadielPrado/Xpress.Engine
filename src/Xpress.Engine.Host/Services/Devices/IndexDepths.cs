@@ -17,6 +17,7 @@ public static class IndexDepths
         if (device.TargetId is not { } id) return;
         if (engine.Targets.FirstOrDefault(t => t.Id == id) is not { } target) return;
         target.SetIndexSkip(settings.IndexSkipFor(device.Kind));
+        target.SetHideIndexSkip(settings.HideSkipFor(device.Kind));
         target.SetVirtualExplorer(settings.VirtualFor(device.Kind));
         target.SetIndexDepth(settings.IndexDepthFor(device.Id, device.Kind));
     }

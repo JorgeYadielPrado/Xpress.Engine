@@ -40,6 +40,9 @@ public sealed record SettingsRequest(
     bool? VirtualDisk = null,
     bool? VirtualMemory = null,
     bool? VirtualCell = null,
+    bool? HideSkipDisk = null,
+    bool? HideSkipMemory = null,
+    bool? HideSkipCell = null,
     IReadOnlyList<string>? IndexDiskSkip = null,
     IReadOnlyList<string>? IndexMemorySkip = null,
     string? BlockMemory = null);

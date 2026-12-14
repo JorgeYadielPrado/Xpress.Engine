@@ -108,6 +108,7 @@ public sealed partial class Settings
                 // Los tres niveles y su reparto para este equipo los da el engine, no el cliente.
                 memory = MemoryCatalog(engine),
                 IndexDisk, IndexMemory, IndexCell, VirtualDisk, VirtualMemory, VirtualCell,
+                HideSkipDisk, HideSkipMemory, HideSkipCell,
                 IndexDiskSkip = DiskSkipFolders, IndexMemorySkip = MemorySkipFolders, IndexCellSkip = CellSkipFolders,
                 IndexDiskSkipDefault = DiskSkipDefault, IndexMemorySkipDefault = MemorySkipDefault, IndexCellSkipDefault = CellSkipDefault,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
@@ -166,6 +167,9 @@ public sealed partial class Settings
             if (r.VirtualDisk is { } vd) VirtualDisk = vd;
             if (r.VirtualMemory is { } vm) VirtualMemory = vm;
             if (r.VirtualCell is { } vc) VirtualCell = vc;
+            if (r.HideSkipDisk is { } hd) HideSkipDisk = hd;
+            if (r.HideSkipMemory is { } hm) HideSkipMemory = hm;
+            if (r.HideSkipCell is { } hc) HideSkipCell = hc;
             if (r.IndexDiskSkip is not null) DiskSkipFolders = CleanFolders(r.IndexDiskSkip);
             if (r.IndexMemorySkip is not null) MemorySkipFolders = CleanFolders(r.IndexMemorySkip);
             if (r.IndexCellSkip is not null) CellSkipFolders = CleanFolders(r.IndexCellSkip);

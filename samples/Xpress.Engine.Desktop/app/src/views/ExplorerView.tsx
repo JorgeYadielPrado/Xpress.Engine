@@ -89,7 +89,7 @@ function EntryStateTag({ e }: { e: BrowseEntry }) {
  * refresca. Vive fuera del componente para durar al salir y entrar del explorador.
  */
 const seen = new Map<string, FolderListing>();
-const seenKey = (id: number, root: string, path: string) => `${id}|${root}|${path}`;
+const seenKey = (id: number, root: string, path: string, all = false) => `${id}|${root}|${path}${all ? '|all' : ''}`;
 function remember(key: string, listing: FolderListing) {
   seen.delete(key);
   seen.set(key, listing);
@@ -131,6 +131,8 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
     return () => { window.removeEventListener('pagehide', close); close(); };
   }, [phone, target.id]);
   const [listing, setListing] = useState<FolderListing | undefined>(() => seen.get(seenKey(target.id, target.root, path)));
+  // El ojo: enseña un momento las carpetas que no se indexan (no cambia el ajuste ni se guarda).
+  const [showAll, setShowAll] = useState(false);
   const [selection, setSelection] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string>();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -173,24 +175,24 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
     }
     reveal.current = from ?? null;
     // Lo que se vio la última vez, al momento (o nada si es la primera); luego se refresca.
-    setListing(seen.get(seenKey(target.id, target.root, to)));
+    setListing(seen.get(seenKey(target.id, target.root, to, showAll)));
     setQuery('');
     setSearchOpen(false);
     setSelection(from ? [from] : []);
     editing.current = null;   // cambiar de carpeta no renombra lo que se estaba editando
     setRenaming(null);
     onPath(to);
-  }, [onPath, path, target.id, target.root]);
+  }, [onPath, path, target.id, target.root, showAll]);
   const load = useCallback(() => {
     if (!target.isConnected) return;
-    const key = seenKey(target.id, target.root, path);
-    api.browse(target.id, path).then(l => { remember(key, l); setListing(l); setBusy(null); }).catch(e => {
+    const key = seenKey(target.id, target.root, path, showAll);
+    api.browse(target.id, path, showAll).then(l => { remember(key, l); setListing(l); setBusy(null); }).catch(e => {
       // El celular está subiendo un fichero y esta carpeta no se ha visto aún: se espera.
       if (e instanceof ApiError && e.status === 409) { setBusy(e.message); return; }
       // La carpeta ya no está (la borraron o renombraron fuera): un nivel arriba.
       if (path) go(parentOf(path)); else fail(e);
     });
-  }, [target.id, target.root, target.isConnected, path, go, fail]);
+  }, [target.id, target.root, target.isConnected, path, go, fail, showAll]);
 
   useEffect(() => { load(); box.current?.focus(); }, [load]);
   // Mientras se mira, se refresca sin recorrer el dispositivo a lo tonto (una memoria lenta lo nota):
@@ -229,12 +231,12 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
     if (!inSearch || !target.isConnected) return;
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      api.search(target.id, path, q, abort.signal)
+      api.search(target.id, path, q, abort.signal, showAll)
         .then(r => setFound({ ...r, q, tick: searchTick }))
         .catch(e => { if (!abort.signal.aborted) { setFound({ entries: [], truncated: false, q, tick: searchTick }); fail(e); } });
     }, 300);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [inSearch, q, path, target.id, target.isConnected, searchTick, fail]);
+  }, [inSearch, q, path, target.id, target.isConnected, searchTick, fail, showAll]);
   // Al llegar a la carpeta, la fila señalada se ve aunque esté más abajo.
   useEffect(() => {
     if (!listing || !reveal.current) return;
@@ -417,6 +419,12 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
         <span className="grow" />
         <button className="ib" data-tip={`Buscar en el dispositivo (${isWindows ? 'Ctrl+F' : '⌘F'})`} aria-label="Buscar en el dispositivo" onClick={() => setSearchOpen(true)} disabled={!target.isConnected}><Icon name="search" size={15} /></button>
         </>}
+        {(showAll || (listing?.hiddenCount ?? 0) > 0) && (
+          <button className={`ib only${showAll ? ' on' : ''}`} aria-pressed={showAll}
+            data-tip={showAll ? 'Ocultar de nuevo las carpetas que no se indexan' : `${listing?.hiddenCount} carpeta${listing?.hiddenCount === 1 ? '' : 's'} oculta${listing?.hiddenCount === 1 ? '' : 's'}: enseñar`}
+            aria-label={showAll ? 'Ocultar las carpetas que no se indexan' : 'Enseñar las carpetas ocultas'}
+            onClick={() => setShowAll(v => !v)}><Icon name={showAll ? 'eye' : 'eyeOff'} size={15} /></button>
+        )}
         {!phone && <button className="ib" data-tip={`Abrir esta carpeta en ${systemExplorer}`} aria-label={revealTip} onClick={() => api.reveal(target.id, path).catch(fail)}><Icon name="folder" size={15} /></button>}
         <button className="ib" data-tip={`Nueva carpeta (${newFolderKeys})`} aria-label="Nueva carpeta" onClick={newFolder} disabled={!target.isConnected}><Icon name="folderPlus" size={15} /></button>
         {canDelete
@@ -466,7 +474,7 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
             <tbody>
               {entries.map((e, i) => (
                 <tr key={e.path} data-path={e.path} aria-selected={selection.includes(e.path)}
-                  className={`${selection.includes(e.path) ? 'sel' : ''}${dropping && dropFolder === e.path ? ' dropon' : ''}${e.edit ? ' pending' : ''}`}
+                  className={`${selection.includes(e.path) ? 'sel' : ''}${dropping && dropFolder === e.path ? ' dropon' : ''}${e.edit ? ' pending' : ''}${e.skipped ? ' skipped' : ''}`}
                   onClick={ev => select(e, ev)} onDoubleClick={() => open(e)}
                   onContextMenu={ev => { if (!selection.includes(e.path)) { setSelection([e.path]); setAnchor(e.path); } menuAt(ev, true); }}>
                   <td className="r num">{i + 1}</td>

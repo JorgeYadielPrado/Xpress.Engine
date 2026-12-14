@@ -33,14 +33,14 @@ public static class ExplorerEndpoints
             return Results.Ok();
         });
 
-        app.MapGet("/api/targets/{id:int}/browse", (int id, string? path) =>
+        app.MapGet("/api/targets/{id:int}/browse", (int id, string? path, bool? all) =>
             engine.WithTarget(id, t =>
             {
                 // La versión se lee antes de leer la carpeta: lo que cambie mientras tanto se verá en la siguiente.
                 sessions.Touch(t);
                 var watch = watches.Of(t, path ?? "", create: true);
                 var version = watch?.Version ?? -1;
-                var listing = t.Browse(path ?? "");
+                var listing = t.Browse(path ?? "", showSkipped: all == true);
                 return Results.Ok(new
                 {
                     Version = version,
@@ -50,6 +50,7 @@ public static class ExplorerEndpoints
                     listing.Folder,
                     listing.Free,
                     listing.Total,
+                    listing.HiddenCount,
                     Entries = WithPending(listing, deletes.PendingOf(t.Id)),
                 });
             }));
@@ -67,10 +68,10 @@ public static class ExplorerEndpoints
 
         // Buscar por nombre en la carpeta y todo lo de dentro. Recorre el dispositivo fuera del hilo de
         // peticiones y se corta si la interfaz deja de esperar (escribió otra cosa o cerró la búsqueda).
-        app.MapGet("/api/targets/{id:int}/search", (int id, string? q, string? path, int? limit, CancellationToken ct) =>
+        app.MapGet("/api/targets/{id:int}/search", (int id, string? q, string? path, int? limit, bool? all, CancellationToken ct) =>
             Task.Run(() => engine.WithTarget(id, t =>
             {
-                var result = t.Search(q ?? "", path ?? "", limit ?? 500, ct);
+                var result = t.Search(q ?? "", path ?? "", limit ?? 500, ct, showSkipped: all == true);
                 return Results.Ok(new { result.Truncated, Entries = result.Entries.Select(EntryJson) });
             }), ct).ContinueWith(task => task.IsCanceled || task.Exception?.InnerException is OperationCanceledException
                 ? Results.StatusCode(499) : task.Result, TaskScheduler.Default));
@@ -135,6 +136,7 @@ public static class ExplorerEndpoints
         Modified = e.LastWriteUtc == default || e.LastWriteUtc == DateTime.MinValue ? (DateTime?)null : e.LastWriteUtc,
         State = e.State.ToString().ToLowerInvariant(),
         e.Progress, e.Pending, e.Failed, e.Items, e.Size,
+        Skipped = e.Skipped ? true : (bool?)null,
         Edit = edit,
         NewName = newName,
     };

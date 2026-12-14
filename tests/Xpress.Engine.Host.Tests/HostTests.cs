@@ -372,14 +372,21 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         // Discos: las de sistema de este equipo; memorias: las que crean los sistemas.
         Assert.Contains(OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Library" : "proc", fresh.IndexSkipFor("external"));
         Assert.Contains("System Volume Information", fresh.IndexSkipFor("memory"));
+        // Las que no se indexan tampoco se ven en el explorador, en los tres tipos.
+        Assert.True(fresh.HideSkipFor("cell"));
+        Assert.True(fresh.HideSkipFor("memory"));
+        Assert.True(fresh.HideSkipFor("external"));
 
         // Lo que manda la interfaz se guarda tal cual (limpio); el tipo cambia solo el suyo.
         var settings = host.Services.GetRequiredService<Services.Settings>();
         var (cell, disk, skip, diskSkip) = (settings.VirtualFor("cell"), settings.VirtualFor("external"), settings.IndexSkipFor("cell"), settings.IndexSkipFor("external"));
+        var hideCell = settings.HideSkipFor("cell");
         try
         {
             Assert.Null(settings.Apply(new Models.SettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                IndexCellSkip: [" Android ", "/Mis cosas/", "android"], VirtualDisk: true, VirtualCell: false, IndexDiskSkip: ["Juegos"])));
+                IndexCellSkip: [" Android ", "/Mis cosas/", "android"], VirtualDisk: true, VirtualCell: false, IndexDiskSkip: ["Juegos"], HideSkipCell: false)));
+            Assert.False(settings.HideSkipFor("cell"));
+            Assert.True(settings.HideSkipFor("memory"));
             Assert.Equal(["Juegos"], settings.IndexSkipFor("external"));
             Assert.Equal(["Android", "Mis cosas"], settings.IndexSkipFor("cell"));
             Assert.True(settings.VirtualFor("external"));
@@ -389,8 +396,28 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         finally
         {
             settings.Apply(new Models.SettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                IndexCellSkip: [.. skip], VirtualDisk: disk, VirtualCell: cell, IndexDiskSkip: [.. diskSkip]));
+                IndexCellSkip: [.. skip], VirtualDisk: disk, VirtualCell: cell, IndexDiskSkip: [.. diskSkip], HideSkipCell: hideCell));
         }
+    }
+
+    [Fact]
+    public async Task Browse_hides_the_folders_that_are_not_indexed_and_shows_them_marked_when_asked()
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var root = Path.Combine(host.DataDir, "disco-ocultas");
+        Directory.CreateDirectory(Path.Combine(root, "Sistema"));
+        Directory.CreateDirectory(Path.Combine(root, "Mio"));
+        var target = engine.AddTarget(root, new TargetConfig { IndexSkip = ["Sistema"], HideIndexSkip = true });
+
+        var hidden = await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{target.Id}/browse", Ct);
+        Assert.Equal(1, hidden.GetProperty("hiddenCount").GetInt32());
+        Assert.Equal(["Mio"], hidden.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("name").GetString()));
+
+        var all = await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{target.Id}/browse?all=true", Ct);
+        var entries = all.GetProperty("entries").EnumerateArray().ToList();
+        Assert.Equal(["Mio", "Sistema"], entries.Select(e => e.GetProperty("name").GetString()));
+        Assert.True(entries[1].GetProperty("skipped").GetBoolean());
+        Assert.False(entries[0].TryGetProperty("skipped", out var none) && none.ValueKind == JsonValueKind.True);
     }
 
     /// <summary>Una carpeta con capacidad de mentira: el libre es la capacidad menos lo que hay dentro.</summary>

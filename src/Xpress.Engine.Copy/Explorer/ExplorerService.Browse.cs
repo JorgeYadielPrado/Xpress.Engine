@@ -16,7 +16,27 @@ internal sealed partial class ExplorerService
         if (gone.Count > 0) host.Missing(target, gone);
     }
 
-    public FolderListing Browse(Target target, string folder)
+    /// <summary>
+    /// Las carpetas que el explorador no enseña (<see cref="Target.HideIndexSkip"/>), como rutas dentro
+    /// del destino con el separador del sistema; null si no se oculta nada.
+    /// </summary>
+    private static HashSet<string>? HiddenFolders(Target target)
+    {
+        if (!target.HideIndexSkip || target.IndexSkip.Count == 0) return null;
+        return target.IndexSkip
+            .Select(f => Path.TrimEndingDirectorySeparator(f.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)))
+            .ToHashSet(Planner.PathComparer);
+    }
+
+    /// <summary>¿Esa ruta es una carpeta oculta o está dentro de una? Lo que está en <paramref name="inside"/> o encima no cuenta.</summary>
+    private static bool InHidden(HashSet<string> hidden, string rel, string inside)
+    {
+        for (var r = rel; r.Length > 0 && !Planner.PathComparer.Equals(r, inside); r = Path.GetDirectoryName(r) ?? "")
+            if (hidden.Contains(r)) return true;
+        return false;
+    }
+
+    public FolderListing Browse(Target target, string folder, bool showSkipped = false)
     {
         EnsureConnected(target, texts);
         var dir = Resolve(target, folder, allowRoot: true, texts);
@@ -117,11 +137,23 @@ internal sealed partial class ExplorerService
             try { var drive = new DriveInfo(target.Root); free = drive.AvailableFreeSpace; total = drive.TotalSize; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
 
+        // Las carpetas que no se indexan tampoco se enseñan, salvo con copias de la app dentro. Si se
+        // piden, salen marcadas.
+        var hiddenCount = 0;
+        if (HiddenFolders(target) is { } hidden)
+            foreach (var (name, e) in entries.ToList())
+                if (e.IsFolder && e.Pending == 0 && e.Failed == 0 && hidden.Contains(Path.Combine(rel, name)))
+                {
+                    if (showSkipped) entries[name] = e with { Skipped = true };
+                    else entries.Remove(name);
+                    hiddenCount++;
+                }
+
         var ordered = entries.Values
             .OrderByDescending(e => e.IsFolder)
             .ThenBy(e => e.Name, NaturalComparer.Instance)
             .ToList();
-        return new FolderListing(rel, ordered, free, total) { FromCache = fromCache, AsOf = asOf };
+        return new FolderListing(rel, ordered, free, total) { FromCache = fromCache, AsOf = asOf, HiddenCount = hiddenCount };
     }
 
     private static readonly EnumerationOptions SearchEnumeration = new()
@@ -131,7 +163,7 @@ internal sealed partial class ExplorerService
         RecurseSubdirectories = true,
     };
 
-    public SearchResult Search(Target target, string query, string folder, int limit, CancellationToken ct)
+    public SearchResult Search(Target target, string query, string folder, int limit, CancellationToken ct, bool showSkipped = false)
     {
         EnsureConnected(target, texts);
         var words = Fold(query).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -154,12 +186,16 @@ internal sealed partial class ExplorerService
         string Rel(string full) => Path.GetRelativePath(root, full);
         var found = new Dictionary<string, BrowseEntry>(Planner.PathComparer);
         var truncated = false;
+        // Dentro de las carpetas ocultas no se busca, salvo si se busca desde una de ellas.
+        var hidden = showSkipped ? null : HiddenFolders(target);
+        var from = RelativeFolder(root, dir);
 
         foreach (var item in SearchSource(target, dir))
         {
             ct.ThrowIfCancellationRequested();
             var name = item.Name;
             if (!Matches(name)) continue;
+            if (hidden is not null && InHidden(hidden, Rel(item.Full), from)) continue;
             if (found.Count >= limit) { truncated = true; break; }
             var full = item.Full;
             if (item.IsFolder)

@@ -30,7 +30,14 @@ public enum EntryState
 /// <param name="Items">En carpetas: cuántos elementos tiene, si ya se leyó (memoria del explorador).</param>
 /// <param name="Size">En carpetas: lo que ocupa todo lo de dentro, si ya se leyó entero.</param>
 public sealed record BrowseEntry(string Name, string Path, bool IsFolder, long Length, DateTime LastWriteUtc,
-    EntryState State, double Progress, int Pending, int Failed, int? Items = null, long? Size = null);
+    EntryState State, double Progress, int Pending, int Failed, int? Items = null, long? Size = null)
+{
+    /// <summary>
+    /// Carpeta que no se indexa y que el explorador oculta (<see cref="Target.HideIndexSkip"/>); solo
+    /// sale así cuando se piden también las ocultas.
+    /// </summary>
+    public bool Skipped { get; init; }
+}
 
 /// <summary>El contenido de una carpeta del destino.</summary>
 /// <param name="Folder">Ruta de la carpeta dentro del destino ("" es la raíz).</param>
@@ -47,6 +54,9 @@ public sealed record FolderListing(string Folder, IReadOnlyList<BrowseEntry> Ent
     /// cuándo se vio. Null si se acaba de leer o no se sabe.
     /// </summary>
     public DateTime? AsOf { get; init; }
+
+    /// <summary>Carpetas que no se enseñan aquí por no indexarse (<see cref="Target.HideIndexSkip"/>).</summary>
+    public int HiddenCount { get; init; }
 }
 
 /// <summary>Lo encontrado al buscar en un destino.</summary>

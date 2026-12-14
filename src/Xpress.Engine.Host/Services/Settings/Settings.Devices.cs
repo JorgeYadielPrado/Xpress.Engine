@@ -54,6 +54,17 @@ public sealed partial class Settings
         lock (_sync) return kind switch { "memory" => VirtualMemory, "cell" => VirtualCell, _ => VirtualDisk };
     }
 
+    // Las carpetas que no se indexan tampoco se ven en el explorador (el ojo las enseña un momento).
+    public bool HideSkipDisk { get; set; } = true;
+    public bool HideSkipMemory { get; set; } = true;
+    public bool HideSkipCell { get; set; } = true;
+
+    /// <summary>¿El explorador oculta en ese tipo de dispositivo las carpetas que no se indexan?</summary>
+    public bool HideSkipFor(string kind)
+    {
+        lock (_sync) return kind switch { "memory" => HideSkipMemory, "cell" => HideSkipCell, _ => HideSkipDisk };
+    }
+
     /// <summary>Las carpetas que no se indexan en ese tipo de dispositivo.</summary>
     public IReadOnlyList<string> IndexSkipFor(string kind)
     {

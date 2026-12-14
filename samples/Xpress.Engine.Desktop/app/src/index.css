@@ -460,6 +460,7 @@ button.folder:hover{border-color:var(--accent)}
 .estate > b{font-weight:500;min-width:4ch;text-align:right}
 .enote{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border-bottom:1px solid var(--line)}
 .etable tr.pending td{opacity:.6}
+.etable tr.skipped td{opacity:.55}
 .efoot{display:flex;gap:14px;padding:4px 10px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .etabbar{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
 .etabbar button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;margin-bottom:-1px;border-bottom:2px solid transparent;font-size:13px;color:var(--mute)}

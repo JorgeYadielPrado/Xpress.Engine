@@ -378,9 +378,9 @@ const indexModes: { mode: IndexDepthMode; label: string; hint: string }[] = [
 
 /** Cada tipo de dispositivo, con sus tres ajustes de indexado. */
 const indexKinds = [
-  { id: 'disk', icon: 'disk', label: 'Discos y red', depth: 'indexDisk', virtual: 'virtualDisk', skip: 'indexDiskSkip', skipDefault: 'indexDiskSkipDefault', example: 'Juegos' },
-  { id: 'memory', icon: 'usb', label: 'Memorias', depth: 'indexMemory', virtual: 'virtualMemory', skip: 'indexMemorySkip', skipDefault: 'indexMemorySkipDefault', example: 'Backup' },
-  { id: 'cell', icon: 'phone', label: 'Celulares y tablets', depth: 'indexCell', virtual: 'virtualCell', skip: 'indexCellSkip', skipDefault: 'indexCellSkipDefault', example: 'Xiaomi' },
+  { id: 'disk', icon: 'disk', label: 'Discos y red', depth: 'indexDisk', virtual: 'virtualDisk', hide: 'hideSkipDisk', skip: 'indexDiskSkip', skipDefault: 'indexDiskSkipDefault', example: 'Juegos' },
+  { id: 'memory', icon: 'usb', label: 'Memorias', depth: 'indexMemory', virtual: 'virtualMemory', hide: 'hideSkipMemory', skip: 'indexMemorySkip', skipDefault: 'indexMemorySkipDefault', example: 'Backup' },
+  { id: 'cell', icon: 'phone', label: 'Celulares y tablets', depth: 'indexCell', virtual: 'virtualCell', hide: 'hideSkipCell', skip: 'indexCellSkip', skipDefault: 'indexCellSkipDefault', example: 'Xiaomi' },
 ] as const;
 type IndexKind = typeof indexKinds[number];
 
@@ -442,6 +442,7 @@ function SkipList({ kind, settings, onSave }: { kind: IndexKind; settings: AppSe
     setName('');
   };
   const isDefault = folders.length === defaults.length && defaults.every(d => folders.some(f => f.toLowerCase() === d.toLowerCase()));
+  const hide = settings[kind.hide] !== false;
   return (
     <>
       <div className="ramhead">
@@ -450,6 +451,15 @@ function SkipList({ kind, settings, onSave }: { kind: IndexKind; settings: AppSe
       </div>
       <p className="mute">Al entrar en ellas se leen igual.</p>
       <div className="devlist">
+        <div className="dev">
+          <Icon name={hide ? 'eyeOff' : 'eye'} size={16} />
+          <div className="dinfo">
+            <span>Ocultar en el explorador</span>
+            <small>{hide ? 'No se ven; el ojo del explorador las enseña un momento' : 'Se ven como las demás'}</small>
+          </div>
+          <button className="switch" role="switch" aria-checked={hide} aria-label={`Ocultar en el explorador: ${kind.label}`}
+            onClick={() => onSave({ [kind.hide]: !hide })} />
+        </div>
         {folders.map(f => (
           <div className="dev" key={f}>
             <Icon name="folder" size={16} />

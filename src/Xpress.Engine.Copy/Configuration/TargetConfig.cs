@@ -103,6 +103,13 @@ public sealed record TargetConfig
     public IReadOnlyList<string> IndexSkip { get; init; } = [];
 
     /// <summary>
+    /// El explorador tampoco enseña las carpetas de <see cref="IndexSkip"/> (salvo con copias de la app
+    /// dentro, o si se piden con <c>showSkipped</c>). Solo cambia lo que se ve: no rehace el índice.
+    /// Por defecto, no.
+    /// </summary>
+    public bool HideIndexSkip { get; init; }
+
+    /// <summary>
     /// Explorador virtual: lo indexado más lo que hace la propia app (copiar, borrar, renombrar, crear).
     /// Navegar sale de la memoria, no se relee nada de fondo ni se buscan cambios de fuera; el
     /// dispositivo solo se lee en la carpeta donde se entra si aún no se conoce. Facilita navegar y
