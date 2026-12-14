@@ -61,7 +61,7 @@ public sealed partial class CopyEngine
         // Cada raíz con su driver: el de un destino ya registrado, o el de serie para las del diario.
         List<ITargetDriver> drivers;
         lock (Sync) drivers = [.. _state.Targets.Where(IsEmptyConnected).Select(t => t.Driver),
-            .. session.Targets.Select(e => new FileSystemTargetDriver(NormalizeRoot(e.Root)))];
+            .. session.Targets.Select(e => JournalDriver(e.Root))];
         var markers = drivers.DistinctBy(d => d.Root, Planner.PathComparer)
             .Select(d => (Driver: d, Marker: d.RootExists() ? d.ReadMarker() : null))
             .Where(m => m.Marker is not null).ToList();
@@ -69,7 +69,7 @@ public sealed partial class CopyEngine
         // y con sus ficheros ya completos.
         foreach (var entry in session.Targets)
         {
-            var root = NormalizeRoot(entry.Root);
+            var root = JournalRoot(entry.Root);
             if (markers.Any(m => m.Marker == entry.SessionId)) continue;
             var driver = drivers.First(d => Planner.PathComparer.Equals(d.Root, root));
             if (!driver.RootExists() || driver.ReadMarker() is not null) continue;
@@ -98,7 +98,7 @@ public sealed partial class CopyEngine
             var restored = new List<(JournalTarget Entry, Target Target)>();
             foreach (var entry in session.Targets)
             {
-                var root = NormalizeRoot(entry.Root);
+                var root = JournalRoot(entry.Root);
                 var identity = new DeviceIdentity(entry.Identity);
                 var target = _state.Targets.FirstOrDefault(t => t.SessionId == entry.SessionId);
                 if (target is null)
@@ -106,7 +106,7 @@ public sealed partial class CopyEngine
                     var config = entry.ToConfig();
                     // Con su marca a la vista, está conectado; el destino vacío que se registró ahí sobra.
                     var found = markers.FirstOrDefault(m => m.Marker == entry.SessionId).Driver;
-                    var driver = found ?? new FileSystemTargetDriver(root);
+                    var driver = found ?? JournalDriver(entry.Root);
                     Validate(config, driver.Capabilities);
                     if (found is not null)
                     {
@@ -211,6 +211,20 @@ public sealed partial class CopyEngine
     private bool IsEmptyConnected(Target t) =>
         t.IsConnected && t.Work.Deliveries.FilesTotal + t.Work.FilesSkipped + t.Work.FilesFailed + t.Work.RepeatsOpen == 0 && t.Work.Running.Count == 0
         && t.Work.Deliveries.Count == 0 && !_state.Transfers.Values.Any(x => x.Target == t);
+
+    /// <summary>
+    /// La raíz de un destino del diario: una carpeta de este equipo se normaliza; la clave de otro
+    /// driver (un teléfono, otro PC) se deja tal cual, sin convertirla en una ruta que no existe.
+    /// </summary>
+    private static string JournalRoot(string root) => OfflineTargetDriver.IsLocalPath(root) ? NormalizeRoot(root) : root;
+
+    /// <summary>
+    /// Con qué se mira un destino del diario mientras no vuelve: una carpeta, con el driver de serie;
+    /// otro dispositivo, con uno de espera hasta que el cliente lo registre con el suyo y su marca.
+    /// </summary>
+    private static ITargetDriver JournalDriver(string root) => OfflineTargetDriver.IsLocalPath(root)
+        ? new FileSystemTargetDriver(NormalizeRoot(root))
+        : new OfflineTargetDriver(root);
 
     private Transfer RestoredTransfer(CopyJob job, Target target, JournalFile f, Func<string, string> volumeOf)
     {

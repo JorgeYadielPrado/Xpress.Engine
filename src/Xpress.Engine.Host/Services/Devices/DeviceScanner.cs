@@ -52,9 +52,13 @@ public sealed class DeviceScanner(IDeviceProvider provider)
     /// </summary>
     private static string NameOf(DeviceInfo info)
     {
+        // Una etiqueta en blanco es como no tenerla: nunca un dispositivo sin nombre en la interfaz.
+        var label = string.IsNullOrWhiteSpace(info.Label) ? null : info.Label.Trim();
+        var generic = HostTexts.Get(info.Kind == DeviceKind.Network ? "NetworkDrive" : "LocalDisk");
         if (OperatingSystem.IsWindows() && IsDriveRoot(info.Root))
-            return $"{info.Label ?? (info.Kind == DeviceKind.Network ? HostTexts.Get("NetworkDrive") : HostTexts.Get("LocalDisk"))} ({info.Root.TrimEnd('\\')})";
-        return info.Label ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(info.Root));
+            return $"{label ?? generic} ({info.Root.TrimEnd('\\')})";
+        var name = label ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(info.Root));
+        return string.IsNullOrWhiteSpace(name) ? $"{generic} ({info.Root})" : name;
     }
 
     /// <summary>¿Es la raíz de una letra de unidad («D:\» o «D:»)?</summary>

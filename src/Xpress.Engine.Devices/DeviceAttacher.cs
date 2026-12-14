@@ -40,6 +40,8 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
     // Los que no dejaron leer su marca: se reintentan en cada revisión y se avisa solo la primera vez.
     private readonly HashSet<string> _retrying = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _present = new(StringComparer.OrdinalIgnoreCase);
+    // Destinos cuya carpeta no se pudo recrear: se avisa una vez, no en cada revisión.
+    private readonly HashSet<Guid> _restoreFailed = [];
 
     /// <summary>Se activó como destino.</summary>
     public event Action<TDevice, Target>? Attached;
@@ -50,7 +52,7 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
     /// <summary>Su carpeta de trabajo se había borrado con el dispositivo montado y se creó otra vez.</summary>
     public event Action<TDevice>? FolderRestored;
 
-    /// <summary>No se pudo recrear su carpeta de trabajo.</summary>
+    /// <summary>No se pudo recrear su carpeta de trabajo. Una vez por destino hasta que se recree o desaparezca.</summary>
     public event Action<TDevice, Exception>? FolderRestoreFailed;
 
     /// <summary>Una revisión falló entera (la siguiente se hace igual).</summary>
@@ -80,6 +82,7 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
         _retrying.IntersectWith(roots);
         var previous = _present;
         _present = new HashSet<string>(roots, StringComparer.OrdinalIgnoreCase);
+        _restoreFailed.IntersectWith(engine.Targets.Select(t => t.SessionId));
         foreach (var device in devices.Where(d => previous.Contains(policy.RootOf(d))))
             RestoreFolders(device);
         foreach (var device in devices)
@@ -94,10 +97,11 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
             {
                 target = policy.Attach(device);
             }
-            catch (IOException e) when (EngineErrors.ReasonOf(e) == ReasonCode.MarkerUnreadable)
+            catch (IOException e) when (WillRetry(e))
             {
                 // Está, pero ocupado: no se sabe si trae una sesión. Darlo de alta ahora como nuevo la
-                // perdería; se espera a la próxima revisión y se avisa solo la primera vez.
+                // perdería; se espera a la próxima revisión. O es un teléfono que el sistema aún lista
+                // pero ya no atiende (se está desconectando): tampoco es un fallo definitivo.
                 if (_retrying.Add(root)) AttachFailed?.Invoke(device, e);
                 continue;
             }
@@ -114,6 +118,16 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
     }
 
     /// <summary>
+    /// ¿Ese fallo al activar se vuelve a intentar en la siguiente revisión? Sí si el dispositivo no dejó
+    /// leer su marca (<see cref="ReasonCode.MarkerUnreadable"/>) o si es un destino que no es carpeta
+    /// (un teléfono) que ya no está: el sistema lo lista un momento más mientras se desconecta o
+    /// reconecta. Lo demás (permisos, un disco que no se puede usar) espera a que se quite y se ponga.
+    /// </summary>
+    public static bool WillRetry(Exception e) =>
+        EngineErrors.ReasonOf(e) == ReasonCode.MarkerUnreadable
+        || EngineErrors.MessageOf(e) == MessageCode.TargetNotFound && EngineErrors.ArgsOf(e) is [string root, ..] && !DevicePaths.IsFolder(root);
+
+    /// <summary>
     /// Alguien borró la carpeta de trabajo con el dispositivo enchufado (sigue montado desde la
     /// revisión anterior, así que es el mismo). El engine no puede saberlo, el cliente sí: se
     /// vuelve a crear la carpeta y, si el engine lo dio por desconectado, se reengancha.
@@ -126,8 +140,8 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
         {
             // Un celular (MTP) no es una carpeta de este equipo: su ruta (mtp:\…) no se puede crear
             // con Directory, y de su carpeta de trabajo se ocupa su driver.
-            if (!target.Driver.Capabilities.FileSystem) continue;
-            if (Directory.Exists(target.Root)) continue;
+            if (!target.Driver.Capabilities.FileSystem || !DevicePaths.IsValidFolder(target.Root)) continue;
+            if (Directory.Exists(target.Root)) { _restoreFailed.Remove(target.SessionId); continue; }
             try
             {
                 if (!Directory.Exists(root)) return; // se acaba de desenchufar
@@ -136,9 +150,11 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                FolderRestoreFailed?.Invoke(device, e);
+                // Se sigue intentando en cada revisión, pero se avisa una sola vez.
+                if (_restoreFailed.Add(target.SessionId)) FolderRestoreFailed?.Invoke(device, e);
                 continue;
             }
+            _restoreFailed.Remove(target.SessionId);
             FolderRestored?.Invoke(device);
         }
     }

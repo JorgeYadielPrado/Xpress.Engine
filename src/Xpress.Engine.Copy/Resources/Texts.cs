@@ -57,6 +57,9 @@ internal sealed class Texts
         ReasonIOException own => Reason(own.Code, own.Args),
         _ when error.Data[ReasonKey] is ReasonCode code => Reason(code, ArgsOf(error)),
         _ when Errors.Permanent(error) is { } code => Reason(code),
+        // Una cancelación que llega como error de un intento no es del usuario ni del cierre: su
+        // mensaje («A task was canceled.») no está en el idioma de la app.
+        OperationCanceledException => Reason(ReasonCode.AttemptInterrupted),
         _ => new(ReasonCode.Other, error.Message),
     };
 

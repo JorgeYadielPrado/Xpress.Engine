@@ -73,4 +73,22 @@ public sealed class SessionsTests : IDisposable
         Assert.Equal([second], kept);
         Assert.DoesNotContain(first, kept);
     }
+
+    /// <summary>
+    /// Un diario de antes del arreglo trae la raíz del celular convertida en una carpeta que no existe
+    /// («C:\WINDOWS\system32\mtp:\…»): al leerlo, vuelve a ser «mtp://…».
+    /// </summary>
+    [Fact]
+    public void A_journal_with_a_mangled_phone_root_is_read_with_its_real_root()
+    {
+        var sessions = new Sessions(Folder("data"));
+        var config = new JournalConfig(true, null, null, WriteMode.Buffered, VerifyMode.Size, true);
+        var pending = new JournalFile(Path.Combine(Folder("src"), "a.bin"), 10, DateTime.UtcNow, "a.bin");
+        new JournalSession(DateTime.UtcNow,
+            [new JournalTarget(Guid.NewGuid(), @"C:\WINDOWS\system32\mtp:\SERIE\SID-1", new Dictionary<string, string>(), config, false, [], [pending], [])])
+            .Write(sessions.RecoveryPath);
+
+        Assert.Equal("mtp://SERIE/SID-1/", sessions.Recovery()!.Targets.Single().Root);
+        Assert.Equal("mtp://SERIE/SID-1/", sessions.Previous()!.Targets.Single().Root);
+    }
 }

@@ -154,6 +154,68 @@ public sealed class DeviceAttacherTests
         public Target Attach(string d) => engine.AddTarget(phone);
     }
 
+    /// <summary>
+    /// Si la carpeta no se puede recrear, se sigue intentando pero se avisa una vez: en el registro salía
+    /// el mismo error cada 1,5 s durante media hora.
+    /// </summary>
+    [Fact]
+    public async Task A_folder_that_cannot_be_recreated_is_reported_once_not_on_every_scan()
+    {
+        using var dir = new TempDir();
+        await using var engine = CopyEngine.Create();
+        var policy = new ScriptedPolicy(engine) { Folder = "trabajo" };
+        policy.Devices.Add(dir.Path);
+        var attacher = new DeviceAttacher<string>(engine, policy);
+        var failures = 0;
+        var restored = 0;
+        attacher.FolderRestoreFailed += (_, _) => failures++;
+        attacher.FolderRestored += _ => restored++;
+
+        attacher.Scan();
+        var work = Path.Combine(dir.Path, "trabajo");
+        Directory.Delete(work);
+        File.WriteAllText(work, "estorbo");   // un fichero con su nombre: la carpeta no se puede crear
+
+        attacher.Scan();
+        attacher.Scan();
+        attacher.Scan();
+        Assert.Equal(1, failures);
+
+        File.Delete(work);
+        attacher.Scan();
+        Assert.True(Directory.Exists(work));
+        Assert.Equal(1, restored);
+    }
+
+    /// <summary>
+    /// Un celular que el sistema aún lista pero ya no está (se desconecta o reconecta): «no existe el
+    /// destino» no lo descarta hasta desenchufarlo; la siguiente revisión lo vuelve a intentar.
+    /// </summary>
+    [Fact]
+    public async Task A_listed_phone_that_is_not_there_yet_is_retried_on_the_next_scan()
+    {
+        await using var engine = CopyEngine.Create();
+        var phone = new PhoneLike("mtp://SERIE/SID-1/") { Present = false };
+        var attacher = new DeviceAttacher<string>(engine, new BusyPhonePolicy(engine, phone));
+        var failures = new List<Exception>();
+        attacher.AttachFailed += (_, e) => failures.Add(e);
+
+        attacher.Scan();
+        attacher.Scan();
+        var failure = Assert.Single(failures);
+        Assert.True(DeviceAttacher<string>.WillRetry(failure));
+
+        phone.Present = true;
+        attacher.Scan();
+        Assert.Single(engine.Targets);
+    }
+
+    [Fact]
+    public void A_folder_or_a_disk_failure_is_not_retried_on_its_own()
+    {
+        Assert.False(DeviceAttacher<string>.WillRetry(new IOException("no se puede escribir")));
+    }
+
     private sealed class PhonePolicy(CopyEngine engine, string device, string phoneRoot) : IAttachPolicy<string>
     {
         public IReadOnlyList<string> List() => [device];
@@ -167,8 +229,9 @@ public sealed class DeviceAttacherTests
     {
         public string Root => root;
         public TargetDriverCapabilities Capabilities { get; } = TargetDriverCapabilities.FileSystemDefaults with { FileSystem = false };
-        public bool RootExists() => true;
-        public bool Responds() => true;
+        public volatile bool Present = true;
+        public bool RootExists() => Present;
+        public bool Responds() => Present;
         public long? FreeSpace() => 1L << 30;
         public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths) => [.. paths.Select(_ => (TargetFileStat?)null)];
         public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null) => throw new NotSupportedException();

@@ -33,6 +33,7 @@
   <data name="Reason_RetryFailed" xml:space="preserve"><value>Copiar ficheros con errores.</value></data>
   <data name="Reason_DeviceFailed" xml:space="preserve"><value>Falló con el dispositivo: se vuelve a copiar.</value></data>
   <data name="Reason_MarkerUnreadable" xml:space="preserve"><value>No se pudo leer la marca de sesión de '{0}' (el dispositivo está ocupado): se vuelve a intentar.</value></data>
+  <data name="Reason_AttemptInterrupted" xml:space="preserve"><value>Se interrumpió el intento.</value></data>
   <data name="Reason_TargetUnavailable" xml:space="preserve"><value>El destino '{0}' no está disponible.</value></data>
   <data name="Reason_WrongSize" xml:space="preserve"><value>Tamaño incorrecto tras copiar: {0} bytes de {1}.</value></data>
   <data name="Reason_FlushFailed" xml:space="preserve"><value>No se pudo volcar el fichero al dispositivo (errno {0}).</value></data>

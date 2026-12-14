@@ -142,4 +142,10 @@ public enum ReasonCode
     /// vuelve, así que no se da de alta ahora; se reintenta ({0}: la raíz).
     /// </summary>
     MarkerUnreadable,
+
+    /// <summary>
+    /// El intento se cortó por dentro (una espera de E/S abandonada, el dispositivo que se fue y volvió)
+    /// sin que nadie cancelara el fichero ni se cerrara el engine: cuenta como un intento y se reintenta.
+    /// </summary>
+    AttemptInterrupted,
 }

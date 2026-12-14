@@ -201,6 +201,25 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         }
     }
 
+    /// <summary>
+    /// Un volumen con la etiqueta en blanco y una raíz sin nombre de carpeta (un volumen sin letra) salía
+    /// en el registro como « conectado: listo como destino»: nunca sin nombre.
+    /// </summary>
+    [Fact]
+    public void A_device_with_a_blank_label_never_has_an_empty_name()
+    {
+        var provider = new FakeProvider();
+        var root = OperatingSystem.IsWindows() ? @"\\?\Volume{0a1b2c3d-0000-0000-0000-000000000000}\" : "/";
+        provider.Add(new DeviceInfo("sin-nombre", root, "  ", DeviceKind.Internal, DeviceBus.Sata,
+            false, false, "NTFS", 512L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024, null, DeviceIdentity.Empty));
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+
+        var device = Assert.Single(new Services.DeviceScanner(provider).List([], settings), d => d.Id == "sin-nombre");
+
+        Assert.False(string.IsNullOrWhiteSpace(device.Name));
+        Assert.Contains(root, device.Name);
+    }
+
     [Fact]
     public async Task A_device_that_appears_is_attached_as_a_target()
     {
@@ -673,6 +692,15 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
     [InlineData("Datos", @"\\servidor\datos", "Datos")]
     public void A_target_name_always_carries_its_drive_letter(string name, string root, string expected) =>
         Assert.Equal(expected, Services.SnapshotBuilder.WithDriveLetter(name, root));
+
+    /// <summary>
+    /// Un disco de otro equipo vive en la carpeta temporal (en Windows, dentro de C:): esa letra no es la
+    /// suya. En el CI de Windows salía «DATOS (C:) · PC-A» y los tests de red no lo encontraban.
+    /// </summary>
+    [Fact]
+    public void A_disk_of_another_computer_never_gets_the_letter_of_the_temp_folder() =>
+        Assert.Equal("DATOS · PC-A", Services.SnapshotBuilder.WithDriveLetter("DATOS · PC-A",
+            Services.Network.RemoteDeviceProvider.RootOf(Guid.NewGuid(), "DATOS")));
 
     [Fact]
     public void A_file_in_a_target_at_the_root_of_a_disk_resolves()

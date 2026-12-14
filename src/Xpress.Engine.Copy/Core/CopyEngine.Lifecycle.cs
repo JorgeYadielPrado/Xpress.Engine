@@ -131,7 +131,10 @@ public sealed partial class CopyEngine
     /// </summary>
     internal void OnAttemptFailed(Transfer t, Exception error)
     {
-        var gone = !t.Target.IsConnected || !t.Target.RootExists;
+        // El driver también puede decir que el dispositivo ya no está (un teléfono que deja de atender
+        // aunque el sistema aún lo enumere): es una desconexión, no un fallo del fichero.
+        var gone = error is ReasonIOException { Code: ReasonCode.TargetDisconnected or ReasonCode.TargetUnavailable }
+            || !t.Target.IsConnected || !t.Target.RootExists;
         var permanent = Errors.Permanent(error) is not null ? Texts.Reason(error) : (Reason?)null;
         lock (Sync)
         {

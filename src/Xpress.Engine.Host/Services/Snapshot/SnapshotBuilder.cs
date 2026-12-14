@@ -73,13 +73,15 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
     /// <summary>
     /// La letra de la unidad siempre detrás del nombre, sea la etiqueta o el alias: «ANA (E:)». Una carpeta
     /// dentro del disco, también («Fotos (E:)»). Si el nombre ya la lleva, se deja; sin letra (Mac, Linux,
-    /// un celular, una ruta de red), el nombre tal cual. Va detrás de la primera parte, antes de « · », que
+    /// un celular, una ruta de red, un disco de otro equipo), el nombre tal cual. Va detrás de la primera parte, antes de « · », que
     /// es la que enseña la interfaz.
     /// </summary>
     internal static string WithDriveLetter(string name, string root)
     {
         if (root.Length < 2 || !char.IsAsciiLetter(root[0]) || root[1] != ':' || (root.Length > 2 && root[2] is not ('\\' or '/')))
             return name;
+        // Un disco de otro equipo se monta en la carpeta temporal (C: en Windows): esa letra no es la suya.
+        if (Network.RemoteDeviceProvider.IsRemoteRoot(root)) return name;
         var letter = $"({char.ToUpperInvariant(root[0])}:)";
         if (name.Contains(letter, StringComparison.OrdinalIgnoreCase)) return name;
         var cut = name.IndexOf(" · ", StringComparison.Ordinal);

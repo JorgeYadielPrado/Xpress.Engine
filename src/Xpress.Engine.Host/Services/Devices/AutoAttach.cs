@@ -34,9 +34,10 @@ public sealed class AutoAttach
             feed.Note(HostTexts.Format("NoteAttached", device.Name,
                 HostTexts.Get(target.Config.Read is IsolatedRead ? "ReadIsolated" : "ReadShared"),
                 HostTexts.Get(target.WriteMode == WriteMode.Unbuffered ? "WriteUnbuffered" : "WriteBuffered")), "acc");
-        // Ocupado al leer su marca: se reintenta solo, es un aviso y no un fallo.
+        // Ocupado al leer su marca o un teléfono que se está desconectando: se reintenta solo, es un
+        // aviso y no un fallo.
         _attacher.AttachFailed += (device, e) => feed.Note(HostTexts.Format("NoteCannotBeTarget", device.Name, e.Message),
-            EngineErrors.ReasonOf(e) == ReasonCode.MarkerUnreadable ? "warn" : "bad");
+            DeviceAttacher<Device>.WillRetry(e) ? "warn" : "bad");
         _attacher.FolderRestored += device => feed.Note(HostTexts.Format("NoteFolderRestored", device.Name), "warn");
         _attacher.FolderRestoreFailed += (device, e) => feed.Note(HostTexts.Format("NoteFolderRestoreFailed", device.Name, e.Message), "bad");
         // Si la categoría o el override cambiaron mientras estaba desconectado, al volver se aplica

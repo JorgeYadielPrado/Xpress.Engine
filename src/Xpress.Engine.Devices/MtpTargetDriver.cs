@@ -111,6 +111,11 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             lease.Dispose();
             throw Busy(e);
         }
+        catch (Exception e) when (MtpPhone.IsUnreachable(e))
+        {
+            lease.Dispose();
+            throw Gone(e);
+        }
         catch
         {
             lease.Dispose();
@@ -226,6 +231,17 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         return busy;
     }
 
+    /// <summary>
+    /// El teléfono dejó de atender a mitad (se desconecta o reconecta): el destino no está y el motor
+    /// lo espera sin gastar reintentos, en vez de dar el fichero por fallido.
+    /// </summary>
+    private static IOException Gone(Exception e)
+    {
+        var gone = EngineErrors.Reason(ReasonCode.TargetDisconnected);
+        gone.Data["MtpError"] = e.Message;
+        return gone;
+    }
+
     private static bool IsDeviceError(Exception e) =>
         e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException;
 
@@ -252,6 +268,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
                 var piece = data.Slice(done, Math.Min(slice, data.Length - done));
                 try { lease.Once(_ => upload.Write(piece.Span)); }
                 catch (Exception e) when (MtpPhone.IsBusy(e)) { throw Busy(e); }
+                catch (Exception e) when (MtpPhone.IsUnreachable(e)) { throw Gone(e); }
             }
             _written += data.Length;
             return ValueTask.CompletedTask;
@@ -290,6 +307,10 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             catch (Exception e) when (MtpPhone.IsBusy(e))
             {
                 throw Busy(e);
+            }
+            catch (Exception e) when (MtpPhone.IsUnreachable(e))
+            {
+                throw Gone(e);
             }
             finally
             {

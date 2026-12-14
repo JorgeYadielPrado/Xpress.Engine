@@ -28,11 +28,19 @@ internal sealed class FakeMtpDriver : ITargetDriver
     private volatile bool _plugged = true;
     private volatile bool _hung;
 
-    public FakeMtpDriver(long capacity = 1L << 40)
+    /// <param name="capacity">Lo que cabe.</param>
+    /// <param name="root">Su raíz; por defecto una ruta que no existe. Un teléfono de verdad trae <c>mtp://serie/almacén/</c>.</param>
+    public FakeMtpDriver(long capacity = 1L << 40, string? root = null)
     {
         _capacity = capacity;
-        Root = Path.Combine(Path.GetTempPath(), "xpress-mtp-" + Guid.NewGuid().ToString("N")[..8]);
+        Root = root ?? Path.Combine(Path.GetTempPath(), "xpress-mtp-" + Guid.NewGuid().ToString("N")[..8]);
     }
+
+    /// <summary>
+    /// Cuántas veces más abrir un parcial dice que el teléfono no está (0x80070141 traducido por el driver)
+    /// aunque <see cref="RootExists"/> siga siendo true: un teléfono que se desconecta y reconecta.
+    /// </summary>
+    public int GoneOnOpen;
 
     public string Root { get; }
 
@@ -148,6 +156,8 @@ internal sealed class FakeMtpDriver : ITargetDriver
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         EnsurePlugged();
+        if (Volatile.Read(ref GoneOnOpen) > 0 && Interlocked.Decrement(ref GoneOnOpen) >= 0)
+            throw EngineErrors.Reason(ReasonCode.TargetDisconnected);
         var partial = Check(request.Path) + ".xpart";
         lock (_sync)
         {

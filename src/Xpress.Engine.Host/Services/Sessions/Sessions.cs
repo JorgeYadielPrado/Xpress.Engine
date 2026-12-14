@@ -1,3 +1,5 @@
+using Xpress.Engine.Devices;
+
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>
@@ -36,8 +38,8 @@ public sealed class Sessions
         var finishedValidity = validity ?? FinishedValidity;
         try
         {
-            var journal = JournalSession.Read(JournalPath);
-            var older = JournalSession.Read(RecoveryPath);
+            var journal = Read(JournalPath);
+            var older = Read(RecoveryPath);
             if (older is { Unfinished: false } && DateTime.UtcNow - older.SavedUtc > finishedValidity)
             {
                 File.Delete(RecoveryPath);   // sesiones terminadas cuya marca ya no vale: nada que reconocer
@@ -69,19 +71,25 @@ public sealed class Sessions
         }
     }
 
+    /// <summary>
+    /// Lee un diario con las raíces de sus celulares en su forma (<see cref="MtpRoots"/>): los escritos
+    /// antes del arreglo las traen convertidas en una carpeta que no existe.
+    /// </summary>
+    private static JournalSession? Read(string path) => JournalSession.Read(path) is { } session ? MtpRoots.Repair(session) : null;
+
     /// <summary>Cuánto se recuerda una sesión terminada si no se dice otra cosa: lo que vale su marca por defecto.</summary>
     public static readonly TimeSpan FinishedValidity = new EngineOptions().SessionMarkerValidity;
 
     /// <summary>La copia de la vez anterior, con lo terminado (para <see cref="SessionFinder"/>).</summary>
     public JournalSession? Previous()
     {
-        lock (_sync) return JournalSession.Read(RecoveryPath);
+        lock (_sync) return Read(RecoveryPath);
     }
 
     /// <summary>La copia sin terminar de la vez anterior, si queda algo por copiar (lo que se le pregunta al operador).</summary>
     public JournalSession? Recovery()
     {
-        lock (_sync) return JournalSession.Read(RecoveryPath) is { Unfinished: true } r ? r : null;
+        lock (_sync) return Read(RecoveryPath) is { Unfinished: true } r ? r : null;
     }
 
     public void DiscardRecovery()
@@ -96,7 +104,7 @@ public sealed class Sessions
         if (error is not null) return error;
         lock (_sync)
         {
-            if (JournalSession.Read(RecoveryPath) is not { Unfinished: true }) return HostTexts.Error("NoUnfinishedCopy");
+            if (Read(RecoveryPath) is not { Unfinished: true }) return HostTexts.Error("NoUnfinishedCopy");
             var path = PathOf(name!);
             if (File.Exists(path) && !replace) return HostTexts.Error("SessionNameExists");
             Directory.CreateDirectory(SavedDir);
@@ -111,7 +119,7 @@ public sealed class Sessions
         {
             if (!Directory.Exists(SavedDir)) return [];
             return [.. Directory.EnumerateFiles(SavedDir, "*.json")
-                .Select(f => (Name: Path.GetFileNameWithoutExtension(f), Session: JournalSession.Read(f)))
+                .Select(f => (Name: Path.GetFileNameWithoutExtension(f), Session: Read(f)))
                 .Where(s => s.Session is not null)
                 .Select(s => (s.Name, s.Session!))
                 .OrderByDescending(s => s.Item2.SavedUtc)];
@@ -121,7 +129,7 @@ public sealed class Sessions
     public JournalSession? Load(string name)
     {
         if (Validate(ref name!) is not null) return null;
-        lock (_sync) return JournalSession.Read(PathOf(name));
+        lock (_sync) return Read(PathOf(name));
     }
 
     public bool Delete(string name)
