@@ -43,7 +43,7 @@ Lo que el engine corrige:
 | No verifica lo escrito | `Verify.Size`: se lee `OBJECT_SIZE` del objeto final |
 | Al cancelar no hace `Revert`: el objeto a medias depende del teléfono | Cancelar = `IStream.Revert` (el teléfono descarta el objeto) y, si queda algo, se borra |
 | `StreamWrapper.Write` copia el bloque a un array nuevo cuando `offset > 0` | Se escribe desde el bloque del pool, sin copias |
-| Pausas y esperas por sondeo (`Task.Delay`) | `PauseGate` y tokens |
+| Pausas y esperas por sondeo (`Task.Delay`) | `TargetPause` y tokens |
 | Tamaño de trozo fijo del Copier | `Read.Isolated(chunk)` del perfil del cliente; el driver lo parte en múltiplos del tamaño óptimo que devuelve el teléfono |
 | MediaDevices completa (contactos, servicios, SMS…) | Solo lo necesario para copiar, listar, renombrar y borrar |
 

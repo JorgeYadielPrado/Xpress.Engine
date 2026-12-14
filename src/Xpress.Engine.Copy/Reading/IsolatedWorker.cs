@@ -113,7 +113,7 @@ internal sealed class IsolatedWorker
             long offset = 0;
             while (offset < file.Length)
             {
-                await Stats.WaitAsync(new ValueTask(_target.Gate.WaitAsync(token)), ReaderState.WaitingPaused).ConfigureAwait(false);
+                await Stats.WaitAsync(new ValueTask(_target.PauseState.WaitAsync(token)), ReaderState.WaitingPaused).ConfigureAwait(false);
                 var size = (int)Math.Min(_read.Chunk, file.Length - offset);
                 await _engine.Memory.WaitForFreeRamAsync(token, Stats).ConfigureAwait(false);
                 await Stats.WaitAsync(Budget.RentAsync(Budget.CapacityFor(size), token), ReaderState.WaitingWriters).ConfigureAwait(false);
@@ -164,7 +164,7 @@ internal sealed class IsolatedWorker
             {
                 try
                 {
-                    await _target.Gate.WaitAsync(cts.Token).ConfigureAwait(false);
+                    await _target.PauseState.WaitAsync(cts.Token).ConfigureAwait(false);
                     await _engine.Guard.WriteAsync(_engine.Io, _target, writer, block, cts.Token).ConfigureAwait(false);
                     _engine.OnProgress(t, block.Length);
                 }

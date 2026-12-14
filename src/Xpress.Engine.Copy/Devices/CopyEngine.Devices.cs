@@ -12,7 +12,7 @@ public sealed partial class CopyEngine
         target.SetConnected(false);
         _hub.Publish(new TargetDisconnected(target.Id, target.Root));
         // Se corta la E/S que aún espera al dispositivo: sus ficheros se cierran y no quedan bloqueados.
-        // Fuera del candado (ver la regla en PauseGate).
+        // Fuera del candado (ver la regla en TargetPause).
         var offline = target.Offline;
         _background.Track(Task.Run(offline.Cancel));
         // Lo que falló antes de notar la desconexión seguramente falló por ella: espera a que vuelva.

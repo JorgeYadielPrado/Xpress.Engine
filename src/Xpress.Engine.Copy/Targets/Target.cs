@@ -26,7 +26,7 @@ public sealed class Target
         IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk) : null;
         Speed = new TargetSpeed(engine.Clock, engine.Options.SpeedSamples);
         // Llega con el engine en pausa general: espera como los demás.
-        if (engine.IsPaused) Gate.Pause();
+        PauseState = new TargetPause(engine.IsPaused);
     }
 
     public int Id { get; }
@@ -157,19 +157,16 @@ public sealed class Target
     /// No trabaja: pausado él, o el engine entero (<see cref="CopyEngine.Pause"/>). Con
     /// <see cref="PauseAt.NextFile"/> ya cuenta como pausado mientras termina lo que tiene en curso.
     /// </summary>
-    public bool IsPaused => Gate.IsPaused || _holding;
+    public bool IsPaused => PauseState.ShownPaused;
 
     /// <summary>
     /// Pausado con <see cref="PauseAt.NextFile"/> y aún terminando lo que tenía en curso: cuando acabe,
     /// no empezará otro.
     /// </summary>
-    public bool IsPausing => _holding && !Gate.IsPaused && Work.Running.Count > 0;
+    public bool IsPausing => PauseState.ShownPausing(Work.Running.Count > 0);
 
     /// <summary>Pausado él (no por la pausa general): sigue pausado al continuar el engine.</summary>
-    public bool IsPausedByItself => Volatile.Read(ref _pausedByItself);
-
-    private bool _pausedByItself;
-    private volatile bool _holding;
+    public bool IsPausedByItself => PauseState.ByItself;
 
     /// <summary>
     /// Pausa este destino. Con <see cref="PauseAt.Now"/> (por defecto): si lee aislado, se queda en el
@@ -179,29 +176,22 @@ public sealed class Target
     /// </summary>
     public void Pause(PauseAt at = PauseAt.Now)
     {
-        Volatile.Write(ref _pausedByItself, true);
-        if (at == PauseAt.NextFile) _holding = true;
-        else Gate.Pause();
+        if (at == PauseAt.NextFile) PauseState.PauseAtNextFile();
+        else PauseState.PauseNow();
     }
 
     /// <summary>Continúa este destino. Con el engine en pausa general, espera a que continúe.</summary>
     public void Resume()
     {
-        Volatile.Write(ref _pausedByItself, false);
-        var held = _holding;
-        _holding = false;
-        var opened = !_engine.IsPaused && Gate.Resume();
-        if (opened || held && !Gate.IsPaused) _engine.Kick();
+        if (PauseState.Resume()) _engine.Kick();
     }
 
-    internal PauseGate Gate { get; } = new();
+    /// <summary>El estado de pausa del destino: su único dueño.</summary>
+    internal TargetPause PauseState { get; }
     internal bool IsIsolated => Config.Read is IsolatedRead;
 
     /// <summary>Puede recibir trabajo ahora: ni pausado ni desconectado.</summary>
-    internal bool CanWork => _connected && !Gate.IsPaused && !_holding;
-
-    /// <summary>Pausado con <see cref="PauseAt.NextFile"/>: lo que tiene en curso sigue, sin empezar otro.</summary>
-    internal bool IsHolding => _holding;
+    internal bool CanWork => _connected && PauseState.CanStartFile;
 
     internal void SetConnected(bool connected) => _connected = connected;
 

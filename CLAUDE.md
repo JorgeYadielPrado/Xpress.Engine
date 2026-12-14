@@ -121,10 +121,10 @@ bueno.
   se completa una tarea sin `RunContinuationsAsynchronously` **con un candado cogido**. Quien
   espera puede continuar en ese mismo hilo; si necesita otro candado, los dos hilos se bloquean
   (ya pasó: cuelgues intermitentes en `StressTests`). Se decide bajo el candado y se dispara
-  fuera de él, como en `PauseGate`, `CopyEngine.Kick` y `CopyEngine.CancelAll`. Orden de
+  fuera de él, como en `TargetPause`, `CopyEngine.Kick` y `CopyEngine.CancelAll`. Orden de
   candados: uno propio puede coger el del núcleo dentro, nunca al revés; con el del núcleo cogido
   solo se cogen candados hoja (explorador, índice, pool).
-- **Esperas:** pausa con `PauseGate` y esperas con `CancellationToken`; nada de sondeo con
+- **Esperas:** pausa con `TargetPause` y esperas con `CancellationToken`; nada de sondeo con
   `Task.Delay` en los bucles de copia. Única excepción: la reserva de RAM libre del sistema
   (`KeepFreeRam`).
 - **Asincronía:** nada de `async void`, ni `.Result` / `.Wait()`, ni `Task.Run` envolviendo

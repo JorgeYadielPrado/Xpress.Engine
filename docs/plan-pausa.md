@@ -1,7 +1,8 @@
 # Plan: unificar el estado de pausa del destino
 
-**Estado:** escrito el 2026-12-13, sin ejecutar. Se hará después de probar el explorador del celular
-con un teléfono real, en un commit aparte (`refactor(engine)`).
+**Estado:** hecho el 2026-12-13 (`refactor(engine)`): `Core/TargetPause.cs` y `PauseStateTests`.
+Único cambio de comportamiento: un destino pausado «entre ficheros» que pasa por una pausa general
+vuelve a «entre ficheros» al continuar (antes quedaba pausado «ya»).
 
 ## Contexto
 

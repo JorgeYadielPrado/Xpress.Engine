@@ -7,7 +7,7 @@ public sealed partial class CopyEngine
 {
     internal void Kick()
     {
-        // Se despierta fuera del candado (ver la regla en PauseGate).
+        // Se despierta fuera del candado (ver la regla en TargetPause).
         List<Action> kicks;
         lock (Sync)
         {
@@ -54,7 +54,7 @@ public sealed partial class CopyEngine
                 else running.Add(t);
             }
         }
-        // La cancelación se dispara fuera del candado (ver la regla en PauseGate).
+        // La cancelación se dispara fuera del candado (ver la regla en TargetPause).
         foreach (var t in running) t.Cts.Cancel();
         // Un lector o escritor que solo esperaba ficheros cancelados se queda sin trabajo y debe desaparecer.
         Kick();

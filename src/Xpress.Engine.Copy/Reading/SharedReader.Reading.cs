@@ -137,7 +137,7 @@ internal sealed partial class SharedReader
                 {
                     _step = $"limitando RAM offset={offset}";
                     Stats.State = ReaderState.WaitingWriters;
-                    foreach (var lane in live.Where(l => l.Transfer.Target.Gate.IsPaused)) lane.Detach();
+                    foreach (var lane in live.Where(l => l.Transfer.Target.PauseState.MustStop)) lane.Detach();
                     try { await _signal.WaitAsync(TimeSpan.FromMilliseconds(20), ct).ConfigureAwait(false); }
                     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
                 }
@@ -183,7 +183,7 @@ internal sealed partial class SharedReader
     private async Task<bool> RentAsync(int size, List<Lane> live, CancellationToken ct)
     {
         using var wake = CancellationTokenSource.CreateLinkedTokenSource(
-            [ct, .. live.Select(l => l.Token), .. live.Select(l => l.Transfer.Target.Gate.PausedToken)]);
+            [ct, .. live.Select(l => l.Token), .. live.Select(l => l.Transfer.Target.PauseState.StoppedToken)]);
         try
         {
             await Stats.WaitAsync(
@@ -193,7 +193,7 @@ internal sealed partial class SharedReader
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            foreach (var lane in live.Where(l => l.Transfer.Target.Gate.IsPaused))
+            foreach (var lane in live.Where(l => l.Transfer.Target.PauseState.MustStop))
                 lane.Detach();
             return false;
         }

@@ -61,7 +61,7 @@ al mover un fichero.
 | raíz | `CopyEngine.cs`: la fachada (creación, `Copy`, `Clone`, pausa, cierre) |
 | `Abstractions/` | Interfaces enchufables (`IClock`, `IVolumeResolver`, `IDeviceProbe`, `IFileFilter`, `IHistorySink`, `IJournalStore`, `IPriorityStrategy`, `ICopyEngine`, `ITargetDriver`), `EngineServices` y costuras internas (`IEngineIo`, `EngineTimings`) |
 | `Configuration/` | Opciones públicas: `EngineOptions`, `TargetConfig`, `CopyOptions`, presets de memoria |
-| `Core/` | `EngineState` (estado y candado del núcleo), `Transfer`, `PauseGate`, colas y ciclo de vida |
+| `Core/` | `EngineState` (estado y candado del núcleo), `Transfer`, `TargetPause` (dueño único de la pausa de un destino; candado hoja), colas y ciclo de vida |
 | `Delivery/` | `TargetDeliveries`: lo que hay en cada dispositivo |
 | `Devices/` | Reconexión, marca de sesión, `TargetMarker` |
 | `Diagnostics/` | Contadores de solo lectura para tests |
@@ -102,7 +102,7 @@ reciben lo que necesitan por constructor e interfaces (`IReconnectHost`, `IExplo
 Reglas:
 
 - **Orden fijo:** un candado propio puede coger el del núcleo dentro (diario → núcleo, marca →
-  núcleo). Con el del núcleo cogido solo se cogen candados hoja (explorador, índice, pool).
+  núcleo). Con el del núcleo cogido solo se cogen candados hoja (explorador, índice, pool, `TargetPause`).
   Nunca al revés.
 - Se decide bajo el candado y se dispara fuera: nunca `Cancel()`, `Release()` ni completar una
   tarea con un candado cogido.

@@ -171,14 +171,14 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     public void Pause()
     {
         Volatile.Write(ref _paused, true);
-        foreach (var target in Targets) target.Gate.Pause();
+        foreach (var target in Targets) target.PauseState.EnginePaused();
     }
 
     /// <summary>Continúa tras <see cref="Pause"/>. Cada destino vuelve a su estado.</summary>
     public void Resume()
     {
         Volatile.Write(ref _paused, false);
-        foreach (var target in Targets.Where(t => !t.IsPausedByItself)) target.Gate.Resume();
+        foreach (var target in Targets) target.PauseState.EngineResumed();
         Kick();
     }
 

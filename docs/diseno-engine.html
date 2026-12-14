@@ -153,7 +153,7 @@ footer{margin-top:72px;color:var(--muted);font-size:13px}
 <div class="layer"><b>Readers</b><span>un lector compartido por origen, con hasta N lecturas en paralelo, y lectores propios para los destinos aislados</span></div>
 <div class="layer"><b>FanOut</b><span>reparte cada trozo a N destinos usando buffers del pool por referencia</span></div>
 <div class="layer"><b>Writers</b><span>uno por destino; escribe en .part y renombra al terminar</span></div>
-<div class="layer"><b>Control</b><span>PauseGate, cancelación por nivel, reintentos y watchdog</span></div>
+<div class="layer"><b>Control</b><span>TargetPause, cancelación por nivel, reintentos y watchdog</span></div>
 <div class="layer"><b>Journal · Telemetry</b><span>reanudar tras un corte; velocidad media real y ETA</span></div>
 <div class="layer client"><b>Enchufables</b><span>hoy: ICopyEngine, IClock, IVolumeResolver, IDeviceProbe, IMemoryProbe, IPriorityStrategy, IFileFilter, IHistorySink, IJournalStore, ITargetDriver (de serie, el de carpetas) · más adelante: drivers MTP y remoto, ISourceReader, IVerifier</span></div>
 </div>
