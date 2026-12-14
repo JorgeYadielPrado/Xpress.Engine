@@ -44,6 +44,11 @@ public sealed partial class CopyEngine : IExplorerHost
         lock (Sync) return IsBusy(target, full);
     }
 
+    bool IExplorerHost.IsDeleting(Target target)
+    {
+        lock (Sync) return target.Work.DeletesRunning > 0;
+    }
+
     bool IExplorerHost.IsWriting(Target target)
     {
         lock (Sync) return _state.Transfers.Values.Any(t => t.Target == target && t.Writing);

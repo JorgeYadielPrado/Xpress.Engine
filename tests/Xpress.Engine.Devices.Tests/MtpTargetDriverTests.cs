@@ -548,4 +548,72 @@ public sealed class MtpTargetDriverTests
         Assert.Equal(3, target.WorkCount);
         Assert.Equal(3, engine.GetSnapshot().Targets.Single().FilesDone);
     }
+
+    /// <summary>
+    /// Indexar nunca es la prioridad: con el índice recorriendo un celular lento, mirar una carpeta y
+    /// borrar no esperan a que acabe; el índice les cede el teléfono y sigue después.
+    /// </summary>
+    [Fact]
+    public async Task Indexing_a_phone_never_holds_back_deleting_or_browsing()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 4, size: 50_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+        browser.CreateFolder("Lote");
+        for (var i = 0; i < 30; i++) browser.CreateFolder($"Lote/f{i:D2}");
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(4, target.WorkCount);
+
+        // Cada carpeta tarda en listarse, como en un teléfono real: el índice tiene trabajo para rato.
+        phone.ListDelay = TimeSpan.FromMilliseconds(80);
+        await WaitUntilAsync(() => target.IndexState is { Folders: >= 3, Complete: false }, "el índice recorriendo el celular");
+
+        // Mirar una carpeta: como mucho espera a la carpeta que el índice tiene entre manos.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.NotNull(browser.List("Show"));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"mirar esperó {watch.Elapsed} al índice");
+
+        // Borrar: tampoco espera al índice, y deja los contadores bien.
+        watch.Restart();
+        var result = target.Delete(["Show"], cancellationToken: Ct);
+        Assert.Empty(result.Failed);
+        Assert.Equal(4, result.Files);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"borrar esperó {watch.Elapsed} al índice");
+        Assert.Equal(0, target.WorkCount);
+        Assert.DoesNotContain(phone.Files.Keys, k => k.StartsWith("Show", StringComparison.OrdinalIgnoreCase));
+
+        // Después, el índice sigue y termina.
+        await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el índice termina después");
+        Assert.Equal(0, target.WorkCount);
+        Assert.Empty(phone.Violations);
+    }
+
+    /// <summary>
+    /// «Indexar todo» en un celular llega al final aunque el teléfono dé errores que no son de E/S
+    /// (WPD/COM): antes uno de esos mataba el lector de fondo y el indexado se quedaba cortado.
+    /// </summary>
+    [Fact]
+    public async Task Full_indexing_of_a_phone_survives_errors_and_reaches_the_end()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+        for (var i = 0; i < 6; i++)
+        {
+            browser.CreateFolder($"A{i}");
+            browser.CreateFolder($"A{i}/B");
+            browser.CreateFolder($"A{i}/B/C");
+        }
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
+        phone.ComListFailures = 4;
+
+        // Raíz + 6 × (A, B, C): todas, pese a los errores.
+        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 19 }, "el celular indexado entero");
+        Assert.Equal(0, phone.ComListFailures);
+    }
 }

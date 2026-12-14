@@ -169,14 +169,18 @@ internal sealed partial class DeviceIndex
             var full = Full(rel);
             return Directory.Exists(full) ? ReadDisk(full) : null;
         }
-        var listing = _browser.Browse(DriverRel(rel));
-        if (listing.FromCache) throw EngineErrors.Reason(ReasonCode.TargetBusy, _root, "");
+        // El índice nunca es prioridad: si el dispositivo está ocupado o alguien lo espera, ahora no.
+        var listing = _browser.BrowseIfIdle(DriverRel(rel));
+        if (listing is null || listing.FromCache) throw new IndexBusyException();
         return listing.Entries?
             .Where(e => !e.Hidden && !Planner.PathComparer.Equals(Name(e.Path), SessionMarker.FileName))
             .Select(e => new DiskEntry(Name(e.Path), e.IsFolder, e.Length, e.LastWriteUtc))
             .ToList();
         static string Name(string path) => path[(path.LastIndexOf('/') + 1)..];
     }
+
+    /// <summary>El dispositivo (un celular) está ocupado o alguien lo espera: la carpeta se lee luego.</summary>
+    private sealed class IndexBusyException : IOException;
 
     /// <summary>Esa entrada (fichero o carpeta), del disco o del driver; null si no está.</summary>
     private DiskEntry? EntryAt(string rel)

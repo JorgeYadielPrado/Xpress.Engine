@@ -144,12 +144,25 @@ internal sealed partial class ExplorerService(
         return watch;
     }
 
+    /// <summary>
+    /// ¿El destino está? Para el índice: un driver que falla al preguntarlo (un celular) cuenta como
+    /// «no está» en vez de tumbar el lector de fondo.
+    /// </summary>
+    private static bool Connected(Target target)
+    {
+        try { return target.IsConnected && target.RootExists; }
+        catch (Exception e) when (e is not OperationCanceledException) { return false; }
+    }
+
     /// <summary>Bajo el candado propio: crea la memoria del explorador y la engancha a sus eventos.</summary>
     private DeviceIndex BuildIndex(Target target, string root, IndexDepth depth)
     {
         var index = new DeviceIndex(clock, root, depth, options.ExplorerCacheMaxFolders,
-            connected: () => target.IsConnected && target.RootExists,
-            busy: () => host.IsWriting(target),
+            connected: () => Connected(target),
+            // Un celular hace una sola operación a la vez: su índice tampoco lee mientras se borra.
+            busy: target.Driver.Capabilities.FileSystem
+                ? () => host.IsWriting(target)
+                : () => host.IsWriting(target) || host.IsDeleting(target),
             ownLive: full => host.HasLiveAt(target, full),
             texts,
             shutdown,

@@ -39,6 +39,14 @@ public interface ITargetBrowser
     /// </summary>
     TargetListing Browse(string folder) => new(List(folder));
 
+    /// <summary>
+    /// Lo mismo que <see cref="Browse"/>, para lo que nunca es prioridad (el índice del explorador):
+    /// un dispositivo que solo hace una operación a la vez contesta null, sin esperar, si está ocupado
+    /// o alguien más lo espera (borrar, renombrar, la copia); el engine lo intenta luego. Por defecto,
+    /// <see cref="Browse"/>.
+    /// </summary>
+    TargetListing? BrowseIfIdle(string folder) => Browse(folder);
+
     /// <summary>Ese fichero o carpeta, o null si no existe.</summary>
     TargetEntry? Entry(string path);
 

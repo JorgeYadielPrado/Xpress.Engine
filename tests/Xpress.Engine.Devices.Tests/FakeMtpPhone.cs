@@ -38,6 +38,12 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Veces que se le preguntó por sus datos (la lista) mientras subía un fichero.</summary>
     public int ReadsWhileBusy { get; private set; }
 
+    /// <summary>Cuántas veces más fallará un listado con un error de WPD (COM), no de E/S.</summary>
+    public int ComListFailures { get; set; }
+
+    /// <summary>Lo que tarda en contestar qué hay en una carpeta (un teléfono real tarda).</summary>
+    public TimeSpan ListDelay { get; set; }
+
     /// <summary>Cuántas veces más contestará «ocupado» al renombrar (otro programa usándolo).</summary>
     public int BusyRenames { get; set; }
 
@@ -169,8 +175,17 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         private bool _closed;
 
         public IReadOnlyList<MtpEntry> Children(string parentId) => Call(() =>
-            (IReadOnlyList<MtpEntry>)phone._objects.Values.Where(o => o.Parent == parentId && o.Committed)
-                .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList());
+        {
+            // Un teléfono real tarda en listar: mientras, está ocupado (con el candado del falso cogido).
+            if (phone.ListDelay > TimeSpan.Zero) Thread.Sleep(phone.ListDelay);
+            if (phone.ComListFailures > 0)
+            {
+                phone.ComListFailures--;
+                throw new System.Runtime.InteropServices.COMException("WPD: error al listar", unchecked((int)0x8004100E));
+            }
+            return (IReadOnlyList<MtpEntry>)phone._objects.Values.Where(o => o.Parent == parentId && o.Committed)
+                .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList();
+        });
 
         public string CreateFolder(string parentId, string name) => Call(() => phone.Add(parentId, name, true, []).Id);
 

@@ -33,6 +33,12 @@ internal sealed partial class DeviceIndex
     /// <summary>Espera entre carpetas mientras el destino está escribiendo.</summary>
     internal static TimeSpan BusyPause { get; set; } = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>
+    /// Entre dos carpetas de un celular: un respiro para que lo demás (borrar, renombrar, el explorador,
+    /// la copia) coja el teléfono. El índice nunca es prioridad.
+    /// </summary>
+    internal static TimeSpan PhonePace { get; set; } = TimeSpan.FromMilliseconds(200);
+
     private readonly Lock _sync = new();
     private readonly Dictionary<string, Folder> _folders = new(Planner.PathComparer);
     private readonly LinkedList<(string Rel, Priority Priority)> _queue = new();
@@ -49,6 +55,9 @@ internal sealed partial class DeviceIndex
     private readonly CancellationTokenSource _cts;
     private readonly CancellationToken _ct;
     private Task? _worker;
+    // Bajo _sync: fallos seguidos al leer cada carpeta (sin ser «no está»). Pasado el tope se deja.
+    private readonly Dictionary<string, int> _readFailures = new(Planner.PathComparer);
+    private const int MaxReadFailures = 3;
     // El turno del disco del lector de fondo. Mientras se borra en el destino, el borrado lo coge y el
     // lector espera: en macOS, en FAT/exFAT, una carpeta que alguien está leyendo no se deja quitar.
     private readonly SemaphoreSlim _diskTurn = new(1, 1);
@@ -244,15 +253,40 @@ internal sealed partial class DeviceIndex
                 while (_browser is not null && _busy() && _connected()) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
                 await _diskTurn.WaitAsync(_ct).ConfigureAwait(false);
                 lock (_sync) _reading = true;
-                try { Read(next.Rel); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* ya no está o no se puede leer */ }
+                var yielded = false;
+                var retry = false;
+                try
+                {
+                    Read(next.Rel);
+                    lock (_sync) _readFailures.Remove(next.Rel);
+                }
+                catch (IndexBusyException) { yielded = true; }   // el celular lo usa otro: luego
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // Cualquier error (de E/S, o de WPD/MTP en un celular) se queda en esta carpeta:
+                    // nunca para el índice. Se reintenta unas veces; si sigue, se deja (no está o no se lee).
+                    lock (_sync)
+                    {
+                        var failures = _readFailures.GetValueOrDefault(next.Rel) + 1;
+                        retry = failures < MaxReadFailures && _connected();
+                        if (retry) _readFailures[next.Rel] = failures; else _readFailures.Remove(next.Rel);
+                    }
+                }
                 finally
                 {
                     lock (_sync) _reading = false;
                     _diskTurn.Release();
                 }
+                if (yielded || retry) Enqueue(next.Rel, next.Priority);   // se vuelve a intentar, detrás de lo demás
+                if (_browser is null && !retry) continue;
+                await Task.Delay(yielded || retry ? BusyPause : PhonePace, _ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { /* cierre del engine */ }
+        finally
+        {
+            // Si acabara por lo que fuera, la próxima petición lo vuelve a arrancar (nunca se queda parado).
+            lock (_sync) _worker = null;
+        }
     }
 }

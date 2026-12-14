@@ -32,6 +32,17 @@ public sealed partial class MtpTargetDriver
         using (lease) return new TargetListing(ListWith(lease, where, folder, recursive: false));
     }
 
+    /// <summary>
+    /// Para el índice, que nunca es prioridad: mira solo si el teléfono está libre y nadie lo espera
+    /// (borrar, renombrar, el explorador, la copia). Si no, null: el índice lo intenta luego.
+    /// </summary>
+    public TargetListing? BrowseIfIdle(string folder)
+    {
+        var where = Need();
+        using var lease = _phone.TryEnterIdle(where.PnpId);
+        return lease is null ? null : new TargetListing(ListWith(lease, where, folder, recursive: false));
+    }
+
     public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false)
     {
         var where = Need();

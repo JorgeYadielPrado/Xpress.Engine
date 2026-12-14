@@ -24,6 +24,8 @@ namespace Xpress.Engine.Devices.Platforms.Mtp;
 internal sealed class MtpPhone(IMtpConnector connector)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    // Cuántos esperan ahora el teléfono (borrar, renombrar, mirar, la copia…): el índice les cede el paso.
+    private int _waiting;
     private readonly Lock _sync = new();
     private IMtpSession? _session;
     private string? _pnpId;
@@ -70,7 +72,9 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>Coge el teléfono, esperando a que termine lo que esté haciendo.</summary>
     public async ValueTask<Lease> EnterAsync(string pnpId, CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _waiting);
+        try { await _gate.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        finally { Interlocked.Decrement(ref _waiting); }
         return new Lease(this, pnpId);
     }
 
@@ -78,7 +82,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     public Lease Enter(string pnpId, TimeSpan timeout)
     {
         // Ocupado: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
-        if (!_gate.Wait(timeout)) throw EngineErrors.Reason(ReasonCode.DeviceBusy);
+        if (!Wait(timeout)) throw EngineErrors.Reason(ReasonCode.DeviceBusy);
         return new Lease(this, pnpId);
     }
 
@@ -90,6 +94,30 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
     /// <summary>Lo coge solo si está libre ahora mismo; si no, null (está copiando).</summary>
     public Lease? TryEnter(string pnpId) => _gate.Wait(0) ? new Lease(this, pnpId) : null;
+
+    /// <summary>
+    /// Para lo que nunca es prioridad (el índice): lo coge solo si está libre, nadie lo espera y no
+    /// está subiendo. Si no, null, y quien lo pide lo deja para luego.
+    /// </summary>
+    public Lease? TryEnterIdle(string pnpId)
+    {
+        if (Volatile.Read(ref _waiting) > 0 || _uploading is not null || !_gate.Wait(0)) return null;
+        // Alguien empezó a esperar justo ahora: se le deja pasar.
+        if (Volatile.Read(ref _waiting) > 0) { _gate.Release(); return null; }
+        return new Lease(this, pnpId);
+    }
+
+    /// <summary>¿Hay alguien esperando el teléfono?</summary>
+    public bool HasWaiters => Volatile.Read(ref _waiting) > 0;
+
+    // Espera el candado contando que se espera (el índice lo ve y no se cuela).
+    private bool Wait(TimeSpan timeout)
+    {
+        if (_gate.Wait(0)) return true;
+        Interlocked.Increment(ref _waiting);
+        try { return _gate.Wait(timeout); }
+        finally { Interlocked.Decrement(ref _waiting); }
+    }
 
     /// <summary>El teléfono cogido: solo quien lo tiene habla con él, y lo suelta una vez.</summary>
     public sealed class Lease : IDisposable
@@ -258,7 +286,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     public bool Present(string pnpId, TimeSpan wait)
     {
         if (!_gone) return true;
-        if (!_gate.Wait(wait)) return false;
+        if (!Wait(wait)) return false;
         try
         {
             Drop();

@@ -67,7 +67,6 @@ internal sealed partial class ExplorerService
         if (BrowserOf(target) is { } browser)
             return host.WhileDeleting(target, items, () =>
             {
-                using var quiet = IndexFor(target)?.HoldReading();   // el índice no lee el celular mientras
                 var result = DeleteWith(browser, target, root, items, progress, ct);
                 if (!result.Cancelled) RemoveEmptyFoldersWith(browser, target, root, parents);
                 return result;
