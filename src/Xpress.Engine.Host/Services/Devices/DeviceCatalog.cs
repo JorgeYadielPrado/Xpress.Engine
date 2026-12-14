@@ -55,9 +55,16 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     public bool IsVisible(Target t) => DeviceOf(t.Root)?.Visible ?? true;
 
     /// <summary>El nombre del dispositivo («DATOS (D:)»); si el destino es una carpeta dentro, el de la carpeta.</summary>
-    public string NameOf(string root) => DeviceOf(root) is { IsSystem: false } d
-        && string.Equals(Path.TrimEndingDirectorySeparator(d.Root), Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase)
-        ? d.Name : DisplayName(root);
+    public string NameOf(string root) => DeviceOf(root) is { } d && NamesTarget(d, root) ? d.Name : DisplayName(root);
+
+    /// <summary>
+    /// ¿El destino en <paramref name="root"/> se llama como ese dispositivo? Solo si es su raíz. El del
+    /// sistema también cuando es una unidad entera (C:\ en Windows, con su etiqueta); en Mac y Linux es la
+    /// carpeta del usuario, y un destino ahí se llama como la carpeta.
+    /// </summary>
+    internal static bool NamesTarget(Device d, string root) =>
+        (!d.IsSystem || IsVolumeRoot(d.Root))
+        && string.Equals(Path.TrimEndingDirectorySeparator(d.Root), Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// El nombre de un lector, el mismo que enseñan Destinos y Dispositivos: el de su dispositivo, también

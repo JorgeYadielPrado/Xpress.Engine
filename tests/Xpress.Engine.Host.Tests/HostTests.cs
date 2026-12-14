@@ -448,6 +448,47 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
     }
 
     [Fact]
+    public void A_target_on_a_whole_system_drive_takes_its_label_and_one_on_the_user_folder_takes_the_folder_name()
+    {
+        static Models.Device Dev(string root, bool system) => new(root, "Windows (C:)", root, 0, 0, "NTFS", system, null, "hdd", "hdd", "sata", null, true, true,
+            "root", "disk", null, DeviceIdentity.Empty);
+        var volume = Path.GetPathRoot(host.DataDir)!;   // C:\ en Windows, / en Mac y Linux
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        Assert.True(Services.DeviceCatalog.NamesTarget(Dev(volume, system: true), volume));
+        Assert.False(Services.DeviceCatalog.NamesTarget(Dev(home, system: true), home));
+        Assert.True(Services.DeviceCatalog.NamesTarget(Dev(host.DataDir, system: false), host.DataDir));
+        Assert.False(Services.DeviceCatalog.NamesTarget(Dev(volume, system: true), Path.Combine(volume, "Datos")));
+    }
+
+    [Fact]
+    public async Task Right_click_adds_and_removes_folders_from_the_type_list_without_repeats()
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+        var root = Path.Combine(host.DataDir, "disco-atajo");
+        Directory.CreateDirectory(Path.Combine(root, "Sistema", "Dentro"));
+        var target = engine.AddTarget(root);
+
+        var added = await (await host.Http.PostAsJsonAsync($"/api/targets/{target.Id}/index-skip",
+            new { paths = new[] { "Sistema", "Sistema/Dentro", "sistema" }, skip = true }, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var kind = added.GetProperty("kind").GetString()!;
+        try
+        {
+            // Una sola vez, y lo de dentro de una ya excluida no se añade.
+            Assert.Equal(1, added.GetProperty("count").GetInt32());
+            Assert.Single(settings.IndexSkipFor(kind), f => f.StartsWith("Sistema", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(0, settings.ChangeSkip(kind, ["Sistema"], skip: true));
+
+            var back = await (await host.Http.PostAsJsonAsync($"/api/targets/{target.Id}/index-skip",
+                new { paths = new[] { "SISTEMA" }, skip = false }, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(1, back.GetProperty("count").GetInt32());
+            Assert.DoesNotContain(settings.IndexSkipFor(kind), f => f.Equals("Sistema", StringComparison.OrdinalIgnoreCase));
+        }
+        finally { settings.ChangeSkip(kind, ["Sistema"], skip: false); }
+    }
+
+    [Fact]
     public async Task Browse_hides_the_folders_that_are_not_indexed_and_shows_them_marked_when_asked()
     {
         var engine = host.Services.GetRequiredService<CopyEngine>();

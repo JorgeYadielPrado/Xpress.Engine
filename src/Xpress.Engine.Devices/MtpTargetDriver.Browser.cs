@@ -71,9 +71,15 @@ public sealed partial class MtpTargetDriver
         var parent = lease.Folder(where.StorageId, folderPath, create: false)
             ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, folderPath);
         if (lease.List(parent).ContainsKey(name)) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, name);
-        lease.Run(s => s.CreateFolder(parent, name));
+        try { lease.Run(s => s.CreateFolder(parent, name), EditWait); }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneCreateFailed, name, e.Message);
+        }
+        // Lo de ahora, no lo visto: nunca se da por creada una carpeta que el teléfono no enseña.
         lease.Forget(parent);
-        lease.List(parent);   // lo visto, al día
+        if (!lease.List(parent).TryGetValue(name, out var made) || !made.IsFolder)
+            throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneFolderNotCreated, name);
     }
 
     public void Move(string from, string to)
@@ -92,7 +98,11 @@ public sealed partial class MtpTargetDriver
         // Solo cambia mayúsculas: es el mismo; si no, no se pisa a otro.
         if (!string.Equals(fromName, toName, StringComparison.OrdinalIgnoreCase) && entries.ContainsKey(toName))
             throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, toName);
-        lease.Run(s => s.Rename(entry.Id, toName));
+        try { lease.Run(s => s.Rename(entry.Id, toName), EditWait); }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneRenameFailed, fromName, e.Message);
+        }
         lease.Forget(parent);
         if (entry.IsFolder) lease.ForgetTree(where.StorageId, from);   // el teléfono puede darle otro id
         lease.List(parent);

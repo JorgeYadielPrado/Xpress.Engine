@@ -614,6 +614,9 @@ export const api = {
   /** Busca por nombre en la carpeta y todo lo de dentro (sin mayúsculas ni tildes). */
   search: (id: number, path: string, q: string, signal?: AbortSignal, all = false) =>
     call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}${all ? '&all=true' : ''}`, { signal }),
+  /** Esas carpetas dejan de indexarse (y de verse, si su tipo oculta) en su tipo de dispositivo, o vuelven. */
+  indexSkip: (id: number, paths: string[], skip: boolean) =>
+    call<{ kind: string; count: number; hidden: boolean }>(`/targets/${id}/index-skip`, { method: 'POST', body: JSON.stringify({ paths, skip }) }),
   /** Abre el explorador: en un celular, la copia se para entre ficheros mientras está abierto. */
   exploreOpen: (id: number) => call<{ pausesCopy: boolean }>(`/targets/${id}/explore`, { method: 'POST' }),
   /** Cierra el explorador: el celular sigue copiando. Sale aunque se esté cerrando la ventana. */

@@ -32,6 +32,8 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         };
         public ManualResetEventSlim Edits { get; } = new(true);
         public string? BusyWith { get; set; }
+        /// <summary>Lo que lanza el próximo crear carpeta (un error que no es de E/S, como los de WPD).</summary>
+        public Exception? CreateFails { get; set; }
         public TimeSpan WriteDelay { get; set; }
 
         public bool RootExists() => _disk.RootExists();
@@ -51,7 +53,12 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false) => _disk.List(folder, recursive, hidden);
         public TargetEntry? Entry(string path) => _disk.Entry(path);
         public (long Free, long Total)? Space() => _disk.Space();
-        public void CreateFolder(string path) { Edits.Wait(); _disk.CreateFolder(path); }
+        public void CreateFolder(string path)
+        {
+            Edits.Wait();
+            if (CreateFails is { } e) { CreateFails = null; throw e; }
+            _disk.CreateFolder(path);
+        }
         public void Move(string from, string to) { Edits.Wait(); _disk.Move(from, to); }
         public void Delete(string path) { Edits.Wait(); _disk.Delete(path); }
 
@@ -208,6 +215,35 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         // Sus ficheros no se abren desde aquí.
         var launch = await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/launch", new { path = "Fotos/b.jpg" }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, launch.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_create_that_fails_with_any_error_is_reported_and_the_queue_keeps_working()
+    {
+        var (phone, t) = AddPhone("SERIE4", "int");
+        var feed = host.Services.GetRequiredService<EventFeed>();
+        var before = feed.Since(0).LastOrDefault()?.Seq ?? 0;
+
+        // Espera su turno y falla con un error que no es de E/S: se avisa, no se pierde.
+        phone.Edits.Reset();
+        phone.CreateFails = new System.Runtime.InteropServices.COMException("WPD: el teléfono dijo que no");
+        var created = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(created.GetProperty("pending").GetBoolean());
+        phone.Edits.Set();
+        await WaitUntilAsync(() => Task.FromResult(feed.Since(before).Any(n => n.Text.Contains("el teléfono dijo que no"))), "el aviso del fallo");
+
+        // Sin esperar turno, el error va en la respuesta.
+        phone.CreateFails = new InvalidCastException("raro");
+        var direct = await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct);
+        Assert.False(direct.IsSuccessStatusCode);
+        Assert.Contains("raro", await direct.Content.ReadAsStringAsync(Ct));
+
+        // La cola sigue viva: el siguiente se hace.
+        var ok = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Nueva", ok.GetProperty("path").GetString());
+        Assert.True(Directory.Exists(Path.Combine(host.DataDir, "tel-SERIE4-int", "Nueva")));
     }
 
     [Fact]

@@ -120,6 +120,14 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
   // Un celular (MTP) hace una cosa a la vez: mientras se explora, su copia se para entre ficheros y
   // sigue sola al salir. Sus ficheros no se abren desde aquí (sería leer de él).
   const phone = target.root.startsWith('mtp://');
+  // ¿Su tipo oculta lo que no se indexa? Para decir bien qué hace el clic derecho.
+  const kind = target.device?.kind;
+  const [hidesSkipped, setHidesSkipped] = useState(true);
+  useEffect(() => {
+    api.settings()
+      .then(s => setHidesSkipped(kind === 'cell' ? s.hideSkipCell : kind === 'memory' ? s.hideSkipMemory : s.hideSkipDisk))
+      .catch(() => { /* se queda con lo de serie */ });
+  }, [kind]);
   // Ocupado subiendo un fichero y sin nada visto de esta carpeta: el aviso, y se reintenta solo.
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => {
@@ -540,6 +548,21 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
           {menu.row && chosen.length === 1 && (chosen[0].isFolder || !phone) && !chosen[0].edit && <button role="menuitem" onClick={() => { setMenu(null); open(chosen[0]); }}><Icon name={chosen[0].isFolder ? 'folder' : 'play'} size={13} />Abrir</button>}
           {menu.row && inSearch && chosen.length === 1 && <button role="menuitem" onClick={() => { setMenu(null); showInFolder(chosen[0]); }}><Icon name="folderUp" size={13} />Ir a su carpeta</button>}
           {menu.row && chosen.length === 1 && !chosen[0].edit && <button role="menuitem" onClick={() => { setMenu(null); startRename(chosen[0].path); }}><Icon name="edit" size={13} />Renombrar</button>}
+          {menu.row && !inSearch && chosen.length > 0 && chosen.every(e => e.isFolder && !e.edit) && (() => {
+            // Las enseñadas con el ojo vuelven; las demás dejan de indexarse (y de verse).
+            const back = chosen.every(e => e.skipped);
+            const skip = !chosen.some(e => e.skipped);
+            if (!back && !skip) return null;
+            return (
+              <button role="menuitem" onClick={() => {
+                setMenu(null);
+                api.indexSkip(target.id, chosen.map(e => e.path), skip).then(() => { setSelection([]); load(); }).catch(fail);
+              }}>
+                <Icon name={back ? 'eye' : 'eyeOff'} size={13} />
+                {back ? 'Indexar y mostrar' : hidesSkipped ? 'No indexar ni mostrar' : 'No indexar'}
+              </button>
+            );
+          })()}
           <button role="menuitem" onClick={newFolder}><Icon name="folderPlus" size={13} />Nueva carpeta</button>
           {!phone && <button role="menuitem" onClick={() => { setMenu(null); api.reveal(target.id, menu.row && chosen.length === 1 ? chosen[0].path : path).catch(fail); }}>
             <Icon name="folder" size={13} />Mostrar en {systemExplorer}</button>}

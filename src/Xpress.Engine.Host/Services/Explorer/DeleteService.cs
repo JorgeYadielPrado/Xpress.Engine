@@ -78,7 +78,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         var queued = Enqueue(t, async job =>
         {
             try { done.SetResult(await Task.Run(() => t.Delete(paths, job, keep, job.Token)).ConfigureAwait(false)); }
-            catch (Exception e) when (IsRefusal(e) || e is OperationCanceledException)
+            catch (Exception e)
             {
                 done.SetException(e);
             }
@@ -95,7 +95,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         {
             return new(new { Files = 0, Bytes = 0L, Cancelled = true, Running = false, Queued = 0, Failed = Array.Empty<object>() }, null);
         }
-        catch (Exception e) when (IsRefusal(e))
+        catch (Exception e)
         {
             return new(null, HostError.From(e));
         }
@@ -132,7 +132,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         Enqueue(t, async _ =>
         {
             try { done.SetResult(await Task.Run(action).ConfigureAwait(false)); }
-            catch (Exception e) when (IsRefusal(e))
+            catch (Exception e)
             {
                 done.SetException(e);
             }
@@ -149,7 +149,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
             if (note?.Invoke(result) is { } text) feed.Note(HostTexts.Format("NoteDeviceText", devices.NameOf(t.Root), text), "acc");
             return new(result, null);
         }
-        catch (Exception e) when (IsRefusal(e))
+        catch (Exception e)
         {
             return new(null, HostError.From(e));
         }
@@ -175,7 +175,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
             var result = await task.ConfigureAwait(false);
             if (note?.Invoke(result) is { } text) feed.Note(HostTexts.Format("NoteDeviceText", devices.NameOf(t.Root), text), "acc");
         }
-        catch (Exception e) when (IsRefusal(e))
+        catch (Exception e)
         {
             feed.Note(HostTexts.Format("NoteActionFailed", devices.NameOf(t.Root), e.Message), "warn");
         }
@@ -213,7 +213,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         if (edits is not null) lock (queue.Pending) queue.Pending.AddRange(edits);
         lock (_sync)
         {
-            if (queue.Consumer.IsCompleted) queue.Consumer = ConsumeAsync(queue);
+            if (queue.Consumer.IsCompleted) queue.Consumer = ConsumeAsync(queue, t);
         }
         var ahead = Interlocked.Increment(ref queue.Queued) - 1 + (Volatile.Read(ref queue.Current) is null ? 0 : 1);
         CancellationToken token;
@@ -227,7 +227,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     }
 
     /// <summary>El consumidor de un destino: un borrado tras otro, en el orden en que se pidieron.</summary>
-    private async Task ConsumeAsync(TargetQueue queue)
+    private async Task ConsumeAsync(TargetQueue queue, Target t)
     {
         await Task.Yield();
         await foreach (var work in queue.Channel.Reader.ReadAllAsync().ConfigureAwait(false))
@@ -235,7 +235,10 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
             Interlocked.Decrement(ref queue.Queued);
             var job = new DeleteJob(work.Token);
             Volatile.Write(ref queue.Current, job);
+            // Cada trabajo responde de sus propios errores; si aun así se escapa uno, la cola no muere
+            // con él: lo que viene detrás se sigue haciendo.
             try { await work.Run(job).ConfigureAwait(false); }
+            catch (Exception e) { feed.Note(HostTexts.Format("NoteActionFailed", devices.NameOf(t.Root), e.Message), "warn"); }
             finally { Volatile.Write(ref queue.Current, null); }
         }
     }
@@ -256,7 +259,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         {
             feed.Note(HostTexts.Format("NoteRemoveCancelled", name), "warn");
         }
-        catch (Exception e) when (IsRefusal(e))
+        catch (Exception e)
         {
             feed.Note(HostTexts.Format("NoteRemoveFailed", name, e.Message), "warn");
         }
@@ -278,7 +281,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         {
             feed.Note(HostTexts.Format("NoteDeleteCancelled", devices.NameOf(t.Root)), "warn");
         }
-        catch (Exception e) when (IsRefusal(e))
+        catch (Exception e)
         {
             feed.Note(HostTexts.Format("NoteDeleteFailed", devices.NameOf(t.Root), e.Message), "warn");
         }

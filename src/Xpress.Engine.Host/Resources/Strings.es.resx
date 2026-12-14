@@ -134,6 +134,12 @@
   <data name="DeviceDeleteNotAllowed" xml:space="preserve"><value>{0} no deja borrar: actívalo en Dispositivos.</value></data>
   <data name="NoteDeviceText" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="NoteActionFailed" xml:space="preserve"><value>{0}: no se pudo: {1}</value></data>
+  <data name="NoteSkipHidden" xml:space="preserve"><value>«{0}» ya no se indexa ni se ve en {1}. Se cambia en Ajustes › Indexado.</value></data>
+  <data name="NoteSkipOnly" xml:space="preserve"><value>«{0}» ya no se indexa en {1}. Se cambia en Ajustes › Indexado.</value></data>
+  <data name="NoteSkipBack" xml:space="preserve"><value>«{0}» vuelve a indexarse y verse en {1}.</value></data>
+  <data name="KindPluralCell" xml:space="preserve"><value>los celulares</value></data>
+  <data name="KindPluralMemory" xml:space="preserve"><value>las memorias</value></data>
+  <data name="KindPluralDisk" xml:space="preserve"><value>los discos y la red</value></data>
   <data name="NoteRemoveDifferentKept" xml:space="preserve"><value>{0}: {1} distintos de lo tirado, se dejan</value></data>
   <data name="NoteRemoveDone" xml:space="preserve"><value>{0}: {1}quitados {2} ({3})</value></data>
   <data name="NoteRemoveCancelledPrefix" xml:space="preserve"><value>cancelado; </value></data>

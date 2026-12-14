@@ -41,6 +41,12 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Cuántas veces más fallará un listado con un error de WPD (COM), no de E/S.</summary>
     public int ComListFailures { get; set; }
 
+    /// <summary>Cuántas veces crear una carpeta falla con un error de WPD.</summary>
+    public int ComCreateFailures { get; set; }
+
+    /// <summary>Crear una carpeta «funciona» pero no queda (algunos teléfonos la quitan al momento).</summary>
+    public bool FoldersVanish { get; set; }
+
     private int _folderLists;
 
     /// <summary>Veces que se le preguntó qué hay en una carpeta que no es la raíz del almacenamiento.</summary>
@@ -193,7 +199,17 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList();
         });
 
-        public string CreateFolder(string parentId, string name) => Call(() => phone.Add(parentId, name, true, []).Id);
+        public string CreateFolder(string parentId, string name) => Call(() =>
+        {
+            if (phone.ComCreateFailures > 0)
+            {
+                phone.ComCreateFailures--;
+                throw new System.Runtime.InteropServices.COMException("WPD: error al crear", unchecked((int)0x80042009));
+            }
+            var made = phone.Add(parentId, name, true, []);
+            if (phone.FoldersVanish) phone._objects.Remove(made.Id);
+            return made.Id;
+        });
 
         public IMtpUpload CreateFile(string parentId, string name, long length, DateTime lastWriteUtc) => Call(() =>
         {

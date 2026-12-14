@@ -679,4 +679,25 @@ public sealed class MtpTargetDriverTests
         target.SetIndexSkip(["DCIM"]);
         await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: 12 }, "el índice sin DCIM y con Android");
     }
+
+    [Fact]
+    public void Creating_a_folder_the_phone_refuses_or_does_not_keep_is_a_clear_error_never_a_silent_success()
+    {
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = (ITargetBrowser)driver;
+
+        phone.ComCreateFailures = 1;
+        var refused = Assert.Throws<IOException>(() => browser.CreateFolder("Nueva"));
+        Assert.Equal(ReasonCode.PhoneCreateFailed, EngineErrors.ReasonOf(refused));
+        Assert.Null(browser.Entry("Nueva"));
+
+        phone.FoldersVanish = true;
+        var gone = Assert.Throws<IOException>(() => browser.CreateFolder("Nueva"));
+        Assert.Equal(ReasonCode.PhoneFolderNotCreated, EngineErrors.ReasonOf(gone));
+
+        phone.FoldersVanish = false;
+        browser.CreateFolder("Nueva");
+        Assert.True(browser.Entry("Nueva")!.IsFolder);
+    }
 }

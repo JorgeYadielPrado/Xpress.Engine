@@ -127,4 +127,13 @@ public enum ReasonCode
 
     /// <summary>En el camino hay un fichero donde se esperaba una carpeta ({0}).</summary>
     PhoneNotAFolder,
+
+    /// <summary>No se pudo crear la carpeta en el teléfono ({0}: nombre; {1}: el error del sistema).</summary>
+    PhoneCreateFailed,
+
+    /// <summary>El teléfono dijo que creó la carpeta, pero no está ({0}).</summary>
+    PhoneFolderNotCreated,
+
+    /// <summary>No se pudo renombrar en el teléfono ({0}: nombre; {1}: el error del sistema).</summary>
+    PhoneRenameFailed,
 }

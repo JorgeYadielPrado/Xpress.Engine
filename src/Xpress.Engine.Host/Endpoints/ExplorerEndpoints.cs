@@ -108,6 +108,28 @@ public static class ExplorerEndpoints
 
         // Borrar. Si no acaba enseguida, sigue en segundo plano y el resultado llega al feed.
         // Cancela el borrado en curso de ese destino y los que esperan detrás.
+        // Desde el clic derecho: la carpeta deja de indexarse (y de verse, si su tipo oculta) en todos
+        // los dispositivos de su tipo, o vuelve. Es la misma lista que Ajustes › Indexado.
+        var settings = app.ServiceProvider.GetRequiredService<Settings>();
+        app.MapPost("/api/targets/{id:int}/index-skip", (int id, IndexSkipRequest request) =>
+        {
+            var t = engine.FindTarget(id);
+            if (t is null) return Results.NotFound();
+            var kind = devices.DeviceOf(t.Root)?.Kind ?? "external";
+            var paths = request.Paths ?? [];
+            var count = settings.ChangeSkip(kind, paths, request.Skip);
+            IndexDepths.ApplyAll(engine, settings, devices.Scan());
+            devices.Invalidate();
+            if (count > 0)
+            {
+                var names = string.Join(", ", paths.Select(p => Path.GetFileName(p.TrimEnd('/', '\\'))));
+                var where = HostTexts.Get(kind switch { "cell" => "KindPluralCell", "memory" => "KindPluralMemory", _ => "KindPluralDisk" });
+                var key = !request.Skip ? "NoteSkipBack" : settings.HideSkipFor(kind) ? "NoteSkipHidden" : "NoteSkipOnly";
+                feed.Note(HostTexts.Format(key, names, where), "acc");
+            }
+            return Results.Ok(new { kind, count, hidden = settings.HideSkipFor(kind) });
+        });
+
         app.MapPost("/api/targets/{id:int}/delete/cancel", (int id) =>
             engine.FindTarget(id) is null ? Results.NotFound() : Results.Ok(new { cancelled = deletes.Cancel(id) }));
 

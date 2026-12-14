@@ -76,6 +76,35 @@ public sealed partial class Settings
     }
 
     // Lo que manda la interfaz, limpio: sin barras ni espacios de más y sin repetidas.
+    /// <summary>
+    /// Añade (<paramref name="skip"/>) o quita carpetas de las que no se indexan en ese tipo, desde el
+    /// explorador. Se guardan con «/»; no se repite una ni se añade la que ya está dentro de otra de la
+    /// lista. Devuelve cuántas cambiaron.
+    /// </summary>
+    public int ChangeSkip(string kind, IEnumerable<string> paths, bool skip)
+    {
+        var wanted = CleanFolders(paths.Select(p => p.Replace('\\', '/')));
+        lock (_sync)
+        {
+            var list = kind switch { "memory" => MemorySkipFolders, "cell" => CellSkipFolders, _ => DiskSkipFolders };
+            var changed = 0;
+            foreach (var path in wanted)
+            {
+                bool Covers(string f) => string.Equals(f.Replace('\\', '/'), path, StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith(f.Replace('\\', '/') + "/", StringComparison.OrdinalIgnoreCase);
+                if (skip)
+                {
+                    if (list.Any(Covers)) continue;
+                    list.Add(path);
+                    changed++;
+                }
+                else changed += list.RemoveAll(f => string.Equals(f.Replace('\\', '/'), path, StringComparison.OrdinalIgnoreCase));
+            }
+            if (changed > 0) Save();
+            return changed;
+        }
+    }
+
     private static List<string> CleanFolders(IEnumerable<string> folders) =>
         [.. folders.Select(f => f.Trim().Trim('/', '\\')).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 

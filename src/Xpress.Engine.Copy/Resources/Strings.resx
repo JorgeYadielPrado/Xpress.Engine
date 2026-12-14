@@ -129,6 +129,9 @@
   <data name="Reason_PhoneNameTaken" xml:space="preserve"><value>MTP: there is already something called «{0}».</value></data>
   <data name="Reason_PhoneItemMissing" xml:space="preserve"><value>MTP: «{0}» is not there.</value></data>
   <data name="Reason_PhoneDeleteFailed" xml:space="preserve"><value>MTP: could not delete «{0}»: {1}</value></data>
+  <data name="Reason_PhoneCreateFailed" xml:space="preserve"><value>MTP: could not create «{0}»: {1}</value></data>
+  <data name="Reason_PhoneFolderNotCreated" xml:space="preserve"><value>MTP: the phone did not create the folder «{0}».</value></data>
+  <data name="Reason_PhoneRenameFailed" xml:space="preserve"><value>MTP: could not rename «{0}»: {1}</value></data>
   <data name="Reason_PhoneDeleteRefused" xml:space="preserve"><value>MTP: the phone would not delete «{0}».</value></data>
   <data name="Reason_PhoneDeleteRefusedItem" xml:space="preserve"><value>MTP: the phone would not delete it.</value></data>
   <data name="Reason_PhoneFolderNotReturned" xml:space="preserve"><value>MTP: the phone did not return the folder «{0}».</value></data>

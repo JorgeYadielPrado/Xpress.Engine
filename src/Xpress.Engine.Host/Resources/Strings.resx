@@ -134,6 +134,12 @@
   <data name="DeviceDeleteNotAllowed" xml:space="preserve"><value>{0} does not allow deleting: turn it on in Devices.</value></data>
   <data name="NoteDeviceText" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="NoteActionFailed" xml:space="preserve"><value>{0}: could not do it: {1}</value></data>
+  <data name="NoteSkipHidden" xml:space="preserve"><value>«{0}» is no longer indexed or shown on {1}. Change it in Settings › Indexing.</value></data>
+  <data name="NoteSkipOnly" xml:space="preserve"><value>«{0}» is no longer indexed on {1}. Change it in Settings › Indexing.</value></data>
+  <data name="NoteSkipBack" xml:space="preserve"><value>«{0}» is indexed and shown again on {1}.</value></data>
+  <data name="KindPluralCell" xml:space="preserve"><value>phones</value></data>
+  <data name="KindPluralMemory" xml:space="preserve"><value>memory cards and sticks</value></data>
+  <data name="KindPluralDisk" xml:space="preserve"><value>disks and network</value></data>
   <data name="NoteRemoveDifferentKept" xml:space="preserve"><value>{0}: {1} different from what was sent, left in place</value></data>
   <data name="NoteRemoveDone" xml:space="preserve"><value>{0}: {1}removed {2} ({3})</value></data>
   <data name="NoteRemoveCancelledPrefix" xml:space="preserve"><value>cancelled; </value></data>
