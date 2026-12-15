@@ -151,6 +151,10 @@ bueno.
   si cambia, el test reescribe el fichero y falla; se revisa el diff y se vuelve a pasar. Todo
   miembro público lleva su `///` (CS1591 es error en Copy, Devices y Platform). Cualquier cambio a
   la API pública actualiza el "Ejemplo mínimo" de `docs/diseno-engine.html` si le afecta.
+- **IntelliSense bilingüe:** los `///` van en español y salen en el paquete como `es/<Ensamblado>.xml`;
+  el neutro es la traducción inglesa de `docs/xmldoc/en/<Ensamblado>.xml`, mantenida a mano como el
+  `Strings.resx` inglés. Todo `///` público nuevo o cambiado lleva su entrada inglesa (mismo id y
+  mismas partes); lo vigila `XmlDocTests` (Host.Tests), que lista lo que falta con su texto español.
 - **Reglas que vigila el compilador:** `src/Xpress.Engine.Copy/BannedSymbols.txt` prohíbe en el
   motor `.Wait()`, `.Result`, `GetResult()`, `Thread.Sleep` y leer la hora sin `IClock`. Un uso
   legítimo va con `#pragma warning disable RS0030` y su porqué.

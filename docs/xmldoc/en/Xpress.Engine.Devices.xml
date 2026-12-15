@@ -1,0 +1,517 @@
+<?xml version="1.0" encoding="utf-8"?>
+<doc>
+    <assembly>
+        <name>Xpress.Engine.Devices</name>
+    </assembly>
+    <members>
+        <member name="T:Xpress.Engine.Devices.AutoAttachExtensions">
+            <summary>Auto-attach for any .NET app (console, WPF, Avalonia…), without ASP.NET: every device that appears is activated as a target and every one that comes back reattaches to its session. <code> await using var engine = CopyEngine.Create(); await using var devices = engine.AutoAttach(); // with the default policy </code></summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan})">
+            <summary>Starts attaching with <see cref="T:Xpress.Engine.Devices.DefaultAttachPolicy" /> over <paramref name="provider" /> (default <see cref="P:Xpress.Engine.Devices.DeviceProvider.Default" />). To stop, dispose what is returned.</summary>
+            <param name="engine">The engine that receives the targets.</param>
+            <param name="provider">Where devices come from.</param>
+            <param name="configure">To subscribe to the attachment events before the first check.</param>
+            <param name="interval">How often it checks (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />).</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach``1(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{``0},System.Action{Xpress.Engine.Devices.DeviceAttacher{``0}},System.Nullable{System.TimeSpan})">
+            <summary>Starts attaching with the app's policy (which ones, with what configuration).</summary>
+            <param name="engine">The engine that receives the targets.</param>
+            <param name="policy">Which devices there are and how they are activated.</param>
+            <param name="configure">To subscribe to the attachment events before the first check.</param>
+            <param name="interval">How often it checks (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />).</param>
+        </member>
+        <member name="T:Xpress.Engine.Devices.AutoAttachment`1">
+            <summary>An auto-attach in progress (<see cref="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan})" />). Disposing it stops checking and waits for it to finish; targets already attached stay.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.AutoAttachment`1.Attacher">
+            <summary>The attachment, with its events (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />…).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.AutoAttachment`1.Completion">
+            <summary>Ends when checking stops.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.AutoAttachment`1.DisposeAsync">
+            <summary>Stops checking and waits for it to finish.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.IAttachPolicy`1">
+            <summary>What the app decides when attaching devices: which there are, which activate by themselves and with what configuration. <typeparamref name="TDevice" /> is the device as the app sees it (<see cref="T:Xpress.Engine.Devices.DeviceInfo" /> or its own, with name, kind chosen by hand, visibility…).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.IAttachPolicy`1.List">
+            <summary>The devices mounted now.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.IAttachPolicy`1.RootOf(`0)">
+            <summary>The device's mounted root.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.IAttachPolicy`1.ShouldAttach(`0)">
+            <summary>Does it activate as a target by itself when it appears?</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.IAttachPolicy`1.Attach(`0)">
+            <summary>Registers it as a target (<see cref="M:Xpress.Engine.Copy.ICopyEngine.AddTarget(System.String,Xpress.Engine.Copy.TargetConfig,Xpress.Engine.Copy.DeviceIdentity)" />) with its configuration.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceAttacher`1">
+            <summary>Activates every device that appears as a target, without the operator touching anything. If one that was disconnected comes back, registering it again lets the engine reattach it to its session (marker or identity). It knows nothing about settings or texts: it reports what happens through events.</summary>
+            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on.</remarks>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.#ctor(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{`0})">
+            <summary>Activates every device that appears as a target, without the operator touching anything. If one that was disconnected comes back, registering it again lets the engine reattach it to its session (marker or identity). It knows nothing about settings or texts: it reports what happens through events.</summary>
+            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on.</remarks>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval">
+            <summary>Default check interval.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached">
+            <summary>It was activated as a target.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.AttachFailed">
+            <summary>It could not be activated (I/O or permissions). It is not retried until it is removed and plugged back in.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestored">
+            <summary>Its working folder had been deleted with the device mounted and was created again.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestoreFailed">
+            <summary>Its working folder could not be recreated. Once per target until it is recreated or disappears.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed">
+            <summary>A whole check failed (the next one runs anyway).</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned">
+            <summary>A check finished, with the devices that were there.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})">
+            <summary>Checks every <paramref name="interval" /> (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />) until stopped.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.Scan">
+            <summary>A check. Not called at the same time as <see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})" />: the loop already does it.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)">
+            <summary>Is that activation failure retried on the next check? Yes if the device did not let its marker be read (<see cref="F:Xpress.Engine.Copy.ReasonCode.MarkerUnreadable" />) or if it is a target that is not a folder (a phone) that is no longer there: the system lists it a moment longer while it disconnects or reconnects. Everything else (permissions, a disk that cannot be used) waits until it is removed and plugged back in.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DefaultAttachPolicy">
+            <summary>The simplest policy, for apps that do not have their own: attaches everything except the system disk and anything that is not a folder (an MTP phone, until there is a driver); memory sticks and phones read isolated, disks share a reader. By kind, never by size.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.#ctor(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider)">
+            <summary>The simplest policy, for apps that do not have their own: attaches everything except the system disk and anything that is not a folder (an MTP phone, until there is a driver); memory sticks and phones read isolated, disks share a reader. By kind, never by size.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.List">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.RootOf(Xpress.Engine.Devices.DeviceInfo)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.ShouldAttach(Xpress.Engine.Devices.DeviceInfo)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.Attach(Xpress.Engine.Devices.DeviceInfo)">
+            <inheritdoc />
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceKind">
+            <summary>What a device is to a copier. Decides structure, reading and writing; never guessed from size.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceKind.Boot">
+            <summary>The system disk.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceKind.Internal">
+            <summary>Internal disk (SATA, NVMe, SAS, RAID…), even if it is another partition of the system disk.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceKind.External">
+            <summary>External fixed disk (USB or Thunderbolt).</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceKind.Memory">
+            <summary>USB stick, SD card or similar.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceKind.Phone">
+            <summary>Phone or tablet.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceKind.Network">
+            <summary>Network drive.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceBus">
+            <summary>How the physical disk is connected. Informational: the kind is already in <see cref="T:Xpress.Engine.Devices.DeviceKind" />.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Unknown">
+            <summary>Unknown.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Usb">
+            <summary>USB.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Sata">
+            <summary>SATA.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Nvme">
+            <summary>NVMe.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Sas">
+            <summary>SAS.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Raid">
+            <summary>RAID.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Scsi">
+            <summary>SCSI.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Ata">
+            <summary>ATA (IDE).</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.SdCard">
+            <summary>SD card reader.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Thunderbolt">
+            <summary>Thunderbolt.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.FireWire">
+            <summary>FireWire.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.AppleFabric">
+            <summary>The internal storage of a Mac with Apple silicon.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Spaces">
+            <summary>Windows Storage Spaces.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Virtual">
+            <summary>Virtual disk (mounted image, virtual machine).</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceBus.Network">
+            <summary>Network.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceInfo">
+            <summary>A mounted volume. The engine formats nothing: sizes in bytes; the display name is built by the interface with <see cref="P:Xpress.Engine.Devices.DeviceInfo.Label" /> and <see cref="P:Xpress.Engine.Devices.DeviceInfo.Root" />.</summary>
+            <param name="Id">Stable identifier of the volume (GUID or UUID); if the system gives none, the root.</param>
+            <param name="Root">Mounted root ("D:\", "/Volumes/DATA").</param>
+            <param name="Label">Volume label, or null if it has none.</param>
+            <param name="Kind">Kind detected from the physical disk's bus.</param>
+            <param name="Bus">Bus of the physical disk.</param>
+            <param name="IsRemovable">The system says the medium is removable.</param>
+            <param name="IsSystem">It is the system volume.</param>
+            <param name="FileSystem">File system (NTFS, exFAT, APFS…).</param>
+            <param name="TotalBytes">Total size, in bytes.</param>
+            <param name="FreeBytes">Available free space, in bytes.</param>
+            <param name="Model">Disk manufacturer and model, if known.</param>
+            <param name="Identity">Data so that the engine recognizes the device if it comes back with another path.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceInfo.#ctor(System.String,System.String,System.String,Xpress.Engine.Devices.DeviceKind,Xpress.Engine.Devices.DeviceBus,System.Boolean,System.Boolean,System.String,System.Int64,System.Int64,System.String,Xpress.Engine.Copy.DeviceIdentity)">
+            <summary>A mounted volume. The engine formats nothing: sizes in bytes; the display name is built by the interface with <see cref="P:Xpress.Engine.Devices.DeviceInfo.Label" /> and <see cref="P:Xpress.Engine.Devices.DeviceInfo.Root" />.</summary>
+            <param name="Id">Stable identifier of the volume (GUID or UUID); if the system gives none, the root.</param>
+            <param name="Root">Mounted root ("D:\", "/Volumes/DATA").</param>
+            <param name="Label">Volume label, or null if it has none.</param>
+            <param name="Kind">Kind detected from the physical disk's bus.</param>
+            <param name="Bus">Bus of the physical disk.</param>
+            <param name="IsRemovable">The system says the medium is removable.</param>
+            <param name="IsSystem">It is the system volume.</param>
+            <param name="FileSystem">File system (NTFS, exFAT, APFS…).</param>
+            <param name="TotalBytes">Total size, in bytes.</param>
+            <param name="FreeBytes">Available free space, in bytes.</param>
+            <param name="Model">Disk manufacturer and model, if known.</param>
+            <param name="Identity">Data so that the engine recognizes the device if it comes back with another path.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Id">
+            <summary>Stable identifier of the volume (GUID or UUID); if the system gives none, the root.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Root">
+            <summary>Mounted root ("D:\", "/Volumes/DATA").</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Label">
+            <summary>Volume label, or null if it has none.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Kind">
+            <summary>Kind detected from the physical disk's bus.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Bus">
+            <summary>Bus of the physical disk.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.IsRemovable">
+            <summary>The system says the medium is removable.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.IsSystem">
+            <summary>It is the system volume.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.FileSystem">
+            <summary>File system (NTFS, exFAT, APFS…).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.TotalBytes">
+            <summary>Total size, in bytes.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.FreeBytes">
+            <summary>Available free space, in bytes.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Model">
+            <summary>Disk manufacturer and model, if known.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceInfo.Identity">
+            <summary>Data so that the engine recognizes the device if it comes back with another path.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.IDeviceProvider">
+            <summary>Lists the mounted devices. Each copier can have its own; <see cref="P:Xpress.Engine.Devices.DeviceProvider.Default" /> brings one per system.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.IDeviceProvider.List">
+            <summary>The volumes mounted now, with their current free space.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DevicePaths">
+            <summary>Which path is inside which device or target.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DevicePaths.IsFolder(System.String)">
+            <summary>Is it a file-system folder? An MTP phone has a <c>mtp://…</c> root: it shows up in the list, but it cannot be used as a target until there is a driver for it.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DevicePaths.IsValidFolder(System.String)">
+            <summary>Is it a folder path that can be created on this machine? The key of another driver (<c>mtp://…</c>) is not, nor a path with <c>:</c> outside the drive letter (on Windows, a phone root mistakenly turned into <c>…\mtp:\serial\…</c>).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DevicePaths.IsUnder(System.String,System.String)">
+            <summary>Is <paramref name="path" /> <paramref name="root" /> or inside it?</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DevicePaths.TargetsIn(System.Collections.Generic.IReadOnlyList{Xpress.Engine.Copy.Target},System.String)">
+            <summary>Targets whose folder is inside that device.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DevicePaths.WithSeparator(System.String)">
+            <summary>The path ending in a single separator, to compare prefixes. "C:\" and "/" already have one: <see cref="M:System.IO.Path.TrimEndingDirectorySeparator(System.String)" /> does not remove it from a root, so adding another gave "C:\\" and nothing was ever inside the system disk on Windows.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceProvider">
+            <summary>The built-in device providers: the one for the current system and its pieces.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceProvider.Phones">
+            <summary>The current system's MTP phones and tablets, or null where there are none yet (Windows only, for now). It is already added to <see cref="P:Xpress.Engine.Devices.DeviceProvider.System" />; it is here to listen to its notices.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceProvider.System">
+            <summary>The current system's provider (Windows, macOS or Linux), with phones where there are any.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceProvider.Default">
+            <summary>The current system's provider (same as <see cref="P:Xpress.Engine.Devices.DeviceProvider.System" />).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceProvider.Combine(Xpress.Engine.Devices.IDeviceProvider[])">
+            <summary>Joins several providers into one: "the system's plus mine". If two give the same device (same <see cref="P:Xpress.Engine.Devices.DeviceInfo.Id" /> or same root), the first one's wins. A provider that fails does not bring down the others: its list is skipped on that round.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceProvider.FileSystemName(System.String)">
+            <summary>The common name of the file system on every OS: "FAT32", "exFAT", "NTFS", "APFS"… (on the Mac, for example, .NET gives "msdos" for both FAT16 and FAT32).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceWatcher">
+            <summary>Reports when a device connects or disconnects, checking the provider every so often.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceWatcher.#ctor(Xpress.Engine.Devices.IDeviceProvider)">
+            <summary>Reports when a device connects or disconnects, checking the provider every so often.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceWatcher.Connected">
+            <summary>A device appeared.</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.DeviceWatcher.Disconnected">
+            <summary>A device is gone.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceWatcher.Present">
+            <summary>The devices seen in the last check.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceWatcher.Start(System.TimeSpan)">
+            <summary>Starts checking the provider every <paramref name="interval" />.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceWatcher.Completion">
+            <summary>The loop of <see cref="M:Xpress.Engine.Devices.DeviceWatcher.Start(System.TimeSpan)" />: ends on <see cref="M:Xpress.Engine.Devices.DeviceWatcher.Dispose" />. Already finished if it was not started.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceWatcher.Check">
+            <summary>Checks once and raises the notices.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceWatcher.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="T:Xpress.Engine.Devices.MtpRoots">
+            <summary>Phone roots (<c>mtp://serial/storage/</c>) in journals. Until the engine knew how to restore a target that is not a folder, a phone in a resumed copy was saved with its root turned into a path on this machine (<c>&lt;current folder&gt;\mtp:\serial\storage</c>): it neither exists nor can be created. Here it is returned to its form.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpRoots.Repair(System.String)">
+            <summary>A phone's root in its <c>mtp://serial/storage/</c> form; any other, unchanged.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpRoots.Repair(Xpress.Engine.Copy.JournalSession)">
+            <summary>The journal with its phones' roots repaired (the same object if there was nothing to repair).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.MtpTargetDriver">
+            <summary>The phone's explorer: view, create folders, rename and delete, over the same cable as the copy.</summary>
+            <summary>A storage of an MTP phone as a target (<see cref="T:Xpress.Engine.Copy.ITargetDriver" />). It writes each file in chunks to its <c>.xpart</c> with the declared size, commits it, checks its size and only then renames it to its final name. Cancelling discards the upload and deletes whatever is left. <para> Obtained with <see cref="M:Xpress.Engine.Devices.MtpDeviceProvider.DriverFor(System.String)" />. If the phone is not in the list (cable pulled, locked or in "Charge only"), <see cref="M:Xpress.Engine.Devices.MtpTargetDriver.RootExists" /> is false and the target becomes disconnected without spending retries. </para> <para> It is also its explorer (<see cref="T:Xpress.Engine.Copy.ITargetBrowser" />). While it uploads a file the phone serves nobody else: viewing a folder shows the last thing seen in it (including the copy's files) or, if it was never seen, reports that it is busy (<see cref="F:Xpress.Engine.Copy.ReasonCode.TargetBusy" />). Create, rename and delete wait for the current file to finish (<see cref="P:Xpress.Engine.Devices.MtpTargetDriver.EditWait" />). </para></summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.BrowseWait">
+            <summary>How long viewing a folder waits for the phone to finish a short operation (a probe, another folder). If it is uploading a file, it does not wait: it shows the last thing it saw. Default: 5 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.EditWait">
+            <summary>How long create, rename, delete and search wait for the current file to finish. Default: 30 min (a large video over USB 2).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.ChecksNames">
+            <summary>Create and rename check the name with the phone already taken: nobody asks first.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Browse(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.BrowseIfIdle(System.String)">
+            <summary>For the index, which is never a priority: it only looks if the phone is free and nobody is waiting for it (delete, rename, the explorer, the copy). Otherwise, null: the index tries later.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.List(System.String,System.Boolean,System.Boolean)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Entry(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Space">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.CreateFolder(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Move(System.String,System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Delete(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.DeleteAttempts">
+            <summary>Attempts to delete something the phone did not delete the first time. Default: 3.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.DeleteRetryPause">
+            <summary>Pause before the second delete attempt (the third waits twice as long). Default: 300 ms.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.Root">
+            <summary><c>mtp://&lt;serial&gt;/&lt;storage&gt;/</c>: the target's key, never a folder.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.Capabilities">
+            <summary>In chunks, in order, with a partial and a rename. Does not keep the date on every phone.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpTargetDriver.ProbeWait">
+            <summary>How long a probe (the marker, what is there) waits for the current file to finish. Default: 30 s.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.RootExists">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Responds">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.FreeSpace">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.Stat(System.Collections.Generic.IReadOnlyList{System.String})">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.OpenPart(Xpress.Engine.Copy.TargetPartRequest,System.Action{System.String})">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.DeletePart(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.ReadMarker">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.TryReadMarker(System.Nullable{System.Guid}@)">
+            <summary>The marker, or false if the phone is there but did not let it be read (busy with Windows or another program, no response): that is not the same as not having one. Without a phone or without the root, there is no marker (true, null).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.WriteMarker(System.Guid)">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpTargetDriver.DeleteMarker">
+            <inheritdoc />
+        </member>
+        <member name="T:Xpress.Engine.Devices.NetworkShareProvider">
+            <summary>Network folders the user registers (<c>\\server\share</c>, an already mounted share or any folder) as devices of kind <see cref="F:Xpress.Engine.Devices.DeviceKind.Network" />. <para> Each folder is probed in the background, all at once and with a time limit: a server that does not respond never slows down the list or the others. A folder that responds is checked every <see cref="P:Xpress.Engine.Devices.NetworkShareProvider.Interval" />; one that does not, every <see cref="P:Xpress.Engine.Devices.NetworkShareProvider.RetryInterval" />. While it does not respond it is not in the list: for whoever uses it as a target, it is disconnected. </para> Added to the system's own with <see cref="M:Xpress.Engine.Devices.DeviceProvider.Combine(Xpress.Engine.Devices.IDeviceProvider[])" />.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.NetworkShareProvider.#ctor(System.Func{System.Collections.Generic.IReadOnlyList{System.String}})">
+            <param name="shares">The registered folders; they are read on every listing, so they may change.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.NetworkShareProvider.#ctor(System.String[])">
+            <summary>With a fixed list of folders.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareProvider.Interval">
+            <summary>How often a folder that responds is checked. Default: 5 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareProvider.RetryInterval">
+            <summary>How often a folder that does not respond is tried again. Default: 10 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareProvider.ProbeTimeout">
+            <summary>How long a check may take. If it goes over, the folder counts as not responding until the check finishes. Default: 5 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareProvider.Culture">
+            <summary>The language of the texts of <see cref="M:Xpress.Engine.Devices.NetworkShareProvider.Status" /> (such as "not responding"). Null: the thread's UI culture (<see cref="P:System.Globalization.CultureInfo.CurrentUICulture" />). Can be changed on the fly.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.NetworkShareProvider.Status">
+            <summary>The state of each registered folder, to show in the interface.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.NetworkShareProvider.List">
+            <inheritdoc />
+        </member>
+        <member name="M:Xpress.Engine.Devices.NetworkShareProvider.ShareKey(System.String)">
+            <summary>Stable key of a network folder: the path without a trailing separator, in lowercase.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.NetworkShareStatus">
+            <summary>The state of a registered network folder.</summary>
+            <param name="Path">The folder.</param>
+            <param name="Online">It responded in the last check.</param>
+            <param name="CheckedUtc">When it was last checked; null if not yet.</param>
+            <param name="Error">Why it does not respond, if known.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.NetworkShareStatus.#ctor(System.String,System.Boolean,System.Nullable{System.DateTime},System.String)">
+            <summary>The state of a registered network folder.</summary>
+            <param name="Path">The folder.</param>
+            <param name="Online">It responded in the last check.</param>
+            <param name="CheckedUtc">When it was last checked; null if not yet.</param>
+            <param name="Error">Why it does not respond, if known.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareStatus.Path">
+            <summary>The folder.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareStatus.Online">
+            <summary>It responded in the last check.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareStatus.CheckedUtc">
+            <summary>When it was last checked; null if not yet.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.NetworkShareStatus.Error">
+            <summary>Why it does not respond, if known.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.Platforms.MountAttempt">
+            <summary>An attempt to mount a disk: the node (<c>/dev/sdb1</c>), whether it was mounted, whether it did not respond in time and, if it failed, what the system said.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.Platforms.MountAttempt.#ctor(System.String,System.Boolean,System.Boolean,System.String)">
+            <summary>An attempt to mount a disk: the node (<c>/dev/sdb1</c>), whether it was mounted, whether it did not respond in time and, if it failed, what the system said.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.Platforms.LinuxAutoMount">
+            <summary>Linux: mounts USB disks and cards that are connected but not mounted, as the desktop file manager does (<c>udisksctl</c>, without a password). Without a desktop, or with some, Linux does not mount them by itself and the app would not see them.</summary>
+            <remarks>Each partition is tried only once per appearance: if the user unmounts it, it is not mounted again until the disk is unplugged and plugged back in. The system paths and the executable can be changed to test it without real disks.</remarks>
+        </member>
+        <member name="M:Xpress.Engine.Devices.Platforms.LinuxAutoMount.#ctor">
+            <summary>The one for this system: <c>/sys</c>, <c>/proc/self/mounts</c> and <c>udisksctl</c>.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.Platforms.LinuxAutoMount.#ctor(System.String,System.String,System.String,System.Func{System.String,System.ValueTuple{System.Boolean,System.Boolean,System.String}})">
+            <summary>With other paths and another way of mounting (receives <c>/dev/sdb1</c>): for testing.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.Platforms.LinuxAutoMount.Unavailable">
+            <summary>Is <c>udisksctl</c> missing? Then nothing else is tried.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.Platforms.LinuxAutoMount.MountNew">
+            <summary>Mounts what is new and unmounted and returns each attempt. What was already mounted when first seen counts as seen: if it is later unmounted, it is left that way.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.MtpDeviceProvider">
+            <summary>Phones and tablets connected over MTP (Windows, with WPD). One <see cref="T:Xpress.Engine.Devices.DeviceInfo" /> per storage: kind <see cref="F:Xpress.Engine.Devices.DeviceKind.Phone" />, root <c>mtp://&lt;serial&gt;/&lt;storage&gt;/</c>, space and identity (<c>mtp-serial</c>, <c>storage</c>, <c>pnp</c>). <para> The root is not a folder: as a target it is used with its driver (<see cref="M:Xpress.Engine.Devices.MtpDeviceProvider.DriverFor(System.String)" />). A phone that is locked or in "Charge only" has no storages, so it does not appear. </para> <para> <see cref="M:Xpress.Engine.Devices.MtpDeviceProvider.List" /> never waits for the phone: it is asked in the background and the list gives the last thing known, like <see cref="T:Xpress.Engine.Devices.NetworkShareProvider" />. </para></summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpDeviceProvider.ForSystem">
+            <summary>The one for this system, or null if there is none (for now, Windows only).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpDeviceProvider.DriverFor(System.String)">
+            <summary>The driver to use that root's storage as a target (<c>mtp://…</c>), or null if the root is not a phone's. Always the same per root; storages of the same phone share the cable (one operation at a time). Valid even if the phone is not there now: then the target comes out disconnected and attaches when it returns.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.Watchdog">
+            <summary>How long an operation with the phone may take before it is considered hung and cancelled. Default: 60 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.PhoneWait">
+            <summary>How long the copy waits for its turn with the phone (the explorer, another upload) before going back to the queue without spending retries. Default: 30 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.HungPause">
+            <summary>After hanging, how long the phone is considered disconnected. Default: 10 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.Interval">
+            <summary>How often to check which devices are connected. Default: 2 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.InfoInterval">
+            <summary>How often the space of a phone already read is read again. Default: 15 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.RetryInterval">
+            <summary>How often a phone with no storages (locked or in "Charge only") or that failed to read is checked again. Default: 3 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.Culture">
+            <summary>The language of the name of a phone that does not say its own ("Phone", "Celular"). Null: the thread's UI culture (<see cref="P:System.Globalization.CultureInfo.CurrentUICulture" />).</summary>
+        </member>
+        <member name="E:Xpress.Engine.Devices.MtpDeviceProvider.ReadFailed">
+            <summary>A device could not be read (or the whole list, with the name "WPD"). Reported once per distinct error, not on every round. Raised from the background thread, without locks.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.MtpDeviceProvider.List">
+            <inheritdoc />
+        </member>
+    </members>
+</doc>

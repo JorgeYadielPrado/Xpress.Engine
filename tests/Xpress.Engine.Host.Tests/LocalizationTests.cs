@@ -184,7 +184,7 @@ public sealed partial class LocalizationTests
         Assert.Equal("es", new Settings().Language);
     }
 
-    private static bool LooksSpanish(string text) =>
+    internal static bool LooksSpanish(string text) =>
         SpanishLetters().IsMatch(text) || Word().Matches(text).Any(w => SpanishWords.Contains(w.Value));
 
     private static Dictionary<string, string> Entries(CultureInfo culture)

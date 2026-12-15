@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<doc>
+    <assembly>
+        <name>Xpress.Engine.Host</name>
+    </assembly>
+    <members>
+        <member name="T:Xpress.Engine.Host.Endpoints.XpressEngineEndpoints">
+            <summary>All the host endpoints (<c>/api/…</c> and the documentation at <c>/docs</c>) at once.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Endpoints.XpressEngineEndpoints.MapXpressEngine(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder)">
+            <summary>Maps all the host endpoints, the documentation and the OpenAPI document.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Hosting.EngineStartup">
+            <summary>Engine startup and shutdown inside the web process.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.EngineStartup.StartEngineAsync(Microsoft.AspNetCore.Builder.WebApplication)">
+            <summary>Creates the engine (in demo mode, if enabled) and starts what lives with it: event log, memory settings and automatic device activation.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.EngineStartup.StopEngineOnShutdown(Microsoft.AspNetCore.Builder.WebApplication)">
+            <summary>When the server closes, the engine closes (after what was registered before it, such as the pipe).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Hosting.ServerCulture">
+            <summary>The server's language: that of the log notes, the HTTP errors, "Today" and what the engine publishes (<see cref="P:Xpress.Engine.Copy.EngineOptions.Culture" />). Comes from the <c>Language</c> setting (default Spanish, the app's) and changes on the fly with it. The process culture is not touched: that is up to the executable (<c>xpress-engine-server</c>). What is already published does not change language.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Host.Hosting.ServerCulture.Spanish">
+            <summary>Spanish, the server's default language.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Host.Hosting.ServerCulture.Languages">
+            <summary>The languages the server has (those of its <c>Resources/Strings*.resx</c>).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Hosting.ServerCulture.Current">
+            <summary>The server's current language.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.ServerCulture.Of(System.String)">
+            <summary>The culture of a language from the settings; an unknown one falls back to Spanish.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Hosting.XpressEngineHostOptions">
+            <summary>What can be changed in the host when registering it.</summary>
+            <example><code> services.AddXpressEngine(o =&gt; { o.AddDevices(new MyDevices()); // added to the system's own o.ShouldAttach(d =&gt; d.Kind != "network"); // what attaches by itself o.ConfigureTarget((d, c) =&gt; c with { MaxRam = 256.MB() }); // how it attaches }); </code></example>
+        </member>
+        <member name="P:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.Devices">
+            <summary>Where devices come from. Default: the system provider. Assigning it replaces it entirely; to add yours to the system's, <see cref="M:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.AddDevices(Xpress.Engine.Devices.IDeviceProvider)" />.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.EngineServices">
+            <summary>Pluggable engine pieces (for example, demo mode). Whatever is left unset uses the built-in piece; the recycle bin, the system's. A history of your own receives the same as the day file, which is still written for "Today".</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.AddDevices(Xpress.Engine.Devices.IDeviceProvider)">
+            <summary>Adds a device provider to the system's (and to the registered network folders).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.ShouldAttach(System.Func{Xpress.Engine.Host.Models.Device,System.Boolean})">
+            <summary>Decides which devices attach by themselves as targets. Applied after the settings: a hidden device never attaches.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.ConfigureTarget(System.Func{Xpress.Engine.Host.Models.Device,Xpress.Engine.Copy.TargetConfig,Xpress.Engine.Copy.TargetConfig})">
+            <summary>Adjusts each target's configuration before attaching it (reading, writing, RAM…). Receives the one that comes from the app's settings and returns the one to use.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.Network">
+            <summary>The app on other machines on the network (finding each other, pairing, seeing their disks). Null by default: the host opens nothing to the network. Whoever enables it also opens the port with <see cref="M:Xpress.Engine.Host.Services.Network.NetworkListen.ListenForPeers(Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions,Xpress.Engine.Host.Services.Network.XpressNetworkOptions)" />.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.Live">
+            <summary>The live page for customers (read-only, on its own port). Null by default: it cannot be turned on. With options, the user turns it on from the app (off out of the box).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Hosting.ServiceRegistration">
+            <summary>DI registration of everything in the host: JSON, CORS, the engine and the services (all singletons). Services are registered with <c>TryAdd</c>: whoever registers theirs first replaces it.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.ServiceRegistration.AddXpressEngine(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Action{Xpress.Engine.Host.Hosting.XpressEngineHostOptions})">
+            <summary>Registers the engine and all the host services; <paramref name="configure" /> adjusts devices, network and targets.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Hosting.ShellPipe">
+            <summary>Copy tasks from the shell over a named pipe: to the given folder or device, or to all active ones.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Hosting.ShellPipe.StartShellPipe(Microsoft.AspNetCore.Builder.WebApplication,System.String)">
+            <summary>Opens the pipe <paramref name="pipeName" /> to receive copies from the shell (see <see cref="T:Xpress.Engine.Platform.CopyPipe" />).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Models.Device">
+            <summary>A mounted device that can be used as a target.</summary>
+            <param name="Id">Stable identifier of the volume (to remember the kind chosen by hand).</param>
+            <param name="Name">Name to show: the volume label or, without one, the name of its kind.</param>
+            <param name="Root">Mounted root.</param>
+            <param name="TotalBytes">Capacity.</param>
+            <param name="FreeBytes">Free space.</param>
+            <param name="Format">File system (NTFS, APFS, exFAT…).</param>
+            <param name="TargetId">The engine target that uses it, if it is activated.</param>
+            <param name="Model">Device model, if known.</param>
+            <param name="Identity">Its identity to reattach it (not in the JSON).</param>
+            <param name="IsSystem">The machine's own disk: it is listed, but never activated by itself (it is usually the source).</param>
+            <param name="Kind">Effective kind, as in the Copier: boot, hdd, external, memory, cell, network.</param>
+            <param name="DetectedKind">The kind the system detected; different from <paramref name="Kind" /> if it was changed by hand.</param>
+            <param name="Bus">Disk connection: USB, SATA, NVMe, SAS, RAID...</param>
+            <param name="Visible">It appears in Targets and receives copies. Hidden: it neither activates by itself nor gets anything dropped on it.</param>
+            <param name="CanDelete">It can be deleted from in the explorer.</param>
+            <param name="IndexDepth">How much it indexes: off, root, two or full (what was chosen for this device or its category).</param>
+            <param name="IndexCategory">Depth of its category: what applies when the box is ticked without an override.</param>
+            <param name="Index">How indexing is going (null if it does not index or has not been created yet).</param>
+            <param name="Alias">Alias the user gave it; if it has one, it is shown instead of <paramref name="Name" />.</param>
+        </member>
+        <member name="M:Xpress.Engine.Host.Models.Device.#ctor(System.String,System.String,System.String,System.Int64,System.Int64,System.String,System.Boolean,System.Nullable{System.Int32},System.String,System.String,System.String,System.String,System.Boolean,System.Boolean,System.String,System.String,Xpress.Engine.Host.Models.DeviceIndexState,Xpress.Engine.Copy.DeviceIdentity,System.String)">
+            <summary>A mounted device that can be used as a target.</summary>
+            <param name="Id">Stable identifier of the volume (to remember the kind chosen by hand).</param>
+            <param name="Name">Name to show: the volume label or, without one, the name of its kind.</param>
+            <param name="Root">Mounted root.</param>
+            <param name="TotalBytes">Capacity.</param>
+            <param name="FreeBytes">Free space.</param>
+            <param name="Format">File system (NTFS, APFS, exFAT…).</param>
+            <param name="TargetId">The engine target that uses it, if it is activated.</param>
+            <param name="Model">Device model, if known.</param>
+            <param name="Identity">Its identity to reattach it (not in the JSON).</param>
+            <param name="IsSystem">The machine's own disk: it is listed, but never activated by itself (it is usually the source).</param>
+            <param name="Kind">Effective kind, as in the Copier: boot, hdd, external, memory, cell, network.</param>
+            <param name="DetectedKind">The kind the system detected; different from <paramref name="Kind" /> if it was changed by hand.</param>
+            <param name="Bus">Disk connection: USB, SATA, NVMe, SAS, RAID...</param>
+            <param name="Visible">It appears in Targets and receives copies. Hidden: it neither activates by itself nor gets anything dropped on it.</param>
+            <param name="CanDelete">It can be deleted from in the explorer.</param>
+            <param name="IndexDepth">How much it indexes: off, root, two or full (what was chosen for this device or its category).</param>
+            <param name="IndexCategory">Depth of its category: what applies when the box is ticked without an override.</param>
+            <param name="Index">How indexing is going (null if it does not index or has not been created yet).</param>
+            <param name="Alias">Alias the user gave it; if it has one, it is shown instead of <paramref name="Name" />.</param>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Id">
+            <summary>Stable identifier of the volume (to remember the kind chosen by hand).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Name">
+            <summary>Name to show: the volume label or, without one, the name of its kind.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Root">
+            <summary>Mounted root.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.TotalBytes">
+            <summary>Capacity.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.FreeBytes">
+            <summary>Free space.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Format">
+            <summary>File system (NTFS, APFS, exFAT…).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.IsSystem">
+            <summary>The machine's own disk: it is listed, but never activated by itself (it is usually the source).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.TargetId">
+            <summary>The engine target that uses it, if it is activated.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Kind">
+            <summary>Effective kind, as in the Copier: boot, hdd, external, memory, cell, network.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.DetectedKind">
+            <summary>The kind the system detected; different from <paramref name="Kind" /> if it was changed by hand.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Bus">
+            <summary>Disk connection: USB, SATA, NVMe, SAS, RAID...</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Model">
+            <summary>Device model, if known.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Visible">
+            <summary>It appears in Targets and receives copies. Hidden: it neither activates by itself nor gets anything dropped on it.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.CanDelete">
+            <summary>It can be deleted from in the explorer.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.IndexDepth">
+            <summary>How much it indexes: off, root, two or full (what was chosen for this device or its category).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.IndexCategory">
+            <summary>Depth of its category: what applies when the box is ticked without an override.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Index">
+            <summary>How indexing is going (null if it does not index or has not been created yet).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Identity">
+            <summary>Its identity to reattach it (not in the JSON).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.Device.Alias">
+            <summary>Alias the user gave it; if it has one, it is shown instead of <paramref name="Name" />.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Models.DeviceIndexState">
+            <summary>Indexing progress of a device.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Models.DeviceIndexState.#ctor(System.String,System.Int32,System.Int32,System.Boolean,System.Int64)">
+            <summary>Indexing progress of a device.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Models.HostError">
+            <summary>An error for the interface: the text, in the server's language, to show as is, and its fixed code, to decide what to do. The code never changes with the language: the interface compares the code, never the text. It is the text's key in <c>Resources/Strings*.resx</c> (for example <c>PeerNotResponding</c>), or the <see cref="T:Xpress.Engine.Copy.MessageCode" />/<see cref="T:Xpress.Engine.Copy.ReasonCode" /> if it comes from the engine. Null only if the error is not ours (the system message, as is).</summary>
+            <param name="Error">The text, to show it.</param>
+            <param name="Code">The fixed code, for deciding.</param>
+        </member>
+        <member name="M:Xpress.Engine.Host.Models.HostError.#ctor(System.String,System.String)">
+            <summary>An error for the interface: the text, in the server's language, to show as is, and its fixed code, to decide what to do. The code never changes with the language: the interface compares the code, never the text. It is the text's key in <c>Resources/Strings*.resx</c> (for example <c>PeerNotResponding</c>), or the <see cref="T:Xpress.Engine.Copy.MessageCode" />/<see cref="T:Xpress.Engine.Copy.ReasonCode" /> if it comes from the engine. Null only if the error is not ours (the system message, as is).</summary>
+            <param name="Error">The text, to show it.</param>
+            <param name="Code">The fixed code, for deciding.</param>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.HostError.Error">
+            <summary>The text, to show it.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Models.HostError.Code">
+            <summary>The fixed code, for deciding.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Models.HostError.From(System.Exception)">
+            <summary>The error of an exception: with its code if it is from the host or the engine.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Services.Live.XpressLiveOptions">
+            <summary>The live page: a read-only website, on its own port, showing how the copy to each device is going, for customers to look at from their phone. Without this (<see cref="P:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.Live" /> set to null) it cannot be turned on.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Live.XpressLiveOptions.Port">
+            <summary>HTTP port of the page. Default: 5202. 0: a free one (tests).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Live.XpressLiveOptions.Address">
+            <summary>Where it listens. Default: all interfaces (visible on the local network).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Host.Services.Network.XpressNetworkOptions">
+            <summary>The app on other machines on the network: they find each other, pair with a code and each one sees the other's disks. Without this (<see cref="P:Xpress.Engine.Host.Hosting.XpressEngineHostOptions.Network" /> set to null), the host opens nothing to the network.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.AgentPort">
+            <summary>TLS port for other machines (only <c>/agent/…</c>). Default: 5200.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.DiscoveryPort">
+            <summary>UDP port on which it announces and listens for announcements; null, no announcements (only adding by IP). Default: 5201.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.DataDir">
+            <summary>Folder for the id, the certificate and the paired machines. Default: <c>network</c> in the data folder.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.Name">
+            <summary>Name of this machine for the others. Default: the system's.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.CodeLifetime">
+            <summary>How long a pairing code lasts. Default: 5 min.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.RefreshInterval">
+            <summary>How often to ask each paired machine for its disks. Default: 5 s.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.RequestTimeout">
+            <summary>How long to wait for another machine on each request. Default: 5 s.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Host.Services.Network.XpressNetworkOptions.LocalAddresses">
+            <summary>This machine's IPv4 addresses on the network (without loopback).</summary>
+        </member>
+    </members>
+</doc>
