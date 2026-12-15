@@ -2,41 +2,30 @@ namespace Xpress.Engine.Copy;
 
 /// <summary>
 /// La fachada del motor de copia como interfaz: para que una app dependa de ella (y la simule en
-/// sus pruebas) en lugar de la clase. La implementa <see cref="CopyEngine"/>.
+/// sus pruebas) en lugar de la clase. La implementa <see cref="CopyEngine"/>, con los mismos miembros
+/// (lo vigila un test).
 /// </summary>
 public interface ICopyEngine : IAsyncDisposable
 {
-    // ── Configuración y memoria ──
+    // ── Configuración ──
 
     /// <summary>Las opciones con las que se creó.</summary>
     EngineOptions Options { get; }
 
-    /// <summary>El preset de memoria en uso.</summary>
-    MemoryPreset Preset { get; }
+    /// <summary>Idioma de los textos del engine; null es inglés. Se cambia en caliente.</summary>
+    System.Globalization.CultureInfo? Culture { get; set; }
 
-    /// <summary>Los valores de memoria efectivos.</summary>
-    MemoryProfile Profile { get; }
+    /// <summary>El mensaje de una excepción en el idioma actual, por su código si es del engine.</summary>
+    string Describe(Exception error);
 
-    /// <summary>Techo de RAM del reparto compartido.</summary>
-    long SharedRam { get; }
+    /// <inheritdoc cref="CopyEngine.Describe(CopyEvent)"/>
+    string Describe(CopyEvent e);
 
-    /// <summary>Modo de memoria (acotado o con adelantamiento). Se cambia en caliente.</summary>
-    MemoryMode MemoryMode { get; set; }
+    /// <summary>La memoria: nivel, valores efectivos y ajustes en marcha.</summary>
+    EngineMemory Memory { get; }
 
-    /// <summary>Lo que un destino compartido puede tener leído sin escribir.</summary>
-    long ProcessRam { get; set; }
-
-    /// <summary>El margen por encima de <see cref="ProcessRam"/>.</summary>
-    long ExtraRam { get; set; }
-
-    /// <summary>RAM que siempre se deja libre al sistema.</summary>
-    long KeepFreeRam { get; set; }
-
-    /// <summary><see cref="ProcessRam"/> + <see cref="ExtraRam"/> es un tope duro.</summary>
-    bool LimitRam { get; set; }
-
-    /// <summary>Aplica un perfil de memoria entero. False si no se pudo.</summary>
-    bool ApplyMemory(MemoryProfile profile);
+    /// <summary>Los lectores de origen, uno por volumen: <c>Readers[volumen]</c>.</summary>
+    EngineReaders Readers { get; }
 
     // ── Eventos y estado ──
 
@@ -54,8 +43,11 @@ public interface ICopyEngine : IAsyncDisposable
 
     // ── Destinos y copias ──
 
-    /// <summary>Registra un destino (o devuelve el que reconoce).</summary>
+    /// <summary>Registra una carpeta como destino (o devuelve el que reconoce).</summary>
     Target AddTarget(string root, TargetConfig? config = null, DeviceIdentity? identity = null);
+
+    /// <summary>Registra un destino que se escribe con su propio driver (o devuelve el que reconoce).</summary>
+    Target AddTarget(ITargetDriver driver, TargetConfig? config = null, DeviceIdentity? identity = null);
 
     /// <summary>Copia una ruta a unas carpetas destino, con todo por defecto.</summary>
     CopyJob Copy(string path, IEnumerable<string> to, CopyOptions? options = null);
@@ -82,29 +74,6 @@ public interface ICopyEngine : IAsyncDisposable
 
     /// <summary>Continúa lo que pausó <see cref="Pause"/>.</summary>
     void Resume();
-
-    // ── Lectores ──
-
-    /// <summary>Pausa un lector compartido.</summary>
-    bool PauseReader(string volume);
-
-    /// <summary>Continúa un lector compartido.</summary>
-    bool ResumeReader(string volume);
-
-    /// <summary>Cancela lo que espera a un lector. Devuelve cuántos ficheros.</summary>
-    int CancelReader(string volume);
-
-    /// <summary>Cuántas lecturas a la vez hace un lector.</summary>
-    int SetReaderParallel(string volume, int parallel);
-
-    /// <summary>Cambia de dónde lee un lector (otro origen con el mismo contenido).</summary>
-    SourceSwitchResult SwitchSource(string volume, string toFolder);
-
-    /// <summary>Añade un ayudante que lee lo mismo desde otra carpeta.</summary>
-    ReaderHelperResult AddReaderHelper(string volume, string folder);
-
-    /// <summary>Quita un ayudante.</summary>
-    bool RemoveReaderHelper(string volume, string folder);
 
     // ── Diario ──
 

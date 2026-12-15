@@ -6,7 +6,14 @@ namespace Xpress.Engine.Copy;
 public sealed partial class CopyEngine
 {
     // Fixed: ficheros con su ruta dentro del destino ya decidida (Clonar lista).
-    private sealed record PlanRequest(CopyJob Job, IReadOnlyList<string> Paths, IReadOnlyList<(string Source, string Relative)>? Fixed = null);
+    // Deferred: ya esperó a los borrados de sus destinos (vuelve en su orden, no se pone detrás otra vez).
+    private sealed record PlanRequest(CopyJob Job, IReadOnlyList<string> Paths, IReadOnlyList<(string Source, string Relative)>? Fixed = null, bool Deferred = false);
+
+    // Las tiradas que esperan a que acabe un borrado en sus destinos, sin frenar el planificador: cuántas
+    // hay por destino (una tirada nueva a ese destino va detrás, en orden) y la cadena que las devuelve.
+    private readonly Lock _deferSync = new();
+    private readonly Dictionary<Target, int> _deferredTargets = [];
+    private Task _deferredChain = Task.CompletedTask;
 
     /// <summary>Encola una petición para planificarla en segundo plano. No bloquea.</summary>
     internal void Enqueue(CopyJob job, IEnumerable<string> paths, IReadOnlyList<(string Source, string Relative)>? fixedItems = null)
@@ -34,26 +41,53 @@ public sealed partial class CopyEngine
                 // Un plan malo no puede llevarse por delante al planificador ni dejar el trabajo colgado.
                 try
                 {
-                    await WaitForDeletesAsync(request.Job.Targets, ct).ConfigureAwait(false);
+                    if (DeferForDeletes(request, ct)) continue;
                     Plan(request);
-                    _health.Clear("planificador");
+                    _health.Clear(MessageCode.HealthPlanner);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    _health.Fault("planificador", e);
+                    _health.Fault(MessageCode.HealthPlanner, e);
                     PlanDropped(request.Job);
                 }
             }
         }
         catch (OperationCanceledException) { /* cierre normal */ }
+        Task chain;
+        lock (_deferSync) chain = _deferredChain;
+        await chain.ConfigureAwait(false);   // nunca lanza: al cerrar, lo que esperaba se da por no planificado
     }
 
-    /// <summary>Espera a que terminen los borrados en curso de esos destinos: el plan ve el disco ya borrado.</summary>
-    private Task WaitForDeletesAsync(IReadOnlyList<Target> targets, CancellationToken ct)
+    /// <summary>
+    /// Con un borrado en curso en alguno de sus destinos, la tirada espera aparte a que termine (el plan ve
+    /// el disco ya borrado) y vuelve a la cola en su orden; mientras, el planificador sigue con las demás.
+    /// Una tirada nueva a un destino con tiradas esperando va detrás de ellas. Devuelve si la apartó.
+    /// </summary>
+    private bool DeferForDeletes(PlanRequest request, CancellationToken ct)
     {
         List<Task> waits;
-        lock (Sync) waits = [.. targets.Select(t => t.Work.DeletesDone?.Task).OfType<Task>()];
-        return waits.Count == 0 ? Task.CompletedTask : Task.WhenAll(waits).WaitAsync(ct);
+        lock (Sync) waits = [.. request.Job.Targets.Select(t => t.Work.DeletesDone?.Task).OfType<Task>()];
+        lock (_deferSync)
+        {
+            var behind = !request.Deferred && request.Job.Targets.Any(_deferredTargets.ContainsKey);
+            if (waits.Count == 0 && !behind) return false;
+            foreach (var t in request.Job.Targets) _deferredTargets[t] = _deferredTargets.GetValueOrDefault(t) + 1;
+            _deferredChain = RequeueAfterAsync(request, [.. waits, _deferredChain], ct);
+        }
+        return true;
+    }
+
+    /// <summary>Espera los borrados (y a las tiradas apartadas antes) y devuelve la tirada a la cola. Nunca lanza.</summary>
+    private async Task RequeueAfterAsync(PlanRequest request, List<Task> waits, CancellationToken ct)
+    {
+        await Task.Yield();   // se crea con _deferSync cogido: lo de abajo (que lo coge y avisa) va fuera
+        try { await Task.WhenAll(waits).WaitAsync(ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) { /* cierre del engine: abajo se da por no planificada */ }
+        lock (_deferSync)
+            foreach (var t in request.Job.Targets)
+                if (_deferredTargets.TryGetValue(t, out var n) && n > 1) _deferredTargets[t] = n - 1;
+                else _deferredTargets.Remove(t);
+        if (ct.IsCancellationRequested || !_plans.Writer.TryWrite(request with { Deferred = true })) PlanDropped(request.Job);
     }
 
     /// <summary>Recorre las rutas, crea las transferencias y las reparte a lectores y escritores.</summary>
@@ -113,7 +147,7 @@ public sealed partial class CopyEngine
             foreach (var (path, reason) in failures)
             {
                 job.PlanFailures++;
-                _hub.Publish(new ItemFailed(job.Id, path, reason.Text) { Code = reason.Code });
+                _hub.Publish(new ItemFailed(job.Id, path, reason.Code, reason.Text));
             }
 
             foreach (var target in job.Targets)
@@ -125,7 +159,7 @@ public sealed partial class CopyEngine
                     if (work.Refused is { } refused)
                     {
                         job.PlanFailures++;
-                        _hub.Publish(new ItemFailed(job.Id, target.Root, refused.Text) { Code = refused.Code });
+                        _hub.Publish(new ItemFailed(job.Id, target.Root, refused.Code, refused.Text));
                         continue;   // ese destino no se toca
                     }
                     moved = PublishSync(job, target, done);
@@ -151,11 +185,11 @@ public sealed partial class CopyEngine
                 {
                     var file = files[i];
                     var relative = look.Relatives[i];
-                    var destination = Path.GetFullPath(Path.Combine(target.Root, relative));
+                    var destination = TargetPaths.Combine(target.Root, relative);
                     if (SessionMarker.IsMarker(destination)) continue;   // la marca de sesión nunca se escribe por una copia
                     var volume = file.VolumeRoot;
                     var t = new Transfer(_state.NextTransferId(), job, target, volume, file, destination);
-                    job.Transfers.Add(t);
+                    job.Attach(t);
                     target.Work.Order.Enqueued(relative, t.Id);   // su sitio en la lista de trabajo: el de llegada
                     // Al mover, la copia que ya va hacia ese fichero de destino se espera antes de quitar el origen.
                     var waitFor = move && _state.ActiveDestinations.TryGetValue(destination, out var active) ? active : null;
@@ -180,12 +214,12 @@ public sealed partial class CopyEngine
                     {
                         reserved += file.Length;
                         target.Work.NoRoom.RemovePath(RelativeOf(t));   // ya va hacia ahí: deja de esperar sitio
-                        t.Repeat = IsDelivered(target, relative);
+                        t.IsRecopy = IsDelivered(target, relative);
                         // Entregado pero ya no está (borrado fuera y aún sin aviso): deja de contar ya,
                         // y el total vuelve a sumarlo desde ahora como pendiente, no al terminar.
-                        if (t.Repeat && target.Work.Deliveries.Contains(relative) && !look.Present(i))
+                        if (t.IsRecopy && target.Work.Deliveries.Contains(relative) && !look.Present(i))
                             target.Work.Deliveries.Forget(relative);
-                        t.Returning = t.Repeat && !target.Work.Deliveries.Contains(relative);
+                        t.Returning = t.IsRecopy && !target.Work.Deliveries.Contains(relative);
                         // Una tirada nueva: lo cancelado antes deja de pesar en el progreso.
                         target.Work.CancelledRecentFiles = 0;
                         target.Work.CancelledRecentBytes = 0;

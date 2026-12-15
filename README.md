@@ -24,7 +24,7 @@ No hace falta configurar nada: todo tiene un valor por defecto pensado para PCs 
 ## Un ejemplo más completo
 
 ```csharp
-var engine = CopyEngine.Create(new EngineOptions { SharedRam = 768.MB() });
+var engine = CopyEngine.Create(new EngineOptions { Memory = new() { SharedRam = 768.MB() } });
 
 var disco = engine.AddTarget(@"E:\");                                                // lectura compartida
 var usb   = engine.AddTarget(@"G:\", new TargetConfig { Read = Read.Isolated() });  // lectura propia
@@ -85,6 +85,11 @@ var foto = engine.GetSnapshot();         // destinos, lectores, velocidad, ETA: 
   dispositivo no está.
 - **Memoria acotada.** Un tope por destino compartido y otro por aislado, un techo total y una
   reserva de RAM libre para el sistema. Hay tres niveles: `Basic`, `Balanced` y `Advanced`.
+- **Pausar** un destino lo para en el mismo byte y sigue desde ahí (`PauseAt.Now`), o termina el
+  fichero en curso y no empieza otro (`PauseAt.NextFile`). `TargetConfig.Pause` elige cuál usa por
+  defecto: en un teléfono por MTP, terminar el fichero lo deja libre para otros programas.
+- **Borrar sin pisarse con la copia.** Borrar desde el explorador pausa por dentro la escritura de ese
+  destino, borra y la deja seguir sola; un borrado lento nunca frena las copias a otros destinos.
 - **Contadores que dicen la verdad.** Los ficheros, bytes y % de un destino son lo que hay en el
   dispositivo: borrar descuenta y volver a copiar la misma ruta cuenta una sola vez. La velocidad
   media y la ETA no cuentan las pausas.
@@ -102,8 +107,20 @@ var foto = engine.GetSnapshot();         // destinos, lectores, velocidad, ETA: 
 - **Clonar** un destino en otros (`engine.Clone`).
 - **Diario** (`GetJournal` y `Restore`): una copia a medias se guarda y se retoma donde quedó.
 - **Historial del día:** cada copia y cada borrado, para estadísticas y cobros.
-- **Lectores bajo control:** pausar un lector, cambiarlo a otro disco con los mismos ficheros
-  (`SwitchSource`) o añadirle un disco que le ayude a leer (`AddReaderHelper`).
+- **Lectores bajo control** (`engine.Readers[volumen]`): pausar un lector, cambiarlo a otro disco con
+  los mismos ficheros (`SwitchTo`) o añadirle un disco que le ayude a leer (`AddHelper`).
+- **Explorador del destino** (`target.Explorer`): mirar, buscar, vigilar, renombrar y borrar en el
+  dispositivo, con el estado de cada fichero para el motor. Lo borrado o copiado desde fuera (otro
+  programa) deja de contar o se anota solo.
+- **Destinos que no son carpetas** (`ITargetDriver`): su raíz puede ser una dirección, como
+  `mtp://serie/almacén/` para un teléfono; `Xpress.Engine.Devices` trae el driver MTP de Windows.
+- **Lista de trabajo** (`target.WorkList`): lo que copia, espera, falló o no cabe; cancelar, quitar,
+  copiar primero o reintentar.
+- **Seguir una tirada** (`job.GetProgress()` y `job.ReadEventsAsync()`): sus ficheros y bytes por
+  estado con su %, y sus eventos desde que se creó, sin tener que suscribirse antes de copiar.
+- **Frases accesibles** (`engine.Describe(evento)`): cada evento contado en una frase en el idioma
+  del motor («foto.jpg copiado a ANA»), lista para un registro, una notificación o un lector de
+  pantalla.
 
 ## Configuración y valores por defecto
 
@@ -117,9 +134,10 @@ Todo es opcional. Lo más usado:
 | `TargetConfig.SmallFiles` | `Direct` | Cómo se copian los pequeños (solo discos compartidos) |
 | `TargetConfig.SmallFileLimit` | 1 MB | Hasta qué tamaño un fichero es pequeño |
 | `TargetConfig.AutoRequeueNoRoom` | `true` | Volver a encolar «No caben» cuando hay sitio |
+| `TargetConfig.Pause` | `PauseAt.Now` | Pausar en el momento o al terminar el fichero en curso |
 | `EngineOptions.SharedChunk` | 7 MB | Tamaño de trozo de la lectura compartida |
-| `EngineOptions.MemoryMode` | `Bounded` | Cuánto se adelanta el lector a los escritores |
-| `EngineOptions.KeepFreeRam` | 1 GB | RAM que siempre queda libre para el sistema |
+| `EngineOptions.Memory.Mode` | `Bounded` | Cuánto se adelanta el lector a los escritores |
+| `EngineOptions.Memory.KeepFreeRam` | 1 GB | RAM que siempre queda libre para el sistema |
 | `CopyOptions.Retries` | 2 | Reintentos de un fichero, tras 1 s y 3 s |
 | `CopyOptions.SkipIdentical` | `true` | Omitir lo que ya está igual (±100 s) |
 
@@ -166,6 +184,16 @@ El motor no hace estas cosas por principio, pero todo cliente las necesita. Por 
 La app se instala desde la acción **Build** de GitHub: cada subida a `main` genera los
 instaladores de Windows, macOS y Linux en **Artifacts**.
 
+### Requisitos de la app
+
+| | Qué hace falta |
+|---|---|
+| **Todos** | **.NET 11 Runtime** y **ASP.NET Core Runtime 11** instalados: el servidor del motor va sin el runtime dentro. Sin ellos la ventana abre, pero el motor no arranca |
+| **Windows** | 10 u 11 de 64 bits, con WebView2 (ya viene). `.exe` o `.msi`. Los celulares por MTP solo funcionan aquí |
+| **macOS** | Apple Silicon o Intel (`.dmg`). La app no está firmada: la primera vez, clic derecho › Abrir |
+| **Linux** | x64 con WebKitGTK 4.1 (Ubuntu 22.04 o posterior): `.deb`, `.rpm` o AppImage |
+| **Memoria** | Unos 4 GB de RAM bastan con el nivel Básico |
+
 ## Compilar y probar
 
 Hace falta .NET 11 (y Node y Rust solo para la app).
@@ -183,6 +211,8 @@ cambio en el motor pasa la batería completa varias veces seguidas antes de dars
 
 ## Documentación
 
+- [`docs/README.md`](docs/README.md): índice de toda la documentación y glosario español ↔ código.
+- [`api/`](api): la API pública de cada librería, un miembro por línea.
 - [`docs/arquitectura.md`](docs/arquitectura.md): conceptos, flujo de una copia y por dónde empezar a leer el código.
 - [`docs/diseno-engine.html`](docs/diseno-engine.html): el diseño completo, los valores por defecto y las fases.
 - [`docs/rendimiento.md`](docs/rendimiento.md): lo medido y por qué el motor es como es.

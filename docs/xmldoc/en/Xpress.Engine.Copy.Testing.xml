@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<doc>
+    <assembly>
+        <name>Xpress.Engine.Copy.Testing</name>
+    </assembly>
+    <members>
+        <member name="T:Xpress.Engine.Copy.Testing.DriverRule">
+            <summary>The rules an <see cref="T:Xpress.Engine.Copy.ITargetDriver" /> follows so that the engine copies with it without losing or damaging anything. <see cref="M:Xpress.Engine.Copy.Testing.TargetDriverContract.CheckAsync(System.Func{Xpress.Engine.Copy.ITargetDriver},System.Threading.CancellationToken)" /> returns those it breaks.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Present">
+            <summary>A freshly prepared device exists and responds (<see cref="M:Xpress.Engine.Copy.ITargetDriver.RootExists" />, <see cref="M:Xpress.Engine.Copy.ITargetDriver.Responds" />).</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.FreeSpace">
+            <summary><see cref="M:Xpress.Engine.Copy.ITargetDriver.FreeSpace" /> does not throw and is not negative.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Marker">
+            <summary>The session marker round-trips: without a marker it reads null; after <see cref="M:Xpress.Engine.Copy.ITargetDriver.WriteMarker(System.Guid)" /> it reads the same one; after <see cref="M:Xpress.Engine.Copy.ITargetDriver.DeleteMarker" />, null again. Reading it never throws.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Stat">
+            <summary><see cref="M:Xpress.Engine.Copy.ITargetDriver.Stat(System.Collections.Generic.IReadOnlyList{System.String})" /> returns one per path, in order, and null for what does not exist.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Complete">
+            <summary>A partial written in chunks and completed ends up with its final name, its size and (if it can) its date.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.NoFinalNameUntilComplete">
+            <summary>Until a partial is completed, the file does not exist under its final name.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Abort">
+            <summary>Aborting a partial does not throw and never leaves the file under its final name; <see cref="M:Xpress.Engine.Copy.ITargetDriver.DeletePart(System.String)" /> never throws.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Replace">
+            <summary>Completing over a file that already exists replaces it.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.CopyPart">
+            <summary><see cref="M:Xpress.Engine.Copy.ITargetDriver.CopyPartAsync(Xpress.Engine.Copy.TargetPartRequest,System.String,System.Action{System.String},System.Threading.CancellationToken)" /> leaves a ready partial that, once completed, is the whole file.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.Content">
+            <summary>With <see cref="P:Xpress.Engine.Copy.TargetDriverCapabilities.FileSystem" />, what is written is identical byte for byte.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Copy.Testing.DriverRule.EngineCopy">
+            <summary>The engine copies a folder with small and large files with it, without failures or partials.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Copy.Testing.DriverContractFailure">
+            <summary>A broken rule.</summary>
+            <param name="Rule">The rule.</param>
+            <param name="Detail">The message of the exception that broke it, or null if it was a wrong result.</param>
+        </member>
+        <member name="M:Xpress.Engine.Copy.Testing.DriverContractFailure.#ctor(Xpress.Engine.Copy.Testing.DriverRule,System.String)">
+            <summary>A broken rule.</summary>
+            <param name="Rule">The rule.</param>
+            <param name="Detail">The message of the exception that broke it, or null if it was a wrong result.</param>
+        </member>
+        <member name="P:Xpress.Engine.Copy.Testing.DriverContractFailure.Rule">
+            <summary>The rule.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.Testing.DriverContractFailure.Detail">
+            <summary>The message of the exception that broke it, or null if it was a wrong result.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Copy.Testing.TargetDriverContract">
+            <summary>Checks a target driver against the engine's contract (<see cref="T:Xpress.Engine.Copy.Testing.DriverRule" />). Works with any test framework: <code> var failures = await TargetDriverContract.CheckAsync(() =&gt; new MyDriver(emptyFolder)); Assert.Empty(failures); </code> The factory gives a driver each time over an empty, connected device (a temporary folder, a test phone…). It writes test files on it; it touches nothing outside its root.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Copy.Testing.TargetDriverContract.CheckAsync(System.Func{Xpress.Engine.Copy.ITargetDriver},System.Threading.CancellationToken)">
+            <summary>Runs all the rules and returns those not met (empty: the driver complies).</summary>
+        </member>
+    </members>
+</doc>

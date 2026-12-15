@@ -34,9 +34,9 @@ internal static class ExplorerPaths
         if (Path.IsPathRooted(relative)) throw texts.Error(m => new ArgumentException(m), MessageCode.PathOutsideDevice);
         var parts = relative.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
         if (parts.Any(p => p is "." or "..")) throw texts.Error(m => new ArgumentException(m), MessageCode.InvalidPath);
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.Root));
-        var full = Path.GetFullPath(Path.Combine([root, .. parts]));
-        if (Planner.PathComparer.Equals(Path.TrimEndingDirectorySeparator(full), root))
+        var root = TargetPaths.Root(target.Root);
+        var full = TargetPaths.Combine(root, parts);
+        if (Planner.PathComparer.Equals(TargetPaths.IsUri(full) ? full : Path.TrimEndingDirectorySeparator(full), root))
             return allowRoot ? root : throw texts.Error(m => new InvalidOperationException(m), MessageCode.RootUntouchable);
         if (!full.StartsWith(WithSeparator(root), PathCase)) throw texts.Error(m => new ArgumentException(m), MessageCode.PathOutsideDevice);
         return full;
@@ -48,19 +48,20 @@ internal static class ExplorerPaths
 
     /// <summary>La ruta dentro del destino, con <c>/</c>, de una ruta completa (la de <see cref="Resolve"/>).</summary>
     public static string DriverPath(Target target, string full) =>
-        RelativeFolder(Path.GetFullPath(target.Root), full).Replace(Path.DirectorySeparatorChar, '/');
+        RelativeFolder(TargetPaths.Root(target.Root), full).Replace(Path.DirectorySeparatorChar, '/');
 
     /// <summary>La ruta completa de una ruta del driver (con <c>/</c>).</summary>
     public static string FullOf(Target target, string driverPath) =>
-        Path.Combine([Path.GetFullPath(target.Root), .. driverPath.Split('/', StringSplitOptions.RemoveEmptyEntries)]);
+        TargetPaths.Combine(TargetPaths.Root(target.Root), driverPath);
 
-    /// <summary>La ruta con un separador al final (una raíz como <c>D:\</c> ya lo tiene).</summary>
+    /// <summary>La ruta con un separador al final (una raíz como <c>D:\</c> ya lo tiene; una dirección, <c>/</c>).</summary>
     public static string WithSeparator(string path) =>
-        Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
+        TargetPaths.IsUri(path) ? path.TrimEnd('/') + "/"
+        : Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
 
     /// <summary>La ruta de una carpeta relativa a la raíz: «» para la propia raíz.</summary>
     public static string RelativeFolder(string root, string dir) =>
-        Path.GetRelativePath(root, dir) is "." ? "" : Path.GetRelativePath(root, dir);
+        TargetPaths.Relative(root, dir);
 
     /// <summary>Un nombre de fichero o carpeta válido, sin separadores ni «..».</summary>
     public static string ValidName(string? name, Texts texts)

@@ -123,8 +123,16 @@ public sealed partial class LocalizationTests
             Assert.True(english.ContainsKey(code.ToString()), $"Falta el texto inglés de {code}");
             Assert.True(spanish.ContainsKey(code.ToString()), $"Falta el texto español de {code}");
         }
-        // Y nada más: cada clave del .resx es un código (o una razón).
-        var codes = Enum.GetNames<MessageCode>().Concat(Enum.GetValues<ReasonCode>().Select(Texts.KeyOf)).ToHashSet(StringComparer.Ordinal);
+        foreach (var key in Enum.GetValues<EventText>().Select(Texts.KeyOf))
+        {
+            Assert.True(english.ContainsKey(key), $"Falta el texto inglés de {key}");
+            Assert.True(spanish.ContainsKey(key), $"Falta el texto español de {key}");
+        }
+        // Y nada más: cada clave del .resx es un código, una razón o la frase de un evento.
+        var codes = Enum.GetNames<MessageCode>()
+            .Concat(Enum.GetValues<ReasonCode>().Select(Texts.KeyOf))
+            .Concat(Enum.GetValues<EventText>().Select(Texts.KeyOf))
+            .ToHashSet(StringComparer.Ordinal);
         Assert.All(english.Keys, key => Assert.Contains(key, codes));
     }
 

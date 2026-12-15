@@ -105,6 +105,15 @@ no responde a nada más: ni listar, ni borrar, ni crear carpetas.
   nunca lo cortan. El explorador enseña el índice que ya tiene y la marca «ocupado copiando».
 - Varios almacenamientos del mismo teléfono (interno y tarjeta SD) comparten esa cola: son dos
   destinos, pero un solo cable.
+- **La app suelta el teléfono cuando no lo usa** (`MtpDeviceProvider.IdleClose`, 2 s): con la conexión
+  abierta, Windows no deja que otro programa (el Explorador) abra sus ficheros («El recurso solicitado
+  ya está en uso»), aunque la app esté quieta. Durante una copia los turnos van seguidos y no se cierra.
+- **Pausar un celular** es un ajuste (`TargetConfig.Pause`; en la app, «Pausar un celular (MTP)»):
+  - *Al momento* (por defecto): se para en el mismo byte y sigue desde ahí, pero la subida queda
+    abierta y el teléfono ocupado mientras dura la pausa.
+  - *Al terminar el fichero*: acaba el que tiene en curso y suelta el teléfono; tarda más en pararse.
+- Borrar, crear o renombrar en el teléfono mientras copia siempre esperan a que acabe el fichero en
+  curso: MTP no deja hacerlo antes.
 
 ### Explorar el teléfono mientras copia (M3, hecho)
 

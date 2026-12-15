@@ -5,20 +5,23 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 namespace Xpress.Engine.Host.Services.Network;
 
 /// <summary>Lo que se manda al emparejar: quién soy, cómo me llamas y la prueba de que sé tu código.</summary>
-public sealed record PairRequest(Guid Id, string Name, int Port, string CertificateHash, string Token, string Proof);
+internal sealed record PairRequest(Guid Id, string Name, int Port, string CertificateHash, string Token, string Proof);
 
 /// <summary>La respuesta: quién soy y con qué token me llamas.</summary>
-public sealed record PairResponse(Guid Id, string Name, string Token);
+internal sealed record PairResponse(Guid Id, string Name, string Token);
 
 /// <summary>Este equipo y lo que hay alrededor, para la interfaz.</summary>
-public sealed record NetworkStatus(bool Enabled, NetworkSelf? Self, NetworkCode? Code, IReadOnlyList<FoundPeer> Found, IReadOnlyList<NetworkPeer> Peers);
+internal sealed record NetworkStatus(bool Enabled, NetworkSelf? Self, NetworkCode? Code, IReadOnlyList<FoundPeer> Found, IReadOnlyList<NetworkPeer> Peers);
 
-public sealed record NetworkSelf(Guid Id, string Name, int Port, IReadOnlyList<string> Addresses);
+internal sealed record NetworkSelf(Guid Id, string Name, int Port, IReadOnlyList<string> Addresses);
 
-public sealed record NetworkCode(string Code, DateTimeOffset Expires);
+internal sealed record NetworkCode(string Code, DateTimeOffset Expires);
 
-public sealed record NetworkPeer(Guid Id, string Name, string Address, int Port, bool Online, string? Error, int Devices, DateTime? CheckedUtc)
+internal sealed record NetworkPeer(Guid Id, string Name, string Address, int Port, bool Online, string? Error, int Devices, DateTime? CheckedUtc)
 {
+    /// <summary>El código fijo de <see cref="Error"/> (<see cref="HostError.Code"/>): la interfaz decide por él, nunca por el texto.</summary>
+    public string? ErrorCode { get; init; }
+
     /// <summary>Lo que ese equipo está copiando (o acaba de copiar) a los discos de este.</summary>
     public IReadOnlyList<NetworkIncoming> Incoming { get; init; } = [];
 }
@@ -27,7 +30,7 @@ public sealed record NetworkPeer(Guid Id, string Name, string Address, int Port,
 /// Emparejar, quitar y contar cómo está la red. Emparejar es mutuo: el que teclea el código le da
 /// al otro un token para llamarle y recibe el suyo; desde entonces cada uno ve los discos del otro.
 /// </summary>
-public sealed class NetworkService(
+internal sealed class NetworkService(
     XpressNetworkOptions options, PeerStore store, PairingCode code, PeerDiscovery discovery,
     RemoteDeviceProvider remote, EventFeed feed, IServer server, AgentFiles files)
 {
@@ -64,14 +67,14 @@ public sealed class NetworkService(
             [.. discovery.List().Where(f => peers.All(p => p.Id != f.Id))],
             [.. peers.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p =>
                 remote.StateOf(p.Id) is { } s
-                    ? new NetworkPeer(p.Id, p.Name, p.Address, p.Port, s.Online, s.Error, s.Devices, s.CheckedUtc) { Incoming = files.Incoming(p.Id) }
+                    ? new NetworkPeer(p.Id, p.Name, p.Address, p.Port, s.Online, s.Error?.Error, s.Devices, s.CheckedUtc) { ErrorCode = s.Error?.Code, Incoming = files.Incoming(p.Id) }
                     : new NetworkPeer(p.Id, p.Name, p.Address, p.Port, false, null, 0, null) { Incoming = files.Incoming(p.Id) })]);
     }
 
     public NetworkCode CreateCode()
     {
         var (value, expires) = code.Create();
-        feed.Note("Red: código para emparejar creado (vale 5 minutos)", "acc");
+        feed.Note(HostTexts.Get("NotePairCodeCreated"), "acc");
         return new NetworkCode(value, expires);
     }
 
@@ -81,9 +84,9 @@ public sealed class NetworkService(
         var at = port ?? options.AgentPort;
         using var http = PeerHttp.Create(null, options.RequestTimeout);
         var hello = await http.GetFromJsonAsync<Hello>(PeerHttp.Url(address, at, "/agent/hello"), ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("No es una app de Xpress Copy.");
-        if (hello.App != "xpress-copy") throw new InvalidOperationException("No es una app de Xpress Copy.");
-        if (hello.Id == Me.Id) throw new InvalidOperationException("Es este mismo equipo.");
+            ?? throw HostTexts.Exception(m => new InvalidOperationException(m), "PeerNotXpress");
+        if (hello.App != "xpress-copy") throw HostTexts.Exception(m => new InvalidOperationException(m), "PeerNotXpress");
+        if (hello.Id == Me.Id) throw HostTexts.Exception(m => new InvalidOperationException(m), "PeerIsSelf");
         var found = new FoundPeer(hello.Id, hello.Name, address, at, true, DateTime.UtcNow);
         discovery.Add(found);
         return found;
@@ -96,21 +99,21 @@ public sealed class NetworkService(
         string? seen = null;
         using var http = PeerHttp.Create(null, options.RequestTimeout, h => seen ??= h);
         var hello = await http.GetFromJsonAsync<Hello>(PeerHttp.Url(address, at, "/agent/hello"), ct).ConfigureAwait(false);
-        if (hello is null || hello.App != "xpress-copy" || seen is null) throw new InvalidOperationException("No es una app de Xpress Copy.");
-        if (hello.Id == Me.Id) throw new InvalidOperationException("Es este mismo equipo.");
+        if (hello is null || hello.App != "xpress-copy" || seen is null) throw HostTexts.Exception(m => new InvalidOperationException(m), "PeerNotXpress");
+        if (hello.Id == Me.Id) throw HostTexts.Exception(m => new InvalidOperationException(m), "PeerIsSelf");
 
         var tokenForThem = PeerStore.NewToken();
         var request = new PairRequest(Me.Id, Me.Name, AgentPort, Me.CertificateHash, tokenForThem, PairingCode.Proof(pairingCode, seen, Me.Id));
         using var response = await http.PostAsJsonAsync(PeerHttp.Url(address, at, "/agent/pair"), request, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("El código no es correcto o ya caducó: pide otro en el otro equipo.");
+            throw HostTexts.Exception(m => new InvalidOperationException(m), "PairCodeRejected");
         var answer = await response.Content.ReadFromJsonAsync<PairResponse>(ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("El otro equipo no respondió bien.");
+            ?? throw HostTexts.Exception(m => new InvalidOperationException(m), "PeerBadAnswer");
 
         var peer = new Peer(answer.Id, answer.Name, address, at, seen, answer.Token, PeerStore.TokenHash(tokenForThem));
         store.Save(peer);
         remote.Refresh(peer.Id);
-        feed.Note($"Red: emparejado con {peer.Name} ({address})", "acc");
+        feed.Note(HostTexts.Format("NotePaired", peer.Name, address), "acc");
         return peer;
     }
 
@@ -120,13 +123,13 @@ public sealed class NetworkService(
         if (request.Id == Me.Id || request.Id == Guid.Empty || string.IsNullOrWhiteSpace(request.Token)) return null;
         if (!code.TryUse(request.Proof, Me.CertificateHash, request.Id))
         {
-            feed.Note($"Red: intento de emparejar con un código que no vale desde {address}", "warn");
+            feed.Note(HostTexts.Format("NotePairBadCode", address), "warn");
             return null;
         }
         var token = PeerStore.NewToken();
         store.Save(new Peer(request.Id, request.Name, address, request.Port, request.CertificateHash, request.Token, PeerStore.TokenHash(token)));
         remote.Refresh(request.Id);
-        feed.Note($"Red: {request.Name} ({address}) se emparejó con este equipo", "acc");
+        feed.Note(HostTexts.Format("NotePairedFromPeer", request.Name, address), "acc");
         return new PairResponse(Me.Id, Me.Name, token);
     }
 
@@ -153,10 +156,10 @@ public sealed class NetworkService(
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            feed.Note($"Red: {peer.Name} no respondió al quitarlo; se quita solo aquí", "warn");
+            feed.Note(HostTexts.Format("NoteUnpairNoAnswer", peer.Name), "warn");
         }
         store.Remove(id);
-        feed.Note($"Red: {peer.Name} quitado", "acc");
+        feed.Note(HostTexts.Format("NoteUnpaired", peer.Name), "acc");
         return true;
     }
 
@@ -164,7 +167,7 @@ public sealed class NetworkService(
     public void Forget(Peer peer)
     {
         store.Remove(peer.Id);
-        feed.Note($"Red: {peer.Name} quitó el emparejamiento", "warn");
+        feed.Note(HostTexts.Format("NotePeerUnpaired", peer.Name), "warn");
     }
 
     internal sealed record Hello(string App, Guid Id, string Name);

@@ -90,11 +90,13 @@ public sealed class XpressEngineHostOptions
 /// </summary>
 public static class ServiceRegistration
 {
+    /// <summary>Registra el engine y todos los servicios del host; <paramref name="configure"/> ajusta dispositivos, red y destinos.</summary>
     public static IServiceCollection AddXpressEngine(this IServiceCollection services, Action<XpressEngineHostOptions>? configure = null)
     {
         var options = new XpressEngineHostOptions();
         configure?.Invoke(options);
 
+        services.AddXpressEngineOpenApi();
         services.ConfigureHttpJsonOptions(o =>
         {
             o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -111,6 +113,7 @@ public static class ServiceRegistration
         // La copia sin terminar de la vez anterior (apagón, cierre) se aparta antes de que el engine
         // empiece su propio diario: el operador decide si continuarla, guardarla o descartarla.
         var settings = Settings.Load();
+        ServerCulture.Current = ServerCulture.Of(settings.Language);
         var sessions = new Sessions(Settings.DataDir);
         sessions.TakePrevious(TimeSpan.FromHours(settings.SessionValidityHours));
         services.AddSingleton(sessions);
@@ -124,7 +127,7 @@ public static class ServiceRegistration
         services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<Settings>();
-            return new NetworkShareProvider(settings.NetworkShareList);
+            return new NetworkShareProvider(settings.NetworkShareList) { Culture = ServerCulture.Current };
         });
         if (options.Network is { } network)
         {
@@ -146,6 +149,9 @@ public static class ServiceRegistration
         }
         services.AddSingleton(sp => new DeviceScanner(options.DevicesWith(
             sp.GetRequiredService<NetworkShareProvider>(), sp.GetService<Services.Network.RemoteDeviceProvider>())));
+        // Las tareas de fondo del host se esperan al parar (StopAsync de los servicios alojados).
+        services.TryAddSingleton<HostTasks>();
+        services.AddHostedService(sp => sp.GetRequiredService<HostTasks>());
         services.TryAddSingleton<AutoAttach>();
         services.TryAddSingleton<WriteModeFallback>();
         services.TryAddSingleton<ServerInfo>();
@@ -177,15 +183,17 @@ public static class ServiceRegistration
 
     private static EngineOptions EngineOptionsFor(Settings settings, Sessions sessions) => settings.ApplyCopy(new EngineOptions
     {
-        JournalPath = sessions.JournalPath,
         // El engine anota cada fichero copiado o fallido en su historial del día.
-        HistoryDir = ServerPaths.HistoryDir,
+        Storage = new() { HistoryDir = ServerPaths.HistoryDir, JournalPath = sessions.JournalPath },
         // El nivel de memoria lo resuelve el engine para la RAM del equipo; Avanzado usa los
         // valores explícitos. El techo se fija al crear el engine: cambiarlo requiere reiniciar.
-        Preset = MemoryPresets.Parse(settings.MemoryPreset),
-        SharedRam = settings.SharedRamBytes(),
-        MemoryMode = Settings.ToMemoryMode(settings.MemoryMode),
-        // La app habla español: razones, resultados y errores del engine, en español.
-        Culture = ServerCulture.Spanish,
+        Memory = new()
+        {
+            Preset = MemoryPresets.Parse(settings.MemoryPreset),
+            SharedRam = settings.SharedRamBytes(),
+            Mode = Settings.ToMemoryMode(settings.MemoryMode),
+        },
+        // El idioma del servidor (ajuste Language): razones, resultados y errores del engine.
+        Culture = ServerCulture.Current,
     });
 }

@@ -5,7 +5,11 @@ namespace Xpress.Engine.Copy;
 /// <summary>Sincronizar: lo que sobra en el destino se borra y lo movido se mueve, antes de copiar.</summary>
 public sealed partial class CopyEngine
 {
-    private SyncPlanner.Work SyncRefused(Target target, Reason reason) => new(target.Root, [], [], [], [], [], reason);
+    private static SyncPlanner.Work SyncRefused(Target target, Reason reason) => SyncPlanner.Refuse(TreeOf(target), target.Root, reason);
+
+    /// <summary>Cómo se recorre y se toca el destino: como carpeta, o por su driver.</summary>
+    private static ITargetTree TreeOf(Target target) =>
+        ExplorerPaths.BrowserOf(target) is { } browser ? new DriverTree(target.Root, target.Driver, browser) : FolderTree.Instance;
 
     /// <summary>Calcula y hace el borrado y el movido de un destino. Fuera del candado.</summary>
     private (SyncPlanner.Work Work, SyncDone Done) SyncTarget(Target target, IReadOnlyList<string> paths,
@@ -15,7 +19,7 @@ public sealed partial class CopyEngine
         if (work.Refused is not null) return (work, default);
         // La memoria del explorador sabe que esto lo borra o mueve el engine, no alguien de fuera.
         var index = _explorer.IndexOf(target);
-        string Rel(string path) => Path.GetRelativePath(work.Root, path);
+        string Rel(string path) => TargetPaths.Relative(work.Root, path);
         var touched = work.Delete.Select(d => Rel(d.Path)).Concat(work.Move.SelectMany(m => new[] { Rel(m.From), Rel(m.To) })).ToList();
         foreach (var rel in touched) index?.Expect(rel);
         var (moved, deleted, failed) = SyncPlanner.Apply(work, Texts);
@@ -46,7 +50,7 @@ public sealed partial class CopyEngine
         }
         try
         {
-            return SyncPlanner.Compute(paths, files, root, StructureFor(options, target), options, volumeOf,
+            return SyncPlanner.Compute(TreeOf(target), paths, files, root, StructureFor(options, target), options, volumeOf,
                 busy.Contains, Options.CopyEmptyFiles, Texts);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -64,7 +68,7 @@ public sealed partial class CopyEngine
     private HashSet<string> PublishSync(CopyJob job, Target target, SyncDone done)
     {
         var placed = new HashSet<string>(Planner.PathComparer);
-        string Rel(string path) => Path.GetRelativePath(target.Root, path);
+        string Rel(string path) => TargetPaths.Relative(target.Root, path);
         foreach (var (from, to, length) in done.Moved ?? [])
         {
             placed.Add(to);
@@ -89,8 +93,8 @@ public sealed partial class CopyEngine
         foreach (var (path, reason) in done.Failed ?? [])
         {
             job.PlanFailures++;
-            _history.Device(target, HistoryEvent.Failed, Rel(path), "", 0, reason.Text);
-            _hub.Publish(new ItemFailed(job.Id, path, reason.Text) { Code = reason.Code });
+            _history.Device(target, HistoryEvent.Failed, Rel(path), "", 0, reason);
+            _hub.Publish(new ItemFailed(job.Id, path, reason.Code, reason.Text));
         }
         return placed;
     }
@@ -110,7 +114,7 @@ public sealed partial class CopyEngine
         return [.. to.Distinct().Select(target =>
         {
             var work = ComputeSync(target, list, files, options, VolumeFor);
-            string Rel(string path) => Path.GetRelativePath(work.Root, path);
+            string Rel(string path) => TargetPaths.Relative(work.Root, path);
             var copy = options.Mode == CopyMode.Copy
                 ? files.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length))
                 : work.Copy.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length));

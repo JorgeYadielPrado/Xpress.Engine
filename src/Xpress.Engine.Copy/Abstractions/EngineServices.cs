@@ -33,14 +33,14 @@ public sealed record EngineServices
 
     /// <summary>
     /// Dónde va el historial del día. Por defecto, <see cref="FileHistorySink"/> en
-    /// <see cref="EngineOptions.HistoryDir"/> (sin carpeta, no hay historial). Uno del cliente lo
+    /// <see cref="StorageOptions.HistoryDir"/> (sin carpeta, no hay historial). Uno del cliente lo
     /// cierra el cliente; el de serie, el engine.
     /// </summary>
     public IHistorySink? HistorySink { get; init; }
 
     /// <summary>
     /// Dónde se guarda el diario. Por defecto, <see cref="FileJournalStore"/> en
-    /// <see cref="EngineOptions.JournalPath"/> (sin ruta, no hay diario).
+    /// <see cref="StorageOptions.JournalPath"/> (sin ruta, no hay diario).
     /// </summary>
     public IJournalStore? JournalStore { get; init; }
 
@@ -49,6 +49,9 @@ public sealed record EngineServices
     /// ninguna: el núcleo solo borra del todo.
     /// </summary>
     public IRecycleBin? RecycleBin { get; init; }
+
+    /// <summary>Frena la E/S para una demo o una prueba a mano (<see cref="IIoThrottle"/>). Por defecto, ninguno.</summary>
+    public IIoThrottle? Throttle { get; init; }
 
     /// <summary>Puntos de observación de la E/S. Solo para pruebas.</summary>
     internal IEngineIo? Io { get; init; }
@@ -61,8 +64,8 @@ public sealed record EngineServices
         FileFilter ?? HiddenAndSystemFilter.Instance,
         PriorityStrategy ?? XpressPriority.Instance,
         HistorySink,
-        JournalStore ?? (options.JournalPath is { } path ? new FileJournalStore(path) : null),
+        JournalStore ?? (options.Storage.JournalPath is { } path ? new FileJournalStore(path) : null),
         Timings ?? new EngineTimings(),
-        Io ?? NoEngineIo.Instance,
+        Throttle is null ? Io ?? NoEngineIo.Instance : new ThrottledIo(Throttle, Io ?? NoEngineIo.Instance),
         RecycleBin);
 }

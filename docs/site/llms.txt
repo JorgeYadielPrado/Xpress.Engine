@@ -1,0 +1,43 @@
+# Xpress.Engine
+
+> Multi-target file copy engine for .NET (net10.0 and net11.0, BCL only). Copy one source to many disks, USB
+> sticks and phones at once, without bottlenecks: one reader per source volume, files written as
+> `.xpart` and renamed only when complete, slow or unplugged targets never slow the others.
+
+Minimal use:
+
+```csharp
+await using var engine = CopyEngine.Create();
+var job = engine.Copy(@"D:\Show", to: [@"E:\", @"G:\"]);
+await foreach (var e in job.ReadEventsAsync()) Console.WriteLine(engine.Describe(e));
+var p = job.GetProgress(); // Files, FilesCompleted, Bytes, Percent… cheap to poll
+var result = await job.Completion;
+```
+
+Key facts for code generation:
+
+- `Copy` never blocks; never call `.Result`/`.Wait()` on engine tasks.
+- Decide by codes (`ReasonCode`, `MessageCode`, `EngineErrors.MessageOf`), never by parsing texts.
+- Per-area facades: `engine.Memory`, `engine.Readers[volume]`, `target.Explorer`, `target.WorkList`.
+- Isolated read for slow USB/phones: `new TargetConfig { Read = Read.Isolated() }`.
+- Settings are grouped: `new EngineOptions { Memory = new() { … }, Explorer = new() { … }, Telemetry = new() { … }, Storage = new() { … } }`; check them first with `Validate()` (returns a `MessageCode?`).
+- Crash safety: `EngineOptions.Storage.JournalPath` + `engine.Restore(...)`.
+- Auto-attach devices in a .NET app: package Xpress.Engine.Devices, `engine.AutoAttach(stopping: ct)`; notices via `Attacher.ReadEventsAsync()`.
+- Custom destination: implement `ITargetDriver`, verify with `TargetDriverContract.CheckAsync` (Xpress.Engine.Copy.Testing).
+- Non-.NET UI: Xpress.Engine.Host (HTTP, errors as `{ error, code }`).
+
+## Docs
+
+- [Getting started](empezar.html): install, minimum, events, progress, live control, moving
+- [Concepts](conceptos.html): readers, targets, sessions, counters
+- [Configuration](configuracion.html): every option and its default
+- [Events](eventos.html): events, snapshots and history
+- [Guarantees](garantias.html): what the engine never does
+- [HTTP host](host.html): endpoints for non-.NET interfaces
+
+## Reference
+
+- AGENTS.md (in the NuGet package and `src/Xpress.Engine.Copy/AGENTS.md`): API map, rules, common mistakes
+- `api/Xpress.Engine.Copy.txt`: the full public API, one member per line
+- `tests/Xpress.Engine.Copy.Tests/Recipes/Recipes.cs`: compiled recipes for typical tasks
+- `samples/Xpress.Engine.Quickstart`: runnable console app

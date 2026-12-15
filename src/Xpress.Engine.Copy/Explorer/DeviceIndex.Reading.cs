@@ -17,7 +17,7 @@ internal sealed partial class DeviceIndex
             if (_folders.TryGetValue(rel, out var f) && !f.Stale)
             {
                 cached = f.Entries;
-                revalidate = _clock.UtcNow - f.ReadUtc > Fresh;
+                revalidate = !Virtual && _clock.UtcNow - f.ReadUtc > Fresh;
             }
         }
         fromCache = cached is not null;
@@ -37,6 +37,65 @@ internal sealed partial class DeviceIndex
         }
         if (_maxDepth > 0) StartCrawl();
         return entries;
+    }
+
+    /// <summary>
+    /// Para el explorador de un celular: lo que se sabe de esa carpeta, sin tocar el teléfono. Null si no
+    /// se conoce o la propia app la dejó en duda: entonces se lee esa carpeta, y solo esa.
+    /// </summary>
+    public List<DiskEntry>? Known(string rel)
+    {
+        lock (_sync) return _folders.TryGetValue(rel, out var f) && !f.Stale ? f.Entries : null;
+    }
+
+    /// <summary>
+    /// Lo que la memoria sabe de esa ruta, sin tocar el dispositivo: true (con su entrada) si está, false
+    /// si su carpeta se conoce y no está, null si no se sabe. La raíz siempre está (sin entrada).
+    /// </summary>
+    public bool? Remembers(string rel, out DiskEntry? entry)
+    {
+        entry = null;
+        if (rel.Length == 0) return true;
+        var parent = Path.GetDirectoryName(rel) ?? "";
+        var name = Path.GetFileName(rel);
+        lock (_sync)
+        {
+            if (!_folders.TryGetValue(parent, out var f) || f.Stale) return null;
+            entry = f.Entries.FirstOrDefault(e => Planner.PathComparer.Equals(e.Name, name));
+            return entry is not null;
+        }
+    }
+
+    /// <summary>
+    /// Todo lo que la memoria conoce bajo esa carpeta (sin tocar el dispositivo), con su ruta relativa:
+    /// para buscar con el explorador virtual. Lo que no se conoce no sale.
+    /// </summary>
+    public List<(string Rel, DiskEntry Entry)> Walk(string rel)
+    {
+        // Cada carpeta que se conoce bajo esa (aunque no se conozca la de en medio), copiada bajo el candado.
+        var prefix = rel.Length == 0 ? "" : rel + Path.DirectorySeparatorChar;
+        var found = new List<(string, DiskEntry)>();
+        lock (_sync)
+            foreach (var (folder, f) in _folders)
+            {
+                if (f.Stale) continue;
+                if (rel.Length > 0 && !Planner.PathComparer.Equals(folder, rel) && !folder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var e in f.Entries) found.Add((Path.Combine(folder, e.Name), e));
+            }
+        return found;
+    }
+
+    /// <summary>Lo que el explorador acaba de leer de un celular en la carpeta donde está: se recuerda tal cual.</summary>
+    public void Learned(string rel, List<DiskEntry> entries)
+    {
+        bool changed;
+        lock (_sync)
+        {
+            changed = !_folders.TryGetValue(rel, out var old) || !Same(old.Entries, entries);
+            _folders[rel] = new Folder { Entries = entries, ReadUtc = _clock.UtcNow };
+            TrimLocked();
+        }
+        if (changed) Changed(rel);
     }
 
     /// <summary>Elementos y tamaño de una carpeta, si se sabe (tamaño: solo si todo lo de dentro está leído).</summary>
@@ -73,9 +132,9 @@ internal sealed partial class DeviceIndex
     /// <summary>Lee la carpeta del disco y la guarda. Avisa si cambió respecto a lo que se sabía.</summary>
     private List<DiskEntry> Read(string rel)
     {
-        var full = Full(rel);
         Interlocked.Increment(ref _diskReads);
-        if (!Directory.Exists(full))
+        var listed = List(rel);
+        if (listed is null)
         {
             // Con el dispositivo fuera no falta nada: solo no se ve.
             List<(string, long)> lost = [];
@@ -84,7 +143,9 @@ internal sealed partial class DeviceIndex
             Report(lost);
             throw _texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
         }
-        var entries = ReadDisk(full);
+        var entries = listed;
+        // Fuera del candado: preguntar si está es E/S (y en un celular, esperar su turno).
+        var present = !Virtual && Present();
         bool changed;
         List<(string, long)> gone = [];
         lock (_sync)
@@ -92,7 +153,8 @@ internal sealed partial class DeviceIndex
             changed = !_folders.TryGetValue(rel, out var old) || !Same(old.Entries, entries);
             // Una carpeta que llegó desde fuera: todo lo suyo es nuevo.
             var before = old?.Entries ?? (_fresh.Remove(rel) ? [] : null);
-            if (before is not null && changed && Present()) Compare(rel, before, entries, gone);
+            // Un celular no busca cambios de fuera: lo que cambia lo sabe la app porque lo hace ella.
+            if (present && before is not null && changed) Compare(rel, before, entries, gone);
             _folders[rel] = new Folder { Entries = entries, ReadUtc = _clock.UtcNow };
             TrimLocked();
         }
@@ -103,7 +165,7 @@ internal sealed partial class DeviceIndex
         foreach (var sub in entries.Where(e => e.IsFolder))
         {
             var child = Path.Combine(rel, sub.Name);
-            if (DepthOf(child) <= _maxDepth) Enqueue(child, Priority.Crawl);
+            if (DepthOf(child) <= _maxDepth && !Skipped(child)) Enqueue(child, Priority.Crawl);
         }
         if (changed) Changed(rel);
         return entries;
@@ -152,7 +214,47 @@ internal sealed partial class DeviceIndex
         return entries;
     }
 
-    private bool Present() => _connected() && Directory.Exists(_root);
+    private bool Present() => _connected() && (_browser is not null || Directory.Exists(_root));
+
+    /// <summary>La ruta del driver (con <c>/</c>) de una ruta dentro del destino.</summary>
+    private static string DriverRel(string rel) => rel.Replace(Path.DirectorySeparatorChar, '/');
+
+    /// <summary>
+    /// Lo que hay en la carpeta, sin subcarpetas: del disco o, en un celular, de su driver. Null si la
+    /// carpeta no existe. Un celular ocupado contesta con lo último que vio: eso no vale para el índice
+    /// (podría dar por borrado lo recién copiado), así que se deja para luego.
+    /// </summary>
+    private List<DiskEntry>? List(string rel)
+    {
+        if (_browser is null)
+        {
+            var full = Full(rel);
+            return Directory.Exists(full) ? ReadDisk(full) : null;
+        }
+        // El índice nunca es prioridad: si el dispositivo está ocupado o alguien lo espera, ahora no.
+        var listing = _browser.BrowseIfIdle(DriverRel(rel));
+        if (listing is null || listing.FromCache) throw new IndexBusyException();
+        return listing.Entries?
+            .Where(e => !e.Hidden && !Planner.PathComparer.Equals(Name(e.Path), SessionMarker.FileName))
+            .Select(e => new DiskEntry(Name(e.Path), e.IsFolder, e.Length, e.LastWriteUtc))
+            .ToList();
+        static string Name(string path) => path[(path.LastIndexOf('/') + 1)..];
+    }
+
+    /// <summary>El dispositivo (un celular) está ocupado o alguien lo espera: la carpeta se lee luego.</summary>
+    private sealed class IndexBusyException : IOException;
+
+    /// <summary>Esa entrada (fichero o carpeta), del disco o del driver; null si no está.</summary>
+    private DiskEntry? EntryAt(string rel)
+    {
+        var name = Path.GetFileName(rel);
+        if (_browser is not null)
+            return _browser.Entry(DriverRel(rel)) is { } e ? new DiskEntry(name, e.IsFolder, e.Length, e.LastWriteUtc) : null;
+        var full = Full(rel);
+        if (Directory.Exists(full)) return new DiskEntry(name, true, 0, Directory.GetLastWriteTimeUtc(full));
+        var info = new FileInfo(full);
+        return info.Exists ? new DiskEntry(name, false, info.Length, info.LastWriteTimeUtc) : null;
+    }
 
     private void Report(List<(string, long)> gone)
     {

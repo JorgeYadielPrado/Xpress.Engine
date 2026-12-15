@@ -36,11 +36,11 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
                 try
                 {
                     await TickAsync(ct).ConfigureAwait(false);
-                    health.Clear("reconexión");
+                    health.Clear(MessageCode.HealthReconnect);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    health.Fault("reconexión", e);
+                    health.Fault(MessageCode.HealthReconnect, e);
                 }
             }
         }
@@ -69,6 +69,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         var results = await Task.WhenAll(probes).ConfigureAwait(false);
 
         var alive = new HashSet<Target>();
+        var unsure = new HashSet<Target>();
         List<Target> reconnected = [];
         foreach (var (target, result) in results)
         {
@@ -85,13 +86,14 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
                     // La raíz ya no está: se da por desconectado y su E/S se corta. El resto sigue.
                     host.MarkDisconnected(target);
                 }
+                else if (result == ProbeResult.Unknown) unsure.Add(target);
                 // Unknown (la sonda tardó): un dispositivo lento o saturado no es uno desconectado.
                 // Se deja como está; si su escritura de verdad se colgó, lo corta la sonda de atasco.
             }
         }
 
-        try { host.WatchDevices(alive); }
-        catch (Exception e) when (e is not OperationCanceledException) { health.Fault("watcher", e); }
+        try { host.WatchDevices(alive, unsure); }
+        catch (Exception e) when (e is not OperationCanceledException) { health.Fault(MessageCode.HealthWatcher, e); }
 
         foreach (var target in reconnected) await TryReattachAsync(target, ct).ConfigureAwait(false);
 
@@ -102,8 +104,9 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
     private async Task TryReattachAsync(Target target, CancellationToken ct)
     {
         var driver = target.Driver;
-        var (markerOk, marker) = await ProbeValueAsync(driver.ReadMarker, ct).ConfigureAwait(false);
-        if (!markerOk) return;
+        var (markerOk, read) = await ProbeValueAsync(() => (Read: driver.TryReadMarker(out var m), Marker: m), ct).ConfigureAwait(false);
+        if (!markerOk || !read.Read) return;   // no respondió o no dejó leer: la próxima sonda
+        var marker = read.Marker;
 
         var hadMarker = CopyEngine.HadMarker(target);
         var same = marker == target.SessionId;
@@ -118,7 +121,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         lock (host.Sync)
         {
             if (target.IsConnected || !host.RegisteredTargets.Contains(target)) return;
-            host.Reattach(target, driver, marker is null ? "ruta" : "marca");
+            host.Reattach(target, driver, marker is null ? ReconnectHow.Path : ReconnectHow.Marker);
         }
         host.AfterReattach(target);
     }
@@ -169,7 +172,8 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
     private static bool StillSameDevice(Target target)
     {
         if (!target.IsConnected || !target.Config.SessionMarker || !target.Marker.OnDisk) return true;
-        var marker = target.Driver.ReadMarker();
+        // Un dispositivo ocupado que no deja leer no es uno sin marca: ni cuenta ni se da por otro.
+        if (!target.Driver.TryReadMarker(out var marker)) return true;
         if (marker == target.SessionId) { target.Marker.MissingProbes = 0; return true; }
         if (marker is not null) return false;
         return ++target.Marker.MissingProbes < 2;
@@ -188,7 +192,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         }
         catch (TimeoutException)
         {
-            health.Observe(task, "sonda de dispositivo");
+            health.Observe(task, MessageCode.HealthDeviceProbe);
             return ProbeResult.Unknown;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -211,7 +215,7 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         }
         catch (TimeoutException)
         {
-            health.Observe(task, "sonda de dispositivo");
+            health.Observe(task, MessageCode.HealthDeviceProbe);
             return (false, default);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

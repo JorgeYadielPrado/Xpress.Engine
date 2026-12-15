@@ -29,7 +29,9 @@ public sealed class HiddenAndSystemFilter : IFileFilter
     {
     }
 
+    /// <inheritdoc/>
     public bool IncludeFolder(string fullPath, FileAttributes attributes) => (attributes & Skipped) == 0;
 
+    /// <inheritdoc/>
     public bool IncludeFile(string fullPath, FileAttributes attributes, long length) => (attributes & Skipped) == 0;
 }

@@ -16,37 +16,91 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Tres runners a la vez (el motor en net11, en net10 y lo demás): en uno solo y en serie eran ~10 min.
   tests:
-    name: Tests en Windows
+    name: Tests en Windows · ${{ matrix.name }}
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: motor net11
+            part: copy
+            tfm: net11.0
+          - name: motor net10
+            part: copy
+            tfm: net10.0
+          - name: resto
+            part: rest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
-      - name: Tests
-        run: dotnet test tests/Xpress.Engine.Copy.Tests --blame-hang --blame-hang-timeout 5m
-      - name: Tests de dispositivos, del host y de la plataforma
+          # El motor se publica para net10 (LTS) y net11: hacen falta los dos entornos.
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      # Los tests escriben miles de ficheros reales en carpetas temporales: sin esto, el antivirus
+      # revisa cada uno. Solo en esta máquina de la CI, que se borra al terminar.
+      - name: Excluir del antivirus las carpetas de los tests
+        shell: pwsh
+        run: Add-MpPreference -ExclusionPath $env:TEMP, $env:RUNNER_TEMP, $env:GITHUB_WORKSPACE
+      - name: Tests del motor
+        if: ${{ matrix.part == 'copy' }}
+        run: dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=${{ matrix.tfm }} --blame-hang --blame-hang-timeout 5m --logger "trx;LogFileName=copy.trx" --results-directory results
+      - name: Los tests más lentos
+        if: ${{ matrix.part == 'copy' && !cancelled() }}
+        shell: pwsh
         run: |
-          dotnet test tests/Xpress.Engine.Devices.Tests --blame-hang --blame-hang-timeout 5m
-          dotnet test tests/Xpress.Engine.Host.Tests --blame-hang --blame-hang-timeout 5m
-          dotnet test tests/Xpress.Engine.Platform.Tests --blame-hang --blame-hang-timeout 5m
-      - name: Tests del publicador de Telegram (solo demo)
-        run: dotnet test samples/Xpress.Engine.Desktop.Telegram.Tests --blame-hang --blame-hang-timeout 5m
+          $trx = [xml](Get-Content (Get-ChildItem results -Recurse -Filter copy.trx | Select-Object -First 1).FullName)
+          $trx.TestRun.Results.UnitTestResult | Sort-Object { [TimeSpan]$_.duration } -Descending | Select-Object -First 15 |
+            ForEach-Object { "{0}  {1}" -f ([TimeSpan]$_.duration).ToString('mm\:ss\.f'), $_.testName }
+      # Cada proyecto en su paso y todos se ejecutan aunque falle uno: se ven todos los fallos de una
+      # vez. (En un solo paso de PowerShell, solo contaba el resultado del último dotnet test.)
+      - name: Tests de dispositivos
+        if: ${{ matrix.part == 'rest' }}
+        run: dotnet test tests/Xpress.Engine.Devices.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests del host
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Host.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests de la plataforma
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Platform.Tests --blame-hang --blame-hang-timeout 5m
       - name: Desconexión real
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
         # Un VHD (diskpart; el runner es administrador) se desconecta a la fuerza a mitad de copia.
         env:
           XPRESS_REAL_DISCONNECT: "1"
           XPRESS_DIAG_DIR: ${{ github.workspace }}/diag
-        run: dotnet test tests/Xpress.Engine.Copy.Tests --no-build --filter "FullyQualifiedName~RealDisconnect" --blame-crash --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=detailed" --results-directory diag/results
+        run: dotnet test tests/Xpress.Engine.Copy.Tests --filter "FullyQualifiedName~RealDisconnect" --blame-crash --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=detailed" --results-directory diag/results
       - name: Subir la traza de la desconexión real
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: ${{ always() && matrix.part == 'rest' }}
+        uses: actions/upload-artifact@v7
         with:
           name: real-disconnect-diag
           path: diag
           if-no-files-found: ignore
+
+  # Los paquetes NuGet (Copy, Copy.Testing, Devices, Platform, Host) con sus símbolos. La versión sale
+  # de la última etiqueta vX.Y.Z (MinVer): hace falta el historial completo. Publicarlos es otro paso.
+  pack:
+    name: Paquetes NuGet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - name: Empaquetar
+        run: dotnet pack Xpress.Engine.slnx -c Release -o artifacts/packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-packages
+          path: artifacts/packages
 
   # La app compila (TypeScript y Vite) antes de gastar 45 min en los instaladores. Falla en un minuto.
   app-check:
@@ -57,8 +111,8 @@ jobs:
       run:
         working-directory: samples/Xpress.Engine.Desktop/app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
           cache: npm
@@ -109,11 +163,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
           cache: npm
@@ -165,21 +219,21 @@ jobs:
           done <<< "${{ matrix.bundles }}"
 
       - name: Subir ${{ steps.out.outputs.name1 }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.out.outputs.name1 }}
           path: ${{ steps.out.outputs.path1 }}
           if-no-files-found: error
       - name: Subir ${{ steps.out.outputs.name2 }}
         if: steps.out.outputs.name2 != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.out.outputs.name2 }}
           path: ${{ steps.out.outputs.path2 }}
           if-no-files-found: error
       - name: Subir ${{ steps.out.outputs.name3 }}
         if: steps.out.outputs.name3 != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.out.outputs.name3 }}
           path: ${{ steps.out.outputs.path3 }}

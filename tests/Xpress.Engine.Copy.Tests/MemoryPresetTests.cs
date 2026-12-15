@@ -69,50 +69,50 @@ public sealed class MemoryPresetTests
     public async Task Creating_the_engine_with_a_preset_applies_its_resolved_values()
     {
         var expected = MemoryPresets.For(MemoryPreset.Basic, Internal.MemoryManager.MachineRam())!;
-        await using var engine = CopyEngine.Create(new EngineOptions { Preset = MemoryPreset.Basic });
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
 
-        Assert.Equal(MemoryPreset.Basic, engine.Preset);
-        Assert.Equal(expected, engine.Profile);
-        Assert.Equal(expected.SharedRam, engine.SharedRam);
-        Assert.Equal(MemoryMode.Bounded, engine.MemoryMode);
-        Assert.Equal(512 * Mb, engine.ProcessRam);
-        Assert.Equal(0, engine.ExtraRam);
-        Assert.Equal(1 * Gb, engine.KeepFreeRam);
-        Assert.True(engine.LimitRam);
+        Assert.Equal(MemoryPreset.Basic, engine.Memory.Preset);
+        Assert.Equal(expected, engine.Memory.Profile);
+        Assert.Equal(expected.SharedRam, engine.Memory.SharedRam);
+        Assert.Equal(MemoryMode.Bounded, engine.Memory.Mode);
+        Assert.Equal(512 * Mb, engine.Memory.ProcessRam);
+        Assert.Equal(0, engine.Memory.ExtraRam);
+        Assert.Equal(1 * Gb, engine.Memory.KeepFreeRam);
+        Assert.True(engine.Memory.LimitRam);
     }
 
     [Fact]
     public async Task Changing_preset_updates_hot_values_and_reports_the_ceiling_for_a_restart()
     {
-        await using var engine = CopyEngine.Create(new EngineOptions { Preset = MemoryPreset.Basic });
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
         var balanced = MemoryPresets.For(MemoryPreset.Balanced, Internal.MemoryManager.MachineRam())!;
 
-        var restart = engine.ApplyMemory(balanced);
+        var restart = engine.Memory.Apply(balanced);
 
         Assert.True(restart);
-        Assert.Equal(MemoryPreset.Balanced, engine.Preset);
-        Assert.Equal(MemoryMode.Throughput, engine.MemoryMode);
-        Assert.Equal(512 * Mb, engine.ExtraRam);
-        Assert.False(engine.LimitRam);
+        Assert.Equal(MemoryPreset.Balanced, engine.Memory.Preset);
+        Assert.Equal(MemoryMode.Throughput, engine.Memory.Mode);
+        Assert.Equal(512 * Mb, engine.Memory.ExtraRam);
+        Assert.False(engine.Memory.LimitRam);
         // El techo no cambia de tamaño en caliente: sigue siendo el del engine creado.
-        Assert.Equal(MemoryPresets.For(MemoryPreset.Basic, Internal.MemoryManager.MachineRam())!.SharedRam, engine.SharedRam);
+        Assert.Equal(MemoryPresets.For(MemoryPreset.Basic, Internal.MemoryManager.MachineRam())!.SharedRam, engine.Memory.SharedRam);
     }
 
     [Fact]
     public async Task A_preset_cannot_be_left_half_applied_by_the_caller()
     {
-        await using var engine = CopyEngine.Create(new EngineOptions { Preset = MemoryPreset.Basic });
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
         var wrong = new MemoryProfile(MemoryPreset.Balanced, MemoryMode.Bounded, 1 * Gb, 256 * Mb, 0, 0, true);
 
-        engine.ApplyMemory(wrong);
+        engine.Memory.Apply(wrong);
 
         // El engine vuelve a resolver Intermedio: no acepta los valores sueltos del cliente.
-        Assert.Equal(MemoryPreset.Balanced, engine.Preset);
-        Assert.Equal(MemoryMode.Throughput, engine.MemoryMode);
-        Assert.Equal(512 * Mb, engine.ProcessRam);
-        Assert.Equal(512 * Mb, engine.ExtraRam);
-        Assert.Equal(1 * Gb, engine.KeepFreeRam);
-        Assert.False(engine.LimitRam);
+        Assert.Equal(MemoryPreset.Balanced, engine.Memory.Preset);
+        Assert.Equal(MemoryMode.Throughput, engine.Memory.Mode);
+        Assert.Equal(512 * Mb, engine.Memory.ProcessRam);
+        Assert.Equal(512 * Mb, engine.Memory.ExtraRam);
+        Assert.Equal(1 * Gb, engine.Memory.KeepFreeRam);
+        Assert.False(engine.Memory.LimitRam);
     }
 
     [Fact]

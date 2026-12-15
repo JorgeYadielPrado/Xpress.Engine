@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
+    <Project Path="src/Xpress.Engine.Copy.Testing/Xpress.Engine.Copy.Testing.csproj" />
     <Project Path="src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
     <Project Path="src/Xpress.Engine.Host/Xpress.Engine.Host.csproj" />
     <Project Path="src/Xpress.Engine.Platform/Xpress.Engine.Platform.csproj" />
@@ -13,6 +14,7 @@
     <Project Path="tests/Xpress.Engine.Platform.Tests/Xpress.Engine.Platform.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Xpress.Engine.Quickstart/Xpress.Engine.Quickstart.csproj" />
     <Project Path="samples/Xpress.Engine.Desktop.Telegram/Xpress.Engine.Desktop.Telegram.csproj" />
     <Project Path="samples/Xpress.Engine.Desktop.Telegram.Tests/Xpress.Engine.Desktop.Telegram.Tests.csproj" />
   </Folder>

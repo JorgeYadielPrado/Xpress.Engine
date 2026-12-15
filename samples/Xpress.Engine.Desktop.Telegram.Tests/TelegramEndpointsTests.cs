@@ -4,8 +4,22 @@ using System.Text.Json;
 
 namespace Xpress.Engine.Desktop.Telegram.Tests;
 
-public sealed class TelegramEndpointsTests(TelegramHostFixture host) : IClassFixture<TelegramHostFixture>
+public sealed class TelegramEndpointsTests(TelegramHostFixture host) : IClassFixture<TelegramHostFixture>, IAsyncLifetime
 {
+    /// <summary>
+    /// El host se comparte entre los tests de la clase: cada uno empieza sin destinos en el motor falso,
+    /// sin llamadas anotadas y sin mensajes recordados. Si no, lo que dejaba uno (una copia en curso)
+    /// cambiaba lo que veía el siguiente según el orden, que en Windows es otro.
+    /// </summary>
+    public async ValueTask InitializeAsync()
+    {
+        host.Engine.Set();
+        host.Telegram.Clear();
+        await host.Service.ResetAsync(TestContext.Current.CancellationToken);
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private async Task<HttpResponseMessage> Set(object change) => await host.Http.PostAsJsonAsync("/api/telegram", change, Ct);

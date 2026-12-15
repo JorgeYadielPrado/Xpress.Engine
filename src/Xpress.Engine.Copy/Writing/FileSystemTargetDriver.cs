@@ -24,12 +24,16 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         Root = root;
     }
 
+    /// <inheritdoc/>
     public string Root { get; }
 
+    /// <inheritdoc/>
     public TargetDriverCapabilities Capabilities => TargetDriverCapabilities.FileSystemDefaults;
 
+    /// <inheritdoc/>
     public bool RootExists() => Directory.Exists(Root);
 
+    /// <inheritdoc/>
     public bool Responds()
     {
         if (!RootExists()) return false;
@@ -67,6 +71,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         }
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths)
     {
         var result = new TargetFileStat?[paths.Count];
@@ -78,6 +83,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         return result;
     }
 
+    /// <inheritdoc/>
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -169,25 +175,38 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         return new FileSystemCopy(Relative(partial), partial, destination, request, () => Release(partial));
     }
 
+    /// <inheritdoc/>
     public bool DeletePart(string path)
     {
+        var full = Full(path);
+        // Se reserva mientras se borra: un intento que abra ahora ese parcial elige otro nombre, y uno que
+        // ya lo tiene abierto (o abandonado y aún escribiendo) no se toca. Se borrará más tarde.
+        if (!_held.TryAdd(full, 0)) return false;
         try
         {
-            File.Delete(Full(path));
+            File.Delete(full);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;   // se queda: nunca parece completo
         }
+        finally
+        {
+            Release(full);
+        }
     }
 
+    /// <inheritdoc/>
     public Guid? ReadMarker() => SessionMarker.Read(Root);
 
+    /// <inheritdoc/>
     public void WriteMarker(Guid sessionId) => SessionMarker.Write(Root, sessionId);
 
+    /// <inheritdoc/>
     public void DeleteMarker() => SessionMarker.Delete(Root);
 
+    /// <inheritdoc/>
     public DateTime? MarkerWrittenUtc() => SessionMarker.WrittenUtc(Root);
 
     private string Full(string path) => Path.GetFullPath(Path.Combine(Root, path));
@@ -390,7 +409,13 @@ internal sealed class FileSystemPart : ITargetPart
             lock (_gate)
             {
                 if (_aborted) throw new OperationCanceledException();
-                Seal();
+                try { Seal(); }
+                catch when (_abortRequested)
+                {
+                    // Abandonado por plazo y luego falló: nadie más lo cerrará ni lo borrará.
+                    AbortLocked();
+                    throw;
+                }
                 if (_abortRequested)
                 {
                     // Se canceló mientras se sellaba: el intento ya se dio por fallido.
@@ -492,13 +517,22 @@ internal sealed class FileSystemCopy(string relative, string partial, string des
             lock (_gate)
             {
                 if (_aborted) throw new OperationCanceledException();
-                if (request.Verify == VerifyMode.Size)
+                try
                 {
-                    var length = new FileInfo(partial).Length;
-                    if (length != request.Length) throw new ReasonIOException(ReasonCode.WrongSize, length, request.Length);
+                    if (request.Verify == VerifyMode.Size)
+                    {
+                        var length = new FileInfo(partial).Length;
+                        if (length != request.Length) throw new ReasonIOException(ReasonCode.WrongSize, length, request.Length);
+                    }
+                    // CopyFileEx ya deja la fecha del origen; fuera de Windows, no siempre.
+                    if (!OperatingSystem.IsWindows()) File.SetLastWriteTimeUtc(partial, request.LastWriteUtc);
                 }
-                // CopyFileEx ya deja la fecha del origen; fuera de Windows, no siempre.
-                if (!OperatingSystem.IsWindows()) File.SetLastWriteTimeUtc(partial, request.LastWriteUtc);
+                catch when (_abortRequested)
+                {
+                    // Abandonado por plazo y luego falló: nadie más lo borrará.
+                    DeleteLocked();
+                    throw;
+                }
                 if (_abortRequested)
                 {
                     DeleteLocked();

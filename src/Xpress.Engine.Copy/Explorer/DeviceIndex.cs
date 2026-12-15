@@ -45,9 +45,40 @@ internal sealed partial class DeviceIndex
     private readonly Func<bool> _connected;
     private readonly Func<bool> _busy;
     private readonly Func<string, bool> _ownLive;
+    private readonly ITargetBrowser? _browser;
+    // Carpetas (rutas relativas) que el recorrido no indexa, ni lo de dentro.
+    private readonly HashSet<string> _skip;
+
+    /// <summary>
+    /// Explorador virtual: lo indexado al conectarlo, más lo que hace la propia app (copiar, borrar,
+    /// renombrar, crear). Nada se relee de fondo ni se buscan cambios de fuera; el dispositivo solo se
+    /// lee donde el usuario entra y no se conoce (o la app la dejó en duda).
+    /// </summary>
+    private readonly bool _virtual;
+    private bool Virtual => _virtual;
+
+    /// <summary>¿Se explora desde la memoria? (<see cref="TargetConfig.VirtualExplorer"/>).</summary>
+    public bool IsVirtual => _virtual;
+
+    /// <summary>¿Esa carpeta (o una que la contiene) se dejó fuera del recorrido?</summary>
+    private bool Skipped(string rel)
+    {
+        if (_skip.Count == 0) return false;
+        for (var r = rel; r.Length > 0; r = ParentOf(r))
+            if (_skip.Contains(r)) return true;
+        return false;
+    }
     private readonly CancellationTokenSource _cts;
     private readonly CancellationToken _ct;
     private Task? _worker;
+    // Bajo _sync: fallos seguidos al leer cada carpeta (sin ser «no está»). Pasado el tope se deja.
+    private readonly Dictionary<string, int> _readFailures = new(Planner.PathComparer);
+    private const int MaxReadFailures = 3;
+    // El turno del disco del lector de fondo. Mientras se borra en el destino, el borrado lo coge y el
+    // lector espera: en macOS, en FAT/exFAT, una carpeta que alguien está leyendo no se deja quitar.
+    private readonly SemaphoreSlim _diskTurn = new(1, 1);
+    // Lo que se espera a que el lector suelte el disco antes de borrar igual (una lectura colgada).
+    private static readonly TimeSpan HoldWait = TimeSpan.FromSeconds(30);
     private bool _crawlStarted;
     private bool _reading;
     private long _diskReads;
@@ -98,12 +129,23 @@ internal sealed partial class DeviceIndex
     /// <param name="ownLive">¿Esa ruta completa (o algo dentro) la está escribiendo ahora el engine?</param>
     /// <param name="texts">Los textos de los errores.</param>
     /// <param name="ct">Cierre del engine.</param>
-    public DeviceIndex(IClock clock, string root, IndexDepth depth, int maxFolders, Func<bool> connected, Func<bool> busy, Func<string, bool> ownLive, Texts texts, CancellationToken ct)
+    /// <param name="browser">
+    /// El explorador del driver si el destino no es una carpeta de este equipo (un celular): se lee a
+    /// través de él, y nunca mientras el destino escribe (solo hace una operación a la vez).
+    /// </param>
+    /// <param name="virtualExplorer">Explorador virtual (<see cref="TargetConfig.VirtualExplorer"/>).</param>
+    /// <param name="skip">Carpetas (rutas dentro del destino) que el recorrido no indexa, ni lo de dentro.</param>
+    public DeviceIndex(IClock clock, string root, IndexDepth depth, int maxFolders, Func<bool> connected, Func<bool> busy, Func<string, bool> ownLive, Texts texts, CancellationToken ct,
+        ITargetBrowser? browser = null, IReadOnlyList<string>? skip = null, bool virtualExplorer = false)
     {
+        _browser = browser;
+        _virtual = virtualExplorer;
+        _skip = (skip ?? []).Select(s => s.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar))
+            .ToHashSet(Planner.PathComparer);
         _clock = clock;
         _texts = texts;
         _ownLive = ownLive;
-        _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        _root = TargetPaths.Root(root);
         _depth = depth;
         _maxDepth = depth.MaxFolderDepth();
         _maxFolders = Math.Max(1, maxFolders);
@@ -111,6 +153,21 @@ internal sealed partial class DeviceIndex
         _busy = busy;
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _ct = _cts.Token;
+    }
+
+    /// <summary>
+    /// Aparta al lector de fondo del disco hasta soltar lo devuelto: espera a que termine la carpeta que
+    /// está leyendo (como mucho <see cref="HoldWait"/>) y no lee otra mientras tanto. Lo pide el borrado:
+    /// en macOS, en FAT/exFAT, una carpeta abierta para leerla no se deja quitar. Lo que se pida leer
+    /// mientras tanto espera en la cola.
+    /// </summary>
+    public IDisposable HoldReading() =>
+        _diskTurn.Wait(HoldWait) ? new Turn(_diskTurn) : new Turn(null);   // colgado: se borra igual
+
+    private sealed class Turn(SemaphoreSlim? turn) : IDisposable
+    {
+        private SemaphoreSlim? _turn = turn;
+        public void Dispose() => Interlocked.Exchange(ref _turn, null)?.Release();
     }
 
     /// <summary>Raíz del destino que se indexa (si el dispositivo vuelve en otra ruta, se empieza de cero).</summary>
@@ -137,10 +194,11 @@ internal sealed partial class DeviceIndex
     public void Dispose()
     {
         try { _cts.Cancel(); } catch (ObjectDisposedException) { }
+        StopDeviceWatch();
         _cts.Dispose();
     }
 
-    private string Full(string rel) => rel.Length == 0 ? _root : Path.Combine(_root, rel);
+    private string Full(string rel) => rel.Length == 0 ? _root : TargetPaths.Combine(_root, rel);
 
     private static string ParentOf(string rel) => Path.GetDirectoryName(rel) ?? "";
 
@@ -150,6 +208,7 @@ internal sealed partial class DeviceIndex
     public void Prime()
     {
         Enqueue("", Priority.Prefetch);
+        StartDeviceWatch();
         if (_maxDepth > 0) StartCrawl();
     }
 
@@ -213,12 +272,43 @@ internal sealed partial class DeviceIndex
                 }
                 // Mientras el destino escribe, el lector de fondo va despacio para no quitarle velocidad.
                 if (_busy()) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
+                // Un celular hace una sola operación a la vez: mientras copia, el índice espera entero.
+                while (_browser is not null && _busy() && _connected()) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
+                await _diskTurn.WaitAsync(_ct).ConfigureAwait(false);
                 lock (_sync) _reading = true;
-                try { Read(next.Rel); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* ya no está o no se puede leer */ }
-                finally { lock (_sync) _reading = false; }
+                var yielded = false;
+                var retry = false;
+                try
+                {
+                    Read(next.Rel);
+                    lock (_sync) _readFailures.Remove(next.Rel);
+                }
+                catch (IndexBusyException) { yielded = true; }   // el celular lo usa otro: luego
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // Cualquier error (de E/S, o de WPD/MTP en un celular) se queda en esta carpeta:
+                    // nunca para el índice. Se reintenta unas veces; si sigue, se deja (no está o no se lee).
+                    lock (_sync)
+                    {
+                        var failures = _readFailures.GetValueOrDefault(next.Rel) + 1;
+                        retry = failures < MaxReadFailures && _connected();
+                        if (retry) _readFailures[next.Rel] = failures; else _readFailures.Remove(next.Rel);
+                    }
+                }
+                finally
+                {
+                    lock (_sync) _reading = false;
+                    _diskTurn.Release();
+                }
+                if (yielded || retry) Enqueue(next.Rel, next.Priority);   // se vuelve a intentar, detrás de lo demás
+                if (yielded || retry) await Task.Delay(BusyPause, _ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { /* cierre del engine */ }
+        finally
+        {
+            // Si acabara por lo que fuera, la próxima petición lo vuelve a arrancar (nunca se queda parado).
+            lock (_sync) _worker = null;
+        }
     }
 }

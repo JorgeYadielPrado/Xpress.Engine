@@ -69,15 +69,45 @@ internal sealed class IoGuard(EngineOptions options, BackgroundWork background)
         }
     }
 
-    /// <summary>Escribe un trozo en el parcial.</summary>
-    public Task WriteAsync(IEngineIo io, Target target, ITargetPart part, Block block, CancellationToken ct)
+    /// <summary>
+    /// Escribe un trozo en el parcial. La escritura marca el búfer en uso hasta terminar de verdad:
+    /// si se abandona por atasco y quien llama suelta el bloque, el búfer no vuelve al pool (ni se
+    /// libera, si es nativo) mientras el sistema aún lo lee.
+    /// </summary>
+    public async Task WriteAsync(IEngineIo io, Target target, ITargetPart part, Block block, CancellationToken ct)
     {
-        return RunAsync(Write(), Limit);
+        var inFlight = await EnterWriteAsync(target, ct).ConfigureAwait(false);
+        block.BeginUse();
+        await RunAsync(Write(), Limit).ConfigureAwait(false);
 
         async Task Write()
         {
-            await io.BeforeWriteAsync(target, block.Length).ConfigureAwait(false);
-            await part.WriteAsync(block.Data, block.Offset, ct).ConfigureAwait(false);
+            using var _ = inFlight;
+            try
+            {
+                await io.BeforeWriteAsync(target, block.Length).ConfigureAwait(false);
+                await part.WriteAsync(block.Data, block.Offset, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                block.EndUse();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Entra a escribir en el destino: primero se cuenta y luego se mira si hay un borrado en curso (en
+    /// ese orden, el borrado que empieza a la vez lo ve contado y lo espera). Si lo hay, se descuenta y
+    /// espera a que acabe, fuera del plazo de E/S: esperar un borrado no es una escritura colgada.
+    /// </summary>
+    private static async Task<TargetWork.InFlight> EnterWriteAsync(Target target, CancellationToken ct)
+    {
+        while (true)
+        {
+            var inFlight = target.Work.Writing();
+            if (!target.PauseState.DeleteStopsWrites) return inFlight;
+            inFlight.Dispose();
+            await target.PauseState.WaitDeleteAsync(ct).ConfigureAwait(false);
         }
     }
 
@@ -87,12 +117,14 @@ internal sealed class IoGuard(EngineOptions options, BackgroundWork background)
 
     /// <summary>Copia entero un fichero pequeño a su parcial. Si se abandona y vuelve, se cancela.</summary>
     /// <paramref name="before"/> (los puntos de observación de las pruebas) va dentro del plazo.
-    public Task<ITargetPart> CopyPartAsync(Transfer t, string source, Action<string> leftover, CancellationToken ct, Func<Task> before)
+    public async Task<ITargetPart> CopyPartAsync(Transfer t, string source, Action<string> leftover, CancellationToken ct, Func<Task> before)
     {
-        return RunAsync(Copy(), LimitForFlush(t.File.Length), AbortLate);
+        var inFlight = await EnterWriteAsync(t.Target, ct).ConfigureAwait(false);
+        return await RunAsync(Copy(), LimitForFlush(t.File.Length), AbortLate).ConfigureAwait(false);
 
         async Task<ITargetPart> Copy()
         {
+            using var _ = inFlight;
             await before().ConfigureAwait(false);
             return await Task.Run(() => PartFiles.CopyAsync(t, source, leftover, ct).AsTask(), ct).ConfigureAwait(false);
         }
@@ -102,8 +134,17 @@ internal sealed class IoGuard(EngineOptions options, BackgroundWork background)
     /// Sella y renombra. Fuera de Windows se volcó cada 16 MB y queda como mucho eso; en Windows, todo
     /// lo escrito puede estar aún en la caché: el plazo crece con lo que falta por volcar.
     /// </summary>
-    public Task CompleteAsync(ITargetPart part, long length, CancellationToken ct) =>
-        RunAsync(part.CompleteAsync(ct).AsTask(), LimitForFlush(OperatingSystem.IsWindows() ? length : Math.Min(length, 16L * 1024 * 1024)));
+    public async Task CompleteAsync(Target target, ITargetPart part, long length, CancellationToken ct)
+    {
+        var inFlight = await EnterWriteAsync(target, ct).ConfigureAwait(false);
+        await RunAsync(Complete(), LimitForFlush(OperatingSystem.IsWindows() ? length : Math.Min(length, 16L * 1024 * 1024))).ConfigureAwait(false);
+
+        async Task Complete()
+        {
+            using var _ = inFlight;
+            await part.CompleteAsync(ct).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>Cancela un parcial: <see cref="ITargetPart.AbortAsync"/> con plazo. Nunca lanza; si no responde, el parcial queda como resto.</summary>
     public async Task<bool> AbortAsync(ITargetPart part)

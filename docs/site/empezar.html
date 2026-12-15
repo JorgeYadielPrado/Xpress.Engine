@@ -30,22 +30,21 @@ var result = await job.Completion;   // copiados, omitidos, fallidos, cancelados
 <div class="note"><p>No hay nada que configurar: un lector para <code>D:</code>, lectura compartida para los dos destinos, escritura con <code>.xpart</code>, verificación del tamaño y omitir lo que ya está igual. Todos los valores están en <a href="configuracion.html">Configuración</a>.</p></div>
 
 <h2>Destinos y eventos</h2>
-<p>Para controlar cada destino, regístralo con <code>AddTarget</code> y escucha los eventos:</p>
+<p>Para controlar cada destino, regístralo con <code>AddTarget</code> y sigue la tirada con sus eventos, que llegan desde que se creó (no hace falta suscribirse antes de copiar):</p>
 <pre><code>await using var engine = CopyEngine.Create();
 var disco = engine.AddTarget(@"E:\");                                         // todo por defecto
 var usb   = engine.AddTarget(@"G:\", new TargetConfig { Read = Read.Isolated() }); // su propio lector
 
 var job = engine.Copy([@"D:\Series\The Show\T01"], [disco, usb]);
 
-await foreach (var e in engine.Events)
-{
-    switch (e)
-    {
-        case FileCompleted f: Console.WriteLine($"✓ {f.Transfer.DestinationPath}"); break;
-        case FileFailed f:    Console.WriteLine($"✕ {f.Transfer.SourcePath}: {f.Reason}"); break;
-        case JobFinished:     return;
-    }
-}</code></pre>
+await foreach (var e in job.ReadEventsAsync())      // acaba sola con JobFinished
+    Console.WriteLine(engine.Describe(e));            // «E01.mkv copiado a E:\», en el idioma del motor</code></pre>
+<p><code>engine.Describe</code> cuenta cada evento en una frase traducida: sirve tal cual para un registro, una notificación o un lector de pantalla. Para decidir, usa el tipo del evento y su <code>Code</code>, nunca el texto.</p>
+
+<h2>Progreso</h2>
+<p>Para una barra, pide el progreso cuando quieras: no recorre nada, cuesta lo mismo con diez ficheros que con cincuenta mil.</p>
+<pre><code>var p = job.GetProgress();
+Console.Write($"{p.Percent:0.0}%  {p.FilesCompleted}/{p.Files}");</code></pre>
 
 <h2>Control en vivo</h2>
 <p>Todo esto se puede llamar en cualquier momento, desde la interfaz, sin esperar:</p>
@@ -65,6 +64,9 @@ engine.Pause();                      // todo</code></pre>
 <ul>
   <li><a href="conceptos.html">Conceptos</a>: lectores, destinos, sesiones, contadores.</li>
   <li><a href="eventos.html">Eventos, fotos e historial</a>: qué pintar en tu interfaz.</li>
+  <li>Recetas que se compilan y se ejecutan con cada batería (copiar, mover, espejo, aislar una USB, pausar, retomar): <code>tests/Xpress.Engine.Copy.Tests/Recipes/</code>.</li>
+  <li>Una app de consola completa en 50 líneas: <code>samples/Xpress.Engine.Quickstart</code>.</li>
+  <li>Para asistentes de IA: <a href="llms.txt">llms.txt</a> y el <code>AGENTS.md</code> del paquete.</li>
 </ul>
 </div>
 
@@ -87,22 +89,21 @@ var result = await job.Completion;   // completed, skipped, failed, cancelled</c
 <div class="note"><p>Nothing to configure: one reader for <code>D:</code>, shared reading for both targets, <code>.xpart</code> writing, size verification and skipping what is already identical. All values are in <a href="configuracion.html">Configuration</a>.</p></div>
 
 <h2>Targets and events</h2>
-<p>To control each target, register it with <code>AddTarget</code> and listen to the events:</p>
+<p>To control each target, register it with <code>AddTarget</code> and follow the drop through its events, which arrive from its creation (no need to subscribe before copying):</p>
 <pre><code>await using var engine = CopyEngine.Create();
 var disk = engine.AddTarget(@"E:\");                                          // all defaults
 var usb  = engine.AddTarget(@"G:\", new TargetConfig { Read = Read.Isolated() }); // its own reader
 
 var job = engine.Copy([@"D:\Series\The Show\T01"], [disk, usb]);
 
-await foreach (var e in engine.Events)
-{
-    switch (e)
-    {
-        case FileCompleted f: Console.WriteLine($"✓ {f.Transfer.DestinationPath}"); break;
-        case FileFailed f:    Console.WriteLine($"✕ {f.Transfer.SourcePath}: {f.Reason}"); break;
-        case JobFinished:     return;
-    }
-}</code></pre>
+await foreach (var e in job.ReadEventsAsync())      // ends by itself with JobFinished
+    Console.WriteLine(engine.Describe(e));            // "E01.mkv copied to E:\", in the engine's language</code></pre>
+<p><code>engine.Describe</code> tells each event as a translated sentence, ready for a log, a notification or a screen reader. To decide, use the event type and its <code>Code</code>, never the text.</p>
+
+<h2>Progress</h2>
+<p>For a progress bar, ask whenever you like: it walks nothing, so it costs the same with ten files or fifty thousand.</p>
+<pre><code>var p = job.GetProgress();
+Console.Write($"{p.Percent:0.0}%  {p.FilesCompleted}/{p.Files}");</code></pre>
 
 <h2>Live control</h2>
 <p>All of this can be called at any time, from the interface, without waiting:</p>
@@ -122,6 +123,9 @@ engine.Pause();                      // everything</code></pre>
 <ul>
   <li><a href="conceptos.html">Concepts</a>: readers, targets, sessions, counters.</li>
   <li><a href="eventos.html">Events, snapshots and history</a>: what to draw in your interface.</li>
+  <li>Recipes compiled and run with every test pass (copy, move, mirror, isolate a USB stick, pause, resume): <code>tests/Xpress.Engine.Copy.Tests/Recipes/</code>.</li>
+  <li>A complete console app in 50 lines: <code>samples/Xpress.Engine.Quickstart</code>.</li>
+  <li>For AI assistants: <a href="llms.txt">llms.txt</a> and the package's <code>AGENTS.md</code>.</li>
 </ul>
 </div>
 </article></main>

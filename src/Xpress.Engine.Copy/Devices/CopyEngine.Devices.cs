@@ -43,7 +43,7 @@ public sealed partial class CopyEngine
             Enqueue(t);
             _journal.MarkDirty();
             var why = Texts.Reason(all ? ReasonCode.RetryFailed : ReasonCode.DeviceFailed);
-            _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+            _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
         }
     }
 
@@ -90,7 +90,7 @@ public sealed partial class CopyEngine
     /// Reengancha una sesión desconectada en una ruta (la misma u otra): reubica las rutas de destino
     /// de todo lo pendiente y la marca como conectada. Bajo <see cref="Sync"/>.
     /// </summary>
-    private void Reattach(Target target, ITargetDriver driver, string how)
+    private void Reattach(Target target, ITargetDriver driver, ReconnectHow how)
     {
         var oldRoot = target.Root;
         var newRoot = driver.Root;
@@ -98,11 +98,11 @@ public sealed partial class CopyEngine
         {
             foreach (var t in _state.Transfers.Values.Where(x => x.Target == target).ToList())
             {
-                var relative = Path.GetRelativePath(oldRoot, t.DestinationPath);
-                var moved = Path.GetFullPath(Path.Combine(newRoot, relative));
+                var relative = TargetPaths.Relative(oldRoot, t.DestinationPath);
+                var moved = TargetPaths.Combine(newRoot, relative);
                 if (_state.ActiveDestinations.TryGetValue(t.DestinationPath, out var active) && ReferenceEquals(active, t))
                 {
-                    _state.ActiveDestinations.Remove(t.DestinationPath);
+                    _state.ActiveDestinations.TryRemove(t.DestinationPath, out _);
                     _state.ActiveDestinations[moved] = t;
                 }
                 t.DestinationPath = moved;
@@ -112,7 +112,7 @@ public sealed partial class CopyEngine
         // El dispositivo puede volver con otro driver (otra conexión): se escribe por el nuevo.
         target.SetDriver(driver);
         // Reconocido por su marca, la tiene; si no, se reescribirá antes del próximo fichero.
-        target.Marker.OnDisk = how == "marca";
+        target.Marker.OnDisk = how == ReconnectHow.Marker;
         if (target.Marker.OnDisk) target.Marker.Ever = true;
         target.Marker.MissingProbes = 0;
         target.Offline = new CancellationTokenSource();   // la vieja no se libera: puede estar cancelándose
@@ -181,7 +181,7 @@ public sealed partial class CopyEngine
                 _state.Targets.Remove(other);
                 other.IsolatedBudget?.Pool.Clear();   // ese destino ya no existe: su RAM no se retiene
             }
-            Reattach(target, driver, "manual");
+            Reattach(target, driver, ReconnectHow.Manual);
         }
         AfterReattach(target);
     }
@@ -215,7 +215,7 @@ public sealed partial class CopyEngine
     }
     IReadOnlyCollection<Target> IReconnectHost.RegisteredTargets => _state.Targets;
     void IReconnectHost.MarkDisconnected(Target target) => MarkDisconnected(target);
-    void IReconnectHost.Reattach(Target target, ITargetDriver driver, string how) => Reattach(target, driver, how);
+    void IReconnectHost.Reattach(Target target, ITargetDriver driver, ReconnectHow how) => Reattach(target, driver, how);
     void IReconnectHost.AfterReattach(Target target) => AfterReattach(target);
-    void IReconnectHost.WatchDevices(ISet<Target> alive) => _explorer.WatchDevices(alive);
+    void IReconnectHost.WatchDevices(ISet<Target> alive, ISet<Target> unsure) => _explorer.WatchDevices(alive, unsure);
 }

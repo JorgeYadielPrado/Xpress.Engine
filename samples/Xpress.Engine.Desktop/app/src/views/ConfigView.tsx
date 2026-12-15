@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { formatBytes, type AppSettings, type IndexDepthMode, type MemoryPreset, type MoveRemoval, type Snapshot } from '../api';
+import { formatBytes, type AppSettings, type BlockMemory, type IndexDepthMode, type MemoryPreset, type MoveRemoval, type Snapshot } from '../api';
 import { Confirm } from '../Confirm';
 import { Dropdown } from '../Dropdown';
 import { Icon, type IconName } from '../icons';
 import { structureCategories, structureOf, structures } from '../model';
+import { isLinux } from '../platform';
 import { savedTheme, setTheme, type Theme } from '../theme';
 import { TelegramTab } from './TelegramTab';
 
@@ -369,44 +370,112 @@ function RamTab({ settings, onSave, snapshot }: {
   );
 }
 
-type IndexKey = 'indexDisk' | 'indexMemory' | 'indexCell';
-
-const indexRows: { key: IndexKey; icon: IconName; label: string }[] = [
-  { key: 'indexDisk', icon: 'disk', label: 'Discos y red' },
-  { key: 'indexMemory', icon: 'usb', label: 'Memorias' },
-  { key: 'indexCell', icon: 'phone', label: 'Celulares y tablets' },
-];
-
 const indexModes: { mode: IndexDepthMode; label: string; hint: string }[] = [
   { mode: 'off', label: 'No', hint: 'Cada visita lee el dispositivo' },
   { mode: 'root', label: 'Solo la raíz', hint: 'Solo la carpeta que abres; lo de dentro se lee al entrar' },
   { mode: 'two', label: 'Dos niveles', hint: 'La carpeta que abres y un nivel más' },
-  { mode: 'full', label: 'Todo el dispositivo', hint: 'Se recorre de fondo, poco a poco; solo se elige a mano' },
+  { mode: 'full', label: 'Todo el dispositivo', hint: 'Se recorre de fondo, poco a poco' },
 ];
 
+/** Cada tipo de dispositivo, con sus tres ajustes de indexado. */
+const indexKinds = [
+  { id: 'disk', icon: 'disk', label: 'Discos y red', depth: 'indexDisk', virtual: 'virtualDisk', hide: 'hideSkipDisk', skip: 'indexDiskSkip', skipDefault: 'indexDiskSkipDefault', example: 'Juegos' },
+  { id: 'memory', icon: 'usb', label: 'Memorias', depth: 'indexMemory', virtual: 'virtualMemory', hide: 'hideSkipMemory', skip: 'indexMemorySkip', skipDefault: 'indexMemorySkipDefault', example: 'Backup' },
+  { id: 'cell', icon: 'phone', label: 'Celulares y tablets', depth: 'indexCell', virtual: 'virtualCell', hide: 'hideSkipCell', skip: 'indexCellSkip', skipDefault: 'indexCellSkipDefault', example: 'Xiaomi' },
+] as const;
+type IndexKind = typeof indexKinds[number];
+
 function IndexTab({ settings, onSave }: { settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
+  const [id, setId] = useState<IndexKind['id']>(() => {
+    const saved = localStorage.getItem('indexCategory');
+    return indexKinds.some(k => k.id === saved) ? saved as IndexKind['id'] : indexKinds[0].id;
+  });
+  const choose = (k: IndexKind['id']) => { setId(k); localStorage.setItem('indexCategory', k); };
+  const k = indexKinds.find(x => x.id === id)!;
+  const mode = indexModes.find(m => m.mode === settings[k.depth]) ?? indexModes[1];
+  const virtual = !!settings[k.virtual];
   return (
     <div className="page wide" role="tabpanel">
-      <h2>Indexado</h2>
-      <p className="mute">Cuánto recuerda el explorador de cada dispositivo. La profundidad se cuenta desde la carpeta que abres: «Dos niveles» guarda esa carpeta y un nivel más, estés donde estés. El índice va de fondo y nunca quita velocidad a la copia. En Dispositivos se puede ajustar uno a uno.</p>
-      <div className="devlist">
-        {indexRows.map(r => {
-          const mode = indexModes.find(m => m.mode === settings[r.key]) ?? indexModes[1];
-          return (
-            <label className="dev" key={r.key}>
-              <Icon name={r.icon} size={16} />
-              <div className="dinfo">
-                <span>{r.label}</span>
-                <small>{mode.hint}</small>
-              </div>
-              <Dropdown label={`Indexado: ${r.label}`} value={settings[r.key]} onChange={v => onSave({ [r.key]: v })}
-                options={indexModes.map(m => ({ value: m.mode, label: m.label }))} />
-            </label>
-          );
-        })}
+      <div className="ramhead">
+        <h2>Indexado</h2>
+        <div className="segmini" role="group" aria-label="Tipo de dispositivo">
+          {indexKinds.map(x => (
+            <button key={x.id} type="button" className={x.id === id ? 'chip on' : 'chip'}
+              aria-pressed={x.id === id} onClick={() => choose(x.id)}>{x.label}</button>
+          ))}
+        </div>
       </div>
-      <p className="mute note">«Todo» recorre el dispositivo entero de fondo; en un disco grande tarda y gasta batería. Lo normal es la raíz o dos niveles.</p>
+      <p className="mute">Cuánto recuerda el explorador de {k.label.toLowerCase()}.</p>
+      <div className="devlist">
+        <div className="dev">
+          <Icon name={k.icon} size={16} />
+          <div className="dinfo">
+            <span>Profundidad</span>
+            <small>{mode.hint}</small>
+          </div>
+          <Dropdown label={`Indexado: ${k.label}`} value={settings[k.depth]} onChange={v => onSave({ [k.depth]: v })}
+            options={indexModes.map(m => ({ value: m.mode, label: m.label }))} />
+        </div>
+        <div className="dev">
+          <Icon name="search" size={16} />
+          <div className="dinfo">
+            <span>Explorador virtual</span>
+            <small>{virtual ? 'Navega desde la memoria; solo lee la carpeta que aún no conoce' : 'Relee el dispositivo al navegar'}</small>
+          </div>
+          <button className="switch" role="switch" aria-checked={virtual} aria-label={`Explorador virtual: ${k.label}`}
+            onClick={() => onSave({ [k.virtual]: !virtual })} />
+        </div>
+      </div>
+      <SkipList key={k.id} kind={k} settings={settings} onSave={onSave} />
     </div>
+  );
+}
+
+/** Carpetas que no se indexan en ese tipo: vienen las de sistema; se quitan o se añaden. */
+function SkipList({ kind, settings, onSave }: { kind: IndexKind; settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
+  const folders = settings[kind.skip] ?? [];
+  const defaults = settings[kind.skipDefault] ?? [];
+  const [name, setName] = useState('');
+  const save = (list: string[]) => onSave({ [kind.skip]: list });
+  const add = () => {
+    const clean = name.trim().replace(/^[\\/]+|[\\/]+$/g, '');
+    if (clean.length > 0 && !folders.some(f => f.toLowerCase() === clean.toLowerCase())) save([...folders, clean]);
+    setName('');
+  };
+  const isDefault = folders.length === defaults.length && defaults.every(d => folders.some(f => f.toLowerCase() === d.toLowerCase()));
+  const hide = settings[kind.hide] !== false;
+  return (
+    <>
+      <div className="ramhead">
+        <h2 className="sp">Carpetas que no se indexan</h2>
+        {!isDefault && <button className="dbtn" onClick={() => save([...defaults])}>Restaurar la lista</button>}
+      </div>
+      <p className="mute">Al entrar en ellas se leen igual.</p>
+      <div className="devlist">
+        <div className="dev">
+          <Icon name={hide ? 'eyeOff' : 'eye'} size={16} />
+          <div className="dinfo">
+            <span>Ocultar en el explorador</span>
+            <small>{hide ? 'No se ven; el ojo del explorador las enseña un momento' : 'Se ven como las demás'}</small>
+          </div>
+          <button className="switch" role="switch" aria-checked={hide} aria-label={`Ocultar en el explorador: ${kind.label}`}
+            onClick={() => onSave({ [kind.hide]: !hide })} />
+        </div>
+        {folders.map(f => (
+          <div className="dev" key={f}>
+            <Icon name="folder" size={16} />
+            <div className="dinfo"><span>{f}</span></div>
+            <button className="dbtn" aria-label={`Indexar ${f}`} onClick={() => save(folders.filter(x => x !== f))}>Quitar</button>
+          </div>
+        ))}
+        <div className="dev">
+          <Icon name="folder" size={16} />
+          <input className="txtin" type="text" placeholder={`Otra carpeta, por ejemplo ${kind.example}`} aria-label={`Carpeta que no se indexa: ${kind.label}`}
+            value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
+          <button className="dbtn" onClick={add} disabled={name.trim().length === 0}>Añadir</button>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -415,13 +484,18 @@ const moveRemovals: { value: MoveRemoval; label: string; hint: string }[] = [
   { value: 'delete', label: 'Borrar', hint: 'El origen se borra directamente, sin pasar por la papelera' },
 ];
 
+const blockMemories: { value: BlockMemory; label: string; hint: string }[] = [
+  { value: 'managed', label: 'Del runtime', hint: 'La RAM vuelve al sistema con una limpieza de memoria · al reiniciar' },
+  { value: 'native', label: 'Nativos', hint: 'Fuera del recolector: la RAM vuelve en el acto, sin pausas · al reiniciar' },
+];
+
 const themes: { value: Theme; label: string; hint: string }[] = [
   { value: 'system', label: 'Del sistema', hint: 'Claro u oscuro, como el sistema' },
   { value: 'light', label: 'Claro', hint: 'Siempre claro' },
   { value: 'dark', label: 'Oscuro', hint: 'Siempre oscuro' },
 ];
 
-type SwitchKey = 'copyEmptyFiles' | 'verifySize' | 'autoRequeueNoRoom' | 'watchFolders' | 'recordOutsideDeletes' | 'recordOutsideCopies';
+type SwitchKey = 'copyEmptyFiles' | 'verifySize' | 'autoRequeueNoRoom' | 'watchFolders' | 'recordOutsideDeletes' | 'recordOutsideCopies' | 'autoMount';
 
 /** Una fila de General: icono, nombre, una línea de pista y su control. */
 function Row({ icon, label, hint, children }: { icon: IconName; label: string; hint: string; children: React.ReactNode }) {
@@ -456,6 +530,12 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
           <Dropdown label="Al mover, el origen" value={removal.value} onChange={v => onSave({ moveRemoval: v as MoveRemoval })}
             options={moveRemovals.map(m => ({ value: m.value, label: m.label }))} />
         </Row>
+        {isLinux && (
+          <Row icon="usb" label="Montar solos los discos USB"
+            hint={settings.autoMount ? 'Lo que se enchufa sin montar se monta y sale en Destinos' : 'Solo lo que el sistema ya montó'}>
+            {toggle('autoMount', 'Montar solos los discos USB')}
+          </Row>
+        )}
       </div>
 
       <h2 className="sp">Copia</h2>
@@ -472,6 +552,13 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
           <Dropdown label="Pequeño es hasta" value={String(settings.smallFileLimitKb)} onChange={v => onSave({ smallFileLimitKb: Number(v) })}
             options={[256, 512, 1024, 2048, 4096, 8192].map(v => ({ value: String(v), label: kb(v) }))} />
         </Row>
+        <Row icon="phone" label="Pausar un celular (MTP)"
+          hint={settings.mtpPause === 'file'
+            ? 'Termina el fichero que está copiando y suelta el celular: tarda más en pararse, pero Windows y el explorador lo pueden usar'
+            : 'Se para en el momento y sigue desde ahí, pero el celular queda ocupado mientras dura la pausa: Windows puede decir «en uso» y crear o borrar esperan'}>
+          <Dropdown label="Pausar un celular (MTP)" value={settings.mtpPause} onChange={v => onSave({ mtpPause: v as AppSettings['mtpPause'] })}
+            options={[{ value: 'now', label: 'Al momento' }, { value: 'file', label: 'Al terminar el fichero' }]} />
+        </Row>
         <Row icon="check" label="Verificar el tamaño" hint={settings.verifySize ? 'Cada fichero se comprueba antes de darlo por copiado' : 'Sin comprobar: más rápido, menos seguro'}>
           {toggle('verifySize', 'Verificar el tamaño')}
         </Row>
@@ -484,6 +571,10 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
         <Row icon="stack" label="Trozo compartido" hint="Lo que lee de una vez el lector de cada origen · al reiniciar">
           <Dropdown label="Trozo compartido" value={String(settings.sharedChunkMb)} onChange={v => onSave({ sharedChunkMb: Number(v) })}
             options={[1, 2, 4, 7, 8, 16].map(v => ({ value: String(v), label: `${v} MB` }))} />
+        </Row>
+        <Row icon="stack" label="Búferes de copia" hint={blockMemories.find(b => b.value === settings.blockMemory)?.hint ?? blockMemories[0].hint}>
+          <Dropdown label="Búferes de copia" value={settings.blockMemory ?? 'managed'} onChange={v => onSave({ blockMemory: v as BlockMemory })}
+            options={blockMemories.map(b => ({ value: b.value, label: b.label }))} />
         </Row>
         <Row icon="retry" label="Validez de la sesión" hint="Un dispositivo que vuelve dentro de este tiempo recupera su sesión con lo copiado · al reiniciar">
           <Dropdown label="Validez de la sesión" value={String(settings.sessionValidityHours)} onChange={v => onSave({ sessionValidityHours: Number(v) })}

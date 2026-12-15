@@ -121,7 +121,7 @@ public sealed class FreeSpaceSamplingTests
 
     private static CopyEngine CreateEngine(TimeSpan interval)
     {
-        var engine = CopyEngine.Create(new EngineOptions { TelemetryInterval = TimeSpan.FromMilliseconds(20) });
+        var engine = CopyEngine.Create(new EngineOptions { Telemetry = new() { Interval = TimeSpan.FromMilliseconds(20) } });
         engine.Timings.FreeSpaceInterval = interval;
         return engine;
     }
@@ -210,7 +210,7 @@ public sealed class FreeSpaceSamplingTests
             Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
         // Sin pulsos de fondo: la única medida posible es la del hueco entre ficheros.
-        await using var engine = CopyEngine.Create(new EngineOptions { TelemetryInterval = TimeSpan.FromHours(1) });
+        await using var engine = CopyEngine.Create(new EngineOptions { Telemetry = new() { Interval = TimeSpan.FromHours(1) } });
         engine.Timings.FreeSpaceInterval = TimeSpan.FromMilliseconds(1);
         var target = engine.AddTarget(driver);
 
@@ -247,10 +247,14 @@ public sealed class FreeSpaceSamplingTests
         var target = engine.AddTarget(driver);
 
         await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
-        // Una al encolar y otra por terminar el trabajo; luego nada más: el intervalo no ha pasado.
-        await WaitUntilAsync(() => driver.Asked >= 2, "muestra al terminar");
+        // Una al encolar y otra por terminar el trabajo. Un destino recién añadido aún no tiene muestra:
+        // si el pulso llega antes que la planificación, pregunta también (en un equipo lento, una más).
+        await WaitUntilAsync(() => driver.Asked >= 2 && !target.Work.FreeStale && !target.Work.FreeSampling, "muestra al terminar");
+        var settled = driver.Asked;
+        Assert.InRange(settled, 2, 3);
+        // Luego nada más: el intervalo no ha pasado.
         await Task.Delay(400, Ct);
-        Assert.Equal(2, driver.Asked);
+        Assert.Equal(settled, driver.Asked);
     }
 
     [Fact]
@@ -268,7 +272,7 @@ public sealed class FreeSpaceSamplingTests
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single().FreeBytes == driver.Actual(), "muestra al terminar");
         var freeBefore = engine.GetSnapshot().Targets.Single().FreeBytes!.Value;
 
-        target.Delete([Path.Combine("Show", "b.bin")], cancellationToken: TestContext.Current.CancellationToken);
+        target.Explorer.Delete([Path.Combine("Show", "b.bin")], cancellationToken: TestContext.Current.CancellationToken);
 
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single().FreeBytes == freeBefore + 3_000_000, "el borrado se ve en el libre");
     }

@@ -122,7 +122,7 @@ public sealed partial class CopyEngine
     internal ReaderStats ReaderStatsFor(string volume, int? targetId) => _readers.StatsFor(volume, targetId);
 
     /// <summary>Los lectores compartidos vivos.</summary>
-    internal ReaderRegistry Readers => _readers;
+    internal ReaderRegistry ReaderRegistry => _readers;
 
     /// <summary>Una transferencia terminó: libera su destino y deja de seguirla.</summary>
     private void Forget(Transfer t)
@@ -130,7 +130,7 @@ public sealed partial class CopyEngine
         _state.Transfers.Remove(t.Id);
         t.Ended.TrySetResult();   // RunContinuationsAsynchronously: se puede con el candado cogido
         if (_state.ActiveDestinations.TryGetValue(t.DestinationPath, out var active) && ReferenceEquals(active, t))
-            _state.ActiveDestinations.Remove(t.DestinationPath);
+            _state.ActiveDestinations.TryRemove(t.DestinationPath, out _);
     }
 
     private void LeaveRunning(Transfer t, bool completed = false)

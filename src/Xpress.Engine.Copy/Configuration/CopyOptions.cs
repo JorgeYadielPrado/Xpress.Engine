@@ -30,6 +30,7 @@ public enum StructureMode
 /// </summary>
 public sealed record Structure
 {
+    /// <summary>Una estructura por su modo; <paramref name="folder"/> solo con <see cref="StructureMode.CustomFolder"/> e <see cref="StructureMode.Inside"/>.</summary>
     public Structure(StructureMode mode, string? folder = null)
     {
         if (mode == StructureMode.CustomFolder && string.IsNullOrWhiteSpace(folder))
@@ -53,6 +54,7 @@ public sealed record Structure
         return folder.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
     }
 
+    /// <summary>Cómo se coloca lo tirado (<see cref="StructureMode"/>).</summary>
     public StructureMode Mode { get; }
 
     /// <summary>Solo con <see cref="StructureMode.CustomFolder"/> e <see cref="StructureMode.Inside"/>: la carpeta (puede tener subcarpetas).</summary>
@@ -69,11 +71,17 @@ public sealed record Structure
     /// </summary>
     public Structure Within(string folder) => this with { Base = CheckFolder(folder, nameof(folder)) };
 
+    /// <summary><see cref="StructureMode.Preserve"/>.</summary>
     public static Structure Preserve { get; } = new(StructureMode.Preserve);
+    /// <summary><see cref="StructureMode.KeepFolder"/>.</summary>
     public static Structure KeepFolder { get; } = new(StructureMode.KeepFolder);
+    /// <summary><see cref="StructureMode.OnlyFiles"/>.</summary>
     public static Structure OnlyFiles { get; } = new(StructureMode.OnlyFiles);
+    /// <summary><see cref="StructureMode.NoStructure"/> (por defecto).</summary>
     public static Structure NoStructure { get; } = new(StructureMode.NoStructure);
+    /// <summary><see cref="StructureMode.TopFolder"/>.</summary>
     public static Structure TopFolder { get; } = new(StructureMode.TopFolder);
+    /// <summary><see cref="StructureMode.CustomFolder"/>: todo dentro de <paramref name="folder"/>.</summary>
     public static Structure Custom(string folder) => new(StructureMode.CustomFolder, folder);
     /// <summary>
     /// Soltar dentro de una carpeta del destino (ruta dentro de él), como en un explorador: un fichero
@@ -81,6 +89,7 @@ public sealed record Structure
     /// </summary>
     public static Structure Inside(string folder) => new(StructureMode.Inside, folder);
 
+    /// <inheritdoc/>
     public override string ToString()
     {
         var text = Folder is null ? Mode.ToString() : $"{Mode}({Folder})";
@@ -108,6 +117,7 @@ public enum CopyMode
     Sync,
 }
 
+/// <summary>Cómo se hace una tirada (<see cref="CopyEngine.Copy(IEnumerable{string}, IEnumerable{Target}, CopyOptions?)"/>). Solo se escribe lo que se quiere cambiar.</summary>
 public sealed record CopyOptions
 {
     /// <summary>
@@ -156,4 +166,18 @@ public sealed record CopyOptions
     /// <see cref="MoveOptions"/>). Por defecto null: se copia. Solo con <see cref="CopyMode.Copy"/>.
     /// </summary>
     public MoveOptions? Move { get; init; }
+
+    /// <summary>
+    /// Comprueba estas opciones sin copiar nada: devuelve el código del primer problema, o null si valen.
+    /// Es lo mismo que mira <see cref="CopyEngine.Copy(IEnumerable{string}, IEnumerable{Target}, CopyOptions?)"/>,
+    /// salvo lo que depende del engine y de los destinos (la papelera para mover a ella y que los
+    /// destinos sean carpetas).
+    /// </summary>
+    public MessageCode? Validate()
+    {
+        if (Retries < 0) return MessageCode.RetriesNegative;
+        if (RetryDelays is null || RetryDelays.Any(d => d < TimeSpan.Zero)) return MessageCode.RetryDelaysNegative;
+        if (Move is not null && Mode != CopyMode.Copy) return MessageCode.MoveOnlyCopy;
+        return null;
+    }
 }

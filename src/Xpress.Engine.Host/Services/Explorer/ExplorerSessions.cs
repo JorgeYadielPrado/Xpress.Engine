@@ -7,11 +7,15 @@ namespace Xpress.Engine.Host.Services;
 /// los almacenamientos del teléfono (interno y SD comparten cable) y, al cerrar el explorador, sigue
 /// sola. Solo se reanuda lo que se pausó aquí: lo que el usuario ya tenía en pausa, se queda.
 /// <para>
+/// Con el explorador virtual (<see cref="TargetExplorer.IsVirtual"/>) no se para nada: se navega desde la
+/// memoria y el teléfono solo se lee cuando está libre, así que copiar y explorar van a la vez.
+/// </para>
+/// <para>
 /// La interfaz abre y cierra la sesión, y cada vistazo (<c>browse</c>, <c>changed</c>) la mantiene
 /// viva; si deja de mirar (se cerró la ventana), caduca a los <see cref="Expiry"/>.
 /// </para>
 /// </summary>
-public sealed class ExplorerSessions : IDisposable
+internal sealed class ExplorerSessions : IDisposable
 {
     private readonly CopyEngine _engine;
     private readonly Lock _sync = new();
@@ -37,10 +41,13 @@ public sealed class ExplorerSessions : IDisposable
     /// <summary>Sin vistazos durante este tiempo, la sesión se cierra sola. Por defecto, 20 s.</summary>
     public TimeSpan Expiry { get; }
 
-    /// <summary>Abre el explorador en ese destino. False si no es un celular (no hay nada que parar).</summary>
+    /// <summary>
+    /// Abre el explorador en ese destino. False si no hay nada que parar: no es un celular, o se explora
+    /// en virtual.
+    /// </summary>
     public bool Open(Target target)
     {
-        if (PhoneOf(target) is not { } phone) return false;
+        if (target.Explorer.IsVirtual || PhoneOf(target) is not { } phone) return false;
         var toPause = new List<Target>();
         lock (_sync)
         {
@@ -60,6 +67,8 @@ public sealed class ExplorerSessions : IDisposable
     public void Touch(Target target)
     {
         if (PhoneOf(target) is not { } phone) return;
+        // Pasó a virtual con el explorador abierto: ya no hace falta parar la copia.
+        if (target.Explorer.IsVirtual) { End(phone); return; }
         lock (_sync)
             if (_phones.TryGetValue(phone, out var session)) session.LastSeenUtc = DateTime.UtcNow;
     }

@@ -8,7 +8,7 @@ public sealed class SpeedTests
 
     // Telemetría casi parada: los tests llaman a UpdateSpeed a mano sin que el bucle interfiera.
     private static CopyEngine QuietEngine() =>
-        CopyEngine.Create(new EngineOptions { TelemetryInterval = TimeSpan.FromHours(1) });
+        CopyEngine.Create(new EngineOptions { Telemetry = new() { Interval = TimeSpan.FromHours(1) } });
 
     private static void Ticks(Target target, int count, long bytesPerTick, bool paused = false)
     {
@@ -163,7 +163,7 @@ public sealed class SpeedTests
     public void The_current_speed_is_three_one_second_samples_by_default()
     {
         var options = new EngineOptions();
-        Assert.Equal(TimeSpan.FromSeconds(3), options.SpeedWindow);
-        Assert.Equal(3, options.SpeedSamples);
+        Assert.Equal(TimeSpan.FromSeconds(3), options.Telemetry.SpeedWindow);
+        Assert.Equal(3, options.Telemetry.SpeedSamples);
     }
 }

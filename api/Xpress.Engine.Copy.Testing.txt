@@ -1,0 +1,18 @@
+Xpress.Engine.Copy.Testing.DriverContractFailure : sealed record
+Xpress.Engine.Copy.Testing.DriverContractFailure..ctor(Xpress.Engine.Copy.Testing.DriverRule Rule, string? Detail = null)
+Xpress.Engine.Copy.Testing.DriverContractFailure.Detail { get; init; } -> string?
+Xpress.Engine.Copy.Testing.DriverContractFailure.Rule { get; init; } -> Xpress.Engine.Copy.Testing.DriverRule
+Xpress.Engine.Copy.Testing.DriverRule : enum
+Xpress.Engine.Copy.Testing.DriverRule.Abort = 6
+Xpress.Engine.Copy.Testing.DriverRule.Complete = 4
+Xpress.Engine.Copy.Testing.DriverRule.Content = 9
+Xpress.Engine.Copy.Testing.DriverRule.CopyPart = 8
+Xpress.Engine.Copy.Testing.DriverRule.EngineCopy = 10
+Xpress.Engine.Copy.Testing.DriverRule.FreeSpace = 1
+Xpress.Engine.Copy.Testing.DriverRule.Marker = 2
+Xpress.Engine.Copy.Testing.DriverRule.NoFinalNameUntilComplete = 5
+Xpress.Engine.Copy.Testing.DriverRule.Present = 0
+Xpress.Engine.Copy.Testing.DriverRule.Replace = 7
+Xpress.Engine.Copy.Testing.DriverRule.Stat = 3
+Xpress.Engine.Copy.Testing.TargetDriverContract : static class
+Xpress.Engine.Copy.Testing.TargetDriverContract.static CheckAsync(System.Func<Xpress.Engine.Copy.ITargetDriver> create, System.Threading.CancellationToken cancellationToken = null) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Testing.DriverContractFailure>>

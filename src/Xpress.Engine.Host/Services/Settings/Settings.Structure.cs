@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 // Estructura de carpetas y modo de escritura según la categoría del dispositivo.
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     /// <summary>
     /// Estructura de un dispositivo según su categoría (como IsDisk/IsMemory/IsCell del Copier):

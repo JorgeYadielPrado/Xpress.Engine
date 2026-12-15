@@ -37,7 +37,7 @@ public sealed class AliasTests
             target.Pause();
             engine.Copy([Path.Combine(src.Path, "Show")], [target]);
             var deadline = DateTime.UtcNow + Timeout;
-            while (target.WorkCount == 0 && DateTime.UtcNow < deadline) await Task.Delay(10, Ct);
+            while (target.WorkList.Count == 0 && DateTime.UtcNow < deadline) await Task.Delay(10, Ct);
             saved = engine.GetJournal()!;
         }
         Assert.Equal("PEPE", saved.Targets.Single().Alias);

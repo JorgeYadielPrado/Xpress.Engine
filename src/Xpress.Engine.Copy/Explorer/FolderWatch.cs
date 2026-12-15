@@ -28,7 +28,7 @@ public sealed class FolderWatch : IDisposable
         Folder = folder;
         _onChange = onChange;
         _onDispose = onDispose;
-        if (!watch) return;   // EngineOptions.WatchFolders desactivado
+        if (!watch) return;   // EngineOptions.Explorer.WatchFolders desactivado
         try
         {
             _watcher = new FileSystemWatcher(fullPath)
@@ -87,6 +87,7 @@ public sealed class FolderWatch : IDisposable
             && !string.Equals(name, Internal.SessionMarker.FileName, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         _watching = false;

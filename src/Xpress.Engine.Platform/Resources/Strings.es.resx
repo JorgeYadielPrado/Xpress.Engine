@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Xpress.Engine.Platform en español. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="PipeEmpty" xml:space="preserve"><value>Mensaje vacío o demasiado largo.</value></data>
+  <data name="PipeInvalidJson" xml:space="preserve"><value>JSON no válido.</value></data>
+  <data name="PipeNoSources" xml:space="preserve"><value>No hay orígenes.</value></data>
+  <data name="PipeSourceNotFound" xml:space="preserve"><value>No se encuentra el origen: {0}</value></data>
+  <data name="PipeNoTargets" xml:space="preserve"><value>No hay destinos activos.</value></data>
+  <data name="PipeNoDevice" xml:space="preserve"><value>No hay dispositivo para el destino: {0}</value></data>
+</root>

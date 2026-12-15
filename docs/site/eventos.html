@@ -22,7 +22,7 @@
   <thead><tr><th>Evento</th><th>Cuándo</th></tr></thead>
   <tbody>
     <tr><td><code>FileStarted</code></td><td>Empieza a escribirse un fichero en un destino.</td></tr>
-    <tr><td><code>FileCompleted</code></td><td>Está completo, verificado y con su nombre final. <code>Repeat</code> dice si ya se había entregado en la sesión (no cuenta dos veces).</td></tr>
+    <tr><td><code>FileCompleted</code></td><td>Está completo, verificado y con su nombre final. <code>IsRecopy</code> dice si ya se había entregado en la sesión (no cuenta dos veces).</td></tr>
     <tr><td><code>FileSkipped</code></td><td>Se omite, con su motivo: ya estaba igual, fichero vacío…</td></tr>
     <tr><td><code>FileRetrying</code></td><td>Falló y se va a reintentar (<code>Attempt</code>, <code>Reason</code>).</td></tr>
     <tr><td><code>FileFailed</code></td><td>Falló del todo, con el motivo.</td></tr>
@@ -49,18 +49,18 @@
 </ul>
 
 <h2>Lista de trabajo</h2>
-<p><code>target.GetWork()</code> da lo que tiene un destino: lo pendiente en orden de cola, lo que se escribe y lo hecho, con su estado. <code>target.WorkCount</code> solo cuenta. Sobre ella se actúa por <code>Id</code>:</p>
-<pre><code>target.CopyFirst(id);              // al frente de su cola
-target.CancelFile(id);
-target.RemoveFromWork([id1, id2]); // quitar de la lista lo que ya no interesa</code></pre>
+<p><code>target.WorkList.GetItems()</code> da lo que tiene un destino: lo pendiente en orden de cola, lo que se escribe y lo hecho, con su estado. <code>target.WorkList.Count</code> solo cuenta. Sobre ella se actúa por <code>Id</code>:</p>
+<pre><code>target.WorkList.CopyFirst(id);     // al frente de su cola
+target.WorkList.Cancel(id);
+target.WorkList.Remove([id1, id2]); // quitar de la lista lo que ya no interesa</code></pre>
 
 <h2>Historial del día</h2>
-<p>Con <code>EngineOptions.HistoryDir</code>, cada fichero copiado, fallido, borrado o movido queda anotado en un fichero JSON Lines por día, con el dispositivo (su identidad y etiquetas) y la sesión. Sirve para estadísticas y cobros. Se escribe en segundo plano: el motor nunca espera al disco.</p>
+<p>Con <code>EngineOptions.Storage.HistoryDir</code>, cada fichero copiado, fallido, borrado o movido queda anotado en un fichero JSON Lines por día, con el dispositivo (su identidad y etiquetas) y la sesión. Sirve para estadísticas y cobros. Se escribe en segundo plano: el motor nunca espera al disco.</p>
 <pre><code>var hoy = DayHistory.Read(carpeta, DateOnly.FromDateTime(DateTime.Now));</code></pre>
 <p>Una línea cortada por un apagón se salta al leer y no estropea el resto.</p>
 
 <h2>Diario de sesión</h2>
-<p>Con <code>EngineOptions.JournalPath</code>, el motor guarda cada poco lo que falta por copiar, de forma atómica. Tras un apagón o un cierre a mitad, <code>JournalSession.Read(ruta)</code> y <code>engine.Restore(sesión)</code> lo retoman: cada dispositivo sigue en cuanto se conecta.</p>
+<p>Con <code>EngineOptions.Storage.JournalPath</code>, el motor guarda cada poco lo que falta por copiar, de forma atómica. Tras un apagón o un cierre a mitad, <code>JournalSession.Read(ruta)</code> y <code>engine.Restore(sesión)</code> lo retoman: cada dispositivo sigue en cuanto se conecta.</p>
 </div>
 
 <div lang="en">
@@ -74,7 +74,7 @@ target.RemoveFromWork([id1, id2]); // quitar de la lista lo que ya no interesa</
   <thead><tr><th>Event</th><th>When</th></tr></thead>
   <tbody>
     <tr><td><code>FileStarted</code></td><td>A file starts being written to a target.</td></tr>
-    <tr><td><code>FileCompleted</code></td><td>It is complete, verified and has its final name. <code>Repeat</code> tells whether it had already been delivered in the session (it does not count twice).</td></tr>
+    <tr><td><code>FileCompleted</code></td><td>It is complete, verified and has its final name. <code>IsRecopy</code> tells whether it had already been delivered in the session (it does not count twice).</td></tr>
     <tr><td><code>FileSkipped</code></td><td>Skipped, with its reason: already identical, empty file…</td></tr>
     <tr><td><code>FileRetrying</code></td><td>It failed and will be retried (<code>Attempt</code>, <code>Reason</code>).</td></tr>
     <tr><td><code>FileFailed</code></td><td>It failed for good, with the reason.</td></tr>
@@ -101,18 +101,18 @@ target.RemoveFromWork([id1, id2]); // quitar de la lista lo que ya no interesa</
 </ul>
 
 <h2>Work list</h2>
-<p><code>target.GetWork()</code> returns what a target has: pending items in queue order, what is being written and what is done, with their state. <code>target.WorkCount</code> only counts. You act on it by <code>Id</code>:</p>
-<pre><code>target.CopyFirst(id);              // to the front of its queue
-target.CancelFile(id);
-target.RemoveFromWork([id1, id2]); // drop what is no longer wanted</code></pre>
+<p><code>target.WorkList.GetItems()</code> returns what a target has: pending items in queue order, what is being written and what is done, with their state. <code>target.WorkList.Count</code> only counts. You act on it by <code>Id</code>:</p>
+<pre><code>target.WorkList.CopyFirst(id);     // to the front of its queue
+target.WorkList.Cancel(id);
+target.WorkList.Remove([id1, id2]); // drop what is no longer wanted</code></pre>
 
 <h2>Daily history</h2>
-<p>With <code>EngineOptions.HistoryDir</code>, every file copied, failed, deleted or moved is recorded in one JSON Lines file per day, with the device (its identity and labels) and the session. It is meant for statistics and billing. It is written in the background: the engine never waits for the disk.</p>
+<p>With <code>EngineOptions.Storage.HistoryDir</code>, every file copied, failed, deleted or moved is recorded in one JSON Lines file per day, with the device (its identity and labels) and the session. It is meant for statistics and billing. It is written in the background: the engine never waits for the disk.</p>
 <pre><code>var today = DayHistory.Read(folder, DateOnly.FromDateTime(DateTime.Now));</code></pre>
 <p>A line cut short by a power failure is skipped on reading and does not spoil the rest.</p>
 
 <h2>Session journal</h2>
-<p>With <code>EngineOptions.JournalPath</code>, the engine regularly saves what is left to copy, atomically. After a power cut or a crash, <code>JournalSession.Read(path)</code> and <code>engine.Restore(session)</code> pick it up again: each device carries on as soon as it is connected.</p>
+<p>With <code>EngineOptions.Storage.JournalPath</code>, the engine regularly saves what is left to copy, atomically. After a power cut or a crash, <code>JournalSession.Read(path)</code> and <code>engine.Restore(session)</code> pick it up again: each device carries on as soon as it is connected.</p>
 </div>
 </article></main>
 </body>

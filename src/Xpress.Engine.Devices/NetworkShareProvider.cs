@@ -37,16 +37,26 @@ public sealed class NetworkShareProvider : IDeviceProvider
     /// </summary>
     public TimeSpan ProbeTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// El idioma de los textos de <see cref="Status"/> (como «no responde»). Null: el de la interfaz
+    /// del hilo (<see cref="System.Globalization.CultureInfo.CurrentUICulture"/>). Se puede cambiar
+    /// en caliente.
+    /// </summary>
+    public System.Globalization.CultureInfo? Culture { get; set; }
+
     /// <summary>Cómo está cada carpeta registrada, para enseñarlo en la interfaz.</summary>
     public IReadOnlyList<NetworkShareStatus> Status()
     {
         var shares = Normalized();
+        var culture = Culture;
         lock (_sync)
             return shares.Select(path => _probes.TryGetValue(path, out var p)
-                ? new NetworkShareStatus(path, p.Info is not null, p.CheckedUtc, p.Error)
+                ? new NetworkShareStatus(path, p.Info is not null, p.CheckedUtc,
+                    p.NotResponding ? p.Error ?? DeviceTexts.Get("ShareNotResponding", culture) : null)
                 : new NetworkShareStatus(path, false, null, null)).ToList();
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<DeviceInfo> List()
     {
         var shares = Normalized();
@@ -61,7 +71,7 @@ public sealed class NetworkShareProvider : IDeviceProvider
                 if (probe.Running)
                 {
                     // Un servidor colgado puede tardar minutos en devolver el error: no responde.
-                    if (now - probe.StartedUtc > ProbeTimeout) { probe.Info = null; probe.Error = "No responde"; }
+                    if (now - probe.StartedUtc > ProbeTimeout) { probe.Info = null; probe.Error = null; probe.NotResponding = true; }
                     continue;
                 }
                 if (now < probe.NextUtc) continue;
@@ -87,7 +97,9 @@ public sealed class NetworkShareProvider : IDeviceProvider
         lock (_sync)
         {
             probe.Info = info;
-            probe.Error = info is null ? error ?? "No responde" : null;
+            // Sin motivo del sistema, «no responde» se traduce al pedir el estado.
+            probe.Error = info is null ? error : null;
+            probe.NotResponding = info is null;
             probe.CheckedUtc = DateTime.UtcNow;
             probe.NextUtc = probe.CheckedUtc.Value + (info is null ? RetryInterval : Interval);
             probe.Running = false;
@@ -130,6 +142,7 @@ public sealed class NetworkShareProvider : IDeviceProvider
         public DateTime StartedUtc;
         public DeviceInfo? Info;
         public string? Error;
+        public bool NotResponding;
         public DateTime? CheckedUtc;
         public DateTime NextUtc;
     }

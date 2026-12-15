@@ -27,6 +27,17 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
 
     private readonly MtpPhone _phone;
     private readonly Func<MtpLocation?> _locate;
+    // La última marca leída o escrita y de qué teléfono (PnpId): la sonda no coge un teléfono ocupado.
+    private readonly Lock _markerSync = new();
+    private (string PnpId, Guid? Marker)? _knownMarker;
+
+    private void RememberMarker(string pnpId, Guid? marker)
+    {
+        lock (_markerSync) _knownMarker = (pnpId, marker);
+    }
+
+    /// <summary>El teléfono (para las pruebas: cogerlo como lo coge el explorador).</summary>
+    internal MtpPhone Phone => _phone;
 
     internal MtpTargetDriver(string root, MtpPhone phone, Func<MtpLocation?> locate)
     {
@@ -54,12 +65,16 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
 
     // La lista de teléfonos se lee en segundo plano: preguntar aquí nunca espera al teléfono.
     // Tras un error, además, se comprueba en el momento que se puede abrir (MtpPhone.Present).
+    /// <inheritdoc/>
     public bool RootExists() => _locate() is { } where && !_phone.Hung && _phone.Present(where.PnpId, TimeSpan.FromSeconds(1));
 
+    /// <inheritdoc/>
     public bool Responds() => RootExists();
 
+    /// <inheritdoc/>
     public long? FreeSpace() => _locate()?.Free;
 
+    /// <inheritdoc/>
     public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths)
     {
         var where = Need();
@@ -77,11 +92,13 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         return result;
     }
 
+    /// <inheritdoc/>
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         var where = Need();
-        // Espera lo que haga falta: el teléfono puede estar subiendo un fichero grande a otro almacenamiento.
-        var lease = _phone.Enter(where.PnpId, Timeout.InfiniteTimeSpan);
+        // Espera su turno (el explorador o una subida a otro almacenamiento), pero no sin plazo: si no
+        // llega, el fichero vuelve a la cola sin gastar reintentos (DeviceBusy) y lo intenta otra vez.
+        var lease = _phone.Enter(where.PnpId, ProbeWait);
         try
         {
             var (folderPath, name) = Split(request.Path);
@@ -94,6 +111,16 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             lease.Uploading(request.Path);
             return new Part(lease, upload, request, folder, folderPath, name);
         }
+        catch (Exception e) when (MtpPhone.IsBusy(e))
+        {
+            lease.Dispose();
+            throw Busy(e);
+        }
+        catch (Exception e) when (MtpPhone.IsUnreachable(e))
+        {
+            lease.Dispose();
+            throw Gone(e);
+        }
         catch
         {
             lease.Dispose();
@@ -101,6 +128,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
+    /// <inheritdoc/>
     public bool DeletePart(string path)
     {
         var where = _locate();
@@ -121,23 +149,48 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
-    public Guid? ReadMarker()
+    /// <inheritdoc/>
+    public Guid? ReadMarker() => TryReadMarker(out var marker) ? marker : null;
+
+    /// <summary>
+    /// La marca, o false si el teléfono está pero no dejó leerla (ocupado por Windows u otro programa,
+    /// sin respuesta): no es lo mismo que no tenerla. Sin teléfono o sin la raíz, no hay marca (true, null).
+    /// </summary>
+    public bool TryReadMarker(out Guid? marker)
     {
+        marker = null;
         var where = _locate();
-        if (where is null || !RootExists()) return null;
+        if (where is null || !RootExists()) return true;
         try
         {
-            using var lease = _phone.Enter(where.PnpId, ProbeWait);
-            if (!lease.List(where.StorageId).TryGetValue(MarkerName, out var entry) || entry.IsFolder) return null;
-            var bytes = lease.Run(s => s.Read(entry.Id, 256));
-            return Guid.TryParse(Encoding.UTF8.GetString(bytes).Trim(), out var id) ? id : null;
+            // Ocupado con trabajo nuestro: es el mismo teléfono (otro tendría otro PnpId), y su marca la
+            // última que se vio. La sonda no le habla ni lo espera.
+            var lease = _phone.TryEnter(where.PnpId);
+            if (lease is null)
+            {
+                lock (_markerSync)
+                    if (_knownMarker is { } known && known.PnpId == where.PnpId) { marker = known.Marker; return true; }
+                lease = _phone.Enter(where.PnpId, ProbeWait);
+            }
+            using (lease)
+            {
+                if (lease.List(where.StorageId).TryGetValue(MarkerName, out var entry) && !entry.IsFolder)
+                {
+                    var bytes = lease.Run(s => s.Read(entry.Id, 256));
+                    marker = Guid.TryParse(Encoding.UTF8.GetString(bytes).Trim(), out var id) ? id : null;
+                }
+                RememberMarker(where.PnpId, marker);
+                return true;
+            }
         }
         catch (Exception e) when (IsDeviceError(e))
         {
-            return null;   // sin marca legible
+            marker = null;
+            return false;   // no se dejó leer: no se sabe si la tiene
         }
     }
 
+    /// <inheritdoc/>
     public void WriteMarker(Guid sessionId)
     {
         var where = Need();
@@ -152,8 +205,10 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
             upload.Write(data);
             upload.Commit();
         });
+        RememberMarker(where.PnpId, sessionId);
     }
 
+    /// <inheritdoc/>
     public void DeleteMarker()
     {
         var where = Need();
@@ -161,6 +216,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         if (!lease.List(where.StorageId).TryGetValue(MarkerName, out var old)) return;
         lease.Run(s => s.Delete(old.Id));
         lease.Forget(where.StorageId);
+        RememberMarker(where.PnpId, null);
     }
 
     private MtpLocation Need() =>
@@ -171,6 +227,28 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
     {
         var slash = path.LastIndexOf('/');
         return slash < 0 ? ("", path) : (path[..slash], path[(slash + 1)..]);
+    }
+
+    /// <summary>
+    /// El teléfono contestó «ocupado» (otro programa, o él mismo tras borrar mucho) incluso tras
+    /// repetir: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
+    /// </summary>
+    private static IOException Busy(Exception e)
+    {
+        var busy = EngineErrors.Reason(ReasonCode.DeviceBusy);
+        busy.Data["MtpError"] = e.Message;
+        return busy;
+    }
+
+    /// <summary>
+    /// El teléfono dejó de atender a mitad (se desconecta o reconecta): el destino no está y el motor
+    /// lo espera sin gastar reintentos, en vez de dar el fichero por fallido.
+    /// </summary>
+    private static IOException Gone(Exception e)
+    {
+        var gone = EngineErrors.Reason(ReasonCode.TargetDisconnected);
+        gone.Data["MtpError"] = e.Message;
+        return gone;
     }
 
     private static bool IsDeviceError(Exception e) =>
@@ -188,16 +266,18 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!_uploadOpen) throw new InvalidOperationException("MTP: la subida ya está cerrada.");
+            if (!_uploadOpen) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneUploadClosed);
             // MTP solo escribe a continuación: el engine nunca deja huecos.
-            if (offset != _written) throw new InvalidOperationException($"MTP: escritura en {offset} tras {_written} bytes.");
+            if (offset != _written) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneWriteNotSequential, offset, _written);
             if (_written + data.Length > request.Length) throw EngineErrors.Reason(ReasonCode.WrongSize, _written + data.Length, request.Length);
             var slice = upload.OptimalBufferSize > 0 ? upload.OptimalBufferSize : data.Length;
             for (var done = 0; done < data.Length; done += slice)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var piece = data.Slice(done, Math.Min(slice, data.Length - done));
-                lease.Once(_ => upload.Write(piece.Span));
+                try { lease.Once(_ => upload.Write(piece.Span)); }
+                catch (Exception e) when (MtpPhone.IsBusy(e)) { throw Busy(e); }
+                catch (Exception e) when (MtpPhone.IsUnreachable(e)) { throw Gone(e); }
             }
             _written += data.Length;
             return ValueTask.CompletedTask;
@@ -219,7 +299,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
                 lease.Forget(folder);
                 var entries = lease.List(folder);
                 if (!entries.TryGetValue(name + PartSuffix, out var part))
-                    throw new IOException($"MTP: el teléfono no guardó «{name}{PartSuffix}».");
+                    throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNotSaved, name + PartSuffix);
                 // Verify.Size: el tamaño que dice el teléfono del objeto ya confirmado.
                 if (request.Verify == VerifyMode.Size && part.Length != request.Length)
                 {
@@ -232,6 +312,14 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
                 lease.Run(s => s.Rename(part.Id, name));
                 lease.Forget(folder);
                 return ValueTask.CompletedTask;
+            }
+            catch (Exception e) when (MtpPhone.IsBusy(e))
+            {
+                throw Busy(e);
+            }
+            catch (Exception e) when (MtpPhone.IsUnreachable(e))
+            {
+                throw Gone(e);
             }
             finally
             {

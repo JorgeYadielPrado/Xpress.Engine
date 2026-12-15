@@ -1,26 +1,5 @@
 # Pendientes del motor
 
-## Watcher de dispositivo (raíz recursiva)
-
-Hoy solo hay watchers por carpeta abierta (`CopyEngine.Watch` + `FolderWatch`): sirven para
-refrescar lo que se está viendo, no para saber qué cambia en el resto del dispositivo. Por eso un
-borrado o una copia hechos fuera, en una carpeta que nunca se ha abierto, son invisibles.
-
-Pendiente: un `FileSystemWatcher` por destino sobre `target.Root` con
-`IncludeSubdirectories = true`, que avise de altas, bajas y cambios esté o no abierta esa carpeta.
-
-- El evento `Deleted` trae la **ruta**, no el tamaño. Con la ruta basta: si el fichero estaba en el
-  índice se conoce su tamaño y tipo; si no, se registra igual con lo que se sepa.
-- Al recibir un borrado: quitarlo de «entregado», anotar «Borrado fuera de la app» en el historial
-  del día y marcar la carpeta padre para refrescar recuentos.
-- Al recibir un alta o un cambio: marcar la carpeta padre para releerla (y detectar copias hechas
-  fuera).
-- Cuidados: límites del watcher recursivo en volúmenes grandes y de red (búfer insuficiente →
-  evento de error → reescanear). No confundir lo que escribe el propio engine (ventana de
-  `_ownWrites` / `_ownLive`).
-- Lo importante: actuar sobre la ruta del evento, sin depender de que la carpeta estuviera
-  indexada. El índice solo hace falta para el tamaño y el tipo.
-
 ## Cancelación en dispositivos lentos (fase 1.4)
 
 Decisión del usuario: **cancelar espera siempre a que la cancelación sea real**. Lo que la app muestra
@@ -54,15 +33,17 @@ driver declara `FileSystem` (si no, se rechaza con `DriverNoFileSystem`):
 - **Índice del explorador** (`Explorer/DeviceIndex*`): el índice de fondo, la vigilancia y los
   borrados y copias hechos fuera. El explorador en sí ya pasa por `ITargetBrowser` (remoto y celular,
   este con caché de lo visto mientras copia); sin índice, la interfaz relee cada 5 s.
-- **Mover** (`Jobs/CopyEngine.Move.cs`): comprueba en disco que cada destino tiene el fichero completo
-  antes de quitar el origen (`IsComplete` con rutas completas). Debe pasar a `Stat` del driver de
-  cada pierna (`MoveLeg` ya guarda el destino y la ruta relativa).
-- **Diferencias, Espejo y Sincronizar** (`Planning/SyncPlanner.cs`) y **quitar tirando**
-  (`Planning/CopyEngine.Remove.cs`): recorren y borran en el destino.
+- Mover, Diferencias, Espejo, Sincronizar y quitar tirando ya pasan por el driver (`Stat` e
+  `ITargetBrowser`). Sincronizar no mueve entre carpetas en un driver (`ITargetBrowser.Move` solo
+  renombra dentro de la misma): copia el bueno y borra el viejo.
 - **Diario**: guarda la raíz como texto; al restaurar crea drivers de carpeta. Un destino con otro
   driver vuelve cuando el cliente lo registra (`AddTarget(driver)`, por su marca).
-- **Raíz como URI**: hoy la raíz de un driver tiene que ser una ruta absoluta (el engine compone las
-  rutas de destino con `Path.Combine` y las usa como clave). Un `mtp://serie/almacenamiento` necesita
-  que `Transfer` guarde la ruta relativa y que la clave de destino no pase por `Path.GetFullPath`.
 - **`Resume.Checkpoint`**: no existe aún en `TargetConfig`. Cuando llegue, exigirá
   `WritesAtOffset` y se rechazará en `AddTarget` igual que `Unbuffered`.
+
+## Teléfono: vigilar cambios con eventos WPD (descartado)
+
+Para enterarse de lo que se borra o copia en el teléfono desde fuera, WPD avisa con eventos, pero solo
+con la conexión abierta. Tenerla abierta es justo lo que impide al Explorador de Windows usar el
+teléfono («El recurso solicitado ya está en uso»), así que se descarta: la app suelta el teléfono a los
+`MtpDeviceProvider.IdleClose` (2 s) sin uso, y lo borrado desde fuera se nota al volver a mirar la carpeta.

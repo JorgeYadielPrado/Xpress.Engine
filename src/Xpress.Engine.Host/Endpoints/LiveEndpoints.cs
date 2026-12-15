@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// Encender y apagar la página en vivo desde la interfaz local. La página en sí la sirve
 /// <see cref="LiveServer"/> en su propio puerto, sin nada de esta API.
 /// </summary>
-public static class LiveEndpoints
+internal static class LiveEndpoints
 {
     public sealed record LiveRequest(bool? Enabled, bool? ShowFiles);
 
@@ -35,18 +35,19 @@ public static class LiveEndpoints
         {
             var address = request?.Address;
             if (address is not null && !live.Status().Addresses.Contains(address))
-                return Results.BadRequest(new { error = $"Este equipo no tiene la dirección {address}." });
+                return Results.BadRequest(HostTexts.Error("LiveNoSuchAddress", address));
             if (!settings.Live().Enabled)
             {
                 settings.SetLive(true, null);
                 await live.ApplyAsync(ct);
             }
             if (live.LocalUrl() is not { } url)
-                return Results.Problem(live.Status().Error ?? "La página en vivo no está abierta.", statusCode: 409);
+                return Results.Json(live.Status().Error is { } why ? new HostError(why, "LivePortFailed") : HostTexts.Error("LiveNotOpen"), statusCode: 409);
             if (address is not null) url = $"http://{address}:{live.Port}/";
             shell.Launch(url);
             return Results.Ok(live.Status());
-        });
+        })
+            .Produces<LiveStatus>().Fails(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
         return app;
     }
 }

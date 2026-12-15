@@ -33,8 +33,8 @@ internal sealed class TargetSpeed(IClock clock, int samples = 3)
     public double Average { get; private set; }
 
     /// <summary>
-    /// Velocidad del momento: lo escrito en la ventana (<see cref="EngineOptions.SpeedWindow"/>),
-    /// partida en <see cref="EngineOptions.SpeedSamples"/> muestras.
+    /// Velocidad del momento: lo escrito en la ventana (<see cref="TelemetryOptions.SpeedWindow"/>),
+    /// partida en <see cref="TelemetryOptions.SpeedSamples"/> muestras.
     /// </summary>
     public double Current { get; private set; }
 
@@ -56,8 +56,9 @@ internal sealed class TargetSpeed(IClock clock, int samples = 3)
         _lastWritten = written;
 
         if (delta > 0) LastProgressUtc = clock.UtcNow;
-        // Sin nada escribiéndose es 0 al momento, y al volver no arrastra lo de antes.
-        if (!writing) { _currentSamples.Reset(); Current = 0; }
+        // Sin nada escribiéndose, o en pausa, es 0 al momento (no pasa nada en el dispositivo), y al volver
+        // no arrastra lo de antes.
+        if (!writing || paused) { _currentSamples.Reset(); Current = 0; }
         else Current = _currentSamples.Add(interval, delta, window);
 
         // Solo cuenta el tiempo con trabajo y sin pausa: ni pausar ni estar ocioso bajan la media.

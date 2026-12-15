@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Models;
 
 /// <summary>Lo que se puede cambiar de los ajustes (lo que no venga, no se toca).</summary>
-public sealed record SettingsRequest(
+internal sealed record SettingsRequest(
     string? DiskStructure,
     string? MemoryStructure,
     string? CellStructure,
@@ -34,4 +34,17 @@ public sealed record SettingsRequest(
     string? SmallFiles = null,
     int? SmallFileLimitKb = null,
     bool? VerifySize = null,
-    bool? AutoRequeueNoRoom = null);
+    bool? AutoRequeueNoRoom = null,
+    string? Language = null,
+    IReadOnlyList<string>? IndexCellSkip = null,
+    bool? VirtualDisk = null,
+    bool? VirtualMemory = null,
+    bool? VirtualCell = null,
+    bool? HideSkipDisk = null,
+    bool? HideSkipMemory = null,
+    bool? HideSkipCell = null,
+    IReadOnlyList<string>? IndexDiskSkip = null,
+    IReadOnlyList<string>? IndexMemorySkip = null,
+    string? BlockMemory = null,
+    bool? AutoMount = null,
+    string? MtpPause = null);

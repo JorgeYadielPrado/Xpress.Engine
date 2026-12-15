@@ -21,7 +21,7 @@ internal sealed class MemoryManager
         _timings = timings;
         _isolatedBudgets = isolatedBudgets;
         _texts = texts;
-        Shared = new RamBudget(profile.SharedRam, options.SharedChunk);
+        Shared = new RamBudget(profile.SharedRam, options.SharedChunk, options.Memory.Blocks);
         Use(profile);
     }
 
@@ -35,15 +35,15 @@ internal sealed class MemoryManager
     /// <param name="texts">Los textos de los errores.</param>
     public static MemoryManager Create(EngineOptions options, EngineTimings timings, Func<IReadOnlyList<RamBudget>> isolatedBudgets, Texts texts)
     {
-        var profile = MemoryPresets.For(options.Preset, MachineRam(), options.SharedChunk)
+        var profile = MemoryPresets.For(options.Memory.Preset, MachineRam(), options.SharedChunk)
             ?? new MemoryProfile(
                 MemoryPreset.Advanced,
-                options.MemoryMode,
-                options.SharedRam ?? AutoSharedRam(options.SharedChunk, options.KeepFreeRam),
-                options.ProcessRam,
-                options.ExtraRam,
-                options.KeepFreeRam,
-                options.LimitRam);
+                options.Memory.Mode,
+                options.Memory.SharedRam ?? AutoSharedRam(options.SharedChunk, options.Memory.KeepFreeRam),
+                options.Memory.ProcessRam,
+                options.Memory.ExtraRam,
+                options.Memory.KeepFreeRam,
+                options.Memory.LimitRam);
         var sharedRam = profile.SharedRam;
         if (sharedRam <= 0) throw texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.SharedRamPositive);
         if (options.SharedChunk <= 0 || options.SharedChunk > int.MaxValue / 2)
@@ -125,7 +125,7 @@ internal sealed class MemoryManager
     /// <summary>Si el fichero cabe en la RAM libre que el engine puede ocupar (libre − reserva).</summary>
     private bool FitsInFreeRam(long length)
     {
-        if (_options.MemoryProbe?.AvailableBytes() is not long available) return false;
+        if (_options.Memory.Probe?.AvailableBytes() is not long available) return false;
         return length <= Math.Max(0, available - KeepFreeRam);
     }
 
@@ -137,7 +137,7 @@ internal sealed class MemoryManager
     /// </summary>
     public async Task WaitForFreeRamAsync(CancellationToken ct, ReaderStats? stats = null)
     {
-        var probe = _options.MemoryProbe;
+        var probe = _options.Memory.Probe;
         if (probe is null) return;
         try
         {
@@ -173,8 +173,14 @@ internal sealed class MemoryManager
         var retained = Retained();
         if (retained <= _timings.MaintainMinRetained || retained <= inUse) return;
         ReleaseIdle();
-        BlockPool.ReleaseToSystem();
+        BlockPool.ReleaseToSystem(_options.Memory.Blocks, idle: false);
     }
+
+    /// <summary>En reposo, devuelve al sistema lo ya soltado (ver <see cref="BlockPool.ReleaseToSystem"/>).</summary>
+    public void ReleaseIdleToSystem() => BlockPool.ReleaseToSystem(_options.Memory.Blocks, idle: true);
+
+    /// <summary>Búferes nativos vivos de todos los pools (0 con <see cref="BlockMemory.Managed"/>).</summary>
+    public long NativeLiveBytes() => Shared.Pool.NativeLiveBytes + _isolatedBudgets().Sum(b => b.Pool.NativeLiveBytes);
 
     /// <summary>Bytes que los pools guardan libres ahora mismo (no es RAM en uso).</summary>
     public long Retained() => Shared.Pool.RetainedBytes + _isolatedBudgets().Sum(b => b.Pool.RetainedBytes);

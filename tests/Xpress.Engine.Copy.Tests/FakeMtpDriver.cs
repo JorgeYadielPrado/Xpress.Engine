@@ -28,11 +28,19 @@ internal sealed class FakeMtpDriver : ITargetDriver
     private volatile bool _plugged = true;
     private volatile bool _hung;
 
-    public FakeMtpDriver(long capacity = 1L << 40)
+    /// <param name="capacity">Lo que cabe.</param>
+    /// <param name="root">Su raíz; por defecto una ruta que no existe. Un teléfono de verdad trae <c>mtp://serie/almacén/</c>.</param>
+    public FakeMtpDriver(long capacity = 1L << 40, string? root = null)
     {
         _capacity = capacity;
-        Root = Path.Combine(Path.GetTempPath(), "xpress-mtp-" + Guid.NewGuid().ToString("N")[..8]);
+        Root = root ?? Path.Combine(Path.GetTempPath(), "xpress-mtp-" + Guid.NewGuid().ToString("N")[..8]);
     }
+
+    /// <summary>
+    /// Cuántas veces más abrir un parcial dice que el teléfono no está (0x80070141 traducido por el driver)
+    /// aunque <see cref="RootExists"/> siga siendo true: un teléfono que se desconecta y reconecta.
+    /// </summary>
+    public int GoneOnOpen;
 
     public string Root { get; }
 
@@ -63,6 +71,9 @@ internal sealed class FakeMtpDriver : ITargetDriver
 
     /// <summary>Cuántas subidas se descartaron con <c>Revert</c>.</summary>
     public int Reverts { get; private set; }
+
+    /// <summary>Rutas que <see cref="Stat"/> no encuentra, como si las hubieran borrado del teléfono.</summary>
+    public Func<string, bool>? Lost { get; set; }
 
     /// <summary>Se llama al empezar cada escritura (ruta del parcial, bytes ya escritos): para cortar en un momento exacto.</summary>
     public Action<string, long>? BeforeWrite { get; set; }
@@ -142,12 +153,14 @@ internal sealed class FakeMtpDriver : ITargetDriver
     {
         EnsurePlugged();
         lock (_sync)
-            return [.. paths.Select(p => _objects.TryGetValue(Check(p), out var o) ? new TargetFileStat(o.Data.Length, o.Date) : (TargetFileStat?)null)];
+            return [.. paths.Select(p => Lost?.Invoke(Check(p)) != true && _objects.TryGetValue(Check(p), out var o) ? new TargetFileStat(o.Data.Length, o.Date) : (TargetFileStat?)null)];
     }
 
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         EnsurePlugged();
+        if (Volatile.Read(ref GoneOnOpen) > 0 && Interlocked.Decrement(ref GoneOnOpen) >= 0)
+            throw EngineErrors.Reason(ReasonCode.TargetDisconnected);
         var partial = Check(request.Path) + ".xpart";
         lock (_sync)
         {
@@ -166,9 +179,20 @@ internal sealed class FakeMtpDriver : ITargetDriver
         return true;
     }
 
+    /// <summary>Ocupado por otro programa (Windows recién conectado, 0x800700AA): no deja leer la marca.</summary>
+    public volatile bool MarkerBusy;
+
+    public bool TryReadMarker(out Guid? marker)
+    {
+        marker = null;
+        if (RootExists() && MarkerBusy) return false;
+        marker = ReadMarker();
+        return true;
+    }
+
     public Guid? ReadMarker()
     {
-        if (!RootExists()) return null;
+        if (!RootExists() || MarkerBusy) return null;
         lock (_sync)
             return _objects.TryGetValue(MarkerName, out var o) && Guid.TryParse(System.Text.Encoding.UTF8.GetString(o.Data), out var id) ? id : null;
     }

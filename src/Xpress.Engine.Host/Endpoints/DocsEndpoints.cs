@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// <c>POST /api/docs/open</c> la abre en el navegador del sistema. Solo se sirve lo que está en la
 /// lista de recursos, así que ninguna ruta puede salir de la documentación.
 /// </summary>
-public static class DocsEndpoints
+internal static class DocsEndpoints
 {
     private const string Prefix = "docs/";
     private static readonly Assembly Assembly = typeof(DocsEndpoints).Assembly;
@@ -42,12 +42,13 @@ public static class DocsEndpoints
         app.MapPost("/api/docs/open", (HttpRequest request, string? page, string? lang) =>
         {
             page = string.IsNullOrEmpty(page) ? "index" : page;
-            if (!Files.ContainsKey(page + ".html")) return Results.NotFound(new { error = "Esa página de la documentación no existe." });
+            if (!Files.ContainsKey(page + ".html")) return Results.NotFound(HostTexts.Error("DocsPageMissing"));
             var url = $"{request.Scheme}://{request.Host}/docs/{Uri.EscapeDataString(page)}.html";
             if (lang is "es" or "en") url += "?lang=" + lang;
             shell.Launch(url);
-            return Results.Ok(new { url });
-        });
+            return Results.Ok(new UrlResult(url));
+        })
+            .Produces<UrlResult>().Fails(StatusCodes.Status404NotFound);
         return app;
     }
 }

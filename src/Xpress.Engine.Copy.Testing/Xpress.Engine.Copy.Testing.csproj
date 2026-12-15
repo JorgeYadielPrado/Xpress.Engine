@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Copy.Testing</RootNamespace>
+    <!-- net10 (LTS) y net11: el motor solo usa la BCL común a las dos. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Description>Kit para quien escribe un driver de destino: comprueba que cumple el contrato del motor.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Xpress.Engine.Copy\Xpress.Engine.Copy.csproj" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@ using Xpress.Engine.Devices.Platforms;
 
 namespace Xpress.Engine.Devices;
 
+/// <summary>Los proveedores de dispositivos de serie: el del sistema actual y sus piezas.</summary>
 public static class DeviceProvider
 {
     /// <summary>
@@ -134,19 +135,32 @@ public sealed class DeviceWatcher(IDeviceProvider provider) : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private Dictionary<string, DeviceInfo> _present = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Apareció un dispositivo.</summary>
     public event Action<DeviceInfo>? Connected;
+    /// <summary>Un dispositivo dejó de estar.</summary>
     public event Action<DeviceInfo>? Disconnected;
 
+    /// <summary>Los dispositivos vistos en la última revisión.</summary>
     public IReadOnlyCollection<DeviceInfo> Present => _present.Values;
 
-    public void Start(TimeSpan interval) => _ = Task.Run(async () =>
+    /// <summary>Empieza a revisar el proveedor cada <paramref name="interval"/>.</summary>
+    public void Start(TimeSpan interval) => Completion = RunAsync(interval);
+
+    /// <summary>
+    /// El bucle de <see cref="Start"/>: termina al <see cref="Dispose"/>. Ya terminado si no se empezó.
+    /// </summary>
+    public Task Completion { get; private set; } = Task.CompletedTask;
+
+    private async Task RunAsync(TimeSpan interval)
     {
+        // Listar puede tardar: nunca en el hilo de quien llama, que puede ser el de una ventana.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         while (!_stop.IsCancellationRequested)
         {
             try { Check(); } catch (Exception) { /* una revisión fallida no para al vigilante */ }
-            try { await Task.Delay(interval, _stop.Token); } catch (OperationCanceledException) { return; }
+            try { await Task.Delay(interval, _stop.Token).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
         }
-    });
+    }
 
     /// <summary>Revisa una vez y lanza los avisos.</summary>
     public void Check()
@@ -158,7 +172,8 @@ public sealed class DeviceWatcher(IDeviceProvider provider) : IDisposable
         foreach (var added in now.Values.Where(d => !before.ContainsKey(d.Root))) Connected?.Invoke(added);
     }
 
-    public void Dispose() { _stop.Cancel(); _stop.Dispose(); }
+    /// <inheritdoc/>
+    public void Dispose() => _stop.Cancel();
 }
 
 /// <summary>

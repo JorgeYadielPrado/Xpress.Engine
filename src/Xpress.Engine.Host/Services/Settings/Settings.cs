@@ -7,7 +7,7 @@ namespace Xpress.Engine.Host.Services;
 /// Ajustes de la app, guardados en disco. La estructura va por categoría de dispositivo, como en el
 /// Copier: Discos y red, Memorias y Celulares, cada una con su modo.
 /// </summary>
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     public static readonly string[] Modes = ["preserve", "keepFolder", "onlyFiles", "customFolder", "noStructure", "topFolder"];
 
@@ -45,6 +45,9 @@ public sealed partial class Settings
     // Al mover, el origen va a la papelera por defecto: se puede recuperar. «delete» lo borra sin más.
     public string MoveRemoval { get; set; } = "recycle";
 
+    // El idioma del servidor y del engine (ServerCulture.Languages). Por defecto, español: el de la app.
+    public string Language { get; set; } = "es";
+
     // XPRESS_ENGINE_SETTINGS permite usar otro fichero (pruebas con un servidor aparte).
     private static string FilePath => Environment.GetEnvironmentVariable("XPRESS_ENGINE_SETTINGS") is { Length: > 0 } custom
         ? custom
@@ -64,6 +67,7 @@ public sealed partial class Settings
                 var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
                 // La carpeta por defecto era «Xpress_Suite»: quien la tenía sin cambiar pasa a la nueva.
                 if (loaded.CustomFolder == "Xpress_Suite") loaded.CustomFolder = "Xpress_Copy";
+                if (loaded.MtpPause is not ("now" or "file")) loaded.MtpPause = "now";
                 // El nivel lo define el engine: un nombre roto cae en Básico y el preset manda.
                 if (!MemoryPresets.TryParse(loaded.MemoryPreset, out _))
                     loaded.MemoryPreset = MemoryPresets.Name(Preset.Basic);
@@ -94,45 +98,48 @@ public sealed partial class Settings
         }
     }
 
-    public object View(CopyEngine? engine = null)
+    public SettingsView View(CopyEngine? engine = null)
     {
         lock (_sync)
-            return new
-            {
-                DiskStructure, MemoryStructure, CellStructure, CustomFolder, AddDateToCustomFolder, CustomFolderToday = CustomFolderName(),
+            return new(
+                DiskStructure, MemoryStructure, CellStructure, CustomFolder, AddDateToCustomFolder, CustomFolderToday: CustomFolderName(),
                 UnbufferedInternal, UnbufferedNetwork, UnbufferedExternal, UnbufferedMemory, LimitRam, ProcessRamMb, ExtraRamMb, FreeRamGb,
                 SharedRamMb, MemoryMode, MemoryPreset,
                 // Los tres niveles y su reparto para este equipo los da el engine, no el cliente.
-                memory = MemoryCatalog(engine),
-                IndexDisk, IndexMemory, IndexCell,
+                Memory: MemoryCatalog(engine),
+                IndexDisk, IndexMemory, IndexCell, VirtualDisk, VirtualMemory, VirtualCell,
+                HideSkipDisk, HideSkipMemory, HideSkipCell,
+                IndexDiskSkip: DiskSkipFolders, IndexMemorySkip: MemorySkipFolders, IndexCellSkip: CellSkipFolders,
+                IndexDiskSkipDefault: DiskSkipDefault, IndexMemorySkipDefault: MemorySkipDefault, IndexCellSkipDefault: CellSkipDefault,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
-                MoveRemoval,
-                CopyEmptyFiles, SharedChunkMb, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
-                SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom,
+                MoveRemoval, Language, AutoMount,
+                CopyEmptyFiles, SharedChunkMb, BlockMemory, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
+                SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom, MtpPause,
                 // Lo que vale al reiniciar: si el engine en marcha tiene otro valor, la app lo avisa.
-                copyRestartRequired = CopyRestartRequired(engine),
-            };
+                CopyRestartRequired: CopyRestartRequired(engine));
     }
 
 
-    /// <summary>Aplica un cambio. Devuelve el error (en español) o null si todo fue bien.</summary>
-    public string? Apply(SettingsRequest r)
+    /// <summary>Aplica un cambio. Devuelve el error (texto y código fijo) o null si todo fue bien.</summary>
+    public HostError? Apply(SettingsRequest r)
     {
         foreach (var mode in new[] { r.DiskStructure, r.MemoryStructure, r.CellStructure })
-            if (mode is not null && !Modes.Contains(mode)) return $"Estructura desconocida: {mode}";
+            if (mode is not null && !Modes.Contains(mode)) return HostTexts.Error("SettingsUnknownStructure", mode);
         foreach (var mode in new[] { r.IndexDisk, r.IndexMemory, r.IndexCell })
-            if (mode is not null && !IndexModes.Contains(mode)) return $"Modo de indexado desconocido: {mode}";
+            if (mode is not null && !IndexModes.Contains(mode)) return HostTexts.Error("UnknownIndexMode", mode);
         if (r.MemoryMode is not null && !MemoryModes.Contains(r.MemoryMode))
-            return $"Modo de memoria desconocido: {r.MemoryMode}";
+            return HostTexts.Error("SettingsUnknownMemoryMode", r.MemoryMode);
         if (r.MemoryPreset is not null && !MemoryPresets.TryParse(r.MemoryPreset, out _))
-            return $"Nivel de memoria desconocido: {r.MemoryPreset}";
+            return HostTexts.Error("SettingsUnknownMemoryPreset", r.MemoryPreset);
         if (r.MoveRemoval is not null && !MoveRemovals.Contains(r.MoveRemoval))
-            return $"Forma de quitar el origen desconocida: {r.MoveRemoval}";
+            return HostTexts.Error("SettingsUnknownMoveRemoval", r.MoveRemoval);
+        if (r.Language is not null && !Hosting.ServerCulture.Languages.Contains(r.Language, StringComparer.OrdinalIgnoreCase))
+            return HostTexts.Error("SettingsUnknownLanguage", r.Language);
         if (ValidateCopy(r) is { } copyError) return copyError;
         if (r.CustomFolder is { } custom)
         {
             try { _ = Structure.Custom(custom); }
-            catch (ArgumentException) { return "Ese nombre de carpeta personalizada no es válido."; }
+            catch (ArgumentException) { return HostTexts.Error("SettingsBadCustomFolder"); }
         }
 
         lock (_sync)
@@ -156,10 +163,22 @@ public sealed partial class Settings
             if (r.IndexDisk is not null) IndexDisk = NormalizeIndex(r.IndexDisk);
             if (r.IndexMemory is not null) IndexMemory = NormalizeIndex(r.IndexMemory);
             if (r.IndexCell is not null) IndexCell = NormalizeIndex(r.IndexCell);
+            if (r.VirtualDisk is { } vd) VirtualDisk = vd;
+            if (r.VirtualMemory is { } vm) VirtualMemory = vm;
+            if (r.VirtualCell is { } vc) VirtualCell = vc;
+            if (r.MtpPause is "now" or "file") MtpPause = r.MtpPause;
+            if (r.HideSkipDisk is { } hd) HideSkipDisk = hd;
+            if (r.HideSkipMemory is { } hm) HideSkipMemory = hm;
+            if (r.HideSkipCell is { } hc) HideSkipCell = hc;
+            if (r.IndexDiskSkip is not null) DiskSkipFolders = CleanFolders(r.IndexDiskSkip);
+            if (r.IndexMemorySkip is not null) MemorySkipFolders = CleanFolders(r.IndexMemorySkip);
+            if (r.IndexCellSkip is not null) CellSkipFolders = CleanFolders(r.IndexCellSkip);
             if (r.ExplorerStructureDisk is { } ed) ExplorerStructureDisk = ed;
             if (r.ExplorerStructureMemory is { } em2) ExplorerStructureMemory = em2;
             if (r.ExplorerStructureCell is { } ec) ExplorerStructureCell = ec;
             if (r.MoveRemoval is not null) MoveRemoval = r.MoveRemoval;
+            if (r.Language is not null) Language = r.Language.ToLowerInvariant();
+            if (r.AutoMount is { } am) AutoMount = am;
             ApplyCopy(r);
             // El preset manda: Básico e Intermedio aplican lo que resuelve el engine para este equipo.
             ApplyPreset(MemoryPresets.Parse(MemoryPreset));

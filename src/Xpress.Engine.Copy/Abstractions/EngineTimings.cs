@@ -7,6 +7,9 @@ namespace Xpress.Engine.Copy.Internal;
 /// </summary>
 internal sealed class EngineTimings
 {
+    /// <summary>Con el dispositivo ocupado con otra cosa, cuánto espera el fichero antes de volver a la cola.</summary>
+    public TimeSpan BusyPause { get; set; } = TimeSpan.FromSeconds(3);
+
     /// <summary>Cuánto se vigila el dispositivo tras un error antes de contarlo como intento.</summary>
     public TimeSpan DeviceProbeWindow { get; set; } = TimeSpan.FromSeconds(2);
 

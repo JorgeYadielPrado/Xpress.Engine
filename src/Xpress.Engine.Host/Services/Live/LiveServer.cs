@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Services.Live;
 /// <param name="Running">Escuchando ahora.</param>
 /// <param name="Addresses">Las IPv4 de este equipo en la red: la URL es <c>http://ip:puerto/</c>.</param>
 /// <param name="Error">Por qué no se pudo abrir (puerto ocupado…), o null.</param>
-public sealed record LiveStatus(bool Available, bool Enabled, bool ShowFiles, bool Running, int Port, IReadOnlyList<string> Addresses, string? Error);
+internal sealed record LiveStatus(bool Available, bool Enabled, bool ShowFiles, bool Running, int Port, IReadOnlyList<string> Addresses, string? Error);
 
 /// <summary>
 /// La página en vivo: un servidor aparte (su propio Kestrel y su puerto) que solo sabe servir la
@@ -17,7 +17,7 @@ public sealed record LiveStatus(bool Available, bool Enabled, bool ShowFiles, bo
 /// existe en él: no hay manera de llegar a ellas por este puerto. Se abre al encenderla y se cierra
 /// al apagarla; apagada, el puerto no escucha.
 /// </summary>
-public sealed class LiveServer(XpressLiveOptions options, Settings settings, SnapshotBuilder snapshots, DeviceCatalog devices) : IHostedService, IAsyncDisposable
+internal sealed class LiveServer(XpressLiveOptions options, Settings settings, SnapshotBuilder snapshots, DeviceCatalog devices) : IHostedService, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private WebApplication? _app;
@@ -97,7 +97,7 @@ public sealed class LiveServer(XpressLiveOptions options, Settings settings, Sna
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or InvalidOperationException)
         {
             await app.DisposeAsync();
-            _error = $"No se pudo abrir el puerto {options.Port}: {e.Message}";
+            _error = HostTexts.Format("LivePortFailed", options.Port, e.Message);
             return;
         }
         _port = new Uri(app.Urls.First()).Port;
@@ -134,7 +134,7 @@ public sealed class LiveServer(XpressLiveOptions options, Settings settings, Sna
     private static readonly Lazy<string> Page = new(() =>
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("live/index.html")
-            ?? throw new InvalidOperationException("Falta la página en vivo en el ensamblado.");
+            ?? throw new InvalidOperationException("The live page is missing from the assembly.");   // error de compilación: en inglés, no por recursos
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     });

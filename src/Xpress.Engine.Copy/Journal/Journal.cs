@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy;
 
 /// <summary>
 /// Diario de la sesión: lo que el engine aún tiene por copiar, por destino. Lo escribe el propio
-/// engine (<see cref="EngineOptions.JournalPath"/>) para recuperar el trabajo si se va la luz o se
+/// engine (<see cref="StorageOptions.JournalPath"/>) para recuperar el trabajo si se va la luz o se
 /// apaga el equipo a mitad de copia. Con <see cref="CopyEngine.Restore"/> se continúa.
 /// También sirve para guardar una sesión con nombre y cargarla más tarde, como el Copier.
 /// </summary>

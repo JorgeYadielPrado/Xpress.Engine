@@ -32,6 +32,8 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         };
         public ManualResetEventSlim Edits { get; } = new(true);
         public string? BusyWith { get; set; }
+        /// <summary>Lo que lanza el próximo crear carpeta (un error que no es de E/S, como los de WPD).</summary>
+        public Exception? CreateFails { get; set; }
         public TimeSpan WriteDelay { get; set; }
 
         public bool RootExists() => _disk.RootExists();
@@ -51,7 +53,12 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false) => _disk.List(folder, recursive, hidden);
         public TargetEntry? Entry(string path) => _disk.Entry(path);
         public (long Free, long Total)? Space() => _disk.Space();
-        public void CreateFolder(string path) { Edits.Wait(); _disk.CreateFolder(path); }
+        public void CreateFolder(string path)
+        {
+            Edits.Wait();
+            if (CreateFails is { } e) { CreateFails = null; throw e; }
+            _disk.CreateFolder(path);
+        }
         public void Move(string from, string to) { Edits.Wait(); _disk.Move(from, to); }
         public void Delete(string path) { Edits.Wait(); _disk.Delete(path); }
 
@@ -139,6 +146,36 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
     }
 
     [Fact]
+    public async Task With_the_virtual_explorer_exploring_never_pauses_the_copy()
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var (_, inner) = AddPhone("SERIE5", "int");
+        var (_, sd) = AddPhone("SERIE5", "sd");
+        inner.Explorer.SetVirtual(true);
+
+        // Abierto en virtual: ni este almacenamiento ni el otro se paran, y lo que se manda copiar termina.
+        var open = await (await host.Http.PostAsync($"/api/targets/{inner.Id}/explore", null, Ct)).EnsureSuccessStatusCode()
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.False(open.GetProperty("pausesCopy").GetBoolean());
+        Assert.False(inner.IsPaused);
+        Assert.False(sd.IsPaused);
+        var job = engine.Copy([MakeShow("origen-virtual", 3, 100_000)], [inner]);
+        Assert.Equal(3, (await job.Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct)).Completed);
+        Assert.False((await TargetView(inner.Id)).GetProperty("exploring").GetBoolean());
+        (await host.Http.DeleteAsync($"/api/targets/{inner.Id}/explore", Ct)).EnsureSuccessStatusCode();
+
+        // Abierto sin virtual (pausa) y pasado a virtual: el siguiente vistazo lo reanuda.
+        inner.Explorer.SetVirtual(false);
+        (await host.Http.PostAsync($"/api/targets/{inner.Id}/explore", null, Ct)).EnsureSuccessStatusCode();
+        Assert.True(inner.IsPaused);
+        inner.Explorer.SetVirtual(true);
+        (await host.Http.GetAsync($"/api/targets/{inner.Id}/browse", Ct)).EnsureSuccessStatusCode();
+        Assert.False(inner.IsPaused);
+        Assert.False(sd.IsPaused);
+        (await host.Http.DeleteAsync($"/api/targets/{inner.Id}/explore", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task An_explorer_that_stops_looking_expires_and_a_manual_pause_wins()
     {
         var engine = host.Services.GetRequiredService<CopyEngine>();
@@ -208,6 +245,92 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         // Sus ficheros no se abren desde aquí.
         var launch = await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/launch", new { path = "Fotos/b.jpg" }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, launch.StatusCode);
+    }
+
+    [Fact]
+    public async Task Creating_or_renaming_in_the_queue_never_shows_as_deleting()
+    {
+        // Crear y renombrar van por la cola de borrados del teléfono, pero no son borrados: la foto no
+        // dice «borrando» mientras esperan ni mientras se hacen.
+        var (phone, t) = AddPhone("SERIE9", "int");
+        Directory.CreateDirectory(Path.Combine(host.DataDir, "tel-SERIE9-int", "Fotos"));
+        File.WriteAllBytes(Path.Combine(host.DataDir, "tel-SERIE9-int", "Fotos", "a.jpg"), new byte[10]);
+        var deletes = host.Services.GetRequiredService<DeleteService>();
+
+        phone.Edits.Reset();   // el teléfono está terminando un fichero: lo primero queda en curso y lo demás en cola
+        var created = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(created.GetProperty("pending").GetBoolean());
+        var renamed = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/rename", new { path = "Fotos/a.jpg", name = "b.jpg" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(renamed.GetProperty("pending").GetBoolean());
+
+        Assert.Null(deletes.StatusOf(t.Id));
+        var snapshot = await host.Http.GetFromJsonAsync<JsonElement>("/api/snapshot", Ct);
+        var view = snapshot.GetProperty("targets").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == t.Id);
+        Assert.True(!view.TryGetProperty("deleting", out var deleting) || deleting.ValueKind == JsonValueKind.Null);
+
+        phone.Edits.Set();
+        await WaitUntilAsync(() => Task.FromResult(
+            Directory.Exists(Path.Combine(host.DataDir, "tel-SERIE9-int", "Nueva"))
+            && File.Exists(Path.Combine(host.DataDir, "tel-SERIE9-int", "Fotos", "b.jpg"))), "creada y renombrado");
+        Assert.Null(deletes.StatusOf(t.Id));
+    }
+
+    [Fact]
+    public async Task A_create_that_fails_with_any_error_is_reported_and_the_queue_keeps_working()
+    {
+        var (phone, t) = AddPhone("SERIE4", "int");
+        var feed = host.Services.GetRequiredService<EventFeed>();
+        var before = feed.Since(0).LastOrDefault()?.Seq ?? 0;
+
+        // Espera su turno y falla con un error que no es de E/S: se avisa, no se pierde.
+        phone.Edits.Reset();
+        phone.CreateFails = new System.Runtime.InteropServices.COMException("WPD: el teléfono dijo que no");
+        var created = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(created.GetProperty("pending").GetBoolean());
+        phone.Edits.Set();
+        await WaitUntilAsync(() => Task.FromResult(feed.Since(before).Any(n => n.Text.Contains("el teléfono dijo que no"))), "el aviso del fallo");
+
+        // Sin esperar turno, el error va en la respuesta.
+        phone.CreateFails = new InvalidCastException("raro");
+        var direct = await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct);
+        Assert.False(direct.IsSuccessStatusCode);
+        Assert.Contains("raro", await direct.Content.ReadAsStringAsync(Ct));
+
+        // La cola sigue viva: el siguiente se hace.
+        var ok = await (await host.Http.PostAsJsonAsync($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva" }, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Nueva", ok.GetProperty("path").GetString());
+        Assert.True(Directory.Exists(Path.Combine(host.DataDir, "tel-SERIE4-int", "Nueva")));
+    }
+
+    [Fact]
+    public async Task A_new_folder_waiting_its_turn_comes_back_with_its_path_and_is_created_with_the_name_typed()
+    {
+        var (phone, t) = AddPhone("SERIE6", "int");
+        var dir = Path.Combine(host.DataDir, "tel-SERIE6-int");
+        async Task<JsonElement> Post(string url, object body) =>
+            (await (await host.Http.PostAsJsonAsync(url, body, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct));
+
+        // El teléfono está con otra cosa (la primera carpeta, que ya empezó): la segunda espera detrás.
+        phone.Edits.Reset();
+        var first = await Post($"/api/targets/{t.Id}/folder", new { path = "", name = "Primera" });
+        Assert.True(first.GetProperty("pending").GetBoolean());
+        var created = await Post($"/api/targets/{t.Id}/folder", new { path = "", name = "Nueva carpeta" });
+        Assert.True(created.GetProperty("pending").GetBoolean());
+        Assert.Equal("Nueva carpeta", created.GetProperty("path").GetString());   // la interfaz pide el nombre aquí
+
+        // Se escribe su nombre mientras espera: se crea ya con ese, sin pasar por «Nueva carpeta».
+        var renamed = await Post($"/api/targets/{t.Id}/rename", new { path = "Nueva carpeta", name = "Viaje" });
+        Assert.Equal("Viaje", renamed.GetProperty("path").GetString());
+        var listing = await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{t.Id}/browse", Ct);
+        Assert.Contains(listing.GetProperty("entries").EnumerateArray(), e => e.GetProperty("name").GetString() == "Viaje");
+
+        phone.Edits.Set();
+        await WaitUntilAsync(() => Task.FromResult(Directory.Exists(Path.Combine(dir, "Viaje")) && Directory.Exists(Path.Combine(dir, "Primera"))), "las dos carpetas");
+        Assert.False(Directory.Exists(Path.Combine(dir, "Nueva carpeta")));
     }
 
     [Fact]

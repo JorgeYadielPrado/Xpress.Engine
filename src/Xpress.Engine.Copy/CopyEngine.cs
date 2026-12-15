@@ -13,7 +13,7 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     // El estado transaccional (destinos, transferencias, rutas ocupadas) y su candado.
     private readonly EngineState _state = new();
     private readonly CancellationTokenSource _shutdown = new();
-    private readonly EventHub _hub = new();
+    private readonly EventHub _hub;
     private readonly HistoryLog _history;
     private readonly SessionJournal _journal;
     // Peticiones de copia: se planifican en segundo plano, en orden de llegada.
@@ -38,6 +38,7 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     private CopyEngine(EngineOptions options, ResolvedServices services)
     {
         Clock = services.Clock;
+        _hub = new EventHub(Clock);
         Timings = services.Timings;
         FileFilter = services.FileFilter;
         PriorityStrategy = services.PriorityStrategy;
@@ -47,11 +48,11 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         _recycleBin = services.RecycleBin;
         _moves = new MoveLedger(_state);
         Texts = Texts.For(options.Culture);
+        if (options.Validate() is { } invalid) throw Texts.Error(m => InvalidOptions(invalid, m, nameof(options)), invalid);
         // Un preset manda: se resuelve para la RAM del equipo y sustituye a los valores sueltos.
-        Memory = MemoryManager.Create(options, Timings, IsolatedBudgets, Texts);
-        if (options.TelemetryInterval <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.TelemetryIntervalPositive);
-        if (options.StallTimeout <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.StallTimeoutPositive);
-        if (options.SpeedSamples < 1) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(options), m), MessageCode.SpeedSamplesPositive);
+        Ram = MemoryManager.Create(options, Timings, IsolatedBudgets, Texts);
+        Memory = new EngineMemory(Ram);
+        Readers = new EngineReaders(this);
 
         Options = options;
         _health = new HealthMonitor(Clock, Texts, _shutdown.Token);
@@ -59,21 +60,21 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         Guard = new IoGuard(options, _background);
         _markers = new SessionMarkerService(Clock);
         _reconnect = new ReconnectMonitor(this, _health, Clock, Timings);
-        _readers = new ReaderRegistry(Sync, volume => new SharedReader(this, volume), options.SpeedSamples);
+        _readers = new ReaderRegistry(Sync, volume => new SharedReader(this, volume), options.Telemetry.SpeedSamples);
         _explorer = new ExplorerService(this, options, Clock, Io, Texts, _shutdown.Token);
         _journal = new SessionJournal(services.JournalStore, Clock, Timings, GetJournal);
         // El historial de serie se crea aquí, tras validar: si las opciones no valen, no queda un hilo abierto.
         _history = services.HistorySink is { } sink
             ? new HistoryLog(sink, ownsSink: false, Clock)
-            : new HistoryLog(options.HistoryDir is { Length: > 0 } dir ? new FileHistorySink(dir) : null, ownsSink: true, Clock);
+            : new HistoryLog(options.Storage.HistoryDir is { Length: > 0 } dir ? new FileHistorySink(dir) : null, ownsSink: true, Clock);
 
-        _telemetryService = new TelemetryService(this, Memory, _journal, _health, _background, Io, Clock, options, Timings);
+        _telemetryService = new TelemetryService(this, Ram, _journal, _health, _background, Io, Clock, options, Timings);
 
         // Los servicios de fondo arrancan los últimos, con todo lo demás ya listo. Se supervisan: si
         // uno falla, se registra y se reinicia. Un bucle nunca puede quedarse muerto en silencio.
-        _telemetry = _health.SuperviseAsync("telemetría", _telemetryService.RunAsync, _shutdown.Token);
-        _planner = _health.SuperviseAsync("planificador", RunPlannerAsync, _shutdown.Token);
-        _watch = _health.SuperviseAsync("reconexión", _reconnect.RunAsync, _shutdown.Token);
+        _telemetry = _health.SuperviseAsync(MessageCode.HealthTelemetry, _telemetryService.RunAsync, _shutdown.Token);
+        _planner = _health.SuperviseAsync(MessageCode.HealthPlanner, RunPlannerAsync, _shutdown.Token);
+        _watch = _health.SuperviseAsync(MessageCode.HealthReconnect, _reconnect.RunAsync, _shutdown.Token);
     }
 
     /// <summary>Crea un engine. Sin argumentos, usa los valores por defecto.</summary>
@@ -137,6 +138,7 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     /// <summary>Si el dispositivo de un destino está.</summary>
     internal IDeviceProbe DeviceProbe { get; }
 
+    /// <inheritdoc/>
     public EngineOptions Options { get; }
 
     /// <summary>
@@ -145,19 +147,21 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
     /// </summary>
     public IAsyncEnumerable<CopyEvent> Events => _hub.Subscribe(_shutdown.Token);
 
+    /// <inheritdoc/>
     public IAsyncEnumerable<CopyEvent> SubscribeEvents(CancellationToken ct = default) => _hub.Subscribe(ct);
 
+    /// <summary>El reparto de eventos, para los tests: saber si un lector ya tiene todo lo publicado.</summary>
+    internal EventHub Hub => _hub;
+
+    /// <inheritdoc/>
     public IReadOnlyList<Target> Targets
     {
         get { lock (Sync) return [.. _state.Targets]; }
     }
 
-    /// <summary>
-    /// Registra un dispositivo como destino. Si es uno que se había desconectado (lo reconoce por su
-    /// marca de sesión o, con más cautela, por su identidad), devuelve <b>ese mismo</b> destino, ya
-    /// reenganchado en la nueva ruta y con su sesión intacta. Si ya hay uno conectado en esa ruta,
-    /// lo devuelve (la configuración debe coincidir o no indicarse).
-    /// </summary>
+    /// <summary>Lo que se espera al cerrar a la E/S abandonada antes de seguir cerrando.</summary>
+    internal static readonly TimeSpan AbandonedOnClose = TimeSpan.FromSeconds(5);
+
     /// <summary>Pausa general: está todo el engine en pausa (<see cref="Pause"/>).</summary>
     public bool IsPaused => Volatile.Read(ref _paused);
 
@@ -205,19 +209,22 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
                 throw Texts.Error(m => new ArgumentException(m, nameof(to)), MessageCode.TargetsNotRegistered);
         }
         options ??= new CopyOptions();
-        if (options.Retries < 0) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.RetriesNegative);
-        if (options.RetryDelays is null || options.RetryDelays.Any(d => d < TimeSpan.Zero))
-            throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.RetryDelaysNegative);
+        if (options.Validate() is { } invalid) throw Texts.Error(m => new ArgumentException(m, nameof(options)), invalid);
         ValidateMove(options);
-        // Mover y los modos que borran miran y tocan el destino como carpeta: solo con un driver de carpetas.
-        if ((options.Move is not null || options.Mode != CopyMode.Copy)
-            && targets.FirstOrDefault(t => !t.Driver.Capabilities.FileSystem) is { } other)
+        // Los modos que borran recorren y tocan el destino: como carpeta, o por su driver si sabe mirar y borrar.
+        if (options.Mode != CopyMode.Copy
+            && targets.FirstOrDefault(t => !t.Driver.Capabilities.FileSystem && t.Driver is not ITargetBrowser) is { } other)
             throw Texts.Error(m => new NotSupportedException(m), MessageCode.DriverNoFileSystem, other.Root);
 
         var job = new CopyJob(this, _state.NextJobId(), targets, options);
         Enqueue(job, paths, fixedItems);
         return job;
     }
+
+    /// <summary>La excepción de unas opciones del engine que no valen (la de siempre para cada código).</summary>
+    private static Exception InvalidOptions(MessageCode code, string message, string parameter) => code == MessageCode.SpeedSamplesPositive
+        ? new ArgumentOutOfRangeException(parameter, message)
+        : new ArgumentException(message, parameter);
 
     /// <summary>
     /// «Clonar lista»: da a otros destinos lo mismo que tiene <paramref name="from"/> en la sesión (lo
@@ -248,6 +255,7 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         return Copy([], targets, options, items);
     }
 
+    /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         if (_shutdown.IsCancellationRequested) return;
@@ -285,13 +293,17 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
 
         // Las marcas de sesión pendientes (se ponen o quitan en otro hilo) terminan antes de cerrar.
         // Igual con las tareas de fondo (comprobar un dispositivo, cortar su E/S), que pueden lanzar otras.
-        await _background.DrainAsync(Options.StallTimeout).ConfigureAwait(false);
+        // Lo abandonado (E/S que no respondió) ya se dio por perdido: al cerrar se le dan unos segundos
+        // para soltar lo suyo, no el plazo entero; esperar más solo deja el proceso vivo sin hacer nada.
+        await _background.DrainAsync(TimeSpan.FromTicks(Math.Min(Options.StallTimeout.Ticks, AbandonedOnClose.Ticks))).ConfigureAwait(false);
 
         // Lo que quedó en cola o esperando un reintento se cierra como cancelado.
         lock (Sync)
         {
             foreach (var t in _state.Transfers.Values.ToList()) OnCancelled(t);
         }
+        // Los búferes guardados se sueltan: con memoria nativa, si no, nadie los liberaría.
+        Ram.ReleaseIdle();
         await _history.DisposeAsync().ConfigureAwait(false);
         _hub.Complete();
         _shutdown.Dispose();

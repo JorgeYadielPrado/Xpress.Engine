@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 0.x: la API pública aún puede cambiar. En 1.0.0 se fija y se activa PackageValidationBaselineVersion. -->
+    <Version>0.9.0</Version>
   </PropertyGroup>
   <!-- Open source: Apache-2.0 (LICENSE y NOTICE en la raíz). -->
   <PropertyGroup>
@@ -16,6 +18,23 @@
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+  <!-- Paquetes: versión por etiqueta git (MinVer: v1.2.3 → 1.2.3; sin etiqueta, 0.0.0-alpha.0.N),
+       símbolos .snupkg, SourceLink (lo trae el SDK para GitHub) y compilación determinista. -->
+  <PropertyGroup>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- Comprueba al empaquetar que las versiones net10 y net11 exponen lo mismo. Cuando salga la
+         primera versión, se añade PackageValidationBaselineVersion para vigilar los cambios que rompen. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MinVer" Version="6.0.0" PrivateAssets="all" />
+  </ItemGroup>
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)NOTICE" Pack="true" PackagePath="/" Visible="false" />

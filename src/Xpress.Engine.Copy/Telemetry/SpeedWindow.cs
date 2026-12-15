@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Copy.Internal;
 
 /// <summary>
-/// Velocidad del momento: lo movido en los últimos segundos (<see cref="EngineOptions.SpeedWindow"/>)
+/// Velocidad del momento: lo movido en los últimos segundos (<see cref="TelemetryOptions.SpeedWindow"/>)
 /// entre ese tiempo. No arrastra el pasado como una media de sesión ni salta con cada intervalo como
 /// una muestra suelta. No es seguro entre hilos: lo usa solo el bucle de telemetría (o bajo el
 /// candado de quien lo contiene).

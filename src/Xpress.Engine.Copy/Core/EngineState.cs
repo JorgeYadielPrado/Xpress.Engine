@@ -22,8 +22,12 @@ internal sealed class EngineState
     /// <summary>Transferencias no terminadas, por id (para cancelar). Las terminadas se quitan. Bajo el candado.</summary>
     public Dictionary<long, Transfer> Transfers { get; } = [];
 
-    /// <summary>Rutas de destino con una transferencia no terminada: nunca dos copias hacia el mismo fichero. Bajo el candado.</summary>
-    public Dictionary<string, Transfer> ActiveDestinations { get; } = new(Planner.PathComparer);
+    /// <summary>
+    /// Rutas de destino con una transferencia no terminada: nunca dos copias hacia el mismo fichero. Se
+    /// cambia bajo el candado; se puede leer sin él (el explorador pregunta desde su propio candado y no
+    /// debe coger el del núcleo: sería un interbloqueo con quien entrega con el del núcleo cogido).
+    /// </summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, Transfer> ActiveDestinations { get; } = new(Planner.PathComparer);
 
     /// <summary>
     /// Quién puede leer todavía cada origen: transferencias sin terminar y fallidas que se pueden

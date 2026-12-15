@@ -1,11 +1,11 @@
 namespace Xpress.Engine.Host.Services.Live;
 
 /// <summary>Lo que ve el cliente: solo nombres de dispositivo y cómo va; nunca rutas.</summary>
-public sealed record LiveState(bool Paused, IReadOnlyList<LiveTarget> Targets, DateTimeOffset Updated);
+internal sealed record LiveState(bool Paused, IReadOnlyList<LiveTarget> Targets, DateTimeOffset Updated);
 
 /// <summary>Un dispositivo en la página en vivo. <c>File</c> solo si el usuario lo permite.
 /// <c>Kind</c> es el tipo (memory, cell, external…) para su icono; <c>FilesNoRoom</c>, los que no caben.</summary>
-public sealed record LiveTarget(
+internal sealed record LiveTarget(
     int Id, string Name, string? Kind, string State, double Percent,
     int FilesDone, int FilesTotal, int FilesFailed, int FilesNoRoom,
     long BytesDone, long BytesTotal, double Speed, int? EtaSeconds, CurrentFile? File);

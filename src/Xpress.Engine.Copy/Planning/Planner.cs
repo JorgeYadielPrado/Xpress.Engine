@@ -25,8 +25,8 @@ internal static class Planner
             var full = Path.GetFullPath(item);
             if (File.Exists(full))
             {
-                // La marca de sesión nunca se copia, ni tirada suelta.
-                if (!SessionMarker.IsMarker(full)) files.Add(Describe(full, volumeOf(full), dropFolder: null));
+                // La marca de sesión y los parciales nunca se copian, ni tirados sueltos.
+                if (!IsEngineFile(full)) files.Add(Describe(full, volumeOf(full), dropFolder: null));
             }
             else if (Directory.Exists(full))
             {
@@ -51,10 +51,18 @@ internal static class Planner
         new FileSystemEnumerable<string>(root, (ref entry) => entry.ToFullPath(), Enumeration)
         {
             ShouldIncludePredicate = (ref entry) => !entry.IsDirectory
-                && !SessionMarker.IsMarker(entry.FileName.ToString())
+                && !IsEngineFile(entry.FileName.ToString())
                 && filter.IncludeFile(entry.ToFullPath(), entry.Attributes, entry.Length),
             ShouldRecursePredicate = (ref entry) => filter.IncludeFolder(entry.ToFullPath(), entry.Attributes),
         };
+
+    /// <summary>
+    /// Ficheros del propio engine, que nunca se copian: la marca de sesión y los parciales
+    /// (<c>.xpart</c>, restos de una copia cortada). Un <c>a.bin.xpart</c> copiado chocaría con el
+    /// parcial de <c>a.bin</c> en el destino, y la limpieza lo tomaría por un resto.
+    /// </summary>
+    public static bool IsEngineFile(string pathOrName) =>
+        SessionMarker.IsMarker(pathOrName) || pathOrName.EndsWith(PartFiles.Extension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Vuelve a leer tamaño y fecha del origen (al empezar cada intento).</summary>
     public static SourceFile Refresh(SourceFile file)

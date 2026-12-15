@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Services.Network;
 /// para el puerto de los otros equipos. Los demás lo reconocen por la huella del certificado, que
 /// fijan al emparejar: si cambia, dejan de confiar.
 /// </summary>
-public sealed class PeerIdentity
+internal sealed class PeerIdentity
 {
     private PeerIdentity(Guid id, string name, X509Certificate2 certificate)
     {

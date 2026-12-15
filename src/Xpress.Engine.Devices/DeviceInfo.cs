@@ -22,7 +22,36 @@ public enum DeviceKind
 /// <summary>Por dónde está conectado el disco físico. Es informativo: el tipo ya está en <see cref="DeviceKind"/>.</summary>
 public enum DeviceBus
 {
-    Unknown, Usb, Sata, Nvme, Sas, Raid, Scsi, Ata, SdCard, Thunderbolt, FireWire, AppleFabric, Spaces, Virtual, Network,
+    /// <summary>No se sabe.</summary>
+    Unknown,
+    /// <summary>USB.</summary>
+    Usb,
+    /// <summary>SATA.</summary>
+    Sata,
+    /// <summary>NVMe.</summary>
+    Nvme,
+    /// <summary>SAS.</summary>
+    Sas,
+    /// <summary>RAID.</summary>
+    Raid,
+    /// <summary>SCSI.</summary>
+    Scsi,
+    /// <summary>ATA (IDE).</summary>
+    Ata,
+    /// <summary>Lector de tarjetas SD.</summary>
+    SdCard,
+    /// <summary>Thunderbolt.</summary>
+    Thunderbolt,
+    /// <summary>FireWire.</summary>
+    FireWire,
+    /// <summary>El almacenamiento interno de un Mac con Apple silicon.</summary>
+    AppleFabric,
+    /// <summary>Espacios de almacenamiento de Windows.</summary>
+    Spaces,
+    /// <summary>Disco virtual (imagen montada, máquina virtual).</summary>
+    Virtual,
+    /// <summary>Red.</summary>
+    Network,
 }
 
 /// <summary>

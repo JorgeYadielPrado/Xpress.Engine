@@ -35,4 +35,24 @@ public static class EngineErrors
     /// o <see cref="ReasonCode.TargetUnavailable"/>).
     /// </summary>
     public static IOException Reason(ReasonCode code, params object?[] args) => new ReasonIOException(code, args);
+
+    /// <summary>
+    /// Una excepción del tipo que se quiera (<see cref="FileNotFoundException"/>…) con una razón del
+    /// engine: lleva su código y sus datos, y el engine la traduce a su idioma como las suyas. Su texto
+    /// sale en <see cref="System.Globalization.CultureInfo.CurrentUICulture"/>. A diferencia de
+    /// <see cref="Reason(ReasonCode, object?[])"/>, el engine la clasifica por su tipo, como un error
+    /// del sistema (desconexión, reintento…).
+    /// </summary>
+    public static E Reason<E>(Func<string, E> create, ReasonCode code, params object?[] args) where E : Exception
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        return Texts.Current.Error(create, code, args);
+    }
+
+    /// <summary>Lo mismo con un mensaje del engine (<see cref="MessageCode"/>): errores de uso, no de copia.</summary>
+    public static E Message<E>(Func<string, E> create, MessageCode code, params object?[] args) where E : Exception
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        return Texts.Current.Error(create, code, args);
+    }
 }

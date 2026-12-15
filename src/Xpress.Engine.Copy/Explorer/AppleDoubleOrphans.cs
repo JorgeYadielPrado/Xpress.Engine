@@ -71,10 +71,21 @@ internal static class AppleDoubleOrphans
     /// carpeta por su nombre compuesto quitando antes sus «._» huérfanos. Un solo intento, sin esperas.
     /// En Windows, <see cref="Directory.Delete(string, bool)"/> tal cual. Devuelve si ya no está.
     /// </summary>
-    public static bool DeleteTree(string folder, CancellationToken ct = default)
+    /// <param name="folder">La carpeta a borrar.</param>
+    /// <param name="ct">Para parar entre un fichero y el siguiente.</param>
+    /// <param name="before">Antes de cada fichero (el gancho de E/S del engine); si lanza, ese fichero se queda.</param>
+    public static bool DeleteTree(string folder, CancellationToken ct = default, Action<string>? before = null)
     {
         if (OperatingSystem.IsWindows())
         {
+            // El gancho decide por cada fichero; si alguno no se deja, la carpeta se queda entera esta vez.
+            if (before is not null)
+                foreach (var file in Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+                {
+                    if (ct.IsCancellationRequested) return false;
+                    try { before(file); }
+                    catch (IOException) { return false; }
+                }
             Directory.Delete(folder, recursive: true);
             return true;
         }
@@ -93,7 +104,7 @@ internal static class AppleDoubleOrphans
         foreach (var sub in subs)
         {
             if (ct.IsCancellationRequested) return false;
-            all &= DeleteTree(sub, ct);
+            all &= DeleteTree(sub, ct, before);
         }
         foreach (var file in files)
         {
@@ -101,6 +112,7 @@ internal static class AppleDoubleOrphans
             if (!File.Exists(file)) continue;   // un «._» que se fue con su fichero, o huérfano (abajo)
             try
             {
+                before?.Invoke(file);
                 if (!DeleteFile(file) && !IsSidecar(file)) all = false;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

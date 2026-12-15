@@ -1,9 +1,18 @@
+using System.ComponentModel.DataAnnotations;
 using Xpress.Engine.Devices;
 
 namespace Xpress.Engine.Host.Models;
 
 /// <summary>Un dispositivo montado que se puede usar como destino.</summary>
 /// <param name="Id">Identificador estable del volumen (para recordar el tipo elegido a mano).</param>
+/// <param name="Name">Nombre para enseñar: la etiqueta del volumen o, sin ella, el de su tipo.</param>
+/// <param name="Root">Raíz montada.</param>
+/// <param name="TotalBytes">Capacidad.</param>
+/// <param name="FreeBytes">Espacio libre.</param>
+/// <param name="Format">Sistema de ficheros (NTFS, APFS, exFAT…).</param>
+/// <param name="TargetId">El destino del engine que lo usa, si está activado.</param>
+/// <param name="Model">Modelo del dispositivo, si se sabe.</param>
+/// <param name="Identity">Su identidad para reengancharlo (no sale en el JSON).</param>
 /// <param name="IsSystem">El disco del propio equipo: se lista, pero nunca se activa solo (suele ser el origen).</param>
 /// <param name="Kind">Tipo efectivo, como en el Copier: boot, hdd, external, memory, cell, network.</param>
 /// <param name="DetectedKind">El tipo que detectó el sistema; distinto de <paramref name="Kind"/> si se cambió a mano.</param>
@@ -16,10 +25,12 @@ namespace Xpress.Engine.Host.Models;
 /// <param name="Alias">Alias que le puso el usuario; si lo tiene, se enseña en lugar de <paramref name="Name"/>.</param>
 public sealed record Device(
     string Id, string Name, string Root, long TotalBytes, long FreeBytes, string Format, bool IsSystem, int? TargetId,
-    string Kind, string DetectedKind, string Bus, string? Model, bool Visible, bool CanDelete,
-    string IndexDepth, string IndexCategory, DeviceIndexState? Index,
+    [property: AllowedValues("boot", "hdd", "external", "memory", "cell", "network")] string Kind,
+    [property: AllowedValues("boot", "hdd", "external", "memory", "cell", "network")] string DetectedKind, string Bus, string? Model, bool Visible, bool CanDelete,
+    [property: AllowedValues("off", "root", "two", "full")] string IndexDepth,
+    [property: AllowedValues("off", "root", "two", "full")] string IndexCategory, DeviceIndexState? Index,
     [property: System.Text.Json.Serialization.JsonIgnore] DeviceIdentity Identity,
     string? Alias = null);
 
 /// <summary>Progreso del indexado de un dispositivo.</summary>
-public sealed record DeviceIndexState(string Depth, int Folders, int Pending, bool Complete, long Reads);
+public sealed record DeviceIndexState([property: AllowedValues("off", "root", "two", "full")] string Depth, int Folders, int Pending, bool Complete, long Reads);

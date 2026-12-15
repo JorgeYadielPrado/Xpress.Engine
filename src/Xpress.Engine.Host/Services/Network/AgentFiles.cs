@@ -4,25 +4,25 @@ using Xpress.Engine.Devices;
 namespace Xpress.Engine.Host.Services.Network;
 
 /// <summary>Lo que pide el otro equipo para empezar un fichero.</summary>
-public sealed record AgentPartRequest(string Path, long Length, DateTime LastWriteUtc, VerifyMode Verify);
+internal sealed record AgentPartRequest(string Path, long Length, DateTime LastWriteUtc, VerifyMode Verify);
 
 /// <summary>El parcial abierto, y los que hubo que dejar (si el de siempre no se podía usar).</summary>
-public sealed record AgentPartOpened(Guid Id, string Path, IReadOnlyList<string> Abandoned);
+internal sealed record AgentPartOpened(Guid Id, string Path, IReadOnlyList<string> Abandoned);
 
 /// <summary>Cómo está un disco de este equipo, para el que copia desde otro.</summary>
-public sealed record AgentDeviceState(bool Exists, bool Responds, long? Free);
+internal sealed record AgentDeviceState(bool Exists, bool Responds, long? Free);
 
 /// <summary>Lo que hay en una carpeta (null si no existe), envuelto para que null viaje como tal.</summary>
-public sealed record AgentListing(IReadOnlyList<TargetEntry>? Entries);
+internal sealed record AgentListing(IReadOnlyList<TargetEntry>? Entries);
 
 /// <summary>Un fichero o carpeta, o null si no existe.</summary>
-public sealed record AgentFound(TargetEntry? Entry);
+internal sealed record AgentFound(TargetEntry? Entry);
 
 /// <summary>Bytes libres y capacidad de un disco.</summary>
-public sealed record AgentSpace(long Free, long Total);
+internal sealed record AgentSpace(long Free, long Total);
 
 /// <summary>Renombrar dentro del disco.</summary>
-public sealed record AgentMove(string From, string To);
+internal sealed record AgentMove(string From, string To);
 
 /// <summary>Lo que otro equipo está copiando (o acaba de copiar) a un disco de este.</summary>
 /// <param name="Device">Id del disco de este equipo.</param>
@@ -34,7 +34,7 @@ public sealed record AgentMove(string From, string To);
 /// <param name="Bytes">Bytes recibidos en esta tanda.</param>
 /// <param name="Active">Está llegando algo ahora.</param>
 /// <param name="LastUtc">Lo último que llegó.</param>
-public sealed record NetworkIncoming(string Device, string DeviceName, string? File, long FileBytes, long FileLength,
+internal sealed record NetworkIncoming(string Device, string DeviceName, string? File, long FileBytes, long FileLength,
     int Files, long Bytes, bool Active, DateTime LastUtc);
 
 /// <summary>
@@ -43,7 +43,7 @@ public sealed record NetworkIncoming(string Device, string DeviceName, string? F
 /// un disco local: <c>.xpart</c>, verificar, renombrar al final y la marca de sesión. Solo en
 /// discos que este equipo enseña (un disco oculto aquí no existe para los demás), y nunca fuera de su raíz.
 /// </summary>
-public sealed class AgentFiles(DeviceCatalog devices, EventFeed feed)
+internal sealed class AgentFiles(DeviceCatalog devices, EventFeed feed)
 {
     private static readonly TimeSpan IdlePart = TimeSpan.FromMinutes(10);
     // Una tanda acaba si no llega nada en este tiempo; después se sigue enseñando un rato.
@@ -87,7 +87,7 @@ public sealed class AgentFiles(DeviceCatalog devices, EventFeed feed)
             }
             a.LastUtc = now;
         }
-        if (started is not null) feed.Note($"{peer.Name} está copiando a {started} por la red", "acc");
+        if (started is not null) feed.Note(HostTexts.Format("NotePeerCopying", peer.Name, started), "acc");
         return new AgentPartOpened(id, part.Path, abandoned);
     }
 

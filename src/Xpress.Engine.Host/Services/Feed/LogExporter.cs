@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Services;
 /// Exportar para enviarlo si hay problemas: un .zip en Descargas con un resumen (equipo, dispositivos,
 /// destinos), el registro y el historial de los últimos días, los ajustes y las sesiones.
 /// </summary>
-public sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions sessions, DeviceCatalog devices, ServerInfo info)
+internal sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions sessions, DeviceCatalog devices, ServerInfo info)
 {
     private const int Days = 7;
 
@@ -18,21 +18,21 @@ public sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions sess
     {
         var now = DateTime.Now;
         var summary = Summary(now);
-        var path = Path.Combine(ServerPaths.DownloadsFolder(), $"Registro Xpress Copy {now.ToString("yyyy-MM-dd h.mm tt", CultureInfo.InvariantCulture)}.zip");
+        var path = Path.Combine(ServerPaths.DownloadsFolder(), HostTexts.Format("LogZipName", now.ToString("yyyy-MM-dd h.mm tt", CultureInfo.InvariantCulture)));
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        using (var writer = new StreamWriter(zip.CreateEntry("resumen.txt").Open())) writer.Write(summary);
+        using (var writer = new StreamWriter(zip.CreateEntry("summary.txt").Open())) writer.Write(summary);
         for (var i = Days - 1; i >= 0; i--)
         {
             var day = DateOnly.FromDateTime(now).AddDays(-i);
-            Add(zip, feed.FileOf(day), $"registro/{day:yyyy-MM-dd}.log");
-            Add(zip, Path.Combine(ServerPaths.HistoryDir, $"{day:yyyy-MM-dd}.jsonl"), $"historial/{day:yyyy-MM-dd}.jsonl");
+            Add(zip, feed.FileOf(day), $"log/{day:yyyy-MM-dd}.log");
+            Add(zip, Path.Combine(ServerPaths.HistoryDir, $"{day:yyyy-MM-dd}.jsonl"), $"history/{day:yyyy-MM-dd}.jsonl");
         }
-        Add(zip, Path.Combine(Settings.DataDir, "settings.json"), "ajustes.json");
-        Add(zip, sessions.JournalPath, "sesiones/actual.json");
-        Add(zip, sessions.RecoveryPath, "sesiones/sin-terminar.json");
+        Add(zip, Path.Combine(Settings.DataDir, "settings.json"), "settings.json");
+        Add(zip, sessions.JournalPath, "sessions/current.json");
+        Add(zip, sessions.RecoveryPath, "sessions/unfinished.json");
         if (Directory.Exists(sessions.SavedDir))
             foreach (var saved in Directory.EnumerateFiles(sessions.SavedDir))
-                Add(zip, saved, $"sesiones/guardadas/{Path.GetFileName(saved)}");
+                Add(zip, saved, $"sessions/saved/{Path.GetFileName(saved)}");
         return path;
     }
 
@@ -40,21 +40,23 @@ public sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions sess
     {
         var text = new StringBuilder();
         text.AppendLine($"Xpress Copy — {now.ToString("yyyy-MM-dd h:mm:ss tt", CultureInfo.InvariantCulture)}");
-        text.AppendLine($"Sistema: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
-        text.AppendLine($".NET: {Environment.Version} · Engine: {typeof(CopyEngine).Assembly.GetName().Version} · Abierta desde: {info.StartedAt.ToString("yyyy-MM-dd h:mm:ss tt", CultureInfo.InvariantCulture)}");
-        text.AppendLine($"RAM: {Format.Size(MemoryProbe.Default?.AvailableBytes() ?? 0)} libres de {Format.Size(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes)}");
+        text.AppendLine(HostTexts.Format("SummarySystem", RuntimeInformation.OSDescription, RuntimeInformation.OSArchitecture));
+        text.AppendLine(HostTexts.Format("SummaryRuntime", Environment.Version, typeof(CopyEngine).Assembly.GetName().Version, info.StartedAt.ToString("yyyy-MM-dd h:mm:ss tt", CultureInfo.InvariantCulture)));
+        text.AppendLine(HostTexts.Format("SummaryRam", Format.Size(MemoryProbe.Default?.AvailableBytes() ?? 0), Format.Size(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes)));
         text.AppendLine();
-        text.AppendLine("== Dispositivos ==");
+        text.AppendLine(HostTexts.Get("SummaryDevices"));
         foreach (var d in devices.Scan())
-            text.AppendLine($"{d.Name} · {Format.KindText(d.Kind)} ({d.Bus}, {d.Format}) · {d.Root} · {Format.Size(d.FreeBytes)} libres de {Format.Size(d.TotalBytes)}{(d.Visible ? "" : " · oculto")}{(d.TargetId is { } id ? $" · destino {id}" : "")}");
+            text.AppendLine(HostTexts.Format("SummaryDevice", d.Name, Format.KindText(d.Kind), d.Bus, d.Format, d.Root, Format.Size(d.FreeBytes), Format.Size(d.TotalBytes),
+                d.Visible ? "" : HostTexts.Get("SummaryHidden"), d.TargetId is { } id ? HostTexts.Format("SummaryTargetId", id) : ""));
         text.AppendLine();
-        text.AppendLine("== Destinos ==");
+        text.AppendLine(HostTexts.Get("SummaryTargets"));
         var snapshot = engine.GetSnapshot();
-        text.AppendLine(snapshot.IsPaused ? "Todo en pausa" : "En marcha");
+        text.AppendLine(HostTexts.Get(snapshot.IsPaused ? "NoteAllPaused" : "SummaryRunning"));
         foreach (var t in snapshot.Targets)
-            text.AppendLine($"{t.Id}: {devices.NameOf(t.Root)} · {Format.StateText(TargetStates.StateOf(t))} · {t.FilesDone}/{t.FilesTotal} ficheros · {Format.Size(t.BytesDone)} de {Format.Size(t.BytesTotal)} · {t.FilesFailed} con error{(t.IsConnected ? "" : " · desconectado")}");
+            text.AppendLine(HostTexts.Format("SummaryTarget", t.Id, devices.NameOf(t.Root), Format.StateText(TargetStates.StateOf(t)), t.FilesDone, t.FilesTotal,
+                Format.Size(t.BytesDone), Format.Size(t.BytesTotal), t.FilesFailed, t.IsConnected ? "" : HostTexts.Get("SummaryDisconnected")));
         text.AppendLine();
-        text.AppendLine($"En el .zip: registro/ (lo que se ve en Registro) e historial/ (cada fichero copiado o fallido), de los últimos {Days} días; ajustes.json y sesiones/.");
+        text.AppendLine(HostTexts.Format("SummaryZip", Days));
         return text.ToString();
     }
 

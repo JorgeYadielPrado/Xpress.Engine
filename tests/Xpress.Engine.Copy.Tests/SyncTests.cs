@@ -102,6 +102,27 @@ public sealed class SyncTests
     }
 
     [Fact]
+    public async Task Sync_never_moves_a_file_with_the_same_name_and_size_but_another_date()
+    {
+        var (src, dst, show) = Setup();
+        using var _ = src; using var __ = dst;
+        // Otro e1.bin en otra carpeta: mismo nombre y tamaño, otro contenido y otra fecha (otra tarjeta).
+        var other = dst.File("Show/viejo/e1.bin", 70_000, seed: 42);
+        File.SetLastWriteTimeUtc(other, File.GetLastWriteTimeUtc(Path.Combine(show, "s1", "e1.bin")).AddDays(-30));
+        await using var engine = CopyEngine.Create();
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(dst.Path);
+
+        var result = await engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Sync }).Completion.WaitAsync(Timeout, Ct);
+
+        // El bueno se copia y el otro se borra como sobrante: nunca se da por bueno.
+        Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
+        Assert.Equal(0, result.Failed);
+        Assert.Empty(log.Of<FileMoved>());
+        Assert.Contains(log.Of<FileStarted>(), e => e.Transfer.SourcePath.EndsWith("e1.bin"));
+    }
+
+    [Fact]
     public async Task The_preview_matches_what_is_done_and_changes_nothing()
     {
         var (src, dst, show) = Setup();
@@ -211,7 +232,7 @@ public sealed class SyncTests
         using var _ = src; using var __ = dst;
         using var data = new TempDir("data");
         File.Copy(Path.Combine(show, "s1", "e1.bin"), Path.Combine(dst.Path, "Show", "e1.bin"));
-        await using (var engine = CopyEngine.Create(new EngineOptions { HistoryDir = data.Path }))
+        await using (var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = data.Path } }))
         {
             var target = engine.AddTarget(dst.Path);
             await engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Sync }).Completion.WaitAsync(Timeout, Ct);

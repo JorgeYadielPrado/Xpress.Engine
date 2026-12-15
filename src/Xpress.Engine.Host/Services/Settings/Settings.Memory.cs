@@ -4,7 +4,7 @@ using Preset = Xpress.Engine.Copy.MemoryPreset;
 namespace Xpress.Engine.Host.Services;
 
 // Ajustes de memoria: niveles (presets), techo compartido y reparto.
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     // «Limitar uso de la RAM por proceso», como el Copier: desactivado por defecto.
     public bool LimitRam { get; set; }
@@ -83,7 +83,7 @@ public sealed partial class Settings
     /// llega aquí; no repite techos ni topes. <paramref name="engine"/> sirve para avisar de que el
     /// techo guardado aún no está aplicado porque cambia al reiniciar.
     /// </summary>
-    private object MemoryCatalog(CopyEngine? engine)
+    private MemoryInfoView MemoryCatalog(CopyEngine? engine)
     {
         var total = MachineRam();
         var current = MemoryPresets.Parse(MemoryPreset);
@@ -92,42 +92,38 @@ public sealed partial class Settings
                 ProcessRamMb * 1024L * 1024, ExtraRamMb * 1024L * 1024, FreeRamGb * 1024L * 1024 * 1024, LimitRam)
             : MemoryPresets.For(current, total)!;
 
-        return new
-        {
-            preset = MemoryPresets.Name(current),
-            recommended = MemoryPresets.Name(MemoryPresets.Recommend(total)),
-            systemRamTotal = total,
-            restartRequired = engine is not null && engine.SharedRam != currentProfile.SharedRam,
-            presets = MemoryPresets.All.Select(preset =>
+        return new MemoryInfoView(
+            Preset: MemoryPresets.Name(current),
+            Recommended: MemoryPresets.Name(MemoryPresets.Recommend(total)),
+            SystemRamTotal: total,
+            RestartRequired: engine is not null && engine.Memory.SharedRam != currentProfile.SharedRam,
+            Presets: MemoryPresets.All.Select(preset =>
             {
                 var profile = MemoryPresets.For(preset, total);
-                return new
-                {
-                    id = MemoryPresets.Name(preset),
-                    label = MemoryPresets.Label(preset, ServerCulture.Spanish),
-                    targetPcRamGb = preset switch
+                return new MemoryPresetView(
+                    Id: MemoryPresets.Name(preset),
+                    Label: MemoryPresets.Label(preset, ServerCulture.Current),
+                    TargetPcRamGb: preset switch
                     {
                         Preset.Basic => MemoryPresets.BasicPcRamGb,
                         Preset.Balanced => MemoryPresets.BalancedPcRamGb,
                         _ => 0,
                     },
-                    nominalSharedRamMb = preset switch
+                    NominalSharedRamMb: preset switch
                     {
                         Preset.Basic => (int)(MemoryPresets.BasicSharedRam / (1024 * 1024)),
                         Preset.Balanced => (int)(MemoryPresets.BalancedSharedRam / (1024 * 1024)),
                         _ => 0,
                     },
                     // Avanzado no impone valores: el cliente enseña los actuales y deja editarlos.
-                    mode = profile is null ? null
+                    Mode: profile is null ? null
                         : profile.Mode == Xpress.Engine.Copy.MemoryMode.Bounded ? "bounded" : "throughput",
-                    sharedRamMb = profile is null ? (int?)null : (int)(profile.SharedRam / (1024 * 1024)),
-                    processRamMb = profile is null ? (int?)null : (int)(profile.ProcessRam / (1024 * 1024)),
-                    extraRamMb = profile is null ? (int?)null : (int)(profile.ExtraRam / (1024 * 1024)),
-                    freeRamGb = profile is null ? (int?)null : (int)(profile.KeepFreeRam / (1024 * 1024 * 1024)),
-                    limitRam = profile?.LimitRam,
-                };
-            }).ToList(),
-        };
+                    SharedRamMb: profile is null ? null : (int)(profile.SharedRam / (1024 * 1024)),
+                    ProcessRamMb: profile is null ? null : (int)(profile.ProcessRam / (1024 * 1024)),
+                    ExtraRamMb: profile is null ? null : (int)(profile.ExtraRam / (1024 * 1024)),
+                    FreeRamGb: profile is null ? null : (int)(profile.KeepFreeRam / (1024 * 1024 * 1024)),
+                    LimitRam: profile?.LimitRam);
+            }).ToList());
     }
 
     /// <summary>Lleva al engine las opciones de memoria que se pueden cambiar en caliente.</summary>
@@ -135,12 +131,15 @@ public sealed partial class Settings
     {
         lock (_sync)
         {
+            // El idioma, en caliente: lo que se publique desde ahora sale en el nuevo.
+            Hosting.ServerCulture.Current = Hosting.ServerCulture.Of(Language);
+            engine.Culture = Hosting.ServerCulture.Current;
             var preset = MemoryPresets.Parse(MemoryPreset);
             var profile = preset == Preset.Advanced
                 ? new MemoryProfile(preset, ToMemoryMode(MemoryMode), SharedRamBytes(),
                     ProcessRamMb * 1024L * 1024, ExtraRamMb * 1024L * 1024, FreeRamGb * 1024L * 1024 * 1024, LimitRam)
                 : MemoryPresets.For(preset, MachineRam())!;
-            engine.ApplyMemory(profile);
+            engine.Memory.Apply(profile);
         }
     }
 }

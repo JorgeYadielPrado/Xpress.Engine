@@ -38,7 +38,9 @@ internal sealed partial class DeviceIndex
             if (names.Contains(e.Name)) continue;
             var path = Path.Combine(rel, e.Name);
             if (Expected(path)) continue;   // lo está borrando o moviendo el engine
-            if (!e.IsFolder && IsOwn(path)) continue;   // el engine lo acaba de escribir o lo está escribiendo
+            // Se está escribiendo (el engine la renombra al acabar). Lo recién terminado sí cuenta: lo leído
+            // dice que ya no está, así que se borró desde fuera.
+            if (!e.IsFolder && _ownLive(Full(path))) continue;
             if (e.IsFolder)
             {
                 // Renombrada en la misma carpeta: es otra carpeta nueva. Lo de dentro no se borró.
@@ -106,7 +108,7 @@ internal sealed partial class DeviceIndex
                 foreach (var (rel, length, since) in check)
                 {
                     long now;
-                    try { var info = new FileInfo(Full(rel)); if (!info.Exists) { Drop(rel); continue; } now = info.Length; }
+                    try { if (EntryAt(rel) is not { IsFolder: false } info) { Drop(rel); continue; } now = info.Length; }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Drop(rel); continue; }
                     lock (_sync)
                     {
@@ -166,7 +168,7 @@ internal sealed partial class DeviceIndex
         HashSet<string> ContentOf(string name)
         {
             if (contents.TryGetValue(name, out var c)) return c;
-            try { c = ReadDisk(Full(Path.Combine(rel, name))).Select(e => e.Name).ToHashSet(Planner.PathComparer); }
+            try { c = (List(Path.Combine(rel, name)) ?? []).Select(e => e.Name).ToHashSet(Planner.PathComparer); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { c = []; }
             return contents[name] = c;
         }

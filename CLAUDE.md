@@ -14,30 +14,43 @@ pueda crear un copiador escribiendo solo su interfaz, con la potencia de Xpress 
 de botella.
 
 - Diseño completo: `docs/diseno-engine.html`.
-- Estudio del motor original: `docs/estudio-copier.html`.
-- Plan aprobado: `docs/plan-engine.md`.
+- Estudio del motor original: `docs/historia/estudio-copier.html`.
+- Plan aprobado: `docs/historia/plan-engine.md`.
 
 Léelos antes de cambiar el comportamiento del engine.
 
-Toda comunicación con el usuario es en español. Los nombres de código y los mensajes de
-excepción van en inglés o en español, según el fichero que se toque; los comentarios, en
-español.
+Toda comunicación con el usuario es en español. Los nombres de código van en inglés; los
+comentarios, en español.
+
+**Textos e idioma (sin excepciones):** todo texto que pueda ver un usuario (excepciones, razones,
+notas del registro, errores HTTP, informes, consola) sale de los recursos por su clave o código, en
+el motor y en todas sus librerías: `Texts` + `MessageCode`/`ReasonCode` en el motor,
+`DeviceTexts` en Devices, `HostTexts` en Host y Server (idioma del ajuste `Language`,
+`ServerCulture`). Nunca un literal, tampoco en español «porque la app es en español». Cada texto
+nuevo va en `Strings.resx` (inglés) y `Strings.es.resx` con los mismos marcadores. Solo el volcado
+de diagnóstico para desarrolladores (`DebugState`, `ToString`, nombres de hilo) va en inglés fijo.
+Lo vigila `tests/Xpress.Engine.Host.Tests/LocalizationTests.cs` sobre todo `src/`.
+Todo error HTTP lleva además un código fijo (`{ error, code }`, `HostError`: la clave del texto o el
+código del engine); la interfaz decide por `code`, nunca buscando palabras en `error`.
 
 ## Estructura
 
 | Carpeta | Qué es |
 |---|---|
-| `src/Xpress.Engine.Copy` | El engine (`net11.0`), sin dependencias externas: solo BCL |
+| `src/Xpress.Engine.Copy` | El engine (`net10.0` y `net11.0`), sin dependencias externas: solo BCL. Su `AGENTS.md` es la guía para quien lo usa (va en el paquete) |
+| `src/Xpress.Engine.Copy.Testing` | Kit para quien escribe un driver: `TargetDriverContract.CheckAsync` comprueba un `ITargetDriver` |
 | `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, `DeviceWatcher`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
-| `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover |
-| `src/Xpress.Engine.Host` | Librería ASP.NET para UIs no .NET: endpoints (`app.MapXpressEngine()`), DTO, ajustes, «Hoy», sesiones guardadas y pipe (`services.AddXpressEngine()`) |
+| `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |
+| `src/Xpress.Engine.Host` | Librería ASP.NET para UIs no .NET: endpoints (`app.MapXpressEngine()`), DTO, ajustes, «Hoy», sesiones guardadas y pipe (`services.AddXpressEngine()`); lo público son solo sus puntos de entrada, el resto es interno. Su contrato HTTP: `docs/site/openapi.json` (`OpenApiTests`) |
 | `src/Xpress.Engine.Server` | Ejecutable fino `xpress-engine-server` sobre el Host: puerto, proceso padre, pipe y modo demo |
-| `tests/Xpress.Engine.Copy.Tests` | Tests de integración, xunit v3, con carpetas temporales reales |
+| `tests/Xpress.Engine.Copy.Tests` | Tests de integración, xunit v3, con carpetas temporales reales; `Recipes/` son los casos típicos de una app (documentación que compila) |
 | `tests/Xpress.Engine.Devices.Tests` | Auto-enganche y vigilancia con un proveedor falso (sin discos reales) |
-| `tests/Xpress.Engine.Platform.Tests` | La papelera de Linux en carpetas temporales |
+| `tests/Xpress.Engine.Platform.Tests` | La papelera de Linux en carpetas temporales y el pipe de la shell |
 | `tests/Xpress.Engine.Host.Tests` | El host en Kestrel con ajustes temporales y dispositivos falsos |
 | `samples/Xpress.Engine.Desktop` | Solo la UI de Tauri; arranca `xpress-engine-server` |
-| `docs/` | Diseño y estudio |
+| `samples/Xpress.Engine.Quickstart` | App de consola mínima: copiar a varios destinos con barra de progreso |
+| `docs/` | Diseño, rendimiento y planes; índice y glosario en `docs/README.md`; lo histórico en `docs/historia/` |
+| `api/` | La API pública de cada librería, un miembro por línea (`PublicApiTests`) |
 
 Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md`):
 - `CopyEngine.cs` en la raíz es la fachada; cada área tiene su parcial `<Área>/CopyEngine.<Área>.cs`.
@@ -134,8 +147,17 @@ bueno.
 - **Estado compartido:** las colas y los estados de transferencia se tocan solo bajo
   `CopyEngine.Sync` (el candado de `EngineState`), y los contadores de bytes con `Interlocked`.
 - **Identidad:** una transferencia se identifica por su `Id`, nunca por un hash de la ruta.
-- **API pública:** cualquier cambio a la API pública actualiza el "Ejemplo mínimo" de
-  `docs/diseno-engine.html` si le afecta.
+- **API pública:** está escrita en `api/<Ensamblado>.txt` y la vigila `PublicApiTests` (Host.Tests):
+  si cambia, el test reescribe el fichero y falla; se revisa el diff y se vuelve a pasar. Todo
+  miembro público lleva su `///` (CS1591 es error en Copy, Devices y Platform). Cualquier cambio a
+  la API pública actualiza el "Ejemplo mínimo" de `docs/diseno-engine.html` si le afecta.
+- **IntelliSense bilingüe:** los `///` van en español y salen en el paquete como `es/<Ensamblado>.xml`;
+  el neutro es la traducción inglesa de `docs/xmldoc/en/<Ensamblado>.xml`, mantenida a mano como el
+  `Strings.resx` inglés. Todo `///` público nuevo o cambiado lleva su entrada inglesa (mismo id y
+  mismas partes); lo vigila `XmlDocTests` (Host.Tests), que lista lo que falta con su texto español.
+- **Reglas que vigila el compilador:** `src/Xpress.Engine.Copy/BannedSymbols.txt` prohíbe en el
+  motor `.Wait()`, `.Result`, `GetResult()`, `Thread.Sleep` y leer la hora sin `IClock`. Un uso
+  legítimo va con `#pragma warning disable RS0030` y su porqué.
 - **Escala:** nada bajo `CopyEngine.Sync` crece con el cuadrado de lo que hay en cola. Elegir
   un fichero, la lista de trabajo y la foto se piden cada poco con decenas de miles en cola: un
   recorrido por cada fichero dentro de otro recorrido congela la copia y la UI. Las colas van
@@ -164,6 +186,10 @@ dotnet build Xpress.Engine.slnx
 
 ```bash
 dotnet test tests/Xpress.Engine.Copy.Tests
+```
+
+```bash
+dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=net10.0
 ```
 
 ```bash

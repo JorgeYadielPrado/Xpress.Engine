@@ -16,7 +16,7 @@
 <h1>Piezas enchufables</h1>
 <p class="lead">Las piezas que el motor usa por dentro se pueden cambiar por las tuyas con <code>EngineServices</code>. Lo que no indiques usa la de serie: sin <code>EngineServices</code>, el motor funciona exactamente igual.</p>
 
-<pre><code>var engine = CopyEngine.Create(new EngineOptions { HistoryDir = historial }, new EngineServices
+<pre><code>var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = historial } }, new EngineServices
 {
     FileFilter       = new SoloVideos(),              // qué trae una carpeta tirada
     PriorityStrategy = new LoMasPequenoPrimero(),     // qué lee ahora cada lector
@@ -75,7 +75,7 @@
 <h1>Pluggable parts</h1>
 <p class="lead">The parts the engine uses internally can be swapped for your own through <code>EngineServices</code>. Whatever you leave out uses the built-in one: without <code>EngineServices</code>, the engine works exactly the same.</p>
 
-<pre><code>var engine = CopyEngine.Create(new EngineOptions { HistoryDir = history }, new EngineServices
+<pre><code>var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = history } }, new EngineServices
 {
     FileFilter       = new VideosOnly(),             // what a dropped folder brings
     PriorityStrategy = new SmallestFirst(),          // what each reader reads next

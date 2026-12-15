@@ -17,7 +17,7 @@ internal static class TargetActions
             case "pause": target.Pause(); break;
             case "resume": target.Resume(); break;
             case "cancel": target.Cancel(); break;
-            case "retry": target.RetryFailed(); break;   // «Copiar ficheros con errores», como el Copier
+            case "retry": target.WorkList.RetryFailed(); break;   // «Copiar ficheros con errores», como el Copier
             case "priority": target.Priority = Math.Clamp(target.Priority + (delta ?? 1), 0, MaxPriority); break;
             case "unpriority": target.Priority = 0; break;   // quita la prioridad
             default: return false;
@@ -25,15 +25,15 @@ internal static class TargetActions
         return true;
     }
 
-    /// <summary>Cómo se cuenta en el registro: «La Mac pausó Warehouse».</summary>
-    public static string Verb(string action, int? delta) => action switch
+    /// <summary>Cómo se cuenta en el registro: «La Mac pausó Warehouse», en el idioma del servidor.</summary>
+    public static string Note(string action, int? delta, string who, string target) => HostTexts.Format(action switch
     {
-        "pause" => "pausó",
-        "resume" => "reanudó",
-        "cancel" => "canceló",
-        "retry" => "reintentó los fallidos de",
-        "priority" when delta < 0 => "bajó la prioridad de",
-        "priority" => "subió la prioridad de",
-        _ => "quitó la prioridad de",
-    };
+        "pause" => "PeerActionPause",
+        "resume" => "PeerActionResume",
+        "cancel" => "PeerActionCancel",
+        "retry" => "PeerActionRetry",
+        "priority" when delta < 0 => "PeerActionPriorityDown",
+        "priority" => "PeerActionPriorityUp",
+        _ => "PeerActionUnpriority",
+    }, who, target);
 }

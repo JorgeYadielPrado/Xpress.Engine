@@ -29,8 +29,8 @@ public sealed class ResilienceTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            TelemetryInterval = TimeSpan.FromMilliseconds(20),
             CopyEmptyFiles = true,
+            Telemetry = new() { Interval = TimeSpan.FromMilliseconds(20) },
         }, new EngineServices { Io = io });
         io.TelemetryTick = () => throw new InvalidOperationException("tick roto");
 
@@ -43,8 +43,12 @@ public sealed class ResilienceTests
 
         var health = engine.GetSnapshot().Health;
         Assert.NotNull(health);
-        Assert.Equal("telemetría", health.Component);
+        Assert.Equal("telemetry", health.Component);   // el nombre del servicio, en el idioma del engine
         Assert.True(health.Faults > 0);
+
+        // Se traduce al pedir la salud: cambiar el idioma cambia el nombre ya apuntado.
+        engine.Culture = System.Globalization.CultureInfo.GetCultureInfo("es");
+        Assert.Equal("telemetría", engine.GetSnapshot().Health?.Component);
     }
 
     [Fact]
@@ -53,7 +57,7 @@ public sealed class ResilienceTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            TelemetryInterval = TimeSpan.FromMilliseconds(20),
+            Telemetry = new() { Interval = TimeSpan.FromMilliseconds(20) },
         }, new EngineServices { Io = io });
         io.TelemetryTick = () => throw new InvalidOperationException("tick roto");
         await WaitUntilAsync(() => engine.GetSnapshot().Health?.State != EngineHealth.Healthy,

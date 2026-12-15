@@ -18,6 +18,7 @@
   <data name="Reason_AlreadyThere" xml:space="preserve"><value>Already on the target.</value></data>
   <data name="Reason_NotEnoughSpace" xml:space="preserve"><value>Not enough space on the target.</value></data>
   <data name="Reason_NoRoom" xml:space="preserve"><value>Does not fit in the free space of the target.</value></data>
+  <data name="Reason_DeviceBusy" xml:space="preserve"><value>The device is busy with something else: the file waits its turn without using a retry.</value></data>
   <data name="Reason_SessionMarkerNeverCopied" xml:space="preserve"><value>A session marker belongs to its device and is never copied.</value></data>
   <data name="Reason_Stalled" xml:space="preserve"><value>No response from the disk for {0} s: the attempt is abandoned and retried.</value></data>
   <data name="StallTimeoutPositive" xml:space="preserve"><value>StallTimeout must be positive.</value></data>
@@ -31,6 +32,8 @@
   <data name="Reason_TargetDisconnected" xml:space="preserve"><value>Device disconnected: it will be copied in full when it returns.</value></data>
   <data name="Reason_RetryFailed" xml:space="preserve"><value>Copy files with errors.</value></data>
   <data name="Reason_DeviceFailed" xml:space="preserve"><value>Failed with the device: copying it again.</value></data>
+  <data name="Reason_MarkerUnreadable" xml:space="preserve"><value>Could not read the session mark of '{0}' (the device is busy): trying again.</value></data>
+  <data name="Reason_AttemptInterrupted" xml:space="preserve"><value>The attempt was interrupted.</value></data>
   <data name="Reason_TargetUnavailable" xml:space="preserve"><value>Target '{0}' is not available.</value></data>
   <data name="Reason_WrongSize" xml:space="preserve"><value>Wrong size after copying: {0} bytes of {1}.</value></data>
   <data name="Reason_FlushFailed" xml:space="preserve"><value>Could not flush the file to the device (errno {0}).</value></data>
@@ -97,12 +100,6 @@
   <data name="BlockOverReleased" xml:space="preserve"><value>A block was released more times than expected.</value></data>
   <data name="RamBudgetExceeded" xml:space="preserve"><value>{0} bytes requested and the budget is {1}.</value></data>
   <data name="UnalignedWrite" xml:space="preserve"><value>Unbuffered write at an unaligned position ({0}).</value></data>
-  <data name="PipeEmpty" xml:space="preserve"><value>Empty or too long message.</value></data>
-  <data name="PipeInvalidJson" xml:space="preserve"><value>Invalid JSON.</value></data>
-  <data name="PipeNoSources" xml:space="preserve"><value>No sources.</value></data>
-  <data name="PipeSourceNotFound" xml:space="preserve"><value>Source not found: {0}</value></data>
-  <data name="PipeNoTargets" xml:space="preserve"><value>No active targets.</value></data>
-  <data name="PipeNoDevice" xml:space="preserve"><value>No device for target: {0}</value></data>
   <data name="PresetBasic" xml:space="preserve"><value>Basic</value></data>
   <data name="PresetBalanced" xml:space="preserve"><value>Balanced</value></data>
   <data name="PresetAdvanced" xml:space="preserve"><value>Advanced</value></data>
@@ -121,4 +118,57 @@
   <data name="DriverNoUnbuffered" xml:space="preserve"><value>WriteMode.Unbuffered: this device cannot be written without the system cache.</value></data>
   <data name="DriverNoFileSystem" xml:space="preserve"><value>{0} is not a folder on this computer: browsing, moving, removing and the modes that delete are not available there.</value></data>
   <data name="SpeedSamplesPositive" xml:space="preserve"><value>SpeedSamples must be at least 1.</value></data>
+  <data name="Reason_DeletedOutside" xml:space="preserve"><value>Deleted outside the app</value></data>
+  <data name="Reason_CopiedOutside" xml:space="preserve"><value>Copied outside the app</value></data>
+  <data name="Reason_PhoneNotSaved" xml:space="preserve"><value>MTP: the phone did not save «{0}».</value></data>
+  <data name="Reason_PhoneFolderMissing" xml:space="preserve"><value>MTP: the folder «{0}» is not there.</value></data>
+  <data name="Reason_PhoneNameTaken" xml:space="preserve"><value>MTP: there is already something called «{0}».</value></data>
+  <data name="Reason_PhoneItemMissing" xml:space="preserve"><value>MTP: «{0}» is not there.</value></data>
+  <data name="Reason_PhoneDeleteFailed" xml:space="preserve"><value>MTP: could not delete «{0}»: {1}</value></data>
+  <data name="Reason_PhoneCreateFailed" xml:space="preserve"><value>MTP: could not create «{0}»: {1}</value></data>
+  <data name="Reason_PhoneFolderNotCreated" xml:space="preserve"><value>MTP: the phone did not create the folder «{0}».</value></data>
+  <data name="Reason_PhoneRenameFailed" xml:space="preserve"><value>MTP: could not rename «{0}»: {1}</value></data>
+  <data name="Reason_PhoneDeleteRefused" xml:space="preserve"><value>MTP: the phone would not delete «{0}».</value></data>
+  <data name="Reason_PhoneDeleteRefusedItem" xml:space="preserve"><value>MTP: the phone would not delete it.</value></data>
+  <data name="Reason_PhoneFolderNotReturned" xml:space="preserve"><value>MTP: the phone did not return the folder «{0}».</value></data>
+  <data name="Reason_PhoneRenameRefused" xml:space="preserve"><value>MTP: the phone will not rename to «{0}».</value></data>
+  <data name="Reason_PhoneDataRejected" xml:space="preserve"><value>MTP: the phone did not accept the data.</value></data>
+  <data name="Reason_PhoneNoResponse" xml:space="preserve"><value>MTP: the phone did not respond and the operation was cancelled.</value></data>
+  <data name="Reason_PhoneNotAFolder" xml:space="preserve"><value>MTP: «{0}» is a file, not a folder.</value></data>
+  <data name="HealthTelemetry" xml:space="preserve"><value>telemetry</value></data>
+  <data name="HealthPlanner" xml:space="preserve"><value>planner</value></data>
+  <data name="HealthReconnect" xml:space="preserve"><value>reconnection</value></data>
+  <data name="HealthWatcher" xml:space="preserve"><value>device watcher</value></data>
+  <data name="HealthDeviceProbe" xml:space="preserve"><value>device probe</value></data>
+  <data name="HealthBackground" xml:space="preserve"><value>background work</value></data>
+  <data name="HealthAbandonedIo" xml:space="preserve"><value>abandoned I/O</value></data>
+  <data name="HealthAbandonedIoOnClose" xml:space="preserve"><value>abandoned I/O that never returned on shutdown</value></data>
+  <data name="PhoneUploadClosed" xml:space="preserve"><value>MTP: the upload is already closed.</value></data>
+  <data name="PhoneRenameSameFolder" xml:space="preserve"><value>MTP: renaming only works within the same folder.</value></data>
+  <data name="PhoneRootNotDeletable" xml:space="preserve"><value>MTP: the root cannot be deleted.</value></data>
+  <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: write at {0} after {1} bytes.</value></data>
+  <data name="Event_FileStarted" xml:space="preserve"><value>Copying {0} to {1}.</value></data>
+  <data name="Event_FileCompleted" xml:space="preserve"><value>{0} copied to {1}.</value></data>
+  <data name="Event_FileRecopied" xml:space="preserve"><value>{0} copied to {1} again.</value></data>
+  <data name="Event_FileSkipped" xml:space="preserve"><value>{0} skipped on {1}: {2}</value></data>
+  <data name="Event_FileRetrying" xml:space="preserve"><value>Retry {2} of {0} on {1}: {3}</value></data>
+  <data name="Event_FileFailed" xml:space="preserve"><value>{0} failed on {1}: {2}</value></data>
+  <data name="Event_FileCancelled" xml:space="preserve"><value>{0} cancelled on {1}.</value></data>
+  <data name="Event_FileRequeued" xml:space="preserve"><value>{0} back in the queue of {1}: {2}</value></data>
+  <data name="Event_FilesNoRoom" xml:space="preserve"><value>{1} files ({2}) do not fit on {0}: {3} free.</value></data>
+  <data name="Event_NoRoomRequeued" xml:space="preserve"><value>{1} files that did not fit are back in the queue of {0}.</value></data>
+  <data name="Event_TargetDisconnected" xml:space="preserve"><value>{0} disconnected.</value></data>
+  <data name="Event_SourceSwitched" xml:space="preserve"><value>Source moved from {0} to {1} ({2} files).</value></data>
+  <data name="Event_TargetReconnected" xml:space="preserve"><value>{0} reconnected at {1}.</value></data>
+  <data name="Event_ReconnectAmbiguous" xml:space="preserve"><value>{0} could be any of {1} earlier targets: not reattached.</value></data>
+  <data name="Event_SessionFound" xml:space="preserve"><value>{0}: resuming an earlier session.</value></data>
+  <data name="Event_SessionReset" xml:space="preserve"><value>{0}: starting a new session.</value></data>
+  <data name="Event_DuplicateIdentity" xml:space="preserve"><value>{0} looks like the same device as {1}.</value></data>
+  <data name="Event_ItemFailed" xml:space="preserve"><value>{0} failed: {1}</value></data>
+  <data name="Event_FileDeleted" xml:space="preserve"><value>{0} deleted from {1}.</value></data>
+  <data name="Event_FileMoved" xml:space="preserve"><value>{0} moved to {1} on {2}.</value></data>
+  <data name="Event_JobFinished" xml:space="preserve"><value>Job finished: {0} copied, {1} skipped, {2} failed, {3} cancelled.</value></data>
+  <data name="Event_SourceRemoved" xml:space="preserve"><value>Source {0} deleted.</value></data>
+  <data name="Event_SourceRecycled" xml:space="preserve"><value>Source {0} moved to the recycle bin.</value></data>
+  <data name="Event_SourceKept" xml:space="preserve"><value>Source {0} kept: {1}</value></data>
 </root>

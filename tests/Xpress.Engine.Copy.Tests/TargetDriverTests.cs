@@ -23,6 +23,41 @@ public sealed class TargetDriverTests
         }
     }
 
+    [Fact]
+    public async Task Cleaning_leftovers_never_deletes_a_partial_that_is_being_written()
+    {
+        using var dst = new TempDir("dst");
+        var driver = new FileSystemTargetDriver(dst.Path);
+        var part = driver.OpenPart(new TargetPartRequest("a.bin", 4, DateTime.UtcNow, WriteMode.Buffered, VerifyMode.Size));
+        await part.WriteAsync(new byte[] { 1, 2, 3, 4 }, 0, Ct);
+
+        // El resto apuntado de un intento anterior tiene el mismo nombre que el parcial vivo.
+        Assert.False(driver.DeletePart(part.Path));
+        Assert.True(File.Exists(Path.Combine(dst.Path, part.Path)));
+
+        await part.CompleteAsync(Ct);
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, File.ReadAllBytes(Path.Combine(dst.Path, "a.bin")));
+        Assertions.NoPartials(dst.Path);
+    }
+
+    [Fact]
+    public async Task An_abandoned_completion_that_fails_closes_and_deletes_its_partial()
+    {
+        using var dst = new TempDir("dst");
+        var driver = new FileSystemTargetDriver(dst.Path);
+        // Declara 8 bytes y solo escribe 4: sellar falla (fuera de Windows) o termina (en Windows, con tamaño fijo).
+        var part = driver.OpenPart(new TargetPartRequest("a.bin", 8, DateTime.UtcNow, WriteMode.Buffered, VerifyMode.Size));
+        await part.WriteAsync(new byte[] { 1, 2, 3, 4 }, 0, Ct);
+        // El engine lo abandonó por plazo y pidió cancelarlo mientras completar tenía el candado.
+        part.GetType().GetField("_abortRequested", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(part, true);
+
+        await Assert.ThrowsAnyAsync<Exception>(async () => await part.CompleteAsync(Ct));
+
+        Assertions.NoPartials(dst.Path);   // cerrado y borrado: no queda retenido
+        Assert.False(File.Exists(Path.Combine(dst.Path, "a.bin")));
+    }
+
     private static string MakeShow(TempDir src, int files = 6, int size = 300_000)
     {
         for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", size, seed: i);
@@ -168,20 +203,27 @@ public sealed class TargetDriverTests
         using var src = new TempDir("src");
         var show = MakeShow(src, files: 4, size: 1_000_000);
         var phone = new FakeMtpDriver();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        // Con poca RAM por destino el lector no puede adelantar más de un fichero: la prueba no depende de la máquina.
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), Memory = new() { LimitRam = true, ProcessRam = 64.KB(), ExtraRam = 0 } });
         var target = engine.AddTarget(phone, Config(isolated));
         var sawPausing = false;
+        var inCourse = 0;
         // Se pausa a mitad del primer fichero, desde la propia escritura: así es seguro que hay uno en curso.
+        // En compartido el lector puede llevar ya leídos por delante otros ficheros: también están en curso.
         phone.BeforeWrite = (_, written) =>
         {
             if (written == 0 || target.IsPaused) return;
             target.Pause(PauseAt.NextFile);
-            sawPausing = target.IsPausing && engine.GetSnapshot().Targets.Single(t => t.Id == target.Id).IsPausing;
+            var at = engine.GetSnapshot().Targets.Single(t => t.Id == target.Id);
+            inCourse = at.Running.Count;
+            sawPausing = target.IsPausing && at.IsPausing;
         };
         var job = engine.Copy([show], [target]);
 
-        // El que estaba en curso termina entero; no empieza otro.
-        await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single(t => t.Id == target.Id) is { FilesDone: 1, Running.Count: 0 }, "el primero entero");
+        // Lo que estaba en curso termina entero; no empieza otro.
+        await WaitUntilAsync(() => inCourse > 0 && engine.GetSnapshot().Targets.Single(t => t.Id == target.Id) is { Running.Count: 0 } s
+            && s.FilesDone == inCourse, "lo que estaba en curso, entero");
+        Assert.InRange(inCourse, 1, 3);   // al menos el que se escribía; nunca los cuatro
         Assert.True(sawPausing);
         Assert.True(target.IsPaused);
         Assert.False(target.IsPausing);
@@ -191,9 +233,9 @@ public sealed class TargetDriverTests
         var snap = engine.GetSnapshot().Targets.Single(t => t.Id == target.Id);
         // El tiempo en pausa no cuenta en la velocidad media.
         Assert.True(snap.Elapsed - pausedAt < TimeSpan.FromMilliseconds(300), $"{pausedAt} → {snap.Elapsed}");
-        Assert.Equal(1, snap.FilesDone);
+        Assert.Equal(inCourse, snap.FilesDone);
         Assert.True(snap.IsPaused);
-        Assert.Single(phone.Files);   // nada a medias: el teléfono queda libre
+        Assert.Equal(inCourse, phone.Files.Count);   // nada a medias: el teléfono queda libre
         Assert.False(job.Completion.IsCompleted);
 
         phone.BeforeWrite = null;
@@ -252,7 +294,7 @@ public sealed class TargetDriverTests
         phone.Plug();   // vuelve con su marca
 
         Assert.Equal(new JobResult(10, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == target.Id && r.How == "marca");
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == target.Id && r.How == ReconnectHow.Marker);
         Assert.Empty(log.Of<FileRetrying>());
         await WaitUntilAsync(() => !phone.Files.Keys.Any(k => k.EndsWith(PartFiles.Extension, StringComparison.Ordinal)), "el parcial viejo se borra al volver");
         SameTree(show, phone);
@@ -288,6 +330,63 @@ public sealed class TargetDriverTests
         Assert.True(again.Opened > 0, "lo que faltaba se escribió por el driver nuevo");
         Assert.Empty(log.Of<FileRetrying>());
         SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task A_phone_that_comes_back_busy_is_not_taken_for_a_new_one_and_reattaches_when_it_answers()
+    {
+        // Al volver a conectarlo, Windows lo tiene cogido un momento y no deja leer la marca. Darlo de
+        // alta como nuevo perdería su sesión: se rechaza para que se intente otra vez.
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 4, size: 600_000);
+        var phone = new FakeMtpDriver();
+        var pulled = 0;
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(phone);
+        phone.BeforeWrite = (_, written) =>
+        {
+            if (written >= 128.KB() && phone.Files.Count >= 1 && Interlocked.Exchange(ref pulled, 1) == 0) phone.Unplug();
+        };
+        var job = engine.Copy([show], [target]);
+        await WaitUntilAsync(() => !target.IsConnected, "desconectado");
+
+        phone.BeforeWrite = null;
+        phone.MarkerBusy = true;
+        phone.Plug();
+        var refused = Assert.ThrowsAny<IOException>(() => engine.AddTarget(new SameDevice(phone)));
+        Assert.Equal(ReasonCode.MarkerUnreadable, EngineErrors.ReasonOf(refused));
+        Assert.Single(engine.Targets);
+
+        phone.MarkerBusy = false;
+        var again = new SameDevice(phone);
+        Assert.Same(target, engine.AddTarget(again));
+        Assert.Single(engine.Targets);
+        Assert.Equal(new JobResult(4, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Contains(log.Of<TargetReconnected>(), r => r.TargetId == target.Id && r.How == ReconnectHow.Marker);
+        SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task A_connected_phone_that_does_not_let_read_its_marker_is_not_disconnected()
+    {
+        // Una marca que no se deja leer (teléfono ocupado) no es una marca que falta: no se da por otro.
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 2, size: 100_000);
+        var phone = new FakeMtpDriver();
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(phone);
+        Assert.Equal(new JobResult(2, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.True(phone.HasMarker);
+
+        phone.MarkerBusy = true;
+        var ticks = engine.ReconnectTicks;
+        await WaitUntilAsync(() => engine.ReconnectTicks >= ticks + 4, "varias sondas con la marca ilegible");
+        Assert.True(target.IsConnected);
+        Assert.DoesNotContain(log.Of<TargetDisconnected>(), d => d.TargetId == target.Id);
     }
 
     [Fact]
@@ -357,21 +456,63 @@ public sealed class TargetDriverTests
     }
 
     [Fact]
-    public async Task Moving_mirroring_and_browsing_need_a_folder_target()
+    public async Task Mirroring_and_browsing_need_a_folder_target()
     {
         using var src = new TempDir("src");
         var show = MakeShow(src, files: 1);
         await using var engine = CopyEngine.Create(null, new EngineServices { RecycleBin = null });
         var target = engine.AddTarget(new FakeMtpDriver());
 
-        var move = Assert.Throws<NotSupportedException>(() => engine.Copy([show], [target], new CopyOptions { Move = new MoveOptions() }));
-        Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(move));
         var mirror = Assert.Throws<NotSupportedException>(() => engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Mirror }));
         Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(mirror));
-        Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(Assert.Throws<NotSupportedException>(() => target.Browse())));
-        Assert.Null(target.IndexState);
+        Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(Assert.Throws<NotSupportedException>(() => target.Explorer.Browse())));
+        Assert.Null(target.Explorer.Index);
         var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
         Assert.Equal(MessageCode.DriverNoFileSystem, plan.RefusedCode);
+    }
+
+    [Fact]
+    public async Task Moving_to_a_phone_and_a_disk_removes_the_source_once_both_have_it()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, files: 3);
+        var originals = Directory.GetFiles(show, "*", SearchOption.AllDirectories)
+            .ToDictionary(f => Path.GetRelativePath(show, f), File.ReadAllBytes);
+        await using var engine = CopyEngine.Create(null, new EngineServices { RecycleBin = null });
+        var phone = new FakeMtpDriver();
+        var targets = new[] { engine.AddTarget(phone), engine.AddTarget(dst.Path) };
+
+        var job = engine.Copy([show], targets, new CopyOptions { Move = new MoveOptions { Removal = SourceRemoval.Delete } });
+        var result = await job.Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(3, result.SourcesRemoved);
+        Assert.Empty(Directory.GetFiles(src.Path, "*", SearchOption.AllDirectories));
+        foreach (var (relative, bytes) in originals)
+        {
+            Assert.Equal(bytes, phone.Files["Show/" + relative.Replace('\\', '/')]);
+            Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(dst.Path, "Show", relative)));
+        }
+    }
+
+    [Fact]
+    public async Task A_phone_that_lost_the_file_keeps_the_source()
+    {
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 1);
+        var file = Directory.GetFiles(show).Single();
+        await using var engine = CopyEngine.Create(null, new EngineServices { RecycleBin = null });
+        var phone = new FakeMtpDriver();
+        var target = engine.AddTarget(phone);
+        // Se copia bien, pero al ir a quitar el origen el teléfono ya no lo tiene (lo borraron).
+        phone.Lost = path => path.StartsWith("Show/", StringComparison.OrdinalIgnoreCase);
+
+        var job = engine.Copy([show], [target], new CopyOptions { Move = new MoveOptions { Removal = SourceRemoval.Delete } });
+        var result = await job.Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(0, result.SourcesRemoved);
+        Assert.Equal(1, result.SourcesKept);
+        Assert.True(File.Exists(file));
     }
 
     [Fact]
@@ -405,6 +546,7 @@ public sealed class TargetDriverTests
         }
         public bool DeletePart(string path) => phone.DeletePart(path);
         public Guid? ReadMarker() => phone.ReadMarker();
+        public bool TryReadMarker(out Guid? marker) => phone.TryReadMarker(out marker);
         public void WriteMarker(Guid sessionId) => phone.WriteMarker(sessionId);
         public void DeleteMarker() => phone.DeleteMarker();
     }

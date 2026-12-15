@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<doc>
+    <assembly>
+        <name>Xpress.Engine.Platform</name>
+    </assembly>
+    <members>
+        <member name="T:Xpress.Engine.Platform.PipeCopy">
+            <summary>A copy task received through the pipe.</summary>
+            <param name="Sources">Files or folders to copy (full paths).</param>
+            <param name="Target">Target folder or device; without it, the client decides (e.g. all active ones).</param>
+        </member>
+        <member name="M:Xpress.Engine.Platform.PipeCopy.#ctor(System.Collections.Generic.IReadOnlyList{System.String},System.String)">
+            <summary>A copy task received through the pipe.</summary>
+            <param name="Sources">Files or folders to copy (full paths).</param>
+            <param name="Target">Target folder or device; without it, the client decides (e.g. all active ones).</param>
+        </member>
+        <member name="P:Xpress.Engine.Platform.PipeCopy.Sources">
+            <summary>Files or folders to copy (full paths).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Platform.PipeCopy.Target">
+            <summary>Target folder or device; without it, the client decides (e.g. all active ones).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Platform.CopyPipe">
+            <summary>Named pipe so that any shell (Windows, macOS, Linux) can send a copy task to the engine. Each connection sends one JSON line and receives another: <code> → {"sources":["/path/Show"],"target":"/Volumes/USB"} ← {"ok":true,"jobId":3} or {"ok":false,"error":"..."} </code> On Windows it is <c>\\.\pipe\{name}</c>; on macOS and Linux, a Unix domain socket (if the name is an absolute path, that path: <c>nc -U path</c>). Only the user running the engine can connect. The client turns it on with <see cref="M:Xpress.Engine.Platform.CopyPipe.Start(Xpress.Engine.Copy.CopyEngine,System.String,System.Func{Xpress.Engine.Platform.PipeCopy,System.Collections.Generic.IReadOnlyList{Xpress.Engine.Copy.Target}},System.Threading.CancellationToken,Xpress.Engine.Copy.CopyOptions,System.Action{Xpress.Engine.Copy.CopyJob,Xpress.Engine.Platform.PipeCopy})" />; by default there is no pipe. It is shell integration, not copying: that is why it lives here and not in the engine.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Platform.CopyPipe.Start(Xpress.Engine.Copy.CopyEngine,System.String,System.Func{Xpress.Engine.Platform.PipeCopy,System.Collections.Generic.IReadOnlyList{Xpress.Engine.Copy.Target}},System.Threading.CancellationToken,Xpress.Engine.Copy.CopyOptions,System.Action{Xpress.Engine.Copy.CopyJob,Xpress.Engine.Platform.PipeCopy})">
+            <summary>Starts listening on the pipe <paramref name="name" /> until <paramref name="ct" /> is cancelled.</summary>
+            <param name="engine">The engine that copies.</param>
+            <param name="name">Name of the pipe, or an absolute socket path on macOS and Linux.</param>
+            <param name="resolve">Which targets each task goes to (the engine knows nothing about devices). Empty: rejected.</param>
+            <param name="ct">Closes the pipe.</param>
+            <param name="options">How it is copied (structure, etc.), as in <see cref="M:Xpress.Engine.Copy.CopyEngine.Copy(System.Collections.Generic.IEnumerable{System.String},System.Collections.Generic.IEnumerable{Xpress.Engine.Copy.Target},Xpress.Engine.Copy.CopyOptions)" />.</param>
+            <param name="started">Optional: called with every job created (to register or record it).</param>
+            <returns>The listening loop; ends on cancellation.</returns>
+        </member>
+        <member name="M:Xpress.Engine.Platform.CopyPipe.SendAsync(System.String,Xpress.Engine.Platform.PipeCopy,System.Threading.CancellationToken)">
+            <summary>Sends a copy task to an engine listening on <paramref name="name" /> and returns its answer (one JSON line).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Platform.RecycleBin">
+            <summary>The system recycle bin, to move with <see cref="F:Xpress.Engine.Copy.SourceRemoval.Recycle" />: <code>CopyEngine.Create(services: new EngineServices { RecycleBin = RecycleBin.Default })</code></summary>
+        </member>
+        <member name="P:Xpress.Engine.Platform.RecycleBin.Default">
+            <summary>The one for the current system: Windows (Explorer's Recycle Bin), macOS (Finder's Trash) or Linux (freedesktop).</summary>
+        </member>
+    </members>
+</doc>

@@ -1,4 +1,5 @@
 using Xpress.Engine.Host.Hosting;
+using Xpress.Engine.Devices;
 
 namespace Xpress.Engine.Host.Services;
 
@@ -6,7 +7,7 @@ namespace Xpress.Engine.Host.Services;
 /// Los dispositivos vistos desde el servidor: la lista (con una caché corta), a qué dispositivo
 /// pertenece una ruta y los nombres que enseña la interfaz.
 /// </summary>
-public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions? options = null)
+internal sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions? options = null)
 {
     // El último nombre de un disco de otro equipo, aunque ese equipo ya no responda.
     private string? remoteLabel(string root) => options?.Remote?.LabelOf(root);
@@ -45,8 +46,8 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
 
     /// <summary>El dispositivo que contiene esa ruta (el de raíz más larga).</summary>
     public Device? DeviceOf(string root) => Cached()
-        .Where(d => (Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar)
-            .StartsWith(Path.TrimEndingDirectorySeparator(d.Root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        .Where(d => DevicePaths.WithSeparator(root)
+            .StartsWith(DevicePaths.WithSeparator(d.Root), StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(d => d.Root.Length)
         .FirstOrDefault();
 
@@ -54,9 +55,16 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     public bool IsVisible(Target t) => DeviceOf(t.Root)?.Visible ?? true;
 
     /// <summary>El nombre del dispositivo («DATOS (D:)»); si el destino es una carpeta dentro, el de la carpeta.</summary>
-    public string NameOf(string root) => DeviceOf(root) is { IsSystem: false } d
-        && string.Equals(Path.TrimEndingDirectorySeparator(d.Root), Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase)
-        ? d.Name : DisplayName(root);
+    public string NameOf(string root) => DeviceOf(root) is { } d && NamesTarget(d, root) ? d.Name : DisplayName(root);
+
+    /// <summary>
+    /// ¿El destino en <paramref name="root"/> se llama como ese dispositivo? Solo si es su raíz. El del
+    /// sistema también cuando es una unidad entera (C:\ en Windows, con su etiqueta); en Mac y Linux es la
+    /// carpeta del usuario, y un destino ahí se llama como la carpeta.
+    /// </summary>
+    internal static bool NamesTarget(Device d, string root) =>
+        (!d.IsSystem || IsVolumeRoot(d.Root))
+        && string.Equals(Path.TrimEndingDirectorySeparator(d.Root), Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// El nombre de un lector, el mismo que enseñan Destinos y Dispositivos: el de su dispositivo, también
@@ -66,9 +74,9 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     public string ReaderName(string root)
     {
         if (DeviceOf(root) is { } device) return device.Name;
-        // El dispositivo del sistema es la carpeta del usuario: su volumen (/, C:\) está por encima de ella.
+        // En Mac y Linux el dispositivo del sistema es la carpeta del usuario: su volumen (/) está por encima.
         if (Cached().FirstOrDefault(d => d.IsSystem) is { } system && HoldsSystem(root, system.Root)) return system.Name;
-        return IsVolumeRoot(root) ? "Disco del sistema" : DisplayName(root);
+        return IsVolumeRoot(root) ? HostTexts.Get("SystemDisk") : DisplayName(root);
     }
 
     // ¿Ese volumen contiene la carpeta del usuario? En macOS, /Users está en el volumen de datos.
@@ -76,8 +84,7 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     {
         var v = Path.TrimEndingDirectorySeparator(volume);
         if (v.Length == 0 || volume == "/" || (OperatingSystem.IsMacOS() && v == "/System/Volumes/Data")) return true;
-        return (Path.TrimEndingDirectorySeparator(home) + Path.DirectorySeparatorChar)
-            .StartsWith(v + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return DevicePaths.WithSeparator(home).StartsWith(DevicePaths.WithSeparator(v), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsVolumeRoot(string root) =>
@@ -91,7 +98,9 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
     {
         // Con su dispositivo en la lista, su nombre; sin él (aunque el engine aún no lo haya dado por
         // desconectado), el último que tuvo, o el que recuerda la red para un disco de otro equipo.
-        if (DeviceOf(t.Root) is not null || (t.IsConnected && remoteLabel(t.Root) is null))
+        // El dispositivo del sistema (la unidad C: en Windows, la carpeta del usuario en Mac y Linux)
+        // contiene AppData y los discos de otros equipos que se montan ahí; no es «su» dispositivo, que ya no está.
+        if (DeviceOf(t.Root) is { IsSystem: false } || (t.IsConnected && remoteLabel(t.Root) is null))
         {
             var name = NameOf(t.Root);
             lock (_sync) _lastNames[t.Id] = name;
@@ -108,8 +117,7 @@ public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceSc
         var v = Path.TrimEndingDirectorySeparator(volume);
         if (v.Length == 0 || volume == "/")
             return !Cached().Any(d => !d.IsSystem && (root + "/").StartsWith(Path.TrimEndingDirectorySeparator(d.Root) + "/", StringComparison.OrdinalIgnoreCase));
-        return (Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar)
-            .StartsWith(v + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return DevicePaths.WithSeparator(root).StartsWith(DevicePaths.WithSeparator(v), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Nombre de una carpeta sin dispositivo conocido: «padre · carpeta», o solo la carpeta en /Volumes.</summary>

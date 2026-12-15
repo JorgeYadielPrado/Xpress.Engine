@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Platforms.Mtp;
 
@@ -48,20 +49,34 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         WindowsWpd.EnsureCom();
         var result = new List<MtpEntry>();
         foreach (var id in WindowsWpd.Children(_content, parentId))
-        {
-            var values = Properties.GetValues(id, 0);
-            try
-            {
-                var type = WindowsWpd.ReadGuid(values, Keys.ObjectContentType);
-                var name = WindowsWpd.ReadString(values, Keys.ObjectOriginalFileName) ?? WindowsWpd.ReadString(values, Keys.ObjectName);
-                if (name is null) continue;
-                var folder = type == ContentTypeFolder || type == WindowsWpd.ContentTypeFunctionalObject;
-                var length = folder ? 0 : (long)Math.Min(WindowsWpd.ReadUInt64(values, Keys.ObjectSize), long.MaxValue);
-                result.Add(new MtpEntry(id, name, folder, length, ReadDate(values, Keys.ObjectDateModified)));
-            }
-            finally { WindowsWpd.Release(values); }
-        }
+            if (Read(id) is { } entry) result.Add(entry);
         return result;
+    }
+
+    public MtpEntry? Entry(string objectId)
+    {
+        WindowsWpd.EnsureCom();
+        try { return Read(objectId); }
+        // El teléfono no tiene ese id (no se creó o ya no está); «ocupado» y lo demás siguen siendo errores.
+        catch (COMException e) when (e.HResult is unchecked((int)0x80070490) or unchecked((int)0x80070002))
+        {
+            return null;
+        }
+    }
+
+    private MtpEntry? Read(string id)
+    {
+        var values = Properties.GetValues(id, 0);
+        try
+        {
+            var type = WindowsWpd.ReadGuid(values, Keys.ObjectContentType);
+            var name = WindowsWpd.ReadString(values, Keys.ObjectOriginalFileName) ?? WindowsWpd.ReadString(values, Keys.ObjectName);
+            if (name is null) return null;
+            var folder = type == ContentTypeFolder || type == WindowsWpd.ContentTypeFunctionalObject;
+            var length = folder ? 0 : (long)Math.Min(WindowsWpd.ReadUInt64(values, Keys.ObjectSize), long.MaxValue);
+            return new MtpEntry(id, name, folder, length, ReadDate(values, Keys.ObjectDateModified));
+        }
+        finally { WindowsWpd.Release(values); }
     }
 
     public string CreateFolder(string parentId, string name)
@@ -77,7 +92,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
             values.SetGuidValue(Keys.ObjectFormat, FormatPropertiesOnly);
             nint id = 0;
             _content.CreateObjectWithPropertiesOnly(values, &id);
-            return TakeString(id) ?? throw new IOException($"MTP: el teléfono no devolvió la carpeta «{name}».");
+            return TakeString(id) ?? throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneFolderNotReturned, name);
         }
         finally { WindowsWpd.Release(values); }
     }
@@ -118,7 +133,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
             if (results != 0) Marshal.Release(results);
             if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             // S_FALSE: el teléfono no dejó cambiarlo. No se puede dar el fichero por bueno.
-            if (hr != 0) throw new IOException($"MTP: el teléfono no deja renombrar a «{name}».");
+            if (hr != 0) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneRenameRefused, name);
         }
         finally { WindowsWpd.Release(values); }
     }
@@ -132,7 +147,10 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         {
             var item = new PropVariant { Vt = VtLpwstr, Value = text };
             ids.Add(&item);   // la colección guarda su propia copia
-            _content.Delete(DeleteWithRecursion, ids, null);
+            var hr = _content.Delete(DeleteWithRecursion, ids, null);
+            if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+            // S_FALSE: el teléfono no lo borró (o no todo). Nunca se da por borrado.
+            if (hr != 0) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefusedItem);
         }
         finally
         {
@@ -219,7 +237,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
                     uint written = 0;
                     var hr = stream.Write(p + done, (uint)(data.Length - done), &written);
                     if (hr < 0) Marshal.ThrowExceptionForHR(hr);
-                    if (written == 0) throw new IOException("MTP: el teléfono no aceptó los datos.");
+                    if (written == 0) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDataRejected);
                     done += (int)written;
                 }
             }

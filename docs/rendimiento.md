@@ -119,7 +119,7 @@ anterior, 4,7 s con historial frente a 0,6 s sin él.
 la app y 7:29 con la suite. El primer intento («varios a la vez», `SmallFileWriters`, 4 por destino)
 lo empeoró: más de 21 min. En un disco mecánico, escribir varios a la vez hace saltar el cabezal.
 
-**Qué se hizo:** lo mismo que la suite (`docs/estudio-copier.html`). Los ficheros de hasta
+**Qué se hizo:** lo mismo que la suite (`docs/historia/estudio-copier.html`). Los ficheros de hasta
 `SmallFileLimit` (1 MB) no pasan por el lector: cada destino copia él mismo los suyos, enteros, de
 uno en uno y en orden (`SmallFileCopy.Direct`, por defecto). El driver de disco deja copiar al
 sistema (`File.Copy`, en Windows `CopyFileEx`) al `.xpart`, comprueba el tamaño y renombra. Sin

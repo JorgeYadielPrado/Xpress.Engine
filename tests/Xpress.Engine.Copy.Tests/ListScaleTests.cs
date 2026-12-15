@@ -37,13 +37,13 @@ public sealed class ListScaleTests(ITestOutputHelper output)
 
         var clock = Stopwatch.StartNew();
         var job = engine.Copy([folder], [ta, tb, tc]);
-        await WaitAsync(() => ta.WorkCount >= Files && tb.WorkCount >= Files && tc.WorkCount >= Files, TimeSpan.FromMinutes(5));
+        await WaitAsync(() => ta.WorkList.Count >= Files && tb.WorkList.Count >= Files && tc.WorkList.Count >= Files, TimeSpan.FromMinutes(5));
         var plan = clock.Elapsed;
 
-        var work = Measure(() => ta.GetWork().Count);
-        var isolated = Measure(() => tc.GetWork().Count);
+        var work = Measure(() => ta.WorkList.GetItems().Count);
+        var isolated = Measure(() => tc.WorkList.GetItems().Count);
         var snapshot = Measure(() => engine.GetSnapshot().Targets.Count);
-        var count = Measure(() => ta.WorkCount);
+        var count = Measure(() => ta.WorkList.Count);
 
         clock.Restart();
         hold.SetResult();

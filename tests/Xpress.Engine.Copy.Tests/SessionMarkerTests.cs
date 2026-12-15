@@ -162,7 +162,7 @@ public sealed class SessionMarkerTests
         Assert.Equal(fresh, a.SessionId);
         Assert.Equal(fresh, SessionMarker.Read(dst.Path));
         Assert.Empty(a.GetDelivered());
-        Assert.Empty(a.GetWork());
+        Assert.Empty(a.WorkList.GetItems());
         var stats = engine.GetSnapshot().Targets.Single();
         Assert.Equal((0, 0), (stats.FilesDone, stats.FilesTotal));
         Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "e0.bin")));   // los ficheros siguen ahí

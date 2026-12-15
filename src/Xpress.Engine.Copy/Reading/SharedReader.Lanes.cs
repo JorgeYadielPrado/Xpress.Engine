@@ -13,10 +13,10 @@ internal sealed partial class SharedReader
             await Task.Yield();
             // Su turno: el destino termina antes el fichero anterior. Si se pausa mientras espera,
             // se suelta (se copiará entero al continuar) para no retener RAM.
-            lane.Stage = "esperando turno";
+            lane.Stage = "waiting for turn";
             await WaitTurnAsync(lane).ConfigureAwait(false);
             lane.Token.ThrowIfCancellationRequested();   // cancelado mientras esperaba: ni se abre
-            lane.Stage = "escribiendo";
+            lane.Stage = "writing";
 
             await _engine.Guard.EnsureMarkerAsync(_engine.Markers, t.Target).ConfigureAwait(false);   // marca de sesión antes de escribir nada
             // Hueco entre ficheros: el anterior ya se cerró y este aún no se abrió. Se mide exacto.
@@ -52,8 +52,11 @@ internal sealed partial class SharedReader
 
             lane.Token.ThrowIfCancellationRequested();
             if (lane.Failure is { } failure) throw failure;
-            lane.Stage = "sellando";
-            await _engine.Guard.CompleteAsync(lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
+            // Última defensa: lo escrito tiene que ser el fichero entero. En Windows el parcial nace con su
+            // tamaño final, así que comprobar el tamaño no vería un trozo que faltara (quedarían ceros).
+            EnsureAllWritten(t.BytesWritten, t.File.Length);
+            lane.Stage = "sealing";
+            await _engine.Guard.CompleteAsync(t.Target, lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
             _engine.OnCompleted(t);
         }
         catch (Exception e)
@@ -66,13 +69,19 @@ internal sealed partial class SharedReader
         }
     }
 
+    /// <summary>Lanza (y el intento se reintenta) si lo escrito en este intento no es el fichero entero.</summary>
+    internal static void EnsureAllWritten(long written, long length)
+    {
+        if (written != length) throw new ReasonIOException(ReasonCode.WrongSize, written, length);
+    }
+
     /// <summary>Un pequeño copiado entero por su destino (<see cref="DirectCopy"/>), en su carril.</summary>
     private async Task CopyDirectAsync(Lane lane)
     {
         try
         {
             await Task.Yield();
-            lane.Stage = "esperando turno";
+            lane.Stage = "waiting for turn";
             await WaitTurnAsync(lane).ConfigureAwait(false);
             lane.Token.ThrowIfCancellationRequested();
             if (lane.Transfer.Target.PauseState.MustStop)
@@ -80,7 +89,7 @@ internal sealed partial class SharedReader
                 lane.Detach();   // pausado antes de empezar: vuelve a la cola
                 lane.Token.ThrowIfCancellationRequested();
             }
-            lane.Stage = "copiando entero";
+            lane.Stage = "copying whole";
             await DirectCopy.CopyAsync(_engine, lane.Transfer, part => lane.Writer = part, lane.Token).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -181,7 +190,7 @@ internal sealed partial class SharedReader
                 });
         }
 
-        public volatile string Stage = "creado";
+        public volatile string Stage = "created";
 
         /// <summary>El fichero anterior de este destino: este empieza a escribir cuando aquel termina.</summary>
         public Task Previous { get; set; } = Task.CompletedTask;

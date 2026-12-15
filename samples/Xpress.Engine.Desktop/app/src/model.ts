@@ -24,8 +24,11 @@ export const counters: { state: TargetState; icon: IconName }[] = [
 
 export type ViewKind = 'detailed' | 'compact';
 
-/** Solo el dispositivo: la carpeta de trabajo es la misma en todos y se ve en el detalle. */
-export const deviceName = (t: TargetView) => t.alias || t.name.split(' · ')[0];
+/**
+ * Solo el dispositivo: la carpeta de trabajo es la misma en todos y se ve en el detalle. El servidor ya
+ * pone el alias en lugar de la etiqueta y la letra de la unidad detrás de los dos («ANA (E:)»).
+ */
+export const deviceName = (t: TargetView) => t.alias ? t.name : t.name.split(' · ')[0];
 
 export const kinds: { kind: DeviceKind; icon: IconName; label: string }[] = [
   { kind: 'boot', icon: 'boot', label: 'Discos de arranque' },

@@ -13,7 +13,8 @@ internal sealed class HealthMonitor(IClock clock, Texts texts, CancellationToken
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(5);
 
     private readonly Lock _sync = new();
-    private readonly Dictionary<string, string> _faults = new(StringComparer.Ordinal);
+    // Cada servicio por su código: su nombre se traduce al pedir la salud, en el idioma de ese momento.
+    private readonly Dictionary<MessageCode, string> _faults = [];
     private int _faultCount;
     private DateTime _sinceUtc = clock.UtcNow;
 
@@ -29,7 +30,7 @@ internal sealed class HealthMonitor(IClock clock, Texts texts, CancellationToken
                 if (_faults.Count == 0)
                     return new EngineHealthInfo(EngineHealth.Healthy, null, null, _faultCount, _sinceUtc);
                 string? component = null, reason = null;
-                foreach (var fault in _faults) { component = fault.Key; reason = fault.Value; break; }
+                foreach (var fault in _faults) { component = texts.Get(fault.Key); reason = fault.Value; break; }
                 var state = clock.UtcNow - _sinceUtc < RecoveringFor ? EngineHealth.Recovering : EngineHealth.Degraded;
                 return new EngineHealthInfo(state, component, reason, _faultCount, _sinceUtc);
             }
@@ -37,18 +38,18 @@ internal sealed class HealthMonitor(IClock clock, Texts texts, CancellationToken
     }
 
     /// <summary>Apunta un fallo de un servicio. No lanza y no toca la E/S.</summary>
-    public void Fault(string component, Exception error)
+    public void Fault(MessageCode component, Exception error)
     {
         lock (_sync)
         {
             if (_faults.Count == 0) _sinceUtc = clock.UtcNow;
-            _faults[component] = error.GetBaseException().Message;
+            _faults[component] = texts.Describe(error.GetBaseException());
             _faultCount++;
         }
     }
 
     /// <summary>El servicio volvió a responder: se borra su fallo.</summary>
-    public void Clear(string component)
+    public void Clear(MessageCode component)
     {
         lock (_sync)
         {
@@ -57,7 +58,7 @@ internal sealed class HealthMonitor(IClock clock, Texts texts, CancellationToken
     }
 
     /// <summary>Observa una tarea: si falla, queda apuntado y no se pierde.</summary>
-    public void Observe(Task task, string component)
+    public void Observe(Task task, MessageCode component)
     {
         _ = task.ContinueWith(
             t =>
@@ -74,7 +75,7 @@ internal sealed class HealthMonitor(IClock clock, Texts texts, CancellationToken
     /// Envuelve un bucle de fondo: captura cualquier fallo, lo apunta, espera con backoff y lo
     /// reinicia. Solo termina cuando el engine se cierra. Un bucle no puede morir en silencio.
     /// </summary>
-    public async Task SuperviseAsync(string component, Func<CancellationToken, Task> body, CancellationToken ct)
+    public async Task SuperviseAsync(MessageCode component, Func<CancellationToken, Task> body, CancellationToken ct)
     {
         var backoff = FirstBackoff;
         while (!ct.IsCancellationRequested)
@@ -83,7 +84,7 @@ internal sealed class HealthMonitor(IClock clock, Texts texts, CancellationToken
             {
                 await body(ct).ConfigureAwait(false);
                 if (ct.IsCancellationRequested) break;
-                Fault(component, new InvalidOperationException(texts.Format(MessageCode.ComponentEnded, component)));
+                Fault(component, new InvalidOperationException(texts.Format(MessageCode.ComponentEnded, texts.Get(component))));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

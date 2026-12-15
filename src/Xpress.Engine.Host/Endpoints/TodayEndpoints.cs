@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Lo copiado hoy y su informe en HTML.</summary>
-public static class TodayEndpoints
+internal static class TodayEndpoints
 {
     public static IEndpointRouteBuilder MapTodayEndpoints(this IEndpointRouteBuilder app)
     {
@@ -22,13 +22,14 @@ public static class TodayEndpoints
                 var path = Path.Combine(ServerPaths.DownloadsFolder(), $"Xpress Copy {day.Date}.html");
                 File.WriteAllText(path, TodayReport.Html(day, now));
                 shell.Reveal(path);
-                return Results.Ok(new { path });
+                return Results.Ok(new PathResult(path));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return Results.BadRequest(new { error = $"No se pudo guardar el día: {e.Message}" });
+                return Results.BadRequest(HostTexts.Error("TodaySaveFailed", e.Message));
             }
-        });
+        })
+            .Produces<PathResult>().Fails(StatusCodes.Status400BadRequest);
         return app;
     }
 }

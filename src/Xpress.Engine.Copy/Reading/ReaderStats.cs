@@ -228,7 +228,8 @@ internal sealed class ReaderHelper(string fromFolder, string toFolder, string vo
     public string? Map(string path)
     {
         var from = Path.TrimEndingDirectorySeparator(FromFolder);
-        if (!path.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
+        // «D:\» ya acaba en separador (Trim no se lo quita): no se le añade otro.
+        if (!path.StartsWith(ExplorerPaths.WithSeparator(from), StringComparison.OrdinalIgnoreCase)) return null;
         return Path.Combine(ToFolder, Path.GetRelativePath(from, path));
     }
 

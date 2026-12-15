@@ -259,6 +259,52 @@ public sealed class MoveTests
     }
 
     [Fact]
+    public async Task Every_destination_is_secured_on_disk_before_the_source_goes()
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        var file = src.File("uno.bin", 200_000, seed: 1);   // pequeño: copiado entero, sin asegurar al copiar
+
+        var secured = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var io = new FakeEngineIo
+        {
+            OnSecure = d =>
+            {
+                Assert.True(File.Exists(file));   // el origen sigue ahí mientras se asegura
+                secured.Add(d);
+            },
+        };
+        await using var engine = CopyEngine.Create(null, new EngineServices { Io = io });
+        var result = await engine.Copy(file, to: [a.Path, b.Path], Move).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(1, result.SourcesRemoved);
+        Assert.False(File.Exists(file));
+        Assert.Equal(
+            new[] { Path.Combine(a.Path, "uno.bin"), Path.Combine(b.Path, "uno.bin") }.Order(),
+            secured.Select(Path.GetFullPath).Order());
+    }
+
+    [Fact]
+    public async Task A_destination_that_cannot_be_secured_keeps_the_source()
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        var file = src.File("uno.bin", 200_000, seed: 1);
+
+        var io = new FakeEngineIo { OnSecure = _ => throw new IOException("sin volcar") };
+        await using var engine = CopyEngine.Create(null, new EngineServices { Io = io });
+        await using var log = await EventLog.StartAsync(engine);
+        var result = await engine.Copy(file, to: [a.Path], Move).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.True(File.Exists(file));
+        Assert.Equal(1, result.SourcesKept);
+        Assertions.SameFile(file, Path.Combine(a.Path, "uno.bin"));
+        await WaitUntilAsync(() => log.Of<SourceKept>().Any(), "el aviso de que se queda");
+        Assert.Contains(log.Of<SourceKept>(), k => k.Code == ReasonCode.MoveIncomplete);
+    }
+
+    [Fact]
     public async Task A_file_already_identical_on_the_target_counts_as_delivered()
     {
         using var src = new TempDir("src");
@@ -289,7 +335,7 @@ public sealed class MoveTests
 
         JournalSession? saved = null;
         {
-            await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+            await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
             engine.Timings.JournalDelay = TimeSpan.Zero;
             var ta = engine.AddTarget(a.Path);
             var tb = engine.AddTarget(b.Path);

@@ -35,6 +35,8 @@ export function LogView({ feed, sessions, onSessionsChange, fail }: {
       <SavedSessions sessions={sessions} onChange={onSessionsChange} fail={fail} />
       <div className={`loghead${sessions.length > 0 ? ' sp' : ''}`}>
         <h2>Registro</h2>
+        <button className="dbtn export" data-tip={`Abre en ${systemExplorer} la carpeta del registro,\ncon el fichero de hoy señalado`}
+          onClick={() => { api.openLogFolder().catch(fail); }}><Icon name="folder" size={15} />Abrir carpeta</button>
         <button className="dbtn export" data-tip={`Guarda en Descargas un .zip para enviarlo si hay problemas\ny lo muestra en ${systemExplorer}. Incluye el registro y lo copiado\nde los últimos 7 días (con nombres de ficheros y rutas) y los ajustes`}
           data-tip-end="" disabled={exporting} onClick={() => {
             setExporting(true);

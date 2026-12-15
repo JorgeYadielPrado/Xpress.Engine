@@ -1,0 +1,1114 @@
+Xpress.Engine.Copy.BlockMemory : enum
+Xpress.Engine.Copy.BlockMemory.Managed = 0
+Xpress.Engine.Copy.BlockMemory.Native = 1
+Xpress.Engine.Copy.BrowseEntry : sealed record
+Xpress.Engine.Copy.BrowseEntry..ctor(string Name, string Path, bool IsFolder, long Length, System.DateTime LastWriteUtc, Xpress.Engine.Copy.EntryState State, double Progress, int Pending, int Failed, int? Items = null, long? Size = null)
+Xpress.Engine.Copy.BrowseEntry.Failed { get; init; } -> int
+Xpress.Engine.Copy.BrowseEntry.IsFolder { get; init; } -> bool
+Xpress.Engine.Copy.BrowseEntry.Items { get; init; } -> int?
+Xpress.Engine.Copy.BrowseEntry.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.BrowseEntry.Length { get; init; } -> long
+Xpress.Engine.Copy.BrowseEntry.Name { get; init; } -> string
+Xpress.Engine.Copy.BrowseEntry.Path { get; init; } -> string
+Xpress.Engine.Copy.BrowseEntry.Pending { get; init; } -> int
+Xpress.Engine.Copy.BrowseEntry.Progress { get; init; } -> double
+Xpress.Engine.Copy.BrowseEntry.Size { get; init; } -> long?
+Xpress.Engine.Copy.BrowseEntry.Skipped { get; init; } -> bool
+Xpress.Engine.Copy.BrowseEntry.State { get; init; } -> Xpress.Engine.Copy.EntryState
+Xpress.Engine.Copy.CopyEngine : sealed class (System.IAsyncDisposable, Xpress.Engine.Copy.ICopyEngine, Xpress.Engine.Copy.Internal.IExplorerHost, Xpress.Engine.Copy.Internal.IReconnectHost, Xpress.Engine.Copy.Internal.ITelemetryHost)
+Xpress.Engine.Copy.CopyEngine.AddTarget(Xpress.Engine.Copy.ITargetDriver driver, Xpress.Engine.Copy.TargetConfig? config = null, Xpress.Engine.Copy.DeviceIdentity? identity = null) -> Xpress.Engine.Copy.Target
+Xpress.Engine.Copy.CopyEngine.AddTarget(string root, Xpress.Engine.Copy.TargetConfig? config = null, Xpress.Engine.Copy.DeviceIdentity? identity = null) -> Xpress.Engine.Copy.Target
+Xpress.Engine.Copy.CopyEngine.Clone(Xpress.Engine.Copy.Target from, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> to, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob
+Xpress.Engine.Copy.CopyEngine.Copy(System.Collections.Generic.IEnumerable<string> paths, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> to, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob
+Xpress.Engine.Copy.CopyEngine.Copy(string path, System.Collections.Generic.IEnumerable<string> to, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob
+Xpress.Engine.Copy.CopyEngine.Culture { get; set; } -> System.Globalization.CultureInfo?
+Xpress.Engine.Copy.CopyEngine.Describe(System.Exception error) -> string
+Xpress.Engine.Copy.CopyEngine.Describe(Xpress.Engine.Copy.CopyEvent e) -> string
+Xpress.Engine.Copy.CopyEngine.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Xpress.Engine.Copy.CopyEngine.Events { get; } -> System.Collections.Generic.IAsyncEnumerable<Xpress.Engine.Copy.CopyEvent>
+Xpress.Engine.Copy.CopyEngine.GetJournal() -> Xpress.Engine.Copy.JournalSession?
+Xpress.Engine.Copy.CopyEngine.GetSnapshot() -> Xpress.Engine.Copy.EngineSnapshot
+Xpress.Engine.Copy.CopyEngine.IsPaused { get; } -> bool
+Xpress.Engine.Copy.CopyEngine.Memory { get; } -> Xpress.Engine.Copy.EngineMemory
+Xpress.Engine.Copy.CopyEngine.Options { get; } -> Xpress.Engine.Copy.EngineOptions
+Xpress.Engine.Copy.CopyEngine.Pause() -> void
+Xpress.Engine.Copy.CopyEngine.PlanRemoval(System.Collections.Generic.IEnumerable<string> paths, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> from, Xpress.Engine.Copy.CopyOptions options) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.RemovalPlan>
+Xpress.Engine.Copy.CopyEngine.PlanSync(System.Collections.Generic.IEnumerable<string> paths, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> to, Xpress.Engine.Copy.CopyOptions options) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncPlan>
+Xpress.Engine.Copy.CopyEngine.Readers { get; } -> Xpress.Engine.Copy.EngineReaders
+Xpress.Engine.Copy.CopyEngine.Restore(Xpress.Engine.Copy.JournalSession session, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob?
+Xpress.Engine.Copy.CopyEngine.Resume() -> void
+Xpress.Engine.Copy.CopyEngine.SubscribeEvents(System.Threading.CancellationToken ct = null) -> System.Collections.Generic.IAsyncEnumerable<Xpress.Engine.Copy.CopyEvent>
+Xpress.Engine.Copy.CopyEngine.Targets { get; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target>
+Xpress.Engine.Copy.CopyEngine.static Create(Xpress.Engine.Copy.EngineOptions? options = null) -> Xpress.Engine.Copy.CopyEngine
+Xpress.Engine.Copy.CopyEngine.static Create(Xpress.Engine.Copy.EngineOptions? options, Xpress.Engine.Copy.EngineServices? services) -> Xpress.Engine.Copy.CopyEngine
+Xpress.Engine.Copy.CopyEvent : abstract record
+Xpress.Engine.Copy.CopyEvent..ctor()
+Xpress.Engine.Copy.CopyEvent..ctor(Xpress.Engine.Copy.CopyEvent original)
+Xpress.Engine.Copy.CopyEvent.At { get; } -> System.DateTime
+Xpress.Engine.Copy.CopyJob : sealed class
+Xpress.Engine.Copy.CopyJob.Add(System.Collections.Generic.IEnumerable<string> paths) -> void
+Xpress.Engine.Copy.CopyJob.Add(string path) -> void
+Xpress.Engine.Copy.CopyJob.Cancel() -> void
+Xpress.Engine.Copy.CopyJob.CancelFile(long transferId) -> void
+Xpress.Engine.Copy.CopyJob.Completion { get; } -> System.Threading.Tasks.Task<Xpress.Engine.Copy.JobResult>
+Xpress.Engine.Copy.CopyJob.GetProgress() -> Xpress.Engine.Copy.JobProgress
+Xpress.Engine.Copy.CopyJob.GetTransfers() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TransferInfo>
+Xpress.Engine.Copy.CopyJob.Id { get; } -> long
+Xpress.Engine.Copy.CopyJob.Options { get; } -> Xpress.Engine.Copy.CopyOptions
+Xpress.Engine.Copy.CopyJob.ReadEventsAsync(System.Threading.CancellationToken cancellationToken = null) -> System.Collections.Generic.IAsyncEnumerable<Xpress.Engine.Copy.CopyEvent>
+Xpress.Engine.Copy.CopyJob.Targets { get; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target>
+Xpress.Engine.Copy.CopyJob.WhenPlanned { get; } -> System.Threading.Tasks.Task
+Xpress.Engine.Copy.CopyMode : enum
+Xpress.Engine.Copy.CopyMode.Copy = 0
+Xpress.Engine.Copy.CopyMode.Differences = 1
+Xpress.Engine.Copy.CopyMode.Mirror = 2
+Xpress.Engine.Copy.CopyMode.Sync = 3
+Xpress.Engine.Copy.CopyOptions : sealed record
+Xpress.Engine.Copy.CopyOptions..ctor()
+Xpress.Engine.Copy.CopyOptions.IdenticalTolerance { get; init; } -> System.TimeSpan
+Xpress.Engine.Copy.CopyOptions.Mode { get; init; } -> Xpress.Engine.Copy.CopyMode
+Xpress.Engine.Copy.CopyOptions.Move { get; init; } -> Xpress.Engine.Copy.MoveOptions?
+Xpress.Engine.Copy.CopyOptions.OnlyFiles { get; init; } -> bool
+Xpress.Engine.Copy.CopyOptions.Retries { get; init; } -> int
+Xpress.Engine.Copy.CopyOptions.RetryDelays { get; init; } -> System.Collections.Generic.IReadOnlyList<System.TimeSpan>
+Xpress.Engine.Copy.CopyOptions.SkipIdentical { get; init; } -> bool
+Xpress.Engine.Copy.CopyOptions.Structure { get; init; } -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.CopyOptions.StructureOf { get; init; } -> System.Func<Xpress.Engine.Copy.Target, Xpress.Engine.Copy.Structure>?
+Xpress.Engine.Copy.CopyOptions.Validate() -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.DayHistory : static class
+Xpress.Engine.Copy.DayHistory.static PathOf(string dir, System.DateOnly day) -> string
+Xpress.Engine.Copy.DayHistory.static Read(string dir, System.DateOnly day) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.HistoryEntry>
+Xpress.Engine.Copy.DeleteProgress : sealed record
+Xpress.Engine.Copy.DeleteProgress..ctor(int Files, int Total, long Bytes)
+Xpress.Engine.Copy.DeleteProgress.Bytes { get; init; } -> long
+Xpress.Engine.Copy.DeleteProgress.Files { get; init; } -> int
+Xpress.Engine.Copy.DeleteProgress.Total { get; init; } -> int
+Xpress.Engine.Copy.DeleteResult : sealed record
+Xpress.Engine.Copy.DeleteResult..ctor(int Files, long Bytes, System.Collections.Generic.IReadOnlyList<System.ValueTuple<string, string>> Failed)
+Xpress.Engine.Copy.DeleteResult.Bytes { get; init; } -> long
+Xpress.Engine.Copy.DeleteResult.Cancelled { get; init; } -> bool
+Xpress.Engine.Copy.DeleteResult.Failed { get; init; } -> System.Collections.Generic.IReadOnlyList<System.ValueTuple<string, string>>
+Xpress.Engine.Copy.DeleteResult.Files { get; init; } -> int
+Xpress.Engine.Copy.DeliveredFile : sealed record
+Xpress.Engine.Copy.DeliveredFile..ctor(string RelativePath, string SourcePath, long Length, System.DateTime SourceLastWriteUtc, System.DateTime FirstCopiedUtc, System.DateTime LastCopiedUtc, int Copies)
+Xpress.Engine.Copy.DeliveredFile.Copies { get; init; } -> int
+Xpress.Engine.Copy.DeliveredFile.FirstCopiedUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.DeliveredFile.LastCopiedUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.DeliveredFile.Length { get; init; } -> long
+Xpress.Engine.Copy.DeliveredFile.RelativePath { get; init; } -> string
+Xpress.Engine.Copy.DeliveredFile.SourceLastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.DeliveredFile.SourcePath { get; init; } -> string
+Xpress.Engine.Copy.DeviceIdentity : sealed class
+Xpress.Engine.Copy.DeviceIdentity..ctor(System.Collections.Generic.IReadOnlyDictionary<string, string> values)
+Xpress.Engine.Copy.DeviceIdentity.IsEmpty { get; } -> bool
+Xpress.Engine.Copy.DeviceIdentity.Matches(Xpress.Engine.Copy.DeviceIdentity other) -> bool
+Xpress.Engine.Copy.DeviceIdentity.ToString() -> string
+Xpress.Engine.Copy.DeviceIdentity.Values { get; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>
+Xpress.Engine.Copy.DeviceIdentity.static Empty { get; } -> Xpress.Engine.Copy.DeviceIdentity
+Xpress.Engine.Copy.DeviceIdentity.static Of(System.ValueTuple<string, string>[] values) -> Xpress.Engine.Copy.DeviceIdentity
+Xpress.Engine.Copy.DuplicateIdentity : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.DuplicateIdentity..ctor(int NewTargetId, int ExistingTargetId)
+Xpress.Engine.Copy.DuplicateIdentity.ExistingTargetId { get; init; } -> int
+Xpress.Engine.Copy.DuplicateIdentity.NewTargetId { get; init; } -> int
+Xpress.Engine.Copy.EngineErrors : static class
+Xpress.Engine.Copy.EngineErrors.static ArgsOf(System.Exception error) -> System.Collections.Generic.IReadOnlyList<object>
+Xpress.Engine.Copy.EngineErrors.static Message<E>(System.Func<string, E> create, Xpress.Engine.Copy.MessageCode code, object[] args) -> E
+Xpress.Engine.Copy.EngineErrors.static MessageOf(System.Exception error) -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.EngineErrors.static Reason(Xpress.Engine.Copy.ReasonCode code, object[] args) -> System.IO.IOException
+Xpress.Engine.Copy.EngineErrors.static Reason<E>(System.Func<string, E> create, Xpress.Engine.Copy.ReasonCode code, object[] args) -> E
+Xpress.Engine.Copy.EngineErrors.static ReasonOf(System.Exception error) -> Xpress.Engine.Copy.ReasonCode?
+Xpress.Engine.Copy.EngineHealth : enum
+Xpress.Engine.Copy.EngineHealth.Degraded = 1
+Xpress.Engine.Copy.EngineHealth.Healthy = 0
+Xpress.Engine.Copy.EngineHealth.Recovering = 2
+Xpress.Engine.Copy.EngineHealth.Stopped = 3
+Xpress.Engine.Copy.EngineHealthInfo : sealed record
+Xpress.Engine.Copy.EngineHealthInfo..ctor(Xpress.Engine.Copy.EngineHealth State, string? Component, string? Reason, int Faults, System.DateTime SinceUtc)
+Xpress.Engine.Copy.EngineHealthInfo.Component { get; init; } -> string?
+Xpress.Engine.Copy.EngineHealthInfo.Faults { get; init; } -> int
+Xpress.Engine.Copy.EngineHealthInfo.Reason { get; init; } -> string?
+Xpress.Engine.Copy.EngineHealthInfo.SinceUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.EngineHealthInfo.State { get; init; } -> Xpress.Engine.Copy.EngineHealth
+Xpress.Engine.Copy.EngineMemory : sealed class
+Xpress.Engine.Copy.EngineMemory.Apply(Xpress.Engine.Copy.MemoryProfile profile) -> bool
+Xpress.Engine.Copy.EngineMemory.ExtraRam { get; set; } -> long
+Xpress.Engine.Copy.EngineMemory.KeepFreeRam { get; set; } -> long
+Xpress.Engine.Copy.EngineMemory.LimitRam { get; set; } -> bool
+Xpress.Engine.Copy.EngineMemory.Mode { get; set; } -> Xpress.Engine.Copy.MemoryMode
+Xpress.Engine.Copy.EngineMemory.NativeLiveBytes { get; } -> long
+Xpress.Engine.Copy.EngineMemory.Preset { get; } -> Xpress.Engine.Copy.MemoryPreset
+Xpress.Engine.Copy.EngineMemory.ProcessRam { get; set; } -> long
+Xpress.Engine.Copy.EngineMemory.Profile { get; } -> Xpress.Engine.Copy.MemoryProfile
+Xpress.Engine.Copy.EngineMemory.SharedRam { get; } -> long
+Xpress.Engine.Copy.EngineOptions : sealed record
+Xpress.Engine.Copy.EngineOptions..ctor()
+Xpress.Engine.Copy.EngineOptions.CopyEmptyFiles { get; init; } -> bool
+Xpress.Engine.Copy.EngineOptions.Culture { get; init; } -> System.Globalization.CultureInfo?
+Xpress.Engine.Copy.EngineOptions.Explorer { get; init; } -> Xpress.Engine.Copy.ExplorerOptions
+Xpress.Engine.Copy.EngineOptions.Memory { get; init; } -> Xpress.Engine.Copy.MemoryOptions
+Xpress.Engine.Copy.EngineOptions.SessionMarkerValidity { get; init; } -> System.TimeSpan
+Xpress.Engine.Copy.EngineOptions.SharedChunk { get; init; } -> long
+Xpress.Engine.Copy.EngineOptions.StallTimeout { get; init; } -> System.TimeSpan
+Xpress.Engine.Copy.EngineOptions.Storage { get; init; } -> Xpress.Engine.Copy.StorageOptions
+Xpress.Engine.Copy.EngineOptions.Telemetry { get; init; } -> Xpress.Engine.Copy.TelemetryOptions
+Xpress.Engine.Copy.EngineOptions.Validate() -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.EngineReaders : sealed class
+Xpress.Engine.Copy.EngineReaders.Item[string] { get; } -> Xpress.Engine.Copy.ReaderControl
+Xpress.Engine.Copy.EngineServices : sealed record
+Xpress.Engine.Copy.EngineServices..ctor()
+Xpress.Engine.Copy.EngineServices.Clock { get; init; } -> Xpress.Engine.Copy.IClock?
+Xpress.Engine.Copy.EngineServices.DeviceProbe { get; init; } -> Xpress.Engine.Copy.IDeviceProbe?
+Xpress.Engine.Copy.EngineServices.FileFilter { get; init; } -> Xpress.Engine.Copy.IFileFilter?
+Xpress.Engine.Copy.EngineServices.HistorySink { get; init; } -> Xpress.Engine.Copy.IHistorySink?
+Xpress.Engine.Copy.EngineServices.JournalStore { get; init; } -> Xpress.Engine.Copy.IJournalStore?
+Xpress.Engine.Copy.EngineServices.PriorityStrategy { get; init; } -> Xpress.Engine.Copy.IPriorityStrategy?
+Xpress.Engine.Copy.EngineServices.RecycleBin { get; init; } -> Xpress.Engine.Copy.IRecycleBin?
+Xpress.Engine.Copy.EngineServices.Throttle { get; init; } -> Xpress.Engine.Copy.IIoThrottle?
+Xpress.Engine.Copy.EngineServices.VolumeResolver { get; init; } -> Xpress.Engine.Copy.IVolumeResolver?
+Xpress.Engine.Copy.EngineSnapshot : sealed record
+Xpress.Engine.Copy.EngineSnapshot..ctor(System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetSnapshot> Targets, long SharedRamInUse, long SharedRamCapacity, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.ReaderSnapshot> Readers, bool IsPaused = false, Xpress.Engine.Copy.EngineHealthInfo? Health = null, long SharedRamRetained = 0)
+Xpress.Engine.Copy.EngineSnapshot.Health { get; init; } -> Xpress.Engine.Copy.EngineHealthInfo?
+Xpress.Engine.Copy.EngineSnapshot.IsPaused { get; init; } -> bool
+Xpress.Engine.Copy.EngineSnapshot.Readers { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.ReaderSnapshot>
+Xpress.Engine.Copy.EngineSnapshot.SharedRamCapacity { get; init; } -> long
+Xpress.Engine.Copy.EngineSnapshot.SharedRamInUse { get; init; } -> long
+Xpress.Engine.Copy.EngineSnapshot.SharedRamRetained { get; init; } -> long
+Xpress.Engine.Copy.EngineSnapshot.Targets { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetSnapshot>
+Xpress.Engine.Copy.EntryState : enum
+Xpress.Engine.Copy.EntryState.Copying = 2
+Xpress.Engine.Copy.EntryState.Delivered = 1
+Xpress.Engine.Copy.EntryState.Failed = 4
+Xpress.Engine.Copy.EntryState.None = 0
+Xpress.Engine.Copy.EntryState.Partial = 5
+Xpress.Engine.Copy.EntryState.Queued = 3
+Xpress.Engine.Copy.ExplorerOptions : sealed record
+Xpress.Engine.Copy.ExplorerOptions..ctor()
+Xpress.Engine.Copy.ExplorerOptions.Cache { get; init; } -> bool
+Xpress.Engine.Copy.ExplorerOptions.CacheMaxFolders { get; init; } -> int
+Xpress.Engine.Copy.ExplorerOptions.OutsideCopyMinBytes { get; init; } -> long
+Xpress.Engine.Copy.ExplorerOptions.RecordOutsideCopies { get; init; } -> bool
+Xpress.Engine.Copy.ExplorerOptions.RecordOutsideDeletes { get; init; } -> bool
+Xpress.Engine.Copy.ExplorerOptions.WatchFolders { get; init; } -> bool
+Xpress.Engine.Copy.FileCancelled : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileCancelled..ctor(Xpress.Engine.Copy.TransferInfo Transfer)
+Xpress.Engine.Copy.FileCancelled.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileCompleted : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileCompleted..ctor(Xpress.Engine.Copy.TransferInfo Transfer, bool IsRecopy = false)
+Xpress.Engine.Copy.FileCompleted.IsRecopy { get; init; } -> bool
+Xpress.Engine.Copy.FileCompleted.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileDeleted : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileDeleted..ctor(long JobId, int TargetId, string Path, long Length)
+Xpress.Engine.Copy.FileDeleted.JobId { get; init; } -> long
+Xpress.Engine.Copy.FileDeleted.Length { get; init; } -> long
+Xpress.Engine.Copy.FileDeleted.Path { get; init; } -> string
+Xpress.Engine.Copy.FileDeleted.TargetId { get; init; } -> int
+Xpress.Engine.Copy.FileFailed : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileFailed..ctor(Xpress.Engine.Copy.TransferInfo Transfer, Xpress.Engine.Copy.ReasonCode Code, string Reason)
+Xpress.Engine.Copy.FileFailed.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode
+Xpress.Engine.Copy.FileFailed.Reason { get; init; } -> string
+Xpress.Engine.Copy.FileFailed.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileHistorySink : sealed class (System.IAsyncDisposable, Xpress.Engine.Copy.IHistorySink)
+Xpress.Engine.Copy.FileHistorySink..ctor(string dir)
+Xpress.Engine.Copy.FileHistorySink.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Xpress.Engine.Copy.FileHistorySink.Write(Xpress.Engine.Copy.HistoryEntry entry) -> void
+Xpress.Engine.Copy.FileHistorySink.static readonly SyncEvery -> System.TimeSpan
+Xpress.Engine.Copy.FileJournalStore : sealed class (Xpress.Engine.Copy.IJournalStore)
+Xpress.Engine.Copy.FileJournalStore..ctor(string path)
+Xpress.Engine.Copy.FileJournalStore.Clear() -> void
+Xpress.Engine.Copy.FileJournalStore.Path { get; } -> string
+Xpress.Engine.Copy.FileJournalStore.Save(Xpress.Engine.Copy.JournalSession session) -> void
+Xpress.Engine.Copy.FileMoved : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileMoved..ctor(long JobId, int TargetId, string From, string To, long Length)
+Xpress.Engine.Copy.FileMoved.From { get; init; } -> string
+Xpress.Engine.Copy.FileMoved.JobId { get; init; } -> long
+Xpress.Engine.Copy.FileMoved.Length { get; init; } -> long
+Xpress.Engine.Copy.FileMoved.TargetId { get; init; } -> int
+Xpress.Engine.Copy.FileMoved.To { get; init; } -> string
+Xpress.Engine.Copy.FileRequeued : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileRequeued..ctor(Xpress.Engine.Copy.TransferInfo Transfer, Xpress.Engine.Copy.ReasonCode Code, string Reason)
+Xpress.Engine.Copy.FileRequeued.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode
+Xpress.Engine.Copy.FileRequeued.Reason { get; init; } -> string
+Xpress.Engine.Copy.FileRequeued.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileRetrying : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileRetrying..ctor(Xpress.Engine.Copy.TransferInfo Transfer, int Attempt, Xpress.Engine.Copy.ReasonCode Code, string Reason)
+Xpress.Engine.Copy.FileRetrying.Attempt { get; init; } -> int
+Xpress.Engine.Copy.FileRetrying.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode
+Xpress.Engine.Copy.FileRetrying.Reason { get; init; } -> string
+Xpress.Engine.Copy.FileRetrying.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileSkipped : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileSkipped..ctor(Xpress.Engine.Copy.TransferInfo Transfer, Xpress.Engine.Copy.ReasonCode Code, string Reason)
+Xpress.Engine.Copy.FileSkipped.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode
+Xpress.Engine.Copy.FileSkipped.Reason { get; init; } -> string
+Xpress.Engine.Copy.FileSkipped.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileStarted : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FileStarted..ctor(Xpress.Engine.Copy.TransferInfo Transfer)
+Xpress.Engine.Copy.FileStarted.Transfer { get; init; } -> Xpress.Engine.Copy.TransferInfo
+Xpress.Engine.Copy.FileSystemDeviceProbe : sealed class (Xpress.Engine.Copy.IDeviceProbe)
+Xpress.Engine.Copy.FileSystemDeviceProbe.Responds(Xpress.Engine.Copy.Target target) -> bool
+Xpress.Engine.Copy.FileSystemDeviceProbe.RootExists(Xpress.Engine.Copy.Target target) -> bool
+Xpress.Engine.Copy.FileSystemDeviceProbe.static Instance { get; } -> Xpress.Engine.Copy.FileSystemDeviceProbe
+Xpress.Engine.Copy.FileSystemTargetDriver : sealed class (Xpress.Engine.Copy.ITargetBrowser, Xpress.Engine.Copy.ITargetDriver)
+Xpress.Engine.Copy.FileSystemTargetDriver..ctor(string root)
+Xpress.Engine.Copy.FileSystemTargetDriver.Capabilities { get; } -> Xpress.Engine.Copy.TargetDriverCapabilities
+Xpress.Engine.Copy.FileSystemTargetDriver.CopyPartAsync(Xpress.Engine.Copy.TargetPartRequest request, string sourcePath, System.Action<string>? abandoned, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Xpress.Engine.Copy.ITargetPart>
+Xpress.Engine.Copy.FileSystemTargetDriver.CreateFolder(string path) -> void
+Xpress.Engine.Copy.FileSystemTargetDriver.Delete(string path) -> void
+Xpress.Engine.Copy.FileSystemTargetDriver.DeleteMarker() -> void
+Xpress.Engine.Copy.FileSystemTargetDriver.DeletePart(string path) -> bool
+Xpress.Engine.Copy.FileSystemTargetDriver.Entry(string path) -> Xpress.Engine.Copy.TargetEntry?
+Xpress.Engine.Copy.FileSystemTargetDriver.FreeSpace() -> long?
+Xpress.Engine.Copy.FileSystemTargetDriver.List(string folder, bool recursive = false, bool hidden = false) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetEntry>?
+Xpress.Engine.Copy.FileSystemTargetDriver.MarkerWrittenUtc() -> System.DateTime?
+Xpress.Engine.Copy.FileSystemTargetDriver.Move(string from, string to) -> void
+Xpress.Engine.Copy.FileSystemTargetDriver.OpenPart(Xpress.Engine.Copy.TargetPartRequest request, System.Action<string>? abandoned = null) -> Xpress.Engine.Copy.ITargetPart
+Xpress.Engine.Copy.FileSystemTargetDriver.ReadMarker() -> System.Guid?
+Xpress.Engine.Copy.FileSystemTargetDriver.Responds() -> bool
+Xpress.Engine.Copy.FileSystemTargetDriver.Root { get; } -> string
+Xpress.Engine.Copy.FileSystemTargetDriver.RootExists() -> bool
+Xpress.Engine.Copy.FileSystemTargetDriver.Space() -> System.ValueTuple<long, long>?
+Xpress.Engine.Copy.FileSystemTargetDriver.Stat(System.Collections.Generic.IReadOnlyList<string> paths) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetFileStat?>
+Xpress.Engine.Copy.FileSystemTargetDriver.WriteMarker(System.Guid sessionId) -> void
+Xpress.Engine.Copy.FilesNoRoom : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.FilesNoRoom..ctor(long JobId, int TargetId, int Files, long Bytes, long Free)
+Xpress.Engine.Copy.FilesNoRoom.Bytes { get; init; } -> long
+Xpress.Engine.Copy.FilesNoRoom.Files { get; init; } -> int
+Xpress.Engine.Copy.FilesNoRoom.Free { get; init; } -> long
+Xpress.Engine.Copy.FilesNoRoom.JobId { get; init; } -> long
+Xpress.Engine.Copy.FilesNoRoom.TargetId { get; init; } -> int
+Xpress.Engine.Copy.FolderListing : sealed record
+Xpress.Engine.Copy.FolderListing..ctor(string Folder, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.BrowseEntry> Entries, long Free, long Total)
+Xpress.Engine.Copy.FolderListing.AsOf { get; init; } -> System.DateTime?
+Xpress.Engine.Copy.FolderListing.Entries { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.BrowseEntry>
+Xpress.Engine.Copy.FolderListing.Folder { get; init; } -> string
+Xpress.Engine.Copy.FolderListing.Free { get; init; } -> long
+Xpress.Engine.Copy.FolderListing.FromCache { get; init; } -> bool
+Xpress.Engine.Copy.FolderListing.HiddenCount { get; init; } -> int
+Xpress.Engine.Copy.FolderListing.Total { get; init; } -> long
+Xpress.Engine.Copy.FolderWatch : sealed class (System.IDisposable)
+Xpress.Engine.Copy.FolderWatch.Dispose() -> void
+Xpress.Engine.Copy.FolderWatch.Folder { get; } -> string
+Xpress.Engine.Copy.FolderWatch.IsWatching { get; } -> bool
+Xpress.Engine.Copy.FolderWatch.Version { get; } -> long
+Xpress.Engine.Copy.HiddenAndSystemFilter : sealed class (Xpress.Engine.Copy.IFileFilter)
+Xpress.Engine.Copy.HiddenAndSystemFilter.IncludeFile(string fullPath, System.IO.FileAttributes attributes, long length) -> bool
+Xpress.Engine.Copy.HiddenAndSystemFilter.IncludeFolder(string fullPath, System.IO.FileAttributes attributes) -> bool
+Xpress.Engine.Copy.HiddenAndSystemFilter.static Instance { get; } -> Xpress.Engine.Copy.HiddenAndSystemFilter
+Xpress.Engine.Copy.HistoryEntry : sealed record
+Xpress.Engine.Copy.HistoryEntry..ctor(System.DateTime At, Xpress.Engine.Copy.HistoryEvent Event, System.Guid Session, string Root, System.Collections.Generic.IReadOnlyDictionary<string, string> Device, System.Collections.Generic.IReadOnlyDictionary<string, string> Labels, string Path, string Source, long Size, bool IsRecopy, long Ms, string? Reason, Xpress.Engine.Copy.ReasonCode? Code = null)
+Xpress.Engine.Copy.HistoryEntry.At { get; init; } -> System.DateTime
+Xpress.Engine.Copy.HistoryEntry.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode?
+Xpress.Engine.Copy.HistoryEntry.Device { get; init; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>
+Xpress.Engine.Copy.HistoryEntry.Event { get; init; } -> Xpress.Engine.Copy.HistoryEvent
+Xpress.Engine.Copy.HistoryEntry.IsRecopy { get; init; } -> bool
+Xpress.Engine.Copy.HistoryEntry.Labels { get; init; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>
+Xpress.Engine.Copy.HistoryEntry.Ms { get; init; } -> long
+Xpress.Engine.Copy.HistoryEntry.Path { get; init; } -> string
+Xpress.Engine.Copy.HistoryEntry.Reason { get; init; } -> string?
+Xpress.Engine.Copy.HistoryEntry.Root { get; init; } -> string
+Xpress.Engine.Copy.HistoryEntry.Session { get; init; } -> System.Guid
+Xpress.Engine.Copy.HistoryEntry.Size { get; init; } -> long
+Xpress.Engine.Copy.HistoryEntry.Source { get; init; } -> string
+Xpress.Engine.Copy.HistoryEvent : enum
+Xpress.Engine.Copy.HistoryEvent.Copied = 0
+Xpress.Engine.Copy.HistoryEvent.Deleted = 2
+Xpress.Engine.Copy.HistoryEvent.Failed = 1
+Xpress.Engine.Copy.HistoryEvent.Moved = 3
+Xpress.Engine.Copy.IClock : interface
+Xpress.Engine.Copy.IClock.UtcNow { get; } -> System.DateTime
+Xpress.Engine.Copy.ICopyEngine : interface (System.IAsyncDisposable)
+Xpress.Engine.Copy.ICopyEngine.AddTarget(Xpress.Engine.Copy.ITargetDriver driver, Xpress.Engine.Copy.TargetConfig? config = null, Xpress.Engine.Copy.DeviceIdentity? identity = null) -> Xpress.Engine.Copy.Target
+Xpress.Engine.Copy.ICopyEngine.AddTarget(string root, Xpress.Engine.Copy.TargetConfig? config = null, Xpress.Engine.Copy.DeviceIdentity? identity = null) -> Xpress.Engine.Copy.Target
+Xpress.Engine.Copy.ICopyEngine.Clone(Xpress.Engine.Copy.Target from, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> to, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob
+Xpress.Engine.Copy.ICopyEngine.Copy(System.Collections.Generic.IEnumerable<string> paths, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> to, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob
+Xpress.Engine.Copy.ICopyEngine.Copy(string path, System.Collections.Generic.IEnumerable<string> to, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob
+Xpress.Engine.Copy.ICopyEngine.Culture { get; set; } -> System.Globalization.CultureInfo?
+Xpress.Engine.Copy.ICopyEngine.Describe(System.Exception error) -> string
+Xpress.Engine.Copy.ICopyEngine.Describe(Xpress.Engine.Copy.CopyEvent e) -> string
+Xpress.Engine.Copy.ICopyEngine.Events { get; } -> System.Collections.Generic.IAsyncEnumerable<Xpress.Engine.Copy.CopyEvent>
+Xpress.Engine.Copy.ICopyEngine.GetJournal() -> Xpress.Engine.Copy.JournalSession?
+Xpress.Engine.Copy.ICopyEngine.GetSnapshot() -> Xpress.Engine.Copy.EngineSnapshot
+Xpress.Engine.Copy.ICopyEngine.IsPaused { get; } -> bool
+Xpress.Engine.Copy.ICopyEngine.Memory { get; } -> Xpress.Engine.Copy.EngineMemory
+Xpress.Engine.Copy.ICopyEngine.Options { get; } -> Xpress.Engine.Copy.EngineOptions
+Xpress.Engine.Copy.ICopyEngine.Pause() -> void
+Xpress.Engine.Copy.ICopyEngine.PlanRemoval(System.Collections.Generic.IEnumerable<string> paths, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> from, Xpress.Engine.Copy.CopyOptions options) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.RemovalPlan>
+Xpress.Engine.Copy.ICopyEngine.PlanSync(System.Collections.Generic.IEnumerable<string> paths, System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target> to, Xpress.Engine.Copy.CopyOptions options) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncPlan>
+Xpress.Engine.Copy.ICopyEngine.Readers { get; } -> Xpress.Engine.Copy.EngineReaders
+Xpress.Engine.Copy.ICopyEngine.Restore(Xpress.Engine.Copy.JournalSession session, Xpress.Engine.Copy.CopyOptions? options = null) -> Xpress.Engine.Copy.CopyJob?
+Xpress.Engine.Copy.ICopyEngine.Resume() -> void
+Xpress.Engine.Copy.ICopyEngine.SubscribeEvents(System.Threading.CancellationToken ct = null) -> System.Collections.Generic.IAsyncEnumerable<Xpress.Engine.Copy.CopyEvent>
+Xpress.Engine.Copy.ICopyEngine.Targets { get; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target>
+Xpress.Engine.Copy.IDeviceProbe : interface
+Xpress.Engine.Copy.IDeviceProbe.Responds(Xpress.Engine.Copy.Target target) -> bool
+Xpress.Engine.Copy.IDeviceProbe.RootExists(Xpress.Engine.Copy.Target target) -> bool
+Xpress.Engine.Copy.IFileFilter : interface
+Xpress.Engine.Copy.IFileFilter.IncludeFile(string fullPath, System.IO.FileAttributes attributes, long length) -> bool
+Xpress.Engine.Copy.IFileFilter.IncludeFolder(string fullPath, System.IO.FileAttributes attributes) -> bool
+Xpress.Engine.Copy.IHistorySink : interface
+Xpress.Engine.Copy.IHistorySink.Write(Xpress.Engine.Copy.HistoryEntry entry) -> void
+Xpress.Engine.Copy.IIoThrottle : interface
+Xpress.Engine.Copy.IIoThrottle.BeforeReadAsync(string path, int size) -> System.Threading.Tasks.Task
+Xpress.Engine.Copy.IIoThrottle.BeforeWriteAsync(Xpress.Engine.Copy.Target target, int size) -> System.Threading.Tasks.Task
+Xpress.Engine.Copy.IJournalStore : interface
+Xpress.Engine.Copy.IJournalStore.Clear() -> void
+Xpress.Engine.Copy.IJournalStore.Save(Xpress.Engine.Copy.JournalSession session) -> void
+Xpress.Engine.Copy.IMemoryProbe : interface
+Xpress.Engine.Copy.IMemoryProbe.AvailableBytes() -> long?
+Xpress.Engine.Copy.IPriorityStrategy : interface
+Xpress.Engine.Copy.IPriorityStrategy.Pick(System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.ReadCandidate> candidates) -> Xpress.Engine.Copy.ReadCandidate
+Xpress.Engine.Copy.IRecycleBin : interface
+Xpress.Engine.Copy.IRecycleBin.Recycle(string path) -> void
+Xpress.Engine.Copy.ITargetBrowser : interface
+Xpress.Engine.Copy.ITargetBrowser.Browse(string folder) -> Xpress.Engine.Copy.TargetListing
+Xpress.Engine.Copy.ITargetBrowser.BrowseIfIdle(string folder) -> Xpress.Engine.Copy.TargetListing?
+Xpress.Engine.Copy.ITargetBrowser.ChecksNames { get; } -> bool
+Xpress.Engine.Copy.ITargetBrowser.CreateFolder(string path) -> void
+Xpress.Engine.Copy.ITargetBrowser.Delete(string path) -> void
+Xpress.Engine.Copy.ITargetBrowser.Entry(string path) -> Xpress.Engine.Copy.TargetEntry?
+Xpress.Engine.Copy.ITargetBrowser.List(string folder, bool recursive = false, bool hidden = false) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetEntry>?
+Xpress.Engine.Copy.ITargetBrowser.Move(string from, string to) -> void
+Xpress.Engine.Copy.ITargetBrowser.Space() -> System.ValueTuple<long, long>?
+Xpress.Engine.Copy.ITargetDriver : interface
+Xpress.Engine.Copy.ITargetDriver.Capabilities { get; } -> Xpress.Engine.Copy.TargetDriverCapabilities
+Xpress.Engine.Copy.ITargetDriver.CopyPartAsync(Xpress.Engine.Copy.TargetPartRequest request, string sourcePath, System.Action<string>? abandoned, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Xpress.Engine.Copy.ITargetPart>
+Xpress.Engine.Copy.ITargetDriver.DeleteMarker() -> void
+Xpress.Engine.Copy.ITargetDriver.DeletePart(string path) -> bool
+Xpress.Engine.Copy.ITargetDriver.FreeSpace() -> long?
+Xpress.Engine.Copy.ITargetDriver.MarkerWrittenUtc() -> System.DateTime?
+Xpress.Engine.Copy.ITargetDriver.OpenPart(Xpress.Engine.Copy.TargetPartRequest request, System.Action<string>? abandoned = null) -> Xpress.Engine.Copy.ITargetPart
+Xpress.Engine.Copy.ITargetDriver.ReadMarker() -> System.Guid?
+Xpress.Engine.Copy.ITargetDriver.Responds() -> bool
+Xpress.Engine.Copy.ITargetDriver.Root { get; } -> string
+Xpress.Engine.Copy.ITargetDriver.RootExists() -> bool
+Xpress.Engine.Copy.ITargetDriver.Stat(System.Collections.Generic.IReadOnlyList<string> paths) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetFileStat?>
+Xpress.Engine.Copy.ITargetDriver.TryReadMarker(out System.Guid?? marker) -> bool
+Xpress.Engine.Copy.ITargetDriver.WriteMarker(System.Guid sessionId) -> void
+Xpress.Engine.Copy.ITargetPart : interface
+Xpress.Engine.Copy.ITargetPart.AbortAsync() -> System.Threading.Tasks.ValueTask<bool>
+Xpress.Engine.Copy.ITargetPart.CompleteAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Xpress.Engine.Copy.ITargetPart.Path { get; } -> string
+Xpress.Engine.Copy.ITargetPart.WriteAsync(System.ReadOnlyMemory<byte> data, long offset, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Xpress.Engine.Copy.IVolumeMap : interface
+Xpress.Engine.Copy.IVolumeMap.VolumeOf(string fullPath) -> string
+Xpress.Engine.Copy.IVolumeResolver : interface
+Xpress.Engine.Copy.IVolumeResolver.Snapshot() -> Xpress.Engine.Copy.IVolumeMap
+Xpress.Engine.Copy.IndexDepth : enum
+Xpress.Engine.Copy.IndexDepth.Full = -1
+Xpress.Engine.Copy.IndexDepth.Off = 0
+Xpress.Engine.Copy.IndexDepth.Root = 1
+Xpress.Engine.Copy.IndexDepth.Two = 2
+Xpress.Engine.Copy.IndexInfo : sealed record
+Xpress.Engine.Copy.IndexInfo..ctor(Xpress.Engine.Copy.IndexDepth Depth, int Folders, int Pending, bool Complete, long DiskReads)
+Xpress.Engine.Copy.IndexInfo.Complete { get; init; } -> bool
+Xpress.Engine.Copy.IndexInfo.Depth { get; init; } -> Xpress.Engine.Copy.IndexDepth
+Xpress.Engine.Copy.IndexInfo.DiskReads { get; init; } -> long
+Xpress.Engine.Copy.IndexInfo.Folders { get; init; } -> int
+Xpress.Engine.Copy.IndexInfo.Pending { get; init; } -> int
+Xpress.Engine.Copy.IsolatedRead : sealed record (Xpress.Engine.Copy.ReadStrategy)
+Xpress.Engine.Copy.IsolatedRead..ctor(long Chunk, long MaxRam)
+Xpress.Engine.Copy.IsolatedRead.Chunk { get; init; } -> long
+Xpress.Engine.Copy.IsolatedRead.MaxRam { get; init; } -> long
+Xpress.Engine.Copy.ItemFailed : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.ItemFailed..ctor(long JobId, string Path, Xpress.Engine.Copy.ReasonCode Code, string Reason)
+Xpress.Engine.Copy.ItemFailed.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode
+Xpress.Engine.Copy.ItemFailed.JobId { get; init; } -> long
+Xpress.Engine.Copy.ItemFailed.Path { get; init; } -> string
+Xpress.Engine.Copy.ItemFailed.Reason { get; init; } -> string
+Xpress.Engine.Copy.JobFinished : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.JobFinished..ctor(long JobId, Xpress.Engine.Copy.JobResult Result)
+Xpress.Engine.Copy.JobFinished.JobId { get; init; } -> long
+Xpress.Engine.Copy.JobFinished.Result { get; init; } -> Xpress.Engine.Copy.JobResult
+Xpress.Engine.Copy.JobProgress : sealed record
+Xpress.Engine.Copy.JobProgress..ctor()
+Xpress.Engine.Copy.JobProgress.Bytes { get; init; } -> long
+Xpress.Engine.Copy.JobProgress.BytesCompleted { get; init; } -> long
+Xpress.Engine.Copy.JobProgress.BytesSettled { get; init; } -> long
+Xpress.Engine.Copy.JobProgress.BytesWriting { get; init; } -> long
+Xpress.Engine.Copy.JobProgress.Files { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.FilesCancelled { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.FilesCompleted { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.FilesFailed { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.FilesPending { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.FilesRunning { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.FilesSkipped { get; init; } -> int
+Xpress.Engine.Copy.JobProgress.IsFinished { get; init; } -> bool
+Xpress.Engine.Copy.JobProgress.IsPlanned { get; init; } -> bool
+Xpress.Engine.Copy.JobProgress.JobId { get; init; } -> long
+Xpress.Engine.Copy.JobProgress.Percent { get; } -> double
+Xpress.Engine.Copy.JobResult : sealed record
+Xpress.Engine.Copy.JobResult..ctor(int Completed, int Skipped, int Failed, int Cancelled, int SourcesRemoved = 0, int SourcesKept = 0, int NoRoom = 0)
+Xpress.Engine.Copy.JobResult.Cancelled { get; init; } -> int
+Xpress.Engine.Copy.JobResult.Completed { get; init; } -> int
+Xpress.Engine.Copy.JobResult.Failed { get; init; } -> int
+Xpress.Engine.Copy.JobResult.NoRoom { get; init; } -> int
+Xpress.Engine.Copy.JobResult.Skipped { get; init; } -> int
+Xpress.Engine.Copy.JobResult.SourcesKept { get; init; } -> int
+Xpress.Engine.Copy.JobResult.SourcesRemoved { get; init; } -> int
+Xpress.Engine.Copy.JournalConfig : sealed record
+Xpress.Engine.Copy.JournalConfig..ctor(bool Isolated, long? Chunk, long? MaxRam, Xpress.Engine.Copy.WriteMode WriteMode, Xpress.Engine.Copy.VerifyMode Verify, bool SessionMarker, bool AutoRequeueNoRoom = true, Xpress.Engine.Copy.SmallFileCopy SmallFiles = Direct, long SmallFileLimit = 0)
+Xpress.Engine.Copy.JournalConfig.AutoRequeueNoRoom { get; init; } -> bool
+Xpress.Engine.Copy.JournalConfig.Chunk { get; init; } -> long?
+Xpress.Engine.Copy.JournalConfig.Isolated { get; init; } -> bool
+Xpress.Engine.Copy.JournalConfig.MaxRam { get; init; } -> long?
+Xpress.Engine.Copy.JournalConfig.SessionMarker { get; init; } -> bool
+Xpress.Engine.Copy.JournalConfig.SmallFileLimit { get; init; } -> long
+Xpress.Engine.Copy.JournalConfig.SmallFiles { get; init; } -> Xpress.Engine.Copy.SmallFileCopy
+Xpress.Engine.Copy.JournalConfig.Verify { get; init; } -> Xpress.Engine.Copy.VerifyMode
+Xpress.Engine.Copy.JournalConfig.WriteMode { get; init; } -> Xpress.Engine.Copy.WriteMode
+Xpress.Engine.Copy.JournalFile : sealed record
+Xpress.Engine.Copy.JournalFile..ctor(string Source, long Length, System.DateTime LastWriteUtc, string Destination)
+Xpress.Engine.Copy.JournalFile.Destination { get; init; } -> string
+Xpress.Engine.Copy.JournalFile.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.JournalFile.Length { get; init; } -> long
+Xpress.Engine.Copy.JournalFile.Source { get; init; } -> string
+Xpress.Engine.Copy.JournalMove : sealed record
+Xpress.Engine.Copy.JournalMove..ctor(string Source, long Length, System.DateTime LastWriteUtc, Xpress.Engine.Copy.SourceRemoval Removal, bool RemoveEmptyFolders, string? DropFolder, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalMoveLeg> Legs)
+Xpress.Engine.Copy.JournalMove.DropFolder { get; init; } -> string?
+Xpress.Engine.Copy.JournalMove.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.JournalMove.Legs { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalMoveLeg>
+Xpress.Engine.Copy.JournalMove.Length { get; init; } -> long
+Xpress.Engine.Copy.JournalMove.Removal { get; init; } -> Xpress.Engine.Copy.SourceRemoval
+Xpress.Engine.Copy.JournalMove.RemoveEmptyFolders { get; init; } -> bool
+Xpress.Engine.Copy.JournalMove.Source { get; init; } -> string
+Xpress.Engine.Copy.JournalMoveLeg : sealed record
+Xpress.Engine.Copy.JournalMoveLeg..ctor(System.Guid SessionId, string Destination, bool Done, string? Root = null)
+Xpress.Engine.Copy.JournalMoveLeg.Destination { get; init; } -> string
+Xpress.Engine.Copy.JournalMoveLeg.Done { get; init; } -> bool
+Xpress.Engine.Copy.JournalMoveLeg.Root { get; init; } -> string?
+Xpress.Engine.Copy.JournalMoveLeg.SessionId { get; init; } -> System.Guid
+Xpress.Engine.Copy.JournalSession : sealed record
+Xpress.Engine.Copy.JournalSession..ctor(System.DateTime SavedUtc, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalTarget> Targets, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalMove>? Moves = null)
+Xpress.Engine.Copy.JournalSession.Bytes { get; } -> long
+Xpress.Engine.Copy.JournalSession.Files { get; } -> int
+Xpress.Engine.Copy.JournalSession.Moves { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalMove>?
+Xpress.Engine.Copy.JournalSession.SavedUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.JournalSession.Targets { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalTarget>
+Xpress.Engine.Copy.JournalSession.Unfinished { get; } -> bool
+Xpress.Engine.Copy.JournalSession.Write(string path) -> void
+Xpress.Engine.Copy.JournalSession.static Read(string path) -> Xpress.Engine.Copy.JournalSession?
+Xpress.Engine.Copy.JournalTarget : sealed record
+Xpress.Engine.Copy.JournalTarget..ctor(System.Guid SessionId, string Root, System.Collections.Generic.IReadOnlyDictionary<string, string> Identity, Xpress.Engine.Copy.JournalConfig Config, bool MarkerFailed, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.DeliveredFile> Delivered, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalFile> Pending, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalFile> Failed, System.Collections.Generic.IReadOnlyDictionary<string, string>? Labels = null, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalFile>? NoRoom = null, string? Alias = null)
+Xpress.Engine.Copy.JournalTarget.Alias { get; init; } -> string?
+Xpress.Engine.Copy.JournalTarget.Config { get; init; } -> Xpress.Engine.Copy.JournalConfig
+Xpress.Engine.Copy.JournalTarget.Delivered { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.DeliveredFile>
+Xpress.Engine.Copy.JournalTarget.Failed { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalFile>
+Xpress.Engine.Copy.JournalTarget.Identity { get; init; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>
+Xpress.Engine.Copy.JournalTarget.Labels { get; init; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>?
+Xpress.Engine.Copy.JournalTarget.MarkerFailed { get; init; } -> bool
+Xpress.Engine.Copy.JournalTarget.NoRoom { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalFile>?
+Xpress.Engine.Copy.JournalTarget.Pending { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.JournalFile>
+Xpress.Engine.Copy.JournalTarget.Root { get; init; } -> string
+Xpress.Engine.Copy.JournalTarget.SessionId { get; init; } -> System.Guid
+Xpress.Engine.Copy.MemoryMode : enum
+Xpress.Engine.Copy.MemoryMode.Bounded = 1
+Xpress.Engine.Copy.MemoryMode.Throughput = 0
+Xpress.Engine.Copy.MemoryOptions : sealed record
+Xpress.Engine.Copy.MemoryOptions..ctor()
+Xpress.Engine.Copy.MemoryOptions.Blocks { get; init; } -> Xpress.Engine.Copy.BlockMemory
+Xpress.Engine.Copy.MemoryOptions.ExtraRam { get; init; } -> long
+Xpress.Engine.Copy.MemoryOptions.KeepFreeRam { get; init; } -> long
+Xpress.Engine.Copy.MemoryOptions.LimitRam { get; init; } -> bool
+Xpress.Engine.Copy.MemoryOptions.Mode { get; init; } -> Xpress.Engine.Copy.MemoryMode
+Xpress.Engine.Copy.MemoryOptions.Preset { get; init; } -> Xpress.Engine.Copy.MemoryPreset
+Xpress.Engine.Copy.MemoryOptions.Probe { get; init; } -> Xpress.Engine.Copy.IMemoryProbe?
+Xpress.Engine.Copy.MemoryOptions.ProcessRam { get; init; } -> long
+Xpress.Engine.Copy.MemoryOptions.SharedRam { get; init; } -> long?
+Xpress.Engine.Copy.MemoryOptions.Validate() -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.MemoryPreset : enum
+Xpress.Engine.Copy.MemoryPreset.Advanced = 2
+Xpress.Engine.Copy.MemoryPreset.Balanced = 1
+Xpress.Engine.Copy.MemoryPreset.Basic = 0
+Xpress.Engine.Copy.MemoryPresets : static class
+Xpress.Engine.Copy.MemoryPresets.const BalancedExtraRam -> long
+Xpress.Engine.Copy.MemoryPresets.const BalancedPcRamGb -> int
+Xpress.Engine.Copy.MemoryPresets.const BalancedSharedRam -> long
+Xpress.Engine.Copy.MemoryPresets.const BasicPcRamGb -> int
+Xpress.Engine.Copy.MemoryPresets.const BasicSharedRam -> long
+Xpress.Engine.Copy.MemoryPresets.const DefaultSharedChunk -> long
+Xpress.Engine.Copy.MemoryPresets.const SharedKeepFreeRam -> long
+Xpress.Engine.Copy.MemoryPresets.const SharedProcessRam -> long
+Xpress.Engine.Copy.MemoryPresets.static All { get; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.MemoryPreset>
+Xpress.Engine.Copy.MemoryPresets.static For(Xpress.Engine.Copy.MemoryPreset preset, long machineRam, long sharedChunk = 7340032) -> Xpress.Engine.Copy.MemoryProfile?
+Xpress.Engine.Copy.MemoryPresets.static Label(Xpress.Engine.Copy.MemoryPreset preset) -> string
+Xpress.Engine.Copy.MemoryPresets.static Label(Xpress.Engine.Copy.MemoryPreset preset, System.Globalization.CultureInfo? culture) -> string
+Xpress.Engine.Copy.MemoryPresets.static Name(Xpress.Engine.Copy.MemoryPreset preset) -> string
+Xpress.Engine.Copy.MemoryPresets.static Parse(string? name) -> Xpress.Engine.Copy.MemoryPreset
+Xpress.Engine.Copy.MemoryPresets.static Recommend(long machineRam) -> Xpress.Engine.Copy.MemoryPreset
+Xpress.Engine.Copy.MemoryPresets.static TryParse(string? name, out Xpress.Engine.Copy.MemoryPreset preset) -> bool
+Xpress.Engine.Copy.MemoryProbe : static class
+Xpress.Engine.Copy.MemoryProbe.static Default { get; } -> Xpress.Engine.Copy.IMemoryProbe?
+Xpress.Engine.Copy.MemoryProfile : sealed record
+Xpress.Engine.Copy.MemoryProfile..ctor(Xpress.Engine.Copy.MemoryPreset Preset, Xpress.Engine.Copy.MemoryMode Mode, long SharedRam, long ProcessRam, long ExtraRam, long KeepFreeRam, bool LimitRam)
+Xpress.Engine.Copy.MemoryProfile.ExtraRam { get; init; } -> long
+Xpress.Engine.Copy.MemoryProfile.KeepFreeRam { get; init; } -> long
+Xpress.Engine.Copy.MemoryProfile.LimitRam { get; init; } -> bool
+Xpress.Engine.Copy.MemoryProfile.Mode { get; init; } -> Xpress.Engine.Copy.MemoryMode
+Xpress.Engine.Copy.MemoryProfile.Preset { get; init; } -> Xpress.Engine.Copy.MemoryPreset
+Xpress.Engine.Copy.MemoryProfile.ProcessRam { get; init; } -> long
+Xpress.Engine.Copy.MemoryProfile.SharedRam { get; init; } -> long
+Xpress.Engine.Copy.MessageCode : enum
+Xpress.Engine.Copy.MessageCode.AlreadyExists = 38
+Xpress.Engine.Copy.MessageCode.BeingCopied = 40
+Xpress.Engine.Copy.MessageCode.BlockOverReleased = 52
+Xpress.Engine.Copy.MessageCode.CloneNoMove = 60
+Xpress.Engine.Copy.MessageCode.CloneOnlyCopy = 13
+Xpress.Engine.Copy.MessageCode.CloneSourceEmpty = 15
+Xpress.Engine.Copy.MessageCode.CloneSourceIsTarget = 12
+Xpress.Engine.Copy.MessageCode.CloneSourceNotRegistered = 14
+Xpress.Engine.Copy.MessageCode.ComponentEnded = 50
+Xpress.Engine.Copy.MessageCode.CustomFolderNeedsName = 18
+Xpress.Engine.Copy.MessageCode.DeviceNotConnected = 31
+Xpress.Engine.Copy.MessageCode.DriverCannotRename = 62
+Xpress.Engine.Copy.MessageCode.DriverNoChunks = 61
+Xpress.Engine.Copy.MessageCode.DriverNoFileSystem = 64
+Xpress.Engine.Copy.MessageCode.DriverNoUnbuffered = 63
+Xpress.Engine.Copy.MessageCode.ExtraRamNegative = 6
+Xpress.Engine.Copy.MessageCode.FolderGone = 37
+Xpress.Engine.Copy.MessageCode.FolderNotFound = 28
+Xpress.Engine.Copy.MessageCode.HealthAbandonedIo = 72
+Xpress.Engine.Copy.MessageCode.HealthAbandonedIoOnClose = 73
+Xpress.Engine.Copy.MessageCode.HealthBackground = 71
+Xpress.Engine.Copy.MessageCode.HealthDeviceProbe = 70
+Xpress.Engine.Copy.MessageCode.HealthPlanner = 67
+Xpress.Engine.Copy.MessageCode.HealthReconnect = 68
+Xpress.Engine.Copy.MessageCode.HealthTelemetry = 66
+Xpress.Engine.Copy.MessageCode.HealthWatcher = 69
+Xpress.Engine.Copy.MessageCode.HelperAlreadyHelping = 48
+Xpress.Engine.Copy.MessageCode.HelperFolderMissing = 46
+Xpress.Engine.Copy.MessageCode.HelperHasNothing = 49
+Xpress.Engine.Copy.MessageCode.HelperSameDisk = 47
+Xpress.Engine.Copy.MessageCode.InvalidFolderName = 19
+Xpress.Engine.Copy.MessageCode.InvalidName = 36
+Xpress.Engine.Copy.MessageCode.InvalidPath = 33
+Xpress.Engine.Copy.MessageCode.IsolatedChunkOutOfRange = 24
+Xpress.Engine.Copy.MessageCode.IsolatedChunkTooBig = 25
+Xpress.Engine.Copy.MessageCode.JobFinished = 16
+Xpress.Engine.Copy.MessageCode.KeepFreeRamNegative = 7
+Xpress.Engine.Copy.MessageCode.MoveNeedsRecycleBin = 59
+Xpress.Engine.Copy.MessageCode.MoveOnlyCopy = 58
+Xpress.Engine.Copy.MessageCode.NameMissing = 35
+Xpress.Engine.Copy.MessageCode.NeedTarget = 8
+Xpress.Engine.Copy.MessageCode.OtherTargetBusy = 29
+Xpress.Engine.Copy.MessageCode.PathOutsideDevice = 32
+Xpress.Engine.Copy.MessageCode.PhoneRenameSameFolder = 75
+Xpress.Engine.Copy.MessageCode.PhoneRootNotDeletable = 76
+Xpress.Engine.Copy.MessageCode.PhoneUploadClosed = 74
+Xpress.Engine.Copy.MessageCode.PhoneWriteNotSequential = 77
+Xpress.Engine.Copy.MessageCode.PlanOtherTarget = 39
+Xpress.Engine.Copy.MessageCode.PresetAdvanced = 57
+Xpress.Engine.Copy.MessageCode.PresetBalanced = 56
+Xpress.Engine.Copy.MessageCode.PresetBasic = 55
+Xpress.Engine.Copy.MessageCode.PriorityStrategyInvalid = 51
+Xpress.Engine.Copy.MessageCode.ProcessRamPositive = 5
+Xpress.Engine.Copy.MessageCode.RamBudgetExceeded = 53
+Xpress.Engine.Copy.MessageCode.ReadRequired = 27
+Xpress.Engine.Copy.MessageCode.ReaderFolderMissing = 42
+Xpress.Engine.Copy.MessageCode.ReaderMissingFiles = 45
+Xpress.Engine.Copy.MessageCode.ReaderNothingPending = 44
+Xpress.Engine.Copy.MessageCode.ReaderSameDisk = 43
+Xpress.Engine.Copy.MessageCode.RetriesNegative = 10
+Xpress.Engine.Copy.MessageCode.RetryDelaysNegative = 11
+Xpress.Engine.Copy.MessageCode.RootUntouchable = 34
+Xpress.Engine.Copy.MessageCode.SearchMissing = 41
+Xpress.Engine.Copy.MessageCode.SessionHasWork = 30
+Xpress.Engine.Copy.MessageCode.SharedChunkOutOfRange = 3
+Xpress.Engine.Copy.MessageCode.SharedChunkTooBig = 4
+Xpress.Engine.Copy.MessageCode.SharedMaxRamPositive = 23
+Xpress.Engine.Copy.MessageCode.SharedRamPositive = 2
+Xpress.Engine.Copy.MessageCode.SmallFileLimitOutOfRange = 26
+Xpress.Engine.Copy.MessageCode.SourceNotFound = 17
+Xpress.Engine.Copy.MessageCode.SpeedSamplesPositive = 65
+Xpress.Engine.Copy.MessageCode.StallTimeoutPositive = 1
+Xpress.Engine.Copy.MessageCode.TargetNotFound = 20
+Xpress.Engine.Copy.MessageCode.TargetOtherConfig = 21
+Xpress.Engine.Copy.MessageCode.TargetsNotRegistered = 9
+Xpress.Engine.Copy.MessageCode.TelemetryIntervalPositive = 0
+Xpress.Engine.Copy.MessageCode.UnalignedWrite = 54
+Xpress.Engine.Copy.MessageCode.UnbufferedChunkAlignment = 22
+Xpress.Engine.Copy.MountVolumeResolver : sealed class (Xpress.Engine.Copy.IVolumeResolver)
+Xpress.Engine.Copy.MountVolumeResolver.Snapshot() -> Xpress.Engine.Copy.IVolumeMap
+Xpress.Engine.Copy.MountVolumeResolver.static Instance { get; } -> Xpress.Engine.Copy.MountVolumeResolver
+Xpress.Engine.Copy.MoveOptions : sealed record
+Xpress.Engine.Copy.MoveOptions..ctor()
+Xpress.Engine.Copy.MoveOptions.Removal { get; init; } -> Xpress.Engine.Copy.SourceRemoval
+Xpress.Engine.Copy.MoveOptions.RemoveEmptyFolders { get; init; } -> bool
+Xpress.Engine.Copy.NoRoomItem : sealed record
+Xpress.Engine.Copy.NoRoomItem..ctor(long Id, string Path, string Source, long Length)
+Xpress.Engine.Copy.NoRoomItem.Id { get; init; } -> long
+Xpress.Engine.Copy.NoRoomItem.Length { get; init; } -> long
+Xpress.Engine.Copy.NoRoomItem.Path { get; init; } -> string
+Xpress.Engine.Copy.NoRoomItem.Source { get; init; } -> string
+Xpress.Engine.Copy.NoRoomRequeued : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.NoRoomRequeued..ctor(long JobId, int TargetId, int Files, long Bytes, bool Auto)
+Xpress.Engine.Copy.NoRoomRequeued.Auto { get; init; } -> bool
+Xpress.Engine.Copy.NoRoomRequeued.Bytes { get; init; } -> long
+Xpress.Engine.Copy.NoRoomRequeued.Files { get; init; } -> int
+Xpress.Engine.Copy.NoRoomRequeued.JobId { get; init; } -> long
+Xpress.Engine.Copy.NoRoomRequeued.TargetId { get; init; } -> int
+Xpress.Engine.Copy.PauseAt : enum
+Xpress.Engine.Copy.PauseAt.NextFile = 1
+Xpress.Engine.Copy.PauseAt.Now = 0
+Xpress.Engine.Copy.Read : static class
+Xpress.Engine.Copy.Read.static Isolated(long? chunk = null, long? maxRam = null) -> Xpress.Engine.Copy.IsolatedRead
+Xpress.Engine.Copy.Read.static Shared(long? maxRam = null) -> Xpress.Engine.Copy.SharedRead
+Xpress.Engine.Copy.ReadCandidate : sealed record
+Xpress.Engine.Copy.ReadCandidate..ctor(string SourcePath, long Length, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target> Targets, bool AllTargetsReady, bool CopyFirst, long FirstOrder, long Arrival)
+Xpress.Engine.Copy.ReadCandidate.AllTargetsReady { get; init; } -> bool
+Xpress.Engine.Copy.ReadCandidate.Arrival { get; init; } -> long
+Xpress.Engine.Copy.ReadCandidate.CopyFirst { get; init; } -> bool
+Xpress.Engine.Copy.ReadCandidate.FirstOrder { get; init; } -> long
+Xpress.Engine.Copy.ReadCandidate.Length { get; init; } -> long
+Xpress.Engine.Copy.ReadCandidate.SourcePath { get; init; } -> string
+Xpress.Engine.Copy.ReadCandidate.Targets { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target>
+Xpress.Engine.Copy.ReadStrategy : abstract record
+Xpress.Engine.Copy.ReadStrategy..ctor()
+Xpress.Engine.Copy.ReadStrategy..ctor(Xpress.Engine.Copy.ReadStrategy original)
+Xpress.Engine.Copy.ReaderControl : sealed class
+Xpress.Engine.Copy.ReaderControl.AddHelper(string folder) -> Xpress.Engine.Copy.ReaderHelperResult
+Xpress.Engine.Copy.ReaderControl.Cancel() -> int
+Xpress.Engine.Copy.ReaderControl.Pause() -> bool
+Xpress.Engine.Copy.ReaderControl.RemoveHelper(string folder) -> bool
+Xpress.Engine.Copy.ReaderControl.Resume() -> bool
+Xpress.Engine.Copy.ReaderControl.SetParallel(int parallel) -> int
+Xpress.Engine.Copy.ReaderControl.SwitchTo(string toFolder) -> Xpress.Engine.Copy.SourceSwitchResult
+Xpress.Engine.Copy.ReaderControl.Volume { get; } -> string
+Xpress.Engine.Copy.ReaderHelperInfo : sealed record
+Xpress.Engine.Copy.ReaderHelperInfo..ctor(string Folder, string Volume, int FilesRead, long BytesRead, double BytesPerSecond, int Reading)
+Xpress.Engine.Copy.ReaderHelperInfo.BytesPerSecond { get; init; } -> double
+Xpress.Engine.Copy.ReaderHelperInfo.BytesRead { get; init; } -> long
+Xpress.Engine.Copy.ReaderHelperInfo.FilesRead { get; init; } -> int
+Xpress.Engine.Copy.ReaderHelperInfo.Folder { get; init; } -> string
+Xpress.Engine.Copy.ReaderHelperInfo.Reading { get; init; } -> int
+Xpress.Engine.Copy.ReaderHelperInfo.Volume { get; init; } -> string
+Xpress.Engine.Copy.ReaderHelperResult : sealed record
+Xpress.Engine.Copy.ReaderHelperResult..ctor(bool Added, Xpress.Engine.Copy.MessageCode? ErrorCode, string? Error, string? Folder, int Files, long Bytes)
+Xpress.Engine.Copy.ReaderHelperResult.Added { get; init; } -> bool
+Xpress.Engine.Copy.ReaderHelperResult.Bytes { get; init; } -> long
+Xpress.Engine.Copy.ReaderHelperResult.Error { get; init; } -> string?
+Xpress.Engine.Copy.ReaderHelperResult.ErrorCode { get; init; } -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.ReaderHelperResult.Files { get; init; } -> int
+Xpress.Engine.Copy.ReaderHelperResult.Folder { get; init; } -> string?
+Xpress.Engine.Copy.ReaderSnapshot : sealed record
+Xpress.Engine.Copy.ReaderSnapshot..ctor(string Volume, bool IsIsolated, int? TargetId, string? File, long FileLength, long FileRead, long BytesRead, int FilesRead, double BytesPerSecond, Xpress.Engine.Copy.ReaderState State, System.Collections.Generic.IReadOnlyList<int> TargetIds, long BytesTotal = 0, int FilesTotal = 0, System.Guid Id = null, string? Previous = null, int Reading = 0, int Parallel = 1, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.ReaderHelperInfo>? Helpers = null, bool Paused = false)
+Xpress.Engine.Copy.ReaderSnapshot.BytesPerSecond { get; init; } -> double
+Xpress.Engine.Copy.ReaderSnapshot.BytesRead { get; init; } -> long
+Xpress.Engine.Copy.ReaderSnapshot.BytesTotal { get; init; } -> long
+Xpress.Engine.Copy.ReaderSnapshot.File { get; init; } -> string?
+Xpress.Engine.Copy.ReaderSnapshot.FileLength { get; init; } -> long
+Xpress.Engine.Copy.ReaderSnapshot.FileRead { get; init; } -> long
+Xpress.Engine.Copy.ReaderSnapshot.FilesRead { get; init; } -> int
+Xpress.Engine.Copy.ReaderSnapshot.FilesTotal { get; init; } -> int
+Xpress.Engine.Copy.ReaderSnapshot.Helpers { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.ReaderHelperInfo>?
+Xpress.Engine.Copy.ReaderSnapshot.Id { get; init; } -> System.Guid
+Xpress.Engine.Copy.ReaderSnapshot.IsIsolated { get; init; } -> bool
+Xpress.Engine.Copy.ReaderSnapshot.Parallel { get; init; } -> int
+Xpress.Engine.Copy.ReaderSnapshot.Paused { get; init; } -> bool
+Xpress.Engine.Copy.ReaderSnapshot.Previous { get; init; } -> string?
+Xpress.Engine.Copy.ReaderSnapshot.Reading { get; init; } -> int
+Xpress.Engine.Copy.ReaderSnapshot.State { get; init; } -> Xpress.Engine.Copy.ReaderState
+Xpress.Engine.Copy.ReaderSnapshot.TargetId { get; init; } -> int?
+Xpress.Engine.Copy.ReaderSnapshot.TargetIds { get; init; } -> System.Collections.Generic.IReadOnlyList<int>
+Xpress.Engine.Copy.ReaderSnapshot.Volume { get; init; } -> string
+Xpress.Engine.Copy.ReaderState : enum
+Xpress.Engine.Copy.ReaderState.Finished = 4
+Xpress.Engine.Copy.ReaderState.Idle = 5
+Xpress.Engine.Copy.ReaderState.Paused = 6
+Xpress.Engine.Copy.ReaderState.Reading = 0
+Xpress.Engine.Copy.ReaderState.WaitingFreeRam = 1
+Xpress.Engine.Copy.ReaderState.WaitingPaused = 3
+Xpress.Engine.Copy.ReaderState.WaitingWriters = 2
+Xpress.Engine.Copy.ReasonCode : enum
+Xpress.Engine.Copy.ReasonCode.AlreadyQueued = 7
+Xpress.Engine.Copy.ReasonCode.AlreadyThere = 9
+Xpress.Engine.Copy.ReasonCode.AttemptInterrupted = 62
+Xpress.Engine.Copy.ReasonCode.CopiedOutside = 45
+Xpress.Engine.Copy.ReasonCode.DeleteFailed = 30
+Xpress.Engine.Copy.ReasonCode.DeletedOutside = 44
+Xpress.Engine.Copy.ReasonCode.DeviceBusy = 43
+Xpress.Engine.Copy.ReasonCode.DeviceFailed = 19
+Xpress.Engine.Copy.ReasonCode.DiskFull = 11
+Xpress.Engine.Copy.ReasonCode.EmptyFile = 5
+Xpress.Engine.Copy.ReasonCode.FileTooLarge = 12
+Xpress.Engine.Copy.ReasonCode.FlushFailed = 22
+Xpress.Engine.Copy.ReasonCode.HelperMismatch = 16
+Xpress.Engine.Copy.ReasonCode.InvalidName = 14
+Xpress.Engine.Copy.ReasonCode.MarkerUnreadable = 61
+Xpress.Engine.Copy.ReasonCode.MoveCancelled = 36
+Xpress.Engine.Copy.ReasonCode.MoveFailed = 29
+Xpress.Engine.Copy.ReasonCode.MoveIncomplete = 33
+Xpress.Engine.Copy.ReasonCode.MovedInPlace = 8
+Xpress.Engine.Copy.ReasonCode.NoLongerExists = 31
+Xpress.Engine.Copy.ReasonCode.NoRoom = 39
+Xpress.Engine.Copy.ReasonCode.NotEnoughSpace = 10
+Xpress.Engine.Copy.ReasonCode.Other = 0
+Xpress.Engine.Copy.ReasonCode.PathTooLong = 13
+Xpress.Engine.Copy.ReasonCode.PhoneCreateFailed = 58
+Xpress.Engine.Copy.ReasonCode.PhoneDataRejected = 55
+Xpress.Engine.Copy.ReasonCode.PhoneDeleteFailed = 50
+Xpress.Engine.Copy.ReasonCode.PhoneDeleteRefused = 51
+Xpress.Engine.Copy.ReasonCode.PhoneDeleteRefusedItem = 52
+Xpress.Engine.Copy.ReasonCode.PhoneFolderMissing = 47
+Xpress.Engine.Copy.ReasonCode.PhoneFolderNotCreated = 59
+Xpress.Engine.Copy.ReasonCode.PhoneFolderNotReturned = 53
+Xpress.Engine.Copy.ReasonCode.PhoneItemMissing = 49
+Xpress.Engine.Copy.ReasonCode.PhoneNameTaken = 48
+Xpress.Engine.Copy.ReasonCode.PhoneNoResponse = 56
+Xpress.Engine.Copy.ReasonCode.PhoneNotAFolder = 57
+Xpress.Engine.Copy.ReasonCode.PhoneNotSaved = 46
+Xpress.Engine.Copy.ReasonCode.PhoneRenameFailed = 60
+Xpress.Engine.Copy.ReasonCode.PhoneRenameRefused = 54
+Xpress.Engine.Copy.ReasonCode.RemoveFailed = 35
+Xpress.Engine.Copy.ReasonCode.RetryFailed = 18
+Xpress.Engine.Copy.ReasonCode.RootScope = 28
+Xpress.Engine.Copy.ReasonCode.SameFile = 6
+Xpress.Engine.Copy.ReasonCode.SessionMarkerNeverCopied = 42
+Xpress.Engine.Copy.ReasonCode.SourceChanged = 2
+Xpress.Engine.Copy.ReasonCode.SourceChangedBeforeRemoval = 34
+Xpress.Engine.Copy.ReasonCode.SourceGone = 4
+Xpress.Engine.Copy.ReasonCode.SourceIncomplete = 25
+Xpress.Engine.Copy.ReasonCode.SourceMissing = 1
+Xpress.Engine.Copy.ReasonCode.SourceMoved = 32
+Xpress.Engine.Copy.ReasonCode.SourceTruncated = 3
+Xpress.Engine.Copy.ReasonCode.SourceUnavailable = 38
+Xpress.Engine.Copy.ReasonCode.Stalled = 41
+Xpress.Engine.Copy.ReasonCode.TargetBusy = 40
+Xpress.Engine.Copy.ReasonCode.TargetDisconnected = 17
+Xpress.Engine.Copy.ReasonCode.TargetNotConnected = 26
+Xpress.Engine.Copy.ReasonCode.TargetPaused = 15
+Xpress.Engine.Copy.ReasonCode.TargetUnavailable = 20
+Xpress.Engine.Copy.ReasonCode.TargetUnreadable = 27
+Xpress.Engine.Copy.ReasonCode.UnbufferedNotSupported = 37
+Xpress.Engine.Copy.ReasonCode.UnbufferedOpenFailed = 23
+Xpress.Engine.Copy.ReasonCode.UnbufferedSetupFailed = 24
+Xpress.Engine.Copy.ReasonCode.WrongSize = 21
+Xpress.Engine.Copy.ReconnectAmbiguous : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.ReconnectAmbiguous..ctor(int NewTargetId, System.Collections.Generic.IReadOnlyList<int> CandidateTargetIds)
+Xpress.Engine.Copy.ReconnectAmbiguous.CandidateTargetIds { get; init; } -> System.Collections.Generic.IReadOnlyList<int>
+Xpress.Engine.Copy.ReconnectAmbiguous.NewTargetId { get; init; } -> int
+Xpress.Engine.Copy.ReconnectHow : enum
+Xpress.Engine.Copy.ReconnectHow.Identity = 1
+Xpress.Engine.Copy.ReconnectHow.Manual = 3
+Xpress.Engine.Copy.ReconnectHow.Marker = 0
+Xpress.Engine.Copy.ReconnectHow.Path = 2
+Xpress.Engine.Copy.RemovalPlan : sealed record
+Xpress.Engine.Copy.RemovalPlan..ctor(int TargetId, string Root, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile> Remove, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile> Different, int Missing, System.Collections.Generic.IReadOnlyList<string> Folders, string? Refused)
+Xpress.Engine.Copy.RemovalPlan.Different { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile>
+Xpress.Engine.Copy.RemovalPlan.Folders { get; init; } -> System.Collections.Generic.IReadOnlyList<string>
+Xpress.Engine.Copy.RemovalPlan.InWork { get; init; } -> System.Collections.Generic.IReadOnlyList<long>
+Xpress.Engine.Copy.RemovalPlan.Missing { get; init; } -> int
+Xpress.Engine.Copy.RemovalPlan.Refused { get; init; } -> string?
+Xpress.Engine.Copy.RemovalPlan.RefusedCode { get; init; } -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.RemovalPlan.Remove { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile>
+Xpress.Engine.Copy.RemovalPlan.RemoveBytes { get; } -> long
+Xpress.Engine.Copy.RemovalPlan.Root { get; init; } -> string
+Xpress.Engine.Copy.RemovalPlan.TargetId { get; init; } -> int
+Xpress.Engine.Copy.RunningFile : sealed record
+Xpress.Engine.Copy.RunningFile..ctor(long TransferId, string Name, long BytesWritten, long Length, bool IsWriting = true)
+Xpress.Engine.Copy.RunningFile.BytesWritten { get; init; } -> long
+Xpress.Engine.Copy.RunningFile.IsWriting { get; init; } -> bool
+Xpress.Engine.Copy.RunningFile.Length { get; init; } -> long
+Xpress.Engine.Copy.RunningFile.Name { get; init; } -> string
+Xpress.Engine.Copy.RunningFile.TransferId { get; init; } -> long
+Xpress.Engine.Copy.SearchResult : sealed record
+Xpress.Engine.Copy.SearchResult..ctor(System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.BrowseEntry> Entries, bool Truncated)
+Xpress.Engine.Copy.SearchResult.Entries { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.BrowseEntry>
+Xpress.Engine.Copy.SearchResult.Truncated { get; init; } -> bool
+Xpress.Engine.Copy.SessionFound : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.SessionFound..ctor(int TargetId, System.Guid SessionId, System.DateTime? MarkedUtc)
+Xpress.Engine.Copy.SessionFound.MarkedUtc { get; init; } -> System.DateTime?
+Xpress.Engine.Copy.SessionFound.SessionId { get; init; } -> System.Guid
+Xpress.Engine.Copy.SessionFound.TargetId { get; init; } -> int
+Xpress.Engine.Copy.SessionReset : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.SessionReset..ctor(int TargetId, System.Guid OldSessionId, System.Guid NewSessionId)
+Xpress.Engine.Copy.SessionReset.NewSessionId { get; init; } -> System.Guid
+Xpress.Engine.Copy.SessionReset.OldSessionId { get; init; } -> System.Guid
+Xpress.Engine.Copy.SessionReset.TargetId { get; init; } -> int
+Xpress.Engine.Copy.SharedRead : sealed record (Xpress.Engine.Copy.ReadStrategy)
+Xpress.Engine.Copy.SharedRead..ctor(long? MaxRam = null)
+Xpress.Engine.Copy.SharedRead.MaxRam { get; init; } -> long?
+Xpress.Engine.Copy.SizeExtensions : static class
+Xpress.Engine.Copy.SizeExtensions.static GB(int value) -> long
+Xpress.Engine.Copy.SizeExtensions.static KB(int value) -> long
+Xpress.Engine.Copy.SizeExtensions.static MB(int value) -> long
+Xpress.Engine.Copy.SmallFileCopy : enum
+Xpress.Engine.Copy.SmallFileCopy.Direct = 0
+Xpress.Engine.Copy.SmallFileCopy.Shared = 1
+Xpress.Engine.Copy.SourceFile : sealed record
+Xpress.Engine.Copy.SourceFile..ctor(string FullPath, long Length, System.DateTime LastWriteUtc, string VolumeRoot, string? DropFolder)
+Xpress.Engine.Copy.SourceFile.DropFolder { get; init; } -> string?
+Xpress.Engine.Copy.SourceFile.FullPath { get; init; } -> string
+Xpress.Engine.Copy.SourceFile.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.SourceFile.Length { get; init; } -> long
+Xpress.Engine.Copy.SourceFile.Name { get; } -> string
+Xpress.Engine.Copy.SourceFile.VolumeRoot { get; init; } -> string
+Xpress.Engine.Copy.SourceKept : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.SourceKept..ctor(long JobId, string Path, Xpress.Engine.Copy.ReasonCode Code, string Reason)
+Xpress.Engine.Copy.SourceKept.Code { get; init; } -> Xpress.Engine.Copy.ReasonCode
+Xpress.Engine.Copy.SourceKept.JobId { get; init; } -> long
+Xpress.Engine.Copy.SourceKept.Path { get; init; } -> string
+Xpress.Engine.Copy.SourceKept.Reason { get; init; } -> string
+Xpress.Engine.Copy.SourceRemoval : enum
+Xpress.Engine.Copy.SourceRemoval.Delete = 0
+Xpress.Engine.Copy.SourceRemoval.Recycle = 1
+Xpress.Engine.Copy.SourceRemoved : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.SourceRemoved..ctor(long JobId, string Path, bool Recycled)
+Xpress.Engine.Copy.SourceRemoved.JobId { get; init; } -> long
+Xpress.Engine.Copy.SourceRemoved.Path { get; init; } -> string
+Xpress.Engine.Copy.SourceRemoved.Recycled { get; init; } -> bool
+Xpress.Engine.Copy.SourceSwitchResult : sealed record
+Xpress.Engine.Copy.SourceSwitchResult..ctor(bool Switched, Xpress.Engine.Copy.MessageCode? ErrorCode, string? Error, string? FromFolder, string ToFolder, int Files, long Bytes, System.Collections.Generic.IReadOnlyList<string> Missing)
+Xpress.Engine.Copy.SourceSwitchResult.Bytes { get; init; } -> long
+Xpress.Engine.Copy.SourceSwitchResult.Error { get; init; } -> string?
+Xpress.Engine.Copy.SourceSwitchResult.ErrorCode { get; init; } -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.SourceSwitchResult.Files { get; init; } -> int
+Xpress.Engine.Copy.SourceSwitchResult.FromFolder { get; init; } -> string?
+Xpress.Engine.Copy.SourceSwitchResult.Missing { get; init; } -> System.Collections.Generic.IReadOnlyList<string>
+Xpress.Engine.Copy.SourceSwitchResult.Switched { get; init; } -> bool
+Xpress.Engine.Copy.SourceSwitchResult.ToFolder { get; init; } -> string
+Xpress.Engine.Copy.SourceSwitched : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.SourceSwitched..ctor(System.Guid ReaderId, string FromVolume, string ToVolume, string FromFolder, string ToFolder, int Files, long Bytes)
+Xpress.Engine.Copy.SourceSwitched.Bytes { get; init; } -> long
+Xpress.Engine.Copy.SourceSwitched.Files { get; init; } -> int
+Xpress.Engine.Copy.SourceSwitched.FromFolder { get; init; } -> string
+Xpress.Engine.Copy.SourceSwitched.FromVolume { get; init; } -> string
+Xpress.Engine.Copy.SourceSwitched.ReaderId { get; init; } -> System.Guid
+Xpress.Engine.Copy.SourceSwitched.ToFolder { get; init; } -> string
+Xpress.Engine.Copy.SourceSwitched.ToVolume { get; init; } -> string
+Xpress.Engine.Copy.StorageOptions : sealed record
+Xpress.Engine.Copy.StorageOptions..ctor()
+Xpress.Engine.Copy.StorageOptions.HistoryDir { get; init; } -> string?
+Xpress.Engine.Copy.StorageOptions.JournalPath { get; init; } -> string?
+Xpress.Engine.Copy.Structure : sealed record
+Xpress.Engine.Copy.Structure..ctor(Xpress.Engine.Copy.StructureMode mode, string? folder = null)
+Xpress.Engine.Copy.Structure.Base { get; } -> string
+Xpress.Engine.Copy.Structure.Folder { get; } -> string?
+Xpress.Engine.Copy.Structure.Mode { get; } -> Xpress.Engine.Copy.StructureMode
+Xpress.Engine.Copy.Structure.ToString() -> string
+Xpress.Engine.Copy.Structure.Within(string folder) -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static Custom(string folder) -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static Inside(string folder) -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static KeepFolder { get; } -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static NoStructure { get; } -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static OnlyFiles { get; } -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static Preserve { get; } -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.Structure.static TopFolder { get; } -> Xpress.Engine.Copy.Structure
+Xpress.Engine.Copy.StructureMode : enum
+Xpress.Engine.Copy.StructureMode.CustomFolder = 3
+Xpress.Engine.Copy.StructureMode.Inside = 6
+Xpress.Engine.Copy.StructureMode.KeepFolder = 1
+Xpress.Engine.Copy.StructureMode.NoStructure = 4
+Xpress.Engine.Copy.StructureMode.OnlyFiles = 2
+Xpress.Engine.Copy.StructureMode.Preserve = 0
+Xpress.Engine.Copy.StructureMode.TopFolder = 5
+Xpress.Engine.Copy.SyncFile : sealed record
+Xpress.Engine.Copy.SyncFile..ctor(string Path, long Length)
+Xpress.Engine.Copy.SyncFile.Length { get; init; } -> long
+Xpress.Engine.Copy.SyncFile.Path { get; init; } -> string
+Xpress.Engine.Copy.SyncMove : sealed record
+Xpress.Engine.Copy.SyncMove..ctor(string From, string To, long Length)
+Xpress.Engine.Copy.SyncMove.From { get; init; } -> string
+Xpress.Engine.Copy.SyncMove.Length { get; init; } -> long
+Xpress.Engine.Copy.SyncMove.To { get; init; } -> string
+Xpress.Engine.Copy.SyncPlan : sealed record
+Xpress.Engine.Copy.SyncPlan..ctor(int TargetId, string Root, System.Collections.Generic.IReadOnlyList<string> Scopes, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile> Delete, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncMove> Move, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile> Copy, string? Refused)
+Xpress.Engine.Copy.SyncPlan.Copy { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile>
+Xpress.Engine.Copy.SyncPlan.CopyBytes { get; } -> long
+Xpress.Engine.Copy.SyncPlan.Delete { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncFile>
+Xpress.Engine.Copy.SyncPlan.DeleteBytes { get; } -> long
+Xpress.Engine.Copy.SyncPlan.Move { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.SyncMove>
+Xpress.Engine.Copy.SyncPlan.Refused { get; init; } -> string?
+Xpress.Engine.Copy.SyncPlan.RefusedCode { get; init; } -> Xpress.Engine.Copy.ReasonCode?
+Xpress.Engine.Copy.SyncPlan.Root { get; init; } -> string
+Xpress.Engine.Copy.SyncPlan.Scopes { get; init; } -> System.Collections.Generic.IReadOnlyList<string>
+Xpress.Engine.Copy.SyncPlan.TargetId { get; init; } -> int
+Xpress.Engine.Copy.SystemClock : sealed class (Xpress.Engine.Copy.IClock)
+Xpress.Engine.Copy.SystemClock.UtcNow { get; } -> System.DateTime
+Xpress.Engine.Copy.SystemClock.static Instance { get; } -> Xpress.Engine.Copy.SystemClock
+Xpress.Engine.Copy.Target : sealed class
+Xpress.Engine.Copy.Target.Alias { get; set; } -> string?
+Xpress.Engine.Copy.Target.Cancel() -> void
+Xpress.Engine.Copy.Target.Config { get; } -> Xpress.Engine.Copy.TargetConfig
+Xpress.Engine.Copy.Target.DefaultPause { get; set; } -> Xpress.Engine.Copy.PauseAt
+Xpress.Engine.Copy.Target.Driver { get; } -> Xpress.Engine.Copy.ITargetDriver
+Xpress.Engine.Copy.Target.Explorer { get; } -> Xpress.Engine.Copy.TargetExplorer
+Xpress.Engine.Copy.Target.ForgetDelivered(System.Collections.Generic.IEnumerable<string> paths) -> int
+Xpress.Engine.Copy.Target.GetDelivered() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.DeliveredFile>
+Xpress.Engine.Copy.Target.Id { get; } -> int
+Xpress.Engine.Copy.Target.Identity { get; } -> Xpress.Engine.Copy.DeviceIdentity
+Xpress.Engine.Copy.Target.IsConnected { get; } -> bool
+Xpress.Engine.Copy.Target.IsPaused { get; } -> bool
+Xpress.Engine.Copy.Target.IsPausedByItself { get; } -> bool
+Xpress.Engine.Copy.Target.IsPausing { get; } -> bool
+Xpress.Engine.Copy.Target.Labels { get; set; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>
+Xpress.Engine.Copy.Target.Pause(Xpress.Engine.Copy.PauseAt? at = null) -> void
+Xpress.Engine.Copy.Target.Priority { get; set; } -> int
+Xpress.Engine.Copy.Target.Reconnect(string? newRoot = null) -> void
+Xpress.Engine.Copy.Target.ResetSession() -> System.Guid
+Xpress.Engine.Copy.Target.Resume() -> void
+Xpress.Engine.Copy.Target.Root { get; } -> string
+Xpress.Engine.Copy.Target.SessionId { get; } -> System.Guid
+Xpress.Engine.Copy.Target.SetWriteMode(Xpress.Engine.Copy.WriteMode mode) -> void
+Xpress.Engine.Copy.Target.WorkList { get; } -> Xpress.Engine.Copy.TargetWorkList
+Xpress.Engine.Copy.Target.WriteMode { get; } -> Xpress.Engine.Copy.WriteMode
+Xpress.Engine.Copy.Target.static NormalizeAlias(string? alias) -> string?
+Xpress.Engine.Copy.TargetConfig : sealed record
+Xpress.Engine.Copy.TargetConfig..ctor()
+Xpress.Engine.Copy.TargetConfig.AutoRequeueNoRoom { get; init; } -> bool
+Xpress.Engine.Copy.TargetConfig.HideIndexSkip { get; init; } -> bool
+Xpress.Engine.Copy.TargetConfig.IndexDepth { get; init; } -> Xpress.Engine.Copy.IndexDepth
+Xpress.Engine.Copy.TargetConfig.IndexSkip { get; init; } -> System.Collections.Generic.IReadOnlyList<string>
+Xpress.Engine.Copy.TargetConfig.Pause { get; init; } -> Xpress.Engine.Copy.PauseAt
+Xpress.Engine.Copy.TargetConfig.Read { get; init; } -> Xpress.Engine.Copy.ReadStrategy
+Xpress.Engine.Copy.TargetConfig.SessionMarker { get; init; } -> bool
+Xpress.Engine.Copy.TargetConfig.SmallFileLimit { get; init; } -> long
+Xpress.Engine.Copy.TargetConfig.SmallFiles { get; init; } -> Xpress.Engine.Copy.SmallFileCopy
+Xpress.Engine.Copy.TargetConfig.Validate() -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.TargetConfig.Verify { get; init; } -> Xpress.Engine.Copy.VerifyMode
+Xpress.Engine.Copy.TargetConfig.VirtualExplorer { get; init; } -> bool
+Xpress.Engine.Copy.TargetConfig.WriteMode { get; init; } -> Xpress.Engine.Copy.WriteMode
+Xpress.Engine.Copy.TargetDisconnected : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.TargetDisconnected..ctor(int TargetId, string Root)
+Xpress.Engine.Copy.TargetDisconnected.Root { get; init; } -> string
+Xpress.Engine.Copy.TargetDisconnected.TargetId { get; init; } -> int
+Xpress.Engine.Copy.TargetDriverCapabilities : sealed record
+Xpress.Engine.Copy.TargetDriverCapabilities..ctor()
+Xpress.Engine.Copy.TargetDriverCapabilities.FileSystem { get; init; } -> bool
+Xpress.Engine.Copy.TargetDriverCapabilities.Renames { get; init; } -> bool
+Xpress.Engine.Copy.TargetDriverCapabilities.SetsDate { get; init; } -> bool
+Xpress.Engine.Copy.TargetDriverCapabilities.Unbuffered { get; init; } -> bool
+Xpress.Engine.Copy.TargetDriverCapabilities.WritesAtOffset { get; init; } -> bool
+Xpress.Engine.Copy.TargetDriverCapabilities.WritesInChunks { get; init; } -> bool
+Xpress.Engine.Copy.TargetDriverCapabilities.static FileSystemDefaults { get; } -> Xpress.Engine.Copy.TargetDriverCapabilities
+Xpress.Engine.Copy.TargetEntry : sealed record
+Xpress.Engine.Copy.TargetEntry..ctor(string Path, bool IsFolder, long Length, System.DateTime LastWriteUtc, bool Hidden = false)
+Xpress.Engine.Copy.TargetEntry.Hidden { get; init; } -> bool
+Xpress.Engine.Copy.TargetEntry.IsFolder { get; init; } -> bool
+Xpress.Engine.Copy.TargetEntry.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.TargetEntry.Length { get; init; } -> long
+Xpress.Engine.Copy.TargetEntry.Path { get; init; } -> string
+Xpress.Engine.Copy.TargetExplorer : sealed class
+Xpress.Engine.Copy.TargetExplorer.Browse(string folder = "", bool showSkipped = false) -> Xpress.Engine.Copy.FolderListing
+Xpress.Engine.Copy.TargetExplorer.CreateFolder(string folder, string name) -> string
+Xpress.Engine.Copy.TargetExplorer.Delete(System.Collections.Generic.IEnumerable<string> paths, System.IProgress<Xpress.Engine.Copy.DeleteProgress>? progress = null, string? keep = null, System.Threading.CancellationToken cancellationToken = null) -> Xpress.Engine.Copy.DeleteResult
+Xpress.Engine.Copy.TargetExplorer.HideIndexSkip { get; } -> bool
+Xpress.Engine.Copy.TargetExplorer.Index { get; } -> Xpress.Engine.Copy.IndexInfo?
+Xpress.Engine.Copy.TargetExplorer.IndexDepth { get; } -> Xpress.Engine.Copy.IndexDepth
+Xpress.Engine.Copy.TargetExplorer.IndexSkip { get; } -> System.Collections.Generic.IReadOnlyList<string>
+Xpress.Engine.Copy.TargetExplorer.IsVirtual { get; } -> bool
+Xpress.Engine.Copy.TargetExplorer.RemoveDroppedAsync(Xpress.Engine.Copy.RemovalPlan plan, System.IProgress<Xpress.Engine.Copy.DeleteProgress>? progress = null, System.Threading.CancellationToken cancellationToken = null) -> System.Threading.Tasks.Task<Xpress.Engine.Copy.DeleteResult>
+Xpress.Engine.Copy.TargetExplorer.Rename(string path, string newName) -> string
+Xpress.Engine.Copy.TargetExplorer.Search(string query, string folder = "", int limit = 500, System.Threading.CancellationToken cancellationToken = null, bool showSkipped = false) -> Xpress.Engine.Copy.SearchResult
+Xpress.Engine.Copy.TargetExplorer.SetHideIndexSkip(bool on) -> void
+Xpress.Engine.Copy.TargetExplorer.SetIndexDepth(Xpress.Engine.Copy.IndexDepth depth) -> void
+Xpress.Engine.Copy.TargetExplorer.SetIndexSkip(System.Collections.Generic.IReadOnlyList<string> folders) -> void
+Xpress.Engine.Copy.TargetExplorer.SetVirtual(bool on) -> void
+Xpress.Engine.Copy.TargetExplorer.Watch(string folder = "") -> Xpress.Engine.Copy.FolderWatch
+Xpress.Engine.Copy.TargetFileStat : record struct
+Xpress.Engine.Copy.TargetFileStat..ctor(long Length, System.DateTime LastWriteUtc)
+Xpress.Engine.Copy.TargetFileStat.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.TargetFileStat.Length { get; init; } -> long
+Xpress.Engine.Copy.TargetListing : sealed record
+Xpress.Engine.Copy.TargetListing..ctor(System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetEntry>? Entries, bool FromCache = false, System.DateTime? AsOf = null)
+Xpress.Engine.Copy.TargetListing.AsOf { get; init; } -> System.DateTime?
+Xpress.Engine.Copy.TargetListing.Entries { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetEntry>?
+Xpress.Engine.Copy.TargetListing.FromCache { get; init; } -> bool
+Xpress.Engine.Copy.TargetPartRequest : sealed record
+Xpress.Engine.Copy.TargetPartRequest..ctor(string Path, long Length, System.DateTime LastWriteUtc, Xpress.Engine.Copy.WriteMode WriteMode, Xpress.Engine.Copy.VerifyMode Verify)
+Xpress.Engine.Copy.TargetPartRequest.LastWriteUtc { get; init; } -> System.DateTime
+Xpress.Engine.Copy.TargetPartRequest.Length { get; init; } -> long
+Xpress.Engine.Copy.TargetPartRequest.Path { get; init; } -> string
+Xpress.Engine.Copy.TargetPartRequest.Verify { get; init; } -> Xpress.Engine.Copy.VerifyMode
+Xpress.Engine.Copy.TargetPartRequest.WriteMode { get; init; } -> Xpress.Engine.Copy.WriteMode
+Xpress.Engine.Copy.TargetReconnected : sealed record (Xpress.Engine.Copy.CopyEvent)
+Xpress.Engine.Copy.TargetReconnected..ctor(int TargetId, string OldRoot, string NewRoot, Xpress.Engine.Copy.ReconnectHow How)
+Xpress.Engine.Copy.TargetReconnected.How { get; init; } -> Xpress.Engine.Copy.ReconnectHow
+Xpress.Engine.Copy.TargetReconnected.NewRoot { get; init; } -> string
+Xpress.Engine.Copy.TargetReconnected.OldRoot { get; init; } -> string
+Xpress.Engine.Copy.TargetReconnected.TargetId { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot : sealed record
+Xpress.Engine.Copy.TargetSnapshot..ctor()
+Xpress.Engine.Copy.TargetSnapshot.Alias { get; init; } -> string?
+Xpress.Engine.Copy.TargetSnapshot.BytesDone { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.BytesNoRoom { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.BytesPerSecond { get; init; } -> double
+Xpress.Engine.Copy.TargetSnapshot.BytesRemaining { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.BytesTotal { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.CurrentBytesPerSecond { get; init; } -> double
+Xpress.Engine.Copy.TargetSnapshot.Elapsed { get; init; } -> System.TimeSpan
+Xpress.Engine.Copy.TargetSnapshot.Eta { get; init; } -> System.TimeSpan?
+Xpress.Engine.Copy.TargetSnapshot.FilesCancelled { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesCancelledRecent { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesDeleted { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesDone { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesFailed { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesMoved { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesNoRoom { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesRecopied { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesRecopying { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesSkipped { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FilesTotal { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.FreeAfter { get; init; } -> long?
+Xpress.Engine.Copy.TargetSnapshot.FreeBytes { get; init; } -> long?
+Xpress.Engine.Copy.TargetSnapshot.Id { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.Index { get; init; } -> Xpress.Engine.Copy.IndexInfo?
+Xpress.Engine.Copy.TargetSnapshot.IsConnected { get; init; } -> bool
+Xpress.Engine.Copy.TargetSnapshot.IsIsolated { get; init; } -> bool
+Xpress.Engine.Copy.TargetSnapshot.IsPaused { get; init; } -> bool
+Xpress.Engine.Copy.TargetSnapshot.IsPausing { get; init; } -> bool
+Xpress.Engine.Copy.TargetSnapshot.Percent { get; } -> double
+Xpress.Engine.Copy.TargetSnapshot.Priority { get; init; } -> int
+Xpress.Engine.Copy.TargetSnapshot.ProgressDone { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.ProgressTotal { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.RamInUse { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.RamLimit { get; init; } -> long
+Xpress.Engine.Copy.TargetSnapshot.Root { get; init; } -> string
+Xpress.Engine.Copy.TargetSnapshot.Running { get; init; } -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.RunningFile>
+Xpress.Engine.Copy.TargetWorkList : sealed class
+Xpress.Engine.Copy.TargetWorkList.Cancel(long transferId) -> bool
+Xpress.Engine.Copy.TargetWorkList.ClearNoRoom() -> int
+Xpress.Engine.Copy.TargetWorkList.CopyFirst(long transferId) -> bool
+Xpress.Engine.Copy.TargetWorkList.Count { get; } -> int
+Xpress.Engine.Copy.TargetWorkList.GetItems() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.WorkItem>
+Xpress.Engine.Copy.TargetWorkList.GetNoRoom() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.NoRoomItem>
+Xpress.Engine.Copy.TargetWorkList.Remove(System.Collections.Generic.IEnumerable<long> transferIds) -> int
+Xpress.Engine.Copy.TargetWorkList.RequeueNoRoom(System.Collections.Generic.IEnumerable<long>? ids = null) -> Xpress.Engine.Copy.CopyJob?
+Xpress.Engine.Copy.TargetWorkList.RetryFailed() -> void
+Xpress.Engine.Copy.TelemetryOptions : sealed record
+Xpress.Engine.Copy.TelemetryOptions..ctor()
+Xpress.Engine.Copy.TelemetryOptions.Interval { get; init; } -> System.TimeSpan
+Xpress.Engine.Copy.TelemetryOptions.SpeedSamples { get; init; } -> int
+Xpress.Engine.Copy.TelemetryOptions.SpeedWindow { get; init; } -> System.TimeSpan
+Xpress.Engine.Copy.TelemetryOptions.Validate() -> Xpress.Engine.Copy.MessageCode?
+Xpress.Engine.Copy.TransferInfo : sealed record
+Xpress.Engine.Copy.TransferInfo..ctor(long Id, long JobId, int TargetId, string SourcePath, string DestinationPath, long Length)
+Xpress.Engine.Copy.TransferInfo.DestinationPath { get; init; } -> string
+Xpress.Engine.Copy.TransferInfo.Id { get; init; } -> long
+Xpress.Engine.Copy.TransferInfo.JobId { get; init; } -> long
+Xpress.Engine.Copy.TransferInfo.Length { get; init; } -> long
+Xpress.Engine.Copy.TransferInfo.SourcePath { get; init; } -> string
+Xpress.Engine.Copy.TransferInfo.TargetId { get; init; } -> int
+Xpress.Engine.Copy.VerifyMode : enum
+Xpress.Engine.Copy.VerifyMode.None = 0
+Xpress.Engine.Copy.VerifyMode.Size = 1
+Xpress.Engine.Copy.WorkItem : sealed record
+Xpress.Engine.Copy.WorkItem..ctor(long Id, string Path, long Length, Xpress.Engine.Copy.WorkState State, long Written = 0, bool First = false, string? Reason = null)
+Xpress.Engine.Copy.WorkItem.First { get; init; } -> bool
+Xpress.Engine.Copy.WorkItem.Id { get; init; } -> long
+Xpress.Engine.Copy.WorkItem.Length { get; init; } -> long
+Xpress.Engine.Copy.WorkItem.Path { get; init; } -> string
+Xpress.Engine.Copy.WorkItem.Reason { get; init; } -> string?
+Xpress.Engine.Copy.WorkItem.State { get; init; } -> Xpress.Engine.Copy.WorkState
+Xpress.Engine.Copy.WorkItem.Written { get; init; } -> long
+Xpress.Engine.Copy.WorkState : enum
+Xpress.Engine.Copy.WorkState.Cancelled = 4
+Xpress.Engine.Copy.WorkState.Copying = 1
+Xpress.Engine.Copy.WorkState.Done = 2
+Xpress.Engine.Copy.WorkState.Failed = 3
+Xpress.Engine.Copy.WorkState.NoRoom = 5
+Xpress.Engine.Copy.WorkState.Queued = 0
+Xpress.Engine.Copy.WriteMode : enum
+Xpress.Engine.Copy.WriteMode.Buffered = 0
+Xpress.Engine.Copy.WriteMode.Unbuffered = 1
+Xpress.Engine.Copy.XpressPriority : sealed class (Xpress.Engine.Copy.IPriorityStrategy)
+Xpress.Engine.Copy.XpressPriority.Pick(System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.ReadCandidate> candidates) -> Xpress.Engine.Copy.ReadCandidate
+Xpress.Engine.Copy.XpressPriority.static Instance { get; } -> Xpress.Engine.Copy.XpressPriority

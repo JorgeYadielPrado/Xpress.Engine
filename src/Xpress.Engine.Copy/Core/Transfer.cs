@@ -13,7 +13,7 @@ internal sealed class Transfer
         Job = job;
         Target = target;
         Volume = volume;
-        File = file;
+        _file = file;
         DestinationPath = destinationPath;
     }
 
@@ -29,17 +29,42 @@ internal sealed class Transfer
     /// Tamaño y fecha del origen. Se vuelven a leer al empezar cada intento, por si el fichero
     /// cambió desde que se planificó. Se cambia bajo <see cref="CopyEngine.Sync"/>.
     /// </summary>
-    public SourceFile File { get; set; }
+    public SourceFile File
+    {
+        get => _file;
+        set
+        {
+            if (Tracked) Job.Track(this, State, State, _file.Length, value.Length);
+            _file = value;
+        }
+    }
+
+    private SourceFile _file;
 
     /// <summary>Cuándo empezó a escribirse (el último intento).</summary>
     public DateTime? StartedUtc { get; set; }
 
     public TransferInfo Info => new(Id, Job.Id, Target.Id, File.FullPath, DestinationPath, File.Length);
 
-    public TransferState State { get; set; } = TransferState.Pending;
+    /// <summary>Su estado. Al cambiar, mueve los contadores de su tirada (<see cref="CopyJob.GetProgress"/>).</summary>
+    public TransferState State
+    {
+        get => _state;
+        set
+        {
+            if (value == _state) return;
+            if (Tracked) Job.Track(this, _state, value, _file.Length, _file.Length);
+            _state = value;
+        }
+    }
+
+    private TransferState _state = TransferState.Pending;
+
+    /// <summary>Ya cuenta en su tirada (<see cref="CopyJob.Attach"/>).</summary>
+    public bool Tracked { get; set; }
 
     /// <summary>Ya se entregó a este destino en la sesión: se copia, pero no cuenta. Bajo <see cref="CopyEngine.Sync"/>.</summary>
-    public bool Repeat { get; set; }
+    public bool IsRecopy { get; set; }
 
     /// <summary>
     /// Recopia de algo entregado que ya no está en el dispositivo (se borró). Sigue siendo recopia (no
@@ -49,7 +74,7 @@ internal sealed class Transfer
     public bool Returning { get; set; }
 
     /// <summary>Cuenta en los totales del dispositivo mientras se copia: nuevo o recopia de algo borrado.</summary>
-    public bool CountsAsNew => !Repeat || Returning;
+    public bool CountsAsNew => !IsRecopy || Returning;
     public int Attempts { get; set; }
 
     /// <summary>Se pidió copiarlo primero, y en qué orden se pidió. Bajo <see cref="CopyEngine.Sync"/>.</summary>
@@ -67,6 +92,9 @@ internal sealed class Transfer
 
     /// <summary>Falló por un error que no es definitivo: se recopia solo si su dispositivo se desconecta o vuelve.</summary>
     public bool Transient { get; set; }
+
+    /// <summary>Ya se avisó de que espera porque el dispositivo está ocupado (se avisa una vez). Bajo <c>Sync</c>.</summary>
+    public bool BusyNoted { get; set; }
 
     /// <summary>Viene de un diario: puede que ya se completara justo antes del apagón. Bajo <see cref="CopyEngine.Sync"/>.</summary>
     public bool Restored { get; set; }

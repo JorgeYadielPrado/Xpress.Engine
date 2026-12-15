@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy;
 using Xpress.Engine.Devices.Platforms.Mtp;
 
 namespace Xpress.Engine.Devices.Tests;
@@ -37,12 +38,48 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Veces que se le preguntó por sus datos (la lista) mientras subía un fichero.</summary>
     public int ReadsWhileBusy { get; private set; }
 
+    /// <summary>Cuántas veces más fallará un listado con un error de WPD (COM), no de E/S.</summary>
+    public int ComListFailures { get; set; }
+
+    /// <summary>Cuántas veces crear una carpeta falla con un error de WPD.</summary>
+    public int ComCreateFailures { get; set; }
+
+    /// <summary>Crear una carpeta «funciona» pero no queda (algunos teléfonos la quitan al momento).</summary>
+    public bool FoldersVanish { get; set; }
+
+    private int _folderLists;
+
+    /// <summary>Veces que se le preguntó qué hay en una carpeta que no es la raíz del almacenamiento.</summary>
+    public int FolderLists => Volatile.Read(ref _folderLists);
+
+    /// <summary>Lo que tarda en contestar qué hay en una carpeta (un teléfono real tarda).</summary>
+    public TimeSpan ListDelay { get; set; }
+
     /// <summary>Cuántas veces más contestará «ocupado» al renombrar (otro programa usándolo).</summary>
     public int BusyRenames { get; set; }
+
+    /// <summary>Cuántas veces más contestará «ocupado» al empezar una subida.</summary>
+    public int BusyCreates { get; set; }
+
+    /// <summary>Cuántas veces más contestará «ocupado» al borrar.</summary>
+    public int BusyDeletes { get; set; }
+
+    /// <summary>Como algunos teléfonos: no borra una carpeta con cosas dentro (contesta S_FALSE).</summary>
+    public bool NoRecursiveDelete { get; set; }
+
+    /// <summary>Contesta S_FALSE a todo borrado: dice que no y no borra nada.</summary>
+    public bool RefusesDeletes { get; set; }
+
+    /// <summary>Tantos borrados que el teléfono da por buenos sin borrar nada (luego, normal).</summary>
+    public int IgnoredDeletes { get; set; }
 
     /// <summary>El «ocupado» de WPD (ERROR_BUSY).</summary>
     public static IOException Busy() => new("Ya se está usando el recurso solicitado. (0x800700AA)", unchecked((int)0x800700AA));
     public int IdChanges { get; private set; }
+
+    /// <summary>Cuántas carpetas ha creado el teléfono.</summary>
+    public int FoldersMade => Volatile.Read(ref _foldersMade);
+    private int _foldersMade;
 
     /// <summary>Antes de cada escritura (ruta del objeto, bytes ya escritos): para cortar en un momento exacto.</summary>
     public Action<string, long>? BeforeWrite { get; set; }
@@ -116,8 +153,18 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     public IMtpSession Open(string pnpId)
     {
         if (!_plugged) throw new IOException("WPD: el dispositivo no está conectado.");
+        Interlocked.Increment(ref _opened);
+        Interlocked.Increment(ref _open);
         return new Session(this);
     }
+
+    private int _opened, _open;
+
+    /// <summary>Veces que se abrió una conexión.</summary>
+    public int Opened => Volatile.Read(ref _opened);
+
+    /// <summary>Conexiones abiertas ahora.</summary>
+    public int OpenNow => Volatile.Read(ref _open);
 
     private Obj Add(string parent, string name, bool folder, byte[] data)
     {
@@ -156,13 +203,44 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         private bool _closed;
 
         public IReadOnlyList<MtpEntry> Children(string parentId) => Call(() =>
-            (IReadOnlyList<MtpEntry>)phone._objects.Values.Where(o => o.Parent == parentId && o.Committed)
-                .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList());
+        {
+            // Un teléfono real tarda en listar: mientras, está ocupado (con el candado del falso cogido).
+            if (phone.ListDelay > TimeSpan.Zero) Thread.Sleep(phone.ListDelay);
+            if (parentId != StorageId) Interlocked.Increment(ref phone._folderLists);
+            if (phone.ComListFailures > 0)
+            {
+                phone.ComListFailures--;
+                throw new System.Runtime.InteropServices.COMException("WPD: error al listar", unchecked((int)0x8004100E));
+            }
+            return (IReadOnlyList<MtpEntry>)phone._objects.Values.Where(o => o.Parent == parentId && o.Committed)
+                .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList();
+        });
 
-        public string CreateFolder(string parentId, string name) => Call(() => phone.Add(parentId, name, true, []).Id);
+        public MtpEntry? Entry(string objectId) => Call(() =>
+            phone._objects.TryGetValue(objectId, out var o) && o.Committed
+                ? new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)
+                : null);
+
+        public string CreateFolder(string parentId, string name) => Call(() =>
+        {
+            if (phone.ComCreateFailures > 0)
+            {
+                phone.ComCreateFailures--;
+                throw new System.Runtime.InteropServices.COMException("WPD: error al crear", unchecked((int)0x80042009));
+            }
+            var made = phone.Add(parentId, name, true, []);
+            Interlocked.Increment(ref phone._foldersMade);
+            if (phone.FoldersVanish) phone._objects.Remove(made.Id);
+            return made.Id;
+        });
 
         public IMtpUpload CreateFile(string parentId, string name, long length, DateTime lastWriteUtc) => Call(() =>
         {
+            if (phone.BusyCreates > 0 && name != ".xpress-session")
+            {
+                phone.BusyCreates--;
+                throw Busy();
+            }
             if (phone._objects.Values.Any(o => o.Upload is not null)) phone.Violations.Add($"Dos subidas a la vez: {name}");
             var o = new Obj("o" + phone._nextId++, parentId, name, false, []);
             var upload = new Upload(phone, o, length);
@@ -191,7 +269,19 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         // Como DeleteWithRecursion: una carpeta se va con todo lo de dentro.
         public void Delete(string objectId) => Call(() =>
         {
+            if (phone.BusyDeletes > 0)
+            {
+                phone.BusyDeletes--;
+                throw Busy();
+            }
             if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
+            if (phone.IgnoredDeletes > 0)
+            {
+                phone.IgnoredDeletes--;
+                return true;
+            }
+            if (phone.RefusesDeletes || phone.NoRecursiveDelete && phone._objects.Values.Any(o => o.Parent == objectId))
+                throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefusedItem);   // lo que da WindowsMtp con S_FALSE
             var gone = new Queue<string>([objectId]);
             while (gone.TryDequeue(out var id))
             {
@@ -210,7 +300,12 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             hang?.Set();
         }
 
-        public void Dispose() => _closed = true;
+        public void Dispose()
+        {
+            if (_closed) return;
+            _closed = true;
+            Interlocked.Decrement(ref phone._open);
+        }
 
         private T Call<T>(Func<T> operation)
         {

@@ -67,7 +67,7 @@ public sealed partial class CopyEngine
             Finished(t);
             _journal.MarkDirty();
             _history.File(t, HistoryEvent.Copied);
-            _hub.Publish(new FileCompleted(t.Info, t.Repeat));
+            _hub.Publish(new FileCompleted(t.Info, t.IsRecopy));
             idle = !t.Target.Work.HasOpenWork;
             // Terminó su trabajo: el libre de verdad, ya con todo en el disco.
             if (idle) t.Target.Work.FreeStale = true;
@@ -117,7 +117,7 @@ public sealed partial class CopyEngine
             t.State = TransferState.Pending;
             Enqueue(t);
             var why = Texts.Reason(reason);
-            _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+            _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
         }
         Kick();
     }
@@ -131,7 +131,10 @@ public sealed partial class CopyEngine
     /// </summary>
     internal void OnAttemptFailed(Transfer t, Exception error)
     {
-        var gone = !t.Target.IsConnected || !t.Target.RootExists;
+        // El driver también puede decir que el dispositivo ya no está (un teléfono que deja de atender
+        // aunque el sistema aún lo enumere): es una desconexión, no un fallo del fichero.
+        var gone = error is ReasonIOException { Code: ReasonCode.TargetDisconnected or ReasonCode.TargetUnavailable }
+            || !t.Target.IsConnected || !t.Target.RootExists;
         var permanent = Errors.Permanent(error) is not null ? Texts.Reason(error) : (Reason?)null;
         lock (Sync)
         {
@@ -142,6 +145,20 @@ public sealed partial class CopyEngine
             if (gone)
             {
                 WaitForDevice(t);
+            }
+            else if (error is ReasonIOException { Code: ReasonCode.DeviceBusy })
+            {
+                // Ocupado con otra cosa (el explorador, otro programa): espera su turno sin gastar
+                // reintentos. Vuelve a la cola tras una pausa, para no dar vueltas en vacío, y avisa una vez.
+                t.State = TransferState.Pending;
+                if (!t.BusyNoted)
+                {
+                    t.BusyNoted = true;
+                    var why = Texts.Reason(ReasonCode.DeviceBusy);
+                    _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
+                }
+                _background.Track(RequeueAfterAsync(t, Timings.BusyPause));
+                return;
             }
             else if (permanent is not null)
             {
@@ -165,7 +182,7 @@ public sealed partial class CopyEngine
         t.State = TransferState.Pending;
         Enqueue(t);
         var why = Texts.Reason(ReasonCode.TargetDisconnected);
-        _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+        _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
     }
 
 
@@ -223,7 +240,7 @@ public sealed partial class CopyEngine
                 else if (++t.Attempts <= t.Job.Options.Retries)
                 {
                     var why = Texts.Reason(error);
-                    _hub.Publish(new FileRetrying(t.Info, t.Attempts, why.Text) { Code = why.Code });
+                    _hub.Publish(new FileRetrying(t.Info, t.Attempts, why.Code, why.Text));
                     // La espera del reintento cuenta desde aquí: la comprobación del dispositivo va antes.
                     if (delay <= TimeSpan.Zero) Enqueue(t);
                     else _background.Track(RequeueAfterAsync(t, delay));
@@ -264,7 +281,7 @@ public sealed partial class CopyEngine
         lock (Sync)
         {
             if (t.State != TransferState.Pending || t.Queued) return false;
-            _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+            _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
         }
         var until = Clock.UtcNow + Timings.SourceWaitLimit;
         while (Clock.UtcNow < until)
@@ -315,7 +332,7 @@ public sealed partial class CopyEngine
     }
 
     /// <summary>Ruta del fichero dentro de su destino (la clave del registro de entregados).</summary>
-    private static string RelativeOf(Transfer t) => Path.GetRelativePath(t.Target.Root, t.DestinationPath);
+    private static string RelativeOf(Transfer t) => TargetPaths.Relative(t.Target.Root, t.DestinationPath);
 
     /// <summary>
     /// ¿Esa ruta del destino ya se entregó en la sesión? Una ruta cuenta como una sola entrega: si se
@@ -333,7 +350,7 @@ public sealed partial class CopyEngine
     private void Deliver(Transfer t)
     {
         var deliveries = t.Target.Work.Deliveries;
-        if (t.Repeat)
+        if (t.IsRecopy)
         {
             Count(t, -1);   // una recopia no es una entrega nueva: sale de lo abierto
             t.Target.Work.FilesRecopied++;
@@ -373,7 +390,7 @@ public sealed partial class CopyEngine
         t.SkipCode = code;
         t.Target.Work.FilesSkipped++;
         var why = Texts.Reason(code);
-        _hub.Publish(new FileSkipped(t.Info, why.Text) { Code = why.Code });
+        _hub.Publish(new FileSkipped(t.Info, why.Code, why.Text));
     }
 
     /// <summary>
@@ -420,8 +437,8 @@ public sealed partial class CopyEngine
         if (countAsOpen) t.Job.Open--;
         Forget(t);
         _journal.MarkDirty();
-        _history.File(t, HistoryEvent.Failed, reason);
-        _hub.Publish(new FileFailed(t.Info, reason) { Code = why.Code });
+        _history.File(t, HistoryEvent.Failed, why);
+        _hub.Publish(new FileFailed(t.Info, why.Code, reason));
         t.Job.TryFinish(_hub);
         if (!t.Target.Work.HasOpenWork) TargetIdle(t.Target);
     }
@@ -444,7 +461,7 @@ public sealed partial class CopyEngine
         Forget(t);
         Finished(t);
         _journal.MarkDirty();
-        _hub.Publish(new FileCompleted(t.Info, t.Repeat));
+        _hub.Publish(new FileCompleted(t.Info, t.IsRecopy));
         if (!finish) return;
         t.Job.TryFinish(_hub);
         if (!t.Target.Work.HasOpenWork) TargetIdle(t.Target);

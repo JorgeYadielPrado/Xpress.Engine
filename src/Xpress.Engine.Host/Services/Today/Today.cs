@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Services;
 /// Resumen de lo hecho hoy para la página «Hoy», a partir del historial que lleva el engine
 /// (<see cref="DayHistory"/>). Solo el día en curso: lo de otros días se queda en sus ficheros.
 /// </summary>
-public static class Today
+internal static class Today
 {
     public static DayView Of(string historyDir)
     {
@@ -22,7 +22,7 @@ public static class Today
         {
             var before = lastEvent.GetValueOrDefault(Key(e), HistoryEvent.Failed);
             if (e.Event is HistoryEvent.Copied or HistoryEvent.Deleted) lastEvent[Key(e)] = e.Event;
-            if (e.Event == HistoryEvent.Copied && (e.Repeat || before != HistoryEvent.Copied)) copies.Add(e);
+            if (e.Event == HistoryEvent.Copied && (e.IsRecopy || before != HistoryEvent.Copied)) copies.Add(e);
         }
         // Errores que siguen sin copiar.
         var lastCopy = copies.GroupBy(Key).ToDictionary(g => g.Key, g => g.Max(e => e.At));
@@ -44,7 +44,7 @@ public static class Today
         {
             var last = g.MaxBy(e => e.At)!;
             var files = g.Where(e => e.Event == HistoryEvent.Copied).ToList();
-            var delivered = files.Where(e => !e.Repeat).ToList();
+            var delivered = files.Where(e => !e.IsRecopy).ToList();
             var ms = files.Sum(e => e.Ms);
             var timed = files.Where(e => e.Ms > 0).Sum(e => e.Size);   // lo copiado fuera de la app no tiene tiempo
             // La lista: cada fichero una vez, con lo último que le pasó (copiado dentro o fuera, borrado o fallado).
@@ -52,16 +52,16 @@ public static class Today
             var gone = latest.Where(e => e.Event == HistoryEvent.Deleted).ToList();
             return new DayDevice(g.Key, NameOf(last), KindOf(last), last.Root,
                 g.Min(e => e.At - TimeSpan.FromMilliseconds(e.Ms)), last.At,
-                delivered.Count, delivered.Sum(e => e.Size), files.Count(e => e.Repeat), g.Count(e => e.Event == HistoryEvent.Failed),
+                delivered.Count, delivered.Sum(e => e.Size), files.Count(e => e.IsRecopy), g.Count(e => e.Event == HistoryEvent.Failed),
                 ms > 0 ? timed * 1000.0 / ms : 0,
-                [.. latest.OrderBy(e => e.At).Select(e => new DayFile(e.Path, e.Size, e.At, e.Repeat, e.Event == HistoryEvent.Failed, e.Reason)
+                [.. latest.OrderBy(e => e.At).Select(e => new DayFile(e.Path, e.Size, e.At, e.IsRecopy, e.Event == HistoryEvent.Failed, e.Reason)
                     { Deleted = e.Event == HistoryEvent.Deleted })])
             { Deleted = gone.Count, DeletedBytes = gone.Sum(e => e.Size) };
         }).OrderByDescending(d => d.End).ToList();
 
-        var delivered = copies.Where(e => !e.Repeat).ToList();
+        var delivered = copies.Where(e => !e.IsRecopy).ToList();
         return new DayView(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            new DayTotals(devices.Count, delivered.Count, delivered.Sum(e => e.Size), copies.Count(e => e.Repeat), errors.Count)
+            new DayTotals(devices.Count, delivered.Count, delivered.Sum(e => e.Size), copies.Count(e => e.IsRecopy), errors.Count)
             { Deleted = devices.Sum(d => d.Deleted), DeletedBytes = devices.Sum(d => d.DeletedBytes) },
             devices);
     }

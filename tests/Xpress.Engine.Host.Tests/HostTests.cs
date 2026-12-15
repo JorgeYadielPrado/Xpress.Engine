@@ -26,6 +26,7 @@ public class HostFixture : IAsyncLifetime
     public string DeviceRoot => Path.Combine(_dataDir, "memoria");
     public string DataDir => _dataDir;
     public IServiceProvider Services => _app!.Services;
+    public WebApplication App => _app!;
 
     public virtual async ValueTask InitializeAsync()
     {
@@ -44,6 +45,14 @@ public class HostFixture : IAsyncLifetime
         _app.StopEngineOnShutdown();
         await _app.StartAsync();
         Http.BaseAddress = new Uri(_app.Urls.First());
+        // La carpeta temporal está en el disco del sistema (en Windows, su unidad; en Mac, la carpeta del
+        // usuario), oculto por defecto: sus destinos no saldrían en la foto. Aquí se muestra.
+        var catalog = _app.Services.GetRequiredService<Services.DeviceCatalog>();
+        if (catalog.Cached().FirstOrDefault(d => d.IsSystem) is { } system)
+        {
+            _app.Services.GetRequiredService<Services.Settings>().SetVisible([(system.Id, true)], true);
+            catalog.Invalidate();
+        }
     }
 
     /// <summary>Cómo se registra el host: por defecto, solo con los dispositivos falsos.</summary>
@@ -103,6 +112,24 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
     }
 
     [Fact]
+    public async Task Auto_mount_is_on_by_default_and_can_be_turned_off()
+    {
+        var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+        Assert.True(settings.GetProperty("autoMount").GetBoolean());
+
+        try
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { autoMount = false }, Ct)).EnsureSuccessStatusCode();
+            settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+            Assert.False(settings.GetProperty("autoMount").GetBoolean());
+        }
+        finally
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { autoMount = true }, Ct)).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
     public async Task Moving_sends_the_source_to_the_bin_by_default_and_can_delete_it()
     {
         var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
@@ -144,6 +171,54 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         var volume = OperatingSystem.IsWindows() ? Path.GetPathRoot(system.Root)! : "/";
         Assert.Equal(system.Name, catalog.ReaderName(volume));
         if (OperatingSystem.IsMacOS()) Assert.Equal(system.Name, catalog.ReaderName("/System/Volumes/Data"));
+    }
+
+    [Fact]
+    public void The_system_disk_is_its_drive_on_windows_and_the_user_folder_elsewhere()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var volume = OperatingSystem.IsWindows() ? Path.GetPathRoot(home)! : "/";
+        var provider = new FakeProvider();
+        provider.Add(new DeviceInfo("sistema", volume, "SISTEMA", DeviceKind.Boot, DeviceBus.Nvme,
+            false, true, "NTFS", 512L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024, null, DeviceIdentity.Empty));
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+
+        var system = Assert.Single(new Services.DeviceScanner(provider).List([], settings), d => d.IsSystem);
+
+        // El mismo Id en los dos casos: los ajustes guardados del disco siguen valiendo.
+        Assert.Equal("sistema", system.Id);
+        Assert.Equal("boot", system.Kind);
+        Assert.False(system.Visible);
+        if (OperatingSystem.IsWindows())
+        {
+            // Como las demás unidades: su etiqueta, su letra y su raíz.
+            Assert.Equal(volume, system.Root);
+            Assert.Equal($"SISTEMA ({volume.TrimEnd('\\')})", system.Name);
+        }
+        else
+        {
+            // «/» no es escribible: se ofrece la carpeta del usuario.
+            Assert.Equal(home, system.Root);
+        }
+    }
+
+    /// <summary>
+    /// Un volumen con la etiqueta en blanco y una raíz sin nombre de carpeta (un volumen sin letra) salía
+    /// en el registro como « conectado: listo como destino»: nunca sin nombre.
+    /// </summary>
+    [Fact]
+    public void A_device_with_a_blank_label_never_has_an_empty_name()
+    {
+        var provider = new FakeProvider();
+        var root = OperatingSystem.IsWindows() ? @"\\?\Volume{0a1b2c3d-0000-0000-0000-000000000000}\" : "/";
+        provider.Add(new DeviceInfo("sin-nombre", root, "  ", DeviceKind.Internal, DeviceBus.Sata,
+            false, false, "NTFS", 512L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024, null, DeviceIdentity.Empty));
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+
+        var device = Assert.Single(new Services.DeviceScanner(provider).List([], settings), d => d.Id == "sin-nombre");
+
+        Assert.False(string.IsNullOrWhiteSpace(device.Name));
+        Assert.Contains(root, device.Name);
     }
 
     [Fact]
@@ -314,8 +389,8 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         }
         var target = engine.AddTarget(root);
 
-        // En Windows la carpeta temporal está dentro de la del usuario, que es «Este equipo», y ahí
-        // borrar está desactivado por defecto. Lo que se prueba es la cola: se permite y se deja igual.
+        // En Windows la carpeta temporal está en el disco del sistema, y ahí borrar está desactivado
+        // por defecto. Lo que se prueba es la cola: se permite y se deja igual.
         var catalog = host.Services.GetRequiredService<Services.DeviceCatalog>();
         var settings = host.Services.GetRequiredService<Services.Settings>();
         var device = catalog.DeviceOf(root);
@@ -348,13 +423,180 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         }
     }
 
+    /// <summary>
+    /// Explorador virtual por tipo: encendido en celulares y apagado en discos y memorias por defecto, y
+    /// cada tipo trae su lista de carpetas de sistema que no se indexan.
+    /// </summary>
+    [Fact]
+    public void The_virtual_explorer_goes_by_type_and_phones_skip_their_stock_folders()
+    {
+        var fresh = new Services.Settings();
+        Assert.True(fresh.VirtualFor("cell"));
+        Assert.False(fresh.VirtualFor("external"));
+        Assert.False(fresh.VirtualFor("memory"));
+        Assert.Contains("Android", fresh.IndexSkipFor("cell"));
+        Assert.Contains("DCIM", fresh.IndexSkipFor("cell"));
+        // Discos: las de sistema de este equipo; memorias: las que crean los sistemas.
+        Assert.Contains(OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Library" : "proc", fresh.IndexSkipFor("external"));
+        Assert.Contains("System Volume Information", fresh.IndexSkipFor("memory"));
+        // Las que no se indexan tampoco se ven en el explorador, en los tres tipos.
+        Assert.True(fresh.HideSkipFor("cell"));
+        Assert.True(fresh.HideSkipFor("memory"));
+        Assert.True(fresh.HideSkipFor("external"));
+
+        // Lo que manda la interfaz se guarda tal cual (limpio); el tipo cambia solo el suyo.
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+        var (cell, disk, skip, diskSkip) = (settings.VirtualFor("cell"), settings.VirtualFor("external"), settings.IndexSkipFor("cell"), settings.IndexSkipFor("external"));
+        var hideCell = settings.HideSkipFor("cell");
+        try
+        {
+            Assert.Null(settings.Apply(new Models.SettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                IndexCellSkip: [" Android ", "/Mis cosas/", "android"], VirtualDisk: true, VirtualCell: false, IndexDiskSkip: ["Juegos"], HideSkipCell: false)));
+            Assert.False(settings.HideSkipFor("cell"));
+            Assert.True(settings.HideSkipFor("memory"));
+            Assert.Equal(["Juegos"], settings.IndexSkipFor("external"));
+            Assert.Equal(["Android", "Mis cosas"], settings.IndexSkipFor("cell"));
+            Assert.True(settings.VirtualFor("external"));
+            Assert.False(settings.VirtualFor("cell"));
+            Assert.False(settings.VirtualFor("memory"));
+        }
+        finally
+        {
+            settings.Apply(new Models.SettingsRequest(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                IndexCellSkip: [.. skip], VirtualDisk: disk, VirtualCell: cell, IndexDiskSkip: [.. diskSkip], HideSkipCell: hideCell));
+        }
+    }
+
+    [Fact]
+    public void A_target_on_a_whole_system_drive_takes_its_label_and_one_on_the_user_folder_takes_the_folder_name()
+    {
+        static Models.Device Dev(string root, bool system) => new(root, "Windows (C:)", root, 0, 0, "NTFS", system, null, "hdd", "hdd", "sata", null, true, true,
+            "root", "disk", null, DeviceIdentity.Empty);
+        var volume = Path.GetPathRoot(host.DataDir)!;   // C:\ en Windows, / en Mac y Linux
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        Assert.True(Services.DeviceCatalog.NamesTarget(Dev(volume, system: true), volume));
+        Assert.False(Services.DeviceCatalog.NamesTarget(Dev(home, system: true), home));
+        Assert.True(Services.DeviceCatalog.NamesTarget(Dev(host.DataDir, system: false), host.DataDir));
+        Assert.False(Services.DeviceCatalog.NamesTarget(Dev(volume, system: true), Path.Combine(volume, "Datos")));
+    }
+
+    [Fact]
+    public async Task Right_click_adds_and_removes_folders_from_the_type_list_without_repeats()
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var settings = host.Services.GetRequiredService<Services.Settings>();
+        var root = Path.Combine(host.DataDir, "disco-atajo");
+        Directory.CreateDirectory(Path.Combine(root, "Sistema", "Dentro"));
+        var target = engine.AddTarget(root);
+
+        var added = await (await host.Http.PostAsJsonAsync($"/api/targets/{target.Id}/index-skip",
+            new { paths = new[] { "Sistema", "Sistema/Dentro", "sistema" }, skip = true }, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var kind = added.GetProperty("kind").GetString()!;
+        try
+        {
+            // Una sola vez, y lo de dentro de una ya excluida no se añade.
+            Assert.Equal(1, added.GetProperty("count").GetInt32());
+            Assert.Single(settings.IndexSkipFor(kind), f => f.StartsWith("Sistema", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(0, settings.ChangeSkip(kind, ["Sistema"], skip: true));
+
+            var back = await (await host.Http.PostAsJsonAsync($"/api/targets/{target.Id}/index-skip",
+                new { paths = new[] { "SISTEMA" }, skip = false }, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(1, back.GetProperty("count").GetInt32());
+            Assert.DoesNotContain(settings.IndexSkipFor(kind), f => f.Equals("Sistema", StringComparison.OrdinalIgnoreCase));
+        }
+        finally { settings.ChangeSkip(kind, ["Sistema"], skip: false); }
+    }
+
+    [Fact]
+    public async Task Browse_hides_the_folders_that_are_not_indexed_and_shows_them_marked_when_asked()
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var root = Path.Combine(host.DataDir, "disco-ocultas");
+        Directory.CreateDirectory(Path.Combine(root, "Sistema"));
+        Directory.CreateDirectory(Path.Combine(root, "Mio"));
+        var target = engine.AddTarget(root, new TargetConfig { IndexSkip = ["Sistema"], HideIndexSkip = true });
+
+        var hidden = await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{target.Id}/browse", Ct);
+        Assert.Equal(1, hidden.GetProperty("hiddenCount").GetInt32());
+        Assert.Equal(["Mio"], hidden.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("name").GetString()));
+
+        var all = await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{target.Id}/browse?all=true", Ct);
+        var entries = all.GetProperty("entries").EnumerateArray().ToList();
+        Assert.Equal(["Mio", "Sistema"], entries.Select(e => e.GetProperty("name").GetString()));
+        Assert.True(entries[1].GetProperty("skipped").GetBoolean());
+        Assert.False(entries[0].TryGetProperty("skipped", out var none) && none.ValueKind == JsonValueKind.True);
+    }
+
+    /// <summary>
+    /// Lo borrado desde fuera (el Explorador de Windows) sale de la lista de trabajo: al momento de
+    /// copiar, aunque el vigilante del disco aún no haya empezado (se mira al empezar), y pasado un rato.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public async Task Files_deleted_outside_leave_the_work_list(int waitSeconds)
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var source = Path.Combine(host.DataDir, $"origen-fuera-{waitSeconds}", "Show");
+        Directory.CreateDirectory(source);
+        for (var i = 0; i < 5; i++) File.WriteAllBytes(Path.Combine(source, $"cap{i}.bin"), new byte[200_000 + i]);
+        var root = Path.Combine(host.DataDir, $"memoria-fuera-{waitSeconds}");
+        Directory.CreateDirectory(root);
+        var target = engine.AddTarget(root);
+        await engine.Copy([source], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        async Task<int> Done() => (await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{target.Id}/work", Ct))
+            .EnumerateArray().Count(w => w.GetProperty("state").GetString() == "done");
+        Assert.Equal(5, await Done());
+        if (waitSeconds > 0) await Task.Delay(TimeSpan.FromSeconds(waitSeconds), Ct);
+
+        foreach (var f in Directory.GetFiles(Path.Combine(root, "Show"))) File.Delete(f);
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (await Done() > 0 && DateTime.UtcNow < limit) await Task.Delay(100, Ct);
+        Assert.Equal(0, await Done());
+    }
+
+    [Fact]
+    public async Task The_mtp_pause_setting_reaches_only_targets_that_cannot_write_mid_file()
+    {
+        var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+        Assert.Equal("now", settings.GetProperty("mtpPause").GetString());
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var phoneRoot = Path.Combine(host.DataDir, "telefono-pausa");
+        var diskRoot = Path.Combine(host.DataDir, "disco-pausa");
+        Directory.CreateDirectory(phoneRoot);
+        Directory.CreateDirectory(diskRoot);
+        var phone = new SmallDriver(phoneRoot, 1_000_000) { WritesAtOffset = false };
+        var disk = new SmallDriver(diskRoot, 1_000_000);
+        var store = host.Services.GetRequiredService<Xpress.Engine.Host.Services.Settings>();
+        try
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { mtpPause = "file" }, Ct)).EnsureSuccessStatusCode();
+            settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+            Assert.Equal("file", settings.GetProperty("mtpPause").GetString());
+            // Solo un driver que no escribe a mitad de fichero (MTP) termina el fichero al pausarse.
+            Assert.Equal(PauseAt.NextFile, store.PauseFor(phone));
+            Assert.Equal(PauseAt.Now, store.PauseFor(disk));
+            // Un valor desconocido no cambia nada.
+            (await host.Http.PostAsJsonAsync("/api/settings", new { mtpPause = "luego" }, Ct)).EnsureSuccessStatusCode();
+            Assert.Equal(PauseAt.NextFile, store.PauseFor(phone));
+        }
+        finally
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { mtpPause = "now" }, Ct)).EnsureSuccessStatusCode();
+        }
+        Assert.Equal(PauseAt.Now, store.PauseFor(phone));
+    }
+
     /// <summary>Una carpeta con capacidad de mentira: el libre es la capacidad menos lo que hay dentro.</summary>
     private sealed class SmallDriver(string root, long capacity) : ITargetDriver
     {
         private readonly FileSystemTargetDriver _inner = new(root);
         public long Capacity { get; set; } = capacity;
         public string Root => _inner.Root;
-        public TargetDriverCapabilities Capabilities => _inner.Capabilities;
+        public bool WritesAtOffset { get; init; } = true;
+        public TargetDriverCapabilities Capabilities => _inner.Capabilities with { WritesAtOffset = WritesAtOffset };
         public bool RootExists() => _inner.RootExists();
         public bool Responds() => _inner.Responds();
         public long? FreeSpace() => Capacity - Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
@@ -407,16 +649,16 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
             Assert.True(DateTime.UtcNow < deadline, "B no se copió al re-encolarlo.");
             await Task.Delay(50, Ct);
         }
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
 
         // Vaciar: con algo en la lista, sale todo.
         driver.Capacity = 1;
         await engine.Copy([source], [target], new CopyOptions { SkipIdentical = false }).Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        Assert.NotEmpty(target.GetNoRoom());
+        Assert.NotEmpty(target.WorkList.GetNoRoom());
         var cleared = await (await host.Http.PostAsync($"/api/targets/{target.Id}/work/clear-noroom", null, Ct))
             .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal(3, cleared.GetProperty("cleared").GetInt32());
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
     }
 
     [Fact]
@@ -501,6 +743,44 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         Assert.Equal("image/png", png.Content.Headers.ContentType?.MediaType);
 
         Assert.Equal(HttpStatusCode.NotFound, (await host.Http.GetAsync("/docs/no-existe.html", Ct)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("ANA", @"E:\", null, "ANA (E:)")]                       // el alias, con su letra detrás
+    [InlineData("DATOS (D:)", @"D:\", null, "DATOS (D:)")]              // la etiqueta ya la trae: no se repite
+    [InlineData("Fotos", @"e:\Fotos", null, "Fotos (E:)")]              // una carpeta dentro del disco, también
+    [InlineData("Copias · Fotos", @"F:\Copias\Fotos", null, "Copias (F:) · Fotos")]   // detrás de lo que se enseña
+    [InlineData("Este Mac", "/Users/ana", null, "Este Mac")]            // sin letra: tal cual
+    [InlineData("Pixel 8", "mtp://SERIE/int", null, "Pixel 8")]
+    [InlineData("Datos", @"\\servidor\datos", null, "Datos")]
+    [InlineData("ANA", @"E:\", @"E:\", "ANA (E:)")]                    // la unidad misma
+    [InlineData("Fotos", @"E:\Fotos", @"E:\", "Fotos (E:)")]           // dentro de una unidad: su letra
+    // Un volumen montado en una carpeta de C: (en el CI, el disco de prueba en %TEMP%): esa C: no es suya.
+    [InlineData("DATOS", @"C:\Temp\xnet\DATOS", @"C:\Temp\xnet\DATOS", "DATOS")]
+    public void A_target_name_always_carries_its_drive_letter(string name, string root, string? deviceRoot, string expected) =>
+        Assert.Equal(expected, Services.SnapshotBuilder.WithDriveLetter(name, root, deviceRoot));
+
+    /// <summary>
+    /// Un disco de otro equipo vive en la carpeta temporal (en Windows, dentro de C:): esa letra no es la
+    /// suya. En el CI de Windows salía «DATOS (C:) · PC-A» y los tests de red no lo encontraban.
+    /// </summary>
+    [Fact]
+    public void A_disk_of_another_computer_never_gets_the_letter_of_the_temp_folder() =>
+        Assert.Equal("DATOS · PC-A", Services.SnapshotBuilder.WithDriveLetter("DATOS · PC-A",
+            Services.Network.RemoteDeviceProvider.RootOf(Guid.NewGuid(), "DATOS")));
+
+    [Fact]
+    public void A_file_in_a_target_at_the_root_of_a_disk_resolves()
+    {
+        // Un destino en la raíz del disco (E:\ en Windows; aquí, la del sistema): sus ficheros se abren.
+        // Antes se buscaba el prefijo con el separador repetido y todo salía «ya no existe».
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        Assert.Equal(Path.Combine(root, "Fotos", "a.jpg"), Services.TargetPaths.Inside(root, "Fotos/a.jpg"));
+        Assert.Null(Services.TargetPaths.Inside(root, "../a.jpg"));
+        // Una carpeta normal sigue igual, y lo de al lado con el mismo comienzo no cuenta como dentro.
+        var folder = Path.Combine(root, "destino");
+        Assert.Equal(Path.Combine(folder, "a.jpg"), Services.TargetPaths.Inside(folder, "a.jpg"));
+        Assert.Null(Services.TargetPaths.Inside(folder, "../destino-otro/a.jpg"));
     }
 
     [Theory]

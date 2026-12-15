@@ -39,11 +39,27 @@ public interface ITargetBrowser
     /// </summary>
     TargetListing Browse(string folder) => new(List(folder));
 
+    /// <summary>
+    /// Lo mismo que <see cref="Browse"/>, para lo que nunca es prioridad (el índice del explorador):
+    /// un dispositivo que solo hace una operación a la vez contesta null, sin esperar, si está ocupado
+    /// o alguien más lo espera (borrar, renombrar, la copia); el engine lo intenta luego. Por defecto,
+    /// <see cref="Browse"/>.
+    /// </summary>
+    TargetListing? BrowseIfIdle(string folder) => Browse(folder);
+
     /// <summary>Ese fichero o carpeta, o null si no existe.</summary>
     TargetEntry? Entry(string path);
 
     /// <summary>Bytes libres y capacidad del dispositivo, o null si no se sabe.</summary>
     (long Free, long Total)? Space();
+
+    /// <summary>
+    /// <see cref="CreateFolder"/> y <see cref="Move"/> ya fallan, en la misma operación, si el nombre
+    /// está cogido o lo que se renombra no está: el explorador no se lo pregunta antes con
+    /// <see cref="Entry"/>. En un dispositivo que hace una cosa a la vez (MTP), preguntar es otro turno
+    /// de espera. Por defecto, no.
+    /// </summary>
+    bool ChecksNames => false;
 
     /// <summary>Crea la carpeta (su carpeta de arriba ya existe).</summary>
     void CreateFolder(string path);

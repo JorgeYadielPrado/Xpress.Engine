@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Xpress.Engine.Host;
 using Xpress.Engine.Host.Endpoints;
 using Xpress.Engine.Host.Hosting;
 using Xpress.Engine.Host.Services.Live;
@@ -37,9 +38,10 @@ app.MapXpressEngine();
 if (options.PipeName is { } pipeName) app.StartShellPipe(pipeName);
 app.StopEngineOnShutdown();
 if (options.ParentId is { } parentId) app.WatchParent(parentId);
+app.ExitForSureOnStop();
 
-Console.WriteLine($"xpress-engine-server escuchando en http://127.0.0.1:{options.Port}"
-    + (network is null ? " (sin red)" : $" y en el puerto {network.AgentPort} para otros equipos"));
+Console.WriteLine(HostTexts.Format("ConsoleListening", options.Port,
+    network is null ? HostTexts.Get("ConsoleNoNetwork") : HostTexts.Format("ConsoleAgentPort", network.AgentPort)));
 await app.RunAsync();
 
 static bool PortFree(int port)

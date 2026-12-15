@@ -1,3 +1,4 @@
+using Xpress.Engine.Host;
 using System.Diagnostics;
 
 namespace Xpress.Engine.Server;
@@ -15,6 +16,29 @@ public static class ParentWatch
                 await Task.Delay(1000);
                 if (!IsAlive(parentId)) { app.Lifetime.StopApplication(); return; }
             }
+        });
+    }
+
+    /// <summary>Lo que se deja al cierre ordenado antes de salir igual.</summary>
+    internal static readonly TimeSpan StopDeadline = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// Al pedir el cierre, el proceso sale seguro: si el cierre ordenado no acaba en
+    /// <see cref="StopDeadline"/> (un dispositivo que no suelta una operación, un teléfono colgado),
+    /// sale igual. Un servidor que se queda vivo tiene cogidos el puerto y el teléfono, y no deja
+    /// borrar lo que tenía abierto.
+    /// </summary>
+    public static void ExitForSureOnStop(this WebApplication app)
+    {
+        app.Lifetime.ApplicationStopping.Register(() =>
+        {
+            var deadline = new Thread(() =>
+            {
+                Thread.Sleep(StopDeadline);
+                Console.Error.WriteLine(HostTexts.Get("ConsoleStopTimeout"));
+                Environment.Exit(0);
+            }) { IsBackground = true, Name = "safe shutdown" };
+            deadline.Start();
         });
     }
 

@@ -60,8 +60,8 @@ public sealed class MtpDeviceProvider : IDeviceProvider
         {
             if (_drivers.TryGetValue(root, out var known)) return known;
             if (!_phones.TryGetValue(parts[0], out var phone))
-                _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause };
-            var driver = new MtpTargetDriver(root, phone, () => Locate(root));
+                _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause, IdleClose = IdleClose };
+            var driver = new MtpTargetDriver(root, phone, () => Locate(root)) { ProbeWait = PhoneWait };
             _drivers[root] = driver;
             return driver;
         }
@@ -81,6 +81,18 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     /// <summary>Lo que puede tardar una operación con el teléfono antes de darla por colgada y cancelarla. Por defecto, 60 s.</summary>
     public TimeSpan Watchdog { get; init; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// Lo que espera la copia su turno con el teléfono (el explorador, otra subida) antes de volver a la
+    /// cola sin gastar reintentos. Por defecto, 30 s.
+    /// </summary>
+    public TimeSpan PhoneWait { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Sin usar un teléfono este tiempo, la app cierra su conexión: abierta, Windows no deja que otros
+    /// programas (el Explorador) lo usen. Por defecto, 2 s. <see cref="Timeout.InfiniteTimeSpan"/>: nunca.
+    /// </summary>
+    public TimeSpan IdleClose { get; init; } = TimeSpan.FromSeconds(2);
+
     /// <summary>Tras colgarse, cuánto se da el teléfono por desconectado. Por defecto, 10 s.</summary>
     public TimeSpan HungPause { get; init; } = TimeSpan.FromSeconds(10);
 
@@ -97,11 +109,18 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     public TimeSpan RetryInterval { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
+    /// El idioma del nombre de un teléfono que no dice el suyo («Phone», «Celular»). Null: el de la
+    /// interfaz del hilo (<see cref="System.Globalization.CultureInfo.CurrentUICulture"/>).
+    /// </summary>
+    public System.Globalization.CultureInfo? Culture { get; set; }
+
+    /// <summary>
     /// No se pudo leer un dispositivo (o la lista entera, con nombre «WPD»). Se avisa una vez por
     /// error distinto, no en cada vuelta. Se lanza desde el hilo de fondo, sin candados.
     /// </summary>
     public event Action<string, Exception>? ReadFailed;
 
+    /// <inheritdoc/>
     public IReadOnlyList<DeviceInfo> List()
     {
         lock (_sync)
@@ -188,7 +207,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
                 // bueno. Solo una lectura buena sin almacenamientos (bloqueado, «Solo cargar») lo quita.
                 if (read is not null)
                 {
-                    entry.Devices = Describe(id, read);
+                    entry.Devices = Describe(id, read, Culture);
                     entry.Locations = Locations(id, read);
                     entry.PhoneKey ??= PhoneKey(id, read);
                 }
@@ -206,11 +225,31 @@ public sealed class MtpDeviceProvider : IDeviceProvider
         ReadFailed?.Invoke(name, e);
     }
 
+    /// <summary>
+    /// Lo corto de un almacenamiento: la inicial de cada palabra («Almacenamiento interno compartido» →
+    /// «AIC», «Tarjeta SD de SanDisk» → «TSDS»). Una sigla («SD») va entera; las palabras de enlace
+    /// («de», «of»: minúsculas de hasta tres letras) no cuentan. Una sola palabra se queda como está.
+    /// </summary>
+    internal static string Initials(string description)
+    {
+        var words = description.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length < 2) return description;
+        var result = new System.Text.StringBuilder();
+        foreach (var word in words)
+        {
+            if (!char.IsLetterOrDigit(word[0])) continue;
+            if (word.Length > 1 && word.All(c => char.IsUpper(c) || char.IsDigit(c))) result.Append(word);   // sigla
+            else if (word.Length <= 3 && word.All(char.IsLower)) continue;                                  // enlace
+            else result.Append(char.ToUpperInvariant(word[0]));
+        }
+        return result.Length < 2 ? description : result.ToString();
+    }
+
     /// <summary>Un dispositivo por almacenamiento; nada si no es MTP o no enseña almacenamientos.</summary>
-    internal static IReadOnlyList<DeviceInfo> Describe(string pnpId, WpdDevice device)
+    internal static IReadOnlyList<DeviceInfo> Describe(string pnpId, WpdDevice device, System.Globalization.CultureInfo? culture = null)
     {
         if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase)) return [];
-        var name = Clean(device.FriendlyName) ?? Clean(device.Model) ?? "Celular";
+        var name = Clean(device.FriendlyName) ?? Clean(device.Model) ?? DeviceTexts.Get("PhoneDefaultName", culture);
         var model = string.Join(' ', new[] { Clean(device.Manufacturer), Clean(device.Model) }.OfType<string>());
         var serial = Clean(device.Serial);
         var result = new List<DeviceInfo>();
@@ -222,7 +261,9 @@ public sealed class MtpDeviceProvider : IDeviceProvider
             result.Add(new DeviceInfo(
                 Id: $"mtp:{pnpId}|{storageKey}",
                 Root: RootFor(pnpId, device, storage),
-                Label: description is null ? name : $"{name} · {description}",
+                // «Galaxy S21 (AIC)»: las iniciales entre paréntesis, como la letra de un disco, para que se
+                // vea de qué almacenamiento es también donde solo cabe el nombre.
+                Label: description is null ? name : DeviceTexts.Format("PhoneStorageName", culture, name, Initials(description)),
                 Kind: DeviceKind.Phone,
                 Bus: DeviceBus.Usb,
                 IsRemovable: true,

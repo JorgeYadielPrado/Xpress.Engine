@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services;
 /// segundo plano y por lotes: con miles de ficheros copiados por minuto, una escritura por línea
 /// esperaba al disco en el que también se copiaba.
 /// </summary>
-public sealed class EventFeed : IAsyncDisposable
+internal sealed class EventFeed : IAsyncDisposable
 {
     private readonly Lock _sync = new();
     private readonly LinkedList<FeedItem> _items = new();
@@ -145,10 +145,10 @@ public sealed class EventFeed : IAsyncDisposable
 
     public static string LevelName(string level) => level switch
     {
-        "bad" => "ERROR",
-        "warn" => "AVISO",
-        "ok" => "OK",
-        _ => "INFO",
+        "bad" => HostTexts.Get("LevelError"),
+        "warn" => HostTexts.Get("LevelWarn"),
+        "ok" => HostTexts.Get("LevelOk"),
+        _ => HostTexts.Get("LevelInfo"),
     };
 
     private static (string Text, string Level)? Describe(CopyEvent e)
@@ -156,27 +156,27 @@ public sealed class EventFeed : IAsyncDisposable
         static string N(string path) => Path.GetFileName(path);
         return e switch
         {
-            FileCompleted { Repeat: true } c => ($"{N(c.Transfer.DestinationPath)} copiado otra vez (ya se había entregado: no cuenta)", "mute"),
-            FileCompleted c => ($"{N(c.Transfer.DestinationPath)} copiado", "ok"),
-            FileSkipped s => ($"{N(s.Transfer.DestinationPath)}: {s.Reason}", "mute"),
-            FileRetrying r => ($"{N(r.Transfer.DestinationPath)}: reintento {r.Attempt} ({r.Reason})", "warn"),
-            FileFailed f => ($"{N(f.Transfer.DestinationPath)} falló: {f.Reason}", "bad"),
-            FileCancelled x => ($"{N(x.Transfer.DestinationPath)} cancelado", "mute"),
-            FileRequeued q => ($"{N(q.Transfer.DestinationPath)}: {q.Reason}", "warn"),
-            FilesNoRoom n => ($"Destino {n.TargetId}: {n.Files} fichero{(n.Files == 1 ? "" : "s")} ({Format.Size(n.Bytes)}) no cabe{(n.Files == 1 ? "" : "n")}: van a «No caben»", "warn"),
-            NoRoomRequeued { Auto: true } q => ($"Destino {q.TargetId}: hay sitio, se encolan solos {q.Files} de «No caben»", "acc"),
-            NoRoomRequeued q => ($"Destino {q.TargetId}: {q.Files} de «No caben» encolado{(q.Files == 1 ? "" : "s")} otra vez", "acc"),
+            FileCompleted { IsRecopy: true } c => (HostTexts.Format("FeedCopiedAgain", N(c.Transfer.DestinationPath)), "mute"),
+            FileCompleted c => (HostTexts.Format("FeedCopied", N(c.Transfer.DestinationPath)), "ok"),
+            FileSkipped s => (HostTexts.Format("NoteDeviceText", N(s.Transfer.DestinationPath), s.Reason), "mute"),
+            FileRetrying r => (HostTexts.Format("FeedRetry", N(r.Transfer.DestinationPath), r.Attempt, r.Reason), "warn"),
+            FileFailed f => (HostTexts.Format("FeedFailed", N(f.Transfer.DestinationPath), f.Reason), "bad"),
+            FileCancelled x => (HostTexts.Format("FeedCancelled", N(x.Transfer.DestinationPath)), "mute"),
+            FileRequeued q => (HostTexts.Format("NoteDeviceText", N(q.Transfer.DestinationPath), q.Reason), "warn"),
+            FilesNoRoom n => (HostTexts.Plural("FeedNoRoom", n.Files, n.TargetId, Format.Size(n.Bytes)), "warn"),
+            NoRoomRequeued { Auto: true } q => (HostTexts.Format("FeedNoRoomAutoRequeued", q.TargetId, q.Files), "acc"),
+            NoRoomRequeued q => (HostTexts.Plural("FeedNoRoomRequeued", q.Files, q.TargetId), "acc"),
             FileDeleted { JobId: 0 } => null,   // borrado desde el explorador: el servidor anota un resumen
-            FileDeleted d => ($"Destino {d.TargetId}: borrado {d.Path} (no está en lo tirado)", "warn"),
-            FileMoved m => ($"Destino {m.TargetId}: movido {m.From} → {m.To}", "mute"),
-            ItemFailed i => ($"{i.Path}: {i.Reason}", "bad"),
-            SourceRemoved r => (r.Recycled ? $"{N(r.Path)} movido: el origen va a la papelera" : $"{N(r.Path)} movido: origen borrado", "ok"),
-            SourceKept k => ($"{N(k.Path)}: el origen se queda ({k.Reason})", "warn"),
-            TargetDisconnected d => ($"Destino {d.TargetId} desconectado: su trabajo espera a que vuelva", "bad"),
-            TargetReconnected r => ($"Destino {r.TargetId} reconectado ({r.How}): continúa", "ok"),
-            ReconnectAmbiguous a => ($"Un dispositivo podría ser de varias sesiones ({string.Join(", ", a.CandidateTargetIds)}): decide tú", "warn"),
-            SessionReset r => ($"Destino {r.TargetId}: sesión nueva; lo copiado antes ya no cuenta", "acc"),
-            DuplicateIdentity d => ($"El destino {d.NewTargetId} tiene los mismos datos que el {d.ExistingTargetId}", "warn"),
+            FileDeleted d => (HostTexts.Format("FeedDeleted", d.TargetId, d.Path), "warn"),
+            FileMoved m => (HostTexts.Format("FeedMoved", m.TargetId, m.From, m.To), "mute"),
+            ItemFailed i => (HostTexts.Format("NoteDeviceText", i.Path, i.Reason), "bad"),
+            SourceRemoved r => (HostTexts.Format(r.Recycled ? "FeedSourceRecycled" : "FeedSourceDeleted", N(r.Path)), "ok"),
+            SourceKept k => (HostTexts.Format("FeedSourceKept", N(k.Path), k.Reason), "warn"),
+            TargetDisconnected d => (HostTexts.Format("FeedDisconnected", d.TargetId), "bad"),
+            TargetReconnected r => (HostTexts.Format("FeedReconnected", r.TargetId, HostTexts.Get("Reconnect" + r.How)), "ok"),
+            ReconnectAmbiguous a => (HostTexts.Format("FeedAmbiguous", string.Join(", ", a.CandidateTargetIds)), "warn"),
+            SessionReset r => (HostTexts.Format("FeedSessionReset", r.TargetId), "acc"),
+            DuplicateIdentity d => (HostTexts.Format("FeedDuplicateIdentity", d.NewTargetId, d.ExistingTargetId), "warn"),
             _ => null,
         };
     }

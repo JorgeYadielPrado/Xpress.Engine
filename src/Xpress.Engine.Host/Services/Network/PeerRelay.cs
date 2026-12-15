@@ -8,14 +8,14 @@ namespace Xpress.Engine.Host.Services.Network;
 /// equipo, por TLS, con su certificado fijado y nuestro token. La interfaz nunca habla con otro
 /// equipo directamente. Una conexión por equipo, reutilizada (la foto se pide cada segundo).
 /// </summary>
-public sealed class PeerRelay(PeerStore store, XpressNetworkOptions options) : IDisposable
+internal sealed class PeerRelay(PeerStore store, XpressNetworkOptions options) : IDisposable
 {
     private readonly ConcurrentDictionary<Guid, (string Key, HttpClient Http)> _clients = new();
 
     /// <summary>Lo que respondió el otro equipo, tal cual, o un 502 con el motivo si no respondió.</summary>
     public async Task<IResult> ForwardAsync(Guid id, string method, string path, string? query, Stream body, string? contentType, CancellationToken ct)
     {
-        if (store.Find(id) is not { } peer) return Results.NotFound(new { error = "Ese equipo no está emparejado." });
+        if (store.Find(id) is not { } peer) return Results.NotFound(HostTexts.Error("PeerNotPaired"));
         using var request = new HttpRequestMessage(new HttpMethod(method),
             new UriBuilder(PeerHttp.Url(peer.Address, peer.Port, "/agent/v1/" + path)) { Query = query?.TrimStart('?') ?? "" }.Uri);
         if (method != HttpMethods.Get)
@@ -31,7 +31,7 @@ public sealed class PeerRelay(PeerStore store, XpressNetworkOptions options) : I
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             // Un 404 sin motivo: su app no conoce esta ruta (es de antes de poder manejarla desde otro equipo).
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound && text.Length == 0)
-                return Results.Json(new { error = $"{peer.Name} tiene una versión anterior de la app: actualízala allí para manejarla desde aquí" },
+                return Results.Json(HostTexts.Error("PeerOldVersion", peer.Name),
                     statusCode: StatusCodes.Status501NotImplemented);
             return Results.Content(text, response.Content.Headers.ContentType?.ToString() ?? "application/json", statusCode: (int)response.StatusCode);
         }
@@ -40,7 +40,7 @@ public sealed class PeerRelay(PeerStore store, XpressNetworkOptions options) : I
             // Certificado cambiado o emparejamiento quitado lo dicen con su nombre; lo demás (apagado,
             // app cerrada, wifi), «no responde».
             var why = PeerHttp.Describe(e, peer.Name);
-            return Results.Json(new { error = why.Contains(peer.Name, StringComparison.Ordinal) ? why : $"{peer.Name} no responde" },
+            return Results.Json(why.Code is null ? HostTexts.Error("PeerNotResponding", peer.Name) : why,
                 statusCode: StatusCodes.Status502BadGateway);
         }
     }

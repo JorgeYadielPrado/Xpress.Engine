@@ -8,50 +8,58 @@ namespace Xpress.Engine.Host.Services;
 /// El día en un único fichero HTML, sin nada externo: totales arriba y cada dispositivo atendido
 /// con sus ficheros (plegables). Se ve bien en claro y oscuro y se imprime limpio.
 /// </summary>
-public static class TodayReport
+internal static class TodayReport
 {
-    // El servidor corre sin datos de idioma (globalización invariante): nombres y formatos a mano.
-    private static readonly string[] Days = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-    private static readonly string[] Months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-    private static readonly NumberFormatInfo Es = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = ".", NumberGroupSizes = [3] };
+    // El servidor corre sin datos de idioma (globalización invariante): días, meses y separadores
+    // salen de los recursos, en el idioma del servidor.
+    private static NumberFormatInfo Es => new()
+    {
+        NumberDecimalSeparator = HostTexts.Get("DecimalSeparator"),
+        NumberGroupSeparator = HostTexts.Get("GroupSeparator"),
+        NumberGroupSizes = [3],
+    };
+
+    private static string Month(int month) => HostTexts.Get("Month" + month);
 
     public static string Html(DayView day, DateTime generated)
     {
         var date = DateOnly.ParseExact(day.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var title = $"{char.ToUpperInvariant(Days[(int)date.DayOfWeek][0])}{Days[(int)date.DayOfWeek][1..]}, {date.Day} de {Months[date.Month - 1]} de {date.Year}";
+        var dayName = HostTexts.Get("Day" + (int)date.DayOfWeek);
+        var title = HostTexts.Format("TodayTitle", $"{char.ToUpperInvariant(dayName[0])}{dayName[1..]}", date.Day, Month(date.Month), date.Year);
+        var Es = TodayReport.Es;
         var t = day.Totals;
         var copied = day.Devices.Where(d => d.Items.Any(f => !f.Deleted)).OrderBy(d => d.Start).ToList();
         var deleted = day.Devices.Where(d => d.Deleted > 0).OrderBy(d => d.Items.Where(f => f.Deleted).Min(f => f.At)).ToList();
         var h = new StringBuilder();
         h.Append($$"""
             <!DOCTYPE html>
-            <html lang="es"><head><meta charset="utf-8">
+            <html lang="{{Hosting.ServerCulture.Current.Name}}"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>Xpress Copy · {{E(day.Date)}}</title>
             <style>{{Css}}</style></head>
             <body><div class="wrap">
             <header class="top">
               <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Xpress Copy</div>
-              <div class="when">Generado el {{generated.Day}} de {{Months[generated.Month - 1]}}, {{Clock(generated)}}</div>
+              <div class="when">{{E(HostTexts.Format("TodayGenerated", generated.Day, Month(generated.Month), Clock(generated)))}}</div>
             </header>
             <h1>{{E(title)}}</h1>
-            <p class="lead">Lo copiado y lo borrado en cada dispositivo.</p>
+            <p class="lead">{{E(HostTexts.Get("TodayLead"))}}</p>
             <nav class="tabs" role="tablist">
-              <button role="tab" data-tab="copied" aria-selected="true">Copiado <b>{{t.Files.ToString("N0", Es)}}</b></button>
-              <button role="tab" data-tab="deleted" aria-selected="false">Borrados <b class="{{(t.Deleted > 0 ? "bad" : "")}}">{{t.Deleted.ToString("N0", Es)}}</b></button>
+              <button role="tab" data-tab="copied" aria-selected="true">{{E(HostTexts.Get("TodayCopied"))}} <b>{{t.Files.ToString("N0", Es)}}</b></button>
+              <button role="tab" data-tab="deleted" aria-selected="false">{{E(HostTexts.Get("TodayDeletedTab"))}} <b class="{{(t.Deleted > 0 ? "bad" : "")}}">{{t.Deleted.ToString("N0", Es)}}</b></button>
             </nav>
             <section class="panel" id="copied">
-            <h2 class="ptitle">Copiado</h2>
+            <h2 class="ptitle">{{E(HostTexts.Get("TodayCopied"))}}</h2>
             <div class="kpis">
-              <div class="kpi main"><span>Copiado</span><b>{{E(Size(t.Bytes))}}</b></div>
-              <div class="kpi"><span>Dispositivos</span><b>{{copied.Count}}</b></div>
-              <div class="kpi"><span>Ficheros</span><b>{{t.Files.ToString("N0", Es)}}</b></div>
-              <div class="kpi{{(t.Errors > 0 ? " bad" : "")}}"><span>Con error</span><b>{{t.Errors}}</b></div>
+              <div class="kpi main"><span>{{E(HostTexts.Get("TodayCopied"))}}</span><b>{{E(Size(t.Bytes))}}</b></div>
+              <div class="kpi"><span>{{E(HostTexts.Get("TodayDevices"))}}</span><b>{{copied.Count}}</b></div>
+              <div class="kpi"><span>{{E(HostTexts.Get("TodayFiles"))}}</span><b>{{t.Files.ToString("N0", Es)}}</b></div>
+              <div class="kpi{{(t.Errors > 0 ? " bad" : "")}}"><span>{{E(HostTexts.Get("TodayWithErrors"))}}</span><b>{{t.Errors}}</b></div>
             </div>
             """);
 
-        h.Append("<p class=\"legend\"><span><i class=\"who ok\"></i>Copiado fuera de la app</span></p>");
-        if (copied.Count == 0) h.Append("<p class=\"empty\">Este día no se copió nada.</p>");
+        h.Append($"<p class=\"legend\"><span><i class=\"who ok\"></i>{E(HostTexts.Get("TodayCopiedOutside"))}</span></p>");
+        if (copied.Count == 0) h.Append($"<p class=\"empty\">{E(HostTexts.Get("TodayNothingCopied"))}</p>");
         else
         {
             h.Append("<div class=\"devices\">");
@@ -63,18 +71,18 @@ public static class TodayReport
                       <summary>
                         <span class="time">{{Time(d.Start)}}<i>→</i>{{Time(d.End)}}</span>
                         <span class="name"><b>{{E(d.Name)}}</b><small>{{E(Kind(d.Kind))}}</small></span>
-                        <span class="num">{{d.Files.ToString("N0", Es)}} <small>ficheros</small></span>
+                        <span class="num">{{d.Files.ToString("N0", Es)}} <small>{{E(HostTexts.Get("TodayFilesSmall"))}}</small></span>
                         <span class="num">{{E(Size(d.Bytes))}}</span>
                         <span class="num mute">{{(d.Speed > 0 ? E(Size((long)d.Speed)) + "/s" : "—")}}</span>
-                        <span class="tags">{{(copiedOutside > 0 ? $"<span class=\"tag del\" title=\"{copiedOutside} copiados fuera de la app\"><i class=\"who ok\"></i>{copiedOutside}</span>" : "")}}{{(d.Errors > 0 ? $"<span class=\"tag\">{d.Errors} con error</span>" : "")}}</span>
+                        <span class="tags">{{(copiedOutside > 0 ? $"<span class=\"tag del\" title=\"{E(HostTexts.Format("TodayCopiedOutsideCount", copiedOutside))}\"><i class=\"who ok\"></i>{copiedOutside}</span>" : "")}}{{(d.Errors > 0 ? $"<span class=\"tag\">{E(HostTexts.Format("TodayErrorsCount", d.Errors))}</span>" : "")}}</span>
                       </summary>
                       <table><tbody>
                     """);
                 foreach (var f in d.Items.Where(f => !f.Deleted))
                 {
-                    var cls = f.Failed ? " class=\"bad\"" : f.Repeat ? " class=\"rep\"" : "";
-                    var note = f.Failed ? $"<em>Error{(f.Reason is { Length: > 0 } r ? ": " + E(r) : "")}</em>" : f.Repeat ? "<em>Repetido</em>" : "";
-                    var dot = !f.Failed && f.Reason is not null ? "<i class=\"who ok\" title=\"Fuera de la app\"></i>" : "";
+                    var cls = f.Failed ? " class=\"bad\"" : f.IsRecopy ? " class=\"rep\"" : "";
+                    var note = f.Failed ? $"<em>{E(HostTexts.Get("TodayError"))}{(f.Reason is { Length: > 0 } r ? ": " + E(r) : "")}</em>" : f.IsRecopy ? $"<em>{E(HostTexts.Get("TodayRepeated"))}</em>" : "";
+                    var dot = !f.Failed && f.Reason is not null ? $"<i class=\"who ok\" title=\"{E(HostTexts.Get("TodayOutside"))}\"></i>" : "";
                     h.Append($"<tr{cls}><td class=\"time\">{Time(f.At)}</td><td class=\"file\"><b>{dot}{E(Path.GetFileName(f.Path))}</b><small>{E(Folder(f.Path))}</small>{note}</td><td class=\"num\">{E(Size(f.Size))}</td></tr>");
                 }
                 h.Append("</tbody></table></details>");
@@ -86,16 +94,16 @@ public static class TodayReport
         h.Append($$"""
             </section>
             <section class="panel" id="deleted" hidden>
-            <h2 class="ptitle">Borrados</h2>
+            <h2 class="ptitle">{{E(HostTexts.Get("TodayDeletedTab"))}}</h2>
             <div class="kpis">
-              <div class="kpi main del"><span>Borrado</span><b>{{E(Size(t.DeletedBytes))}}</b></div>
-              <div class="kpi"><span>Dispositivos</span><b>{{deleted.Count}}</b></div>
-              <div class="kpi"><span>Ficheros</span><b>{{t.Deleted.ToString("N0", Es)}}</b></div>
-              <div class="kpi"><span>Fuera de la app</span><b>{{deleted.Sum(d => d.Items.Count(f => f.Deleted && f.Reason is not null))}}</b></div>
+              <div class="kpi main del"><span>{{E(HostTexts.Get("TodayDeleted"))}}</span><b>{{E(Size(t.DeletedBytes))}}</b></div>
+              <div class="kpi"><span>{{E(HostTexts.Get("TodayDevices"))}}</span><b>{{deleted.Count}}</b></div>
+              <div class="kpi"><span>{{E(HostTexts.Get("TodayFiles"))}}</span><b>{{t.Deleted.ToString("N0", Es)}}</b></div>
+              <div class="kpi"><span>{{E(HostTexts.Get("TodayOutside"))}}</span><b>{{deleted.Sum(d => d.Items.Count(f => f.Deleted && f.Reason is not null))}}</b></div>
             </div>
             """);
-        h.Append("<p class=\"legend\"><span><i class=\"who\"></i>Borrado fuera de la app</span></p>");
-        if (deleted.Count == 0) h.Append("<p class=\"empty\">Este día no se borró nada.</p>");
+        h.Append($"<p class=\"legend\"><span><i class=\"who\"></i>{E(HostTexts.Get("TodayDeletedOutside"))}</span></p>");
+        if (deleted.Count == 0) h.Append($"<p class=\"empty\">{E(HostTexts.Get("TodayNothingDeleted"))}</p>");
         else
         {
             h.Append("<div class=\"devices\">");
@@ -108,15 +116,15 @@ public static class TodayReport
                       <summary>
                         <span class="time">{{Time(gone[0].At)}}<i>→</i>{{Time(gone[^1].At)}}</span>
                         <span class="name"><b>{{E(d.Name)}}</b><small>{{E(Kind(d.Kind))}}</small></span>
-                        <span class="num">{{gone.Count.ToString("N0", Es)}} <small>ficheros</small></span>
+                        <span class="num">{{gone.Count.ToString("N0", Es)}} <small>{{E(HostTexts.Get("TodayFilesSmall"))}}</small></span>
                         <span class="num">{{E(Size(gone.Sum(f => f.Size)))}}</span>
                         <span></span>
-                        <span class="tags">{{(outside > 0 ? $"<span class=\"tag\" title=\"{outside} borrados fuera de la app\"><i class=\"who\"></i>{outside}</span>" : "")}}</span>
+                        <span class="tags">{{(outside > 0 ? $"<span class=\"tag\" title=\"{E(HostTexts.Format("TodayDeletedOutsideCount", outside))}\"><i class=\"who\"></i>{outside}</span>" : "")}}</span>
                       </summary>
                       <table><tbody>
                     """);
                 foreach (var f in gone)
-                    h.Append($"<tr class=\"gone\"><td class=\"time\">{Time(f.At)}</td><td class=\"file\"><b>{(f.Reason is not null ? "<i class=\"who\" title=\"Fuera de la app\"></i>" : "")}{E(Path.GetFileName(f.Path))}</b><small>{E(Folder(f.Path))}</small></td><td class=\"num\">{E(Size(f.Size))}</td></tr>");
+                    h.Append($"<tr class=\"gone\"><td class=\"time\">{Time(f.At)}</td><td class=\"file\"><b>{(f.Reason is not null ? $"<i class=\"who\" title=\"{E(HostTexts.Get("TodayOutside"))}\"></i>" : "")}{E(Path.GetFileName(f.Path))}</b><small>{E(Folder(f.Path))}</small></td><td class=\"num\">{E(Size(f.Size))}</td></tr>");
                 h.Append("</tbody></table></details>");
             }
             h.Append("</div>");
@@ -150,12 +158,12 @@ public static class TodayReport
 
     private static string Kind(string kind) => kind switch
     {
-        "boot" => "Disco del sistema",
-        "hdd" => "Disco interno",
-        "external" => "Disco externo",
-        "network" => "Red",
-        "memory" => "Memoria",
-        "cell" => "Celular",
+        "boot" => HostTexts.Get("TodayKindBoot"),
+        "hdd" => HostTexts.Get("TodayKindHdd"),
+        "external" => HostTexts.Get("TodayKindExternal"),
+        "network" => HostTexts.Get("TodayKindNetwork"),
+        "memory" => HostTexts.Get("TodayKindMemory"),
+        "cell" => HostTexts.Get("TodayKindCell"),
         _ => "",
     };
 

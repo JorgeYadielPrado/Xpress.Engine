@@ -35,7 +35,7 @@ public sealed class JournalTests
     private static async Task<JournalSession> CutAfterAsync(string show, string dst, string journal, int completed)
     {
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } }, new EngineServices { Io = io });
         engine.Timings.JournalDelay = TimeSpan.Zero;
         io.BeforeWrite = (_, _) => Task.Delay(120);
         await using var log = await EventLog.StartAsync(engine);
@@ -63,7 +63,7 @@ public sealed class JournalTests
         // Lo que ya tiene su nombre final en el dispositivo (también lo terminado tras escribir el diario).
         var onDisk = Directory.EnumerateFiles(Path.Combine(dst.Path, "Show"), "*.bin").Select(Path.GetFileName).ToHashSet();
 
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
         await using var log = await EventLog.StartAsync(engine);
         var job = engine.Restore(saved);
         Assert.NotNull(job);
@@ -82,6 +82,34 @@ public sealed class JournalTests
         await WaitUntilAsync(() => JournalSession.Read(journal) is { Unfinished: false } j && j.Targets[0].Delivered.Count == 8, "el diario se queda con lo entregado");
         // La marca se queda: reconoce el dispositivo si vuelve o si otro ocupa su ruta.
         Assert.Equal(engine.Targets.Single().SessionId, SessionMarker.Read(dst.Path));
+    }
+
+    [Fact]
+    public async Task A_source_changed_after_the_journal_is_copied_again_on_restore()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        using var data = new TempDir("data");
+        var show = MakeShow(src);
+        var journal = Path.Combine(data.Path, "session.json");
+
+        var saved = await CutAfterAsync(show, dst.Path, journal, completed: 2);
+        // Un pendiente que llegó entero justo antes del apagón (versión vieja) y cuyo origen cambió después.
+        var pending = saved.Targets[0].Pending[^1];
+        var onDevice = Path.Combine(dst.Path, pending.Destination);
+        File.Copy(pending.Source, onDevice, overwrite: true);
+        File.SetLastWriteTimeUtc(onDevice, pending.LastWriteUtc);
+        File.WriteAllBytes(pending.Source, Enumerable.Range(0, (int)pending.Length).Select(i => (byte)(i * 7)).ToArray());
+        File.SetLastWriteTimeUtc(pending.Source, pending.LastWriteUtc.AddMinutes(5));
+
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
+        var job = engine.Restore(saved);
+        Assert.NotNull(job);
+        await job.Completion.WaitAsync(Timeout, Ct);
+
+        // Lo del dispositivo era de antes: se copia la versión de ahora.
+        Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
+        Assertions.NoPartials(dst.Path);
     }
 
     [Fact]
@@ -201,7 +229,7 @@ public sealed class JournalTests
         var show = MakeShow(src, files: 3);
         var journal = Path.Combine(data.Path, "session.json");
 
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
         engine.Timings.JournalDelay = TimeSpan.Zero;
         await engine.Copy([show], [engine.AddTarget(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
         await engine.DisposeAsync();
@@ -221,7 +249,7 @@ public sealed class JournalTests
         var show = MakeShow(src, files: 2);
         var journal = Path.Combine(data.Path, "session.json");
         Guid session;
-        await using (var first = CopyEngine.Create(new EngineOptions { JournalPath = journal }))
+        await using (var first = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } }))
         {
             var target = first.AddTarget(dst.Path);
             session = target.SessionId;
@@ -230,7 +258,7 @@ public sealed class JournalTests
         var saved = JournalSession.Read(journal)!;
 
         // Otro arranque: el dispositivo ya está conectado y se registra antes de recuperar nada.
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = Path.Combine(data.Path, "next.json") });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = Path.Combine(data.Path, "next.json") } });
         var again = engine.AddTarget(dst.Path);
         Assert.Equal(session, again.SessionId);   // su marca vale: sigue con su sesión
         engine.Restore(saved);
@@ -265,7 +293,7 @@ public sealed class JournalTests
         // «Copiar ficheros con errores», cuando el dispositivo está.
         Directory.CreateDirectory(Path.Combine(dst.Path, "x"));   // nada especial: solo que existe
         target.Reconnect();
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
         await WaitUntilAsync(() => File.Exists(Path.Combine(dst.Path, "Show", "e0.bin")), "se copia el fallido");
         Assertions.SameFile(Path.Combine(show, "e0.bin"), Path.Combine(dst.Path, "Show", "e0.bin"));
     }

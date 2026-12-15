@@ -4,27 +4,21 @@ namespace Xpress.Engine.Copy;
 
 /// <summary>
 /// Resultado de cambiar de lector. Si <c>Switched</c> es falso no se cambió nada: <c>Error</c> dice por
-/// qué, y <c>Missing</c> lista lo pendiente que no está (o no es igual) en el nuevo origen.
+/// qué (<c>ErrorCode</c> es su código estable), y <c>Missing</c> lista lo pendiente que no está (o no es igual) en el nuevo origen.
 /// </summary>
 public sealed record SourceSwitchResult(
     bool Switched,
+    MessageCode? ErrorCode,
     string? Error,
     string? FromFolder,
     string ToFolder,
     int Files,
     long Bytes,
-    IReadOnlyList<string> Missing)
-{
-    /// <summary>Código estable de <c>Error</c> (null si se cambió).</summary>
-    public MessageCode? ErrorCode { get; init; }
-}
+    IReadOnlyList<string> Missing);
 
 /// <summary>Resultado de añadir un ayudante: cuántos de los pendientes tiene.</summary>
-public sealed record ReaderHelperResult(bool Added, string? Error, string? Folder, int Files, long Bytes)
-{
-    /// <summary>Código estable de <c>Error</c> (null si se añadió).</summary>
-    public MessageCode? ErrorCode { get; init; }
-}
+/// <remarks>Si <c>Added</c> es falso, <c>ErrorCode</c> y <c>Error</c> dicen por qué.</remarks>
+public sealed record ReaderHelperResult(bool Added, MessageCode? ErrorCode, string? Error, string? Folder, int Files, long Bytes);
 
 /// <summary>
 /// Cambiar de lector: lo pendiente que se lee de un disco pasa a leerse de otro que tiene la misma
@@ -34,6 +28,12 @@ public sealed record ReaderHelperResult(bool Added, string? Error, string? Folde
 public sealed partial class CopyEngine
 {
     /// <summary>
+    /// Los lectores de origen, uno por volumen: <c>engine.Readers[volumen]</c> para pausarlo, cancelar
+    /// lo suyo, cambiarlo de disco o darle ayudantes. El volumen es el de <see cref="ReaderSnapshot"/>.
+    /// </summary>
+    public EngineReaders Readers { get; }
+
+    /// <summary>
     /// Pasa todo lo pendiente del lector de <paramref name="volume"/> a <paramref name="toFolder"/>.
     /// Antes comprueba que cada fichero pendiente está en el nuevo origen con el mismo tamaño, en la
     /// misma ruta relativa a la carpeta de origen (que se deduce sola: puede ser la raíz del disco o
@@ -41,14 +41,14 @@ public sealed partial class CopyEngine
     /// <para>Lo que el lector viejo esté leyendo en ese momento termina de leerse de él; si falla, se
     /// reintenta desde el nuevo. Al acabar ese fichero, el disco viejo queda libre.</para>
     /// </summary>
-    public SourceSwitchResult SwitchSource(string volume, string toFolder)
+    internal SourceSwitchResult SwitchSource(string volume, string toFolder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(volume);
         ArgumentException.ThrowIfNullOrWhiteSpace(toFolder);
         toFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(toFolder));
 
         SourceSwitchResult Fail(MessageCode error, IReadOnlyList<string>? missing = null, string? from = null)
-            => new(false, Texts.Get(error), from, toFolder, 0, 0, missing ?? []) { ErrorCode = error };
+            => new(false, error, Texts.Get(error), from, toFolder, 0, 0, missing ?? []);
 
         if (!Directory.Exists(toFolder)) return Fail(MessageCode.ReaderFolderMissing);
 
@@ -115,14 +115,14 @@ public sealed partial class CopyEngine
         }
         Kick();
         _hub.Publish(new SourceSwitched(readerId, volume, toVolume, from!, toFolder, files, bytes));
-        return new SourceSwitchResult(true, null, from, toFolder, files, bytes, []);
+        return new SourceSwitchResult(true, null, null, from, toFolder, files, bytes, []);
     }
 
     /// <summary>
     /// Cuántos ficheros lee a la vez el lector de <paramref name="volume"/> (1 a 5), de su disco y de
     /// cada ayudante. Las lecturas de más solo entran para destinos desatendidos. Devuelve el valor puesto.
     /// </summary>
-    public int SetReaderParallel(string volume, int parallel)
+    internal int SetReaderParallel(string volume, int parallel)
     {
         var stats = ReaderStatsFor(volume, null);
         stats.Parallel = parallel;
@@ -135,12 +135,12 @@ public sealed partial class CopyEngine
     /// información en <paramref name="folder"/>. La carpeta equivalente se busca sola, como al cambiar
     /// de lector. Basta con que tenga algo de lo pendiente: solo lee lo que tiene igual.
     /// </summary>
-    public ReaderHelperResult AddReaderHelper(string volume, string folder)
+    internal ReaderHelperResult AddReaderHelper(string volume, string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(volume);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        ReaderHelperResult Fail(MessageCode error) => new(false, Texts.Get(error), null, 0, 0) { ErrorCode = error };
+        ReaderHelperResult Fail(MessageCode error) => new(false, error, Texts.Get(error), null, 0, 0);
 
         if (!Directory.Exists(folder)) return Fail(MessageCode.HelperFolderMissing);
         var helperVolume = VolumeResolver.Snapshot().VolumeOf(folder);
@@ -158,18 +158,18 @@ public sealed partial class CopyEngine
         var (from, to, found, _) = FindSource(paths, volume, folder);
         if (found.Count == 0) return Fail(MessageCode.HelperHasNothing);
 
-        var helper = new ReaderHelper(from, to, helperVolume, Options.SpeedSamples);
+        var helper = new ReaderHelper(from, to, helperVolume, Options.Telemetry.SpeedSamples);
         lock (Sync)
         {
             foreach (var path in paths) helper.Has[path] = found.GetValueOrDefault(path);
             stats.AddHelper(helper);
         }
         Kick();
-        return new ReaderHelperResult(true, null, to, found.Count, found.Values.Sum(f => f.Length));
+        return new ReaderHelperResult(true, null, null, to, found.Count, found.Values.Sum(f => f.Length));
     }
 
     /// <summary>Quita el ayudante de <paramref name="folder"/> (o de su disco) al lector de <paramref name="volume"/>.</summary>
-    public bool RemoveReaderHelper(string volume, string folder)
+    internal bool RemoveReaderHelper(string volume, string folder)
     {
         var stats = ReaderStatsFor(volume, null);
         var helper = stats.Helpers.FirstOrDefault(h => Planner.PathComparer.Equals(h.ToFolder, Path.TrimEndingDirectorySeparator(folder))
@@ -183,7 +183,7 @@ public sealed partial class CopyEngine
     /// la sesión: sigue aunque el lector se quede sin trabajo o se cambie de lector.
     /// Devuelve si cambió algo (false si ya estaba pausado).
     /// </summary>
-    public bool PauseReader(string volume)
+    internal bool PauseReader(string volume)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(volume);
         var stats = ReaderStatsFor(volume, null);
@@ -193,7 +193,7 @@ public sealed partial class CopyEngine
     }
 
     /// <summary>Continúa el lector de <paramref name="volume"/>. Devuelve si cambió algo (false si no estaba pausado).</summary>
-    public bool ResumeReader(string volume)
+    internal bool ResumeReader(string volume)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(volume);
         var stats = ReaderStatsFor(volume, null);
@@ -208,7 +208,7 @@ public sealed partial class CopyEngine
     /// esperando un reintento), para todos sus destinos. No toca nada más: los demás lectores y lo ya
     /// copiado siguen igual. Devuelve cuántas transferencias canceló.
     /// </summary>
-    public int CancelReader(string volume)
+    internal int CancelReader(string volume)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(volume);
         List<long> ids;

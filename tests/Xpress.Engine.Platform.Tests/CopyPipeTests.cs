@@ -1,7 +1,9 @@
 using System.IO.Pipes;
 using System.Text;
 
-namespace Xpress.Engine.Copy.Tests;
+using Xpress.Engine.Copy;
+
+namespace Xpress.Engine.Platform.Tests;
 
 /// <summary>El pipe por el que una shell manda una tarea de copia al engine.</summary>
 public sealed class CopyPipeTests

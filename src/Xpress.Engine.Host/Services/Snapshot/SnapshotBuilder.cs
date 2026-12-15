@@ -1,46 +1,44 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>La foto del estado para pintar la interfaz (<c>/api/snapshot</c>).</summary>
-public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info, ExplorerSessions sessions)
+internal sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info, ExplorerSessions sessions)
 {
     /// <param name="remote">
     /// Con los destinos que son discos de otro equipo. Sin ellos es la foto que se le enseña a otro
     /// equipo: solo lo que maneja esta app (cada disco sale en la pantalla de su equipo).
     /// </param>
-    public object Build(bool remote = true)
+    public SnapshotView Build(bool remote = true)
     {
         var snapshot = engine.GetSnapshot();
         var memory = ProcessMemory.Read();
         var targets = Targets(snapshot, remote);
-        return new
-        {
+        return new SnapshotView(
             targets,
             // Lectores activos: volúmenes de origen que se están leyendo; si uno es también destino, su id.
-            readers = snapshot.Readers.Select(r => Reader(snapshot, r)).ToList(),
+            snapshot.Readers.Select(r => Reader(snapshot, r)).ToList(),
             snapshot.SharedRamInUse,
             snapshot.SharedRamCapacity,
             // Búferes libres guardados en el pool y modo de memoria del lector compartido.
             snapshot.SharedRamRetained,
             // Techo automático (RAM del sistema − reserva) o fijado a mano.
-            sharedRamAuto = settings.SharedRamMb == 0,
-            memoryMode = EngineStatus.MemoryModeText(engine),
+            SharedRamAuto: settings.SharedRamMb == 0,
+            MemoryMode: EngineStatus.MemoryModeText(engine),
             // El nivel con el que está corriendo el engine (puede pedir reinicio si el ajuste cambió).
-            memoryPreset = MemoryPresets.Name(engine.Preset),
-            process = EngineStatus.ProcessJson(memory),
+            MemoryPreset: MemoryPresets.Name(engine.Memory.Preset),
+            Process: EngineStatus.ProcessJson(memory),
             // Salud de los servicios de fondo: el engine nunca falla en silencio.
-            health = EngineStatus.HealthJson(snapshot.Health),
+            Health: EngineStatus.HealthJson(snapshot.Health),
             // RAM del equipo: el total lo da el runtime; la disponible, el sondeo del engine.
-            systemRamTotal = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes,
-            systemRamAvailable = MemoryProbe.Default?.AvailableBytes(),
-            paused = snapshot.IsPaused,
-            sessionBytes = targets.Sum(t => t.BytesDone),
-            sessionFiles = targets.Sum(t => t.FilesDone),
+            SystemRamTotal: GC.GetGCMemoryInfo().TotalAvailableMemoryBytes,
+            SystemRamAvailable: MemoryProbe.Default?.AvailableBytes(),
+            Paused: snapshot.IsPaused,
+            SessionBytes: targets.Sum(t => t.BytesDone),
+            SessionFiles: targets.Sum(t => t.FilesDone),
             // La barra general es progreso (incluye recopias); los totales de la sesión, lo entregado.
             // Con algo aún abierto no llega a 100 (como el % de cada destino).
-            sessionPercent = targets.Sum(t => t.ProgressTotal) is var all and > 0
+            SessionPercent: targets.Sum(t => t.ProgressTotal) is var all and > 0
                 ? Math.Round(Math.Min(100.0 * targets.Sum(t => t.ProgressDone) / all, targets.Any(t => t.State is "copy" or "queued") ? 99.9 : 100), 1) : 0,
-            startedAt = info.StartedAt,
-        };
+            StartedAt: info.StartedAt);
     }
 
     /// <summary>Solo los destinos (los mismos que la foto) y si la copia está en pausa: para la página en vivo.</summary>
@@ -67,14 +65,42 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
     private TargetView Target(TargetSnapshot t)
     {
         var name = devices.TargetName(t);
-        return Target(t, name);
+        return Target(t, name, devices.DeviceOf(t.Root)?.Root);
     }
 
-    private TargetView Target(TargetSnapshot t, string name) => new()
+    /// <summary>
+    /// La letra de la unidad siempre detrás del nombre, sea la etiqueta o el alias: «ANA (E:)». Una carpeta
+    /// dentro del disco, también («Fotos (E:)»). Si el nombre ya la lleva, se deja; sin letra (Mac, Linux,
+    /// un celular, una ruta de red, un disco de otro equipo), el nombre tal cual. Va detrás de la primera parte, antes de « · », que
+    /// es la que enseña la interfaz.
+    /// </summary>
+    /// <param name="deviceRoot">
+    /// La raíz del dispositivo que contiene el destino, si se conoce. La letra es la suya: si no es una
+    /// unidad (un volumen montado en una carpeta), la C: de la carpeta no es su letra y no se pone.
+    /// </param>
+    internal static string WithDriveLetter(string name, string root, string? deviceRoot = null)
+    {
+        if (!HasDriveLetter(root) || deviceRoot is not null && !IsDriveRoot(deviceRoot)) return name;
+        // Un disco de otro equipo se monta en la carpeta temporal (C: en Windows): esa letra no es la suya.
+        if (Network.RemoteDeviceProvider.IsRemoteRoot(root)) return name;
+        var letter = $"({char.ToUpperInvariant(root[0])}:)";
+        if (name.Contains(letter, StringComparison.OrdinalIgnoreCase)) return name;
+        var cut = name.IndexOf(" · ", StringComparison.Ordinal);
+        return cut < 0 ? $"{name} {letter}" : $"{name[..cut]} {letter}{name[cut..]}";
+    }
+
+    // «X:» al principio de la ruta.
+    private static bool HasDriveLetter(string path) =>
+        path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && (path.Length == 2 || path[2] is '\\' or '/');
+
+    // La raíz de una unidad: «E:» o «E:\».
+    private static bool IsDriveRoot(string path) => HasDriveLetter(path) && path.Length <= 3;
+
+    private TargetView Target(TargetSnapshot t, string name, string? deviceRoot = null) => new()
     {
         Id = t.Id,
         Root = t.Root,
-        Name = t.Alias ?? name,
+        Name = WithDriveLetter(t.Alias ?? name, t.Root, deviceRoot),
         Alias = t.Alias,
         DeviceName = name,
         Mode = t.IsIsolated ? "isolated" : "shared",
@@ -84,12 +110,12 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         Exploring = sessions.IsExploring(t.Id),
         IsConnected = t.IsConnected,
         // Cuántos ficheros tiene su lista de trabajo (la pestaña del explorador lo enseña).
-        WorkCount = engine.FindTarget(t.Id)?.WorkCount ?? 0,
+        WorkCount = engine.FindTarget(t.Id)?.WorkList.Count ?? 0,
         // Borrando en segundo plano: cuántos ficheros de cuántos, y cuántos borrados esperan detrás.
-        Deleting = deletes.StatusOf(t.Id) is { } ds ? new { Files = ds.Current?.Files ?? 0, Total = ds.Current?.Total ?? 0, ds.Queued } : null,
+        Deleting = deletes.StatusOf(t.Id) is { } ds ? new DeletingView(ds.Current?.Files ?? 0, ds.Current?.Total ?? 0, ds.Queued) : null,
         // Cómo va el indexado del explorador (no afecta a la copia).
         Index = t.Index is { } idx
-            ? new { Depth = DeviceScanner.IndexDepthText(idx.Depth), idx.Folders, idx.Pending, idx.Complete, idx.DiskReads }
+            ? new TargetIndexView(DeviceScanner.IndexDepthText(idx.Depth), idx.Folders, idx.Pending, idx.Complete, idx.DiskReads)
             : null,
         Priority = t.Priority,
         BytesDone = t.BytesDone,
@@ -112,9 +138,9 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         ProgressDone = t.ProgressDone,
         ProgressTotal = t.ProgressTotal,
         ElapsedSeconds = (int)t.Elapsed.TotalSeconds,
-        Device = devices.DeviceOf(t.Root) is { } d ? new { d.Id, d.Name, d.Alias, d.Format, d.FreeBytes, d.TotalBytes, d.Kind, d.DetectedKind, d.Bus } : null,
+        Device = devices.DeviceOf(t.Root) is { } d ? new TargetDeviceView(d.Id, d.Name, d.Alias, d.Format, d.FreeBytes, d.TotalBytes, d.Kind, d.DetectedKind, d.Bus) : null,
         Speed = Math.Round(t.BytesPerSecond),
-        // La del momento: la media de las muestras cerradas de la ventana (EngineOptions.SpeedWindow).
+        // La del momento: la media de las muestras cerradas de la ventana (EngineOptions.Telemetry.SpeedWindow).
         CurrentSpeed = Math.Round(t.CurrentBytesPerSecond),
         // Lo leído que espera en RAM a escribirse en este destino, y su tope.
         RamInUse = t.RamInUse,
@@ -127,37 +153,34 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         Queued = t.Running.Count(r => !r.IsWriting),
     };
 
-    private object Reader(EngineSnapshot snapshot, ReaderSnapshot r) => new
-    {
+    private ReaderView Reader(EngineSnapshot snapshot, ReaderSnapshot r) => new(
         r.Id,
-        Root = r.Volume,
-        Name = devices.ReaderName(r.Volume),
+        Root: r.Volume,
+        Name: devices.ReaderName(r.Volume),
         // De qué disco leía antes de cambiar de lector.
-        Previous = r.Previous is null ? null : devices.DeviceOf(r.Previous) is { IsSystem: false } p ? p.Name : DeviceCatalog.DisplayName(r.Previous),
+        Previous: r.Previous is null ? null : devices.DeviceOf(r.Previous) is { IsSystem: false } p ? p.Name : DeviceCatalog.DisplayName(r.Previous),
         r.Reading,
         r.Parallel,
         r.Paused,
-        Helpers = (r.Helpers ?? []).Select(h => new
-        {
-            Name = devices.ReaderName(h.Volume),
+        Helpers: (r.Helpers ?? []).Select(h => new ReaderHelperView(
+            Name: devices.ReaderName(h.Volume),
             h.Folder,
             h.Volume,
             h.Reading,
             h.FilesRead,
             h.BytesRead,
-            Speed = Math.Round(h.BytesPerSecond),
-        }).ToList(),
+            Speed: Math.Round(h.BytesPerSecond))).ToList(),
         r.IsIsolated,
         r.TargetId,
-        File = r.File is null ? null : Path.GetFileName(r.File),
+        File: r.File is null ? null : Path.GetFileName(r.File),
         r.FileLength,
         r.FileRead,
         r.BytesRead,
         r.FilesRead,
         r.BytesTotal,
         r.FilesTotal,
-        Speed = Math.Round(r.BytesPerSecond),
-        State = r.State switch
+        Speed: Math.Round(r.BytesPerSecond),
+        State: r.State switch
         {
             ReaderState.Reading => "reading",
             ReaderState.WaitingFreeRam => "waitingFreeRam",
@@ -169,6 +192,5 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         },
         // A quién tira ahora; si no lee nada, los destinos que están en ese volumen (origen y destino a la vez).
         r.TargetIds,
-        SourceOfTargetIds = snapshot.Targets.Where(t => devices.SameVolume(t.Root, r.Volume)).Select(t => t.Id).ToList(),
-    };
+        SourceOfTargetIds: snapshot.Targets.Where(t => devices.SameVolume(t.Root, r.Volume)).Select(t => t.Id).ToList());
 }

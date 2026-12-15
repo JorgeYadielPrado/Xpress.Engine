@@ -27,6 +27,9 @@ internal interface IExplorerHost
     /// <summary>El destino está escribiendo algún fichero.</summary>
     bool IsWriting(Target target);
 
+    /// <summary>Se está borrando algo en el destino (desde el explorador o al quitar trabajo).</summary>
+    bool IsDeleting(Target target);
+
     /// <summary>Hay una copia viva hacia esa ruta o dentro de ella.</summary>
     bool HasLiveAt(Target target, string full);
 

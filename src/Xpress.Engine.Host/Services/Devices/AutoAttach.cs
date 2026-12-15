@@ -1,37 +1,69 @@
 using Xpress.Engine.Host.Hosting;
 using Xpress.Engine.Devices;
+using Xpress.Engine.Devices.Platforms;
 
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>
-/// Activa como destino cada dispositivo visible que aparece, con <see cref="DeviceAttacher{TDevice}"/>
-/// de <c>Xpress.Engine.Devices</c>. Aquí solo va lo de esta app: qué se activa y cómo (los ajustes)
+/// Activa como destino cada dispositivo visible que aparece, con el auto-enganche de
+/// <c>Xpress.Engine.Devices</c> (<see cref="AutoAttachExtensions"/>). Aquí solo va lo de esta app: qué se activa y cómo (los ajustes)
 /// y las notas del registro.
 /// </summary>
-public sealed class AutoAttach
+internal sealed class AutoAttach : IAsyncDisposable
 {
-    private readonly DeviceAttacher<Device> _attacher;
+    private readonly CopyEngine _engine;
+    private readonly Policy _policy;
+    private readonly Action<DeviceAttacher<Device>> _notes;
+    private AutoAttachment<Device>? _running;
 
     public AutoAttach(CopyEngine engine, EventFeed feed, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options)
     {
-        _attacher = new DeviceAttacher<Device>(engine, new Policy(engine, settings, scanner, options));
-        _attacher.ScanFailed += e => feed.Note($"Error al revisar dispositivos: {e.Message}", "bad");
-        if (DeviceProvider.Phones is { } phones)
-            phones.ReadFailed += (device, e) => feed.Note($"No se pudo leer el celular ({device}): {e.Message}", "warn");
-        _attacher.Attached += (device, target) =>
-            feed.Note($"{device.Name} conectado: listo como destino ({(target.Config.Read is IsolatedRead ? "aislado" : "compartido")}, {(target.WriteMode == WriteMode.Unbuffered ? "sin búfer" : "con búfer")})", "acc");
-        _attacher.AttachFailed += (device, e) => feed.Note($"{device.Name}: no se puede usar como destino ({e.Message})", "bad");
-        _attacher.FolderRestored += device => feed.Note($"{device.Name}: su carpeta se había borrado; se creó otra vez", "warn");
-        _attacher.FolderRestoreFailed += (device, e) => feed.Note($"{device.Name}: no se pudo recrear la carpeta ({e.Message})", "bad");
-        // Si la categoría o el override cambiaron mientras estaba desconectado, al volver se aplica
-        // la profundidad que dicen los ajustes (antes se quedaba la de cuando se conectó).
-        _attacher.Scanned += devices =>
+        _engine = engine;
+        // Linux: lo enchufado sin montar se monta antes de cada revisión (ajuste AutoMount).
+        var mounter = OperatingSystem.IsLinux() ? new LinuxAutoMount() : null;
+        Action? mountNew = mounter is null ? null : () =>
         {
-            foreach (var device in devices) IndexDepths.Apply(engine, settings, device);
+            if (!settings.AutoMount || mounter.Unavailable) return;
+            foreach (var attempt in mounter.MountNew())
+                if (attempt.Mounted) feed.Note(HostTexts.Format("NoteMounted", attempt.Device), "acc");
+                else if (attempt.TimedOut) feed.Note(HostTexts.Format("NoteMountTimedOut", attempt.Device), "warn");
+                else feed.Note(HostTexts.Format("NoteMountFailed", attempt.Device, attempt.Detail ?? ""), "warn");
+            if (mounter.Unavailable) feed.Note(HostTexts.Get("NoteMountUnavailable"), "warn");
+        };
+        _policy = new Policy(engine, settings, scanner, options, mountNew);
+        if (DeviceProvider.Phones is { } phones)
+            phones.ReadFailed += (device, e) => feed.Note(HostTexts.Format("NotePhoneReadFailed", device, e.Message), "warn");
+        // Las notas del registro, suscritas antes de la primera revisión.
+        _notes = attacher =>
+        {
+            attacher.ScanFailed += e => feed.Note(HostTexts.Format("NoteScanFailed", e.Message), "bad");
+            attacher.Attached += (device, target) =>
+                feed.Note(HostTexts.Format("NoteAttached", device.Name,
+                    HostTexts.Get(target.Config.Read is IsolatedRead ? "ReadIsolated" : "ReadShared"),
+                    HostTexts.Get(target.WriteMode == WriteMode.Unbuffered ? "WriteUnbuffered" : "WriteBuffered")), "acc");
+            // Ocupado al leer su marca o un teléfono que se está desconectando: se reintenta solo, es un
+            // aviso y no un fallo.
+            attacher.AttachFailed += (device, e) => feed.Note(HostTexts.Format("NoteCannotBeTarget", device.Name, e.Message),
+                DeviceAttacher<Device>.WillRetry(e) ? "warn" : "bad");
+            attacher.FolderRestored += device => feed.Note(HostTexts.Format("NoteFolderRestored", device.Name), "warn");
+            attacher.FolderRestoreFailed += (device, e) => feed.Note(HostTexts.Format("NoteFolderRestoreFailed", device.Name, e.Message), "bad");
+            // Si la categoría o el override cambiaron mientras estaba desconectado, al volver se aplica
+            // la profundidad que dicen los ajustes (antes se quedaba la de cuando se conectó).
+            attacher.Scanned += devices =>
+            {
+                foreach (var device in devices) IndexDepths.Apply(engine, settings, device);
+            };
         };
     }
 
-    public void Start(CancellationToken stopping) => _ = _attacher.Start(stopping);
+    /// <summary>Empieza a enganchar (el mismo auto-enganche que cualquier app .NET, con la política de esta).</summary>
+    public void Start(CancellationToken stopping) => _running = _engine.AutoAttach(_policy, _notes, stopping: stopping);
+
+    /// <summary>Al cerrar el host: para la revisión y espera a que termine.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_running is { } running) await running.DisposeAsync().ConfigureAwait(false);
+    }
 
     /// <summary>Da de alta el dispositivo como destino desde su raíz, como el Copier: dónde queda cada cosa lo decide la estructura.</summary>
     public static Target Activate(CopyEngine engine, Settings settings, Device device, XpressEngineHostOptions? options = null)
@@ -73,9 +105,14 @@ public sealed class AutoAttach
     /// <summary>
     /// Los visibles se activan solos; el del equipo empieza oculto (suele ser el origen).
     /// </summary>
-    private sealed class Policy(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options) : IAttachPolicy<Device>
+    private sealed class Policy(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options, Action? mountNew)
+        : IAttachPolicy<Device>
     {
-        public IReadOnlyList<Device> List() => scanner.List(engine.Targets, settings);
+        public IReadOnlyList<Device> List()
+        {
+            mountNew?.Invoke();   // lo recién montado ya sale en esta misma revisión
+            return scanner.List(engine.Targets, settings);
+        }
 
         public string RootOf(Device device) => device.Root;
 

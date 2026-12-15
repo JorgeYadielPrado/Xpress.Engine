@@ -2,8 +2,9 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Xpress.Engine.Copy;
 
-namespace Xpress.Engine.Copy;
+namespace Xpress.Engine.Platform;
 
 /// <summary>Una tarea de copia recibida por el pipe.</summary>
 /// <param name="Sources">Ficheros o carpetas a copiar (rutas completas).</param>
@@ -20,6 +21,7 @@ public sealed record PipeCopy(IReadOnlyList<string> Sources, string? Target);
 /// En Windows es <c>\\.\pipe\{nombre}</c>; en macOS y Linux, un socket de dominio Unix
 /// (si el nombre es una ruta absoluta, esa ruta: <c>nc -U ruta</c>). Solo el usuario que corre el
 /// engine puede conectarse. Lo activa el cliente con <see cref="Start"/>; por defecto no hay pipe.
+/// Es integración con la shell, no copia: por eso vive aquí y no en el motor.
 /// </summary>
 public static class CopyPipe
 {
@@ -50,7 +52,17 @@ public static class CopyPipe
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (Path.IsPathRooted(name) && Path.GetDirectoryName(name) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
-        return Task.Run(async () =>
+        return ListenAsync(engine, name, resolve, ct, options, started);
+    }
+
+    private static async Task ListenAsync(CopyEngine engine, string name, Func<PipeCopy, IReadOnlyList<Target>> resolve,
+        CancellationToken ct, CopyOptions? options, Action<CopyJob, PipeCopy>? started)
+    {
+        // Escuchar nunca en el hilo de quien llama (puede ser el de una ventana).
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        // Cada conexión en su tarea, para que la escucha siga con la siguiente shell; al cerrar se esperan todas.
+        var serving = new List<Task>();
+        try
         {
             while (!ct.IsCancellationRequested)
             {
@@ -68,15 +80,20 @@ public static class CopyPipe
                     try { await Task.Delay(200, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
                     continue;
                 }
-                // Cada conexión en su tarea: la escucha sigue para la siguiente shell.
-                _ = Task.Run(() => ServeAsync(server, engine, resolve, options, started, ct), CancellationToken.None);
+                serving.RemoveAll(t => t.IsCompleted);
+                serving.Add(ServeAsync(server, engine, resolve, options, started, ct));
             }
-        }, CancellationToken.None);
+        }
+        finally
+        {
+            await Task.WhenAll(serving).ConfigureAwait(false);
+        }
     }
 
     private static async Task ServeAsync(NamedPipeServerStream pipe, CopyEngine engine,
         Func<PipeCopy, IReadOnlyList<Target>> resolve, CopyOptions? options, Action<CopyJob, PipeCopy>? started, CancellationToken ct)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         await using var _ = pipe;
         try
         {
@@ -98,21 +115,22 @@ public static class CopyPipe
     private static Reply Handle(string? line, CopyEngine engine, Func<PipeCopy, IReadOnlyList<Target>> resolve,
         CopyOptions? options, Action<CopyJob, PipeCopy>? started)
     {
-        var texts = engine.Texts;
-        if (line is null) return new Reply(false, Error: texts.Get(MessageCode.PipeEmpty));
+        // null en el engine es inglés (la cultura neutra de los recursos), no la del hilo.
+        var culture = engine.Culture ?? System.Globalization.CultureInfo.InvariantCulture;
+        if (line is null) return new Reply(false, Error: PlatformTexts.Get("PipeEmpty", culture));
         Request? request;
         try { request = JsonSerializer.Deserialize<Request>(line, Json); }
-        catch (JsonException) { return new Reply(false, Error: texts.Get(MessageCode.PipeInvalidJson)); }
+        catch (JsonException) { return new Reply(false, Error: PlatformTexts.Get("PipeInvalidJson", culture)); }
         var sources = request?.Sources?.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToArray() ?? [];
-        if (sources.Length == 0) return new Reply(false, Error: texts.Get(MessageCode.PipeNoSources));
+        if (sources.Length == 0) return new Reply(false, Error: PlatformTexts.Get("PipeNoSources", culture));
         var missing = sources.FirstOrDefault(s => !File.Exists(s) && !Directory.Exists(s));
-        if (missing is not null) return new Reply(false, Error: texts.Format(MessageCode.PipeSourceNotFound, missing));
+        if (missing is not null) return new Reply(false, Error: PlatformTexts.Format("PipeSourceNotFound", culture, missing));
 
         var copy = new PipeCopy(sources, string.IsNullOrWhiteSpace(request!.Target) ? null : request.Target.Trim());
         IReadOnlyList<Target> targets;
         try { targets = resolve(copy); }
         catch (Exception e) { return new Reply(false, Error: e.Message); }
-        if (targets.Count == 0) return new Reply(false, Error: copy.Target is null ? texts.Get(MessageCode.PipeNoTargets) : texts.Format(MessageCode.PipeNoDevice, copy.Target));
+        if (targets.Count == 0) return new Reply(false, Error: copy.Target is null ? PlatformTexts.Get("PipeNoTargets", culture) : PlatformTexts.Format("PipeNoDevice", culture, copy.Target));
 
         try
         {

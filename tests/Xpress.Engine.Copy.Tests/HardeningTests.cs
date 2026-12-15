@@ -19,6 +19,17 @@ public sealed class HardeningTests
     }
 
     [Fact]
+    public void A_file_with_a_missing_piece_never_gets_its_final_name()
+    {
+        // En Windows el parcial nace con su tamaño final: si faltara un trozo, comprobar el tamaño no lo
+        // vería. La cuenta de lo escrito sí, y el intento falla como reintento (no definitivo).
+        SharedReader.EnsureAllWritten(1_000, 1_000);
+        var error = Assert.Throws<ReasonIOException>(() => SharedReader.EnsureAllWritten(900, 1_000));
+        Assert.Equal(ReasonCode.WrongSize, error.Code);
+        Assert.Null(Errors.Permanent(error));
+    }
+
+    [Fact]
     public async Task Same_file_to_same_target_twice_is_copied_once()
     {
         using var src = new TempDir("src");
@@ -52,7 +63,7 @@ public sealed class HardeningTests
         using var b = new TempDir("b");
         var files = Enumerable.Range(1, 6).Select(i => src.File($"f{i}.bin", 1_500_000, seed: i)).ToList();
 
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 8.MB(), SharedChunk = 128.KB() });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 128.KB(), Memory = new() { SharedRam = 8.MB() } });
         var targets = new[] { engine.AddTarget(a.Path), engine.AddTarget(b.Path) };
 
         // Se tiran 7 copias seguidas desde el mismo disco, sin esperar a ninguna.
@@ -115,7 +126,7 @@ public sealed class HardeningTests
         // Limitar RAM: el lector compartido no se adelanta más de 128 KB al escritor, así el cambio
         // llega seguro con el fichero a medio leer (si no, podría haberlo leído entero antes).
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), LimitRam = true, ExtraRam = 0 }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), Memory = new() { LimitRam = true, ExtraRam = 0 } }, new EngineServices { Io = io });
         await using var log = await EventLog.StartAsync(engine);
         var target = engine.AddTarget(dst.Path, isolated
             ? new TargetConfig { Read = Read.Isolated(chunk: 64.KB(), maxRam: 128.KB()) }
@@ -151,7 +162,7 @@ public sealed class HardeningTests
         var dirs = Enumerable.Range(0, 3).Select(i => new TempDir($"t{i}")).ToList();
         try
         {
-            var engine = CopyEngine.Create(new EngineOptions { SharedRam = 1.MB(), SharedChunk = 64.KB() });
+            var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), Memory = new() { SharedRam = 1.MB() } });
             var targets = new[]
             {
                 engine.AddTarget(dirs[0].Path, new TargetConfig { Read = Read.Shared(maxRam: 128.KB()) }),

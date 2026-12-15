@@ -7,20 +7,20 @@ namespace Xpress.Engine.Copy.Internal;
 internal sealed class HistoryLog(IHistorySink? sink, bool ownsSink, IClock clock) : IAsyncDisposable
 {
     /// <summary>Un fichero copiado o fallido.</summary>
-    public void File(Transfer t, HistoryEvent what, string? reason = null)
+    public void File(Transfer t, HistoryEvent what, Reason? reason = null)
     {
         if (sink is null) return;
         var now = clock.UtcNow;
         var ms = t.StartedUtc is { } started ? Math.Max(0, (long)(now - started).TotalMilliseconds) : 0;
         sink.Write(new HistoryEntry(now, what, t.Target.SessionId, t.Target.Root, t.Target.Identity.Values, t.Target.Labels,
-            Path.GetRelativePath(t.Target.Root, t.DestinationPath), t.File.FullPath, t.File.Length,
-            what == HistoryEvent.Copied && t.Repeat, ms, reason));
+            TargetPaths.Relative(t.Target.Root, t.DestinationPath), t.File.FullPath, t.File.Length,
+            what == HistoryEvent.Copied && t.IsRecopy, ms, reason?.Text, reason?.Code));
     }
 
     /// <summary>Algo que pasa en el dispositivo sin ser una copia (mover, borrar, un cambio de fuera).</summary>
-    public void Device(Target target, HistoryEvent what, string path, string source, long size, string? reason = null) =>
+    public void Device(Target target, HistoryEvent what, string path, string source, long size, Reason? reason = null) =>
         sink?.Write(new HistoryEntry(clock.UtcNow, what, target.SessionId, target.Root, target.Identity.Values, target.Labels,
-            path, source, size, false, 0, reason));
+            path, source, size, false, 0, reason?.Text, reason?.Code));
 
     /// <summary>Cierra el destino si es el de serie; uno del cliente lo cierra el cliente.</summary>
     public async ValueTask DisposeAsync()

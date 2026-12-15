@@ -262,6 +262,7 @@ export function WorkList({ target, canDelete, onBack, fail }: {
         <Icon name="trash" size={15} /></button>
     </header>
 
+    <div className="enotes" />{/* la fila de avisos del explorador, aquí vacía */}
     <main ref={listRef} className="list" onMouseDown={marquee.onMouseDown} onClick={e => e.target === e.currentTarget && setSelection([])}>
       <Marquee box={marquee.box} />
       {items && (

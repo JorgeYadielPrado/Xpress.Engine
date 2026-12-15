@@ -31,7 +31,7 @@ public sealed class HistoryTests
         for (var i = 0; i < 3; i++) src.File($"Show/e{i}.bin", 100_000, seed: i);
         var dir = Path.Combine(data.Path, "historial");
 
-        await using var engine = CopyEngine.Create(new EngineOptions { HistoryDir = dir });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = dir } });
         var target = engine.AddTarget(dst.Path, null, DeviceIdentity.Of(("VolumeSerial", "1234")));
         target.Labels = new Dictionary<string, string> { ["name"] = "USB Ana", ["kind"] = "usb" };
         await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
@@ -46,7 +46,7 @@ public sealed class HistoryTests
             Assert.Equal("1234", e.Device["VolumeSerial"]);
             Assert.Equal("USB Ana", e.Labels["name"]);
             Assert.Equal(100_000, e.Size);
-            Assert.False(e.Repeat);
+            Assert.False(e.IsRecopy);
         });
         Assert.Equal(
             ["e0.bin", "e1.bin", "e2.bin"],
@@ -66,21 +66,21 @@ public sealed class HistoryTests
         var dir = Path.Combine(data.Path, "historial");
 
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { HistoryDir = dir }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = dir } }, new EngineServices { Io = io });
         var target = engine.AddTarget(dst.Path);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
         File.Delete(Path.Combine(dst.Path, "Show", "e0.bin"));
         io.BeforeWrite = (_, _) => throw new IOException("Error de E/S.");
         await engine.Copy([show], [target], new CopyOptions { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
         io.BeforeWrite = null;
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
 
         var entries = await WaitForAsync(dir, 4);
         var e0 = entries.Where(e => e.Path.EndsWith("e0.bin")).ToList();
         Assert.Equal([HistoryEvent.Copied, HistoryEvent.Failed, HistoryEvent.Copied], e0.Select(e => e.Event));
-        Assert.False(e0[0].Repeat);
+        Assert.False(e0[0].IsRecopy);
         Assert.Equal("Error de E/S.", e0[1].Reason);
-        Assert.True(e0[2].Repeat);
+        Assert.True(e0[2].IsRecopy);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class HistoryTests
             "{\"at\":\"2026-");
 
         Assert.Single(DayHistory.Read(dir, Today));
-        await using var engine = CopyEngine.Create(new EngineOptions { HistoryDir = dir });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = dir } });
         await engine.Copy([Path.Combine(src.Path, "Show")], [engine.AddTarget(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
         var entries = await WaitForAsync(dir, 2);
         Assert.Equal(["a.bin", "e0.bin"], entries.Select(e => Path.GetFileName(e.Path)));
@@ -139,7 +139,7 @@ public sealed class HistoryTests
         async Task<TimeSpan> CopyAsync(string? historyDir)
         {
             using var dst = new TempDir("dst");
-            await using var engine = CopyEngine.Create(new EngineOptions { HistoryDir = historyDir });
+            await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = historyDir } });
             var clock = System.Diagnostics.Stopwatch.StartNew();
             await engine.Copy([folder], [engine.AddTarget(dst.Path)]).Completion.WaitAsync(TimeSpan.FromMinutes(5), Ct);
             return clock.Elapsed;

@@ -3,13 +3,16 @@ namespace Xpress.Engine.Host.Services;
 // Ajustes del engine que la app deja cambiar (Configuración › General). Los valores por defecto son
 // los del engine. Los de EngineOptions se fijan al crear el engine (valen al reiniciar); los de
 // TargetConfig, al dar de alta cada dispositivo (valen al conectarlo).
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     /// <summary>Cómo copia un disco compartido los pequeños: «direct» (cada destino, como la suite) o «shared» (por el lector).</summary>
     public static readonly string[] SmallFileModes = ["direct", "shared"];
 
     /// <summary>Límites de «pequeño» que se ofrecen, en KB.</summary>
     public static readonly int[] SmallFileLimitsKb = [256, 512, 1024, 2048, 4096, 8192];
+
+    /// <summary>Dónde viven los búferes de copia: «managed» (heap del runtime) o «native» (memoria nativa).</summary>
+    public static readonly string[] BlockMemoryModes = ["managed", "native"];
 
     /// <summary>Trozos compartidos que se ofrecen, en MB.</summary>
     public static readonly int[] SharedChunksMb = [1, 2, 4, 7, 8, 16];
@@ -20,6 +23,7 @@ public sealed partial class Settings
     // EngineOptions (al reiniciar).
     public bool CopyEmptyFiles { get; set; }
     public int SharedChunkMb { get; set; } = 7;
+    public string BlockMemory { get; set; } = "managed";
     public bool WatchFolders { get; set; } = true;
     public bool RecordOutsideDeletes { get; set; } = true;
     public bool RecordOutsideCopies { get; set; } = true;
@@ -53,9 +57,13 @@ public sealed partial class Settings
             {
                 CopyEmptyFiles = CopyEmptyFiles,
                 SharedChunk = SharedChunkMb * 1024L * 1024,
-                WatchFolders = WatchFolders,
-                RecordOutsideDeletes = RecordOutsideDeletes,
-                RecordOutsideCopies = RecordOutsideCopies,
+                Memory = options.Memory with { Blocks = ToBlockMemory(BlockMemory) },
+                Explorer = options.Explorer with
+                {
+                    WatchFolders = WatchFolders,
+                    RecordOutsideDeletes = RecordOutsideDeletes,
+                    RecordOutsideCopies = RecordOutsideCopies,
+                },
                 SessionMarkerValidity = TimeSpan.FromHours(SessionValidityHours),
             };
     }
@@ -64,21 +72,27 @@ public sealed partial class Settings
     private bool CopyRestartRequired(CopyEngine? engine) => engine is not null && (
         engine.Options.CopyEmptyFiles != CopyEmptyFiles
         || engine.Options.SharedChunk != SharedChunkMb * 1024L * 1024
-        || engine.Options.WatchFolders != WatchFolders
-        || engine.Options.RecordOutsideDeletes != RecordOutsideDeletes
-        || engine.Options.RecordOutsideCopies != RecordOutsideCopies
+        || engine.Options.Memory.Blocks != ToBlockMemory(BlockMemory)
+        || engine.Options.Explorer.WatchFolders != WatchFolders
+        || engine.Options.Explorer.RecordOutsideDeletes != RecordOutsideDeletes
+        || engine.Options.Explorer.RecordOutsideCopies != RecordOutsideCopies
         || engine.Options.SessionMarkerValidity != TimeSpan.FromHours(SessionValidityHours));
 
-    private string? ValidateCopy(SettingsRequest r)
+    public static Xpress.Engine.Copy.BlockMemory ToBlockMemory(string? mode) =>
+        mode == "native" ? Xpress.Engine.Copy.BlockMemory.Native : Xpress.Engine.Copy.BlockMemory.Managed;
+
+    private HostError? ValidateCopy(SettingsRequest r)
     {
         if (r.SmallFiles is not null && !SmallFileModes.Contains(r.SmallFiles))
-            return $"Copia de pequeños desconocida: {r.SmallFiles}";
+            return HostTexts.Error("SettingsUnknownSmallFiles", r.SmallFiles);
         if (r.SmallFileLimitKb is { } kb && !SmallFileLimitsKb.Contains(kb))
-            return $"Límite de pequeños no admitido: {kb} KB";
+            return HostTexts.Error("SettingsBadSmallLimit", kb);
+        if (r.BlockMemory is not null && !BlockMemoryModes.Contains(r.BlockMemory))
+            return HostTexts.Error("SettingsUnknownBlockMemory", r.BlockMemory);
         if (r.SharedChunkMb is { } mb && !SharedChunksMb.Contains(mb))
-            return $"Trozo compartido no admitido: {mb} MB";
+            return HostTexts.Error("SettingsBadSharedChunk", mb);
         if (r.SessionValidityHours is { } h && !SessionValiditiesHours.Contains(h))
-            return $"Validez de sesión no admitida: {h} h";
+            return HostTexts.Error("SettingsBadSessionValidity", h);
         return null;
     }
 
@@ -86,6 +100,7 @@ public sealed partial class Settings
     {
         if (r.CopyEmptyFiles is { } empty) CopyEmptyFiles = empty;
         if (r.SharedChunkMb is { } chunk) SharedChunkMb = chunk;
+        if (r.BlockMemory is not null) BlockMemory = r.BlockMemory;
         if (r.WatchFolders is { } watch) WatchFolders = watch;
         if (r.RecordOutsideDeletes is { } deletes) RecordOutsideDeletes = deletes;
         if (r.RecordOutsideCopies is { } copies) RecordOutsideCopies = copies;

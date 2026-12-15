@@ -7,7 +7,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// otros equipos, solo por el puerto TLS. Nada más se sirve por ese puerto: la API local nunca sale
 /// a la red, y <c>/agent</c> nunca se sirve por el puerto local.
 /// </summary>
-public static class NetworkEndpoints
+internal static class NetworkEndpoints
 {
     public static IEndpointRouteBuilder MapNetworkEndpoints(this IEndpointRouteBuilder app)
     {
@@ -41,7 +41,7 @@ public static class NetworkEndpoints
 
         app.MapPost("/api/network/probe", async (NetworkAddressRequest request, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Address)) return Results.BadRequest(new { error = "Escribe la IP del otro equipo." });
+            if (string.IsNullOrWhiteSpace(request.Address)) return Results.BadRequest(HostTexts.Error("NetworkNeedAddress"));
             try
             {
                 await network.ProbeAsync(request.Address.Trim(), request.Port, ct);
@@ -49,14 +49,15 @@ public static class NetworkEndpoints
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException or UriFormatException)
             {
-                return Results.BadRequest(new { error = Unreachable(request.Address, e) });
+                return Results.BadRequest(Unreachable(request.Address, e));
             }
-        });
+        })
+            .Produces<NetworkStatus>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapPost("/api/network/pair", async (NetworkPairRequest request, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(request.Address) || string.IsNullOrWhiteSpace(request.Code))
-                return Results.BadRequest(new { error = "Falta la IP o el código." });
+                return Results.BadRequest(HostTexts.Error("NetworkNeedAddressAndCode"));
             try
             {
                 await network.PairAsync(request.Address.Trim(), request.Port, request.Code, ct);
@@ -65,16 +66,18 @@ public static class NetworkEndpoints
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException or UriFormatException)
             {
-                return Results.BadRequest(new { error = e is InvalidOperationException ? e.Message : Unreachable(request.Address, e) });
+                return Results.BadRequest(e is InvalidOperationException ? HostError.From(e) : Unreachable(request.Address, e));
             }
-        });
+        })
+            .Produces<NetworkStatus>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapDelete("/api/network/peers/{id:guid}", async (Guid id, CancellationToken ct) =>
         {
-            if (!await network.UnpairAsync(id, ct)) return Results.NotFound(new { error = "Ese equipo no está emparejado." });
+            if (!await network.UnpairAsync(id, ct)) return Results.NotFound(HostTexts.Error("PeerNotPaired"));
             devices.Invalidate();
             return Results.Ok(network.Status());
-        });
+        })
+            .Produces<NetworkStatus>().Fails(StatusCodes.Status404NotFound);
 
         // ───── Para los otros equipos (solo TLS) ─────
         app.MapGet("/agent/hello", () => new NetworkService.Hello("xpress-copy", network.Me.Id, network.Me.Name));
@@ -83,7 +86,7 @@ public static class NetworkEndpoints
         {
             var address = context.Connection.RemoteIpAddress is { } ip ? (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString() : "";
             var answer = network.AcceptPair(request, address);
-            if (answer is null) return Results.Json(new { error = "Código incorrecto o caducado." }, statusCode: StatusCodes.Status403Forbidden);
+            if (answer is null) return Results.Json(HostTexts.Error("PairCodeWrong"), statusCode: StatusCodes.Status403Forbidden);
             devices.Invalidate();
             return Results.Ok(answer);
         });
@@ -120,11 +123,11 @@ public static class NetworkEndpoints
         (Peer? Peer, FileSystemTargetDriver? Driver, IResult? Refused) Check(HttpContext context, string? device)
         {
             if (network.Authenticate(context) is not { } peer) return (null, null, Results.Unauthorized());
-            if (files.Driver(device) is not { } driver) return (peer, null, Results.NotFound(new { error = "Ese disco ya no está en este equipo." }));
+            if (files.Driver(device) is not { } driver) return (peer, null, Results.NotFound(HostTexts.Error("AgentDiskGone")));
             return (peer, driver, null);
         }
-        static IResult Failed(Exception e) => Results.Json(new { error = e.Message }, statusCode: StatusCodes.Status409Conflict);
-        static IResult BadPath() => Results.BadRequest(new { error = "Ruta no válida." });
+        static IResult Failed(Exception e) => Results.Json(HostError.From(e), statusCode: StatusCodes.Status409Conflict);
+        static IResult BadPath() => Results.BadRequest(HostTexts.Error("InvalidPath"));
 
         app.MapGet("/agent/fs/state", (HttpContext context, string? device) =>
         {
@@ -156,7 +159,7 @@ public static class NetworkEndpoints
         app.MapPut("/agent/fs/write", async (HttpContext context, string? device, Guid part, long offset) =>
         {
             if (network.Authenticate(context) is not { } peer) return Results.Unauthorized();
-            if (files.Part(peer.Id, part) is not { } open) return Results.NotFound(new { error = "Ese fichero ya no se está escribiendo." });
+            if (files.Part(peer.Id, part) is not { } open) return Results.NotFound(HostTexts.Error("AgentPartGone"));
             // Un trozo entero en memoria (el engine los manda de unos MB): sin el límite de 30 MB de Kestrel.
             if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
                 limit.MaxRequestBodySize = null;
@@ -174,7 +177,7 @@ public static class NetworkEndpoints
         app.MapPost("/agent/fs/complete", async (HttpContext context, string? device, Guid part) =>
         {
             if (network.Authenticate(context) is not { } peer) return Results.Unauthorized();
-            if (files.Close(peer.Id, part) is not (var open, var closedDevice)) return Results.NotFound(new { error = "Ese fichero ya no se está escribiendo." });
+            if (files.Close(peer.Id, part) is not (var open, var closedDevice)) return Results.NotFound(HostTexts.Error("AgentPartGone"));
             try
             {
                 await open.CompleteAsync(context.RequestAborted);
@@ -278,7 +281,7 @@ public static class NetworkEndpoints
         });
     }
 
-    private static string Unreachable(string? address, Exception e) => e is TaskCanceledException
-        ? $"{address} no responde. ¿Está la app abierta allí y el cortafuegos deja pasar el puerto 5200?"
-        : $"No se pudo hablar con {address}: {e.Message}";
+    private static HostError Unreachable(string? address, Exception e) => e is TaskCanceledException
+        ? HostTexts.Error("PeerNoAnswerHint", address)
+        : HostTexts.Error("PeerCannotTalk", address, e.Message);
 }

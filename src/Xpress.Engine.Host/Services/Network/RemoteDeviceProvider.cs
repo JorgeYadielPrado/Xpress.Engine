@@ -5,10 +5,10 @@ using Xpress.Engine.Devices;
 namespace Xpress.Engine.Host.Services.Network;
 
 /// <summary>Un disco de otro equipo, tal como lo cuenta su app.</summary>
-public sealed record RemoteDevice(string Id, string Name, string Kind, long TotalBytes, long FreeBytes, string Format, string? Model);
+internal sealed record RemoteDevice(string Id, string Name, string Kind, long TotalBytes, long FreeBytes, string Format, string? Model);
 
 /// <summary>Cómo está un equipo emparejado.</summary>
-public sealed record PeerState(bool Online, string? Error, int Devices, DateTime? CheckedUtc);
+internal sealed record PeerState(bool Online, HostError? Error, int Devices, DateTime? CheckedUtc);
 
 /// <summary>
 /// Los discos de los equipos emparejados, como dispositivos de esta app: salen visibles y se
@@ -17,7 +17,7 @@ public sealed record PeerState(bool Online, string? Error, int Devices, DateTime
 /// Cada equipo se pregunta en segundo plano: la lista nunca espera a uno que no responde, como
 /// <see cref="NetworkShareProvider"/>.
 /// </summary>
-public sealed class RemoteDeviceProvider(PeerStore store, XpressNetworkOptions options) : IDeviceProvider
+internal sealed class RemoteDeviceProvider(PeerStore store, XpressNetworkOptions options) : IDeviceProvider
 {
     private readonly Lock _sync = new();
     private readonly Dictionary<Guid, Probe> _probes = [];
@@ -107,7 +107,7 @@ public sealed class RemoteDeviceProvider(PeerStore store, XpressNetworkOptions o
     {
         List<DeviceInfo> devices = [];
         Dictionary<string, RemoteDevice> raw = new(StringComparer.OrdinalIgnoreCase);
-        string? error = null;
+        HostError? error = null;
         try
         {
             using var http = PeerHttp.Create(peer.CertificateHash, options.RequestTimeout, token: peer.Token);
@@ -166,7 +166,7 @@ public sealed class RemoteDeviceProvider(PeerStore store, XpressNetworkOptions o
         public bool Running;
         public DateTime NextUtc;
         public DateTime? CheckedUtc;
-        public string? Error;
+        public HostError? Error;
         public List<DeviceInfo> Devices = [];
         public Dictionary<string, RemoteDevice> Raw = new(StringComparer.OrdinalIgnoreCase);
         public DateTime OkUtc;

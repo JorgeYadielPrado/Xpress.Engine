@@ -4,7 +4,7 @@ using Xpress.Engine.Devices;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Carpetas de red registradas a mano: salen como dispositivos de red mientras responden.</summary>
-public static class NetworkSharesEndpoints
+internal static class NetworkSharesEndpoints
 {
     public static IEndpointRouteBuilder MapNetworkSharesEndpoints(this IEndpointRouteBuilder app)
     {
@@ -17,21 +17,23 @@ public static class NetworkSharesEndpoints
 
         app.MapPost("/api/network-shares", (NetworkShareRequest request) =>
         {
-            if (settings.AddNetworkShare(request.Path) is { } error) return Results.BadRequest(new { error });
-            feed.Note($"Carpeta de red añadida: {request.Path!.Trim()}", "acc");
+            if (settings.AddNetworkShare(request.Path) is { } error) return Results.BadRequest(error);
+            feed.Note(HostTexts.Format("NoteShareAdded", request.Path!.Trim()), "acc");
             // La primera revisión va por detrás: sale en Dispositivos en cuanto responda.
             _ = shares.List();
             devices.Invalidate();
             return Results.Ok(shares.Status());
-        });
+        })
+            .Produces<IReadOnlyList<NetworkShareStatus>>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapDelete("/api/network-shares", (string path) =>
         {
-            if (!settings.RemoveNetworkShare(path)) return Results.NotFound(new { error = "Esa carpeta de red no está registrada." });
-            feed.Note($"Carpeta de red quitada: {path}", "acc");
+            if (!settings.RemoveNetworkShare(path)) return Results.NotFound(HostTexts.Error("ShareNotRegistered"));
+            feed.Note(HostTexts.Format("NoteShareRemoved", path), "acc");
             devices.Invalidate();
             return Results.Ok(shares.Status());
-        });
+        })
+            .Produces<IReadOnlyList<NetworkShareStatus>>().Fails(StatusCodes.Status404NotFound);
         return app;
     }
 }

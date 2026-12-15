@@ -22,7 +22,7 @@ internal sealed class BackgroundWork(HealthMonitor health)
     public void Track(Task task)
     {
         Add(task);
-        health.Observe(task, "fondo");
+        health.Observe(task, MessageCode.HealthBackground);
     }
 
     private readonly List<Task> _abandoned = [];
@@ -57,8 +57,8 @@ internal sealed class BackgroundWork(HealthMonitor health)
         lock (_abandoned) abandoned = [.. _abandoned.Where(t => !t.IsCompleted)];
         if (abandoned.Length == 0) return;
         try { await Task.WhenAll(abandoned).WaitAsync(abandonedLimit).ConfigureAwait(false); }
-        catch (TimeoutException) { health.Fault("e/s abandonada sin volver al cerrar", new TimeoutException()); }
-        catch (Exception e) when (e is not OutOfMemoryException) { health.Fault("e/s abandonada", e); }
+        catch (TimeoutException) { health.Fault(MessageCode.HealthAbandonedIoOnClose, new TimeoutException()); }
+        catch (Exception e) when (e is not OutOfMemoryException) { health.Fault(MessageCode.HealthAbandonedIo, e); }
     }
 
     /// <summary>Espera hasta que no quede ninguna. Nunca lanza: nada debe impedir el cierre.</summary>

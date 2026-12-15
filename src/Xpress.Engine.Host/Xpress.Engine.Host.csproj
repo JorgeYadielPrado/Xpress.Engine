@@ -1,10 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Host</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Lo público lleva su doc completa (CS1591); en lo interno basta documentar los parámetros que lo piden. -->
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
     <Description>Puente HTTP y pipe entre una interfaz no .NET (Tauri, Electron, web) y el engine de copia, con las features de cliente que todo copiador necesita: dispositivos, ajustes, historial «Hoy» y sesiones guardadas.</Description>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- El documento OpenAPI de los endpoints (/api/openapi.json y docs/site/openapi.json). -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- La documentación (docs/site) va dentro del ensamblado: se sirve en /docs sin conexión. -->
@@ -19,5 +24,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Host.Tests" />
+    <InternalsVisibleTo Include="xpress-engine-server" />
   </ItemGroup>
 </Project>
