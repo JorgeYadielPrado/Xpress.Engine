@@ -16,15 +16,41 @@ public sealed class OpenApiTests(HostFixture host) : IClassFixture<HostFixture>
     {
         var served = await host.Http.GetStringAsync("/api/openapi.json", TestContext.Current.CancellationToken);
         // Las descripciones salen de los /// del código: en Windows el fuente tiene CRLF y llegan con
-        // «\r\n» dentro de los textos. El documento escrito es el mismo en todos los sistemas.
-        served = served.Replace(@"\r\n", @"\n", StringComparison.Ordinal);
-        var pretty = JsonNode.Parse(served)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        // saltos «\r\n» (o «\r» sueltos) dentro de los textos. El documento escrito es el mismo en todos los sistemas.
+        var document = WithUnixLineBreaks(JsonNode.Parse(served)!);
+        var pretty = document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
         var file = Path.Combine(PublicApiTests.RepoRoot(), "docs", "site", "openapi.json");
-        var written = File.Exists(file) ? await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken) : "";
+        var written = File.Exists(file) ? (await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n") : "";
 
-        if (written.ReplaceLineEndings("\n") == pretty) return;
+        if (written == pretty) return;
         await File.WriteAllTextAsync(file, pretty, TestContext.Current.CancellationToken);
-        Assert.Fail("El documento OpenAPI cambió: se reescribió docs/site/openapi.json. Revisa el diff y vuelve a pasar el test.");
+        // La primera línea distinta, para ver qué cambió también donde no se puede mirar el diff (la CI).
+        var a = written.Split('\n');
+        var b = pretty.Split('\n');
+        var line = Enumerable.Range(0, Math.Min(a.Length, b.Length)).FirstOrDefault(i => a[i] != b[i], Math.Min(a.Length, b.Length));
+        string At(string[] lines) => line < lines.Length ? lines[line] : "(fin)";
+        Assert.Fail($"El documento OpenAPI cambió: se reescribió docs/site/openapi.json. Revisa el diff y vuelve a pasar el test.\n"
+            + $"Línea {line + 1}:\n  escrito: {At(a)}\n  servido: {At(b)}");
+    }
+
+    /// <summary>Los textos del documento con saltos «\n», sean del sistema que sean.</summary>
+    private static JsonNode WithUnixLineBreaks(JsonNode node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                foreach (var (key, value) in obj.ToList())
+                    if (value is not null) obj[key] = WithUnixLineBreaks(value.DeepClone());
+                return obj;
+            case JsonArray array:
+                for (var i = 0; i < array.Count; i++)
+                    if (array[i] is { } item) array[i] = WithUnixLineBreaks(item.DeepClone());
+                return array;
+            case JsonValue value when value.TryGetValue<string>(out var text) && text.Contains('\r'):
+                return JsonValue.Create(text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'))!;
+            default:
+                return node;
+        }
     }
 
     [Fact]
