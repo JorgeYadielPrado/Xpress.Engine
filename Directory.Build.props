@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 0.x: la API pública aún puede cambiar. En 1.0.0 se fija y se activa PackageValidationBaselineVersion. -->
+    <Version>0.9.0</Version>
   </PropertyGroup>
   <!-- Open source: Apache-2.0 (LICENSE y NOTICE en la raíz). -->
   <PropertyGroup>
