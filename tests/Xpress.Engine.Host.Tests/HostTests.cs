@@ -683,15 +683,19 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
     }
 
     [Theory]
-    [InlineData("ANA", @"E:\", "ANA (E:)")]                       // el alias, con su letra detrás
-    [InlineData("DATOS (D:)", @"D:\", "DATOS (D:)")]              // la etiqueta ya la trae: no se repite
-    [InlineData("Fotos", @"e:\Fotos", "Fotos (E:)")]              // una carpeta dentro del disco, también
-    [InlineData("Copias · Fotos", @"F:\Copias\Fotos", "Copias (F:) · Fotos")]   // detrás de lo que se enseña
-    [InlineData("Este Mac", "/Users/ana", "Este Mac")]            // sin letra: tal cual
-    [InlineData("Pixel 8", "mtp://SERIE/int", "Pixel 8")]
-    [InlineData("Datos", @"\\servidor\datos", "Datos")]
-    public void A_target_name_always_carries_its_drive_letter(string name, string root, string expected) =>
-        Assert.Equal(expected, Services.SnapshotBuilder.WithDriveLetter(name, root));
+    [InlineData("ANA", @"E:\", null, "ANA (E:)")]                       // el alias, con su letra detrás
+    [InlineData("DATOS (D:)", @"D:\", null, "DATOS (D:)")]              // la etiqueta ya la trae: no se repite
+    [InlineData("Fotos", @"e:\Fotos", null, "Fotos (E:)")]              // una carpeta dentro del disco, también
+    [InlineData("Copias · Fotos", @"F:\Copias\Fotos", null, "Copias (F:) · Fotos")]   // detrás de lo que se enseña
+    [InlineData("Este Mac", "/Users/ana", null, "Este Mac")]            // sin letra: tal cual
+    [InlineData("Pixel 8", "mtp://SERIE/int", null, "Pixel 8")]
+    [InlineData("Datos", @"\\servidor\datos", null, "Datos")]
+    [InlineData("ANA", @"E:\", @"E:\", "ANA (E:)")]                    // la unidad misma
+    [InlineData("Fotos", @"E:\Fotos", @"E:\", "Fotos (E:)")]           // dentro de una unidad: su letra
+    // Un volumen montado en una carpeta de C: (en el CI, el disco de prueba en %TEMP%): esa C: no es suya.
+    [InlineData("DATOS", @"C:\Temp\xnet\DATOS", @"C:\Temp\xnet\DATOS", "DATOS")]
+    public void A_target_name_always_carries_its_drive_letter(string name, string root, string? deviceRoot, string expected) =>
+        Assert.Equal(expected, Services.SnapshotBuilder.WithDriveLetter(name, root, deviceRoot));
 
     /// <summary>
     /// Un disco de otro equipo vive en la carpeta temporal (en Windows, dentro de C:): esa letra no es la

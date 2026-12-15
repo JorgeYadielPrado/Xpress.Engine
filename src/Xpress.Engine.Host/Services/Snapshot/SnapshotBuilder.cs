@@ -67,7 +67,7 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
     private TargetView Target(TargetSnapshot t)
     {
         var name = devices.TargetName(t);
-        return Target(t, name);
+        return Target(t, name, devices.DeviceOf(t.Root)?.Root);
     }
 
     /// <summary>
@@ -76,10 +76,13 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
     /// un celular, una ruta de red, un disco de otro equipo), el nombre tal cual. Va detrás de la primera parte, antes de « · », que
     /// es la que enseña la interfaz.
     /// </summary>
-    internal static string WithDriveLetter(string name, string root)
+    /// <param name="deviceRoot">
+    /// La raíz del dispositivo que contiene el destino, si se conoce. La letra es la suya: si no es una
+    /// unidad (un volumen montado en una carpeta), la C: de la carpeta no es su letra y no se pone.
+    /// </param>
+    internal static string WithDriveLetter(string name, string root, string? deviceRoot = null)
     {
-        if (root.Length < 2 || !char.IsAsciiLetter(root[0]) || root[1] != ':' || (root.Length > 2 && root[2] is not ('\\' or '/')))
-            return name;
+        if (!HasDriveLetter(root) || deviceRoot is not null && !IsDriveRoot(deviceRoot)) return name;
         // Un disco de otro equipo se monta en la carpeta temporal (C: en Windows): esa letra no es la suya.
         if (Network.RemoteDeviceProvider.IsRemoteRoot(root)) return name;
         var letter = $"({char.ToUpperInvariant(root[0])}:)";
@@ -88,11 +91,18 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         return cut < 0 ? $"{name} {letter}" : $"{name[..cut]} {letter}{name[cut..]}";
     }
 
-    private TargetView Target(TargetSnapshot t, string name) => new()
+    // «X:» al principio de la ruta.
+    private static bool HasDriveLetter(string path) =>
+        path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && (path.Length == 2 || path[2] is '\\' or '/');
+
+    // La raíz de una unidad: «E:» o «E:\».
+    private static bool IsDriveRoot(string path) => HasDriveLetter(path) && path.Length <= 3;
+
+    private TargetView Target(TargetSnapshot t, string name, string? deviceRoot = null) => new()
     {
         Id = t.Id,
         Root = t.Root,
-        Name = WithDriveLetter(t.Alias ?? name, t.Root),
+        Name = WithDriveLetter(t.Alias ?? name, t.Root, deviceRoot),
         Alias = t.Alias,
         DeviceName = name,
         Mode = t.IsIsolated ? "isolated" : "shared",
