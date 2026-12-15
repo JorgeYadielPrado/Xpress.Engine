@@ -13,7 +13,7 @@ internal sealed class Transfer
         Job = job;
         Target = target;
         Volume = volume;
-        File = file;
+        _file = file;
         DestinationPath = destinationPath;
     }
 
@@ -29,14 +29,39 @@ internal sealed class Transfer
     /// Tamaño y fecha del origen. Se vuelven a leer al empezar cada intento, por si el fichero
     /// cambió desde que se planificó. Se cambia bajo <see cref="CopyEngine.Sync"/>.
     /// </summary>
-    public SourceFile File { get; set; }
+    public SourceFile File
+    {
+        get => _file;
+        set
+        {
+            if (Tracked) Job.Track(this, State, State, _file.Length, value.Length);
+            _file = value;
+        }
+    }
+
+    private SourceFile _file;
 
     /// <summary>Cuándo empezó a escribirse (el último intento).</summary>
     public DateTime? StartedUtc { get; set; }
 
     public TransferInfo Info => new(Id, Job.Id, Target.Id, File.FullPath, DestinationPath, File.Length);
 
-    public TransferState State { get; set; } = TransferState.Pending;
+    /// <summary>Su estado. Al cambiar, mueve los contadores de su tirada (<see cref="CopyJob.GetProgress"/>).</summary>
+    public TransferState State
+    {
+        get => _state;
+        set
+        {
+            if (value == _state) return;
+            if (Tracked) Job.Track(this, _state, value, _file.Length, _file.Length);
+            _state = value;
+        }
+    }
+
+    private TransferState _state = TransferState.Pending;
+
+    /// <summary>Ya cuenta en su tirada (<see cref="CopyJob.Attach"/>).</summary>
+    public bool Tracked { get; set; }
 
     /// <summary>Ya se entregó a este destino en la sesión: se copia, pero no cuenta. Bajo <see cref="CopyEngine.Sync"/>.</summary>
     public bool Repeat { get; set; }

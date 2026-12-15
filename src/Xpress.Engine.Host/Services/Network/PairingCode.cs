@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Services.Network;
 /// equipo demuestra que lo sabe con un HMAC ligado a la huella del certificado que ve
 /// (<see cref="Proof"/>), así que un intermediario con otro certificado no lo puede usar.
 /// </summary>
-public sealed class PairingCode(TimeSpan lifetime, TimeProvider? clock = null)
+internal sealed class PairingCode(TimeSpan lifetime, TimeProvider? clock = null)
 {
     // Sin 0/O, 1/I/L ni U: se dicta y se teclea sin dudas.
     private const string Alphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789";

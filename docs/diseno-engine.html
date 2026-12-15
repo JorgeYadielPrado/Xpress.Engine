@@ -305,7 +305,7 @@ engine.SetParallelReads(<span class="s">@"N:\"</span>, <span class="s">4</span>)
 <p>Al encolar una tirada en un destino, el planificador pregunta su espacio libre (<code>ITargetDriver.FreeSpace</code>) y le resta lo que aún falta por escribir en él (lo pendiente y las recopias, menos lo ya escrito de lo que está en curso). La tirada va en <b>orden natural</b> («Cap 2» antes que «Cap 10»), que es también el orden de la cola y de la lista de trabajo. Se <b>corta en orden</b>: desde el primer fichero que no cabe, ese y todo lo que lo sigue en la tirada hacia ese destino van a su lista <b>«No caben»</b>. No se salta un fichero grande para meter otros más pequeños detrás: una serie no se salta capítulos.</p>
 <ul>
 <li>No es un fallo: no va a fallidos ni suma en <code>FilesFailed</code>, y no cuenta en los contadores del dispositivo (no está ni va a estar en él). La foto lo da aparte (<code>FilesNoRoom</code>, <code>BytesNoRoom</code>), la lista de trabajo lo muestra con <code>WorkState.NoRoom</code> y <code>JobResult.NoRoom</code> lo cuenta. Sale un solo evento por destino y tirada, <code>FilesNoRoom</code>, no uno por fichero.</li>
-<li>Se ve con <code>Target.GetNoRoom()</code>, se vuelve a encolar con <code>Target.RequeueNoRoom(ids)</code> (todo si no se pasan ids), se quita con <code>RemoveFromWork</code> y se vacía con <code>ClearNoRoom()</code>. Re-encolar vuelve a planificar esos ficheros con sus mismas rutas: lo que siga sin caber vuelve a la lista, en orden (evento <code>NoRoomRequeued</code>). Una ruta del destino sale una sola vez.</li>
+<li>Se ve con <code>target.WorkList.GetNoRoom()</code>, se vuelve a encolar con <code>RequeueNoRoom(ids)</code> (todo si no se pasan ids), se quita con <code>Remove</code> y se vacía con <code>ClearNoRoom()</code>. Re-encolar vuelve a planificar esos ficheros con sus mismas rutas: lo que siga sin caber vuelve a la lista, en orden (evento <code>NoRoomRequeued</code>). Una ruta del destino sale una sola vez.</li>
 <li>Con <code>TargetConfig.AutoRequeueNoRoom</code> (por defecto, activado) entra sola cuando puede haber sitio nuevo: se borró algo en el destino (desde la app, por Espejo/Sincronizar o desde fuera), se reconectó o se quedó sin trabajo. Además, el libre que el engine mide de fondo (con el destino quieto, como mucho cada <code>EngineTimings.FreeSpaceInterval</code>, 5 s) lo re-encola si ya cabe lo primero: así entra también cuando el sitio llega sin aviso (un borrado desde fuera que el explorador no vio, o un disco que suelta tarde lo borrado). Si lo primero de la lista ya cabe, se re-encola; si no, no se toca. Los avisos seguidos se agrupan.</li>
 <li>Al mover, el origen de lo que no cupo se queda (no está en todos sus destinos). Re-encolar desde «No caben» copia, no mueve.</li>
 <li>Si el destino no sabe su espacio libre (<code>FreeSpace</code> devuelve null o falla: un teléfono, un PC remoto que no responde), no se comprueba: se encola todo, como siempre. Un disco lleno de verdad al escribir sigue siendo un fallo (<code>DiskFull</code>).</li>
@@ -389,7 +389,7 @@ engine.SetParallelReads(<span class="s">@"N:\"</span>, <span class="s">4</span>)
 <tr><td><code>Read.Shared()</code> sin retraso</td><td>64 MB</td><td>Retraso máximo de un destino compartido antes de aplicar la política del lento.</td></tr>
 <tr><td><code>TargetConfig.WriteMode</code></td><td><code>Buffered</code></td><td>Funciona en cualquier destino y sistema; <code>Unbuffered</code> se activa a mano.</td></tr>
 <tr><td><code>TargetConfig.Verify</code></td><td><code>Size</code></td><td>Comprobar el tamaño final no cuesta nada.</td></tr>
-<tr><td><code>TargetConfig.AutoRequeueNoRoom</code></td><td>activado</td><td>Lo que no cupo («No caben») entra solo, en orden, cuando hay sitio: al borrar en el destino (desde la app o desde fuera), al reconectarse o al terminar su trabajo. Sin sondeo. Apagado, solo con <code>Target.RequeueNoRoom</code>.</td></tr>
+<tr><td><code>TargetConfig.AutoRequeueNoRoom</code></td><td>activado</td><td>Lo que no cupo («No caben») entra solo, en orden, cuando hay sitio: al borrar en el destino (desde la app o desde fuera), al reconectarse o al terminar su trabajo. Sin sondeo. Apagado, solo con <code>target.WorkList.RequeueNoRoom</code>.</td></tr>
 <tr><td><code>TargetConfig.SmallFiles</code></td><td><code>Direct</code></td><td>Cómo copia un destino los ficheros pequeños. <code>Direct</code>, como la suite: el destino copia él mismo cada uno entero (el driver de disco deja copiar al sistema: <code>File.Copy</code>, en Windows <code>CopyFileEx</code>), de uno en uno y en orden, sin pasar por el lector ni ocupar RAM del engine; comprueba el tamaño y renombra, pero no asegura cada fichero en el disco (un apagón a mitad puede dejar el último con su nombre sin estar entero). Solo en discos compartidos: los teléfonos y las memorias aisladas leen y escriben siempre por su cuenta. <code>Shared</code>: por el lector, como los grandes, y asegurado en el disco antes de renombrar.</td></tr>
 <tr><td><code>TargetConfig.SmallFileLimit</code></td><td>1 MB</td><td>Hasta qué tamaño un fichero es pequeño: va según <code>SmallFiles</code> y, por el lector, se escribe con caché aunque el destino escriba sin ella.</td></tr>
 <tr><td>Escritura con <code>.xpart</code></td><td>activada</td><td>Un fichero con su nombre final siempre está completo.</td></tr>
@@ -437,20 +437,16 @@ engine.SetParallelReads(<span class="s">@"N:\"</span>, <span class="s">4</span>)
 
 <span class="k">var</span> job = engine.Copy([<span class="s">@"D:\Series\The Show\T01"</span>], [externo, usb]);   <span class="c">// el lector de D: lo crea el engine</span>
 
-<span class="k">await foreach</span> (<span class="k">var</span> e <span class="k">in</span> engine.Events)
-{
-    <span class="k">switch</span> (e)
-    {
-        <span class="k">case</span> <span class="t">FileCompleted</span> f: Console.WriteLine(<span class="s">$"✓ {f.Target.Root} {f.Path}"</span>); <span class="k">break</span>;
-        <span class="k">case</span> <span class="t">FileFailed</span> f:    Console.WriteLine(<span class="s">$"✕ {f.Path}: {f.Reason}"</span>);    <span class="k">break</span>;
-        <span class="k">case</span> <span class="t">JobFinished</span>:     <span class="k">return</span>;
-    }
-}
+<span class="c">// Sus eventos desde que se creó (no hace falta suscribirse antes); acaba sola con JobFinished</span>
+<span class="k">await foreach</span> (<span class="k">var</span> e <span class="k">in</span> job.ReadEventsAsync())
+    Console.WriteLine(engine.Describe(e));   <span class="c">// «E01.mkv copiado a E:\», en el idioma del motor</span>
+
+<span class="k">var</span> p = job.GetProgress();   <span class="c">// para una barra: ficheros, bytes y %; no recorre nada</span>
 
 <span class="c">// En cualquier momento, desde la UI:</span>
 usb.Pause();  usb.Resume();  externo.Priority = <span class="s">10</span>;  job.CancelFile(fileId);
 celular.Pause(PauseAt.NextFile);   <span class="c">// termina el fichero en curso y para (soltar un teléfono para explorarlo)</span>
-engine.AddFiles(job, <span class="s">@"D:\Pelis\Estreno.mkv"</span>);   <span class="c">// ficheros en vivo</span>
+job.Add(<span class="s">@"D:\Pelis\Estreno.mkv"</span>);   <span class="c">// ficheros en vivo</span>
 
 <span class="c">// Mover: el origen se quita cuando externo y usb lo tienen completo</span>
 engine.Copy([<span class="s">@"D:\Fotos"</span>], [externo, usb], <span class="k">new</span> <span class="t">CopyOptions</span> { Move = <span class="k">new</span> <span class="t">MoveOptions</span>() });

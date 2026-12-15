@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// Encender y apagar la página en vivo desde la interfaz local. La página en sí la sirve
 /// <see cref="LiveServer"/> en su propio puerto, sin nada de esta API.
 /// </summary>
-public static class LiveEndpoints
+internal static class LiveEndpoints
 {
     public sealed record LiveRequest(bool? Enabled, bool? ShowFiles);
 

@@ -6,6 +6,15 @@ using System.Resources;
 namespace Xpress.Engine.Copy.Internal;
 
 /// <summary>Una razón: su código estable y su texto ya traducido.</summary>
+/// <summary>Las frases de los eventos (<see cref="CopyEngine.Describe(CopyEvent)"/>).</summary>
+internal enum EventText
+{
+    FileStarted, FileCompleted, FileRecopied, FileSkipped, FileRetrying, FileFailed, FileCancelled,
+    FileRequeued, FilesNoRoom, NoRoomRequeued, TargetDisconnected, SourceSwitched, TargetReconnected,
+    ReconnectAmbiguous, SessionFound, SessionReset, DuplicateIdentity, ItemFailed, FileDeleted,
+    FileMoved, JobFinished, SourceRemoved, SourceRecycled, SourceKept,
+}
+
 internal readonly record struct Reason(ReasonCode Code, string Text);
 
 /// <summary>
@@ -90,6 +99,24 @@ internal sealed class Texts
         if (error.Data[MessageKey] is MessageCode message) return Format(message, ArgsOf(error));
         if (error is ReasonIOException || error.Data[ReasonKey] is ReasonCode) return Reason(error).Text;
         return error.Message;
+    }
+
+    /// <summary>La clave en los recursos de la frase de un evento.</summary>
+    public static string KeyOf(EventText text) => "Event_" + text;
+
+    /// <summary>La frase de un evento (<see cref="CopyEngine.Describe(CopyEvent)"/>).</summary>
+    public string Event(EventText text, params object?[] args) => Text(KeyOf(text), args);
+
+    /// <summary>Un tamaño legible en este idioma: 512 B, 3,4 MB, 1,2 GB.</summary>
+    public string Size(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = 0;
+        while (Math.Abs(value) >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return unit == 0
+            ? string.Format(_culture, "{0} {1}", bytes, units[0])
+            : string.Format(_culture, "{0:0.#} {1}", value, units[unit]);
     }
 
     internal static object?[] ArgsOf(Exception error) => error.Data[ArgsKey] as object?[] ?? [];

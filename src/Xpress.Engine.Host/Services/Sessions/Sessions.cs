@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services;
 /// vez anterior pasa a <c>recovery.json</c> hasta que el operador decide: continuar, guardarlo con
 /// un nombre o descartarlo.
 /// </summary>
-public sealed class Sessions
+internal sealed class Sessions
 {
     private static readonly char[] Invalid = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
     private readonly Lock _sync = new();

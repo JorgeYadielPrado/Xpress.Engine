@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Salud del engine y memoria del proceso.</summary>
-public static class HealthEndpoints
+internal static class HealthEndpoints
 {
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
     {
@@ -25,7 +25,7 @@ public static class HealthEndpoints
                 {
                     mode = EngineStatus.MemoryModeText(engine),
                     blockMemory = engine.Options.BlockMemory == BlockMemory.Native ? "native" : "managed",
-                    nativeLive = engine.NativeLiveBytes,
+                    nativeLive = engine.Memory.NativeLiveBytes,
                     sharedRamInUse = snapshot.SharedRamInUse,
                     sharedRamCapacity = snapshot.SharedRamCapacity,
                     sharedRamRetained = snapshot.SharedRamRetained,

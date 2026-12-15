@@ -49,10 +49,10 @@
 </ul>
 
 <h2>Lista de trabajo</h2>
-<p><code>target.GetWork()</code> da lo que tiene un destino: lo pendiente en orden de cola, lo que se escribe y lo hecho, con su estado. <code>target.WorkCount</code> solo cuenta. Sobre ella se actúa por <code>Id</code>:</p>
-<pre><code>target.CopyFirst(id);              // al frente de su cola
-target.CancelFile(id);
-target.RemoveFromWork([id1, id2]); // quitar de la lista lo que ya no interesa</code></pre>
+<p><code>target.WorkList.GetItems()</code> da lo que tiene un destino: lo pendiente en orden de cola, lo que se escribe y lo hecho, con su estado. <code>target.WorkList.Count</code> solo cuenta. Sobre ella se actúa por <code>Id</code>:</p>
+<pre><code>target.WorkList.CopyFirst(id);     // al frente de su cola
+target.WorkList.Cancel(id);
+target.WorkList.Remove([id1, id2]); // quitar de la lista lo que ya no interesa</code></pre>
 
 <h2>Historial del día</h2>
 <p>Con <code>EngineOptions.HistoryDir</code>, cada fichero copiado, fallido, borrado o movido queda anotado en un fichero JSON Lines por día, con el dispositivo (su identidad y etiquetas) y la sesión. Sirve para estadísticas y cobros. Se escribe en segundo plano: el motor nunca espera al disco.</p>
@@ -101,10 +101,10 @@ target.RemoveFromWork([id1, id2]); // quitar de la lista lo que ya no interesa</
 </ul>
 
 <h2>Work list</h2>
-<p><code>target.GetWork()</code> returns what a target has: pending items in queue order, what is being written and what is done, with their state. <code>target.WorkCount</code> only counts. You act on it by <code>Id</code>:</p>
-<pre><code>target.CopyFirst(id);              // to the front of its queue
-target.CancelFile(id);
-target.RemoveFromWork([id1, id2]); // drop what is no longer wanted</code></pre>
+<p><code>target.WorkList.GetItems()</code> returns what a target has: pending items in queue order, what is being written and what is done, with their state. <code>target.WorkList.Count</code> only counts. You act on it by <code>Id</code>:</p>
+<pre><code>target.WorkList.CopyFirst(id);     // to the front of its queue
+target.WorkList.Cancel(id);
+target.WorkList.Remove([id1, id2]); // drop what is no longer wanted</code></pre>
 
 <h2>Daily history</h2>
 <p>With <code>EngineOptions.HistoryDir</code>, every file copied, failed, deleted or moved is recorded in one JSON Lines file per day, with the device (its identity and labels) and the session. It is meant for statistics and billing. It is written in the background: the engine never waits for the disk.</p>

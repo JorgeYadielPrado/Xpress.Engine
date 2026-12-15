@@ -78,8 +78,8 @@ public sealed class NoRoomTests
         target.Pause();
 
         var job = engine.Copy([Path.Combine(src.Path, "Serie")], [target]);
-        await WaitUntilAsync(() => target.WorkCount == 3, "se encola todo");
-        Assert.Equal(["Cap 1.bin", "Cap 2.bin", "Cap 10.bin"], target.GetWork().Select(w => Path.GetFileName(w.Path)));
+        await WaitUntilAsync(() => target.WorkList.Count == 3, "se encola todo");
+        Assert.Equal(["Cap 1.bin", "Cap 2.bin", "Cap 10.bin"], target.WorkList.GetItems().Select(w => Path.GetFileName(w.Path)));
 
         target.Resume();
         await job.Completion.WaitAsync(Timeout, Ct);
@@ -105,9 +105,9 @@ public sealed class NoRoomTests
         // Sitio nuevo sin aviso: borrado desde fuera sin que el explorador lo vea, o un disco que
         // suelta tarde lo borrado. El libre que se mide de fondo lo nota y lo de «No caben» entra solo.
         driver.Capacity = 2_000_000;
-        await WaitUntilAsync(() => target.GetNoRoom().Count == 0
+        await WaitUntilAsync(() => target.WorkList.GetNoRoom().Count == 0
             && File.Exists(Path.Combine(dst.Path, Rel(1))) && File.Exists(Path.Combine(dst.Path, Rel(2))), "«No caben» entra solo");
-        await WaitUntilAsync(() => target.GetWork().All(w => w.State == WorkState.Done), "copiados");
+        await WaitUntilAsync(() => target.WorkList.GetItems().All(w => w.State == WorkState.Done), "copiados");
         Assertions.NoPartials(dst.Path);
     }
 
@@ -129,8 +129,8 @@ public sealed class NoRoomTests
         Assert.True(File.Exists(Path.Combine(dst.Path, Rel(0))));
         Assert.False(File.Exists(Path.Combine(dst.Path, Rel(2))));
         Assert.Empty(log.Of<FileFailed>());
-        Assert.Equal([Rel(1), Rel(2)], target.GetNoRoom().Select(n => n.Path));
-        Assert.Equal([Path.Combine(show, Name(1)), Path.Combine(show, Name(2))], target.GetNoRoom().Select(n => n.Source));
+        Assert.Equal([Rel(1), Rel(2)], target.WorkList.GetNoRoom().Select(n => n.Path));
+        Assert.Equal([Path.Combine(show, Name(1)), Path.Combine(show, Name(2))], target.WorkList.GetNoRoom().Select(n => n.Source));
 
         var summary = Assert.Single(log.Of<FilesNoRoom>());
         Assert.Equal((target.Id, 2, 700_000L), (summary.TargetId, summary.Files, summary.Bytes));
@@ -139,13 +139,13 @@ public sealed class NoRoomTests
         var snap = engine.GetSnapshot().Targets.Single();
         Assert.Equal((1, 1, 100_000L, 0), (snap.FilesDone, snap.FilesTotal, snap.BytesTotal, snap.FilesFailed));
         Assert.Equal((2, 700_000L), (snap.FilesNoRoom, snap.BytesNoRoom));
-        Assert.Equal(2, target.GetWork().Count(w => w.State == WorkState.NoRoom));
-        Assert.Equal(3, target.WorkCount);
+        Assert.Equal(2, target.WorkList.GetItems().Count(w => w.State == WorkState.NoRoom));
+        Assert.Equal(3, target.WorkList.Count);
 
         // Terminar no la re-encola sola: el primero sigue sin caber.
         await Task.Delay(300, Ct);
         Assert.Empty(log.Of<NoRoomRequeued>());
-        Assert.Equal(2, target.GetNoRoom().Count);
+        Assert.Equal(2, target.WorkList.GetNoRoom().Count);
     }
 
     [Fact]
@@ -161,13 +161,13 @@ public sealed class NoRoomTests
         target.Pause();
 
         var first = engine.Copy([Path.Combine(src.Path, "One")], [target]);
-        await WaitUntilAsync(() => target.WorkCount == 1, "la primera tirada se encola");
+        await WaitUntilAsync(() => target.WorkList.Count == 1, "la primera tirada se encola");
         var second = engine.Copy([Path.Combine(src.Path, "Two")], [target]);
-        await WaitUntilAsync(() => target.GetNoRoom().Count == 1, "la segunda no cabe: la primera ya ocupa su sitio");
+        await WaitUntilAsync(() => target.WorkList.GetNoRoom().Count == 1, "la segunda no cabe: la primera ya ocupa su sitio");
 
         target.Resume();
         await Task.WhenAll(first.Completion, second.Completion).WaitAsync(Timeout, Ct);
-        Assert.Equal(Path.Combine("Two", "b.bin"), Assert.Single(target.GetNoRoom()).Path);
+        Assert.Equal(Path.Combine("Two", "b.bin"), Assert.Single(target.WorkList.GetNoRoom()).Path);
     }
 
     [Fact]
@@ -181,24 +181,24 @@ public sealed class NoRoomTests
         await using var log = await EventLog.StartAsync(engine);
         var target = engine.AddTarget(driver, new TargetConfig { AutoRequeueNoRoom = false });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(2, target.GetNoRoom().Count);
+        Assert.Equal(2, target.WorkList.GetNoRoom().Count);
 
         // Sitio para B, no para C: entra B y C vuelve a la lista.
         driver.Capacity = 700_000;
-        var job = target.RequeueNoRoom();
+        var job = target.WorkList.RequeueNoRoom();
         Assert.NotNull(job);
         var result = await job.Completion.WaitAsync(Timeout, Ct);
         Assert.Equal(new JobResult(1, 0, 0, 0, NoRoom: 1), result);
-        Assert.Equal(Rel(2), Assert.Single(target.GetNoRoom()).Path);
+        Assert.Equal(Rel(2), Assert.Single(target.WorkList.GetNoRoom()).Path);
         var requeued = Assert.Single(log.Of<NoRoomRequeued>());
         Assert.Equal((2, 700_000L, false), (requeued.Files, requeued.Bytes, requeued.Auto));
 
         driver.Capacity = 10_000_000;
-        await target.RequeueNoRoom()!.Completion.WaitAsync(Timeout, Ct);
-        Assert.Empty(target.GetNoRoom());
+        await target.WorkList.RequeueNoRoom()!.Completion.WaitAsync(Timeout, Ct);
+        Assert.Empty(target.WorkList.GetNoRoom());
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
         Assertions.NoPartials(dst.Path);
-        Assert.Null(target.RequeueNoRoom());   // nada más que re-encolar
+        Assert.Null(target.WorkList.RequeueNoRoom());   // nada más que re-encolar
         Assert.Equal(3, engine.GetSnapshot().Targets.Single().FilesDone);
     }
 
@@ -214,13 +214,13 @@ public sealed class NoRoomTests
         await using var log = await EventLog.StartAsync(engine);
         var target = engine.AddTarget(driver);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(Rel(2), Assert.Single(target.GetNoRoom()).Path);
+        Assert.Equal(Rel(2), Assert.Single(target.WorkList.GetNoRoom()).Path);
 
-        target.Delete([Rel(1)], cancellationToken: TestContext.Current.CancellationToken);   // libera 300: C ya cabe
+        target.Explorer.Delete([Rel(1)], cancellationToken: TestContext.Current.CancellationToken);   // libera 300: C ya cabe
 
         await log.WaitForAsync(e => e is NoRoomRequeued { Auto: true }, Timeout);
         await WaitUntilAsync(() => File.Exists(Path.Combine(dst.Path, Rel(2))), "C se copia solo");
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
         Assert.Equal(File.ReadAllBytes(Path.Combine(show, Name(2))), File.ReadAllBytes(Path.Combine(dst.Path, Rel(2))));
     }
 
@@ -235,16 +235,16 @@ public sealed class NoRoomTests
         await using var log = await EventLog.StartAsync(engine);
         var target = engine.AddTarget(driver);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Single(target.GetNoRoom());
+        Assert.Single(target.WorkList.GetNoRoom());
 
-        target.Browse("Show");   // el explorador conoce la carpeta
+        target.Explorer.Browse("Show");   // el explorador conoce la carpeta
         File.Delete(Path.Combine(dst.Path, Rel(1)));
         // Al volver a mirarla ve que falta: se borró desde fuera.
-        await WaitUntilAsync(() => target.Browse("Show").Entries.All(e => e.Name != Name(1)), "el explorador ve el borrado");
+        await WaitUntilAsync(() => target.Explorer.Browse("Show").Entries.All(e => e.Name != Name(1)), "el explorador ve el borrado");
 
         await log.WaitForAsync(e => e is NoRoomRequeued { Auto: true }, Timeout);
         await WaitUntilAsync(() => File.Exists(Path.Combine(dst.Path, Rel(2))), "C se copia solo");
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
     }
 
     [Fact]
@@ -259,11 +259,11 @@ public sealed class NoRoomTests
         var target = engine.AddTarget(driver, new TargetConfig { AutoRequeueNoRoom = false });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
 
-        target.Delete([Rel(1)], cancellationToken: TestContext.Current.CancellationToken);
+        target.Explorer.Delete([Rel(1)], cancellationToken: TestContext.Current.CancellationToken);
         await Task.Delay(500, Ct);
 
         Assert.Empty(log.Of<NoRoomRequeued>());
-        Assert.Single(target.GetNoRoom());
+        Assert.Single(target.WorkList.GetNoRoom());
         Assert.False(File.Exists(Path.Combine(dst.Path, Rel(2))));
     }
 
@@ -277,18 +277,18 @@ public sealed class NoRoomTests
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(driver, new TargetConfig { AutoRequeueNoRoom = false });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal([Rel(1), Rel(2), Rel(3)], target.GetNoRoom().Select(n => n.Path));
+        Assert.Equal([Rel(1), Rel(2), Rel(3)], target.WorkList.GetNoRoom().Select(n => n.Path));
 
         // Tirar otra vez lo mismo no la duplica: manda la última tirada.
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal([Rel(1), Rel(2), Rel(3)], target.GetNoRoom().Select(n => n.Path));
+        Assert.Equal([Rel(1), Rel(2), Rel(3)], target.WorkList.GetNoRoom().Select(n => n.Path));
 
-        var c = target.GetNoRoom().Single(n => n.Path == Rel(2));
-        Assert.Equal(1, target.RemoveFromWork([c.Id]));
-        Assert.Equal([Rel(1), Rel(3)], target.GetNoRoom().Select(n => n.Path));
-        Assert.Equal(2, target.ClearNoRoom());
-        Assert.Empty(target.GetNoRoom());
-        Assert.Equal(0, target.ClearNoRoom());
+        var c = target.WorkList.GetNoRoom().Single(n => n.Path == Rel(2));
+        Assert.Equal(1, target.WorkList.Remove([c.Id]));
+        Assert.Equal([Rel(1), Rel(3)], target.WorkList.GetNoRoom().Select(n => n.Path));
+        Assert.Equal(2, target.WorkList.ClearNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
+        Assert.Equal(0, target.WorkList.ClearNoRoom());
         Assert.Equal((0, 0L), (engine.GetSnapshot().Targets.Single().FilesNoRoom, engine.GetSnapshot().Targets.Single().BytesNoRoom));
     }
 
@@ -307,7 +307,7 @@ public sealed class NoRoomTests
         var result = await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
 
         Assert.Equal(new JobResult(3, 0, 0, 0), result);
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
     }
 
@@ -340,7 +340,7 @@ public sealed class NoRoomTests
         target.Pause();
 
         var job = engine.Copy([show], [target]);
-        await WaitUntilAsync(() => target.WorkCount == 3, "se encola todo");
+        await WaitUntilAsync(() => target.WorkList.Count == 3, "se encola todo");
         var waiting = engine.GetSnapshot().Targets.Single();
         // Mientras espera: falta todo, y al terminar quedará el libre de ahora menos eso.
         Assert.Equal(600_000, waiting.BytesRemaining);
@@ -392,7 +392,7 @@ public sealed class NoRoomTests
         await using var again = CopyEngine.Create();
         again.Restore(saved);
         var restored = again.Targets.Single();
-        Assert.Equal([Rel(1), Rel(2)], restored.GetNoRoom().Select(n => n.Path));
+        Assert.Equal([Rel(1), Rel(2)], restored.WorkList.GetNoRoom().Select(n => n.Path));
         Assert.False(restored.Config.AutoRequeueNoRoom);
     }
 }

@@ -1,14 +1,13 @@
 using Xpress.Engine.Host;
 using System.Globalization;
 using Xpress.Engine.Copy;
-using Xpress.Engine.Copy.Internal;
 
 namespace Xpress.Engine.Server;
 
 /// <summary>
 /// Modo demo (para pruebas, nunca se activa solo): frena la escritura o la lectura para poder ver con
 /// calma lo que pasa (cambiar lector, pausas, ayudantes…). Se enchufa al crear el engine con la
-/// costura de E/S interna (<see cref="IEngineIo"/>), la misma que usan los tests.
+/// freno de diagnóstico del engine (<see cref="IIoThrottle"/>).
 /// </summary>
 public static class DemoMode
 {
@@ -24,7 +23,7 @@ public static class DemoMode
         if (write is null && read is null) return null;
         if (write is { } w) Console.WriteLine(HostTexts.Format("ConsoleDemoWrite", w));
         if (read is { } r) Console.WriteLine(HostTexts.Format("ConsoleDemoRead", r));
-        return new EngineServices { Io = new SlowIo(read, write), RecycleBin = Platform.RecycleBin.Default };
+        return new EngineServices { Throttle = new SlowIo(read, write), RecycleBin = Platform.RecycleBin.Default };
     }
 
     private static double? Rate(string variable) =>
@@ -34,30 +33,10 @@ public static class DemoMode
         mbps is { } rate ? Task.Delay(TimeSpan.FromSeconds(bytes / (rate * 1024 * 1024))) : Task.CompletedTask;
 
     /// <summary>Frena cada trozo leído o escrito a la velocidad pedida; lo demás no lo toca.</summary>
-    private sealed class SlowIo(double? readMbps, double? writeMbps) : IEngineIo
+    private sealed class SlowIo(double? readMbps, double? writeMbps) : IIoThrottle
     {
         public Task BeforeReadAsync(string path, int size) => Delay(size, readMbps);
 
-        public void OnRead(string path)
-        {
-        }
-
         public Task BeforeWriteAsync(Target target, int size) => Delay(size, writeMbps);
-
-        public void OnDelete(string path)
-        {
-        }
-
-        public void OnStarted(TransferInfo transfer)
-        {
-        }
-
-        public void OnTelemetryTick()
-        {
-        }
-
-        public void OnSecure(string destination)
-        {
-        }
     }
 }

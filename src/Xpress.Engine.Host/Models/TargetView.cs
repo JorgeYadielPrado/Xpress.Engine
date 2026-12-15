@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Models;
 
 /// <summary>Un destino en la foto (<c>/api/snapshot</c>). El orden de las propiedades es el del JSON.</summary>
-public sealed class TargetView
+internal sealed class TargetView
 {
     public int Id { get; init; }
     public required string Root { get; init; }
@@ -63,4 +63,4 @@ public sealed class TargetView
 }
 
 /// <summary>El fichero que se escribe ahora en un destino: su nombre (sin carpeta) y cuánto lleva.</summary>
-public sealed record CurrentFile(string Name, double Percent);
+internal sealed record CurrentFile(string Name, double Percent);

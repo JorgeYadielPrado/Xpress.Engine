@@ -1,6 +1,5 @@
 namespace Xpress.Engine.Copy;
 
-/// <summary>Un fichero del origen, ya expandido.</summary>
 /// <summary>Un fichero de origen y de dónde viene, para calcular su ruta en cada destino.</summary>
 /// <param name="FullPath">Ruta completa del fichero de origen.</param>
 /// <param name="Length">Tamaño en bytes.</param>
@@ -25,9 +24,11 @@ public sealed record TransferInfo(
 /// <summary>Base de todos los eventos del engine.</summary>
 public abstract record CopyEvent
 {
-    public DateTime At { get; } = DateTime.UtcNow;
+    /// <summary>Cuándo ocurrió (UTC), con el reloj del engine (<see cref="EngineServices.Clock"/>). Lo pone el engine al publicarlo.</summary>
+    public DateTime At { get; internal set; }
 }
 
+/// <summary>Un fichero empieza a escribirse en un destino.</summary>
 public sealed record FileStarted(TransferInfo Transfer) : CopyEvent;
 /// <param name="Transfer">El fichero y su destino.</param>
 /// <param name="Repeat">
@@ -52,29 +53,20 @@ public sealed record DeliveredFile(
     DateTime FirstCopiedUtc,
     DateTime LastCopiedUtc,
     int Copies);
-public sealed record FileSkipped(TransferInfo Transfer, string Reason) : CopyEvent
-{
-    /// <summary>Código estable de <c>Reason</c> (el texto va en el idioma de <see cref="EngineOptions.Culture"/>).</summary>
-    public ReasonCode Code { get; init; }
-}
+/// <summary>Un fichero no se copia a un destino (ya estaba igual, vacío…): <c>Reason</c> y <c>Code</c> dicen por qué.</summary>
+public sealed record FileSkipped(TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent;
 
 /// <summary>Falló un intento y se volverá a copiar el fichero entero.</summary>
-public sealed record FileRetrying(TransferInfo Transfer, int Attempt, string Reason) : CopyEvent
-{
-    /// <summary>Código estable de <c>Reason</c> (el texto va en el idioma de <see cref="EngineOptions.Culture"/>).</summary>
-    public ReasonCode Code { get; init; }
-}
+public sealed record FileRetrying(TransferInfo Transfer, int Attempt, ReasonCode Code, string Reason) : CopyEvent;
 
-public sealed record FileFailed(TransferInfo Transfer, string Reason) : CopyEvent
-{
-    /// <summary>Código estable de <c>Reason</c> (el texto va en el idioma de <see cref="EngineOptions.Culture"/>).</summary>
-    public ReasonCode Code { get; init; }
-}
+/// <summary>Un fichero no se pudo copiar a un destino y no se reintentará más.</summary>
+public sealed record FileFailed(TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent;
+/// <summary>Se canceló un fichero hacia un destino: no queda nada suyo a medias.</summary>
 public sealed record FileCancelled(TransferInfo Transfer) : CopyEvent;
 
 /// <summary>
 /// Al encolar una tirada en un destino no cupo todo: desde el primer fichero que no cabía, ese y lo que
-/// lo seguía en la tirada fue a su lista «No caben» (<see cref="Target.GetNoRoom"/>). Uno por destino y tirada.
+/// lo seguía en la tirada fue a su lista «No caben» (<see cref="TargetWorkList.GetNoRoom"/>). Uno por destino y tirada.
 /// </summary>
 /// <param name="JobId">El trabajo de la tirada.</param>
 /// <param name="TargetId">El destino.</param>
@@ -84,7 +76,7 @@ public sealed record FileCancelled(TransferInfo Transfer) : CopyEvent;
 public sealed record FilesNoRoom(long JobId, int TargetId, int Files, long Bytes, long Free) : CopyEvent;
 
 /// <summary>
-/// Ficheros de «No caben» que se volvieron a encolar: a mano (<see cref="Target.RequeueNoRoom"/>) o
+/// Ficheros de «No caben» que se volvieron a encolar: a mano (<see cref="TargetWorkList.RequeueNoRoom"/>) o
 /// solos al haber sitio (<see cref="TargetConfig.AutoRequeueNoRoom"/>). Lo que siga sin caber vuelve a la lista.
 /// </summary>
 /// <param name="JobId">El trabajo con lo re-encolado.</param>
@@ -95,11 +87,7 @@ public sealed record FilesNoRoom(long JobId, int TargetId, int Files, long Bytes
 public sealed record NoRoomRequeued(long JobId, int TargetId, int Files, long Bytes, bool Auto) : CopyEvent;
 
 /// <summary>Un destino compartido pausado se soltó del fichero en curso; lo copiará entero al continuar.</summary>
-public sealed record FileRequeued(TransferInfo Transfer, string Reason) : CopyEvent
-{
-    /// <summary>Código estable de <c>Reason</c> (el texto va en el idioma de <see cref="EngineOptions.Culture"/>).</summary>
-    public ReasonCode Code { get; init; }
-}
+public sealed record FileRequeued(TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent;
 
 /// <summary>Un destino se desconectó. Su sesión sigue viva y espera a que vuelva o se cancele.</summary>
 public sealed record TargetDisconnected(int TargetId, string Root) : CopyEvent;
@@ -146,14 +134,11 @@ public sealed record SessionFound(int TargetId, Guid SessionId, DateTime? Marked
 /// <summary>Se empezó una sesión nueva en un destino (<see cref="Target.ResetSession"/>): lo entregado se olvidó.</summary>
 public sealed record SessionReset(int TargetId, Guid OldSessionId, Guid NewSessionId) : CopyEvent;
 
+/// <summary>Un destino nuevo tiene la misma identidad que otro ya registrado: no se reengancha y se avisa.</summary>
 public sealed record DuplicateIdentity(int NewTargetId, int ExistingTargetId) : CopyEvent;
 
 /// <summary>Una ruta que se tiró al engine no se pudo recorrer (no existe, sin permisos...).</summary>
-public sealed record ItemFailed(long JobId, string Path, string Reason) : CopyEvent
-{
-    /// <summary>Código estable de <c>Reason</c> (el texto va en el idioma de <see cref="EngineOptions.Culture"/>).</summary>
-    public ReasonCode Code { get; init; }
-}
+public sealed record ItemFailed(long JobId, string Path, ReasonCode Code, string Reason) : CopyEvent;
 
 /// <summary>Se borró del destino un fichero que no estaba en lo tirado (Diferencias, Espejo, Sincronización).</summary>
 /// <param name="JobId">El trabajo.</param>
@@ -195,6 +180,7 @@ public sealed record RemovalPlan(int TargetId, string Root, IReadOnlyList<SyncFi
     /// </summary>
     public IReadOnlyList<long> InWork { get; init; } = [];
 
+    /// <summary>Bytes de <c>Remove</c>.</summary>
     public long RemoveBytes => Remove.Sum(f => f.Length);
 }
 
@@ -211,10 +197,13 @@ public sealed record SyncPlan(int TargetId, string Root, IReadOnlyList<string> S
     /// <summary>Código estable de <c>Refused</c> (null si se puede).</summary>
     public ReasonCode? RefusedCode { get; init; }
 
+    /// <summary>Bytes de <c>Delete</c>.</summary>
     public long DeleteBytes => Delete.Sum(f => f.Length);
+    /// <summary>Bytes de <c>Copy</c>.</summary>
     public long CopyBytes => Copy.Sum(f => f.Length);
 }
 
+/// <summary>Una tirada terminó: no le queda nada abierto. <c>Result</c> resume cómo acabó.</summary>
 public sealed record JobFinished(long JobId, JobResult Result) : CopyEvent;
 
 /// <summary>
@@ -232,8 +221,4 @@ public sealed record JobResult(int Completed, int Skipped, int Failed, int Cance
 public sealed record SourceRemoved(long JobId, string Path, bool Recycled) : CopyEvent;
 
 /// <summary>Mover: el origen se queda (algún destino no lo tiene, se canceló, cambió o no se pudo quitar).</summary>
-public sealed record SourceKept(long JobId, string Path, string Reason) : CopyEvent
-{
-    /// <summary>Código estable de <c>Reason</c>.</summary>
-    public ReasonCode Code { get; init; }
-}
+public sealed record SourceKept(long JobId, string Path, ReasonCode Code, string Reason) : CopyEvent;

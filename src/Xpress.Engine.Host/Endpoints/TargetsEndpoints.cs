@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Destinos: activarlos a mano y sus acciones (pausa, prioridad, abrir…), y la pausa general.</summary>
-public static class TargetsEndpoints
+internal static class TargetsEndpoints
 {
     public static IEndpointRouteBuilder MapTargetsEndpoints(this IEndpointRouteBuilder app)
     {

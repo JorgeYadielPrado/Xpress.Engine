@@ -6,14 +6,14 @@ using System.Text.Json;
 namespace Xpress.Engine.Host.Services.Network;
 
 /// <summary>Un equipo con la app, visto en la red o añadido a mano por su IP.</summary>
-public sealed record FoundPeer(Guid Id, string Name, string Address, int Port, bool Manual, DateTime SeenUtc);
+internal sealed record FoundPeer(Guid Id, string Name, string Address, int Port, bool Manual, DateTime SeenUtc);
 
 /// <summary>
 /// Se anuncia en la red local cada pocos segundos (UDP a la dirección de difusión de cada red) y
 /// escucha los anuncios de los demás. Solo dice «aquí estoy, soy tal, mi puerto es este»: emparejar
 /// y todo lo demás va por TLS. Un equipo que deja de anunciarse sale de la lista.
 /// </summary>
-public sealed class PeerDiscovery(EventFeed feed) : IDisposable
+internal sealed class PeerDiscovery(EventFeed feed) : IDisposable
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan Expiry = TimeSpan.FromSeconds(12);

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Ajustes de la app.</summary>
-public static class SettingsEndpoints
+internal static class SettingsEndpoints
 {
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder app)
     {

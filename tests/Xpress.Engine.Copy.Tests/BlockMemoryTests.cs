@@ -108,12 +108,12 @@ public sealed class BlockMemoryTests
             Assertions.NoPartials(dir.Path);
         }
         Assert.Equal(0, engine.GetSnapshot().SharedRamInUse);
-        Assert.True(engine.NativeLiveBytes > 0);    // guardados en el pool hasta el reposo
-        Assert.Equal(0, Rented(engine.Memory.Shared.Pool));
+        Assert.True(engine.Memory.NativeLiveBytes > 0);    // guardados en el pool hasta el reposo
+        Assert.Equal(0, Rented(engine.Ram.Shared.Pool));
 
         await engine.DisposeAsync();
 
-        Assert.Equal(0, engine.NativeLiveBytes);    // cerrar libera todo lo guardado
+        Assert.Equal(0, engine.Memory.NativeLiveBytes);    // cerrar libera todo lo guardado
     }
 
     [Fact]
@@ -127,11 +127,11 @@ public sealed class BlockMemoryTests
         var target = engine.AddTarget(dst.Path);
 
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.True(engine.NativeLiveBytes > 0);
+        Assert.True(engine.Memory.NativeLiveBytes > 0);
 
-        Assert.True(engine.Memory.ReleaseIdle());
+        Assert.True(engine.Ram.ReleaseIdle());
 
-        Assert.Equal(0, engine.NativeLiveBytes);
+        Assert.Equal(0, engine.Memory.NativeLiveBytes);
     }
 
     [Theory]
@@ -155,7 +155,7 @@ public sealed class BlockMemoryTests
             Read = isolated ? Read.Isolated(chunk: Chunk, maxRam: 1.MB()) : Read.Shared(),
             SmallFiles = SmallFileCopy.Shared,
         });
-        var pool = isolated ? target.IsolatedBudget!.Pool : engine.Memory.Shared.Pool;
+        var pool = isolated ? target.IsolatedBudget!.Pool : engine.Ram.Shared.Pool;
 
         var result = await engine.Copy([show], [target], FastRetries).Completion.WaitAsync(Timeout, Ct);
 
@@ -169,7 +169,7 @@ public sealed class BlockMemoryTests
         hang.SetResult();   // el disco «vuelve»: la escritura abandonada termina y suelta su búfer
 
         await WaitUntilAsync(() => Rented(pool) == 0);
-        Assert.True(engine.Memory.ReleaseIdle());
+        Assert.True(engine.Ram.ReleaseIdle());
         Assert.Equal(0, pool.NativeLive);
     }
 
@@ -184,12 +184,12 @@ public sealed class BlockMemoryTests
         var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, BlockMemory = BlockMemory.Native }, new EngineServices { Io = io });
         var target = engine.AddTarget(dst.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
         var job = engine.Copy([show], [target]);
-        await WaitUntilAsync(() => engine.NativeLiveBytes > 0);
+        await WaitUntilAsync(() => engine.Memory.NativeLiveBytes > 0);
 
         await engine.DisposeAsync().AsTask().WaitAsync(Timeout, Ct);
         await job.Completion.WaitAsync(Timeout, Ct);
 
-        Assert.Equal(0, engine.NativeLiveBytes);
+        Assert.Equal(0, engine.Memory.NativeLiveBytes);
         Assertions.NoPartials(dst.Path);
     }
 }

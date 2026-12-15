@@ -51,7 +51,7 @@ public sealed class BlockMemoryBenchmarks
                     process.Refresh();
                     peakWs = Math.Max(peakWs, process.WorkingSet64);
                     peakFootprint = Math.Max(peakFootprint, MacVm.Read().Footprint);
-                    peakNative = Math.Max(peakNative, engine.NativeLiveBytes);
+                    peakNative = Math.Max(peakNative, engine.Memory.NativeLiveBytes);
                     try { await Task.Delay(25, sampling.Token); } catch (OperationCanceledException) { break; }
                 }
             }, Ct);
@@ -66,7 +66,7 @@ public sealed class BlockMemoryBenchmarks
             await Task.Delay(TimeSpan.FromSeconds(4), Ct);
             process.Refresh();
             var idleWs = process.WorkingSet64;
-            var idleNative = engine.NativeLiveBytes;
+            var idleNative = engine.Memory.NativeLiveBytes;
             var idleVm = MacVm.Read();
             var gcInfo = GC.GetGCMemoryInfo();
             await sampling.CancelAsync();

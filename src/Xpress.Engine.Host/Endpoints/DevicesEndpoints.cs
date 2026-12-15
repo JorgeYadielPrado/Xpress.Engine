@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Dispositivos detectados (esto es del cliente, no del engine) y sus ajustes.</summary>
-public static class DevicesEndpoints
+internal static class DevicesEndpoints
 {
     private static string Unavailable => HostTexts.Get("DeviceUnavailable");
 

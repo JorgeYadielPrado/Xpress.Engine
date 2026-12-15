@@ -1,14 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Copy</RootNamespace>
+    <!-- net10 (LTS) y net11: el motor solo usa la BCL común a las dos. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Motor de copia multi-destino sin cuellos de botella.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Las reglas de CLAUDE.md que el compilador puede vigilar: BannedSymbols.txt. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" PrivateAssets="all" />
+    <AdditionalFiles Include="BannedSymbols.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- La guía para quien usa el motor (personas e IA) va dentro del paquete. -->
+    <None Include="AGENTS.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Copy.Tests" />
-    <!-- Solo para el modo demo del servidor de muestra (frenar la E/S con IEngineIo). -->
-    <InternalsVisibleTo Include="xpress-engine-server" />
   </ItemGroup>
 </Project>

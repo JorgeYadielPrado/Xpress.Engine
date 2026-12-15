@@ -90,7 +90,7 @@ public sealed partial class CopyEngine
         {
             job.PlanFailures++;
             _history.Device(target, HistoryEvent.Failed, Rel(path), "", 0, reason);
-            _hub.Publish(new ItemFailed(job.Id, path, reason.Text) { Code = reason.Code });
+            _hub.Publish(new ItemFailed(job.Id, path, reason.Code, reason.Text));
         }
         return placed;
     }

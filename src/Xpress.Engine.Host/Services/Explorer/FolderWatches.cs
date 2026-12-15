@@ -4,7 +4,7 @@ namespace Xpress.Engine.Host.Services;
 /// Carpetas que el explorador está mirando: se vigilan con el sistema para volver a leerlas solo si
 /// cambian. Se dejan de vigilar cuando nadie las pide en 30 s.
 /// </summary>
-public sealed class FolderWatches
+internal sealed class FolderWatches
 {
     private static readonly TimeSpan Unused = TimeSpan.FromSeconds(30);
 
@@ -30,7 +30,7 @@ public sealed class FolderWatches
             if (!create) return null;
             try
             {
-                var watch = t.Watch(path);
+                var watch = t.Explorer.Watch(path);
                 _watches[key] = (watch, DateTime.UtcNow);
                 return watch;
             }

@@ -18,7 +18,7 @@ public interface IAttachPolicy<TDevice>
     /// <summary>¿Se activa solo como destino al aparecer?</summary>
     bool ShouldAttach(TDevice device);
 
-    /// <summary>Lo da de alta como destino (<see cref="ICopyEngine.AddTarget"/>) con su configuración.</summary>
+    /// <summary>Lo da de alta como destino (<see cref="ICopyEngine.AddTarget(string, TargetConfig?, DeviceIdentity?)"/>) con su configuración.</summary>
     Target Attach(TDevice device);
 }
 
@@ -62,8 +62,11 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
     public event Action<IReadOnlyList<TDevice>>? Scanned;
 
     /// <summary>Revisa cada <paramref name="interval"/> (por defecto <see cref="DefaultInterval"/>) hasta que se pare.</summary>
-    public Task Start(CancellationToken stopping, TimeSpan? interval = null) => Task.Run(async () =>
+    public async Task Start(CancellationToken stopping, TimeSpan? interval = null)
     {
+        // Revisar puede tardar (el sistema tarda en listar): nunca en el hilo de quien llama, que
+        // puede ser el de una ventana.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         var every = interval ?? DefaultInterval;
         while (!stopping.IsCancellationRequested)
         {
@@ -71,7 +74,7 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
             catch (Exception e) { ScanFailed?.Invoke(e); }
             try { await Task.Delay(every, stopping).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
         }
-    });
+    }
 
     /// <summary>Una revisión. No se llama a la vez que <see cref="Start"/>: el bucle ya la hace.</summary>
     public void Scan()
@@ -166,12 +169,16 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
 /// </summary>
 public sealed class DefaultAttachPolicy(ICopyEngine engine, IDeviceProvider provider) : IAttachPolicy<DeviceInfo>
 {
+    /// <inheritdoc/>
     public IReadOnlyList<DeviceInfo> List() => provider.List();
 
+    /// <inheritdoc/>
     public string RootOf(DeviceInfo device) => device.Root;
 
+    /// <inheritdoc/>
     public bool ShouldAttach(DeviceInfo device) => !device.IsSystem && DevicePaths.IsFolder(device.Root);
 
+    /// <inheritdoc/>
     public Target Attach(DeviceInfo device)
     {
         var config = new TargetConfig

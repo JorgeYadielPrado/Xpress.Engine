@@ -75,7 +75,7 @@
 <p>Al terminar una copia no queda ningún <code>.xpart</code> ni RAM ocupada.</p>
 
 <h2>Errores y reintentos</h2>
-<p>El error de un fichero nunca tumba el motor ni a los demás destinos: se reintenta (<code>FileRetrying</code>) o se da por fallido (<code>FileFailed</code>). Por defecto hay 2 reintentos, tras 1 s y 3 s. Disco lleno o fichero demasiado grande para el sistema de ficheros fallan al momento, sin reintentar. <code>target.RetryFailed()</code> vuelve a intentar los fallidos.</p>
+<p>El error de un fichero nunca tumba el motor ni a los demás destinos: se reintenta (<code>FileRetrying</code>) o se da por fallido (<code>FileFailed</code>). Por defecto hay 2 reintentos, tras 1 s y 3 s. Disco lleno o fichero demasiado grande para el sistema de ficheros fallan al momento, sin reintentar. <code>target.WorkList.RetryFailed()</code> vuelve a intentar los fallidos.</p>
 
 <h2>Desconexión y sesiones</h2>
 <p>Si un destino se desconecta mientras copia, es una <strong>pausa forzada, no un fallo</strong>: no gasta reintentos, conserva su cola, su porcentaje y su media, y los demás siguen. Espera hasta volver o hasta que el cliente lo cancele.</p>
@@ -170,7 +170,7 @@
 <p>When a copy finishes, no <code>.xpart</code> and no RAM in use are left.</p>
 
 <h2>Errors and retries</h2>
-<p>An error on one file never brings down the engine or the other targets: it is retried (<code>FileRetrying</code>) or marked as failed (<code>FileFailed</code>). By default there are 2 retries, after 1 s and 3 s. A full disk or a file too large for the file system fail immediately, without retrying. <code>target.RetryFailed()</code> tries the failed ones again.</p>
+<p>An error on one file never brings down the engine or the other targets: it is retried (<code>FileRetrying</code>) or marked as failed (<code>FileFailed</code>). By default there are 2 retries, after 1 s and 3 s. A full disk or a file too large for the file system fail immediately, without retrying. <code>target.WorkList.RetryFailed()</code> tries the failed ones again.</p>
 
 <h2>Disconnection and sessions</h2>
 <p>If a target disconnects while copying, it is a <strong>forced pause, not a failure</strong>: it spends no retries, keeps its queue, percentage and average, and the others carry on. It waits until it comes back or the client cancels it.</p>

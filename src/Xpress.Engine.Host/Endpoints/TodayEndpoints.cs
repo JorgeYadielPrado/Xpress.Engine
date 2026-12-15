@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Lo copiado hoy y su informe en HTML.</summary>
-public static class TodayEndpoints
+internal static class TodayEndpoints
 {
     public static IEndpointRouteBuilder MapTodayEndpoints(this IEndpointRouteBuilder app)
     {

@@ -65,16 +65,16 @@ public sealed class PerformanceTests
     {
         await using var engine = CopyEngine.Create();
         var auto = Math.Max(7.MB(), GC.GetGCMemoryInfo().TotalAvailableMemoryBytes - 1.GB());
-        Assert.Equal(auto, engine.SharedRam);
-        Assert.Equal(MemoryMode.Bounded, engine.MemoryMode);
+        Assert.Equal(auto, engine.Memory.SharedRam);
+        Assert.Equal(MemoryMode.Bounded, engine.Memory.Mode);
 
         await using var other = CopyEngine.Create(new EngineOptions { SharedRam = 2L * 1024 * 1024 * 1024 });
-        Assert.Equal(2L * 1024 * 1024 * 1024, other.SharedRam);
-        Assert.Equal(MemoryMode.Bounded, other.MemoryMode);
+        Assert.Equal(2L * 1024 * 1024 * 1024, other.Memory.SharedRam);
+        Assert.Equal(MemoryMode.Bounded, other.Memory.Mode);
 
         // Sin tope de 4 GB: un equipo grande puede fijar un techo mucho mayor.
         await using var huge = CopyEngine.Create(new EngineOptions { SharedRam = 64L * 1024 * 1024 * 1024 });
-        Assert.Equal(64L * 1024 * 1024 * 1024, huge.SharedRam);
+        Assert.Equal(64L * 1024 * 1024 * 1024, huge.Memory.SharedRam);
     }
 
     [Fact]
@@ -216,11 +216,11 @@ public sealed class PerformanceTests
         await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 2L * 1024 * 1024, SharedChunk = Chunk });
         var ta = engine.AddTarget(a.Path);
         var tb = engine.AddTarget(b.Path);
-        var pool = engine.Memory.Shared.Pool;
+        var pool = engine.Ram.Shared.Pool;
         await engine.Copy([show], [ta, tb]).Completion.WaitAsync(Timeout, Ct);
 
         // Se reutilizan: nunca se crearon más búferes de los que caben en el presupuesto.
-        Assert.InRange((long)pool.Allocated * Chunk, Chunk, engine.Memory.Shared.Capacity);
+        Assert.InRange((long)pool.Allocated * Chunk, Chunk, engine.Ram.Shared.Capacity);
         var limit = DateTime.UtcNow + TimeSpan.FromSeconds(10);
         while (pool.Used && DateTime.UtcNow < limit) await Task.Delay(50, Ct);
         Assert.False(pool.Used, "en reposo se sueltan los búferes");

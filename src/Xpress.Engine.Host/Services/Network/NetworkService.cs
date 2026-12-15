@@ -5,19 +5,19 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 namespace Xpress.Engine.Host.Services.Network;
 
 /// <summary>Lo que se manda al emparejar: quién soy, cómo me llamas y la prueba de que sé tu código.</summary>
-public sealed record PairRequest(Guid Id, string Name, int Port, string CertificateHash, string Token, string Proof);
+internal sealed record PairRequest(Guid Id, string Name, int Port, string CertificateHash, string Token, string Proof);
 
 /// <summary>La respuesta: quién soy y con qué token me llamas.</summary>
-public sealed record PairResponse(Guid Id, string Name, string Token);
+internal sealed record PairResponse(Guid Id, string Name, string Token);
 
 /// <summary>Este equipo y lo que hay alrededor, para la interfaz.</summary>
-public sealed record NetworkStatus(bool Enabled, NetworkSelf? Self, NetworkCode? Code, IReadOnlyList<FoundPeer> Found, IReadOnlyList<NetworkPeer> Peers);
+internal sealed record NetworkStatus(bool Enabled, NetworkSelf? Self, NetworkCode? Code, IReadOnlyList<FoundPeer> Found, IReadOnlyList<NetworkPeer> Peers);
 
-public sealed record NetworkSelf(Guid Id, string Name, int Port, IReadOnlyList<string> Addresses);
+internal sealed record NetworkSelf(Guid Id, string Name, int Port, IReadOnlyList<string> Addresses);
 
-public sealed record NetworkCode(string Code, DateTimeOffset Expires);
+internal sealed record NetworkCode(string Code, DateTimeOffset Expires);
 
-public sealed record NetworkPeer(Guid Id, string Name, string Address, int Port, bool Online, string? Error, int Devices, DateTime? CheckedUtc)
+internal sealed record NetworkPeer(Guid Id, string Name, string Address, int Port, bool Online, string? Error, int Devices, DateTime? CheckedUtc)
 {
     /// <summary>El código fijo de <see cref="Error"/> (<see cref="HostError.Code"/>): la interfaz decide por él, nunca por el texto.</summary>
     public string? ErrorCode { get; init; }
@@ -30,7 +30,7 @@ public sealed record NetworkPeer(Guid Id, string Name, string Address, int Port,
 /// Emparejar, quitar y contar cómo está la red. Emparejar es mutuo: el que teclea el código le da
 /// al otro un token para llamarle y recibe el suyo; desde entonces cada uno ve los discos del otro.
 /// </summary>
-public sealed class NetworkService(
+internal sealed class NetworkService(
     XpressNetworkOptions options, PeerStore store, PairingCode code, PeerDiscovery discovery,
     RemoteDeviceProvider remote, EventFeed feed, IServer server, AgentFiles files)
 {

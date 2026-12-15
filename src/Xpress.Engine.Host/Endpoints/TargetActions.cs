@@ -17,7 +17,7 @@ internal static class TargetActions
             case "pause": target.Pause(); break;
             case "resume": target.Resume(); break;
             case "cancel": target.Cancel(); break;
-            case "retry": target.RetryFailed(); break;   // «Copiar ficheros con errores», como el Copier
+            case "retry": target.WorkList.RetryFailed(); break;   // «Copiar ficheros con errores», como el Copier
             case "priority": target.Priority = Math.Clamp(target.Priority + (delta ?? 1), 0, MaxPriority); break;
             case "unpriority": target.Priority = 0; break;   // quita la prioridad
             default: return false;

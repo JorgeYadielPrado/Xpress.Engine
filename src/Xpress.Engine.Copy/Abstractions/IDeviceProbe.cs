@@ -28,7 +28,9 @@ public sealed class FileSystemDeviceProbe : IDeviceProbe
     {
     }
 
+    /// <inheritdoc/>
     public bool RootExists(Target target) => target.Driver.RootExists();
 
+    /// <inheritdoc/>
     public bool Responds(Target target) => target.Driver.Responds();
 }

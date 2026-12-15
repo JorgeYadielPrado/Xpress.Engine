@@ -9,9 +9,10 @@ namespace Xpress.Engine.Host.Services;
 /// de <c>Xpress.Engine.Devices</c>. Aquí solo va lo de esta app: qué se activa y cómo (los ajustes)
 /// y las notas del registro.
 /// </summary>
-public sealed class AutoAttach
+internal sealed class AutoAttach : IAsyncDisposable
 {
     private readonly DeviceAttacher<Device> _attacher;
+    private Task _loop = Task.CompletedTask;
 
     public AutoAttach(CopyEngine engine, EventFeed feed, Settings settings, DeviceScanner scanner, XpressEngineHostOptions options)
     {
@@ -48,7 +49,10 @@ public sealed class AutoAttach
         };
     }
 
-    public void Start(CancellationToken stopping) => _ = _attacher.Start(stopping);
+    public void Start(CancellationToken stopping) => _loop = _attacher.Start(stopping);
+
+    /// <summary>Al cerrar el host: espera a que la revisión pare (se paró con su token).</summary>
+    public async ValueTask DisposeAsync() => await _loop.ConfigureAwait(false);
 
     /// <summary>Da de alta el dispositivo como destino desde su raíz, como el Copier: dónde queda cada cosa lo decide la estructura.</summary>
     public static Target Activate(CopyEngine engine, Settings settings, Device device, XpressEngineHostOptions? options = null)

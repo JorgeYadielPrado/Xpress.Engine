@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Models;
 
 /// <summary>Lo que se puede cambiar de los ajustes (lo que no venga, no se toca).</summary>
-public sealed record SettingsRequest(
+internal sealed record SettingsRequest(
     string? DiskStructure,
     string? MemoryStructure,
     string? CellStructure,

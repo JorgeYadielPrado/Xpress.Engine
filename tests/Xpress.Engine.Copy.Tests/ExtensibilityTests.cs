@@ -233,8 +233,8 @@ public sealed class ExtensibilityTests
         var target = engine.AddTarget(dst.Path);
         engine.Pause();
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [target]);
-        await WaitUntilAsync(() => target.GetWork().Count(w => w.State == WorkState.Queued) == 4, "cuatro en cola");
-        var queued = target.GetWork().OrderBy(w => w.Id).Select(w => Path.GetFileName(w.Path)).ToList();
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count(w => w.State == WorkState.Queued) == 4, "cuatro en cola");
+        var queued = target.WorkList.GetItems().OrderBy(w => w.Id).Select(w => Path.GetFileName(w.Path)).ToList();
         engine.Resume();
         await job.Completion.WaitAsync(Timeout, Ct);
 

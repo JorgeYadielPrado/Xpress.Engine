@@ -50,6 +50,9 @@ public sealed record EngineServices
     /// </summary>
     public IRecycleBin? RecycleBin { get; init; }
 
+    /// <summary>Frena la E/S para una demo o una prueba a mano (<see cref="IIoThrottle"/>). Por defecto, ninguno.</summary>
+    public IIoThrottle? Throttle { get; init; }
+
     /// <summary>Puntos de observación de la E/S. Solo para pruebas.</summary>
     internal IEngineIo? Io { get; init; }
 
@@ -63,6 +66,6 @@ public sealed record EngineServices
         HistorySink,
         JournalStore ?? (options.JournalPath is { } path ? new FileJournalStore(path) : null),
         Timings ?? new EngineTimings(),
-        Io ?? NoEngineIo.Instance,
+        Throttle is null ? Io ?? NoEngineIo.Instance : new ThrottledIo(Throttle, Io ?? NoEngineIo.Instance),
         RecycleBin);
 }

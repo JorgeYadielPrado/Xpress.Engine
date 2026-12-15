@@ -100,12 +100,6 @@
   <data name="BlockOverReleased" xml:space="preserve"><value>Un bloque se liberó más veces de las debidas.</value></data>
   <data name="RamBudgetExceeded" xml:space="preserve"><value>Se piden {0} bytes y el presupuesto es de {1}.</value></data>
   <data name="UnalignedWrite" xml:space="preserve"><value>Escritura sin caché en una posición no alineada ({0}).</value></data>
-  <data name="PipeEmpty" xml:space="preserve"><value>Mensaje vacío o demasiado largo.</value></data>
-  <data name="PipeInvalidJson" xml:space="preserve"><value>JSON no válido.</value></data>
-  <data name="PipeNoSources" xml:space="preserve"><value>No hay orígenes.</value></data>
-  <data name="PipeSourceNotFound" xml:space="preserve"><value>No se encuentra el origen: {0}</value></data>
-  <data name="PipeNoTargets" xml:space="preserve"><value>No hay destinos activos.</value></data>
-  <data name="PipeNoDevice" xml:space="preserve"><value>No hay dispositivo para el destino: {0}</value></data>
   <data name="PresetBasic" xml:space="preserve"><value>Básico</value></data>
   <data name="PresetBalanced" xml:space="preserve"><value>Intermedio</value></data>
   <data name="PresetAdvanced" xml:space="preserve"><value>Avanzado</value></data>
@@ -153,4 +147,28 @@
   <data name="PhoneRenameSameFolder" xml:space="preserve"><value>MTP: solo se puede renombrar dentro de la misma carpeta.</value></data>
   <data name="PhoneRootNotDeletable" xml:space="preserve"><value>MTP: la raíz no se borra.</value></data>
   <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: escritura en {0} tras {1} bytes.</value></data>
+  <data name="Event_FileStarted" xml:space="preserve"><value>Copiando {0} a {1}.</value></data>
+  <data name="Event_FileCompleted" xml:space="preserve"><value>{0} copiado a {1}.</value></data>
+  <data name="Event_FileRecopied" xml:space="preserve"><value>{0} copiado otra vez a {1}.</value></data>
+  <data name="Event_FileSkipped" xml:space="preserve"><value>{0} omitido en {1}: {2}</value></data>
+  <data name="Event_FileRetrying" xml:space="preserve"><value>Reintento {2} de {0} en {1}: {3}</value></data>
+  <data name="Event_FileFailed" xml:space="preserve"><value>{0} falló en {1}: {2}</value></data>
+  <data name="Event_FileCancelled" xml:space="preserve"><value>{0} cancelado en {1}.</value></data>
+  <data name="Event_FileRequeued" xml:space="preserve"><value>{0} vuelve a la cola de {1}: {2}</value></data>
+  <data name="Event_FilesNoRoom" xml:space="preserve"><value>{1} ficheros ({2}) no caben en {0}: quedan {3} libres.</value></data>
+  <data name="Event_NoRoomRequeued" xml:space="preserve"><value>{1} ficheros que no cabían vuelven a la cola de {0}.</value></data>
+  <data name="Event_TargetDisconnected" xml:space="preserve"><value>{0} se desconectó.</value></data>
+  <data name="Event_SourceSwitched" xml:space="preserve"><value>El origen pasa de {0} a {1} ({2} ficheros).</value></data>
+  <data name="Event_TargetReconnected" xml:space="preserve"><value>{0} se reconectó en {1}.</value></data>
+  <data name="Event_ReconnectAmbiguous" xml:space="preserve"><value>{0} podría ser cualquiera de {1} destinos anteriores: no se reengancha.</value></data>
+  <data name="Event_SessionFound" xml:space="preserve"><value>{0}: se retoma una sesión anterior.</value></data>
+  <data name="Event_SessionReset" xml:space="preserve"><value>{0}: empieza una sesión nueva.</value></data>
+  <data name="Event_DuplicateIdentity" xml:space="preserve"><value>{0} parece el mismo dispositivo que {1}.</value></data>
+  <data name="Event_ItemFailed" xml:space="preserve"><value>{0} falló: {1}</value></data>
+  <data name="Event_FileDeleted" xml:space="preserve"><value>{0} borrado de {1}.</value></data>
+  <data name="Event_FileMoved" xml:space="preserve"><value>{0} movido a {1} en {2}.</value></data>
+  <data name="Event_JobFinished" xml:space="preserve"><value>Tirada terminada: {0} copiados, {1} omitidos, {2} fallidos, {3} cancelados.</value></data>
+  <data name="Event_SourceRemoved" xml:space="preserve"><value>Origen {0} borrado.</value></data>
+  <data name="Event_SourceRecycled" xml:space="preserve"><value>Origen {0} enviado a la papelera.</value></data>
+  <data name="Event_SourceKept" xml:space="preserve"><value>Se conserva el origen {0}: {1}</value></data>
 </root>

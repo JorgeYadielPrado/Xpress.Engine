@@ -26,12 +26,15 @@ public sealed class Target
         _hideIndexSkip = config.HideIndexSkip;
         VirtualExplorer = config.VirtualExplorer;
         Identity = identity;
+        Explorer = new TargetExplorer(this);
+        WorkList = new TargetWorkList(this);
         IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk, engine.Options.BlockMemory) : null;
         Speed = new TargetSpeed(engine.Clock, engine.Options.SpeedSamples);
         // Llega con el engine en pausa general: espera como los demás.
         PauseState = new TargetPause(engine.IsPaused);
     }
 
+    /// <summary>Id del destino en este engine (el <c>TargetId</c> de eventos y fotos).</summary>
     public int Id { get; }
 
     private Guid _sessionId;
@@ -58,6 +61,22 @@ public sealed class Target
     /// </summary>
     public ITargetDriver Driver => _driver;
 
+    /// <summary>El engine al que pertenece (para sus fachadas).</summary>
+    internal CopyEngine Engine => _engine;
+
+    /// <summary>
+    /// El explorador de este dispositivo: mirar, buscar, vigilar, crear, renombrar y borrar, y su
+    /// índice. Hace E/S: fuera del hilo de la interfaz.
+    /// </summary>
+    public TargetExplorer Explorer { get; }
+
+    /// <summary>
+    /// Su lista de trabajo: lo que copia, espera, falló o no cabe («No caben»), y cómo cambiarla
+    /// (cancelar, quitar, copiar primero, reintentar, volver a encolar).
+    /// </summary>
+    public TargetWorkList WorkList { get; }
+
+    /// <summary>Su configuración al registrarse.</summary>
     public TargetConfig Config { get; }
 
     private volatile IndexDepth _indexDepth;
@@ -83,60 +102,40 @@ public sealed class Target
 
     /// <summary>
     /// Profundidad de indexado efectiva. Se puede cambiar en caliente
-    /// (<see cref="SetIndexDepth"/>); el índice se rehace con la nueva.
+    /// (<see cref="TargetExplorer.SetIndexDepth"/>); el índice se rehace con la nueva.
     /// </summary>
-    public IndexDepth IndexDepth
+    internal IndexDepth IndexDepth
     {
         get => _indexDepth;
-        internal set => _indexDepth = value;
+        set => _indexDepth = value;
     }
 
     private volatile IReadOnlyList<string> _indexSkip = [];
 
-    /// <summary>Carpetas que el recorrido de fondo no indexa (<see cref="TargetConfig.IndexSkip"/>); se cambia con <see cref="SetIndexSkip"/>.</summary>
-    public IReadOnlyList<string> IndexSkip
+    /// <summary>Carpetas que el recorrido de fondo no indexa (<see cref="TargetConfig.IndexSkip"/>); se cambia con <see cref="TargetExplorer.SetIndexSkip"/>.</summary>
+    internal IReadOnlyList<string> IndexSkip
     {
         get => _indexSkip;
-        internal set => _indexSkip = value;
+        set => _indexSkip = value;
     }
 
     private volatile bool _hideIndexSkip;
 
     /// <summary>¿El explorador oculta las carpetas que no se indexan? (<see cref="TargetConfig.HideIndexSkip"/>).</summary>
-    public bool HideIndexSkip => _hideIndexSkip;
-
-    /// <summary>Oculta o enseña en el explorador las carpetas que no se indexan; no rehace el índice.</summary>
-    public void SetHideIndexSkip(bool on) => _hideIndexSkip = on;
+    internal bool HideIndexSkip
+    {
+        get => _hideIndexSkip;
+        set => _hideIndexSkip = value;
+    }
 
     private volatile bool _virtualExplorer;
 
     /// <summary>¿Se explora desde la memoria? (<see cref="TargetConfig.VirtualExplorer"/>).</summary>
-    public bool VirtualExplorer
+    internal bool VirtualExplorer
     {
         get => _virtualExplorer;
-        internal set => _virtualExplorer = value;
+        set => _virtualExplorer = value;
     }
-
-    /// <summary>Activa o quita el explorador virtual y rehace el índice si cambia, sin tocar la copia.</summary>
-    public void SetVirtualExplorer(bool on) => _engine.Explorer.SetVirtualExplorer(this, on);
-
-    /// <summary>Cambia las carpetas que no se indexan y rehace el índice si cambian, sin tocar la copia.</summary>
-    public void SetIndexSkip(IReadOnlyList<string> folders) => _engine.Explorer.SetIndexSkip(this, folders);
-
-    /// <summary>
-    /// Cómo va el indexado de este dispositivo, o null si no indexa o aún no se ha creado.
-    /// No lee el disco.
-    /// </summary>
-    public IndexInfo? IndexState
-    {
-        get
-        {
-            return _engine.Explorer.IndexOf(this)?.State;
-        }
-    }
-
-    /// <summary>Cambia la profundidad de indexado y rehace el índice, sin tocar la copia en curso.</summary>
-    public void SetIndexDepth(IndexDepth depth) => _engine.Explorer.SetIndexDepth(this, depth);
 
     /// <summary>Datos opcionales del dispositivo que dio el cliente (para reconocerlo y para estadísticas).</summary>
     public DeviceIdentity Identity { get; }
@@ -244,74 +243,6 @@ public sealed class Target
     internal bool Responds() => _engine.DeviceProbe.Responds(this);
 
     /// <summary>
-    /// «Copiar ficheros con errores» (como el Copier): vuelve a poner en cola todo lo que falló
-    /// hacia este destino en la sesión, también por un error definitivo (por ejemplo, si ya hay
-    /// espacio).
-    /// </summary>
-    public void RetryFailed() => _engine.RetryFailedManually(this);
-
-    /// <summary>
-    /// Lo que hay en una carpeta del dispositivo (<paramref name="folder"/> dentro de él; "" es la
-    /// raíz), con el estado de cada fichero para el engine: entregado, copiándose, en cola, fallido o
-    /// a medias. Incluye lo que está en cola y aún no existe. Hace E/S: fuera del hilo de la interfaz.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">El dispositivo no está conectado.</exception>
-    /// <exception cref="ArgumentException">La ruta sale del dispositivo.</exception>
-    /// <remarks>Con <c>showSkipped</c> enseña también las carpetas que <see cref="HideIndexSkip"/> oculta.</remarks>
-    public FolderListing Browse(string folder = "", bool showSkipped = false) => _engine.Explorer.Browse(this, folder, showSkipped);
-
-    /// <summary>
-    /// Busca por nombre en <paramref name="folder"/> y todo lo que cuelga de ella: cada palabra de
-    /// <paramref name="query"/> tiene que estar en el nombre, sin importar mayúsculas ni tildes.
-    /// Incluye carpetas, y lo que está en cola aunque aún no exista. Para en <paramref name="limit"/>
-    /// resultados. Recorre el dispositivo: fuera del hilo de la interfaz y cancelable.
-    /// </summary>
-    /// <remarks>Con <c>showSkipped</c> busca también dentro de las carpetas que <see cref="HideIndexSkip"/> oculta.</remarks>
-    public SearchResult Search(string query, string folder = "", int limit = 500, CancellationToken cancellationToken = default, bool showSkipped = false) =>
-        _engine.Explorer.Search(this, query, folder, limit, cancellationToken, showSkipped);
-
-    /// <summary>
-    /// Empieza a vigilar una carpeta del dispositivo (sin sus subcarpetas): su <see cref="FolderWatch.Version"/>
-    /// sube con cada cambio, también los hechos fuera de la app. Hay que liberarla al dejar de mirarla.
-    /// </summary>
-    public FolderWatch Watch(string folder = "") => _engine.Explorer.Watch(this, folder);
-
-    /// <summary>Crea la carpeta <paramref name="name"/> dentro de <paramref name="folder"/>. Devuelve su ruta dentro del destino.</summary>
-    public string CreateFolder(string folder, string name) => _engine.Explorer.CreateFolder(this, folder, name);
-
-    /// <summary>
-    /// Renombra un fichero o carpeta del destino (no la raíz). Lo entregado dentro sigue contando
-    /// como entregado con la ruta nueva. Se niega si algo de ahí se está copiando o espera turno.
-    /// </summary>
-    public string Rename(string path, string newName) => _engine.Explorer.Rename(this, path, newName);
-
-    /// <summary>
-    /// Borra ficheros o carpetas enteras del destino (no la raíz). Se niega, sin borrar nada, si
-    /// algo de ahí se está copiando o espera turno. Lo borrado deja de contar como entregado (una
-    /// tirada nueva lo vuelve a copiar) y va al historial del día como <see cref="HistoryEvent.Deleted"/>.
-    /// <para><paramref name="progress"/> recibe cómo va tras cada fichero (en un dispositivo lento,
-    /// borrar mucho tarda): primero cuenta lo que hay y luego borra.</para>
-    /// <para>Las carpetas que contenían lo borrado y se quedan vacías (o solo con ocultos o de sistema:
-    /// .DS_Store, Thumbs.db, los «._» de macOS) también se quitan, hacia arriba hasta la raíz, salvo
-    /// <paramref name="keep"/> (la carpeta abierta en el explorador) y las que la contienen, y nunca
-    /// una donde se esté copiando.</para>
-    /// <para>Con <paramref name="cancellationToken"/> se para entre un fichero y el siguiente: lo ya
-    /// borrado se queda borrado (y deja de contar) y el resultado sale con <c>Cancelled</c>.</para>
-    /// </summary>
-    public DeleteResult Delete(IEnumerable<string> paths, IProgress<DeleteProgress>? progress = null, string? keep = null, CancellationToken cancellationToken = default) =>
-        _engine.Explorer.Delete(this, paths, progress, keep, cancellationToken);
-
-    /// <summary>
-    /// Quita lo que dice <paramref name="plan"/> (de <see cref="CopyEngine.PlanRemoval"/>). Primero saca
-    /// de la lista de trabajo todo lo tirado que esté en ella, sea cual sea su estado (lo que se copia se
-    /// cancela y se espera a que la cancelación sea real); después borra del disco lo que es el mismo
-    /// fichero, con las reglas de <see cref="Delete"/>: lo quitado deja de contar como entregado y va al
-    /// historial. Por último quita las carpetas de la tirada que se quedaron vacías.
-    /// </summary>
-    public Task<DeleteResult> RemoveDroppedAsync(RemovalPlan plan, IProgress<DeleteProgress>? progress = null, CancellationToken cancellationToken = default) =>
-        _engine.RemoveDroppedAsync(this, plan, progress, cancellationToken);
-
-    /// <summary>
     /// Quita de lo entregado esas rutas (o lo de dentro, si son carpetas) sin tocar el dispositivo: para
     /// lo que ya no está y no se puede borrar (por ejemplo, con el dispositivo desconectado). Deja de
     /// contar y va al historial como borrado fuera de la app. Lo que se está copiando ahí no se toca.
@@ -347,50 +278,6 @@ public sealed class Target
     {
         lock (_engine.Sync) return [.. Work.Deliveries.All];
     }
-
-    /// <summary>
-    /// La lista de trabajo de este destino: lo que copia, lo que espera (en el orden en que se copiará),
-    /// lo fallido, lo que no cabe («No caben», <see cref="GetNoRoom"/>) y lo entregado en la sesión.
-    /// </summary>
-    public IReadOnlyList<WorkItem> GetWork() => _engine.GetWork(this);
-
-    /// <summary>Cuántos ficheros tiene su lista de trabajo (<see cref="GetWork"/>), sin armarla.</summary>
-    public int WorkCount => _engine.WorkCount(this);
-
-    /// <summary>Cancela un fichero de la lista de trabajo. Devuelve si estaba vivo.</summary>
-    public bool CancelFile(long transferId) => _engine.CancelFile(this, transferId);
-
-    /// <summary>
-    /// Quita ficheros de la lista de trabajo. Lo que espera o se copia se cancela y no queda como
-    /// cancelado; lo fallido ya no se reintenta (ni al reconectar ni con <see cref="RetryFailed"/>);
-    /// lo cancelado se olvida; lo que no cabe sale de «No caben». Lo entregado no se quita así: se borra
-    /// del dispositivo con <see cref="Delete"/>. Los contadores de la sesión no cambian. Devuelve cuántos quitó.
-    /// </summary>
-    public int RemoveFromWork(IEnumerable<long> transferIds) => _engine.RemoveFromWork(this, transferIds);
-
-    /// <summary>
-    /// «No caben»: lo que no cupo en el espacio libre de este destino al encolarlo, en el orden en que
-    /// llegó. No son fallos ni cuentan en sus contadores. Cada tirada corta en orden: desde el primer
-    /// fichero que no cabe, ese y lo que lo sigue va aquí (una serie no se salta capítulos).
-    /// </summary>
-    public IReadOnlyList<NoRoomItem> GetNoRoom() => _engine.GetNoRoom(this);
-
-    /// <summary>
-    /// «Encolar otra vez»: saca de «No caben» esos ficheros (todos si <paramref name="ids"/> es null) y
-    /// los vuelve a planificar hacia este destino, con sus mismas rutas y en orden. Lo que siga sin caber
-    /// vuelve a la lista. Se copia siempre (si venían de mover, su origen ya se quedó donde estaba). No
-    /// bloquea. Devuelve el trabajo con lo re-encolado, o null si no había nada.
-    /// </summary>
-    public CopyJob? RequeueNoRoom(IEnumerable<long>? ids = null) => _engine.RequeueNoRoom(this, ids);
-
-    /// <summary>Vacía «No caben». Devuelve cuántos había.</summary>
-    public int ClearNoRoom() => _engine.ClearNoRoom(this);
-
-    /// <summary>
-    /// Copia primero un fichero que espera. Aislado: pasa al principio de su cola. Compartido: su lector
-    /// lo lee antes que lo demás en cuanto este destino tenga sitio. Devuelve si se pudo (no si ya se copia).
-    /// </summary>
-    public bool CopyFirst(long transferId) => _engine.CopyFirst(this, transferId);
 
     /// <summary>RAM de lectura aislada de este destino (su tope dura más que cada escritor).</summary>
     internal RamBudget? IsolatedBudget { get; }

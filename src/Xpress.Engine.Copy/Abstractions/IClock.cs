@@ -10,7 +10,7 @@ public interface IClock
     DateTime UtcNow { get; }
 }
 
-/// <summary>El reloj del sistema: <see cref="DateTime.UtcNow"/>. Es el valor por defecto.</summary>
+/// <summary>El reloj del sistema (<c>DateTime.UtcNow</c>). Es el valor por defecto.</summary>
 public sealed class SystemClock : IClock
 {
     /// <summary>La instancia única: no tiene estado.</summary>
@@ -20,5 +20,8 @@ public sealed class SystemClock : IClock
     {
     }
 
+    /// <inheritdoc/>
+#pragma warning disable RS0030 // el único sitio que lee la hora del sistema: todo lo demás pasa por IClock
     public DateTime UtcNow => DateTime.UtcNow;
+#pragma warning restore RS0030
 }

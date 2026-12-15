@@ -113,7 +113,7 @@ public sealed partial class CopyEngine
             foreach (var (path, reason) in failures)
             {
                 job.PlanFailures++;
-                _hub.Publish(new ItemFailed(job.Id, path, reason.Text) { Code = reason.Code });
+                _hub.Publish(new ItemFailed(job.Id, path, reason.Code, reason.Text));
             }
 
             foreach (var target in job.Targets)
@@ -125,7 +125,7 @@ public sealed partial class CopyEngine
                     if (work.Refused is { } refused)
                     {
                         job.PlanFailures++;
-                        _hub.Publish(new ItemFailed(job.Id, target.Root, refused.Text) { Code = refused.Code });
+                        _hub.Publish(new ItemFailed(job.Id, target.Root, refused.Code, refused.Text));
                         continue;   // ese destino no se toca
                     }
                     moved = PublishSync(job, target, done);
@@ -155,7 +155,7 @@ public sealed partial class CopyEngine
                     if (SessionMarker.IsMarker(destination)) continue;   // la marca de sesión nunca se escribe por una copia
                     var volume = file.VolumeRoot;
                     var t = new Transfer(_state.NextTransferId(), job, target, volume, file, destination);
-                    job.Transfers.Add(t);
+                    job.Attach(t);
                     target.Work.Order.Enqueued(relative, t.Id);   // su sitio en la lista de trabajo: el de llegada
                     // Al mover, la copia que ya va hacia ese fichero de destino se espera antes de quitar el origen.
                     var waitFor = move && _state.ActiveDestinations.TryGetValue(destination, out var active) ? active : null;

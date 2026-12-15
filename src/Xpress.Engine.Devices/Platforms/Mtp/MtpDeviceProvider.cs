@@ -114,6 +114,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     /// </summary>
     public event Action<string, Exception>? ReadFailed;
 
+    /// <inheritdoc/>
     public IReadOnlyList<DeviceInfo> List()
     {
         lock (_sync)

@@ -56,6 +56,7 @@ public sealed class NetworkShareProvider : IDeviceProvider
                 : new NetworkShareStatus(path, false, null, null)).ToList();
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<DeviceInfo> List()
     {
         var shares = Normalized();

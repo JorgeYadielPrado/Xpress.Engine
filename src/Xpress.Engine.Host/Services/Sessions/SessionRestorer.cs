@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Enseñar y continuar sesiones: la copia sin terminar y las guardadas con nombre.</summary>
-public sealed class SessionRestorer(CopyEngine engine, JobRegistry jobs, EventFeed feed, DeviceCatalog devices)
+internal sealed class SessionRestorer(CopyEngine engine, JobRegistry jobs, EventFeed feed, DeviceCatalog devices)
 {
     /// <summary>Resumen de la sesión para la interfaz.</summary>
     public SessionView ViewOf(string? name, JournalSession session) => new(name, session.SavedUtc,

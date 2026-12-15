@@ -87,6 +87,7 @@ public sealed class FolderWatch : IDisposable
             && !string.Equals(name, Internal.SessionMarker.FileName, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         _watching = false;

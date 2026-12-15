@@ -65,12 +65,16 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
 
     // La lista de teléfonos se lee en segundo plano: preguntar aquí nunca espera al teléfono.
     // Tras un error, además, se comprueba en el momento que se puede abrir (MtpPhone.Present).
+    /// <inheritdoc/>
     public bool RootExists() => _locate() is { } where && !_phone.Hung && _phone.Present(where.PnpId, TimeSpan.FromSeconds(1));
 
+    /// <inheritdoc/>
     public bool Responds() => RootExists();
 
+    /// <inheritdoc/>
     public long? FreeSpace() => _locate()?.Free;
 
+    /// <inheritdoc/>
     public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths)
     {
         var where = Need();
@@ -88,6 +92,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         return result;
     }
 
+    /// <inheritdoc/>
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         var where = Need();
@@ -123,6 +128,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
+    /// <inheritdoc/>
     public bool DeletePart(string path)
     {
         var where = _locate();
@@ -143,6 +149,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
+    /// <inheritdoc/>
     public Guid? ReadMarker() => TryReadMarker(out var marker) ? marker : null;
 
     /// <summary>
@@ -183,6 +190,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
+    /// <inheritdoc/>
     public void WriteMarker(Guid sessionId)
     {
         var where = Need();
@@ -200,6 +208,7 @@ public sealed partial class MtpTargetDriver : ITargetDriver, ITargetBrowser
         RememberMarker(where.PnpId, sessionId);
     }
 
+    /// <inheritdoc/>
     public void DeleteMarker()
     {
         var where = Need();

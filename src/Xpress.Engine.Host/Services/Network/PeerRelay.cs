@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services.Network;
 /// equipo, por TLS, con su certificado fijado y nuestro token. La interfaz nunca habla con otro
 /// equipo directamente. Una conexión por equipo, reutilizada (la foto se pide cada segundo).
 /// </summary>
-public sealed class PeerRelay(PeerStore store, XpressNetworkOptions options) : IDisposable
+internal sealed class PeerRelay(PeerStore store, XpressNetworkOptions options) : IDisposable
 {
     private readonly ConcurrentDictionary<Guid, (string Key, HttpClient Http)> _clients = new();
 

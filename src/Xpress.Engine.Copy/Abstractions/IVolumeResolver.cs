@@ -37,6 +37,7 @@ public sealed class MountVolumeResolver : IVolumeResolver
     {
     }
 
+    /// <inheritdoc/>
     public IVolumeMap Snapshot() => new Map(Volumes.Mounts());
 
     private sealed class Map(IReadOnlyList<string> mounts) : IVolumeMap

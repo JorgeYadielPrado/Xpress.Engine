@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// Quitar tirando (Ctrl al soltar): lo contrario de una tirada. Solo se quitan los ficheros que son
 /// el mismo que se tira; lo distinto se deja.
 /// </summary>
-public static class RemoveEndpoints
+internal static class RemoveEndpoints
 {
     public static IEndpointRouteBuilder MapRemoveEndpoints(this IEndpointRouteBuilder app)
     {

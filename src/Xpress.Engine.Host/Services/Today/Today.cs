@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Services;
 /// Resumen de lo hecho hoy para la página «Hoy», a partir del historial que lleva el engine
 /// (<see cref="DayHistory"/>). Solo el día en curso: lo de otros días se queda en sus ficheros.
 /// </summary>
-public static class Today
+internal static class Today
 {
     public static DayView Of(string historyDir)
     {

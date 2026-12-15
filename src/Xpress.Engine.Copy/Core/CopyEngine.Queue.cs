@@ -122,7 +122,7 @@ public sealed partial class CopyEngine
     internal ReaderStats ReaderStatsFor(string volume, int? targetId) => _readers.StatsFor(volume, targetId);
 
     /// <summary>Los lectores compartidos vivos.</summary>
-    internal ReaderRegistry Readers => _readers;
+    internal ReaderRegistry ReaderRegistry => _readers;
 
     /// <summary>Una transferencia terminó: libera su destino y deja de seguirla.</summary>
     private void Forget(Transfer t)

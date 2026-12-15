@@ -16,6 +16,7 @@ public sealed partial class FileSystemTargetDriver
 
     private static readonly EnumerationOptions All = new() { IgnoreInaccessible = true, AttributesToSkip = 0 };
 
+    /// <inheritdoc/>
     public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false)
     {
         var dir = Inside(folder, allowRoot: true);
@@ -45,6 +46,7 @@ public sealed partial class FileSystemTargetDriver
         return entries;
     }
 
+    /// <inheritdoc/>
     public TargetEntry? Entry(string path)
     {
         var full = Inside(path, allowRoot: true);
@@ -58,6 +60,7 @@ public sealed partial class FileSystemTargetDriver
         return f.Exists ? new TargetEntry(rel, false, f.Length, f.LastWriteTimeUtc, (f.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) : null;
     }
 
+    /// <inheritdoc/>
     public (long Free, long Total)? Space()
     {
         try
@@ -78,8 +81,10 @@ public sealed partial class FileSystemTargetDriver
         }
     }
 
+    /// <inheritdoc/>
     public void CreateFolder(string path) => Directory.CreateDirectory(Inside(path, allowRoot: false));
 
+    /// <inheritdoc/>
     public void Move(string from, string to)
     {
         var source = Inside(from, allowRoot: false);
@@ -88,6 +93,7 @@ public sealed partial class FileSystemTargetDriver
         else File.Move(source, target);
     }
 
+    /// <inheritdoc/>
     public void Delete(string path)
     {
         var full = Inside(path, allowRoot: false);

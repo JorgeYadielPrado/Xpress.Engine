@@ -186,17 +186,17 @@ public sealed class MemoryModeTests
             // 5 búferes devueltos y no reutilizados; 2 trozos en uso: el bloque 6 (lo retiene el
             // escritor) y la reserva del 7 (el lector está parado antes de leerlo).
             Assert.True(
-                engine.Memory.Shared.Pool.RetainedBytes > engine.Memory.Shared.InUse,
-                $"el pool retiene más de lo que está en uso (retenido={engine.Memory.Shared.Pool.RetainedBytes}, en uso={engine.Memory.Shared.InUse})");
-            Assert.True(engine.Memory.Shared.InUse > 0, "hay trabajo en curso");
+                engine.Ram.Shared.Pool.RetainedBytes > engine.Ram.Shared.InUse,
+                $"el pool retiene más de lo que está en uso (retenido={engine.Ram.Shared.Pool.RetainedBytes}, en uso={engine.Ram.Shared.InUse})");
+            Assert.True(engine.Ram.Shared.InUse > 0, "hay trabajo en curso");
             Assert.False(job.Completion.IsCompleted, "la copia sigue viva");
 
-            engine.Memory.Maintain(engine.Memory.Shared.InUse);
+            engine.Ram.Maintain(engine.Ram.Shared.InUse);
 
             // Se vacía lo que ya no se usa, aunque el engine no esté ocioso…
-            Assert.Equal(0, engine.Memory.Shared.Pool.RetainedBytes);
+            Assert.Equal(0, engine.Ram.Shared.Pool.RetainedBytes);
             // …y no se toca lo que se está escribiendo.
-            Assert.True(engine.Memory.Shared.InUse > 0);
+            Assert.True(engine.Ram.Shared.InUse > 0);
         }
         finally
         {

@@ -586,16 +586,16 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
             Assert.True(DateTime.UtcNow < deadline, "B no se copió al re-encolarlo.");
             await Task.Delay(50, Ct);
         }
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
 
         // Vaciar: con algo en la lista, sale todo.
         driver.Capacity = 1;
         await engine.Copy([source], [target], new CopyOptions { SkipIdentical = false }).Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        Assert.NotEmpty(target.GetNoRoom());
+        Assert.NotEmpty(target.WorkList.GetNoRoom());
         var cleared = await (await host.Http.PostAsync($"/api/targets/{target.Id}/work/clear-noroom", null, Ct))
             .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal(3, cleared.GetProperty("cleared").GetInt32());
-        Assert.Empty(target.GetNoRoom());
+        Assert.Empty(target.WorkList.GetNoRoom());
     }
 
     [Fact]

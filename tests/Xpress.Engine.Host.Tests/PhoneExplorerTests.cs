@@ -151,7 +151,7 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         var engine = host.Services.GetRequiredService<CopyEngine>();
         var (_, inner) = AddPhone("SERIE5", "int");
         var (_, sd) = AddPhone("SERIE5", "sd");
-        inner.SetVirtualExplorer(true);
+        inner.Explorer.SetVirtual(true);
 
         // Abierto en virtual: ni este almacenamiento ni el otro se paran, y lo que se manda copiar termina.
         var open = await (await host.Http.PostAsync($"/api/targets/{inner.Id}/explore", null, Ct)).EnsureSuccessStatusCode()
@@ -165,10 +165,10 @@ public sealed class PhoneExplorerTests(HostFixture host) : IClassFixture<HostFix
         (await host.Http.DeleteAsync($"/api/targets/{inner.Id}/explore", Ct)).EnsureSuccessStatusCode();
 
         // Abierto sin virtual (pausa) y pasado a virtual: el siguiente vistazo lo reanuda.
-        inner.SetVirtualExplorer(false);
+        inner.Explorer.SetVirtual(false);
         (await host.Http.PostAsync($"/api/targets/{inner.Id}/explore", null, Ct)).EnsureSuccessStatusCode();
         Assert.True(inner.IsPaused);
-        inner.SetVirtualExplorer(true);
+        inner.Explorer.SetVirtual(true);
         (await host.Http.GetAsync($"/api/targets/{inner.Id}/browse", Ct)).EnsureSuccessStatusCode();
         Assert.False(inner.IsPaused);
         Assert.False(sd.IsPaused);

@@ -460,8 +460,8 @@ public sealed class TargetDriverTests
         Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(move));
         var mirror = Assert.Throws<NotSupportedException>(() => engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Mirror }));
         Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(mirror));
-        Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(Assert.Throws<NotSupportedException>(() => target.Browse())));
-        Assert.Null(target.IndexState);
+        Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(Assert.Throws<NotSupportedException>(() => target.Explorer.Browse())));
+        Assert.Null(target.Explorer.Index);
         var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
         Assert.Equal(MessageCode.DriverNoFileSystem, plan.RefusedCode);
     }

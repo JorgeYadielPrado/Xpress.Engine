@@ -7,7 +7,10 @@ public sealed partial class CopyEngine
 {
     /// <summary>
     /// Registra una carpeta como destino, con el driver de serie (<see cref="FileSystemTargetDriver"/>).
-    /// Si es un dispositivo desconectado que vuelve (su marca, o su identidad y sus ficheros), lo reengancha.
+    /// Si es un dispositivo desconectado que vuelve (lo reconoce por su marca de sesión o, con más
+    /// cautela, por su identidad y sus ficheros), devuelve <b>ese mismo</b> destino, ya reenganchado en
+    /// la nueva ruta y con su sesión intacta. Si ya hay uno conectado en esa ruta, lo devuelve (la
+    /// configuración debe coincidir o no indicarse).
     /// </summary>
     public Target AddTarget(string root, TargetConfig? config = null, DeviceIdentity? identity = null)
     {

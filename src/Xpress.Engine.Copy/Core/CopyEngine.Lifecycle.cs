@@ -117,7 +117,7 @@ public sealed partial class CopyEngine
             t.State = TransferState.Pending;
             Enqueue(t);
             var why = Texts.Reason(reason);
-            _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+            _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
         }
         Kick();
     }
@@ -155,7 +155,7 @@ public sealed partial class CopyEngine
                 {
                     t.BusyNoted = true;
                     var why = Texts.Reason(ReasonCode.DeviceBusy);
-                    _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+                    _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
                 }
                 _background.Track(RequeueAfterAsync(t, Timings.BusyPause));
                 return;
@@ -182,7 +182,7 @@ public sealed partial class CopyEngine
         t.State = TransferState.Pending;
         Enqueue(t);
         var why = Texts.Reason(ReasonCode.TargetDisconnected);
-        _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+        _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
     }
 
 
@@ -240,7 +240,7 @@ public sealed partial class CopyEngine
                 else if (++t.Attempts <= t.Job.Options.Retries)
                 {
                     var why = Texts.Reason(error);
-                    _hub.Publish(new FileRetrying(t.Info, t.Attempts, why.Text) { Code = why.Code });
+                    _hub.Publish(new FileRetrying(t.Info, t.Attempts, why.Code, why.Text));
                     // La espera del reintento cuenta desde aquí: la comprobación del dispositivo va antes.
                     if (delay <= TimeSpan.Zero) Enqueue(t);
                     else _background.Track(RequeueAfterAsync(t, delay));
@@ -281,7 +281,7 @@ public sealed partial class CopyEngine
         lock (Sync)
         {
             if (t.State != TransferState.Pending || t.Queued) return false;
-            _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+            _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
         }
         var until = Clock.UtcNow + Timings.SourceWaitLimit;
         while (Clock.UtcNow < until)
@@ -390,7 +390,7 @@ public sealed partial class CopyEngine
         t.SkipCode = code;
         t.Target.Work.FilesSkipped++;
         var why = Texts.Reason(code);
-        _hub.Publish(new FileSkipped(t.Info, why.Text) { Code = why.Code });
+        _hub.Publish(new FileSkipped(t.Info, why.Code, why.Text));
     }
 
     /// <summary>
@@ -438,7 +438,7 @@ public sealed partial class CopyEngine
         Forget(t);
         _journal.MarkDirty();
         _history.File(t, HistoryEvent.Failed, why);
-        _hub.Publish(new FileFailed(t.Info, reason) { Code = why.Code });
+        _hub.Publish(new FileFailed(t.Info, why.Code, reason));
         t.Job.TryFinish(_hub);
         if (!t.Target.Work.HasOpenWork) TargetIdle(t.Target);
     }

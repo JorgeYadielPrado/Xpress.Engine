@@ -9,8 +9,10 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 public sealed class DeviceIdentity
 {
+    /// <summary>Sin datos: nunca coincide con otra.</summary>
     public static DeviceIdentity Empty { get; } = new(new Dictionary<string, string>());
 
+    /// <summary>Una identidad con estos datos; se descartan las claves o valores vacíos.</summary>
     public DeviceIdentity(IReadOnlyDictionary<string, string> values)
     {
         Values = values
@@ -18,11 +20,14 @@ public sealed class DeviceIdentity
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Una identidad de pares clave-valor; los valores null no cuentan.</summary>
     public static DeviceIdentity Of(params (string Key, string? Value)[] values) =>
         new(values.Where(v => v.Value is not null).ToDictionary(v => v.Key, v => v.Value!));
 
+    /// <summary>Los datos, sin distinguir mayúsculas en las claves.</summary>
     public IReadOnlyDictionary<string, string> Values { get; }
 
+    /// <summary>No tiene datos.</summary>
     public bool IsEmpty => Values.Count == 0;
 
     /// <summary>
@@ -42,5 +47,6 @@ public sealed class DeviceIdentity
         return common > 0;
     }
 
+    /// <inheritdoc/>
     public override string ToString() => IsEmpty ? "(no identity)" : string.Join(", ", Values.Select(kv => $"{kv.Key}={kv.Value}"));
 }

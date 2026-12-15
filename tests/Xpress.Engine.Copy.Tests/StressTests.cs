@@ -144,7 +144,7 @@ public sealed class StressTests
             Assert.Equal(0, engine.ActiveDestinationCount);
             // Ningún búfer nativo queda alquilado: todos volvieron al pool (y lo nativo, liberable).
             if (memory == BlockMemory.Native)
-                foreach (var pool in targets.Select(t => t.IsolatedBudget?.Pool).Append(engine.Memory.Shared.Pool).OfType<BlockPool>())
+                foreach (var pool in targets.Select(t => t.IsolatedBudget?.Pool).Append(engine.Ram.Shared.Pool).OfType<BlockPool>())
                     Assert.Equal(pool.Retained, pool.NativeLive);
             Assert.All(engine.MaxReadsByVolume, v => Assert.Equal(1, v.Value));
             // Lectores y escritores son temporales: al terminar todo, no queda ninguno.

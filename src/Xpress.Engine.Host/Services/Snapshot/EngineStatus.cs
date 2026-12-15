@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Memoria real del proceso (lo que ve el sistema), no la contabilidad del presupuesto del engine.</summary>
-public readonly record struct ProcessMemory(long WorkingSet, long PrivateBytes, long GcHeap, long Committed)
+internal readonly record struct ProcessMemory(long WorkingSet, long PrivateBytes, long GcHeap, long Committed)
 {
     public static ProcessMemory Read()
     {
@@ -14,7 +14,7 @@ public readonly record struct ProcessMemory(long WorkingSet, long PrivateBytes, 
 }
 
 /// <summary>Piezas de JSON comunes a <c>/api/health</c> y <c>/api/snapshot</c>.</summary>
-public static class EngineStatus
+internal static class EngineStatus
 {
     public static object ProcessJson(ProcessMemory memory) => new
     {
@@ -33,5 +33,5 @@ public static class EngineStatus
         health.Faults,
     };
 
-    public static string MemoryModeText(CopyEngine engine) => engine.MemoryMode == MemoryMode.Bounded ? "bounded" : "throughput";
+    public static string MemoryModeText(CopyEngine engine) => engine.Memory.Mode == MemoryMode.Bounded ? "bounded" : "throughput";
 }

@@ -3,7 +3,7 @@ namespace Xpress.Engine.Host.Services;
 // Ajustes del engine que la app deja cambiar (Configuración › General). Los valores por defecto son
 // los del engine. Los de EngineOptions se fijan al crear el engine (valen al reiniciar); los de
 // TargetConfig, al dar de alta cada dispositivo (valen al conectarlo).
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     /// <summary>Cómo copia un disco compartido los pequeños: «direct» (cada destino, como la suite) o «shared» (por el lector).</summary>
     public static readonly string[] SmallFileModes = ["direct", "shared"];

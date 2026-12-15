@@ -4,6 +4,14 @@ namespace Xpress.Engine.Host.Models;
 
 /// <summary>Un dispositivo montado que se puede usar como destino.</summary>
 /// <param name="Id">Identificador estable del volumen (para recordar el tipo elegido a mano).</param>
+/// <param name="Name">Nombre para enseñar: la etiqueta del volumen o, sin ella, el de su tipo.</param>
+/// <param name="Root">Raíz montada.</param>
+/// <param name="TotalBytes">Capacidad.</param>
+/// <param name="FreeBytes">Espacio libre.</param>
+/// <param name="Format">Sistema de ficheros (NTFS, APFS, exFAT…).</param>
+/// <param name="TargetId">El destino del engine que lo usa, si está activado.</param>
+/// <param name="Model">Modelo del dispositivo, si se sabe.</param>
+/// <param name="Identity">Su identidad para reengancharlo (no sale en el JSON).</param>
 /// <param name="IsSystem">El disco del propio equipo: se lista, pero nunca se activa solo (suele ser el origen).</param>
 /// <param name="Kind">Tipo efectivo, como en el Copier: boot, hdd, external, memory, cell, network.</param>
 /// <param name="DetectedKind">El tipo que detectó el sistema; distinto de <paramref name="Kind"/> si se cambió a mano.</param>

@@ -73,7 +73,7 @@ public sealed class HistoryTests
         io.BeforeWrite = (_, _) => throw new IOException("Error de E/S.");
         await engine.Copy([show], [target], new CopyOptions { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
         io.BeforeWrite = null;
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
 
         var entries = await WaitForAsync(dir, 4);
         var e0 = entries.Where(e => e.Path.EndsWith("e0.bin")).ToList();

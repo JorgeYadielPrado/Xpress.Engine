@@ -68,7 +68,7 @@ public sealed class PickOrderTests
         engine.Pause();
         // Llegan en este orden: lo que va solo a A, lo que va a A y B, y lo de C, que tiene más prioridad.
         var jobs = new[] { engine.Copy([solo], [ta]), engine.Copy([both], [ta, tb]), engine.Copy([high], [tc]) };
-        await WaitUntilAsync(() => ta.WorkCount == 15 && tb.WorkCount == 5 && tc.WorkCount == 3, "todo en cola");
+        await WaitUntilAsync(() => ta.WorkList.Count == 15 && tb.WorkList.Count == 5 && tc.WorkList.Count == 3, "todo en cola");
         tc.Priority = 1;
         engine.Resume();
         await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(Timeout, Ct);
@@ -96,9 +96,9 @@ public sealed class PickOrderTests
         var tb = engine.AddTarget(b.Path);
         engine.Pause();
         var job = engine.Copy([show], [ta, tb]);
-        await WaitUntilAsync(() => ta.WorkCount == 30 && tb.WorkCount == 30, "en cola");
-        var last = ta.GetWork().Single(w => w.Path.EndsWith("s29.bin", StringComparison.Ordinal));
-        Assert.True(ta.CopyFirst(last.Id));
+        await WaitUntilAsync(() => ta.WorkList.Count == 30 && tb.WorkList.Count == 30, "en cola");
+        var last = ta.WorkList.GetItems().Single(w => w.Path.EndsWith("s29.bin", StringComparison.Ordinal));
+        Assert.True(ta.WorkList.CopyFirst(last.Id));
         engine.Resume();
         await job.Completion.WaitAsync(Timeout, Ct);
 

@@ -83,7 +83,7 @@ var job = engine.Copy([@"D:\Series"], [usb], new CopyOptions { Structure = Struc
 <p>No se puede mover con <code>Differences</code>, <code>Mirror</code> o <code>Sync</code>, ni pedir la papelera sin papelera enchufada: falla al llamar, con un error claro.</p>
 
 <h2>Cambiar en caliente</h2>
-<p>Algunos ajustes de RAM se cambian sin parar: <code>engine.MemoryMode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> y <code>LimitRam</code>, o todos a la vez con <code>engine.ApplyMemory(perfil)</code>. Por destino: <code>Priority</code>, <code>Pause()</code> y <code>Resume()</code>, y <code>SetIndexDepth</code>.</p>
+<p>Algunos ajustes de RAM se cambian sin parar: <code>engine.Memory.Mode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> y <code>LimitRam</code>, o todos a la vez con <code>engine.Memory.Apply(perfil)</code>. Por destino: <code>Priority</code>, <code>Pause()</code> y <code>Resume()</code>, y <code>Explorer.SetIndexDepth</code>.</p>
 
 <h2>Lo que vendrá</h2>
 <p>Están diseñados, pero todavía no se pueden activar: la política del destino lento con deuda, la reanudación por puntos de control para ficheros muy grandes, varias lecturas en paralelo por origen, la verificación por hash y los drivers de teléfonos (MTP).</p>
@@ -161,7 +161,7 @@ var job = engine.Copy([@"D:\Series"], [usb], new CopyOptions { Structure = Struc
 <p>You cannot move with <code>Differences</code>, <code>Mirror</code> or <code>Sync</code>, nor ask for the recycle bin without one plugged in: the call fails with a clear error.</p>
 
 <h2>Changing settings live</h2>
-<p>Some RAM settings change without stopping: <code>engine.MemoryMode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> and <code>LimitRam</code>, or all at once with <code>engine.ApplyMemory(profile)</code>. Per target: <code>Priority</code>, <code>Pause()</code> and <code>Resume()</code>, and <code>SetIndexDepth</code>.</p>
+<p>Some RAM settings change without stopping: <code>engine.Memory.Mode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> and <code>LimitRam</code>, or all at once with <code>engine.Memory.Apply(profile)</code>. Per target: <code>Priority</code>, <code>Pause()</code> and <code>Resume()</code>, and <code>Explorer.SetIndexDepth</code>.</p>
 
 <h2>Coming later</h2>
 <p>These are designed but cannot be switched on yet: the slow-target debt policy, checkpoint resume for very large files, several parallel reads per source, hash verification and phone drivers (MTP).</p>

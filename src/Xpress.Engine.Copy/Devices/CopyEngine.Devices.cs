@@ -43,7 +43,7 @@ public sealed partial class CopyEngine
             Enqueue(t);
             _journal.MarkDirty();
             var why = Texts.Reason(all ? ReasonCode.RetryFailed : ReasonCode.DeviceFailed);
-            _hub.Publish(new FileRequeued(t.Info, why.Text) { Code = why.Code });
+            _hub.Publish(new FileRequeued(t.Info, why.Code, why.Text));
         }
     }
 

@@ -115,7 +115,7 @@ internal sealed class IsolatedWorker
             {
                 await Stats.WaitAsync(new ValueTask(_target.PauseState.WaitAsync(token)), ReaderState.WaitingPaused).ConfigureAwait(false);
                 var size = (int)Math.Min(_read.Chunk, file.Length - offset);
-                await _engine.Memory.WaitForFreeRamAsync(token, Stats).ConfigureAwait(false);
+                await _engine.Ram.WaitForFreeRamAsync(token, Stats).ConfigureAwait(false);
                 await Stats.WaitAsync(Budget.RentAsync(Budget.CapacityFor(size), token), ReaderState.WaitingWriters).ConfigureAwait(false);
                 var block = await _engine.Guard.ReadAsync(_engine.Io, source, file.FullPath, offset, size, Budget, token).ConfigureAwait(false);
                 Stats.Read(block.Length);

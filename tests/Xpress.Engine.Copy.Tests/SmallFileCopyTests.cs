@@ -170,9 +170,9 @@ public sealed class SmallFileCopyTests
         var job = engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder });
         // El lector se adelanta (cabe todo en RAM) mientras el primero no puede escribir.
         var deadline = DateTime.UtcNow + Timeout;
-        while (target.GetWork().Count(w => w.State == WorkState.Copying) == 0 && DateTime.UtcNow < deadline) await Task.Delay(10, Ct);
+        while (target.WorkList.GetItems().Count(w => w.State == WorkState.Copying) == 0 && DateTime.UtcNow < deadline) await Task.Delay(10, Ct);
         await Task.Delay(200, Ct);
-        Assert.Equal(1, target.GetWork().Count(w => w.State == WorkState.Copying));
+        Assert.Equal(1, target.WorkList.GetItems().Count(w => w.State == WorkState.Copying));
         release.SetResult();
         Assert.Equal(new JobResult(12, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
     }

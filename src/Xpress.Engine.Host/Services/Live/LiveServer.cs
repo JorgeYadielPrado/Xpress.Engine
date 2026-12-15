@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Services.Live;
 /// <param name="Running">Escuchando ahora.</param>
 /// <param name="Addresses">Las IPv4 de este equipo en la red: la URL es <c>http://ip:puerto/</c>.</param>
 /// <param name="Error">Por qué no se pudo abrir (puerto ocupado…), o null.</param>
-public sealed record LiveStatus(bool Available, bool Enabled, bool ShowFiles, bool Running, int Port, IReadOnlyList<string> Addresses, string? Error);
+internal sealed record LiveStatus(bool Available, bool Enabled, bool ShowFiles, bool Running, int Port, IReadOnlyList<string> Addresses, string? Error);
 
 /// <summary>
 /// La página en vivo: un servidor aparte (su propio Kestrel y su puerto) que solo sabe servir la
@@ -17,7 +17,7 @@ public sealed record LiveStatus(bool Available, bool Enabled, bool ShowFiles, bo
 /// existe en él: no hay manera de llegar a ellas por este puerto. Se abre al encenderla y se cierra
 /// al apagarla; apagada, el puerto no escucha.
 /// </summary>
-public sealed class LiveServer(XpressLiveOptions options, Settings settings, SnapshotBuilder snapshots, DeviceCatalog devices) : IHostedService, IAsyncDisposable
+internal sealed class LiveServer(XpressLiveOptions options, Settings settings, SnapshotBuilder snapshots, DeviceCatalog devices) : IHostedService, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private WebApplication? _app;

@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Textos en español para el registro y los resúmenes.</summary>
-public static class Format
+internal static class Format
 {
     public static string Size(long bytes) => bytes switch
     {

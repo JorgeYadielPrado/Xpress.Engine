@@ -4,7 +4,7 @@ using Preset = Xpress.Engine.Copy.MemoryPreset;
 namespace Xpress.Engine.Host.Services;
 
 // Ajustes de memoria: niveles (presets), techo compartido y reparto.
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     // «Limitar uso de la RAM por proceso», como el Copier: desactivado por defecto.
     public bool LimitRam { get; set; }
@@ -97,7 +97,7 @@ public sealed partial class Settings
             preset = MemoryPresets.Name(current),
             recommended = MemoryPresets.Name(MemoryPresets.Recommend(total)),
             systemRamTotal = total,
-            restartRequired = engine is not null && engine.SharedRam != currentProfile.SharedRam,
+            restartRequired = engine is not null && engine.Memory.SharedRam != currentProfile.SharedRam,
             presets = MemoryPresets.All.Select(preset =>
             {
                 var profile = MemoryPresets.For(preset, total);
@@ -143,7 +143,7 @@ public sealed partial class Settings
                 ? new MemoryProfile(preset, ToMemoryMode(MemoryMode), SharedRamBytes(),
                     ProcessRamMb * 1024L * 1024, ExtraRamMb * 1024L * 1024, FreeRamGb * 1024L * 1024 * 1024, LimitRam)
                 : MemoryPresets.For(preset, MachineRam())!;
-            engine.ApplyMemory(profile);
+            engine.Memory.Apply(profile);
         }
     }
 }

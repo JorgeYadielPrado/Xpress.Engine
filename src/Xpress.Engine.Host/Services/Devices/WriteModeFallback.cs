@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Services;
 /// nada por su cuenta; esta app sí decide: pasa ese destino a «con búfer», lo anota en el registro y
 /// reintenta lo fallado.
 /// </summary>
-public sealed class WriteModeFallback(CopyEngine engine, EventFeed feed)
+internal sealed class WriteModeFallback(CopyEngine engine, EventFeed feed)
 {
     public Task StartAsync()
     {
@@ -42,7 +42,7 @@ public sealed class WriteModeFallback(CopyEngine engine, EventFeed feed)
                 feed.Note(HostTexts.Format("NoteNoUnbuffered", name), "warn");
             }
             // También los que fallaron justo después del cambio (ya estaban en marcha): se reintentan.
-            target.RetryFailed();
+            target.WorkList.RetryFailed();
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or ObjectDisposedException)
         {

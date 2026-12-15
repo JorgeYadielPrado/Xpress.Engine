@@ -1,0 +1,159 @@
+Xpress.Engine.Devices.AutoAttachExtensions : static class
+Xpress.Engine.Devices.AutoAttachExtensions.static AutoAttach(Xpress.Engine.Copy.ICopyEngine engine, Xpress.Engine.Devices.IDeviceProvider? provider = null, System.Action<Xpress.Engine.Devices.DeviceAttacher<Xpress.Engine.Devices.DeviceInfo>>? configure = null, System.TimeSpan? interval = null) -> Xpress.Engine.Devices.AutoAttachment<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.AutoAttachExtensions.static AutoAttach<TDevice>(Xpress.Engine.Copy.ICopyEngine engine, Xpress.Engine.Devices.IAttachPolicy<TDevice> policy, System.Action<Xpress.Engine.Devices.DeviceAttacher<TDevice>>? configure = null, System.TimeSpan? interval = null) -> Xpress.Engine.Devices.AutoAttachment<TDevice>
+Xpress.Engine.Devices.AutoAttachment<TDevice> : sealed class (System.IAsyncDisposable)
+Xpress.Engine.Devices.AutoAttachment<TDevice>.Attacher { get; } -> Xpress.Engine.Devices.DeviceAttacher<TDevice>
+Xpress.Engine.Devices.AutoAttachment<TDevice>.Completion { get; } -> System.Threading.Tasks.Task
+Xpress.Engine.Devices.AutoAttachment<TDevice>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Xpress.Engine.Devices.DefaultAttachPolicy : sealed class (Xpress.Engine.Devices.IAttachPolicy<Xpress.Engine.Devices.DeviceInfo>)
+Xpress.Engine.Devices.DefaultAttachPolicy..ctor(Xpress.Engine.Copy.ICopyEngine engine, Xpress.Engine.Devices.IDeviceProvider provider)
+Xpress.Engine.Devices.DefaultAttachPolicy.Attach(Xpress.Engine.Devices.DeviceInfo device) -> Xpress.Engine.Copy.Target
+Xpress.Engine.Devices.DefaultAttachPolicy.List() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.DefaultAttachPolicy.RootOf(Xpress.Engine.Devices.DeviceInfo device) -> string
+Xpress.Engine.Devices.DefaultAttachPolicy.ShouldAttach(Xpress.Engine.Devices.DeviceInfo device) -> bool
+Xpress.Engine.Devices.DeviceAttacher<TDevice> : sealed class
+Xpress.Engine.Devices.DeviceAttacher<TDevice>..ctor(Xpress.Engine.Copy.ICopyEngine engine, Xpress.Engine.Devices.IAttachPolicy<TDevice> policy)
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.Scan() -> void
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.Start(System.Threading.CancellationToken stopping, System.TimeSpan? interval = null) -> System.Threading.Tasks.Task
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.event AttachFailed -> System.Action<TDevice, System.Exception>
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.event Attached -> System.Action<TDevice, Xpress.Engine.Copy.Target>
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.event FolderRestoreFailed -> System.Action<TDevice, System.Exception>
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.event FolderRestored -> System.Action<TDevice>
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.event ScanFailed -> System.Action<System.Exception>
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.event Scanned -> System.Action<System.Collections.Generic.IReadOnlyList<TDevice>>
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.static WillRetry(System.Exception e) -> bool
+Xpress.Engine.Devices.DeviceAttacher<TDevice>.static readonly DefaultInterval -> System.TimeSpan
+Xpress.Engine.Devices.DeviceBus : enum
+Xpress.Engine.Devices.DeviceBus.AppleFabric = 11
+Xpress.Engine.Devices.DeviceBus.Ata = 7
+Xpress.Engine.Devices.DeviceBus.FireWire = 10
+Xpress.Engine.Devices.DeviceBus.Network = 14
+Xpress.Engine.Devices.DeviceBus.Nvme = 3
+Xpress.Engine.Devices.DeviceBus.Raid = 5
+Xpress.Engine.Devices.DeviceBus.Sas = 4
+Xpress.Engine.Devices.DeviceBus.Sata = 2
+Xpress.Engine.Devices.DeviceBus.Scsi = 6
+Xpress.Engine.Devices.DeviceBus.SdCard = 8
+Xpress.Engine.Devices.DeviceBus.Spaces = 12
+Xpress.Engine.Devices.DeviceBus.Thunderbolt = 9
+Xpress.Engine.Devices.DeviceBus.Unknown = 0
+Xpress.Engine.Devices.DeviceBus.Usb = 1
+Xpress.Engine.Devices.DeviceBus.Virtual = 13
+Xpress.Engine.Devices.DeviceInfo : sealed record
+Xpress.Engine.Devices.DeviceInfo..ctor(string Id, string Root, string? Label, Xpress.Engine.Devices.DeviceKind Kind, Xpress.Engine.Devices.DeviceBus Bus, bool IsRemovable, bool IsSystem, string FileSystem, long TotalBytes, long FreeBytes, string? Model, Xpress.Engine.Copy.DeviceIdentity Identity)
+Xpress.Engine.Devices.DeviceInfo.Bus { get; init; } -> Xpress.Engine.Devices.DeviceBus
+Xpress.Engine.Devices.DeviceInfo.FileSystem { get; init; } -> string
+Xpress.Engine.Devices.DeviceInfo.FreeBytes { get; init; } -> long
+Xpress.Engine.Devices.DeviceInfo.Id { get; init; } -> string
+Xpress.Engine.Devices.DeviceInfo.Identity { get; init; } -> Xpress.Engine.Copy.DeviceIdentity
+Xpress.Engine.Devices.DeviceInfo.IsRemovable { get; init; } -> bool
+Xpress.Engine.Devices.DeviceInfo.IsSystem { get; init; } -> bool
+Xpress.Engine.Devices.DeviceInfo.Kind { get; init; } -> Xpress.Engine.Devices.DeviceKind
+Xpress.Engine.Devices.DeviceInfo.Label { get; init; } -> string?
+Xpress.Engine.Devices.DeviceInfo.Model { get; init; } -> string?
+Xpress.Engine.Devices.DeviceInfo.Root { get; init; } -> string
+Xpress.Engine.Devices.DeviceInfo.TotalBytes { get; init; } -> long
+Xpress.Engine.Devices.DeviceKind : enum
+Xpress.Engine.Devices.DeviceKind.Boot = 0
+Xpress.Engine.Devices.DeviceKind.External = 2
+Xpress.Engine.Devices.DeviceKind.Internal = 1
+Xpress.Engine.Devices.DeviceKind.Memory = 3
+Xpress.Engine.Devices.DeviceKind.Network = 5
+Xpress.Engine.Devices.DeviceKind.Phone = 4
+Xpress.Engine.Devices.DevicePaths : static class
+Xpress.Engine.Devices.DevicePaths.static IsFolder(string root) -> bool
+Xpress.Engine.Devices.DevicePaths.static IsUnder(string path, string root) -> bool
+Xpress.Engine.Devices.DevicePaths.static IsValidFolder(string path) -> bool
+Xpress.Engine.Devices.DevicePaths.static TargetsIn(System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target> targets, string root) -> System.Collections.Generic.IEnumerable<Xpress.Engine.Copy.Target>
+Xpress.Engine.Devices.DevicePaths.static WithSeparator(string path) -> string
+Xpress.Engine.Devices.DeviceProvider : static class
+Xpress.Engine.Devices.DeviceProvider.static Combine(Xpress.Engine.Devices.IDeviceProvider[] providers) -> Xpress.Engine.Devices.IDeviceProvider
+Xpress.Engine.Devices.DeviceProvider.static Default { get; } -> Xpress.Engine.Devices.IDeviceProvider
+Xpress.Engine.Devices.DeviceProvider.static FileSystemName(string raw) -> string
+Xpress.Engine.Devices.DeviceProvider.static Phones { get; } -> Xpress.Engine.Devices.MtpDeviceProvider?
+Xpress.Engine.Devices.DeviceProvider.static System { get; } -> Xpress.Engine.Devices.IDeviceProvider
+Xpress.Engine.Devices.DeviceWatcher : sealed class (System.IDisposable)
+Xpress.Engine.Devices.DeviceWatcher..ctor(Xpress.Engine.Devices.IDeviceProvider provider)
+Xpress.Engine.Devices.DeviceWatcher.Check() -> void
+Xpress.Engine.Devices.DeviceWatcher.Completion { get; } -> System.Threading.Tasks.Task
+Xpress.Engine.Devices.DeviceWatcher.Dispose() -> void
+Xpress.Engine.Devices.DeviceWatcher.Present { get; } -> System.Collections.Generic.IReadOnlyCollection<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.DeviceWatcher.Start(System.TimeSpan interval) -> void
+Xpress.Engine.Devices.DeviceWatcher.event Connected -> System.Action<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.DeviceWatcher.event Disconnected -> System.Action<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.IAttachPolicy<TDevice> : interface
+Xpress.Engine.Devices.IAttachPolicy<TDevice>.Attach(TDevice? device) -> Xpress.Engine.Copy.Target
+Xpress.Engine.Devices.IAttachPolicy<TDevice>.List() -> System.Collections.Generic.IReadOnlyList<TDevice>
+Xpress.Engine.Devices.IAttachPolicy<TDevice>.RootOf(TDevice? device) -> string
+Xpress.Engine.Devices.IAttachPolicy<TDevice>.ShouldAttach(TDevice? device) -> bool
+Xpress.Engine.Devices.IDeviceProvider : interface
+Xpress.Engine.Devices.IDeviceProvider.List() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.MtpDeviceProvider : sealed class (Xpress.Engine.Devices.IDeviceProvider)
+Xpress.Engine.Devices.MtpDeviceProvider.Culture { get; set; } -> System.Globalization.CultureInfo?
+Xpress.Engine.Devices.MtpDeviceProvider.DriverFor(string root) -> Xpress.Engine.Copy.ITargetDriver?
+Xpress.Engine.Devices.MtpDeviceProvider.HungPause { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.InfoInterval { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.Interval { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.List() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.MtpDeviceProvider.PhoneWait { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.RetryInterval { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.Watchdog { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.event ReadFailed -> System.Action<string, System.Exception>
+Xpress.Engine.Devices.MtpDeviceProvider.static ForSystem() -> Xpress.Engine.Devices.MtpDeviceProvider?
+Xpress.Engine.Devices.MtpRoots : static class
+Xpress.Engine.Devices.MtpRoots.static Repair(Xpress.Engine.Copy.JournalSession session) -> Xpress.Engine.Copy.JournalSession
+Xpress.Engine.Devices.MtpRoots.static Repair(string root) -> string
+Xpress.Engine.Devices.MtpTargetDriver : sealed class (Xpress.Engine.Copy.ITargetBrowser, Xpress.Engine.Copy.ITargetDriver)
+Xpress.Engine.Devices.MtpTargetDriver.Browse(string folder) -> Xpress.Engine.Copy.TargetListing
+Xpress.Engine.Devices.MtpTargetDriver.BrowseIfIdle(string folder) -> Xpress.Engine.Copy.TargetListing?
+Xpress.Engine.Devices.MtpTargetDriver.BrowseWait { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpTargetDriver.Capabilities { get; } -> Xpress.Engine.Copy.TargetDriverCapabilities
+Xpress.Engine.Devices.MtpTargetDriver.ChecksNames { get; } -> bool
+Xpress.Engine.Devices.MtpTargetDriver.CreateFolder(string path) -> void
+Xpress.Engine.Devices.MtpTargetDriver.Delete(string path) -> void
+Xpress.Engine.Devices.MtpTargetDriver.DeleteAttempts { get; init; } -> int
+Xpress.Engine.Devices.MtpTargetDriver.DeleteMarker() -> void
+Xpress.Engine.Devices.MtpTargetDriver.DeletePart(string path) -> bool
+Xpress.Engine.Devices.MtpTargetDriver.DeleteRetryPause { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpTargetDriver.EditWait { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpTargetDriver.Entry(string path) -> Xpress.Engine.Copy.TargetEntry?
+Xpress.Engine.Devices.MtpTargetDriver.FreeSpace() -> long?
+Xpress.Engine.Devices.MtpTargetDriver.List(string folder, bool recursive = false, bool hidden = false) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetEntry>?
+Xpress.Engine.Devices.MtpTargetDriver.Move(string from, string to) -> void
+Xpress.Engine.Devices.MtpTargetDriver.OpenPart(Xpress.Engine.Copy.TargetPartRequest request, System.Action<string>? abandoned = null) -> Xpress.Engine.Copy.ITargetPart
+Xpress.Engine.Devices.MtpTargetDriver.ProbeWait { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpTargetDriver.ReadMarker() -> System.Guid?
+Xpress.Engine.Devices.MtpTargetDriver.Responds() -> bool
+Xpress.Engine.Devices.MtpTargetDriver.Root { get; } -> string
+Xpress.Engine.Devices.MtpTargetDriver.RootExists() -> bool
+Xpress.Engine.Devices.MtpTargetDriver.Space() -> System.ValueTuple<long, long>?
+Xpress.Engine.Devices.MtpTargetDriver.Stat(System.Collections.Generic.IReadOnlyList<string> paths) -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.TargetFileStat?>
+Xpress.Engine.Devices.MtpTargetDriver.TryReadMarker(out System.Guid?? marker) -> bool
+Xpress.Engine.Devices.MtpTargetDriver.WriteMarker(System.Guid sessionId) -> void
+Xpress.Engine.Devices.NetworkShareProvider : sealed class (Xpress.Engine.Devices.IDeviceProvider)
+Xpress.Engine.Devices.NetworkShareProvider..ctor(System.Func<System.Collections.Generic.IReadOnlyList<string>> shares)
+Xpress.Engine.Devices.NetworkShareProvider..ctor(string[] shares)
+Xpress.Engine.Devices.NetworkShareProvider.Culture { get; set; } -> System.Globalization.CultureInfo?
+Xpress.Engine.Devices.NetworkShareProvider.Interval { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.NetworkShareProvider.List() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.DeviceInfo>
+Xpress.Engine.Devices.NetworkShareProvider.ProbeTimeout { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.NetworkShareProvider.RetryInterval { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.NetworkShareProvider.Status() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.NetworkShareStatus>
+Xpress.Engine.Devices.NetworkShareProvider.static ShareKey(string path) -> string
+Xpress.Engine.Devices.NetworkShareStatus : sealed record
+Xpress.Engine.Devices.NetworkShareStatus..ctor(string Path, bool Online, System.DateTime? CheckedUtc, string? Error)
+Xpress.Engine.Devices.NetworkShareStatus.CheckedUtc { get; init; } -> System.DateTime?
+Xpress.Engine.Devices.NetworkShareStatus.Error { get; init; } -> string?
+Xpress.Engine.Devices.NetworkShareStatus.Online { get; init; } -> bool
+Xpress.Engine.Devices.NetworkShareStatus.Path { get; init; } -> string
+Xpress.Engine.Devices.Platforms.LinuxAutoMount : sealed class
+Xpress.Engine.Devices.Platforms.LinuxAutoMount..ctor()
+Xpress.Engine.Devices.Platforms.LinuxAutoMount..ctor(string sys, string mounts, string byUuid, System.Func<string, System.ValueTuple<bool, bool, string>> mount)
+Xpress.Engine.Devices.Platforms.LinuxAutoMount.MountNew() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.Platforms.MountAttempt>
+Xpress.Engine.Devices.Platforms.LinuxAutoMount.Unavailable { get; } -> bool
+Xpress.Engine.Devices.Platforms.MountAttempt : sealed record
+Xpress.Engine.Devices.Platforms.MountAttempt..ctor(string Device, bool Mounted, bool TimedOut, string? Detail)
+Xpress.Engine.Devices.Platforms.MountAttempt.Detail { get; init; } -> string?
+Xpress.Engine.Devices.Platforms.MountAttempt.Device { get; init; } -> string
+Xpress.Engine.Devices.Platforms.MountAttempt.Mounted { get; init; } -> bool
+Xpress.Engine.Devices.Platforms.MountAttempt.TimedOut { get; init; } -> bool

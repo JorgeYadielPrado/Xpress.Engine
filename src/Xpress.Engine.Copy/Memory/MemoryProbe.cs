@@ -5,6 +5,7 @@ namespace Xpress.Engine.Copy;
 /// <summary>Devuelve la RAM libre del sistema, o <c>null</c> si no se sabe.</summary>
 public interface IMemoryProbe
 {
+    /// <summary>RAM libre del sistema en bytes, o <c>null</c> si no se sabe.</summary>
     long? AvailableBytes();
 }
 

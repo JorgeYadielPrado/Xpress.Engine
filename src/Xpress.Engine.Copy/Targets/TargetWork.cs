@@ -10,7 +10,7 @@ internal sealed class TargetWork
     /// <summary>
     /// Ficheros que fallaron hacia este dispositivo: no se pierden. Los de un error no definitivo
     /// se copian otra vez solos si el dispositivo se desconecta o vuelve; todos, con
-    /// <see cref="Target.RetryFailed"/>. Bajo Sync.
+    /// <see cref="TargetWorkList.RetryFailed"/>. Bajo Sync.
     /// </summary>
     internal List<Transfer> Failed { get; } = [];
 

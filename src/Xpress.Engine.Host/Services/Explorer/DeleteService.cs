@@ -4,10 +4,10 @@ using System.Threading.Channels;
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Resultado de un borrado pedido desde el explorador: lo que devolver, o el error.</summary>
-public sealed record DeleteOutcome(object? Result, HostError? Error);
+internal sealed record DeleteOutcome(object? Result, HostError? Error);
 
 /// <summary>Cómo van los borrados de un destino: el que se hace ahora y cuántos esperan detrás.</summary>
-public sealed record DeleteStatus(DeleteProgress? Current, int Queued);
+internal sealed record DeleteStatus(DeleteProgress? Current, int Queued);
 
 /// <summary>
 /// Una acción del explorador que aún no se hizo (el celular está terminando un fichero): crear
@@ -16,7 +16,7 @@ public sealed record DeleteStatus(DeleteProgress? Current, int Queued);
 /// Una carpeta por crear que aún no empezó se puede renombrar (<see cref="DeleteService.RenamePending"/>):
 /// se crea ya con el nombre final, en un solo viaje.
 /// </summary>
-public sealed class PendingEdit(string Kind, string Path, string? Name = null)
+internal sealed class PendingEdit(string Kind, string Path, string? Name = null)
 {
     public string Kind { get; } = Kind;
     public string Path { get; internal set; } = Path;
@@ -36,7 +36,7 @@ public sealed class PendingEdit(string Kind, string Path, string? Name = null)
 /// terminando un fichero. Lo pendiente se ve en el explorador (<see cref="PendingOf"/>).
 /// </para>
 /// </summary>
-public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyncDisposable
+internal sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyncDisposable
 {
     // Lo que se espera a un borrado antes de dejarlo en segundo plano.
     private static readonly TimeSpan Wait = TimeSpan.FromMilliseconds(400);
@@ -90,7 +90,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
         var edits = paths.Select(p => new PendingEdit("delete", p)).ToList();
         var queued = Enqueue(t, async job =>
         {
-            try { done.SetResult(await Task.Run(() => t.Delete(paths, job, keep, job.Token)).ConfigureAwait(false)); }
+            try { done.SetResult(await Task.Run(() => t.Explorer.Delete(paths, job, keep, job.Token)).ConfigureAwait(false)); }
             catch (Exception e)
             {
                 done.SetException(e);
@@ -294,7 +294,7 @@ public sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAsyn
     {
         try
         {
-            var result = await t.RemoveDroppedAsync(plan, job, job.Token).ConfigureAwait(false);
+            var result = await t.Explorer.RemoveDroppedAsync(plan, job, job.Token).ConfigureAwait(false);
             feed.Note(HostTexts.Format("NoteRemoveDone", name, result.Cancelled ? HostTexts.Get("NoteRemoveCancelledPrefix") : "",
                     HostTexts.Plural("CountFiles", result.Files), Format.Size(result.Bytes))
                 + (plan.InWork.Count > 0 ? HostTexts.Format("NoteRemoveOutsideWork", plan.InWork.Count) : "")

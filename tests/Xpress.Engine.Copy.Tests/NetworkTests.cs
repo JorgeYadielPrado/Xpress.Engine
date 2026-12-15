@@ -148,7 +148,7 @@ public sealed class NetworkTests
         target.SetWriteMode(WriteMode.Buffered);
         Assert.Equal(WriteMode.Buffered, target.WriteMode);
         Assert.Equal(WriteMode.Unbuffered, target.Config.WriteMode);   // la configuración original no cambia
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single() is { FilesDone: 2, FilesFailed: 0 }, "se copia con búfer");
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
     }

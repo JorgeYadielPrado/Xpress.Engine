@@ -58,7 +58,7 @@ public sealed partial class CopyEngine
     private void KeepSource(MoveEntry entry, Reason why)
     {
         _moves.Kept(entry);
-        _hub.Publish(new SourceKept(entry.Job.Id, entry.Source, why.Text) { Code = why.Code });
+        _hub.Publish(new SourceKept(entry.Job.Id, entry.Source, why.Code, why.Text));
     }
 
     /// <summary>

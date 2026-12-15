@@ -234,7 +234,7 @@ public sealed class DisconnectTests
         Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesFailed);
 
         Directory.Delete(Path.Combine(b.Path, "Show", "e1.bin"));   // se arregla
-        tb.RetryFailed();
+        tb.WorkList.RetryFailed();
 
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single() is { FilesDone: 3, FilesFailed: 0 }, "se copia lo que falló");
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));

@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Rutas relativas que pide la interfaz, resueltas dentro de un destino sin poder salir de él.</summary>
-public static class TargetPaths
+internal static class TargetPaths
 {
     /// <summary>Ruta completa de algo dentro del destino, o null si sale de él.</summary>
     public static string? Inside(Target target, string? relative) => Inside(target.Root, relative);

@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services;
 /// segundo plano y por lotes: con miles de ficheros copiados por minuto, una escritura por línea
 /// esperaba al disco en el que también se copiaba.
 /// </summary>
-public sealed class EventFeed : IAsyncDisposable
+internal sealed class EventFeed : IAsyncDisposable
 {
     private readonly Lock _sync = new();
     private readonly LinkedList<FeedItem> _items = new();

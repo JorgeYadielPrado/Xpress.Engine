@@ -136,7 +136,7 @@ public sealed class ProgressAfterFailureTests
         Assert.True(s.ProgressDone <= s.ProgressTotal);
 
         Volatile.Write(ref failing[0], false);
-        tb.RetryFailed();   // «Copiar ficheros con errores»
+        tb.WorkList.RetryFailed();   // «Copiar ficheros con errores»
         await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single() is { FilesDone: 5, FilesFailed: 0, Running.Count: 0 }, "se copian los fallidos");
         await Task.Delay(50, Ct);
 

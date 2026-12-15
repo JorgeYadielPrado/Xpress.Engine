@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services;
 /// El día en un único fichero HTML, sin nada externo: totales arriba y cada dispositivo atendido
 /// con sus ficheros (plegables). Se ve bien en claro y oscuro y se imprime limpio.
 /// </summary>
-public static class TodayReport
+internal static class TodayReport
 {
     // El servidor corre sin datos de idioma (globalización invariante): días, meses y separadores
     // salen de los recursos, en el idioma del servidor.

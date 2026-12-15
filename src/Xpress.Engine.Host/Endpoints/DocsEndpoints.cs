@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// <c>POST /api/docs/open</c> la abre en el navegador del sistema. Solo se sirve lo que está en la
 /// lista de recursos, así que ninguna ruta puede salir de la documentación.
 /// </summary>
-public static class DocsEndpoints
+internal static class DocsEndpoints
 {
     private const string Prefix = "docs/";
     private static readonly Assembly Assembly = typeof(DocsEndpoints).Assembly;

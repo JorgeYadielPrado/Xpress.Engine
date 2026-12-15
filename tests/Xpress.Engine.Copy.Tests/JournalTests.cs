@@ -293,7 +293,7 @@ public sealed class JournalTests
         // «Copiar ficheros con errores», cuando el dispositivo está.
         Directory.CreateDirectory(Path.Combine(dst.Path, "x"));   // nada especial: solo que existe
         target.Reconnect();
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
         await WaitUntilAsync(() => File.Exists(Path.Combine(dst.Path, "Show", "e0.bin")), "se copia el fallido");
         Assertions.SameFile(Path.Combine(show, "e0.bin"), Path.Combine(dst.Path, "Show", "e0.bin"));
     }

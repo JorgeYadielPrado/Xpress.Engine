@@ -29,7 +29,7 @@ public sealed partial class CopyEngine
     {
         lock (Sync)
         {
-            var lines = new List<string> { $"SharedRam in use: {Memory.Shared.InUse}/{Memory.Shared.Capacity}" };
+            var lines = new List<string> { $"SharedRam in use: {Ram.Shared.InUse}/{Ram.Shared.Capacity}" };
             lines.AddRange(_state.Targets.Select(t =>
                 $"Target {t.Id} paused={t.IsPaused} isolated={t.IsIsolated} running={t.Work.Running.Count} " +
                 $"done={t.Work.Deliveries.FilesDone}/{t.Work.Deliveries.FilesTotal} ram={(t.IsolatedBudget?.InUse ?? 0)} " +

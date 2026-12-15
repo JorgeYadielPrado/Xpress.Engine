@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Xpress.Engine.Host/Xpress.Engine.Host.csproj" />
+    <ProjectReference Include="../../src/Xpress.Engine.Copy.Testing/Xpress.Engine.Copy.Testing.csproj" />
   </ItemGroup>
 </Project>

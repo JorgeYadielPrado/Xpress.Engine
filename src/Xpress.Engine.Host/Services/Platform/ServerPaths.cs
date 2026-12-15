@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Carpetas de datos del servidor, todas dentro de <see cref="Settings.DataDir"/>.</summary>
-public static class ServerPaths
+internal static class ServerPaths
 {
     /// <summary>Historial del día: el engine anota cada fichero copiado o fallido (aaaa-mm-dd.jsonl).</summary>
     public static string HistoryDir => Path.Combine(Settings.DataDir, "historial");   // nombre de carpeta ya guardado en disco: no es un texto

@@ -24,23 +24,23 @@ public sealed class WorkListTests
         var target = engine.AddTarget(dst.Path);
         engine.Pause();
         var job = engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder });
-        await WaitUntilAsync(() => target.GetWork().Count(w => w.State == WorkState.Queued) == 3, "tres en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count(w => w.State == WorkState.Queued) == 3, "tres en cola");
 
-        var work = target.GetWork();
+        var work = target.WorkList.GetItems();
         Assert.All(work, w => Assert.True(w.Id > 0));
         var cancelled = work.Single(w => w.Path == Path.Combine("Show", "e1.bin"));
-        Assert.True(target.CancelFile(cancelled.Id));
-        Assert.False(target.CancelFile(cancelled.Id));   // ya no está vivo
+        Assert.True(target.WorkList.Cancel(cancelled.Id));
+        Assert.False(target.WorkList.Cancel(cancelled.Id));   // ya no está vivo
         engine.Resume();
 
         Assert.Equal(new JobResult(2, 0, 0, 1), await job.Completion.WaitAsync(Timeout, Ct));
-        var after = target.GetWork();
+        var after = target.WorkList.GetItems();
         Assert.Equal(2, after.Count(w => w.State == WorkState.Done));
         // Cancelar saca el fichero de la lista.
         Assert.DoesNotContain(after, w => w.Path == Path.Combine("Show", "e1.bin"));
         Assert.DoesNotContain(after, w => w.State == WorkState.Cancelled);
         Assert.DoesNotContain(after, w => w.State is WorkState.Queued or WorkState.Copying);
-        Assert.Equal(after.Count, target.WorkCount);
+        Assert.Equal(after.Count, target.WorkList.Count);
     }
 
     [Fact]
@@ -53,18 +53,18 @@ public sealed class WorkListTests
         var target = engine.AddTarget(dst.Path);
         engine.Pause();
         var job = engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder });
-        await WaitUntilAsync(() => target.GetWork().Count(w => w.State == WorkState.Queued) == 4, "cuatro en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count(w => w.State == WorkState.Queued) == 4, "cuatro en cola");
 
-        var work = target.GetWork();
+        var work = target.WorkList.GetItems();
         var cancelled = work.Single(w => w.Path.EndsWith("e0.bin", StringComparison.Ordinal));
         var removed = work.Single(w => w.Path.EndsWith("e1.bin", StringComparison.Ordinal));
-        Assert.True(target.CancelFile(cancelled.Id));
-        Assert.Equal(1, target.RemoveFromWork([removed.Id]));
+        Assert.True(target.WorkList.Cancel(cancelled.Id));
+        Assert.Equal(1, target.WorkList.Remove([removed.Id]));
         engine.Resume();
 
         // Los dos cuentan como cancelados en la sesión, y ninguno queda en la lista.
         Assert.Equal(new JobResult(2, 0, 0, 2), await job.Completion.WaitAsync(Timeout, Ct));
-        var after = target.GetWork();
+        var after = target.WorkList.GetItems();
         Assert.DoesNotContain(after, w => w.Id == cancelled.Id);
         Assert.DoesNotContain(after, w => w.Path.EndsWith("e1.bin", StringComparison.Ordinal));
         Assert.False(File.Exists(Path.Combine(dst.Path, "Show", "e1.bin")));
@@ -73,9 +73,9 @@ public sealed class WorkListTests
 
         // Lo cancelado ya no está; lo entregado no se quita (se borra del dispositivo).
         var done = after.First(w => w.State == WorkState.Done);
-        Assert.Equal(0, target.RemoveFromWork([cancelled.Id, done.Id]));
-        Assert.Equal(2, target.GetWork().Count);
-        Assert.Equal(2, target.WorkCount);
+        Assert.Equal(0, target.WorkList.Remove([cancelled.Id, done.Id]));
+        Assert.Equal(2, target.WorkList.GetItems().Count);
+        Assert.Equal(2, target.WorkList.Count);
     }
 
     [Theory]
@@ -93,15 +93,15 @@ public sealed class WorkListTests
         var target = engine.AddTarget(dst.Path, isolated ? new TargetConfig { Read = Read.Isolated() } : null);
         engine.Pause();
         var job = engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder });
-        await WaitUntilAsync(() => target.GetWork().Count(w => w.State == WorkState.Queued) == 6, "seis en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count(w => w.State == WorkState.Queued) == 6, "seis en cola");
 
-        var work = target.GetWork();
+        var work = target.WorkList.GetItems();
         var last = work.Single(w => w.Path.EndsWith("e5.bin", StringComparison.Ordinal));
         var fourth = work.Single(w => w.Path.EndsWith("e3.bin", StringComparison.Ordinal));
-        Assert.True(target.CopyFirst(last.Id));
-        Assert.True(target.CopyFirst(fourth.Id));
+        Assert.True(target.WorkList.CopyFirst(last.Id));
+        Assert.True(target.WorkList.CopyFirst(fourth.Id));
         // La lista ya enseña el orden nuevo: lo pedido primero, en el orden en que se pidió.
-        var queued = target.GetWork().Where(w => w.State == WorkState.Queued).ToList();
+        var queued = target.WorkList.GetItems().Where(w => w.State == WorkState.Queued).ToList();
         Assert.Equal(["e5.bin", "e3.bin"], queued.Take(2).Select(w => Path.GetFileName(w.Path)));
         Assert.True(queued[0].First);
         engine.Resume();
@@ -125,11 +125,11 @@ public sealed class WorkListTests
         engine.Pause();
         var options = new CopyOptions { Structure = Structure.KeepFolder };
         var first = engine.Copy([Path.Combine(src.Path, "B")], [target], options);
-        await WaitUntilAsync(() => target.GetWork().Count == 4, "la primera tirada en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count == 4, "la primera tirada en cola");
         var second = engine.Copy([Path.Combine(src.Path, "A")], [target], options);
-        await WaitUntilAsync(() => target.GetWork().Count == 8, "las dos tiradas en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count == 8, "las dos tiradas en cola");
 
-        List<string> Order() => [.. target.GetWork().Select(w => w.Path)];
+        List<string> Order() => [.. target.WorkList.GetItems().Select(w => w.Path)];
         var expected = Order();
         Assert.Equal([.. Enumerable.Range(0, 4).Select(i => Path.Combine("B", $"b{i}.bin")),
             .. Enumerable.Range(0, 4).Select(i => Path.Combine("A", $"a{i}.bin"))], expected);
@@ -140,7 +140,7 @@ public sealed class WorkListTests
         var mixed = 0;
         while (!all.IsCompleted)
         {
-            var work = target.GetWork();
+            var work = target.WorkList.GetItems();
             Assert.Equal(expected, work.Select(w => w.Path));
             if (work.Select(w => w.State).Distinct().Count() > 1) mixed++;
             await Task.Delay(2, Ct);
@@ -148,7 +148,7 @@ public sealed class WorkListTests
         await all.WaitAsync(Timeout, Ct);
         Assert.True(mixed > 0, "la lista se leyó con estados mezclados");
         Assert.Equal(expected, Order());
-        Assert.All(target.GetWork(), w => Assert.Equal(WorkState.Done, w.State));
+        Assert.All(target.WorkList.GetItems(), w => Assert.Equal(WorkState.Done, w.State));
     }
 
     [Fact]
@@ -161,18 +161,18 @@ public sealed class WorkListTests
         var target = engine.AddTarget(dst.Path);
         engine.Pause();
         var job = engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder });
-        await WaitUntilAsync(() => target.GetWork().Count(w => w.State == WorkState.Queued) == 5, "cinco en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count(w => w.State == WorkState.Queued) == 5, "cinco en cola");
 
-        var moved = target.GetWork().Single(w => w.Path.EndsWith("e3.bin", StringComparison.Ordinal));
-        Assert.True(target.CopyFirst(moved.Id));
+        var moved = target.WorkList.GetItems().Single(w => w.Path.EndsWith("e3.bin", StringComparison.Ordinal));
+        Assert.True(target.WorkList.CopyFirst(moved.Id));
         string[] expected = ["e3.bin", "e0.bin", "e1.bin", "e2.bin", "e4.bin"];
-        Assert.Equal(expected, target.GetWork().Select(w => Path.GetFileName(w.Path)));
+        Assert.Equal(expected, target.WorkList.GetItems().Select(w => Path.GetFileName(w.Path)));
 
         engine.Resume();
         Assert.Equal(new JobResult(5, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
         // Copiado, sigue donde lo puso el usuario, en cada lectura.
         for (var i = 0; i < 3; i++)
-            Assert.Equal(expected, target.GetWork().Select(w => Path.GetFileName(w.Path)));
+            Assert.Equal(expected, target.WorkList.GetItems().Select(w => Path.GetFileName(w.Path)));
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string what)
@@ -195,22 +195,22 @@ public sealed class WorkListTests
         var target = engine.AddTarget(dst.Path);
         engine.Pause();
         var first = engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder });
-        await WaitUntilAsync(() => target.GetWork().Count(w => w.State == WorkState.Queued) == 3, "tres en cola");
+        await WaitUntilAsync(() => target.WorkList.GetItems().Count(w => w.State == WorkState.Queued) == 3, "tres en cola");
 
         // Se cancela la copia entera: la lista se queda vacía.
         target.Cancel();
         await first.Completion.WaitAsync(Timeout, Ct);
-        Assert.Empty(target.GetWork());
-        Assert.Equal(0, target.WorkCount);
+        Assert.Empty(target.WorkList.GetItems());
+        Assert.Equal(0, target.WorkList.Count);
 
         // Se vuelve a tirar y se copia: cada fichero sale una vez, sin filas fantasma.
         engine.Resume();
         await engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
-        var work = target.GetWork();
+        var work = target.WorkList.GetItems();
         Assert.Equal(3, work.Count);
         Assert.All(work, w => Assert.Equal(WorkState.Done, w.State));
         Assert.Equal(3, work.Select(w => w.Path).Distinct().Count());
-        Assert.Equal(work.Count, target.WorkCount);
+        Assert.Equal(work.Count, target.WorkList.Count);
     }
 
     [Fact]
@@ -227,15 +227,15 @@ public sealed class WorkListTests
         var diskFull = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;   // ERROR_DISK_FULL / ENOSPC
         io.BeforeWrite = (_, _) => throw new IOException("Disco lleno.", diskFull);
         await engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(2, target.GetWork().Count(w => w.State == WorkState.Failed));
+        Assert.Equal(2, target.WorkList.GetItems().Count(w => w.State == WorkState.Failed));
 
         // Se vuelven a tirar sin error: salen como copiados, no como copiados y fallidos a la vez.
         io.BeforeWrite = null;
         await engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
-        var work = target.GetWork();
+        var work = target.WorkList.GetItems();
         Assert.Equal(2, work.Count);
         Assert.All(work, w => Assert.Equal(WorkState.Done, w.State));
-        Assert.Equal(work.Count, target.WorkCount);
+        Assert.Equal(work.Count, target.WorkList.Count);
     }
 
     [Fact]
@@ -247,23 +247,23 @@ public sealed class WorkListTests
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(dst.Path);
         await engine.Copy([show], [target], new CopyOptions { Structure = Structure.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(3, target.GetWork().Count(w => w.State == WorkState.Done));
+        Assert.Equal(3, target.WorkList.GetItems().Count(w => w.State == WorkState.Done));
 
         // Se borra desde fuera y luego se quita de la lista: no es un fallo y deja de contar.
         var gone = Path.Combine("Show", "e0.bin");
         File.Delete(Path.Combine(dst.Path, gone));
-        var result = target.Delete([gone], cancellationToken: TestContext.Current.CancellationToken);
+        var result = target.Explorer.Delete([gone], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(result.Failed);
-        Assert.DoesNotContain(target.GetWork(), w => w.Path == gone);
-        Assert.Equal(2, target.WorkCount);
+        Assert.DoesNotContain(target.WorkList.GetItems(), w => w.Path == gone);
+        Assert.Equal(2, target.WorkList.Count);
         var snap = engine.GetSnapshot().Targets.Single();
         Assert.Equal(2, snap.FilesDone);
         Assert.Equal(2, snap.FilesTotal);
 
         // Una carpeta borrada desde fuera: todo lo entregado dentro se va de la lista.
         Directory.Delete(Path.Combine(dst.Path, "Show"), recursive: true);
-        Assert.Empty(target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken).Failed);
-        Assert.Empty(target.GetWork());
+        Assert.Empty(target.Explorer.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken).Failed);
+        Assert.Empty(target.WorkList.GetItems());
         Assert.Equal(0, engine.GetSnapshot().Targets.Single().FilesDone);
     }
 
@@ -280,7 +280,7 @@ public sealed class WorkListTests
         Assert.Equal(1, target.ForgetDelivered([Path.Combine("Show", "e1.bin")]));
         Assert.Equal(0, target.ForgetDelivered([Path.Combine("Show", "e1.bin")]));
         Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "e1.bin")));
-        Assert.Single(target.GetWork());
+        Assert.Single(target.WorkList.GetItems());
         Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesDone);
     }
 }

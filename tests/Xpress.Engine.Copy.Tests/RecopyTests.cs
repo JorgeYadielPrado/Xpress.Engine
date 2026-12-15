@@ -68,7 +68,7 @@ public sealed class RecopyTests
         Assert.Equal((3, 6_000_000L), (first.FilesDone, first.BytesDone));
 
         // Se borra uno desde la app: las estadísticas dicen lo que hay ahora, no lo que hubo.
-        var deleted = target.Delete([Path.Combine("Show", "E02.mkv")], cancellationToken: TestContext.Current.CancellationToken);
+        var deleted = target.Explorer.Delete([Path.Combine("Show", "E02.mkv")], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted.Files);
         Assert.Equal(2, target.GetDelivered().Count);
         var afterDelete = engine.GetSnapshot().Targets.Single();
@@ -88,7 +88,7 @@ public sealed class RecopyTests
         Assert.Equal(2, target.GetDelivered().Single(d => d.RelativePath.EndsWith("E02.mkv")).Copies);
 
         // Y así todas las veces: nunca se cuentan 6 ficheros.
-        target.Delete([Path.Combine("Show", "E02.mkv")], cancellationToken: TestContext.Current.CancellationToken);
+        target.Explorer.Delete([Path.Combine("Show", "E02.mkv")], cancellationToken: TestContext.Current.CancellationToken);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
         var thrice = engine.GetSnapshot().Targets.Single();
         Assert.Equal((3, 6_000_000L), (thrice.FilesDone, thrice.BytesDone));
@@ -307,7 +307,7 @@ public sealed class RecopyTests
         using var release = new ManualResetEventSlim();
         io.OnDelete = _ => { started.Set(); release.Wait(Timeout); };
         var victims = Enumerable.Range(0, 5).Select(i => Path.Combine("Lote", $"f{i:00}.bin")).ToList();
-        var deleting = Task.Run(() => target.Delete(victims), Ct);
+        var deleting = Task.Run(() => target.Explorer.Delete(victims), Ct);
         Assert.True(started.Wait(Timeout, Ct));
 
         // Se vuelve a tirar el lote mientras se borra: el plan espera al borrado.

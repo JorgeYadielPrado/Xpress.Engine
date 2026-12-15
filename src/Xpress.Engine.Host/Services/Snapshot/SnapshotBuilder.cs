@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>La foto del estado para pintar la interfaz (<c>/api/snapshot</c>).</summary>
-public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info, ExplorerSessions sessions)
+internal sealed class SnapshotBuilder(CopyEngine engine, Settings settings, DeviceCatalog devices, DeleteService deletes, ServerInfo info, ExplorerSessions sessions)
 {
     /// <param name="remote">
     /// Con los destinos que son discos de otro equipo. Sin ellos es la foto que se le enseña a otro
@@ -25,7 +25,7 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
             sharedRamAuto = settings.SharedRamMb == 0,
             memoryMode = EngineStatus.MemoryModeText(engine),
             // El nivel con el que está corriendo el engine (puede pedir reinicio si el ajuste cambió).
-            memoryPreset = MemoryPresets.Name(engine.Preset),
+            memoryPreset = MemoryPresets.Name(engine.Memory.Preset),
             process = EngineStatus.ProcessJson(memory),
             // Salud de los servicios de fondo: el engine nunca falla en silencio.
             health = EngineStatus.HealthJson(snapshot.Health),
@@ -112,7 +112,7 @@ public sealed class SnapshotBuilder(CopyEngine engine, Settings settings, Device
         Exploring = sessions.IsExploring(t.Id),
         IsConnected = t.IsConnected,
         // Cuántos ficheros tiene su lista de trabajo (la pestaña del explorador lo enseña).
-        WorkCount = engine.FindTarget(t.Id)?.WorkCount ?? 0,
+        WorkCount = engine.FindTarget(t.Id)?.WorkList.Count ?? 0,
         // Borrando en segundo plano: cuántos ficheros de cuántos, y cuántos borrados esperan detrás.
         Deleting = deletes.StatusOf(t.Id) is { } ds ? new { Files = ds.Current?.Files ?? 0, Total = ds.Current?.Total ?? 0, ds.Queued } : null,
         // Cómo va el indexado del explorador (no afecta a la copia).

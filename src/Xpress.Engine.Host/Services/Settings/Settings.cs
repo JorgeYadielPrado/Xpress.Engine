@@ -7,7 +7,7 @@ namespace Xpress.Engine.Host.Services;
 /// Ajustes de la app, guardados en disco. La estructura va por categoría de dispositivo, como en el
 /// Copier: Discos y red, Memorias y Celulares, cada una con su modo.
 /// </summary>
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     public static readonly string[] Modes = ["preserve", "keepFolder", "onlyFiles", "customFolder", "noStructure", "topFolder"];
 

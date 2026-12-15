@@ -4,7 +4,7 @@ using Xpress.Engine.Devices;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Carpetas de red registradas a mano: salen como dispositivos de red mientras responden.</summary>
-public static class NetworkSharesEndpoints
+internal static class NetworkSharesEndpoints
 {
     public static IEndpointRouteBuilder MapNetworkSharesEndpoints(this IEndpointRouteBuilder app)
     {

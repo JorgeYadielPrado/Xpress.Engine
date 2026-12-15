@@ -1,0 +1,36 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Xpress.Engine.Host.Tests;
+
+/// <summary>
+/// El documento OpenAPI que se sirve en <c>/api/openapi.json</c> y su copia en
+/// <c>docs/site/openapi.json</c> (de la que se generan clientes) son iguales. Si cambia un endpoint, el
+/// test reescribe la copia y falla: se revisa el diff y se vuelve a pasar.
+/// </summary>
+[Collection("host")]
+public sealed class OpenApiTests(HostFixture host) : IClassFixture<HostFixture>
+{
+    [Fact]
+    public async Task The_written_openapi_document_is_up_to_date()
+    {
+        var served = await host.Http.GetStringAsync("/api/openapi.json", TestContext.Current.CancellationToken);
+        var pretty = JsonNode.Parse(served)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        var file = Path.Combine(PublicApiTests.RepoRoot(), "docs", "site", "openapi.json");
+        var written = File.Exists(file) ? await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken) : "";
+
+        if (written.ReplaceLineEndings("\n") == pretty) return;
+        await File.WriteAllTextAsync(file, pretty, TestContext.Current.CancellationToken);
+        Assert.Fail("El documento OpenAPI cambió: se reescribió docs/site/openapi.json. Revisa el diff y vuelve a pasar el test.");
+    }
+
+    [Fact]
+    public async Task Every_endpoint_is_in_the_document()
+    {
+        var served = JsonNode.Parse(await host.Http.GetStringAsync("/api/openapi.json", TestContext.Current.CancellationToken))!;
+        var paths = served["paths"]!.AsObject().Select(p => p.Key).ToList();
+        Assert.Contains("/api/snapshot", paths);
+        Assert.Contains(paths, p => p.StartsWith("/api/targets", StringComparison.Ordinal));
+        Assert.NotNull(served["components"]?["schemas"]?["HostError"]);
+    }
+}

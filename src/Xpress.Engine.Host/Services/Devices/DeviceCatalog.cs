@@ -7,7 +7,7 @@ namespace Xpress.Engine.Host.Services;
 /// Los dispositivos vistos desde el servidor: la lista (con una caché corta), a qué dispositivo
 /// pertenece una ruta y los nombres que enseña la interfaz.
 /// </summary>
-public sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions? options = null)
+internal sealed class DeviceCatalog(CopyEngine engine, Settings settings, DeviceScanner scanner, XpressEngineHostOptions? options = null)
 {
     // El último nombre de un disco de otro equipo, aunque ese equipo ya no responda.
     private string? remoteLabel(string root) => options?.Remote?.LabelOf(root);

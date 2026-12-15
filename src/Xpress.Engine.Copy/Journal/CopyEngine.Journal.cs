@@ -142,7 +142,7 @@ public sealed partial class CopyEngine
                 {
                     var t = RestoredTransfer(job, target, f, VolumeFor);
                     if (_state.ActiveDestinations.ContainsKey(t.DestinationPath)) continue;   // ya va hacia ahí
-                    job.Transfers.Add(t);
+                    job.Attach(t);
                     t.Repeat = IsDelivered(target, f.Destination);
                     t.Returning = t.Repeat && !target.Work.Deliveries.Contains(f.Destination);
                     t.Restored = true;
@@ -157,7 +157,7 @@ public sealed partial class CopyEngine
                 foreach (var f in entry.Failed)
                 {
                     var t = RestoredTransfer(job, target, f, VolumeFor);
-                    job.Transfers.Add(t);
+                    job.Attach(t);
                     t.State = TransferState.Failed;
                     target.Work.FilesFailed++;
                     target.Work.Failed.Add(t);

@@ -1,10 +1,12 @@
 using Xpress.Engine.Devices;
+using Xpress.Engine.Platform;
 
 namespace Xpress.Engine.Host.Hosting;
 
 /// <summary>Tareas de copia desde la shell por un named pipe: a la carpeta o dispositivo indicado, o a todos los activos.</summary>
 public static class ShellPipe
 {
+    /// <summary>Abre el pipe <paramref name="pipeName"/> para recibir copias desde la shell (ver <see cref="Platform.CopyPipe"/>).</summary>
     public static void StartShellPipe(this WebApplication app, string pipeName)
     {
         var engine = app.Services.GetRequiredService<CopyEngine>();

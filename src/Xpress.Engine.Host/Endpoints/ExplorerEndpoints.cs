@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// Explorador interno: la carpeta con el estado de cada fichero, buscar, carpeta nueva, renombrar y
 /// borrar. El engine se niega a tocar lo que se está copiando, la raíz del dispositivo o algo fuera de él.
 /// </summary>
-public static class ExplorerEndpoints
+internal static class ExplorerEndpoints
 {
     public static IEndpointRouteBuilder MapExplorerEndpoints(this IEndpointRouteBuilder app)
     {
@@ -40,7 +40,7 @@ public static class ExplorerEndpoints
                 sessions.Touch(t);
                 var watch = watches.Of(t, path ?? "", create: true);
                 var version = watch?.Version ?? -1;
-                var listing = t.Browse(path ?? "", showSkipped: all == true);
+                var listing = t.Explorer.Browse(path ?? "", showSkipped: all == true);
                 return Results.Ok(new
                 {
                     Version = version,
@@ -71,7 +71,7 @@ public static class ExplorerEndpoints
         app.MapGet("/api/targets/{id:int}/search", (int id, string? q, string? path, int? limit, bool? all, CancellationToken ct) =>
             Task.Run(() => engine.WithTarget(id, t =>
             {
-                var result = t.Search(q ?? "", path ?? "", limit ?? 500, ct, showSkipped: all == true);
+                var result = t.Explorer.Search(q ?? "", path ?? "", limit ?? 500, ct, showSkipped: all == true);
                 return Results.Ok(new { result.Truncated, Entries = result.Entries.Select(EntryJson) });
             }), ct).ContinueWith(task => task.IsCanceled || task.Exception?.InnerException is OperationCanceledException
                 ? Results.StatusCode(499) : task.Result, TaskScheduler.Default));
@@ -84,11 +84,11 @@ public static class ExplorerEndpoints
             if (t is null) return Results.NotFound();
             var (folder, name) = (request.Path ?? "", request.Name ?? "");
             if (t.Driver.Capabilities.FileSystem)
-                return engine.WithTarget(id, t => Results.Ok(new { path = t.CreateFolder(folder, name) }));
+                return engine.WithTarget(id, t => Results.Ok(new { path = t.Explorer.CreateFolder(folder, name) }));
             var where = folder.Length == 0 ? name : folder.TrimEnd('/', '\\') + "/" + name;
             // Con el nombre que tenga al llegar su turno: si se renombra mientras espera, se crea ya con ese.
             var edit = new PendingEdit("create", where, name);
-            return Outcome(await deletes.EditAsync(t, edit, () => new { path = t.CreateFolder(folder, edit.Name ?? name) }));
+            return Outcome(await deletes.EditAsync(t, edit, () => new { path = t.Explorer.CreateFolder(folder, edit.Name ?? name) }));
         });
 
         app.MapPost("/api/targets/{id:int}/rename", async (int id, ExplorerRequest request) =>
@@ -100,14 +100,14 @@ public static class ExplorerEndpoints
             if (t.Driver.Capabilities.FileSystem)
                 return engine.WithTarget(id, t =>
                 {
-                    var to = t.Rename(from, name);
+                    var to = t.Explorer.Rename(from, name);
                     feed.Note(HostTexts.Format("NoteDeviceText", devices.NameOf(t.Root), Note(to)), "acc");
                     return Results.Ok(new { path = to });
                 });
             // Una carpeta que aún espera para crearse se crea ya con el nombre nuevo.
             if (deletes.RenamePending(t, from, name) is { } renamed) return Results.Ok(new { path = renamed, pending = true });
             return Outcome(await deletes.EditAsync(t, new PendingEdit("rename", from, name),
-                () => new RenameResult(t.Rename(from, name)), r => Note(((RenameResult)r).Path)));
+                () => new RenameResult(t.Explorer.Rename(from, name)), r => Note(((RenameResult)r).Path)));
         });
 
         // Borrar. Si no acaba enseguida, sigue en segundo plano y el resultado llega al feed.

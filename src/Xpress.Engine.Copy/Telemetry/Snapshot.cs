@@ -32,11 +32,7 @@ public enum EngineHealth
 /// <param name="Reason">Último error, o null.</param>
 /// <param name="Faults">Fallos acumulados desde que arrancó el engine.</param>
 /// <param name="SinceUtc">Desde cuándo está en este estado.</param>
-public sealed record EngineHealthInfo(EngineHealth State, string? Component, string? Reason, int Faults, DateTime SinceUtc)
-{
-    /// <summary>Todo bien.</summary>
-    public static EngineHealthInfo Healthy { get; } = new(EngineHealth.Healthy, null, null, 0, DateTime.UtcNow);
-}
+public sealed record EngineHealthInfo(EngineHealth State, string? Component, string? Reason, int Faults, DateTime SinceUtc);
 
 /// <summary>Estado del indexado de un dispositivo, para la interfaz y el registro.</summary>
 /// <param name="Depth">Profundidad configurada.</param>
@@ -117,64 +113,121 @@ public sealed record ReaderSnapshot(
 /// <param name="Reading">Ficheros que lee ahora.</param>
 public sealed record ReaderHelperInfo(string Folder, string Volume, int FilesRead, long BytesRead, double BytesPerSecond, int Reading);
 
-public sealed record TargetSnapshot(
-    int Id,
-    string Root,
-    bool IsIsolated,
-    bool IsPaused,
-    bool IsConnected,
-    int Priority,
-    long BytesDone,
-    long BytesTotal,
-    int FilesDone,
-    int FilesTotal,
-    int FilesFailed,
-    int FilesSkipped,
-    double BytesPerSecond,
-    double CurrentBytesPerSecond,
-    TimeSpan? Eta,
-    IReadOnlyList<RunningFile> Running,
-    int FilesRecopied = 0,
-    TimeSpan Elapsed = default,
-    long ProgressDone = 0,
-    long ProgressTotal = 0,
-    int FilesRecopying = 0,
-    int FilesCancelled = 0,
-    int FilesCancelledRecent = 0,
-    int FilesDeleted = 0,
-    int FilesMoved = 0,
-    long RamInUse = 0,
-    long RamLimit = 0,
-    IndexInfo? Index = null,
-    int FilesNoRoom = 0,
-    long BytesNoRoom = 0,
-    long BytesRemaining = 0,
-    long? FreeBytes = null,
-    long? FreeAfter = null,
-    string? Alias = null,
-    bool IsPausing = false)
+/// <summary>
+/// Un destino en la foto del engine (<see cref="EngineSnapshot"/>). Los contadores <c>Files*</c> y
+/// <c>Bytes*</c> dicen lo que hay en el dispositivo; <c>Progress*</c>, lo que se ve avanzar.
+/// </summary>
+public sealed record TargetSnapshot
 {
-    // IsPausing: pausado entre ficheros (PauseAt.NextFile) y aún terminando lo que tenía en curso.
-    // Alias: el que le puso el cliente (Target.Alias); null sin alias.
-    // BytesRemaining: lo que aún falta por escribir en el dispositivo (lo pendiente y las recopias, menos
-    // lo ya escrito de lo que está en curso). FreeBytes: su espacio libre ahora (la última vez que se le
-    // preguntó menos lo escrito desde entonces); null si no lo dice. FreeAfter: el libre que le quedará al
-    // terminar su trabajo (FreeBytes − BytesRemaining); null si no se sabe el libre.
-    // FilesNoRoom/BytesNoRoom: la lista «No caben» (Target.GetNoRoom). No cuentan en Files*/Bytes*:
-    // no están ni van a estar en el dispositivo hasta que se re-encolen.
-    // RamInUse/RamLimit: lo leído que espera en RAM a escribirse en este destino, y su tope.
-    // FilesDeleted/FilesMoved: borrados y movidos en la sesión por Diferencias, Espejo o Sincronización.
-    // BytesPerSecond: velocidad media de la sesión (estadísticas; la ETA sale de ella).
-    // Elapsed: tiempo trabajando en la sesión, sin pausas ni ratos ociosos (como el Copier).
-    // FilesRecopied: ficheros ya entregados que se volvieron a copiar; no suman en Files*/Bytes*.
-    // FilesRecopying: recopias pendientes o en curso.
-    // FilesCancelled: cancelados en la sesión. FilesCancelledRecent: cancelados desde la última tirada
-    // (mientras haya, el destino está «cancelado» y su % no llega a 100).
-    // BytesDone/BytesTotal: lo entregado (estadísticas y cobros). ProgressDone/ProgressTotal: lo que
-    // se ve avanzar: una recopia pendiente vuelve a contar como por copiar. El % sale del progreso.
-    // CurrentBytesPerSecond: la del momento, la media de las muestras cerradas de la ventana (EngineOptions.SpeedWindow partida en EngineOptions.SpeedSamples).
-    // Con algo aún por terminar nunca llega a 100: el último fichero puede estar escrito entero y
-    // aún volcándose al disco y renombrándose.
+    /// <summary>Id del destino (<see cref="Target.Id"/>).</summary>
+    public required int Id { get; init; }
+
+    /// <summary>Su raíz ahora.</summary>
+    public required string Root { get; init; }
+
+    /// <summary>Lee el origen por su cuenta (<see cref="Read.Isolated"/>).</summary>
+    public required bool IsIsolated { get; init; }
+
+    /// <summary>Está en pausa (él solo o por la pausa general).</summary>
+    public required bool IsPaused { get; init; }
+
+    /// <summary>Su dispositivo está.</summary>
+    public required bool IsConnected { get; init; }
+
+    /// <summary>Su prioridad (<see cref="Target.Priority"/>).</summary>
+    public required int Priority { get; init; }
+
+    /// <summary>Bytes entregados que siguen en el dispositivo (estadísticas y cobros).</summary>
+    public required long BytesDone { get; init; }
+
+    /// <summary><see cref="BytesDone"/> más lo que falta por copiar.</summary>
+    public required long BytesTotal { get; init; }
+
+    /// <summary>Ficheros entregados que siguen en el dispositivo.</summary>
+    public required int FilesDone { get; init; }
+
+    /// <summary><see cref="FilesDone"/> más los que faltan por copiar.</summary>
+    public required int FilesTotal { get; init; }
+
+    /// <summary>Fallidos en la sesión.</summary>
+    public required int FilesFailed { get; init; }
+
+    /// <summary>Omitidos en la sesión.</summary>
+    public required int FilesSkipped { get; init; }
+
+    /// <summary>Velocidad media de la sesión, sin pausas ni ratos ociosos; la ETA sale de ella.</summary>
+    public required double BytesPerSecond { get; init; }
+
+    /// <summary>Velocidad del momento: la media de las muestras cerradas de la ventana (<see cref="EngineOptions.SpeedWindow"/> partida en <see cref="EngineOptions.SpeedSamples"/>).</summary>
+    public required double CurrentBytesPerSecond { get; init; }
+
+    /// <summary>Lo que le queda, o null si no se sabe.</summary>
+    public required TimeSpan? Eta { get; init; }
+
+    /// <summary>Los ficheros en curso.</summary>
+    public required IReadOnlyList<RunningFile> Running { get; init; }
+
+    /// <summary>Ficheros ya entregados que se volvieron a copiar; no suman en <c>Files*</c>/<c>Bytes*</c>.</summary>
+    public int FilesRecopied { get; init; }
+
+    /// <summary>Tiempo trabajando en la sesión, sin pausas ni ratos ociosos.</summary>
+    public TimeSpan Elapsed { get; init; }
+
+    /// <summary>Lo que se ve avanzar: como <see cref="BytesDone"/>, pero una recopia pendiente vuelve a contar como por copiar. El % sale de aquí.</summary>
+    public long ProgressDone { get; init; }
+
+    /// <summary>El total del progreso (ver <see cref="ProgressDone"/>).</summary>
+    public long ProgressTotal { get; init; }
+
+    /// <summary>Recopias pendientes o en curso.</summary>
+    public int FilesRecopying { get; init; }
+
+    /// <summary>Cancelados en la sesión.</summary>
+    public int FilesCancelled { get; init; }
+
+    /// <summary>Cancelados desde la última tirada: mientras haya, el destino está «cancelado» y su % no llega a 100.</summary>
+    public int FilesCancelledRecent { get; init; }
+
+    /// <summary>Borrados en la sesión por Diferencias, Espejo o Sincronización.</summary>
+    public int FilesDeleted { get; init; }
+
+    /// <summary>Movidos en la sesión por Sincronización.</summary>
+    public int FilesMoved { get; init; }
+
+    /// <summary>Lo leído que espera en RAM a escribirse en este destino.</summary>
+    public long RamInUse { get; init; }
+
+    /// <summary>El tope de <see cref="RamInUse"/>.</summary>
+    public long RamLimit { get; init; }
+
+    /// <summary>El índice del explorador, o null sin índice.</summary>
+    public IndexInfo? Index { get; init; }
+
+    /// <summary>Ficheros en la lista «No caben» (<see cref="TargetWorkList.GetNoRoom"/>). No cuentan en <c>Files*</c>: no están ni van a estar en el dispositivo hasta que se re-encolen.</summary>
+    public int FilesNoRoom { get; init; }
+
+    /// <summary>Bytes de la lista «No caben».</summary>
+    public long BytesNoRoom { get; init; }
+
+    /// <summary>Lo que aún falta por escribir en el dispositivo: lo pendiente y las recopias, menos lo ya escrito de lo que está en curso.</summary>
+    public long BytesRemaining { get; init; }
+
+    /// <summary>Su espacio libre ahora (la última vez que se le preguntó, menos lo escrito desde entonces); null si no lo dice.</summary>
+    public long? FreeBytes { get; init; }
+
+    /// <summary>El libre que le quedará al terminar su trabajo (<see cref="FreeBytes"/> − <see cref="BytesRemaining"/>); null si no se sabe el libre.</summary>
+    public long? FreeAfter { get; init; }
+
+    /// <summary>El alias que le puso el cliente (<see cref="Target.Alias"/>); null sin alias.</summary>
+    public string? Alias { get; init; }
+
+    /// <summary>Pausado entre ficheros (<see cref="PauseAt.NextFile"/>) y aún terminando lo que tenía en curso.</summary>
+    public bool IsPausing { get; init; }
+
+    /// <summary>
+    /// Porcentaje para la barra (de <c>Progress*</c>; si no, de <c>Bytes*</c>). Con algo aún por terminar
+    /// nunca llega a 100: el último fichero puede estar escrito entero y aún volcándose y renombrándose.
+    /// </summary>
     public double Percent
     {
         get

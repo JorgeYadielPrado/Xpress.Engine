@@ -10,36 +10,67 @@ public enum ReasonCode
 {
     /// <summary>Error del sistema sin código propio: la razón es su mensaje, tal cual.</summary>
     Other = 0,
+    /// <summary>«No existe el origen.»</summary>
     SourceMissing,
+    /// <summary>«El origen cambió durante la copia.»</summary>
     SourceChanged,
+    /// <summary>«El origen es más corto de lo esperado: ¿cambió durante la copia?»</summary>
     SourceTruncated,
+    /// <summary>«El origen ya no existe: '{0}'.»</summary>
     SourceGone,
+    /// <summary>«Fichero vacío (0 bytes): no se copia.»</summary>
     EmptyFile,
+    /// <summary>«Origen y destino son el mismo fichero.»</summary>
     SameFile,
+    /// <summary>«Ya está en cola hacia este destino.»</summary>
     AlreadyQueued,
+    /// <summary>«Movido a su sitio en el destino.»</summary>
     MovedInPlace,
+    /// <summary>«Ya está en el destino.»</summary>
     AlreadyThere,
+    /// <summary>«No hay espacio suficiente en el destino.»</summary>
     NotEnoughSpace,
+    /// <summary>«No hay espacio en el destino.»</summary>
     DiskFull,
+    /// <summary>«El fichero es demasiado grande para el sistema de ficheros del destino.»</summary>
     FileTooLarge,
+    /// <summary>«La ruta es demasiado larga para el destino.»</summary>
     PathTooLong,
+    /// <summary>«El nombre del fichero no es válido en el destino.»</summary>
     InvalidName,
+    /// <summary>«Destino pausado: se copiará entero al continuar.»</summary>
     TargetPaused,
+    /// <summary>«El ayudante no lo tiene igual: lo lee el lector.»</summary>
     HelperMismatch,
+    /// <summary>«Dispositivo desconectado: se copiará entero al volver.»</summary>
     TargetDisconnected,
+    /// <summary>«Copiar ficheros con errores.»</summary>
     RetryFailed,
+    /// <summary>«Falló con el dispositivo: se vuelve a copiar.»</summary>
     DeviceFailed,
+    /// <summary>«El destino '{0}' no está disponible.»</summary>
     TargetUnavailable,
+    /// <summary>«Tamaño incorrecto tras copiar: {0} bytes de {1}.»</summary>
     WrongSize,
+    /// <summary>«No se pudo volcar el fichero al dispositivo (errno {0}).»</summary>
     FlushFailed,
+    /// <summary>«No se pudo abrir sin caché '{0}' (errno {1}).»</summary>
     UnbufferedOpenFailed,
+    /// <summary>«No se pudo desactivar la caché en '{0}' (errno {1}).»</summary>
     UnbufferedSetupFailed,
+    /// <summary>«No se pudo recorrer todo el origen: no se borra nada.»</summary>
     SourceIncomplete,
+    /// <summary>«El destino no está conectado.»</summary>
     TargetNotConnected,
+    /// <summary>«No se pudo leer el destino: {0}»</summary>
     TargetUnreadable,
+    /// <summary>«El alcance sería la raíz del dispositivo: no se borra nada fuera de una carpeta.»</summary>
     RootScope,
+    /// <summary>«No se pudo mover: {0}»</summary>
     MoveFailed,
+    /// <summary>«No se pudo borrar: {0}»</summary>
     DeleteFailed,
+    /// <summary>«Ya no existe.»</summary>
     NoLongerExists,
     /// <summary>El origen ya se movió (se quitó tras llegar a todos sus destinos).</summary>
     SourceMoved,
@@ -57,7 +88,7 @@ public enum ReasonCode
     SourceUnavailable,
     /// <summary>
     /// No cabe en el espacio libre del destino al encolarlo: va a la lista «No caben» de ese destino
-    /// (<see cref="Target.GetNoRoom"/>), no a fallidos. Ni él ni lo que lo sigue en la tirada se encola.
+    /// (<see cref="TargetWorkList.GetNoRoom"/>), no a fallidos. Ni él ni lo que lo sigue en la tirada se encola.
     /// </summary>
     NoRoom,
     /// <summary>

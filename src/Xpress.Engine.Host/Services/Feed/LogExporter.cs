@@ -9,7 +9,7 @@ namespace Xpress.Engine.Host.Services;
 /// Exportar para enviarlo si hay problemas: un .zip en Descargas con un resumen (equipo, dispositivos,
 /// destinos), el registro y el historial de los últimos días, los ajustes y las sesiones.
 /// </summary>
-public sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions sessions, DeviceCatalog devices, ServerInfo info)
+internal sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions sessions, DeviceCatalog devices, ServerInfo info)
 {
     private const int Days = 7;
 

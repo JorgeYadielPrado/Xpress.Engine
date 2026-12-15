@@ -24,12 +24,16 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         Root = root;
     }
 
+    /// <inheritdoc/>
     public string Root { get; }
 
+    /// <inheritdoc/>
     public TargetDriverCapabilities Capabilities => TargetDriverCapabilities.FileSystemDefaults;
 
+    /// <inheritdoc/>
     public bool RootExists() => Directory.Exists(Root);
 
+    /// <inheritdoc/>
     public bool Responds()
     {
         if (!RootExists()) return false;
@@ -67,6 +71,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         }
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> paths)
     {
         var result = new TargetFileStat?[paths.Count];
@@ -78,6 +83,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         return result;
     }
 
+    /// <inheritdoc/>
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -169,6 +175,7 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         return new FileSystemCopy(Relative(partial), partial, destination, request, () => Release(partial));
     }
 
+    /// <inheritdoc/>
     public bool DeletePart(string path)
     {
         var full = Full(path);
@@ -190,12 +197,16 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
         }
     }
 
+    /// <inheritdoc/>
     public Guid? ReadMarker() => SessionMarker.Read(Root);
 
+    /// <inheritdoc/>
     public void WriteMarker(Guid sessionId) => SessionMarker.Write(Root, sessionId);
 
+    /// <inheritdoc/>
     public void DeleteMarker() => SessionMarker.Delete(Root);
 
+    /// <inheritdoc/>
     public DateTime? MarkerWrittenUtc() => SessionMarker.WrittenUtc(Root);
 
     private string Full(string path) => Path.GetFullPath(Path.Combine(Root, path));

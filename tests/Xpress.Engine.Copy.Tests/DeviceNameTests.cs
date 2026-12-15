@@ -35,7 +35,7 @@ public sealed class DeviceNameTests
         var target = engine.AddTarget(dst.Path);
         await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
 
-        var result = target.Delete([Path.Combine("Show", "Química.bin")], cancellationToken: TestContext.Current.CancellationToken);
+        var result = target.Explorer.Delete([Path.Combine("Show", "Química.bin")], cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Failed);
         Assert.False(File.Exists(Path.Combine(dst.Path, "Show", "Química.bin")));

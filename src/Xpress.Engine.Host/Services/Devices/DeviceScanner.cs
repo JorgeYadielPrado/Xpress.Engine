@@ -8,7 +8,7 @@ namespace Xpress.Engine.Host.Services;
 /// disco del equipo: en Windows, su unidad como las demás («Windows (C:)»); en Mac y Linux, la
 /// carpeta del usuario.
 /// </summary>
-public sealed class DeviceScanner(IDeviceProvider provider)
+internal sealed class DeviceScanner(IDeviceProvider provider)
 {
     public IReadOnlyList<Device> List(IReadOnlyList<Target> targets, Settings settings)
     {
@@ -28,9 +28,9 @@ public sealed class DeviceScanner(IDeviceProvider provider)
         return new Device(info.Id, name, root, info.TotalBytes, info.FreeBytes, info.FileSystem, isSystem, target?.Id,
             kind, detected, BusText(info.Bus), info.Model, settings.VisibleFor(info.Id, isSystem),
             settings.CanDeleteFor(info.Id, isSystem),
-            IndexDepthText(target?.IndexDepth ?? settings.IndexDepthFor(info.Id, kind)),
+            IndexDepthText(target?.Explorer.IndexDepth ?? settings.IndexDepthFor(info.Id, kind)),
             IndexDepthText(settings.CategoryDepthFor(kind)),
-            target?.IndexState is { } state
+            target?.Explorer.Index is { } state
                 ? new DeviceIndexState(IndexDepthText(state.Depth), state.Folders, state.Pending, state.Complete, state.DiskReads)
                 : null,
             info.Identity, settings.AliasFor(info.Id));
@@ -116,9 +116,9 @@ public sealed class DeviceScanner(IDeviceProvider provider)
             var target = DevicePaths.TargetsIn(targets, home).FirstOrDefault();
             return new Device(home, name, home, drive.TotalSize, drive.AvailableFreeSpace, drive.DriveFormat, true, target?.Id,
                 "boot", "boot", "", null, settings.VisibleFor(home, true), settings.CanDeleteFor(home, true),
-                IndexDepthText(target?.IndexDepth ?? settings.IndexDepthFor(home, "boot")),
+                IndexDepthText(target?.Explorer.IndexDepth ?? settings.IndexDepthFor(home, "boot")),
                 IndexDepthText(settings.CategoryDepthFor("boot")),
-                target?.IndexState is { } state
+                target?.Explorer.Index is { } state
                     ? new DeviceIndexState(IndexDepthText(state.Depth), state.Folders, state.Pending, state.Complete, state.DiskReads)
                     : null,
                 DeviceIdentity.Empty, settings.AliasFor(home));

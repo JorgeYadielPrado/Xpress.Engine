@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Estado de un destino como lo pinta la interfaz.</summary>
-public static class TargetStates
+internal static class TargetStates
 {
     /// <summary>¿Le queda algo por hacer? (en curso, en cola, esperando un reintento o recopiando).</summary>
     public static bool HasWork(TargetSnapshot t) => t.Running.Count > 0 || t.FilesDone < t.FilesTotal || t.FilesRecopying > 0;

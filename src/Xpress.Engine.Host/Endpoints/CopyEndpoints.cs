@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Tiradas (copiar, diferencias, espejo, sincronizar), su vista previa y clonar listas.</summary>
-public static class CopyEndpoints
+internal static class CopyEndpoints
 {
     public static IEndpointRouteBuilder MapCopyEndpoints(this IEndpointRouteBuilder app)
     {

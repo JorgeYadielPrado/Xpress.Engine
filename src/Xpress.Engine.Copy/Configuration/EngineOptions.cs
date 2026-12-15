@@ -3,8 +3,11 @@ namespace Xpress.Engine.Copy;
 /// <summary>Tamaños legibles: <c>7.MB()</c>, <c>1.GB()</c>.</summary>
 public static class SizeExtensions
 {
+    /// <summary><paramref name="value"/> kilobytes en bytes.</summary>
     public static long KB(this int value) => value * 1024L;
+    /// <summary><paramref name="value"/> megabytes en bytes.</summary>
     public static long MB(this int value) => value * 1024L * 1024L;
+    /// <summary><paramref name="value"/> gigabytes en bytes.</summary>
     public static long GB(this int value) => value * 1024L * 1024L * 1024L;
 }
 
@@ -93,7 +96,7 @@ public sealed record EngineOptions
     /// <summary>
     /// «Memoria RAM libre» del Copier: RAM del sistema que la copia nunca ocupa. Si la libre baja de
     /// aquí, los lectores se paran hasta que suba. Por defecto 1 GB. Se puede cambiar en marcha
-    /// (<see cref="CopyEngine.KeepFreeRam"/>).
+    /// (<see cref="EngineMemory.KeepFreeRam"/>).
     /// </summary>
     public long KeepFreeRam { get; init; } = 1.GB();
 
@@ -101,7 +104,7 @@ public sealed record EngineOptions
     public IMemoryProbe? MemoryProbe { get; init; } = Xpress.Engine.Copy.MemoryProbe.Default;
 
     /// <summary>
-    /// Vigilar con el sistema las carpetas que se miran con <see cref="Target.Watch"/> (FileSystemWatcher
+    /// Vigilar con el sistema las carpetas que se miran con <see cref="TargetExplorer.Watch"/> (FileSystemWatcher
     /// en Windows, macOS y Linux), para leerlas solo cuando cambian. Por defecto sí. Desactivado,
     /// <see cref="FolderWatch.IsWatching"/> es siempre false y quien las muestra las vuelve a leer de vez en cuando.
     /// </summary>
@@ -111,7 +114,7 @@ public sealed record EngineOptions
     /// Memoria del explorador: lo leído de cada carpeta de un destino se guarda, y lo ya visitado se
     /// muestra al instante (y se relee detrás). También lee por adelantado las subcarpetas de lo que se
     /// mira, para saber cuántos elementos tienen antes de entrar. Por defecto sí. Desactivado, cada
-    /// <see cref="Target.Browse"/> lee el disco.
+    /// <see cref="TargetExplorer.Browse"/> lee el disco.
     /// </summary>
     public bool ExplorerCache { get; init; } = true;
 

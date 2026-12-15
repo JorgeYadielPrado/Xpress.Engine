@@ -46,7 +46,7 @@ internal sealed partial class SharedReader
     /// <param name="waitingForRoom">No hay nada porque los destinos ya tienen ocupada su RAM.</param>
     private List<Transfer> PickNextFile(ReaderHelper? helper, bool extra, out bool waitingForRoom)
     {
-        var memory = _engine.Memory;
+        var memory = _engine.Ram;
         // Un ayudante solo lee lo que tiene; nadie lee para un destino que ya recibe otra lectura.
         // Un pequeño que su destino copia entero (Direct) no pasa por el lector ni ocupa RAM: entra
         // cuando su destino no escribe nada (uno tras otro, como en la suite), y nunca por un ayudante.
@@ -161,7 +161,7 @@ internal sealed partial class SharedReader
             // Un destino sin sitio ni con el margen no entra en ningún grupo; tampoco uno que copia un
             // pequeño y solo tiene pequeños de copia directa en esta cola (esperan a que acabe).
             if (target.CanWork && !_readingFor.Contains(target)
-                && target.Work.SharedQueued < _engine.Memory.SharedRamWithExtraOf(target)
+                && target.Work.SharedQueued < _engine.Ram.SharedRamWithExtraOf(target)
                 && (target.Work.SharedTail.IsCompleted || !Pending.OnlyDirect(target))) targets++;
         }
         if (Pending.HasRepeats) targets = Math.Max(targets, Pending.MaxPerFile);

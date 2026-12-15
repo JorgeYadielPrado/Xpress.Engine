@@ -90,11 +90,13 @@ public sealed class XpressEngineHostOptions
 /// </summary>
 public static class ServiceRegistration
 {
+    /// <summary>Registra el engine y todos los servicios del host; <paramref name="configure"/> ajusta dispositivos, red y destinos.</summary>
     public static IServiceCollection AddXpressEngine(this IServiceCollection services, Action<XpressEngineHostOptions>? configure = null)
     {
         var options = new XpressEngineHostOptions();
         configure?.Invoke(options);
 
+        services.AddXpressEngineOpenApi();
         services.ConfigureHttpJsonOptions(o =>
         {
             o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;

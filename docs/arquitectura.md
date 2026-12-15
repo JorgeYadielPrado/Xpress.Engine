@@ -10,10 +10,11 @@ va en proyectos aparte, para no reescribirlo en cada cliente:
 
 | Proyecto | Para quién | Qué lleva |
 |---|---|---|
-| `src/Xpress.Engine.Devices` | Cualquier app .NET (WPF, Avalonia, la TUI) | `IDeviceProvider` con un proveedor por sistema (`Platforms/`: Windows, macOS, Linux; lo de una sola plataforma vive ahí), `DeviceInfo` (tipo por bus, nunca por tamaño; identidad), `DeviceWatcher` (conexiones y desconexiones), `DeviceAttacher<TDevice>` (auto-enganche: activa lo que aparece, reintenta al volver a enchufar, recrea la carpeta de trabajo borrada) con su `IAttachPolicy<TDevice>` y una `DefaultAttachPolicy`, y `DevicePaths` |
-| `src/Xpress.Engine.Platform` | Cualquier app .NET que mueva a la papelera | `RecycleBin.Default` (`IRecycleBin` del sistema): Windows (`SHFileOperation` con deshacer), macOS (`NSFileManager trashItemAtURL`) y Linux (papelera freedesktop). Lo de una sola plataforma que el núcleo no lleva |
+| `src/Xpress.Engine.Copy.Testing` | Quien escribe un driver | `TargetDriverContract.CheckAsync(factoría)`: las reglas `DriverRule` que incumple un `ITargetDriver` |
+| `src/Xpress.Engine.Devices` | Cualquier app .NET (WPF, Avalonia, consola) | `IDeviceProvider` con un proveedor por sistema (`Platforms/`: Windows, macOS, Linux; lo de una sola plataforma vive ahí), `DeviceInfo` (tipo por bus, nunca por tamaño; identidad), `DeviceWatcher` (conexiones y desconexiones), `DeviceAttacher<TDevice>` (auto-enganche: activa lo que aparece, reintenta al volver a enchufar, recrea la carpeta de trabajo borrada) con su `IAttachPolicy<TDevice>` y una `DefaultAttachPolicy`, el atajo `engine.AutoAttach()` (`AutoAttachment`, se cierra con `await using`) y `DevicePaths` |
+| `src/Xpress.Engine.Platform` | Cualquier app .NET que mueva a la papelera | `RecycleBin.Default` (`IRecycleBin` del sistema): Windows (`SHFileOperation` con deshacer), macOS (`NSFileManager trashItemAtURL`) y Linux (papelera freedesktop). Lo de una sola plataforma que el núcleo no lleva. Y `CopyPipe`: el pipe por el que una shell manda una copia (integración con la shell, no copia) |
 | `src/Xpress.Engine.Host` | UIs no .NET (Tauri, Electron, web) | `services.AddXpressEngine(o => …)` (opciones: proveedor de dispositivos, `EngineServices`, por defecto con la papelera del sistema para mover) y `app.MapXpressEngine()`; `Endpoints/` (`/api/…`), `Models/` (DTO), `Services/` (ajustes, dispositivos de la app con nombres y tipo a mano, «Hoy», sesiones guardadas, registro, foto, explorador), `Hosting/` (arranque y cierre del engine, pipe de la shell) |
-| `src/Xpress.Engine.Server` | La app de escritorio | El ejecutable `xpress-engine-server [--port 5199] [--parent pid] [--pipe [nombre]]`: proceso, vigilancia del padre y modo demo (`XPRESS_DEMO_MBPS`) |
+| `src/Xpress.Engine.Server` | La app de escritorio | El ejecutable `xpress-engine-server [--port 5199] [--parent pid] [--pipe [nombre]]`: proceso, vigilancia del padre y modo demo (`XPRESS_DEMO_MBPS`, con el freno público `EngineServices.Throttle`) |
 | `samples/Xpress.Engine.Desktop` | — | Solo la UI de Tauri; en desarrollo compila y arranca `src/Xpress.Engine.Server` |
 
 `XPRESS_ENGINE_SETTINGS` apunta los ajustes (y con ellos el diario, el historial y el registro) a
@@ -23,7 +24,7 @@ otra carpeta: es lo que usan los tests del Host y las pruebas con un servidor ap
 
 | Quiero entender… | Leo |
 |---|---|
-| La API y cómo se tira una copia | `CopyEngine.cs` (fachada), `Abstractions/ICopyEngine.cs` |
+| La API y cómo se tira una copia | `CopyEngine.cs` (fachada), `Abstractions/ICopyEngine.cs`; las fachadas por área: `engine.Memory` (`Memory/EngineMemory.cs`), `engine.Readers` (`Reading/EngineReaders.cs`), `target.Explorer` (`Explorer/TargetExplorer.cs`) y `target.WorkList` (`Targets/TargetWorkList.cs`). Son finas: delegan en el núcleo, sin estado propio |
 | Cómo se planifica una tirada | `Planning/CopyEngine.Planning.cs` (`RunPlannerAsync`, `Plan`), `Planning/Planner.cs` |
 | Sincronizar, mover y borrar antes de copiar | `Planning/CopyEngine.Sync.cs`, `Planning/SyncPlanner.cs` |
 | Qué es un destino y su estado | `Targets/Target.cs` (cara pública), `Targets/TargetWork.cs` (lo que lleva el núcleo) |
@@ -59,7 +60,7 @@ al mover un fichero.
 | Carpeta | Qué hay |
 |---|---|
 | raíz | `CopyEngine.cs`: la fachada (creación, `Copy`, `Clone`, pausa, cierre) |
-| `Abstractions/` | Interfaces enchufables (`IClock`, `IVolumeResolver`, `IDeviceProbe`, `IFileFilter`, `IHistorySink`, `IJournalStore`, `IPriorityStrategy`, `ICopyEngine`, `ITargetDriver`), `EngineServices` y costuras internas (`IEngineIo`, `EngineTimings`) |
+| `Abstractions/` | Interfaces enchufables (`IClock`, `IVolumeResolver`, `IDeviceProbe`, `IFileFilter`, `IHistorySink`, `IJournalStore`, `IPriorityStrategy`, `ICopyEngine`, `ITargetDriver`), `EngineServices`, el freno de diagnóstico `IIoThrottle` y costuras internas (`IEngineIo`, `EngineTimings`) |
 | `Configuration/` | Opciones públicas: `EngineOptions`, `TargetConfig`, `CopyOptions`, presets de memoria |
 | `Core/` | `EngineState` (estado y candado del núcleo), `Transfer`, `TargetPause` (dueño único de la pausa de un destino; candado hoja), colas y ciclo de vida |
 | `Delivery/` | `TargetDeliveries`: lo que hay en cada dispositivo |
@@ -69,7 +70,7 @@ al mover un fichero.
 | `Explorer/` | `ExplorerService`, `DeviceIndex`, `FolderWatch`, reglas de rutas |
 | `Health/` | `HealthMonitor`, `BackgroundWork`, `IoGuard` |
 | `History/` | Historial del día y su sumidero |
-| `Jobs/` | `CopyJob`, lista de trabajo, `CopyPipe`, mover (`MoveLedger`) |
+| `Jobs/` | `CopyJob` con su progreso (`JobProgress`, contadores que mueve cada `Transfer` al cambiar de estado) y sus eventos (canal por tirada en `EventHub`), lista de trabajo, mover (`MoveLedger`) |
 | `Journal/` | Diario de la sesión y reanudar |
 | `Memory/` | `MemoryManager`, presupuestos, pool de bloques |
 | `Planning/` | Planificar, sincronizar, quitar tirando, estructura |
@@ -123,7 +124,7 @@ Reglas:
   ninguna abierta.
 - **TargetDeliveries** (entregas del destino): el registro de lo que hay en el dispositivo, por
   ruta, y los contadores que salen de él. Es el único sitio que toca ese diccionario.
-- **Lista de trabajo** (`GetWork`): una proyección de lo que está por copiar, copiándose, fallido,
+- **Lista de trabajo** (`target.WorkList`): una proyección de lo que está por copiar, copiándose, fallido,
   cancelado y entregado. No guarda estado propio.
 - **Historial del día** (`History`): un registro aparte, solo de añadir, con cada copia, borrado,
   movimiento y fallo. Es lo que se usa para Hoy y para cobros. No es lo mismo que las estadísticas

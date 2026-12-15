@@ -10,6 +10,7 @@ namespace Xpress.Engine.Host.Hosting;
 /// </summary>
 public static class ServerCulture
 {
+    /// <summary>El español, idioma por defecto del servidor.</summary>
     public static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
 
     /// <summary>Los idiomas que tiene el servidor (los de sus <c>Resources/Strings*.resx</c>).</summary>

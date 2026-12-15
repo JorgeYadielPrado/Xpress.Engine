@@ -1,0 +1,3156 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Xpress.Engine.Host",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/snapshot": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/log/export": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/log/open": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/kind": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceKindRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/alias": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAliasRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/visible": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceVisibleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/delete-allowed": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/devices/index": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIndexRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/network-shares": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkShareStatus"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetworkShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/network": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/live": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/targets": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/{action}": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PriorityRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/pause": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/resume": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/explore": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/browse": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/changed": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/search": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/folder": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplorerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/rename": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplorerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/index-skip": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndexSkipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/delete/cancel": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/delete": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplorerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work/cancel": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work/remove": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work/forget": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplorerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work/requeue": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WorkRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work/clear-noroom": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/targets/{id}/work/first": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/switch": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchReaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/parallel": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderParallelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/help": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderHelperRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/unhelp": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderHelperRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/pause": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/resume": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/readers/cancel": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/copy": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/copy/preview": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/clone": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/remove/preview": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/remove": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/today": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/today/export": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/recovery": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/recovery/continue": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/recovery/discard": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/recovery/save": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{name}/load": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/sessions/{name}": {
+      "delete": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/docs": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/docs/{path}": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/docs/open": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddTargetRequest": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          }
+        },
+        "description": "Usar un dispositivo como destino a mano, por su ra\u00EDz."
+      },
+      "CloneRequest": {
+        "required": [
+          "fromId",
+          "toIds"
+        ],
+        "type": "object",
+        "properties": {
+          "fromId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "toIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        },
+        "description": "Clonar la lista de un destino en otros."
+      },
+      "CopyRequest": {
+        "required": [
+          "paths",
+          "targetIds",
+          "onlyFiles"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "onlyFiles": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "mode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "explorer": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "move": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Una tirada. Explorer: soltado en el explorador (en Folder, o\nen la ra\u00EDz si no viene): como un explorador, o con la estructura de la categor\u00EDa si el ajuste lo pide.\nMove: mover en vez de copiar; \u0060delete\u0060 borra el origen y \u0060recycle\u0060 lo\nmanda a la papelera, cuando todos los destinos lo tienen completo."
+      },
+      "DayDevice": {
+        "required": [
+          "session",
+          "name",
+          "kind",
+          "root",
+          "start",
+          "end",
+          "files",
+          "bytes",
+          "recopies",
+          "errors",
+          "speed",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "recopies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errors": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "speed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayFile"
+            }
+          },
+          "deleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "deletedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "DayFile": {
+        "required": [
+          "path",
+          "size",
+          "at",
+          "repeat",
+          "failed",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "repeat": {
+            "type": "boolean"
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Borrado del dispositivo (no copiado)."
+          }
+        }
+      },
+      "DayTotals": {
+        "required": [
+          "devices",
+          "files",
+          "bytes",
+          "recopies",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "devices": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "recopies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errors": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "deleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Ficheros borrados del dispositivo y lo que ocupaban.",
+            "format": "int32"
+          },
+          "deletedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "DayView": {
+        "required": [
+          "date",
+          "totals",
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DayTotals"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayDevice"
+            }
+          }
+        }
+      },
+      "Device": {
+        "required": [
+          "id",
+          "name",
+          "root",
+          "totalBytes",
+          "freeBytes",
+          "format",
+          "isSystem",
+          "targetId",
+          "kind",
+          "detectedKind",
+          "bus",
+          "model",
+          "visible",
+          "canDelete",
+          "indexDepth",
+          "indexCategory",
+          "index"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador estable del volumen (para recordar el tipo elegido a mano)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Nombre para ense\u00F1ar: la etiqueta del volumen o, sin ella, el de su tipo."
+          },
+          "root": {
+            "type": "string",
+            "description": "Ra\u00EDz montada."
+          },
+          "totalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Capacidad.",
+            "format": "int64"
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Espacio libre.",
+            "format": "int64"
+          },
+          "format": {
+            "type": "string",
+            "description": "Sistema de ficheros (NTFS, APFS, exFAT\u2026)."
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "El disco del propio equipo: se lista, pero nunca se activa solo (suele ser el origen)."
+          },
+          "targetId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "El destino del engine que lo usa, si est\u00E1 activado.",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Tipo efectivo, como en el Copier: boot, hdd, external, memory, cell, network."
+          },
+          "detectedKind": {
+            "type": "string",
+            "description": "El tipo que detect\u00F3 el sistema; distinto de Kind si se cambi\u00F3 a mano."
+          },
+          "bus": {
+            "type": "string",
+            "description": "Conexi\u00F3n del disco: USB, SATA, NVMe, SAS, RAID..."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Modelo del dispositivo, si se sabe."
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "Sale en Destinos y recibe copias. Oculto: ni se activa solo ni se le tira nada."
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "Desde el explorador se puede borrar en \u00E9l."
+          },
+          "indexDepth": {
+            "type": "string",
+            "description": "Cu\u00E1nto indexa: off, root, two o full (lo elegido para este dispositivo o su categor\u00EDa)."
+          },
+          "indexCategory": {
+            "type": "string",
+            "description": "Profundidad de su categor\u00EDa: lo que se aplica al encender la casilla sin override."
+          },
+          "index": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "C\u00F3mo va el indexado (null si no indexa o a\u00FAn no se ha creado).",
+                "$ref": "#/components/schemas/DeviceIndexState"
+              }
+            ]
+          },
+          "alias": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Alias que le puso el usuario; si lo tiene, se ense\u00F1a en lugar de Name."
+          }
+        },
+        "description": "Un dispositivo montado que se puede usar como destino."
+      },
+      "DeviceAliasRequest": {
+        "required": [
+          "id",
+          "alias"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Alias de un dispositivo (Pepe, Ana\u2026); null o vac\u00EDo lo quita."
+      },
+      "DeviceDeleteRequest": {
+        "required": [
+          "ids",
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "description": "Dejar o no borrar desde el explorador en esos dispositivos."
+      },
+      "DeviceIndexRequest": {
+        "required": [
+          "ids",
+          "depth"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "depth": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Profundidad de indexado de esos dispositivos (null: la de su categor\u00EDa)."
+      },
+      "DeviceIndexState": {
+        "required": [
+          "depth",
+          "folders",
+          "pending",
+          "complete",
+          "reads"
+        ],
+        "type": "object",
+        "properties": {
+          "depth": {
+            "type": "string"
+          },
+          "folders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pending": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "reads": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "Progreso del indexado de un dispositivo."
+      },
+      "DeviceKindRequest": {
+        "required": [
+          "id",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Cambiar el tipo de un dispositivo (null: el detectado)."
+      },
+      "DeviceVisibleRequest": {
+        "required": [
+          "ids",
+          "visible"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "description": "Mostrar u ocultar dispositivos."
+      },
+      "ExplorerRequest": {
+        "required": [
+          "path",
+          "name",
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Carpeta nueva, renombrar y borrar desde el explorador."
+      },
+      "FeedItem": {
+        "required": [
+          "seq",
+          "at",
+          "level",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "description": "Un evento ya redactado para la interfaz."
+      },
+      "FoundPeer": {
+        "required": [
+          "id",
+          "name",
+          "address",
+          "port",
+          "manual",
+          "seenUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "seenUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Un equipo con la app, visto en la red o a\u00F1adido a mano por su IP."
+      },
+      "HostError": {
+        "required": [
+          "error",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "IndexSkipRequest": {
+        "required": [
+          "paths",
+          "skip"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skip": {
+            "type": "boolean"
+          }
+        },
+        "description": "Carpetas del explorador que pasan a no indexarse (\u0060Skip\u0060) o vuelven a indexarse."
+      },
+      "LiveStatus": {
+        "required": [
+          "available",
+          "enabled",
+          "showFiles",
+          "running",
+          "port",
+          "addresses",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Este host puede abrirla (tiene XpressLiveOptions)."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "showFiles": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Escuchando ahora."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Las IPv4 de este equipo en la red: la URL es \u0060http://ip:puerto/\u0060."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por qu\u00E9 no se pudo abrir (puerto ocupado\u2026), o null."
+          }
+        },
+        "description": "C\u00F3mo est\u00E1 la p\u00E1gina en vivo, para la interfaz local."
+      },
+      "NetworkCode": {
+        "required": [
+          "code",
+          "expires"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NetworkIncoming": {
+        "required": [
+          "device",
+          "deviceName",
+          "file",
+          "fileBytes",
+          "fileLength",
+          "files",
+          "bytes",
+          "active",
+          "lastUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "Id del disco de este equipo."
+          },
+          "deviceName": {
+            "type": "string",
+            "description": "Su nombre."
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El fichero que llega ahora, o null."
+          },
+          "fileBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Lo que ya lleg\u00F3 de ese fichero.",
+            "format": "int64"
+          },
+          "fileLength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Su tama\u00F1o.",
+            "format": "int64"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Ficheros completos en esta tanda.",
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Bytes recibidos en esta tanda.",
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Est\u00E1 llegando algo ahora."
+          },
+          "lastUtc": {
+            "type": "string",
+            "description": "Lo \u00FAltimo que lleg\u00F3.",
+            "format": "date-time"
+          }
+        },
+        "description": "Lo que otro equipo est\u00E1 copiando (o acaba de copiar) a un disco de este."
+      },
+      "NetworkPeer": {
+        "required": [
+          "id",
+          "name",
+          "address",
+          "port",
+          "online",
+          "error",
+          "devices",
+          "checkedUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "devices": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "checkedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El c\u00F3digo fijo de string? NetworkPeer.Error (string? HostError.Code): la interfaz decide por \u00E9l, nunca por el texto."
+          },
+          "incoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkIncoming"
+            },
+            "description": "Lo que ese equipo est\u00E1 copiando (o acaba de copiar) a los discos de este."
+          }
+        }
+      },
+      "NetworkSelf": {
+        "required": [
+          "id",
+          "name",
+          "port",
+          "addresses"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NetworkShareRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Registrar una carpeta de red (\u0060\\\\servidor\\recurso\u0060 o una carpeta montada)."
+      },
+      "NetworkShareStatus": {
+        "required": [
+          "path",
+          "online",
+          "checkedUtc",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "La carpeta."
+          },
+          "online": {
+            "type": "boolean",
+            "description": "Respondi\u00F3 en la \u00FAltima revisi\u00F3n."
+          },
+          "checkedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cu\u00E1ndo se revis\u00F3 por \u00FAltima vez; null si a\u00FAn no.",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por qu\u00E9 no responde, si se sabe."
+          }
+        },
+        "description": "C\u00F3mo est\u00E1 una carpeta de red registrada."
+      },
+      "NetworkStatus": {
+        "required": [
+          "enabled",
+          "self",
+          "code",
+          "found",
+          "peers"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "self": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NetworkSelf"
+              }
+            ]
+          },
+          "code": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NetworkCode"
+              }
+            ]
+          },
+          "found": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundPeer"
+            }
+          },
+          "peers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkPeer"
+            }
+          }
+        },
+        "description": "Este equipo y lo que hay alrededor, para la interfaz."
+      },
+      "PriorityRequest": {
+        "required": [
+          "delta"
+        ],
+        "type": "object",
+        "properties": {
+          "delta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Cuerpo de las acciones de un destino: cu\u00E1nto sube la prioridad o qu\u00E9 ruta abrir."
+      },
+      "ReaderHelperRequest": {
+        "required": [
+          "root",
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "description": "Otra carpeta que ayuda a un lector."
+      },
+      "ReaderParallelRequest": {
+        "required": [
+          "root",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos ficheros lee a la vez un lector."
+      },
+      "ReaderRequest": {
+        "required": [
+          "root"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          }
+        },
+        "description": "Un lector, por la ra\u00EDz del volumen que lee."
+      },
+      "SaveSessionRequest": {
+        "required": [
+          "name",
+          "replace"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replace": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Guardar la copia sin terminar con un nombre."
+      },
+      "SessionDeviceView": {
+        "required": [
+          "root",
+          "name",
+          "files",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SessionView": {
+        "required": [
+          "name",
+          "savedAt",
+          "devices",
+          "files",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionDeviceView"
+            }
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "Resumen de una sesi\u00F3n sin terminar o guardada, para ense\u00F1arla."
+      },
+      "SettingsRequest": {
+        "required": [
+          "diskStructure",
+          "memoryStructure",
+          "cellStructure",
+          "customFolder",
+          "addDateToCustomFolder",
+          "unbufferedInternal",
+          "unbufferedNetwork",
+          "unbufferedExternal",
+          "unbufferedMemory",
+          "limitRam",
+          "processRamMb",
+          "extraRamMb",
+          "freeRamGb",
+          "sharedRamMb",
+          "memoryMode",
+          "memoryPreset",
+          "indexDisk",
+          "indexMemory",
+          "indexCell"
+        ],
+        "type": "object",
+        "properties": {
+          "diskStructure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "memoryStructure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cellStructure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "addDateToCustomFolder": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unbufferedInternal": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unbufferedNetwork": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unbufferedExternal": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "unbufferedMemory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "limitRam": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "processRamMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "extraRamMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "freeRamGb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sharedRamMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "memoryMode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "memoryPreset": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexDisk": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexMemory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexCell": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "explorerStructureDisk": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "explorerStructureMemory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "explorerStructureCell": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "moveRemoval": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "copyEmptyFiles": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "sharedChunkMb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sessionValidityHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "watchFolders": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "recordOutsideDeletes": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "recordOutsideCopies": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "smallFiles": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smallFileLimitKb": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "verifySize": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "autoRequeueNoRoom": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexCellSkip": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "virtualDisk": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "virtualMemory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "virtualCell": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hideSkipDisk": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hideSkipMemory": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hideSkipCell": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "indexDiskSkip": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexMemorySkip": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockMemory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "autoMount": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Lo que se puede cambiar de los ajustes (lo que no venga, no se toca)."
+      },
+      "SwitchReaderRequest": {
+        "required": [
+          "root",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "description": "Cambiar de lector: lo pendiente de Root pasa a leerse de To."
+      },
+      "WorkRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          }
+        },
+        "description": "Ficheros de la lista de trabajo de un destino, por su id."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Xpress.Engine.Host.Tests"
+    }
+  ]
+}

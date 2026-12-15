@@ -39,7 +39,7 @@
         && engine.Targets.FirstOrDefault(t => t.Id == f.Transfer.TargetId) is { } target)
     {
         target.SetWriteMode(WriteMode.Buffered);   // en caliente; la configuración original no cambia
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
     }</code></pre>
 <p>El host (<code>AddXpressEngine</code>) ya lo hace y lo anota en el registro.</p>
 
@@ -84,7 +84,7 @@ var dispositivos = DeviceProvider.Combine(DeviceProvider.System, red);</code></p
         && engine.Targets.FirstOrDefault(t => t.Id == f.Transfer.TargetId) is { } target)
     {
         target.SetWriteMode(WriteMode.Buffered);   // live; the original configuration does not change
-        target.RetryFailed();
+        target.WorkList.RetryFailed();
     }</code></pre>
 <p>The host (<code>AddXpressEngine</code>) already does this and records it in the log.</p>
 

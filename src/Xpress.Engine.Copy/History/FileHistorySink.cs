@@ -21,12 +21,14 @@ public sealed class FileHistorySink : IHistorySink, IAsyncDisposable
     private FileStream? _file;
     private DateOnly _day;
 
+    /// <summary>Un historial en ficheros diarios dentro de <paramref name="dir"/>.</summary>
     public FileHistorySink(string dir)
     {
         _dir = dir;
-        _loop = Task.Run(RunAsync);
+        _loop = RunAsync();
     }
 
+    /// <inheritdoc/>
     public void Write(HistoryEntry entry) => _queue.Writer.TryWrite(entry);
 
     /// <summary>
@@ -39,6 +41,8 @@ public sealed class FileHistorySink : IHistorySink, IAsyncDisposable
 
     private async Task RunAsync()
     {
+        // El bucle escribe en disco: nunca en el hilo de quien crea el historial.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         var reader = _queue.Reader;
         var unsynced = false;
         var lastSync = 0L;
@@ -125,6 +129,7 @@ public sealed class FileHistorySink : IHistorySink, IAsyncDisposable
         return read.ReadByte();
     }
 
+    /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         _queue.Writer.TryComplete();

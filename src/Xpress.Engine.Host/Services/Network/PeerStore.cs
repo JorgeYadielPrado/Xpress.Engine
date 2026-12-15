@@ -12,13 +12,13 @@ namespace Xpress.Engine.Host.Services.Network;
 /// <param name="CertificateHash">La huella fijada de su certificado.</param>
 /// <param name="Token">Con qué le llamamos nosotros.</param>
 /// <param name="TheirTokenHash">SHA-256 del token con el que nos llama él.</param>
-public sealed record Peer(Guid Id, string Name, string Address, int Port, string CertificateHash, string Token, string TheirTokenHash);
+internal sealed record Peer(Guid Id, string Name, string Address, int Port, string CertificateHash, string Token, string TheirTokenHash);
 
 /// <summary>
 /// Los equipos emparejados, en <c>peers.json</c> de la carpeta de datos. Los tokens van en claro en
 /// la carpeta del usuario (pendiente: guardarlos en DPAPI, Keychain o libsecret).
 /// </summary>
-public sealed class PeerStore
+internal sealed class PeerStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private readonly Lock _sync = new();

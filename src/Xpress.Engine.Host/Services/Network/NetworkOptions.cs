@@ -37,7 +37,7 @@ public sealed class XpressNetworkOptions
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>El id y el certificado de este equipo (se crean la primera vez).</summary>
-    public PeerIdentity Identity => _identity ??= PeerIdentity.LoadOrCreate(DataDir, Name);
+    internal PeerIdentity Identity => _identity ??= PeerIdentity.LoadOrCreate(DataDir, Name);
 
     /// <summary>Las IPv4 de este equipo en la red (sin la de bucle local).</summary>
     public static IReadOnlyList<string> LocalAddresses()
@@ -59,7 +59,7 @@ public sealed class XpressNetworkOptions
 }
 
 /// <summary>Cómo se abre el puerto para los otros equipos.</summary>
-public static class NetworkListen
+internal static class NetworkListen
 {
     /// <summary>Escucha en todas las interfaces, con TLS y el certificado propio, en <see cref="XpressNetworkOptions.AgentPort"/>.</summary>
     public static void ListenForPeers(this KestrelServerOptions kestrel, XpressNetworkOptions network) =>

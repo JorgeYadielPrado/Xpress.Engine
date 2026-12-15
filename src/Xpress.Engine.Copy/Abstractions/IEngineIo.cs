@@ -61,3 +61,29 @@ internal sealed class NoEngineIo : IEngineIo
     {
     }
 }
+
+/// <summary>El freno del cliente (<see cref="IIoThrottle"/>) antes de los puntos de observación.</summary>
+internal sealed class ThrottledIo(IIoThrottle throttle, IEngineIo inner) : IEngineIo
+{
+    public async Task BeforeReadAsync(string path, int size)
+    {
+        await throttle.BeforeReadAsync(path, size).ConfigureAwait(false);
+        await inner.BeforeReadAsync(path, size).ConfigureAwait(false);
+    }
+
+    public void OnRead(string path) => inner.OnRead(path);
+
+    public async Task BeforeWriteAsync(Target target, int size)
+    {
+        await throttle.BeforeWriteAsync(target, size).ConfigureAwait(false);
+        await inner.BeforeWriteAsync(target, size).ConfigureAwait(false);
+    }
+
+    public void OnDelete(string path) => inner.OnDelete(path);
+
+    public void OnStarted(TransferInfo transfer) => inner.OnStarted(transfer);
+
+    public void OnTelemetryTick() => inner.OnTelemetryTick();
+
+    public void OnSecure(string destination) => inner.OnSecure(destination);
+}

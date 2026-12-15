@@ -21,6 +21,7 @@ public sealed partial class MtpTargetDriver
     /// <summary>Crear y renombrar miran el nombre con el teléfono ya cogido: nadie pregunta antes.</summary>
     public bool ChecksNames => true;
 
+    /// <inheritdoc/>
     public TargetListing Browse(string folder)
     {
         var where = Need();
@@ -46,6 +47,7 @@ public sealed partial class MtpTargetDriver
         return lease is null ? null : new TargetListing(ListWith(lease, where, folder, recursive: false));
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false)
     {
         var where = Need();
@@ -53,6 +55,7 @@ public sealed partial class MtpTargetDriver
         return ListWith(lease, where, folder, recursive);
     }
 
+    /// <inheritdoc/>
     public TargetEntry? Entry(string path)
     {
         // La raíz siempre está: no hace falta coger el teléfono (ni esperar a que termine un fichero).
@@ -64,9 +67,11 @@ public sealed partial class MtpTargetDriver
         return folder is not null && lease.List(folder).TryGetValue(name, out var entry) && Shown(entry) ? ToEntry(folderPath, entry) : null;
     }
 
+    /// <inheritdoc/>
     public (long Free, long Total)? Space() =>
         _locate() is { Capacity: > 0 } where ? (where.Free, where.Capacity) : null;
 
+    /// <inheritdoc/>
     public void CreateFolder(string path)
     {
         var where = Need();
@@ -89,6 +94,7 @@ public sealed partial class MtpTargetDriver
         lease.Added(parent, made);
     }
 
+    /// <inheritdoc/>
     public void Move(string from, string to)
     {
         var where = Need();
@@ -115,6 +121,7 @@ public sealed partial class MtpTargetDriver
         lease.List(parent);
     }
 
+    /// <inheritdoc/>
     public void Delete(string path)
     {
         if (path.Length == 0) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneRootNotDeletable);

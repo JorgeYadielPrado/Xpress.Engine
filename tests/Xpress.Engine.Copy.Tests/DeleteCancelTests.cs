@@ -20,7 +20,7 @@ public sealed class DeleteCancelTests
         using var cancel = new CancellationTokenSource();
         var seen = 0;
         io.OnDelete = _ => { if (++seen == 5) cancel.Cancel(); };
-        var result = target.Delete(["Lote"], cancellationToken: cancel.Token);
+        var result = target.Explorer.Delete(["Lote"], cancellationToken: cancel.Token);
 
         Assert.True(result.Cancelled);
         Assert.Equal(5, result.Files);
@@ -46,7 +46,7 @@ public sealed class DeleteCancelTests
             await using var engine = CopyEngine.Create();
             var target = engine.AddTarget(dst.Path);
 
-            var result = target.Delete(["Show"], cancellationToken: Ct);
+            var result = target.Explorer.Delete(["Show"], cancellationToken: Ct);
 
             Assert.Equal(2, result.Files);
             Assert.Contains(result.Failed, f => f.Path == Path.Combine("Show", "fijo", "x.bin"));
@@ -77,7 +77,7 @@ public sealed class DeleteRetryTests
         var attempts = 0;
         io.OnDelete = f => { if (f.EndsWith("retenido.bin", StringComparison.Ordinal) && ++attempts <= 4) throw new IOException("ocupado"); };
 
-        var result = target.Delete(["Show"], cancellationToken: Ct);
+        var result = target.Explorer.Delete(["Show"], cancellationToken: Ct);
 
         Assert.Empty(result.Failed);
         Assert.Equal(2, result.Files);
@@ -96,7 +96,7 @@ public sealed class DeleteRetryTests
 
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(1));
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var result = await Task.Run(() => target.Delete(["Show"], cancellationToken: cancel.Token), Ct);
+        var result = await Task.Run(() => target.Explorer.Delete(["Show"], cancellationToken: cancel.Token), Ct);
 
         Assert.True(result.Cancelled);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"tardó {watch.Elapsed}");

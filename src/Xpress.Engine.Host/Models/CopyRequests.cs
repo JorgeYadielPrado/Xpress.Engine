@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Models;
 /// <paramref name="Move"/>: mover en vez de copiar; <c>delete</c> borra el origen y <c>recycle</c> lo
 /// manda a la papelera, cuando todos los destinos lo tienen completo.
 /// </summary>
-public sealed record CopyRequest(string[]? Paths, int[]? TargetIds, bool? OnlyFiles, string? Mode = null, string? Folder = null, bool? Explorer = null, string? Move = null);
+internal sealed record CopyRequest(string[]? Paths, int[]? TargetIds, bool? OnlyFiles, string? Mode = null, string? Folder = null, bool? Explorer = null, string? Move = null);
 
 /// <summary>Clonar la lista de un destino en otros.</summary>
-public sealed record CloneRequest(int FromId, int[]? ToIds);
+internal sealed record CloneRequest(int FromId, int[]? ToIds);

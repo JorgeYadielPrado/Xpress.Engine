@@ -434,8 +434,8 @@ public sealed class MtpTargetDriverTests
         Assert.Contains(after.Entries!, e => e is { Path: "Show/Extras", IsFolder: true });
         Assert.DoesNotContain(browser.Browse("").Entries!, e => e.Path == ".xpress-session");
         // Por el engine: el mismo explorador que un disco, con lo entregado marcado.
-        Assert.Contains(target.Browse("Show").Entries, e => e is { Name: "e0.bin", State: EntryState.Delivered });
-        var deleted = target.Delete(["Show/Extras"], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains(target.Explorer.Browse("Show").Entries, e => e is { Name: "e0.bin", State: EntryState.Delivered });
+        var deleted = target.Explorer.Delete(["Show/Extras"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, deleted.Files);
         Assert.Null(browser.Entry("Show/Extras"));
         Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);   // los contadores dicen lo que hay
@@ -494,25 +494,25 @@ public sealed class MtpTargetDriverTests
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
         var target = engine.AddTarget(driver, Config);
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(4, target.WorkCount);
+        Assert.Equal(4, target.WorkList.Count);
 
         // Un fichero y una carpeta: dejan la lista y los contadores, como en un disco.
-        var result = target.Delete([Path.Combine("Show", "e0.bin"), Path.Combine("Show", "Extras")], cancellationToken: Ct);
+        var result = target.Explorer.Delete([Path.Combine("Show", "e0.bin"), Path.Combine("Show", "Extras")], cancellationToken: Ct);
         Assert.Empty(result.Failed);
         Assert.Equal(3, result.Files);
-        Assert.Equal(1, target.WorkCount);
+        Assert.Equal(1, target.WorkList.Count);
         Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesDone);
 
         // Borrado en el propio teléfono: al leer la carpeta en vivo deja de contar, como en un disco vigilado.
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(4, target.WorkCount);
+        Assert.Equal(4, target.WorkList.Count);
         var browser = (ITargetBrowser)driver;
         browser.Delete("Show/e2.bin");
         browser.Delete("Show/Extras/e1.bin");
-        target.Browse("Show");
-        Assert.Equal(3, target.WorkCount);
-        target.Browse(Path.Combine("Show", "Extras"));
-        Assert.Equal(2, target.WorkCount);
+        target.Explorer.Browse("Show");
+        Assert.Equal(3, target.WorkList.Count);
+        target.Explorer.Browse(Path.Combine("Show", "Extras"));
+        Assert.Equal(2, target.WorkList.Count);
         Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);
     }
 
@@ -530,22 +530,22 @@ public sealed class MtpTargetDriverTests
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
         var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(4, target.WorkCount);
+        Assert.Equal(4, target.WorkList.Count);
 
         // Raíz, Show y Show/Extras, leídos por el driver.
-        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado entero");
-        Assert.Equal(4, target.WorkCount);   // indexar no da nada por borrado
-        var show0 = target.Browse("").Entries.Single(e => e.Name == "Show");
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true, Folders: >= 3 }, "el celular indexado entero");
+        Assert.Equal(4, target.WorkList.Count);   // indexar no da nada por borrado
+        var show0 = target.Explorer.Browse("").Entries.Single(e => e.Name == "Show");
         Assert.Equal(3, show0.Items);        // e0, e2 y Extras: del índice
         Assert.NotNull(show0.Size);          // el tamaño de la carpeta sale del índice
 
         // Borrar desde la app: deja de contar una vez, y no como «borrado fuera».
-        var result = target.Delete([Path.Combine("Show", "e0.bin")], cancellationToken: Ct);
+        var result = target.Explorer.Delete([Path.Combine("Show", "e0.bin")], cancellationToken: Ct);
         Assert.Empty(result.Failed);
-        Assert.Equal(3, target.WorkCount);
-        await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el índice al día");
-        target.Browse("Show");
-        Assert.Equal(3, target.WorkCount);
+        Assert.Equal(3, target.WorkList.Count);
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true }, "el índice al día");
+        target.Explorer.Browse("Show");
+        Assert.Equal(3, target.WorkList.Count);
         Assert.Equal(3, engine.GetSnapshot().Targets.Single().FilesDone);
     }
 
@@ -566,11 +566,11 @@ public sealed class MtpTargetDriverTests
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
         var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(4, target.WorkCount);
+        Assert.Equal(4, target.WorkList.Count);
 
         // Cada carpeta tarda en listarse, como en un teléfono real: el índice tiene trabajo para rato.
         phone.ListDelay = TimeSpan.FromMilliseconds(80);
-        await WaitUntilAsync(() => target.IndexState is { Folders: >= 3, Complete: false }, "el índice recorriendo el celular");
+        await WaitUntilAsync(() => target.Explorer.Index is { Folders: >= 3, Complete: false }, "el índice recorriendo el celular");
 
         // Mirar una carpeta: como mucho espera a la carpeta que el índice tiene entre manos.
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -579,16 +579,16 @@ public sealed class MtpTargetDriverTests
 
         // Borrar: tampoco espera al índice, y deja los contadores bien.
         watch.Restart();
-        var result = target.Delete(["Show"], cancellationToken: Ct);
+        var result = target.Explorer.Delete(["Show"], cancellationToken: Ct);
         Assert.Empty(result.Failed);
         Assert.Equal(4, result.Files);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"borrar esperó {watch.Elapsed} al índice");
-        Assert.Equal(0, target.WorkCount);
+        Assert.Equal(0, target.WorkList.Count);
         Assert.DoesNotContain(phone.Files.Keys, k => k.StartsWith("Show", StringComparison.OrdinalIgnoreCase));
 
         // Después, el índice sigue y termina.
-        await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el índice termina después");
-        Assert.Equal(0, target.WorkCount);
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true }, "el índice termina después");
+        Assert.Equal(0, target.WorkList.Count);
         Assert.Empty(phone.Violations);
     }
 
@@ -608,7 +608,7 @@ public sealed class MtpTargetDriverTests
         phone.ComListFailures = 4;
 
         // Raíz + 6 × (A, B, C): todas, pese a los errores.
-        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 19 }, "el celular indexado entero");
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true, Folders: >= 19 }, "el celular indexado entero");
         Assert.Equal(0, phone.ComListFailures);
     }
 
@@ -626,25 +626,25 @@ public sealed class MtpTargetDriverTests
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
         var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, VirtualExplorer = true });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado");
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true, Folders: >= 3 }, "el celular indexado");
 
         var before = phone.FolderLists;
         for (var i = 0; i < 5; i++)
         {
-            Assert.Contains(target.Browse("").Entries, e => e.Name == "Show");
-            Assert.Equal(3, target.Browse("Show").Entries.Count);
-            Assert.NotEmpty(target.Browse(Path.Combine("Show", "Extras")).Entries);
+            Assert.Contains(target.Explorer.Browse("").Entries, e => e.Name == "Show");
+            Assert.Equal(3, target.Explorer.Browse("Show").Entries.Count);
+            Assert.NotEmpty(target.Explorer.Browse(Path.Combine("Show", "Extras")).Entries);
         }
         // Ni la navegación ni el índice vuelven a preguntar al teléfono (unos segundos de margen).
         await Task.Delay(TimeSpan.FromSeconds(4), Ct);
         Assert.Equal(before, phone.FolderLists);
 
         // Borrar desde la app: la memoria lo apunta y la carpeta se sigue viendo sin preguntar.
-        Assert.Empty(target.Delete([Path.Combine("Show", "e0.bin")], cancellationToken: Ct).Failed);
+        Assert.Empty(target.Explorer.Delete([Path.Combine("Show", "e0.bin")], cancellationToken: Ct).Failed);
         var after = phone.FolderLists;
-        Assert.DoesNotContain(target.Browse("Show").Entries, e => e.Name == "e0.bin");
+        Assert.DoesNotContain(target.Explorer.Browse("Show").Entries, e => e.Name == "e0.bin");
         Assert.Equal(after, phone.FolderLists);
-        Assert.Equal(3, target.WorkCount);
+        Assert.Equal(3, target.WorkList.Count);
     }
 
     /// <summary>
@@ -662,7 +662,7 @@ public sealed class MtpTargetDriverTests
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
         var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, VirtualExplorer = true });
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
-        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: >= 3 }, "el celular indexado");
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true, Folders: >= 3 }, "el celular indexado");
 
         // Otra copia se queda a mitad de su primer fichero, con el teléfono cogido.
         var more = Path.Combine(src.Path, "Mas");
@@ -682,24 +682,24 @@ public sealed class MtpTargetDriverTests
         var lists = phone.FolderLists;
         await Task.Run(() =>
         {
-            using (target.Watch("")) using (target.Watch("Show")) { }
-            Assert.Contains(target.Browse("").Entries, e => e.Name == "Show");
-            Assert.Equal(3, target.Browse("Show").Entries.Count);
-            Assert.Contains(target.Search("e1", cancellationToken: Ct).Entries, e => e.Name == "e1.bin");
-            Assert.Throws<IOException>(() => target.CreateFolder("Show", "Extras"));   // cogido: lo sabe la memoria
+            using (target.Explorer.Watch("")) using (target.Explorer.Watch("Show")) { }
+            Assert.Contains(target.Explorer.Browse("").Entries, e => e.Name == "Show");
+            Assert.Equal(3, target.Explorer.Browse("Show").Entries.Count);
+            Assert.Contains(target.Explorer.Search("e1", cancellationToken: Ct).Entries, e => e.Name == "e1.bin");
+            Assert.Throws<IOException>(() => target.Explorer.CreateFolder("Show", "Extras"));   // cogido: lo sabe la memoria
         }, Ct).WaitAsync(TimeSpan.FromSeconds(3), Ct);
         Assert.Equal(lists, phone.FolderLists);
 
         // Crear sí necesita el teléfono: espera al fichero en curso y pasa antes que el siguiente.
         var made = phone.FoldersMade;
-        var created = Task.Run(() => target.CreateFolder("Show", "Nueva"), Ct);
+        var created = Task.Run(() => target.Explorer.CreateFolder("Show", "Nueva"), Ct);
         await Task.Delay(300, Ct);
         Assert.False(created.IsCompleted);
         release.Set();
         Assert.Equal(Path.Combine("Show", "Nueva"), await created.WaitAsync(Timeout, Ct));
         Assert.Equal(new JobResult(3, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
         Assert.Equal(made + 1, foldersAtNextFile);
-        Assert.Contains(target.Browse("Show").Entries, e => e.Name == "Nueva");
+        Assert.Contains(target.Explorer.Browse("Show").Entries, e => e.Name == "Nueva");
     }
 
     /// <summary>Las carpetas excluidas (Android) no se indexan; entrar en ellas sí las lee, y solo esa.</summary>
@@ -717,17 +717,17 @@ public sealed class MtpTargetDriverTests
         var target = engine.AddTarget(driver, Config with { IndexDepth = IndexDepth.Full, IndexSkip = ["Android"], VirtualExplorer = true });
 
         // Raíz, DCIM y DCIM/Camera: Android y lo de dentro quedan fuera.
-        await WaitUntilAsync(() => target.IndexState is { Complete: true }, "el celular indexado");
-        Assert.Equal(3, target.IndexState!.Folders);
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true }, "el celular indexado");
+        Assert.Equal(3, target.Explorer.Index!.Folders);
 
         // Entrar en Android lo lee (solo esa carpeta), y no arranca el recorrido de lo de dentro.
-        Assert.Equal(10, target.Browse("Android").Entries.Count);
+        Assert.Equal(10, target.Explorer.Browse("Android").Entries.Count);
         await Task.Delay(TimeSpan.FromSeconds(1), Ct);
-        Assert.Equal(4, target.IndexState!.Folders);
+        Assert.Equal(4, target.Explorer.Index!.Folders);
 
         // Cambiarlas en caliente rehace el índice con las nuevas.
-        target.SetIndexSkip(["DCIM"]);
-        await WaitUntilAsync(() => target.IndexState is { Complete: true, Folders: 12 }, "el índice sin DCIM y con Android");
+        target.Explorer.SetIndexSkip(["DCIM"]);
+        await WaitUntilAsync(() => target.Explorer.Index is { Complete: true, Folders: 12 }, "el índice sin DCIM y con Android");
     }
 
     /// <summary>Un borrado que el teléfono no hace a la primera se vuelve a probar antes de darlo por fallido.</summary>

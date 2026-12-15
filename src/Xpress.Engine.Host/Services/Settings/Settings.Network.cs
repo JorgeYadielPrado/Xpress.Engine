@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 // Carpetas de red registradas por el usuario (\\servidor\recurso o un recurso ya montado).
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     public List<string> NetworkShares { get; set; } = [];
 

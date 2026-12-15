@@ -100,12 +100,6 @@
   <data name="BlockOverReleased" xml:space="preserve"><value>A block was released more times than expected.</value></data>
   <data name="RamBudgetExceeded" xml:space="preserve"><value>{0} bytes requested and the budget is {1}.</value></data>
   <data name="UnalignedWrite" xml:space="preserve"><value>Unbuffered write at an unaligned position ({0}).</value></data>
-  <data name="PipeEmpty" xml:space="preserve"><value>Empty or too long message.</value></data>
-  <data name="PipeInvalidJson" xml:space="preserve"><value>Invalid JSON.</value></data>
-  <data name="PipeNoSources" xml:space="preserve"><value>No sources.</value></data>
-  <data name="PipeSourceNotFound" xml:space="preserve"><value>Source not found: {0}</value></data>
-  <data name="PipeNoTargets" xml:space="preserve"><value>No active targets.</value></data>
-  <data name="PipeNoDevice" xml:space="preserve"><value>No device for target: {0}</value></data>
   <data name="PresetBasic" xml:space="preserve"><value>Basic</value></data>
   <data name="PresetBalanced" xml:space="preserve"><value>Balanced</value></data>
   <data name="PresetAdvanced" xml:space="preserve"><value>Advanced</value></data>
@@ -153,4 +147,28 @@
   <data name="PhoneRenameSameFolder" xml:space="preserve"><value>MTP: renaming only works within the same folder.</value></data>
   <data name="PhoneRootNotDeletable" xml:space="preserve"><value>MTP: the root cannot be deleted.</value></data>
   <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: write at {0} after {1} bytes.</value></data>
+  <data name="Event_FileStarted" xml:space="preserve"><value>Copying {0} to {1}.</value></data>
+  <data name="Event_FileCompleted" xml:space="preserve"><value>{0} copied to {1}.</value></data>
+  <data name="Event_FileRecopied" xml:space="preserve"><value>{0} copied to {1} again.</value></data>
+  <data name="Event_FileSkipped" xml:space="preserve"><value>{0} skipped on {1}: {2}</value></data>
+  <data name="Event_FileRetrying" xml:space="preserve"><value>Retry {2} of {0} on {1}: {3}</value></data>
+  <data name="Event_FileFailed" xml:space="preserve"><value>{0} failed on {1}: {2}</value></data>
+  <data name="Event_FileCancelled" xml:space="preserve"><value>{0} cancelled on {1}.</value></data>
+  <data name="Event_FileRequeued" xml:space="preserve"><value>{0} back in the queue of {1}: {2}</value></data>
+  <data name="Event_FilesNoRoom" xml:space="preserve"><value>{1} files ({2}) do not fit on {0}: {3} free.</value></data>
+  <data name="Event_NoRoomRequeued" xml:space="preserve"><value>{1} files that did not fit are back in the queue of {0}.</value></data>
+  <data name="Event_TargetDisconnected" xml:space="preserve"><value>{0} disconnected.</value></data>
+  <data name="Event_SourceSwitched" xml:space="preserve"><value>Source moved from {0} to {1} ({2} files).</value></data>
+  <data name="Event_TargetReconnected" xml:space="preserve"><value>{0} reconnected at {1}.</value></data>
+  <data name="Event_ReconnectAmbiguous" xml:space="preserve"><value>{0} could be any of {1} earlier targets: not reattached.</value></data>
+  <data name="Event_SessionFound" xml:space="preserve"><value>{0}: resuming an earlier session.</value></data>
+  <data name="Event_SessionReset" xml:space="preserve"><value>{0}: starting a new session.</value></data>
+  <data name="Event_DuplicateIdentity" xml:space="preserve"><value>{0} looks like the same device as {1}.</value></data>
+  <data name="Event_ItemFailed" xml:space="preserve"><value>{0} failed: {1}</value></data>
+  <data name="Event_FileDeleted" xml:space="preserve"><value>{0} deleted from {1}.</value></data>
+  <data name="Event_FileMoved" xml:space="preserve"><value>{0} moved to {1} on {2}.</value></data>
+  <data name="Event_JobFinished" xml:space="preserve"><value>Job finished: {0} copied, {1} skipped, {2} failed, {3} cancelled.</value></data>
+  <data name="Event_SourceRemoved" xml:space="preserve"><value>Source {0} deleted.</value></data>
+  <data name="Event_SourceRecycled" xml:space="preserve"><value>Source {0} moved to the recycle bin.</value></data>
+  <data name="Event_SourceKept" xml:space="preserve"><value>Source {0} kept: {1}</value></data>
 </root>

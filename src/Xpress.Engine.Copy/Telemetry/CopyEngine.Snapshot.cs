@@ -33,21 +33,43 @@ public sealed partial class CopyEngine
                 var freeNow = t.Work.FreeNow(t.Speed.Written);
                 // La ETA sale de la media, no de la instantánea: así no salta con la caché del sistema.
                 TimeSpan? eta = t.Speed.Average > 1 && remaining > 0 ? TimeSpan.FromSeconds(remaining / t.Speed.Average) : null;
-                return new TargetSnapshot(t.Id, t.Root, t.IsIsolated, t.IsPaused, t.IsConnected, t.Priority,
-                    done, deliveries.TotalBytes, deliveries.FilesDone, deliveries.FilesTotal, t.Work.FilesFailed, t.Work.FilesSkipped,
-                    t.Speed.Average, t.Speed.Current, eta,
-                    [.. t.Work.Running.OrderBy(r => r.Id).Select(r => new RunningFile(r.Id, RelativeOf(r), r.BytesWritten, r.File.Length, r.Writing))],
-                    t.Work.FilesRecopied, t.Speed.WorkingTime, progressDone, progressTotal, t.Work.RepeatsOpen,
-                    t.Work.FilesCancelled, t.Work.CancelledRecentFiles, t.Work.FilesDeleted, t.Work.FilesMoved,
-                    RamInUse: t.IsolatedBudget?.InUse ?? t.Work.SharedQueued,
-                    RamLimit: t.IsolatedBudget?.Capacity ?? Memory.SharedRamWithExtraOf(t),
-                    FilesNoRoom: t.Work.NoRoom.Count,
-                    BytesNoRoom: t.Work.NoRoom.Bytes,
-                    BytesRemaining: remaining,
-                    FreeBytes: freeNow,
-                    FreeAfter: freeNow - remaining,
-                    Alias: t.Alias,
-                    IsPausing: t.IsPausing);
+                return new TargetSnapshot
+                {
+                    Id = t.Id,
+                    Root = t.Root,
+                    Alias = t.Alias,
+                    IsIsolated = t.IsIsolated,
+                    IsPaused = t.IsPaused,
+                    IsPausing = t.IsPausing,
+                    IsConnected = t.IsConnected,
+                    Priority = t.Priority,
+                    BytesDone = done,
+                    BytesTotal = deliveries.TotalBytes,
+                    FilesDone = deliveries.FilesDone,
+                    FilesTotal = deliveries.FilesTotal,
+                    ProgressDone = progressDone,
+                    ProgressTotal = progressTotal,
+                    BytesRemaining = remaining,
+                    FilesFailed = t.Work.FilesFailed,
+                    FilesSkipped = t.Work.FilesSkipped,
+                    FilesRecopied = t.Work.FilesRecopied,
+                    FilesRecopying = t.Work.RepeatsOpen,
+                    FilesCancelled = t.Work.FilesCancelled,
+                    FilesCancelledRecent = t.Work.CancelledRecentFiles,
+                    FilesDeleted = t.Work.FilesDeleted,
+                    FilesMoved = t.Work.FilesMoved,
+                    FilesNoRoom = t.Work.NoRoom.Count,
+                    BytesNoRoom = t.Work.NoRoom.Bytes,
+                    BytesPerSecond = t.Speed.Average,
+                    CurrentBytesPerSecond = t.Speed.Current,
+                    Eta = eta,
+                    Elapsed = t.Speed.WorkingTime,
+                    Running = [.. t.Work.Running.OrderBy(r => r.Id).Select(r => new RunningFile(r.Id, RelativeOf(r), r.BytesWritten, r.File.Length, r.Writing))],
+                    RamInUse = t.IsolatedBudget?.InUse ?? t.Work.SharedQueued,
+                    RamLimit = t.IsolatedBudget?.Capacity ?? Ram.SharedRamWithExtraOf(t),
+                    FreeBytes = freeNow,
+                    FreeAfter = freeNow - remaining,
+                };
             }).ToList();
             // Lo que le queda a cada lector: cada fichero de origen una vez, aunque vaya a varios destinos.
             static ReaderSnapshot WithPending(ReaderStats stats, TransferQueue pending) => stats.Snapshot(pending.Bytes, pending.Files);
@@ -55,9 +77,9 @@ public sealed partial class CopyEngine
                 .. _readers.Live.Select(r => WithPending(r.Stats, r.Pending)),
                 .. _state.Targets.Where(t => t.Work.Isolated is not null).Select(t => WithPending(t.Work.Isolated!.Stats, t.Work.Isolated!.Pending))];
 
-            ramInUse = Memory.Shared.InUse;
-            ramCapacity = Memory.Shared.Capacity;
-            ramRetained = Memory.Shared.Pool.RetainedBytes
+            ramInUse = Ram.Shared.InUse;
+            ramCapacity = Ram.Shared.Capacity;
+            ramRetained = Ram.Shared.Pool.RetainedBytes
                 + _state.Targets.Sum(t => t.IsolatedBudget?.Pool.RetainedBytes ?? 0);
             paused = IsPaused;
             health = Health;

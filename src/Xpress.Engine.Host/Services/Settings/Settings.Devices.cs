@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 // Ajustes por dispositivo: indexado, tipo elegido a mano, visibilidad y borrado.
-public sealed partial class Settings
+internal sealed partial class Settings
 {
     // Indexado por categoría, como la estructura: por defecto solo la raíz (el primer nivel visible).
     // Recorrer todo el dispositivo es una decisión manual.

@@ -64,29 +64,29 @@ public sealed class BrowserDriverTests
         Assert.False(Directory.Exists(remote.Root));   // nunca se abre la raíz por su cuenta
 
         // Mirar: la carpeta y sus ficheros entregados, del driver.
-        var root = target.Browse();
+        var root = target.Explorer.Browse();
         var folder = Assert.Single(root.Entries);
         Assert.True(folder.IsFolder);
         Assert.Equal("Show", folder.Name);
         Assert.True(root.Free > 0 && root.Total > 0);
-        var files = target.Browse("Show").Entries;
+        var files = target.Explorer.Browse("Show").Entries;
         Assert.Equal(["e0.bin", "e1.bin", "e2.bin"], files.Select(e => e.Name));
         Assert.All(files, e => Assert.Equal((EntryState.Delivered, 50_000L), (e.State, e.Length)));
         Assert.True(remote.Lists > 0);
-        Assert.Throws<ArgumentException>(() => target.Browse(".."));
-        Assert.Throws<InvalidOperationException>(() => target.Delete([""], cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => target.Explorer.Browse(".."));
+        Assert.Throws<InvalidOperationException>(() => target.Explorer.Delete([""], cancellationToken: TestContext.Current.CancellationToken));
 
         // Buscar, carpeta nueva y renombrar.
-        Assert.Equal(Path.Combine("Show", "e2.bin"), Assert.Single(target.Search("E2", "", 10, Ct).Entries).Path);
-        Assert.Equal("Nueva", target.CreateFolder("", "Nueva"));
+        Assert.Equal(Path.Combine("Show", "e2.bin"), Assert.Single(target.Explorer.Search("E2", "", 10, Ct).Entries).Path);
+        Assert.Equal("Nueva", target.Explorer.CreateFolder("", "Nueva"));
         Assert.True(Directory.Exists(Path.Combine(disk.Path, "Nueva")));
-        Assert.Throws<IOException>(() => target.CreateFolder("", "Nueva"));
-        Assert.Equal(Path.Combine("Show", "uno.bin"), target.Rename(Path.Combine("Show", "e0.bin"), "uno.bin"));
+        Assert.Throws<IOException>(() => target.Explorer.CreateFolder("", "Nueva"));
+        Assert.Equal(Path.Combine("Show", "uno.bin"), target.Explorer.Rename(Path.Combine("Show", "e0.bin"), "uno.bin"));
         Assert.True(File.Exists(Path.Combine(disk.Path, "Show", "uno.bin")));
-        Assert.Contains(target.Browse("Show").Entries, e => e is { Name: "uno.bin", State: EntryState.Delivered });
+        Assert.Contains(target.Explorer.Browse("Show").Entries, e => e is { Name: "uno.bin", State: EntryState.Delivered });
 
         // Borrar: lo borrado deja de contar.
-        var result = target.Delete([Path.Combine("Show", "e1.bin"), "Nueva"], cancellationToken: TestContext.Current.CancellationToken);
+        var result = target.Explorer.Delete([Path.Combine("Show", "e1.bin"), "Nueva"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((1, 50_000L), (result.Files, result.Bytes));
         Assert.Empty(result.Failed);
         Assert.False(File.Exists(Path.Combine(disk.Path, "Show", "e1.bin")));
@@ -97,7 +97,7 @@ public sealed class BrowserDriverTests
 
         // Una carpeta entera, también lo oculto de dentro.
         File.WriteAllText(Path.Combine(disk.Path, "Show", ".oculto"), "x");
-        var all = target.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken);
+        var all = target.Explorer.Delete(["Show"], cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(all.Failed);
         Assert.False(Directory.Exists(Path.Combine(disk.Path, "Show")));
         Assert.Equal(0, engine.GetSnapshot().Targets.Single().FilesDone);
@@ -108,7 +108,7 @@ public sealed class BrowserDriverTests
     {
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(new FakeMtpDriver());
-        Assert.Throws<NotSupportedException>(() => target.Browse());
+        Assert.Throws<NotSupportedException>(() => target.Explorer.Browse());
     }
 
     [Fact]
@@ -120,17 +120,17 @@ public sealed class BrowserDriverTests
         await using var engine = CopyEngine.Create();
         var target = engine.AddTarget(remote);
 
-        Assert.False(target.Browse("Show").FromCache);
+        Assert.False(target.Explorer.Browse("Show").FromCache);
 
         var seen = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
         remote.Busy = _ => new TargetListing([new TargetEntry("Show/visto.bin", false, 5, seen)], FromCache: true, AsOf: seen);
-        var cached = target.Browse("Show");
+        var cached = target.Explorer.Browse("Show");
         Assert.True(cached.FromCache);
         Assert.Equal(seen, cached.AsOf);
         Assert.Equal(["visto.bin"], cached.Entries.Select(e => e.Name));
 
         remote.Busy = _ => throw EngineErrors.Reason(ReasonCode.TargetBusy, remote.Root, "video.mp4");
-        var busy = Assert.ThrowsAny<IOException>(() => target.Browse("Otra"));
+        var busy = Assert.ThrowsAny<IOException>(() => target.Explorer.Browse("Otra"));
         Assert.Equal(ReasonCode.TargetBusy, EngineErrors.ReasonOf(busy));
         Assert.Contains("video.mp4", busy.Message);
     }

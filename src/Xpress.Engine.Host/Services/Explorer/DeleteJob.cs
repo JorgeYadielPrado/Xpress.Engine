@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Host.Services;
 
 /// <summary>Un borrado en curso: lo último que contó el engine.</summary>
-public sealed class DeleteJob(CancellationToken token = default) : IProgress<DeleteProgress>
+internal sealed class DeleteJob(CancellationToken token = default) : IProgress<DeleteProgress>
 {
     /// <summary>Se cancela con <see cref="DeleteService.Cancel"/>: se para entre un fichero y el siguiente.</summary>
     public CancellationToken Token { get; } = token;

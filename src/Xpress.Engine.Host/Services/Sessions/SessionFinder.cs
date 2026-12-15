@@ -6,7 +6,7 @@ namespace Xpress.Engine.Host.Services;
 /// sesión con nombre), esta app la continúa sola; si no, solo lo anota. En los dos casos el usuario puede
 /// empezar otra (<c>POST /api/targets/{id}/session/reset</c>).
 /// </summary>
-public sealed class SessionFinder(CopyEngine engine, Sessions sessions, SessionRestorer restorer, EventFeed feed, DeviceCatalog devices)
+internal sealed class SessionFinder(CopyEngine engine, Sessions sessions, SessionRestorer restorer, EventFeed feed, DeviceCatalog devices)
 {
     private readonly Lock _sync = new();
     // Sesiones con nombre ya continuadas en este arranque: otro dispositivo de la misma no la repite.

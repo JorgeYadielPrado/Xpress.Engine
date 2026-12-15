@@ -21,7 +21,9 @@ public sealed class FileJournalStore(string path) : IJournalStore
     /// <summary>La ruta del fichero del diario.</summary>
     public string Path { get; } = path;
 
+    /// <inheritdoc/>
     public void Save(JournalSession session) => session.Write(Path);
 
+    /// <inheritdoc/>
     public void Clear() => File.Delete(Path);
 }

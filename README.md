@@ -102,8 +102,17 @@ var foto = engine.GetSnapshot();         // destinos, lectores, velocidad, ETA: 
 - **Clonar** un destino en otros (`engine.Clone`).
 - **Diario** (`GetJournal` y `Restore`): una copia a medias se guarda y se retoma donde quedó.
 - **Historial del día:** cada copia y cada borrado, para estadísticas y cobros.
-- **Lectores bajo control:** pausar un lector, cambiarlo a otro disco con los mismos ficheros
-  (`SwitchSource`) o añadirle un disco que le ayude a leer (`AddReaderHelper`).
+- **Lectores bajo control** (`engine.Readers[volumen]`): pausar un lector, cambiarlo a otro disco con
+  los mismos ficheros (`SwitchTo`) o añadirle un disco que le ayude a leer (`AddHelper`).
+- **Explorador del destino** (`target.Explorer`): mirar, buscar, vigilar, renombrar y borrar en el
+  dispositivo, con el estado de cada fichero para el motor.
+- **Lista de trabajo** (`target.WorkList`): lo que copia, espera, falló o no cabe; cancelar, quitar,
+  copiar primero o reintentar.
+- **Seguir una tirada** (`job.GetProgress()` y `job.ReadEventsAsync()`): sus ficheros y bytes por
+  estado con su %, y sus eventos desde que se creó, sin tener que suscribirse antes de copiar.
+- **Frases accesibles** (`engine.Describe(evento)`): cada evento contado en una frase en el idioma
+  del motor («foto.jpg copiado a ANA»), lista para un registro, una notificación o un lector de
+  pantalla.
 
 ## Configuración y valores por defecto
 
@@ -183,6 +192,8 @@ cambio en el motor pasa la batería completa varias veces seguidas antes de dars
 
 ## Documentación
 
+- [`docs/README.md`](docs/README.md): índice de toda la documentación y glosario español ↔ código.
+- [`api/`](api): la API pública de cada librería, un miembro por línea.
 - [`docs/arquitectura.md`](docs/arquitectura.md): conceptos, flujo de una copia y por dónde empezar a leer el código.
 - [`docs/diseno-engine.html`](docs/diseno-engine.html): el diseño completo, los valores por defecto y las fases.
 - [`docs/rendimiento.md`](docs/rendimiento.md): lo medido y por qué el motor es como es.

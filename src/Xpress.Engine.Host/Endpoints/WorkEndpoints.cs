@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Xpress.Engine.Host.Endpoints;
 
 /// <summary>Lista de trabajo de un destino: lo que copia, lo que espera (en orden), lo fallido, lo que no cabe y lo entregado.</summary>
-public static class WorkEndpoints
+internal static class WorkEndpoints
 {
     public static IEndpointRouteBuilder MapWorkEndpoints(this IEndpointRouteBuilder app)
     {
@@ -12,7 +12,7 @@ public static class WorkEndpoints
         var feed = app.ServiceProvider.GetRequiredService<EventFeed>();
 
         app.MapGet("/api/targets/{id:int}/work", (int id) =>
-            engine.WithTarget(id, t => Results.Ok(t.GetWork().Select(w => new
+            engine.WithTarget(id, t => Results.Ok(t.WorkList.GetItems().Select(w => new
             {
                 w.Id,
                 w.Path,
@@ -34,7 +34,7 @@ public static class WorkEndpoints
         app.MapPost("/api/targets/{id:int}/work/cancel", (int id, WorkRequest request) =>
             engine.WithTarget(id, t =>
             {
-                var n = request.Ids.Count(t.CancelFile);
+                var n = request.Ids.Count(t.WorkList.Cancel);
                 if (n > 0) feed.Note(HostTexts.Plural("NoteWorkCancelled", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { cancelled = n });
             }));
@@ -42,7 +42,7 @@ public static class WorkEndpoints
         app.MapPost("/api/targets/{id:int}/work/remove", (int id, WorkRequest request) =>
             engine.WithTarget(id, t =>
             {
-                var n = t.RemoveFromWork(request.Ids);
+                var n = t.WorkList.Remove(request.Ids);
                 if (n > 0) feed.Note(HostTexts.Plural("NoteWorkRemoved", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { removed = n });
             }));
@@ -61,8 +61,8 @@ public static class WorkEndpoints
             engine.WithTarget(id, t =>
             {
                 var ids = request?.Ids is { Length: > 0 } chosen ? chosen : null;
-                var n = ids?.Length ?? t.GetNoRoom().Count;
-                var job = t.RequeueNoRoom(ids);
+                var n = ids?.Length ?? t.WorkList.GetNoRoom().Count;
+                var job = t.WorkList.RequeueNoRoom(ids);
                 if (job is not null) feed.Note(HostTexts.Format("NoteNoRoomRequeued", devices.NameOf(t.Root)), "acc");
                 return Results.Ok(new { requeued = job is null ? 0 : n, jobId = job?.Id });
             }));
@@ -70,7 +70,7 @@ public static class WorkEndpoints
         app.MapPost("/api/targets/{id:int}/work/clear-noroom", (int id) =>
             engine.WithTarget(id, t =>
             {
-                var n = t.ClearNoRoom();
+                var n = t.WorkList.ClearNoRoom();
                 if (n > 0) feed.Note(HostTexts.Plural("NoteNoRoomCleared", n, devices.NameOf(t.Root)), "warn");
                 return Results.Ok(new { cleared = n });
             }));
@@ -79,7 +79,7 @@ public static class WorkEndpoints
             engine.WithTarget(id, t =>
             {
                 // En el orden en que se eligieron: el primero de la selección se copia primero.
-                var n = request.Ids.Count(t.CopyFirst);
+                var n = request.Ids.Count(t.WorkList.CopyFirst);
                 if (n > 0) feed.Note(HostTexts.Plural("NoteCopyFirst", n, devices.NameOf(t.Root)), "acc");
                 return Results.Ok(new { first = n });
             }));

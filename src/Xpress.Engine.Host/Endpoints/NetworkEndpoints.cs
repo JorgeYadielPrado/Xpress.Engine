@@ -7,7 +7,7 @@ namespace Xpress.Engine.Host.Endpoints;
 /// otros equipos, solo por el puerto TLS. Nada más se sirve por ese puerto: la API local nunca sale
 /// a la red, y <c>/agent</c> nunca se sirve por el puerto local.
 /// </summary>
-public static class NetworkEndpoints
+internal static class NetworkEndpoints
 {
     public static IEndpointRouteBuilder MapNetworkEndpoints(this IEndpointRouteBuilder app)
     {

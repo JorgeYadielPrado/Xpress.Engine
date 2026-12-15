@@ -44,8 +44,10 @@ public enum WriteMode
     Unbuffered,
 }
 
+/// <summary>Qué se comprueba de un fichero antes de darle su nombre final.</summary>
 public enum VerifyMode
 {
+    /// <summary>No se comprueba nada.</summary>
     None,
     /// <summary>Comprueba que el tamaño final coincide con el origen.</summary>
     Size,
@@ -86,8 +88,11 @@ internal static class IndexDepthExtensions
 /// <summary>Configuración de un destino. Solo se escribe lo que se quiere cambiar.</summary>
 public sealed record TargetConfig
 {
+    /// <summary>Cómo lee el origen: <see cref="Copy.Read.Shared"/> (por defecto) o <see cref="Copy.Read.Isolated"/>.</summary>
     public ReadStrategy Read { get; init; } = Xpress.Engine.Copy.Read.Shared();
+    /// <summary>Cómo escribe (<see cref="Copy.WriteMode.Buffered"/> por defecto). Se cambia en caliente con <see cref="Target.SetWriteMode"/>.</summary>
     public WriteMode WriteMode { get; init; } = WriteMode.Buffered;
+    /// <summary>Qué se comprueba antes de renombrar el <c>.xpart</c> (<see cref="VerifyMode.Size"/> por defecto).</summary>
     public VerifyMode Verify { get; init; } = VerifyMode.Size;
 
     /// <summary>
@@ -129,7 +134,7 @@ public sealed record TargetConfig
     /// Re-encola sola la lista «No caben» cuando puede haber sitio nuevo en el destino (se borró algo en
     /// él, desde la app o desde fuera; se reconectó; terminó su trabajo): entra en orden lo primero de
     /// la lista que ya cabe, y se corta en el primero que siga sin caber. Activado por defecto; apagado,
-    /// solo con <see cref="Target.RequeueNoRoom"/>.
+    /// solo con <see cref="TargetWorkList.RequeueNoRoom"/>.
     /// </summary>
     public bool AutoRequeueNoRoom { get; init; } = true;
 
