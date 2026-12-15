@@ -247,10 +247,14 @@ public sealed class FreeSpaceSamplingTests
         var target = engine.AddTarget(driver);
 
         await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
-        // Una al encolar y otra por terminar el trabajo; luego nada más: el intervalo no ha pasado.
-        await WaitUntilAsync(() => driver.Asked >= 2, "muestra al terminar");
+        // Una al encolar y otra por terminar el trabajo. Un destino recién añadido aún no tiene muestra:
+        // si el pulso llega antes que la planificación, pregunta también (en un equipo lento, una más).
+        await WaitUntilAsync(() => driver.Asked >= 2 && !target.Work.FreeStale && !target.Work.FreeSampling, "muestra al terminar");
+        var settled = driver.Asked;
+        Assert.InRange(settled, 2, 3);
+        // Luego nada más: el intervalo no ha pasado.
         await Task.Delay(400, Ct);
-        Assert.Equal(2, driver.Asked);
+        Assert.Equal(settled, driver.Asked);
     }
 
     [Fact]
