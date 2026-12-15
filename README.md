@@ -85,6 +85,11 @@ var foto = engine.GetSnapshot();         // destinos, lectores, velocidad, ETA: 
   dispositivo no está.
 - **Memoria acotada.** Un tope por destino compartido y otro por aislado, un techo total y una
   reserva de RAM libre para el sistema. Hay tres niveles: `Basic`, `Balanced` y `Advanced`.
+- **Pausar** un destino lo para en el mismo byte y sigue desde ahí (`PauseAt.Now`), o termina el
+  fichero en curso y no empieza otro (`PauseAt.NextFile`). `TargetConfig.Pause` elige cuál usa por
+  defecto: en un teléfono por MTP, terminar el fichero lo deja libre para otros programas.
+- **Borrar sin pisarse con la copia.** Borrar desde el explorador pausa por dentro la escritura de ese
+  destino, borra y la deja seguir sola; un borrado lento nunca frena las copias a otros destinos.
 - **Contadores que dicen la verdad.** Los ficheros, bytes y % de un destino son lo que hay en el
   dispositivo: borrar descuenta y volver a copiar la misma ruta cuenta una sola vez. La velocidad
   media y la ETA no cuentan las pausas.
@@ -105,7 +110,10 @@ var foto = engine.GetSnapshot();         // destinos, lectores, velocidad, ETA: 
 - **Lectores bajo control** (`engine.Readers[volumen]`): pausar un lector, cambiarlo a otro disco con
   los mismos ficheros (`SwitchTo`) o añadirle un disco que le ayude a leer (`AddHelper`).
 - **Explorador del destino** (`target.Explorer`): mirar, buscar, vigilar, renombrar y borrar en el
-  dispositivo, con el estado de cada fichero para el motor.
+  dispositivo, con el estado de cada fichero para el motor. Lo borrado o copiado desde fuera (otro
+  programa) deja de contar o se anota solo.
+- **Destinos que no son carpetas** (`ITargetDriver`): su raíz puede ser una dirección, como
+  `mtp://serie/almacén/` para un teléfono; `Xpress.Engine.Devices` trae el driver MTP de Windows.
 - **Lista de trabajo** (`target.WorkList`): lo que copia, espera, falló o no cabe; cancelar, quitar,
   copiar primero o reintentar.
 - **Seguir una tirada** (`job.GetProgress()` y `job.ReadEventsAsync()`): sus ficheros y bytes por
@@ -126,6 +134,7 @@ Todo es opcional. Lo más usado:
 | `TargetConfig.SmallFiles` | `Direct` | Cómo se copian los pequeños (solo discos compartidos) |
 | `TargetConfig.SmallFileLimit` | 1 MB | Hasta qué tamaño un fichero es pequeño |
 | `TargetConfig.AutoRequeueNoRoom` | `true` | Volver a encolar «No caben» cuando hay sitio |
+| `TargetConfig.Pause` | `PauseAt.Now` | Pausar en el momento o al terminar el fichero en curso |
 | `EngineOptions.SharedChunk` | 7 MB | Tamaño de trozo de la lectura compartida |
 | `EngineOptions.Memory.Mode` | `Bounded` | Cuánto se adelanta el lector a los escritores |
 | `EngineOptions.Memory.KeepFreeRam` | 1 GB | RAM que siempre queda libre para el sistema |
@@ -174,6 +183,16 @@ El motor no hace estas cosas por principio, pero todo cliente las necesita. Por 
 
 La app se instala desde la acción **Build** de GitHub: cada subida a `main` genera los
 instaladores de Windows, macOS y Linux en **Artifacts**.
+
+### Requisitos de la app
+
+| | Qué hace falta |
+|---|---|
+| **Todos** | **.NET 11 Runtime** y **ASP.NET Core Runtime 11** instalados: el servidor del motor va sin el runtime dentro. Sin ellos la ventana abre, pero el motor no arranca |
+| **Windows** | 10 u 11 de 64 bits, con WebView2 (ya viene). `.exe` o `.msi`. Los celulares por MTP solo funcionan aquí |
+| **macOS** | Apple Silicon o Intel (`.dmg`). La app no está firmada: la primera vez, clic derecho › Abrir |
+| **Linux** | x64 con WebKitGTK 4.1 (Ubuntu 22.04 o posterior): `.deb`, `.rpm` o AppImage |
+| **Memoria** | Unos 4 GB de RAM bastan con el nivel Básico |
 
 ## Compilar y probar
 

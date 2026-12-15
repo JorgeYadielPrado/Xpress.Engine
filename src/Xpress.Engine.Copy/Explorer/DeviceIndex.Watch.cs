@@ -33,6 +33,12 @@ internal sealed partial class DeviceIndex
     public event Action<IReadOnlyList<string>>? DeletedUnknown;
 
     /// <summary>
+    /// El vigilante del dispositivo empieza (o perdió avisos): lo que se borró antes, sin él, no se
+    /// avisó. Quien escucha comprueba que lo entregado sigue ahí. Fuera de los candados del índice.
+    /// </summary>
+    public event Action? DeviceWatchStarted;
+
+    /// <summary>
     /// Empieza a vigilar el dispositivo, una sola vez. Solo una carpeta de este equipo, y nunca en
     /// virtual. En otro hilo: arrancar el watcher toca el disco (en macOS tarda), y quien llama es la
     /// reconexión, que no se puede quedar esperando.
@@ -77,6 +83,7 @@ internal sealed partial class DeviceIndex
                 if (_ct.IsCancellationRequested) { watcher.Dispose(); return; }
                 _deviceWatcher = watcher;
             }
+            DeviceWatchStarted?.Invoke();
         }
         catch (Exception e) when (e is IOException or ArgumentException or PlatformNotSupportedException or UnauthorizedAccessException)
         {
@@ -165,5 +172,6 @@ internal sealed partial class DeviceIndex
             foreach (var f in _folders.Values) f.Stale = true;
         }
         foreach (var rel in known) Enqueue(rel, Priority.Revalidate);
+        DeviceWatchStarted?.Invoke();   // lo de las carpetas que no conoce también pudo borrarse
     }
 }

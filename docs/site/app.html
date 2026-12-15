@@ -21,9 +21,13 @@
 </figure>
 
 <h2>Instalar</h2>
+<p>Los instaladores salen de la acción <strong>Build</strong> de GitHub (en <strong>Artifacts</strong>): Windows x64 (<code>.exe</code> o <code>.msi</code>), macOS Apple Silicon o Intel (<code>.dmg</code>) y Linux x64 (<code>.deb</code>, <code>.rpm</code> o AppImage).</p>
 <ul>
-  <li><strong>macOS:</strong> abre el <code>.dmg</code> y arrastra Xpress Copy a Aplicaciones.</li>
-  <li><strong>Windows:</strong> ejecuta el instalador. No necesita .NET ni nada más. Si Windows muestra el aviso de SmartScreen, pulsa «Más información» y después «Ejecutar de todas formas».</li>
+  <li><strong>En todos:</strong> hace falta tener instalados el <strong>.NET 11 Runtime</strong> y el <strong>ASP.NET Core Runtime 11</strong> (de dotnet.microsoft.com). Sin ellos la ventana abre, pero el motor no arranca.</li>
+  <li><strong>Windows:</strong> 10 u 11 de 64 bits, con WebView2 (ya viene en los dos). Ejecuta el instalador; si Windows muestra el aviso de SmartScreen, pulsa «Más información» y después «Ejecutar de todas formas». Los celulares por MTP solo funcionan en Windows.</li>
+  <li><strong>macOS:</strong> abre el <code>.dmg</code> y arrastra Xpress Copy a Aplicaciones. La app no está firmada: la primera vez, ábrela con clic derecho › Abrir.</li>
+  <li><strong>Linux:</strong> Ubuntu 22.04 o posterior (o una distribución con WebKitGTK 4.1).</li>
+  <li><strong>Memoria:</strong> con el nivel Básico bastan unos 4 GB de RAM.</li>
 </ul>
 
 <h2>Copiar en tres pasos</h2>
@@ -66,9 +70,13 @@
 </figure>
 
 <h2>Install</h2>
+<p>The installers come from the GitHub <strong>Build</strong> action (under <strong>Artifacts</strong>): Windows x64 (<code>.exe</code> or <code>.msi</code>), macOS Apple Silicon or Intel (<code>.dmg</code>) and Linux x64 (<code>.deb</code>, <code>.rpm</code> or AppImage).</p>
 <ul>
-  <li><strong>macOS:</strong> open the <code>.dmg</code> and drag Xpress Copy to Applications.</li>
-  <li><strong>Windows:</strong> run the installer. It needs neither .NET nor anything else. If Windows shows the SmartScreen warning, click "More info" and then "Run anyway".</li>
+  <li><strong>On all of them:</strong> the <strong>.NET 11 Runtime</strong> and the <strong>ASP.NET Core Runtime 11</strong> must be installed (from dotnet.microsoft.com). Without them the window opens, but the engine does not start.</li>
+  <li><strong>Windows:</strong> 10 or 11, 64-bit, with WebView2 (both already have it). Run the installer; if Windows shows the SmartScreen warning, click "More info" and then "Run anyway". Phones over MTP only work on Windows.</li>
+  <li><strong>macOS:</strong> open the <code>.dmg</code> and drag Xpress Copy to Applications. The app is not signed: the first time, open it with right-click › Open.</li>
+  <li><strong>Linux:</strong> Ubuntu 22.04 or later (or a distribution with WebKitGTK 4.1).</li>
+  <li><strong>Memory:</strong> with the Basic level about 4 GB of RAM is enough.</li>
 </ul>
 
 <h2>Copy in three steps</h2>

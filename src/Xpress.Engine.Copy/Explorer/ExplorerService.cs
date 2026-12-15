@@ -242,6 +242,15 @@ internal sealed partial class ExplorerService(
                 var gone = rels.Where(r => !File.Exists(TargetPaths.Combine(root, r)) && !Directory.Exists(TargetPaths.Combine(root, r))).ToList();
                 if (gone.Count > 0) host.Missing(target, gone);
             };
+            // Lo borrado antes de que el vigilante empezara (al enganchar, tras una duda de la sonda o
+            // al perder avisos) no llegó como aviso: se mira si lo entregado sigue en el disco.
+            index.DeviceWatchStarted += () =>
+            {
+                var root = TargetPaths.Root(target.Root);
+                var delivered = host.ViewUnder(target, WithSeparator(root)).Delivered;
+                var gone = delivered.Where(r => !File.Exists(TargetPaths.Combine(root, r))).ToList();
+                if (gone.Count > 0) host.Missing(target, gone);
+            };
         }
         if (options.Explorer.RecordOutsideDeletes)
             index.DeletedOutside += gone =>

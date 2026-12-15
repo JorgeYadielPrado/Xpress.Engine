@@ -58,6 +58,7 @@ var job = engine.Copy([@"D:\Series"], [usb], new CopyOptions { Structure = Struc
     <tr><td><code>Verify</code></td><td><code>Size</code></td><td>Comprueba el tamaño final antes de renombrar, sin coste apreciable. <code>None</code> no comprueba.</td></tr>
     <tr><td><code>SessionMarker</code></td><td>sí</td><td>Escribe <code>.xpress-session</code> mientras hay trabajo, para reconocer el dispositivo al volver.</td></tr>
     <tr><td><code>IndexDepth</code></td><td><code>Root</code></td><td>El explorador indexa de fondo solo la raíz y lo visitado. <code>Full</code> recorre todo el dispositivo.</td></tr>
+    <tr><td><code>Pause</code></td><td><code>PauseAt.Now</code></td><td>Qué hace <code>Pause()</code> sin argumento y la pausa general: parar en el mismo byte, o <code>NextFile</code>, terminar el fichero en curso. En un teléfono por MTP, <code>NextFile</code> lo deja libre durante la pausa. Se cambia en marcha con <code>target.DefaultPause</code>.</td></tr>
   </tbody>
 </table>
 
@@ -85,7 +86,7 @@ var job = engine.Copy([@"D:\Series"], [usb], new CopyOptions { Structure = Struc
 <p>No se puede mover con <code>Differences</code>, <code>Mirror</code> o <code>Sync</code>, ni pedir la papelera sin papelera enchufada: falla al llamar, con un error claro.</p>
 
 <h2>Cambiar en caliente</h2>
-<p>Algunos ajustes de RAM se cambian sin parar: <code>engine.Memory.Mode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> y <code>LimitRam</code>, o todos a la vez con <code>engine.Memory.Apply(perfil)</code>. Por destino: <code>Priority</code>, <code>Pause()</code> y <code>Resume()</code>, y <code>Explorer.SetIndexDepth</code>.</p>
+<p>Algunos ajustes de RAM se cambian sin parar: <code>engine.Memory.Mode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> y <code>LimitRam</code>, o todos a la vez con <code>engine.Memory.Apply(perfil)</code>. Por destino: <code>Priority</code>, <code>Pause()</code>, <code>Resume()</code> y <code>DefaultPause</code>, y <code>Explorer.SetIndexDepth</code>.</p>
 
 <h2>Lo que vendrá</h2>
 <p>Están diseñados, pero todavía no se pueden activar: la política del destino lento con deuda, la reanudación por puntos de control para ficheros muy grandes, varias lecturas en paralelo por origen, la verificación por hash y los drivers de teléfonos (MTP).</p>
@@ -138,6 +139,7 @@ var job = engine.Copy([@"D:\Series"], [usb], new CopyOptions { Structure = Struc
     <tr><td><code>Verify</code></td><td><code>Size</code></td><td>Checks the final size before renaming, at no noticeable cost. <code>None</code> skips the check.</td></tr>
     <tr><td><code>SessionMarker</code></td><td>on</td><td>Writes <code>.xpress-session</code> while there is work, to recognise the device when it comes back.</td></tr>
     <tr><td><code>IndexDepth</code></td><td><code>Root</code></td><td>The explorer indexes only the root and what was visited in the background. <code>Full</code> walks the whole device.</td></tr>
+    <tr><td><code>Pause</code></td><td><code>PauseAt.Now</code></td><td>What <code>Pause()</code> with no argument and the global pause do: stop at the same byte, or <code>NextFile</code>, finish the file in progress. On a phone over MTP, <code>NextFile</code> leaves it free while paused. Changed on the fly with <code>target.DefaultPause</code>.</td></tr>
   </tbody>
 </table>
 
@@ -165,7 +167,7 @@ var job = engine.Copy([@"D:\Series"], [usb], new CopyOptions { Structure = Struc
 <p>You cannot move with <code>Differences</code>, <code>Mirror</code> or <code>Sync</code>, nor ask for the recycle bin without one plugged in: the call fails with a clear error.</p>
 
 <h2>Changing settings live</h2>
-<p>Some RAM settings change without stopping: <code>engine.Memory.Mode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> and <code>LimitRam</code>, or all at once with <code>engine.Memory.Apply(profile)</code>. Per target: <code>Priority</code>, <code>Pause()</code> and <code>Resume()</code>, and <code>Explorer.SetIndexDepth</code>.</p>
+<p>Some RAM settings change without stopping: <code>engine.Memory.Mode</code>, <code>ProcessRam</code>, <code>ExtraRam</code>, <code>KeepFreeRam</code> and <code>LimitRam</code>, or all at once with <code>engine.Memory.Apply(profile)</code>. Per target: <code>Priority</code>, <code>Pause()</code>, <code>Resume()</code> and <code>DefaultPause</code>, and <code>Explorer.SetIndexDepth</code>.</p>
 
 <h2>Coming later</h2>
 <p>These are designed but cannot be switched on yet: the slow-target debt policy, checkpoint resume for very large files, several parallel reads per source, hash verification and phone drivers (MTP).</p>

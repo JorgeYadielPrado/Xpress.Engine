@@ -528,6 +528,35 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         Assert.False(entries[0].TryGetProperty("skipped", out var none) && none.ValueKind == JsonValueKind.True);
     }
 
+    /// <summary>
+    /// Lo borrado desde fuera (el Explorador de Windows) sale de la lista de trabajo: al momento de
+    /// copiar, aunque el vigilante del disco aún no haya empezado (se mira al empezar), y pasado un rato.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public async Task Files_deleted_outside_leave_the_work_list(int waitSeconds)
+    {
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var source = Path.Combine(host.DataDir, $"origen-fuera-{waitSeconds}", "Show");
+        Directory.CreateDirectory(source);
+        for (var i = 0; i < 5; i++) File.WriteAllBytes(Path.Combine(source, $"cap{i}.bin"), new byte[200_000 + i]);
+        var root = Path.Combine(host.DataDir, $"memoria-fuera-{waitSeconds}");
+        Directory.CreateDirectory(root);
+        var target = engine.AddTarget(root);
+        await engine.Copy([source], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        async Task<int> Done() => (await host.Http.GetFromJsonAsync<JsonElement>($"/api/targets/{target.Id}/work", Ct))
+            .EnumerateArray().Count(w => w.GetProperty("state").GetString() == "done");
+        Assert.Equal(5, await Done());
+        if (waitSeconds > 0) await Task.Delay(TimeSpan.FromSeconds(waitSeconds), Ct);
+
+        foreach (var f in Directory.GetFiles(Path.Combine(root, "Show"))) File.Delete(f);
+
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (await Done() > 0 && DateTime.UtcNow < limit) await Task.Delay(100, Ct);
+        Assert.Equal(0, await Done());
+    }
+
     [Fact]
     public async Task The_mtp_pause_setting_reaches_only_targets_that_cannot_write_mid_file()
     {

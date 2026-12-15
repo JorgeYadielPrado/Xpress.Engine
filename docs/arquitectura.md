@@ -76,7 +76,7 @@ al mover un fichero.
 | `Planning/` | Planificar, sincronizar, quitar tirando, estructura |
 | `Reading/` | Lectores compartido y aislado, registro de lectores, volúmenes |
 | `Resources/` | `Strings.resx` (inglés, neutro) y `Strings.es.resx`; `Texts`, que los sirve por código en el idioma de `CopyEngine.Culture` (cambiable en caliente: una sola instancia por engine, pasada por constructor) y crea las excepciones con su código en `Exception.Data`; `ReasonIOException`, un error de E/S con su `ReasonCode`. Ningún texto se escribe en el código: lo comprueba `LocalizationTests` |
-| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`), `PauseAt` (pausar ya o entre ficheros: `Pause(PauseAt.NextFile)` no cierra `Gate`, solo deja de dar ficheros nuevos con `CanWork`) |
+| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`), `PauseAt` (pausar ya o entre ficheros: `Pause(PauseAt.NextFile)` no para a mitad, solo deja de dar ficheros nuevos con `CanWork`; `TargetConfig.Pause` y `Target.DefaultPause` eligen cuál usa `Pause()` y la pausa general) |
 | `Telemetry/` | `TelemetryService`, velocidad, foto |
 | `Writing/` | `FileSystemTargetDriver` (el driver de carpetas: `.xpart`, volcado, renombrado), escritura sin caché, `PartFiles` |
 
@@ -109,6 +109,21 @@ Reglas:
   tarea con un candado cogido.
 - Completar, cancelar o reencolar un fichero es una sola operación bajo el candado del núcleo:
   por eso colas, transferencias, entregas y contadores lo comparten.
+- `EngineState.ActiveDestinations` se cambia bajo el del núcleo pero se lee sin candado
+  (`ConcurrentDictionary`): el índice pregunta «¿se está copiando esto?» con su candado cogido, y
+  coger ahí el del núcleo cruzaba con la entrega (que coge el índice con el núcleo cogido).
+
+## Borrar mientras se copia
+
+- `CopyEngine.WhileDeleting` (`Explorer/CopyEngine.Explorer.cs`) marca el borrado en
+  `TargetPause.DeleteStarted`/`DeleteEnded` (un contador: varios borrados comparten la pausa) y
+  espera, con plazo, a que `TargetWork.WritesInFlight` llegue a 0. Toda escritura pasa por
+  `IoGuard.EnterWriteAsync`, que cuenta primero y mira después: si hay un borrado, espera a que acabe.
+  No se enseña como pausado y ese rato no cuenta en la velocidad.
+- Un driver que no escribe a mitad de fichero (MTP) no se para a medias: el borrado espera su turno
+  en el teléfono, al acabar el fichero en curso.
+- El planificador no se bloquea: una tirada a un destino con un borrado en curso espera aparte
+  (`DeferForDeletes` en `Planning/CopyEngine.Planning.cs`) y vuelve a la cola en su orden.
 
 ## Conceptos
 
