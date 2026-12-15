@@ -38,7 +38,7 @@ internal sealed partial class ExplorerService(
     {
         entry = null;
         return IndexFor(target) is { IsVirtual: true } index
-            ? index.Remembers(RelativeFolder(Path.GetFullPath(target.Root), full), out entry) : null;
+            ? index.Remembers(RelativeFolder(TargetPaths.Root(target.Root), full), out entry) : null;
     }
 
     public DeviceIndex? IndexFor(Target target)
@@ -51,7 +51,7 @@ internal sealed partial class ExplorerService(
         lock (_sync)
         {
             var depth = target.IndexDepth;
-            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.Root));
+            var root = TargetPaths.Root(target.Root);
             var current = _indexes.GetValueOrDefault(target);
             if (depth == IndexDepth.Off)
             {
@@ -185,7 +185,7 @@ internal sealed partial class ExplorerService(
             : browser is null ? Directory.Exists(dir)
             : IsVirtual(target) || DriverPath(target, dir).Length == 0 || browser.Entry(DriverPath(target, dir)) is { IsFolder: true };
         if (!exists) throw texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
-        var rel = RelativeFolder(Path.GetFullPath(target.Root), dir);
+        var rel = RelativeFolder(TargetPaths.Root(target.Root), dir);
         var index = IndexFor(target);
         var watch = new FolderWatch(rel, dir, options.Explorer.WatchFolders && browser is null,
             onChange: name => index?.OutsideChange(rel, name),
@@ -239,7 +239,7 @@ internal sealed partial class ExplorerService(
             {
                 // Sin candados (es disco): lo que vuelve a estar no se olvida.
                 var root = target.Root;
-                var gone = rels.Where(r => !File.Exists(Path.Combine(root, r)) && !Directory.Exists(Path.Combine(root, r))).ToList();
+                var gone = rels.Where(r => !File.Exists(TargetPaths.Combine(root, r)) && !Directory.Exists(TargetPaths.Combine(root, r))).ToList();
                 if (gone.Count > 0) host.Missing(target, gone);
             };
         }
@@ -249,7 +249,7 @@ internal sealed partial class ExplorerService(
                 // Un aviso tardío puede referirse a una ruta que el engine ya volvió a copiar: lo que
                 // vuelve a estar en el disco no se olvida. Se mira sin candados (es disco).
                 var root = target.Root;
-                var back = gone.Where(g => File.Exists(Path.Combine(root, g.Rel))).Select(g => g.Rel).ToHashSet(Planner.PathComparer);
+                var back = gone.Where(g => File.Exists(TargetPaths.Combine(root, g.Rel))).Select(g => g.Rel).ToHashSet(Planner.PathComparer);
                 host.DeletedOutside(target, gone, back);
             };
         if (options.Explorer.RecordOutsideCopies)

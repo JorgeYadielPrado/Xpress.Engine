@@ -12,7 +12,7 @@ internal static class PartFiles
     public static string Normalize(string relative) => relative.Replace('\\', '/');
 
     /// <summary>La ruta de un fichero de destino relativa a la raíz de su destino, con <c>/</c>.</summary>
-    public static string RelativePath(Transfer t) => Normalize(Path.GetRelativePath(t.Target.Root, t.DestinationPath));
+    public static string RelativePath(Transfer t) => Normalize(TargetPaths.Relative(t.Target.Root, t.DestinationPath));
 
     /// <summary>
     /// Abre el parcial de <paramref name="t"/> en su driver. Nunca se crea la raíz del destino: si no

@@ -145,7 +145,7 @@ internal sealed partial class DeviceIndex
         _clock = clock;
         _texts = texts;
         _ownLive = ownLive;
-        _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        _root = TargetPaths.Root(root);
         _depth = depth;
         _maxDepth = depth.MaxFolderDepth();
         _maxFolders = Math.Max(1, maxFolders);
@@ -198,7 +198,7 @@ internal sealed partial class DeviceIndex
         _cts.Dispose();
     }
 
-    private string Full(string rel) => rel.Length == 0 ? _root : Path.Combine(_root, rel);
+    private string Full(string rel) => rel.Length == 0 ? _root : TargetPaths.Combine(_root, rel);
 
     private static string ParentOf(string rel) => Path.GetDirectoryName(rel) ?? "";
 

@@ -98,8 +98,8 @@ public sealed partial class CopyEngine
         {
             foreach (var t in _state.Transfers.Values.Where(x => x.Target == target).ToList())
             {
-                var relative = Path.GetRelativePath(oldRoot, t.DestinationPath);
-                var moved = Path.GetFullPath(Path.Combine(newRoot, relative));
+                var relative = TargetPaths.Relative(oldRoot, t.DestinationPath);
+                var moved = TargetPaths.Combine(newRoot, relative);
                 if (_state.ActiveDestinations.TryGetValue(t.DestinationPath, out var active) && ReferenceEquals(active, t))
                 {
                     _state.ActiveDestinations.Remove(t.DestinationPath);

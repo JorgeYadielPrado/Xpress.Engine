@@ -13,7 +13,7 @@ internal sealed class HistoryLog(IHistorySink? sink, bool ownsSink, IClock clock
         var now = clock.UtcNow;
         var ms = t.StartedUtc is { } started ? Math.Max(0, (long)(now - started).TotalMilliseconds) : 0;
         sink.Write(new HistoryEntry(now, what, t.Target.SessionId, t.Target.Root, t.Target.Identity.Values, t.Target.Labels,
-            Path.GetRelativePath(t.Target.Root, t.DestinationPath), t.File.FullPath, t.File.Length,
+            TargetPaths.Relative(t.Target.Root, t.DestinationPath), t.File.FullPath, t.File.Length,
             what == HistoryEvent.Copied && t.IsRecopy, ms, reason?.Text, reason?.Code));
     }
 

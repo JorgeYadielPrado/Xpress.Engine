@@ -19,7 +19,7 @@ public sealed partial class CopyEngine
         if (work.Refused is not null) return (work, default);
         // La memoria del explorador sabe que esto lo borra o mueve el engine, no alguien de fuera.
         var index = _explorer.IndexOf(target);
-        string Rel(string path) => Path.GetRelativePath(work.Root, path);
+        string Rel(string path) => TargetPaths.Relative(work.Root, path);
         var touched = work.Delete.Select(d => Rel(d.Path)).Concat(work.Move.SelectMany(m => new[] { Rel(m.From), Rel(m.To) })).ToList();
         foreach (var rel in touched) index?.Expect(rel);
         var (moved, deleted, failed) = SyncPlanner.Apply(work, Texts);
@@ -68,7 +68,7 @@ public sealed partial class CopyEngine
     private HashSet<string> PublishSync(CopyJob job, Target target, SyncDone done)
     {
         var placed = new HashSet<string>(Planner.PathComparer);
-        string Rel(string path) => Path.GetRelativePath(target.Root, path);
+        string Rel(string path) => TargetPaths.Relative(target.Root, path);
         foreach (var (from, to, length) in done.Moved ?? [])
         {
             placed.Add(to);
@@ -114,7 +114,7 @@ public sealed partial class CopyEngine
         return [.. to.Distinct().Select(target =>
         {
             var work = ComputeSync(target, list, files, options, VolumeFor);
-            string Rel(string path) => Path.GetRelativePath(work.Root, path);
+            string Rel(string path) => TargetPaths.Relative(work.Root, path);
             var copy = options.Mode == CopyMode.Copy
                 ? files.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length))
                 : work.Copy.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length));

@@ -12,9 +12,8 @@ public static class DevicePaths
     public static bool IsFolder(string root) => !root.Contains("://", StringComparison.Ordinal);
 
     /// <summary>
-    /// ¿Es una ruta de carpeta que se puede crear en este equipo? No lo es la clave de otro driver
-    /// (<c>mtp://…</c>) ni una ruta con <c>:</c> fuera de la letra de unidad (en Windows, la raíz de un
-    /// celular convertida por error en <c>…\mtp:\serie\…</c>).
+    /// ¿Es una ruta de carpeta que se puede crear en este equipo? No lo es la raíz de otro driver
+    /// (<c>mtp://…</c>) ni una ruta con <c>:</c> fuera de la letra de unidad.
     /// </summary>
     public static bool IsValidFolder(string path)
     {

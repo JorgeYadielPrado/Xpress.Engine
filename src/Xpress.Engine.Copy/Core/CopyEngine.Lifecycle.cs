@@ -332,7 +332,7 @@ public sealed partial class CopyEngine
     }
 
     /// <summary>Ruta del fichero dentro de su destino (la clave del registro de entregados).</summary>
-    private static string RelativeOf(Transfer t) => Path.GetRelativePath(t.Target.Root, t.DestinationPath);
+    private static string RelativeOf(Transfer t) => TargetPaths.Relative(t.Target.Root, t.DestinationPath);
 
     /// <summary>
     /// ¿Esa ruta del destino ya se entregó en la sesión? Una ruta cuenta como una sola entrega: si se

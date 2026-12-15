@@ -15,9 +15,11 @@ namespace Xpress.Engine.Copy;
 public interface ITargetDriver
 {
     /// <summary>
-    /// La raíz del destino: una ruta absoluta que lo identifica. El engine la usa como clave (rutas de
-    /// destino, eventos, diario) y no la abre por su cuenta salvo que el driver declare
-    /// <see cref="TargetDriverCapabilities.FileSystem"/>.
+    /// La raíz del destino, que lo identifica: una carpeta de este equipo (ruta absoluta) o una dirección
+    /// con su esquema (<c>mtp://serie/almacén/</c>). El engine la usa como clave (rutas de destino,
+    /// eventos, diario): una dirección nunca pasa por <see cref="Path"/>, y sus rutas completas son la
+    /// dirección más la ruta dentro con <c>/</c> (<c>mtp://serie/almacén/Show/e0.bin</c>). No la abre por
+    /// su cuenta salvo que el driver declare <see cref="TargetDriverCapabilities.FileSystem"/>.
     /// </summary>
     string Root { get; }
 

@@ -9,7 +9,7 @@ internal sealed partial class ExplorerService
     {
         EnsureConnected(target, texts);
         var dir = Resolve(target, folder, allowRoot: true, texts);
-        var full = Path.Combine(dir, ValidName(name, texts));
+        var full = TargetPaths.Combine(dir, ValidName(name, texts));
         // En virtual, el nombre se mira en la memoria; lo que no sepa lo comprueba el cambio en sí.
         var remembered = Remembered(target, full, out _);
         if (remembered == true) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
@@ -19,13 +19,13 @@ internal sealed partial class ExplorerService
             if (!IsVirtual(target) && !browser.ChecksNames && browser.Entry(DriverPath(target, full)) is not null)
                 throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
             browser.CreateFolder(DriverPath(target, full));
-            var made = Path.GetRelativePath(Path.GetFullPath(target.Root), full);
+            var made = TargetPaths.Relative(TargetPaths.Root(target.Root), full);
             IndexFor(target)?.FolderCreated(made);
             return made;
         }
         if (remembered is null && (Directory.Exists(full) || File.Exists(full))) throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, name.Trim());
         Directory.CreateDirectory(full);
-        var created = Path.GetRelativePath(Path.GetFullPath(target.Root), full);
+        var created = TargetPaths.Relative(TargetPaths.Root(target.Root), full);
         IndexFor(target)?.FolderCreated(created);
         return created;
     }
@@ -34,7 +34,7 @@ internal sealed partial class ExplorerService
     {
         EnsureConnected(target, texts);
         var full = Resolve(target, path, allowRoot: false, texts);
-        var to = Path.Combine(Path.GetDirectoryName(full)!, ValidName(newName, texts));
+        var to = TargetPaths.Combine(TargetPaths.Parent(full)!, ValidName(newName, texts));
         ThrowIfBusy(target, full);
         if (BrowserOf(target) is { } browser) return RenameWith(browser, target, full, to, newName);
         // En virtual, lo que hay se mira en la memoria; lo que no sepa, en el disco.
@@ -49,9 +49,9 @@ internal sealed partial class ExplorerService
         if (!onlyCase && (Remembered(target, to, out _) ?? (Directory.Exists(to) || File.Exists(to))))
             throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
 
-        var root = Path.GetFullPath(target.Root);
-        var oldRel = Path.GetRelativePath(root, full);
-        var newRel = Path.GetRelativePath(root, to);
+        var root = TargetPaths.Root(target.Root);
+        var oldRel = TargetPaths.Relative(root, full);
+        var newRel = TargetPaths.Relative(root, to);
         var index = IndexFor(target);
         index?.Expect(oldRel);
         index?.Expect(newRel);
@@ -71,7 +71,7 @@ internal sealed partial class ExplorerService
     public DeleteResult Delete(Target target, IEnumerable<string> paths, IProgress<DeleteProgress>? progress = null, string? keep = null, CancellationToken ct = default)
     {
         EnsureConnected(target, texts);
-        var root = Path.GetFullPath(target.Root);
+        var root = TargetPaths.Root(target.Root);
         var items = paths.Select(p => Resolve(target, p, allowRoot: false, texts)).Distinct(Planner.PathComparer).ToList();
         var keepFull = keep is null ? null : Resolve(target, keep, allowRoot: true, texts);
         // Las carpetas que contenían lo borrado y se quedan vacías también se quitan, hacia arriba.
@@ -100,10 +100,10 @@ internal sealed partial class ExplorerService
     {
         var folders = new HashSet<string>(Planner.PathComparer);
         foreach (var item in items)
-            for (var dir = Path.GetDirectoryName(item); dir is not null && IsStrictlyInside(dir, root); dir = Path.GetDirectoryName(dir))
+            for (var dir = TargetPaths.Parent(item); dir is not null && IsStrictlyInside(dir, root); dir = TargetPaths.Parent(dir))
             {
                 if (keep is not null && (Planner.PathComparer.Equals(dir, keep) || IsStrictlyInside(keep, dir))) break;
-                if (!folders.Add(Path.GetRelativePath(root, dir))) break;   // ya se subió por aquí
+                if (!folders.Add(TargetPaths.Relative(root, dir))) break;   // ya se subió por aquí
             }
         return [.. folders.OrderByDescending(Depth).ThenBy(d => d, Planner.PathComparer)];
     }
@@ -118,7 +118,7 @@ internal sealed partial class ExplorerService
     {
         foreach (var relative in folders)
         {
-            var full = Path.GetFullPath(Path.Combine(root, relative));
+            var full = TargetPaths.Combine(root, relative);
             if (host.IsBusy(target, full)) continue;
             try
             {
@@ -153,8 +153,8 @@ internal sealed partial class ExplorerService
             if (!onlyCase && browser.Entry(DriverPath(target, to)) is not null)
                 throw texts.Error(m => new IOException(m), MessageCode.AlreadyExists, newName.Trim());
         }
-        var root = Path.GetFullPath(target.Root);
-        var (oldRel, newRel) = (Path.GetRelativePath(root, full), Path.GetRelativePath(root, to));
+        var root = TargetPaths.Root(target.Root);
+        var (oldRel, newRel) = (TargetPaths.Relative(root, full), TargetPaths.Relative(root, to));
         var index = IndexFor(target);
         index?.Expect(oldRel);
         index?.Expect(newRel);
@@ -176,7 +176,7 @@ internal sealed partial class ExplorerService
         var missing = new List<string>();
         // Lo que se va a borrar no es «borrado fuera de la app» aunque el índice lo note antes.
         var index = IndexFor(target);
-        var rels = items.Select(full => Path.GetRelativePath(root, full)).ToList();
+        var rels = items.Select(full => TargetPaths.Relative(root, full)).ToList();
         foreach (var rel in rels) index?.Expect(rel);
         var gone = new HashSet<string>(Planner.PathComparer);   // lo pedido que ya no está
         try { return DeleteWithCore(browser, target, root, items, progress, ct, deleted, failed, missing, gone); }
@@ -209,7 +209,7 @@ internal sealed partial class ExplorerService
         void DeleteFile(TargetEntry file)
         {
             if (ct.IsCancellationRequested) return;
-            var rel = Path.GetRelativePath(root, FullOf(target, file.Path));
+            var rel = TargetPaths.Relative(root, FullOf(target, file.Path));
             try
             {
                 io.OnDelete(FullOf(target, file.Path));
@@ -226,7 +226,7 @@ internal sealed partial class ExplorerService
         foreach (var (full, entry) in found)
         {
             if (ct.IsCancellationRequested) break;
-            var rel = Path.GetRelativePath(root, full);
+            var rel = TargetPaths.Relative(root, full);
             if (entry is null)
             {
                 // Ya no estaba (se borró desde fuera): no es un fallo, pero lo entregado ahí deja de contar.
@@ -273,7 +273,7 @@ internal sealed partial class ExplorerService
     {
         // Lo que se va a borrar no es «borrado fuera de la app» aunque se note antes de terminar.
         var expecting = IndexFor(target);
-        foreach (var full in items) expecting?.Expect(Path.GetRelativePath(root, full));
+        foreach (var full in items) expecting?.Expect(TargetPaths.Relative(root, full));
 
         var deleted = new List<(string Full, long Length)>();
         var failed = new List<(string Path, string Reason)>();
@@ -314,7 +314,7 @@ internal sealed partial class ExplorerService
             {
                 // Sin permiso: no se arregla esperando.
                 stubborn.Remove(file);
-                failed.Add((Path.GetRelativePath(root, file), texts.Reason(ReasonCode.DeleteFailed, e.Message).Text));
+                failed.Add((TargetPaths.Relative(root, file), texts.Reason(ReasonCode.DeleteFailed, e.Message).Text));
                 return false;
             }
             catch (IOException e)
@@ -341,7 +341,7 @@ internal sealed partial class ExplorerService
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                failed.Add((Path.GetRelativePath(root, file), texts.Reason(ReasonCode.DeleteFailed, e.Message).Text));
+                failed.Add((TargetPaths.Relative(root, file), texts.Reason(ReasonCode.DeleteFailed, e.Message).Text));
             }
             progress?.Report(new DeleteProgress(++done, total, freed));
         }
@@ -370,7 +370,7 @@ internal sealed partial class ExplorerService
             else
             {
                 // Ya no estaba (se borró desde fuera): no es un fallo, pero lo entregado ahí deja de contar.
-                missing.Add(Path.GetRelativePath(root, full));
+                missing.Add(TargetPaths.Relative(root, full));
                 progress?.Report(new DeleteProgress(++done, total, freed));
             }
         }
@@ -401,27 +401,27 @@ internal sealed partial class ExplorerService
             foreach (var full in items.Where(Directory.Exists)) DeleteFolder(full);
             progress?.Report(new DeleteProgress(done, total, freed));
         }
-        foreach (var (file, (_, error)) in stubborn) failed.Add((Path.GetRelativePath(root, file), error));
+        foreach (var (file, (_, error)) in stubborn) failed.Add((TargetPaths.Relative(root, file), error));
         if (!ct.IsCancellationRequested)
             foreach (var full in items.Where(f => Directory.Exists(f) && !failed.Any(x => IsInside(root, x.Path, f))))
-                failed.Add((Path.GetRelativePath(root, full), texts.Reason(ReasonCode.DeleteFailed, Path.GetFileName(full)).Text));
+                failed.Add((TargetPaths.Relative(root, full), texts.Reason(ReasonCode.DeleteFailed, Path.GetFileName(full)).Text));
 
         // Lo borrado pudo dejar su «._» huérfano en su carpeta (macOS en FAT/exFAT): fuera también.
-        foreach (var parent in items.Select(Path.GetDirectoryName).OfType<string>().Distinct(Planner.PathComparer))
+        foreach (var parent in items.Select(TargetPaths.Parent).OfType<string>().Distinct(Planner.PathComparer))
             AppleDoubleOrphans.Remove(parent);
 
         // La memoria del explorador olvida lo borrado (lo que no se pudo borrar se relee al visitarlo).
         if (IndexFor(target) is { } index)
             foreach (var full in items)
             {
-                var rel = Path.GetRelativePath(root, full);
+                var rel = TargetPaths.Relative(root, full);
                 if (!Directory.Exists(full) && !File.Exists(full)) index.Removed(rel);
                 else index.MarkStale(Path.GetDirectoryName(rel) ?? "");
                 index.Done(rel);
             }
 
         // Ya no está en el dispositivo: deja de contar, y una tirada nueva lo vuelve a copiar.
-        host.Deleted(target, [.. deleted.Select(d => (Path.GetRelativePath(root, d.Full), d.Length))]);
+        host.Deleted(target, [.. deleted.Select(d => (TargetPaths.Relative(root, d.Full), d.Length))]);
         if (missing.Count > 0) host.Missing(target, missing);
         return new DeleteResult(deleted.Count, deleted.Sum(d => d.Length), failed) { Cancelled = ct.IsCancellationRequested };
     }
@@ -429,11 +429,11 @@ internal sealed partial class ExplorerService
     public DeleteResult RemoveDropped(Target target, RemovalPlan plan, IProgress<DeleteProgress>? progress, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.TargetId != target.Id || !Planner.PathComparer.Equals(Path.GetFullPath(plan.Root), Path.GetFullPath(target.Root)))
+        if (plan.TargetId != target.Id || !Planner.PathComparer.Equals(TargetPaths.Root(plan.Root), TargetPaths.Root(target.Root)))
             throw texts.Error(m => new ArgumentException(m, nameof(plan)), MessageCode.PlanOtherTarget);
         if (plan.Refused is not null) throw new InvalidOperationException(plan.Refused);
         EnsureConnected(target, texts);
-        var root = Path.GetFullPath(target.Root);
+        var root = TargetPaths.Root(target.Root);
         var items = plan.Remove.Select(f => Resolve(target, f.Path, allowRoot: false, texts)).Distinct(Planner.PathComparer).ToList();
         if (BrowserOf(target) is { } browser)
             return host.WhileDeleting(target, items, () =>
@@ -475,14 +475,14 @@ internal sealed partial class ExplorerService
                 foreach (var file in junk.Where(File.Exists))
                     AppleDoubleOrphans.DeleteFile(file);
                 if (!AppleDoubleOrphans.DeleteEmptyFolder(full)) continue;
-                var rel = Path.GetRelativePath(root, full);
+                var rel = TargetPaths.Relative(root, full);
                 index?.Removed(rel);
                 index?.MarkStale(Path.GetDirectoryName(rel) ?? "");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Se queda la carpeta: no es lo que se tiró, y un fallo aquí no tumba lo ya quitado.
-                index?.MarkStale(Path.GetRelativePath(root, full));
+                index?.MarkStale(TargetPaths.Relative(root, full));
             }
         }
     }

@@ -8,7 +8,7 @@ internal sealed partial class DeviceIndex
     /// <summary>Un fichero entregado: aparece (o se actualiza) en su carpeta, y su .xpart desaparece.</summary>
     public void FileWritten(string fullPath, long length)
     {
-        var rel = Path.GetRelativePath(_root, fullPath);
+        var rel = TargetPaths.Relative(_root, fullPath);
         var parent = ParentOf(rel);
         var name = Path.GetFileName(rel);
         lock (_sync)

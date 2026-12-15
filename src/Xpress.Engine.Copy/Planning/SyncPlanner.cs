@@ -35,13 +35,13 @@ internal static class SyncPlanner
             var scope = Path.GetDirectoryName(StructureResolver.Relative(probe, structure, options.OnlyFiles));
             if (string.IsNullOrEmpty(scope))
                 return Refuse(tree, root, texts.Reason(ReasonCode.RootScope));
-            var scopeFull = Path.GetFullPath(Path.Combine(root, scope));
+            var scopeFull = TargetPaths.Combine(root, scope);
             if (!scopes.Contains(scopeFull, Planner.PathComparer)) scopes.Add(scopeFull);
         }
 
         var expected = new Dictionary<string, SourceFile>(Planner.PathComparer);
         foreach (var file in files)
-            expected[Path.GetFullPath(Path.Combine(root, StructureResolver.Relative(file, structure, options.OnlyFiles)))] = file;
+            expected[TargetPaths.Combine(root, StructureResolver.Relative(file, structure, options.OnlyFiles))] = file;
 
         // Lo que sobra: está en el alcance y no es el destino de ningún fichero tirado.
         var extra = new List<(string Path, long Length)>();

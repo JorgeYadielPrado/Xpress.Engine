@@ -136,7 +136,7 @@ public sealed partial class CopyEngine : IExplorerHost
                     if (wanted.Contains(r)) { gone.Add(d); break; }
             foreach (var d in gone)
             {
-                if (_state.ActiveDestinations.ContainsKey(Path.GetFullPath(Path.Combine(root, d.RelativePath)))) continue;
+                if (_state.ActiveDestinations.ContainsKey(TargetPaths.Combine(root, d.RelativePath))) continue;
                 if (!target.Work.Deliveries.Forget(d.RelativePath)) continue;
                 _history.Device(target, HistoryEvent.Deleted, d.RelativePath, "", d.Length, why);
                 _hub.Publish(new FileDeleted(0, target.Id, d.RelativePath, d.Length));
@@ -163,7 +163,7 @@ public sealed partial class CopyEngine : IExplorerHost
         {
             foreach (var (rel, length) in gone)
             {
-                if (back.Contains(rel) || _state.ActiveDestinations.ContainsKey(Path.GetFullPath(Path.Combine(root, rel)))) continue;
+                if (back.Contains(rel) || _state.ActiveDestinations.ContainsKey(TargetPaths.Combine(root, rel))) continue;
                 // Ya no está: una tirada nueva lo vuelve a copiar y deja de contar en el dispositivo.
                 target.Work.Deliveries.Forget(rel);
                 _history.Device(target, HistoryEvent.Deleted, rel, "", length, why);

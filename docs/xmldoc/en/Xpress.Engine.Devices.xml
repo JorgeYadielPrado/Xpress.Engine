@@ -350,7 +350,7 @@
             <summary>Is it a file-system folder? An MTP phone has a <c>mtp://…</c> root: it shows up in the list, but it cannot be used as a target until there is a driver for it.</summary>
         </member>
         <member name="M:Xpress.Engine.Devices.DevicePaths.IsValidFolder(System.String)">
-            <summary>Is it a folder path that can be created on this machine? The key of another driver (<c>mtp://…</c>) is not, nor a path with <c>:</c> outside the drive letter (on Windows, a phone root mistakenly turned into <c>…\mtp:\serial\…</c>).</summary>
+            <summary>Is it a folder path that can be created on this machine? The root of another driver (<c>mtp://…</c>) is not, nor a path with <c>:</c> outside the drive letter.</summary>
         </member>
         <member name="M:Xpress.Engine.Devices.DevicePaths.IsUnder(System.String,System.String)">
             <summary>Is <paramref name="path" /> <paramref name="root" /> or inside it?</summary>
@@ -405,15 +405,6 @@
         </member>
         <member name="M:Xpress.Engine.Devices.DeviceWatcher.Dispose">
             <inheritdoc />
-        </member>
-        <member name="T:Xpress.Engine.Devices.MtpRoots">
-            <summary>Phone roots (<c>mtp://serial/storage/</c>) in journals. Until the engine knew how to restore a target that is not a folder, a phone in a resumed copy was saved with its root turned into a path on this machine (<c>&lt;current folder&gt;\mtp:\serial\storage</c>): it neither exists nor can be created. Here it is returned to its form.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.MtpRoots.Repair(System.String)">
-            <summary>A phone's root in its <c>mtp://serial/storage/</c> form; any other, unchanged.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.MtpRoots.Repair(Xpress.Engine.Copy.JournalSession)">
-            <summary>The journal with its phones' roots repaired (the same object if there was nothing to repair).</summary>
         </member>
         <member name="T:Xpress.Engine.Devices.MtpTargetDriver">
             <summary>The phone's explorer: view, create folders, rename and delete, over the same cable as the copy.</summary>

@@ -14,7 +14,7 @@ internal sealed class MoveLeg(Guid session, Target? target, string root, string 
     /// <summary>La raíz del destino (la actual, si vuelve con otra).</summary>
     public string Root => Target?.Root ?? root;
     /// <summary>Dónde está el fichero entregado (solo si el destino es una carpeta: <see cref="Folder"/>).</summary>
-    public string Destination => Path.GetFullPath(Path.Combine(Root, Relative));
+    public string Destination => TargetPaths.Combine(Root, Relative);
     /// <summary>¿Se mira como carpeta? Sí si su driver es de carpetas, o si viene del diario sin destino.</summary>
     public bool Folder => Target?.Driver.Capabilities.FileSystem ?? true;
     /// <summary>Ruta dentro del destino (sigue valiendo si el dispositivo vuelve con otra raíz).</summary>

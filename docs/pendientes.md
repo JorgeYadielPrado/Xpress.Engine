@@ -38,8 +38,5 @@ driver declara `FileSystem` (si no, se rechaza con `DriverNoFileSystem`):
   renombra dentro de la misma): copia el bueno y borra el viejo.
 - **Diario**: guarda la raíz como texto; al restaurar crea drivers de carpeta. Un destino con otro
   driver vuelve cuando el cliente lo registra (`AddTarget(driver)`, por su marca).
-- **Raíz como URI**: hoy la raíz de un driver tiene que ser una ruta absoluta (el engine compone las
-  rutas de destino con `Path.Combine` y las usa como clave). Un `mtp://serie/almacenamiento` necesita
-  que `Transfer` guarde la ruta relativa y que la clave de destino no pase por `Path.GetFullPath`.
 - **`Resume.Checkpoint`**: no existe aún en `TargetConfig`. Cuando llegue, exigirá
   `WritesAtOffset` y se rechazará en `AddTarget` igual que `Unbuffered`.

@@ -30,7 +30,7 @@ public sealed partial class CopyEngine
         if (!target.IsConnected || !target.RootExists)
             return new RemovalPlan(target.Id, target.Root, [], [], 0, [], Texts.Get(MessageCode.DeviceNotConnected)) { RefusedCode = MessageCode.DeviceNotConnected };
         var structure = StructureFor(options, target);
-        var root = Path.GetFullPath(target.Root);
+        var root = TargetPaths.Root(target.Root);
         // La carpeta donde cae la tirada (la del explorador, o la base de la estructura) no es de la
         // tirada: se queda aunque se vacíe. Solo se quitan las carpetas que la tirada habría creado.
         var kept = Path.Combine(structure.Base, structure.Mode == StructureMode.Inside ? structure.Folder! : "");
@@ -41,7 +41,7 @@ public sealed partial class CopyEngine
         var relatives = new HashSet<string>(Planner.PathComparer);
         var planned = files.Select(f => (File: f, Relative: StructureResolver.Relative(f, structure, options.OnlyFiles))).ToList();
         // Tamaño y fecha de todo a la vez: en un teléfono, cada pregunta es un turno de espera.
-        var stats = TreeOf(target).Stat([.. planned.Select(p => Path.GetFullPath(Path.Combine(root, p.Relative)))]);
+        var stats = TreeOf(target).Stat([.. planned.Select(p => TargetPaths.Combine(root, p.Relative))]);
         for (var i = 0; i < planned.Count; i++)
         {
             var (file, relative) = planned[i];

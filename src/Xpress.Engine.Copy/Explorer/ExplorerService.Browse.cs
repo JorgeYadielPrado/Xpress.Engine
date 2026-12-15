@@ -41,7 +41,7 @@ internal sealed partial class ExplorerService
         EnsureConnected(target, texts);
         var dir = Resolve(target, folder, allowRoot: true, texts);
         var prefix = WithSeparator(dir);
-        var root = Path.GetFullPath(target.Root);
+        var root = TargetPaths.Root(target.Root);
 
         // Lo que el engine sabe de este destino, copiado bajo su candado; la E/S va fuera.
         var (live, failed, delivered) = host.ViewUnder(target, prefix);
@@ -83,14 +83,14 @@ internal sealed partial class ExplorerService
         var liveByPath = new Dictionary<string, (EntryState State, double Progress, long Length)>(Planner.PathComparer);
         foreach (var l in live) liveByPath[l.Path] = (l.State, l.Progress, l.Length);
 
-        string Rel(string full) => Path.GetRelativePath(root, full);
+        string Rel(string full) => TargetPaths.Relative(root, full);
         var entries = new Dictionary<string, BrowseEntry>(Planner.PathComparer);
 
         var memo = new Dictionary<string, long?>(Planner.PathComparer);
         foreach (var e in disk)
         {
             var name = e.Name;
-            var file = Path.Combine(dir, name);
+            var file = TargetPaths.Combine(dir, name);
             if (e.IsFolder)
             {
                 var (items, size) = index?.Info(Path.Combine(rel, name), memo) ?? (null, null);
@@ -171,7 +171,7 @@ internal sealed partial class ExplorerService
         limit = Math.Clamp(limit, 1, 5000);
         var dir = Resolve(target, folder, allowRoot: true, texts);
         var prefix = WithSeparator(dir);
-        var root = Path.GetFullPath(target.Root);
+        var root = TargetPaths.Root(target.Root);
         bool Matches(string name)
         {
             var folded = Fold(name);
@@ -183,7 +183,7 @@ internal sealed partial class ExplorerService
         var liveByPath = new Dictionary<string, (EntryState State, double Progress, long Length)>(Planner.PathComparer);
         foreach (var l in live) liveByPath[l.Path] = (l.State, l.Progress, l.Length);
 
-        string Rel(string full) => Path.GetRelativePath(root, full);
+        string Rel(string full) => TargetPaths.Relative(root, full);
         var found = new Dictionary<string, BrowseEntry>(Planner.PathComparer);
         var truncated = false;
         // Dentro de las carpetas ocultas no se busca, salvo si se busca desde una de ellas.

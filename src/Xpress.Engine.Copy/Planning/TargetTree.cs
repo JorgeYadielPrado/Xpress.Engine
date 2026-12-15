@@ -91,11 +91,11 @@ internal sealed class FolderTree : ITargetTree
 /// <summary>Un destino que no es una carpeta de este equipo (teléfono, PC remoto): todo por su driver.</summary>
 internal sealed class DriverTree(string root, ITargetDriver driver, ITargetBrowser browser) : ITargetTree
 {
-    private readonly string _root = Path.GetFullPath(root);
+    private readonly string _root = TargetPaths.Root(root);
 
     public bool CanMove => false;
 
-    private string Rel(string full) => Path.GetRelativePath(_root, full).Replace(Path.DirectorySeparatorChar, '/') is var r && r == "." ? "" : r;
+    private string Rel(string full) => TargetPaths.Relative(_root, full).Replace(Path.DirectorySeparatorChar, '/') is var r && r == "." ? "" : r;
 
     private string Full(string driverPath) =>
         Path.Combine([_root, .. driverPath.Split('/', StringSplitOptions.RemoveEmptyEntries)]);

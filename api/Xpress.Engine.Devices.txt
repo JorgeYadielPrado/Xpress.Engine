@@ -127,9 +127,6 @@ Xpress.Engine.Devices.MtpDeviceProvider.RetryInterval { get; init; } -> System.T
 Xpress.Engine.Devices.MtpDeviceProvider.Watchdog { get; init; } -> System.TimeSpan
 Xpress.Engine.Devices.MtpDeviceProvider.event ReadFailed -> System.Action<string, System.Exception>
 Xpress.Engine.Devices.MtpDeviceProvider.static ForSystem() -> Xpress.Engine.Devices.MtpDeviceProvider?
-Xpress.Engine.Devices.MtpRoots : static class
-Xpress.Engine.Devices.MtpRoots.static Repair(Xpress.Engine.Copy.JournalSession session) -> Xpress.Engine.Copy.JournalSession
-Xpress.Engine.Devices.MtpRoots.static Repair(string root) -> string
 Xpress.Engine.Devices.MtpTargetDriver : sealed class (Xpress.Engine.Copy.ITargetBrowser, Xpress.Engine.Copy.ITargetDriver)
 Xpress.Engine.Devices.MtpTargetDriver.Browse(string folder) -> Xpress.Engine.Copy.TargetListing
 Xpress.Engine.Devices.MtpTargetDriver.BrowseIfIdle(string folder) -> Xpress.Engine.Copy.TargetListing?

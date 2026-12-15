@@ -214,7 +214,7 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
         var root = policy.RootOf(device);
         foreach (var target in DevicePaths.TargetsIn(engine.Targets, root))
         {
-            // Un celular (MTP) no es una carpeta de este equipo: su ruta (mtp:\…) no se puede crear
+            // Un celular (MTP) no es una carpeta de este equipo: su raíz (mtp://…) no se puede crear
             // con Directory, y de su carpeta de trabajo se ocupa su driver.
             if (!target.Driver.Capabilities.FileSystem || !DevicePaths.IsValidFolder(target.Root)) continue;
             if (Directory.Exists(target.Root)) { _restoreFailed.Remove(target.SessionId); continue; }
