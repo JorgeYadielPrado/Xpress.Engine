@@ -23,6 +23,41 @@ public sealed class TargetDriverTests
         }
     }
 
+    [Fact]
+    public async Task Cleaning_leftovers_never_deletes_a_partial_that_is_being_written()
+    {
+        using var dst = new TempDir("dst");
+        var driver = new FileSystemTargetDriver(dst.Path);
+        var part = driver.OpenPart(new TargetPartRequest("a.bin", 4, DateTime.UtcNow, WriteMode.Buffered, VerifyMode.Size));
+        await part.WriteAsync(new byte[] { 1, 2, 3, 4 }, 0, Ct);
+
+        // El resto apuntado de un intento anterior tiene el mismo nombre que el parcial vivo.
+        Assert.False(driver.DeletePart(part.Path));
+        Assert.True(File.Exists(Path.Combine(dst.Path, part.Path)));
+
+        await part.CompleteAsync(Ct);
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, File.ReadAllBytes(Path.Combine(dst.Path, "a.bin")));
+        Assertions.NoPartials(dst.Path);
+    }
+
+    [Fact]
+    public async Task An_abandoned_completion_that_fails_closes_and_deletes_its_partial()
+    {
+        using var dst = new TempDir("dst");
+        var driver = new FileSystemTargetDriver(dst.Path);
+        // Declara 8 bytes y solo escribe 4: sellar falla (fuera de Windows) o termina (en Windows, con tamaño fijo).
+        var part = driver.OpenPart(new TargetPartRequest("a.bin", 8, DateTime.UtcNow, WriteMode.Buffered, VerifyMode.Size));
+        await part.WriteAsync(new byte[] { 1, 2, 3, 4 }, 0, Ct);
+        // El engine lo abandonó por plazo y pidió cancelarlo mientras completar tenía el candado.
+        part.GetType().GetField("_abortRequested", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(part, true);
+
+        await Assert.ThrowsAnyAsync<Exception>(async () => await part.CompleteAsync(Ct));
+
+        Assertions.NoPartials(dst.Path);   // cerrado y borrado: no queda retenido
+        Assert.False(File.Exists(Path.Combine(dst.Path, "a.bin")));
+    }
+
     private static string MakeShow(TempDir src, int files = 6, int size = 300_000)
     {
         for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", size, seed: i);

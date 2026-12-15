@@ -107,7 +107,7 @@
     <tr><td><code>TopFolder</code>, <code>Custom(nombre)</code>, <code>Inside(carpeta)</code></td><td>Variantes con carpeta superior, una carpeta con nombre propio o dentro de una carpeta del destino.</td></tr>
   </tbody>
 </table>
-<p><code>CopyOptions.Mode</code> decide qué hace la tirada: <code>Copy</code> (copia, no borra nada), <code>Differences</code> (borra del destino lo que no está en lo tirado, sin copiar), <code>Mirror</code> (borra lo que sobra y copia lo que falta) y <code>Sync</code> (como espejo, pero lo que está en otra carpeta se mueve en vez de copiarse otra vez). Los modos que borran nunca salen de la carpeta que cada carpeta tirada ocupa en el destino.</p>
+<p><code>CopyOptions.Mode</code> decide qué hace la tirada: <code>Copy</code> (copia, no borra nada), <code>Differences</code> (borra del destino lo que no está en lo tirado, sin copiar), <code>Mirror</code> (borra lo que sobra y copia lo que falta) y <code>Sync</code> (como espejo, pero lo que está en otra carpeta se mueve en vez de copiarse otra vez; solo si es el mismo fichero: nombre, tamaño y fecha). Los modos que borran nunca salen de la carpeta que cada carpeta tirada ocupa en el destino.</p>
 <p>Con <code>SkipIdentical</code> (activado), lo que ya está en el destino con el mismo tamaño y fecha (±100 s) se omite.</p>
 </div>
 

@@ -19,6 +19,17 @@ public sealed class HardeningTests
     }
 
     [Fact]
+    public void A_file_with_a_missing_piece_never_gets_its_final_name()
+    {
+        // En Windows el parcial nace con su tamaño final: si faltara un trozo, comprobar el tamaño no lo
+        // vería. La cuenta de lo escrito sí, y el intento falla como reintento (no definitivo).
+        SharedReader.EnsureAllWritten(1_000, 1_000);
+        var error = Assert.Throws<ReasonIOException>(() => SharedReader.EnsureAllWritten(900, 1_000));
+        Assert.Equal(ReasonCode.WrongSize, error.Code);
+        Assert.Null(Errors.Permanent(error));
+    }
+
+    [Fact]
     public async Task Same_file_to_same_target_twice_is_copied_once()
     {
         using var src = new TempDir("src");

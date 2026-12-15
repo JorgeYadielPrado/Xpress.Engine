@@ -70,6 +70,9 @@ public sealed partial class CopyEngine
         await Task.Yield();
         var recycle = entry.Options.Removal == SourceRemoval.Recycle;
         var keep = Check(entry, destinations);
+        // Antes de quitar el origen, cada destino se asegura en el disco: los pequeños copiados enteros
+        // no se aseguran uno a uno, y un apagón justo después dejaría sin origen y sin copia.
+        keep ??= await SecureAsync(destinations).ConfigureAwait(false);
         if (keep is null)
         {
             // Justo antes de quitarlo: que nadie haya empezado a leerlo mientras se comprobaba el disco.
@@ -114,6 +117,38 @@ public sealed partial class CopyEngine
             if (fresh.Length != entry.Read.Length || (fresh.LastWriteUtc - entry.Read.LastWriteUtc).Duration() > TimeSpan.FromSeconds(2))
                 return Texts.Reason(ReasonCode.SourceChangedBeforeRemoval);
             return destinations.All(d => IsComplete(fresh, d)) ? null : Texts.Reason(ReasonCode.MoveIncomplete);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Texts.Reason(ReasonCode.MoveIncomplete);
+        }
+    }
+
+    /// <summary>
+    /// Asegura en el disco cada destino y su carpeta (el renombrado), con plazo: un disco colgado no
+    /// deja el trabajo esperando. Null si se pudo; si no, el origen se queda. Fuera del candado. Nunca lanza.
+    /// </summary>
+    private async Task<Reason?> SecureAsync(IReadOnlyList<string> destinations)
+    {
+        long bytes = 0;
+        foreach (var d in destinations)
+        {
+            try { bytes += new FileInfo(d).Length; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Texts.Reason(ReasonCode.MoveIncomplete); }
+        }
+        try
+        {
+            await Guard.RunAsync(Task.Run(() =>
+            {
+                foreach (var destination in destinations)
+                {
+                    Io.OnSecure(destination);
+                    Internal.Sync.FlushFile(destination);
+                }
+                foreach (var folder in destinations.Select(Path.GetDirectoryName).OfType<string>().Distinct(Planner.PathComparer))
+                    Internal.Sync.FlushFolder(folder);
+            }), Guard.LimitForFlush(bytes)).ConfigureAwait(false);
+            return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

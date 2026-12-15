@@ -85,6 +85,34 @@ public sealed class JournalTests
     }
 
     [Fact]
+    public async Task A_source_changed_after_the_journal_is_copied_again_on_restore()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        using var data = new TempDir("data");
+        var show = MakeShow(src);
+        var journal = Path.Combine(data.Path, "session.json");
+
+        var saved = await CutAfterAsync(show, dst.Path, journal, completed: 2);
+        // Un pendiente que llegó entero justo antes del apagón (versión vieja) y cuyo origen cambió después.
+        var pending = saved.Targets[0].Pending[^1];
+        var onDevice = Path.Combine(dst.Path, pending.Destination);
+        File.Copy(pending.Source, onDevice, overwrite: true);
+        File.SetLastWriteTimeUtc(onDevice, pending.LastWriteUtc);
+        File.WriteAllBytes(pending.Source, Enumerable.Range(0, (int)pending.Length).Select(i => (byte)(i * 7)).ToArray());
+        File.SetLastWriteTimeUtc(pending.Source, pending.LastWriteUtc.AddMinutes(5));
+
+        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+        var job = engine.Restore(saved);
+        Assert.NotNull(job);
+        await job.Completion.WaitAsync(Timeout, Ct);
+
+        // Lo del dispositivo era de antes: se copia la versión de ahora.
+        Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
+        Assertions.NoPartials(dst.Path);
+    }
+
+    [Fact]
     public async Task Closing_the_engine_keeps_the_pending_work_and_the_marker()
     {
         using var src = new TempDir("src");

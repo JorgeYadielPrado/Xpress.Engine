@@ -41,6 +41,7 @@ internal sealed class FakeEngineIo : IEngineIo
     public Action<string>? OnDelete { get; set; }
     public Action<TransferInfo>? OnStarted { get; set; }
     public Action? TelemetryTick { get; set; }
+    public Action<string>? OnSecure { get; set; }
 
     Task IEngineIo.BeforeReadAsync(string path, int size) => BeforeRead?.Invoke(path, size) ?? Task.CompletedTask;
 
@@ -53,4 +54,6 @@ internal sealed class FakeEngineIo : IEngineIo
     void IEngineIo.OnStarted(TransferInfo transfer) => OnStarted?.Invoke(transfer);
 
     void IEngineIo.OnTelemetryTick() => TelemetryTick?.Invoke();
+
+    void IEngineIo.OnSecure(string destination) => OnSecure?.Invoke(destination);
 }

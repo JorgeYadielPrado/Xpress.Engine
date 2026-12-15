@@ -55,5 +55,9 @@ public static class DemoMode
         public void OnTelemetryTick()
         {
         }
+
+        public void OnSecure(string destination)
+        {
+        }
     }
 }

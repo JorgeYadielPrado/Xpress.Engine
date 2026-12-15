@@ -73,15 +73,24 @@ internal static class SyncPlanner
         var moves = new List<(string From, string To, long Length)>();
         if (options.Mode == CopyMode.Sync)
         {
-            // Un fichero con el mismo nombre y tamaño que falta en otro sitio se mueve allí en vez de copiarse.
+            // Un fichero que falta y está en otro sitio se mueve allí en vez de copiarse. Solo si es el
+            // mismo: nombre, tamaño y fecha (como «idéntico»). Con nombre y tamaño no basta: dos fotos
+            // RAW sin comprimir de tarjetas distintas miden lo mismo y se llaman igual.
             var wanted = missing
                 .Where(e => !File.Exists(e.Key))
                 .GroupBy(e => (Name: Path.GetFileName(e.Key).ToUpperInvariant(), e.Value.Length))
-                .ToDictionary(g => g.Key, g => new Queue<string>(g.Select(e => e.Key)));
+                .ToDictionary(g => g.Key, g => g.Select(e => (To: e.Key, File: e.Value)).ToList());
             foreach (var (path, length) in extra.ToList())
             {
-                if (!wanted.TryGetValue((Path.GetFileName(path).ToUpperInvariant(), length), out var to) || to.Count == 0) continue;
-                moves.Add((path, to.Dequeue(), length));
+                if (!wanted.TryGetValue((Path.GetFileName(path).ToUpperInvariant(), length), out var candidates) || candidates.Count == 0) continue;
+                DateTime written;
+                try { written = File.GetLastWriteTimeUtc(path); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+                var stat = new TargetFileStat(length, written);
+                var match = candidates.FindIndex(c => Planner.IsIdentical(c.File, stat, options.IdenticalTolerance));
+                if (match < 0) continue;   // otro contenido: se copia el bueno y este se borra como sobrante
+                moves.Add((path, candidates[match].To, length));
+                candidates.RemoveAt(match);
                 extra.Remove((path, length));
             }
             var moved = moves.Select(m => m.To).ToHashSet(Planner.PathComparer);

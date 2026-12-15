@@ -87,7 +87,8 @@ public sealed partial class CopyEngine
         {
             var driver = present.GetValueOrDefault(entry.SessionId) ?? markers.FirstOrDefault(m => m.Marker == entry.SessionId).Driver;
             if (driver is null) continue;
-            foreach (var destination in Complete(driver, entry.Pending.Select(f => (new SourceFile(f.Source, f.Length, f.LastWriteUtc, "", null), f.Destination))))
+            // Frente al origen de ahora: si cambió después de guardar el diario, lo del dispositivo es viejo.
+            foreach (var destination in Complete(driver, entry.Pending.Select(f => (AsNow(new SourceFile(f.Source, f.Length, f.LastWriteUtc, "", null)), f.Destination))))
                 complete.Add((entry.SessionId, destination));
         }
 
@@ -252,7 +253,7 @@ public sealed partial class CopyEngine
             foreach (var t in restored) t.Restored = false;   // se mira una sola vez
         }
         var driver = target.Driver;
-        var done = CompleteAt(driver, [.. restored.Select(t => (t.File, PartFiles.RelativePath(t)))]).Select(i => restored[i]).ToList();
+        var done = CompleteAt(driver, [.. restored.Select(t => (AsNow(t.File), PartFiles.RelativePath(t)))]).Select(i => restored[i]).ToList();
         if (done.Count == 0) return;
 
         lock (Sync)
@@ -263,6 +264,23 @@ public sealed partial class CopyEngine
                 Dequeue(t);
                 CompleteAlreadyThere(t);
             }
+        }
+    }
+
+    /// <summary>
+    /// El origen tal como está ahora (tamaño y fecha), para dar por completo lo restaurado solo si el
+    /// dispositivo tiene esa versión. Si no se llega al origen, lo que dice el diario. Nunca lanza.
+    /// </summary>
+    private static SourceFile AsNow(SourceFile file)
+    {
+        try
+        {
+            var info = new FileInfo(file.FullPath);
+            return info.Exists ? file with { Length = info.Length, LastWriteUtc = info.LastWriteTimeUtc } : file;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return file;
         }
     }
 

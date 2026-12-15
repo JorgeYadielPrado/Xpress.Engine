@@ -52,6 +52,9 @@ internal sealed partial class SharedReader
 
             lane.Token.ThrowIfCancellationRequested();
             if (lane.Failure is { } failure) throw failure;
+            // Última defensa: lo escrito tiene que ser el fichero entero. En Windows el parcial nace con su
+            // tamaño final, así que comprobar el tamaño no vería un trozo que faltara (quedarían ceros).
+            EnsureAllWritten(t.BytesWritten, t.File.Length);
             lane.Stage = "sealing";
             await _engine.Guard.CompleteAsync(lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
             _engine.OnCompleted(t);
@@ -64,6 +67,12 @@ internal sealed partial class SharedReader
         {
             EndLane(lane);
         }
+    }
+
+    /// <summary>Lanza (y el intento se reintenta) si lo escrito en este intento no es el fichero entero.</summary>
+    internal static void EnsureAllWritten(long written, long length)
+    {
+        if (written != length) throw new ReasonIOException(ReasonCode.WrongSize, written, length);
     }
 
     /// <summary>Un pequeño copiado entero por su destino (<see cref="DirectCopy"/>), en su carril.</summary>

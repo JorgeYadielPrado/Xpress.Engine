@@ -24,6 +24,12 @@ internal interface IEngineIo
 
     /// <summary>En cada tick de la telemetría; si lanza, el tick se salta sin matar el bucle.</summary>
     void OnTelemetryTick();
+
+    /// <summary>
+    /// Al mover, antes de asegurar en el disco cada destino de un origen que se va a quitar (ruta
+    /// completa). Si lanza una <see cref="IOException"/>, el aseguramiento falla y el origen se queda.
+    /// </summary>
+    void OnSecure(string destination);
 }
 
 /// <summary>La pieza de serie: no observa nada.</summary>
@@ -48,6 +54,10 @@ internal sealed class NoEngineIo : IEngineIo
     }
 
     public void OnTelemetryTick()
+    {
+    }
+
+    public void OnSecure(string destination)
     {
     }
 }

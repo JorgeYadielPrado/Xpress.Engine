@@ -44,6 +44,27 @@ public sealed class CopyTests
     }
 
     [Fact]
+    public async Task Partial_files_in_the_origin_are_never_copied()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        // Una memoria con restos de una copia cortada: el .xpart chocaría con el parcial de a.bin.
+        src.File("Show/a.bin", 300_000, seed: 1);
+        src.File("Show/a.bin.xpart", 120_000, seed: 2);
+        src.File("Show/b.bin", 2_000_000, seed: 3);
+        src.File("Show/b.bin.1a2b3c4d.xpart", 50_000, seed: 4);
+        var show = Path.Combine(src.Path, "Show");
+
+        await using var engine = CopyEngine.Create();
+        var result = await engine.Copy(show, to: [dst.Path]).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(new JobResult(2, 0, 0, 0), result);
+        Assertions.SameFile(Path.Combine(show, "a.bin"), Path.Combine(dst.Path, "Show", "a.bin"));
+        Assertions.SameFile(Path.Combine(show, "b.bin"), Path.Combine(dst.Path, "Show", "b.bin"));
+        Assertions.NoPartials(dst.Path);
+    }
+
+    [Fact]
     public async Task Shared_and_isolated_targets_get_identical_files_with_small_chunks()
     {
         using var src = new TempDir("src");
