@@ -138,7 +138,7 @@ public enum MessageCode
     DriverNoUnbuffered,
     /// <summary>El destino no es una carpeta de este equipo: explorador, mover, quitar y los modos que borran no están.</summary>
     DriverNoFileSystem,
-    /// <summary><see cref="EngineOptions.SpeedSamples"/> tiene que ser al menos 1.</summary>
+    /// <summary><see cref="TelemetryOptions.SpeedSamples"/> tiene que ser al menos 1.</summary>
     SpeedSamplesPositive,
     /// <summary>Nombre del servicio de telemetría en la salud.</summary>
     HealthTelemetry,

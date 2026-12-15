@@ -92,7 +92,7 @@ export interface DayFile {
   path: string;
   size: number;
   at: string;
-  repeat: boolean;
+  isRecopy: boolean;
   failed: boolean;
   reason?: string | null;
   /** Borrado del dispositivo (no copiado). */

@@ -67,7 +67,7 @@ public sealed partial class CopyEngine
             Finished(t);
             _journal.MarkDirty();
             _history.File(t, HistoryEvent.Copied);
-            _hub.Publish(new FileCompleted(t.Info, t.Repeat));
+            _hub.Publish(new FileCompleted(t.Info, t.IsRecopy));
             idle = !t.Target.Work.HasOpenWork;
             // Terminó su trabajo: el libre de verdad, ya con todo en el disco.
             if (idle) t.Target.Work.FreeStale = true;
@@ -350,7 +350,7 @@ public sealed partial class CopyEngine
     private void Deliver(Transfer t)
     {
         var deliveries = t.Target.Work.Deliveries;
-        if (t.Repeat)
+        if (t.IsRecopy)
         {
             Count(t, -1);   // una recopia no es una entrega nueva: sale de lo abierto
             t.Target.Work.FilesRecopied++;
@@ -461,7 +461,7 @@ public sealed partial class CopyEngine
         Forget(t);
         Finished(t);
         _journal.MarkDirty();
-        _hub.Publish(new FileCompleted(t.Info, t.Repeat));
+        _hub.Publish(new FileCompleted(t.Info, t.IsRecopy));
         if (!finish) return;
         t.Job.TryFinish(_hub);
         if (!t.Target.Work.HasOpenWork) TargetIdle(t.Target);

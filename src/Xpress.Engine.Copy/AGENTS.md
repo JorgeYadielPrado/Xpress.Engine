@@ -24,11 +24,13 @@ English (`EngineOptions.Culture`).
 | What a destination is copying, waiting, failed, does not fit | `target.WorkList` |
 | Browse / search / rename / delete on a destination | `target.Explorer` |
 | Readers per source volume (pause, switch disk, helper disk) | `engine.Readers[volume]` |
-| Memory limits and presets | `engine.Memory`, `EngineOptions` |
+| Memory limits and presets | `engine.Memory`, `EngineOptions.Memory` |
+| Settings, grouped (memory, explorer, telemetry, storage) | `new EngineOptions { Memory = new() { LimitRam = true }, Storage = new() { HistoryDir = dir } }` |
+| Check settings before using them (e.g. from a settings screen) | `options.Validate()`, `copyOptions.Validate()`, `config.Validate()` → `MessageCode?` (null = valid) |
 | Whole-engine view for a UI (every target, speed, ETA, space) | `engine.GetSnapshot()` |
 | All events of the engine | `engine.SubscribeEvents()` |
-| Survive a crash / power loss | `EngineOptions.JournalPath`, then `engine.Restore(JournalSession.Read(path))` |
-| Attach USB disks automatically (.NET app) | `Xpress.Engine.Devices`: `await using var d = engine.AutoAttach();` |
+| Survive a crash / power loss | `EngineOptions.Storage.JournalPath`, then `engine.Restore(JournalSession.Read(path))` |
+| Attach USB disks automatically (.NET app) | `Xpress.Engine.Devices`: `await using var d = engine.AutoAttach(stopping: appClosing);`; its notices with `await foreach (var n in d.Attacher.ReadEventsAsync())` |
 | A destination that is not a folder (phone, remote PC) | implement `ITargetDriver`; check it with `Xpress.Engine.Copy.Testing.TargetDriverContract` |
 | A UI that is not .NET | `Xpress.Engine.Host` (HTTP) or the `xpress-engine-server` executable |
 

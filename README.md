@@ -24,7 +24,7 @@ No hace falta configurar nada: todo tiene un valor por defecto pensado para PCs 
 ## Un ejemplo más completo
 
 ```csharp
-var engine = CopyEngine.Create(new EngineOptions { SharedRam = 768.MB() });
+var engine = CopyEngine.Create(new EngineOptions { Memory = new() { SharedRam = 768.MB() } });
 
 var disco = engine.AddTarget(@"E:\");                                                // lectura compartida
 var usb   = engine.AddTarget(@"G:\", new TargetConfig { Read = Read.Isolated() });  // lectura propia
@@ -127,8 +127,8 @@ Todo es opcional. Lo más usado:
 | `TargetConfig.SmallFileLimit` | 1 MB | Hasta qué tamaño un fichero es pequeño |
 | `TargetConfig.AutoRequeueNoRoom` | `true` | Volver a encolar «No caben» cuando hay sitio |
 | `EngineOptions.SharedChunk` | 7 MB | Tamaño de trozo de la lectura compartida |
-| `EngineOptions.MemoryMode` | `Bounded` | Cuánto se adelanta el lector a los escritores |
-| `EngineOptions.KeepFreeRam` | 1 GB | RAM que siempre queda libre para el sistema |
+| `EngineOptions.Memory.Mode` | `Bounded` | Cuánto se adelanta el lector a los escritores |
+| `EngineOptions.Memory.KeepFreeRam` | 1 GB | RAM que siempre queda libre para el sistema |
 | `CopyOptions.Retries` | 2 | Reintentos de un fichero, tras 1 s y 3 s |
 | `CopyOptions.SkipIdentical` | `true` | Omitir lo que ya está igual (±100 s) |
 

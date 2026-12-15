@@ -158,7 +158,7 @@ public sealed partial class CopyEngine
         var (from, to, found, _) = FindSource(paths, volume, folder);
         if (found.Count == 0) return Fail(MessageCode.HelperHasNothing);
 
-        var helper = new ReaderHelper(from, to, helperVolume, Options.SpeedSamples);
+        var helper = new ReaderHelper(from, to, helperVolume, Options.Telemetry.SpeedSamples);
         lock (Sync)
         {
             foreach (var path in paths) helper.Has[path] = found.GetValueOrDefault(path);

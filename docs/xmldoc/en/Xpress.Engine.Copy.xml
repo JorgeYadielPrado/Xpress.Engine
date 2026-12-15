@@ -24,10 +24,10 @@
             <summary>What is walked when a dropped folder is expanded. Default: <see cref="T:Xpress.Engine.Copy.HiddenAndSystemFilter" />.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineServices.HistorySink">
-            <summary>Where the day's history goes. Default: <see cref="T:Xpress.Engine.Copy.FileHistorySink" /> in <see cref="P:Xpress.Engine.Copy.EngineOptions.HistoryDir" /> (without a folder, there is no history). A client's own one is closed by the client; the built-in one, by the engine.</summary>
+            <summary>Where the day's history goes. Default: <see cref="T:Xpress.Engine.Copy.FileHistorySink" /> in <see cref="P:Xpress.Engine.Copy.StorageOptions.HistoryDir" /> (without a folder, there is no history). A client's own one is closed by the client; the built-in one, by the engine.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineServices.JournalStore">
-            <summary>Where the journal is saved. Default: <see cref="T:Xpress.Engine.Copy.FileJournalStore" /> at <see cref="P:Xpress.Engine.Copy.EngineOptions.JournalPath" /> (without a path, there is no journal).</summary>
+            <summary>Where the journal is saved. Default: <see cref="T:Xpress.Engine.Copy.FileJournalStore" /> at <see cref="P:Xpress.Engine.Copy.StorageOptions.JournalPath" /> (without a path, there is no journal).</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineServices.RecycleBin">
             <summary>The system recycle bin, to move with <see cref="F:Xpress.Engine.Copy.SourceRemoval.Recycle" />. Default: none: the core only deletes for good.</summary>
@@ -186,10 +186,10 @@
             <summary>Nothing is pending any more: deletes the journal.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.FileJournalStore">
-            <summary>The built-in piece: a JSON file (<see cref="P:Xpress.Engine.Copy.EngineOptions.JournalPath" />).</summary>
+            <summary>The built-in piece: a JSON file (<see cref="P:Xpress.Engine.Copy.StorageOptions.JournalPath" />).</summary>
         </member>
         <member name="M:Xpress.Engine.Copy.FileJournalStore.#ctor(System.String)">
-            <summary>The built-in piece: a JSON file (<see cref="P:Xpress.Engine.Copy.EngineOptions.JournalPath" />).</summary>
+            <summary>The built-in piece: a JSON file (<see cref="P:Xpress.Engine.Copy.StorageOptions.JournalPath" />).</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.FileJournalStore.Path">
             <summary>The path of the journal file.</summary>
@@ -617,7 +617,7 @@
             <summary>The reader waits for no target: each one's queue has no cap and only the shared budget limits it. Fast ones get ahead; RAM can rise up to the budget. This is the earlier behaviour.</summary>
         </member>
         <member name="F:Xpress.Engine.Copy.MemoryMode.Bounded">
-            <summary>Like the Copier: each target has a bounded queue per file. If the file fits in free RAM (and <see cref="P:Xpress.Engine.Copy.EngineOptions.LimitRam" /> is off) it is queued whole and the reader does not wait for that target; if it does not fit, or RAM is limited, the queue is <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" /> + <see cref="P:Xpress.Engine.Copy.EngineOptions.ExtraRam" /> and the reader stops at the slowest target of that file. RAM is predictable. This is the default mode.</summary>
+            <summary>Like the Copier: each target has a bounded queue per file. If the file fits in free RAM (and <see cref="P:Xpress.Engine.Copy.MemoryOptions.LimitRam" /> is off) it is queued whole and the reader does not wait for that target; if it does not fit, or RAM is limited, the queue is <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" /> + <see cref="P:Xpress.Engine.Copy.MemoryOptions.ExtraRam" /> and the reader stops at the slowest target of that file. RAM is predictable. This is the default mode.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.BlockMemory">
             <summary>Where the copy blocks' buffers live.</summary>
@@ -629,46 +629,85 @@
             <summary>Native memory aligned to 4 KB, outside the GC heap: freed immediately when the pool is emptied, without a forced collection. The data an <see cref="T:Xpress.Engine.Copy.ITargetPart" /> receives is only valid during the call.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.EngineOptions">
-            <summary>Global engine options. Everything has a default value designed for modest PCs.</summary>
+            <summary>Global engine options. Everything has a default value designed for modest PCs: you only write what you want to change, also inside a group (<c>new EngineOptions { Memory = new() { LimitRam = true }, Storage = new() { HistoryDir = dir } }</c>).</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.SharedRam">
-            <summary>RAM for the shared pool (all sources): the read blocks waiting for each target to write them. It is an explicit ceiling, not a measurement. <c>null</c> (default) means automatic: the total RAM the runtime sees minus <see cref="P:Xpress.Engine.Copy.EngineOptions.KeepFreeRam" />. Fixed when the engine is created; to change it, create another one.</summary>
+        <member name="M:Xpress.Engine.Copy.EngineOptions.Validate">
+            <summary>Checks these options without creating anything: returns the code of the first problem, or null if they are valid. It is the same check <see cref="M:Xpress.Engine.Copy.CopyEngine.Create(Xpress.Engine.Copy.EngineOptions,Xpress.Engine.Copy.EngineServices)" /> makes, except what depends on the machine (with automatic RAM, that the chunk fits in it), which is known when creating.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.Preset">
-            <summary>Memory level the engine is created with. <see cref="F:Xpress.Engine.Copy.MemoryPreset.Basic" /> and <see cref="F:Xpress.Engine.Copy.MemoryPreset.Balanced" /> override <see cref="P:Xpress.Engine.Copy.EngineOptions.SharedRam" />, <see cref="P:Xpress.Engine.Copy.EngineOptions.MemoryMode" />, <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" />, <see cref="P:Xpress.Engine.Copy.EngineOptions.ExtraRam" />, <see cref="P:Xpress.Engine.Copy.EngineOptions.KeepFreeRam" /> and <see cref="P:Xpress.Engine.Copy.EngineOptions.LimitRam" />: the engine resolves them for the machine's RAM. <see cref="F:Xpress.Engine.Copy.MemoryPreset.Advanced" /> (default) uses this class's explicit values, as always.</summary>
+        <member name="M:Xpress.Engine.Copy.MemoryOptions.Validate">
+            <summary>Checks these values: returns the code of the first problem, or null if they are valid. With a <see cref="P:Xpress.Engine.Copy.MemoryOptions.Preset" /> other than <see cref="F:Xpress.Engine.Copy.MemoryPreset.Advanced" /> the loose values are not used and are not checked.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.MemoryMode">
-            <summary>What the reader does with a slow target in the middle of a file (<see cref="P:Xpress.Engine.Copy.EngineOptions.MemoryMode" />). Default: <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" />, like the Copier: bounded queue and predictable RAM. With <see cref="F:Xpress.Engine.Copy.MemoryMode.Throughput" /> fast targets get ahead and RAM can rise up to <see cref="P:Xpress.Engine.Copy.EngineOptions.SharedRam" />.</summary>
+        <member name="M:Xpress.Engine.Copy.TelemetryOptions.Validate">
+            <summary>Checks these values: returns the code of the first problem, or null if they are valid.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.BlockMemory">
+        <member name="M:Xpress.Engine.Copy.CopyOptions.Validate">
+            <summary>Checks these options without copying anything: returns the code of the first problem, or null if they are valid. It is the same check <see cref="M:Xpress.Engine.Copy.CopyEngine.Copy(System.Collections.Generic.IEnumerable{System.String},System.Collections.Generic.IEnumerable{Xpress.Engine.Copy.Target},Xpress.Engine.Copy.CopyOptions)" /> makes, except what depends on the engine and the targets (the recycle bin to move into it, and that the targets are folders).</summary>
+        </member>
+        <member name="M:Xpress.Engine.Copy.TargetConfig.Validate">
+            <summary>Checks this configuration without adding the target: returns the code of the first problem, or null if it is valid. It is the same check <see cref="M:Xpress.Engine.Copy.CopyEngine.AddTarget(System.String,Xpress.Engine.Copy.TargetConfig,Xpress.Engine.Copy.DeviceIdentity)" /> makes, except what depends on the driver (what it can do) and on the engine (the shared chunk for <see cref="F:Xpress.Engine.Copy.WriteMode.Unbuffered" />).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.EngineOptions.Memory">
+            <summary>Copy memory (<see cref="T:Xpress.Engine.Copy.MemoryOptions" />).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.EngineOptions.Explorer">
+            <summary>The targets' explorer (<see cref="T:Xpress.Engine.Copy.ExplorerOptions" />).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.EngineOptions.Telemetry">
+            <summary>Speed and ETA (<see cref="T:Xpress.Engine.Copy.TelemetryOptions" />).</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.EngineOptions.Storage">
+            <summary>Journal and history on disk (<see cref="T:Xpress.Engine.Copy.StorageOptions" />).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Copy.MemoryOptions">
+            <summary>Copy memory: how much RAM is used to share what is read, and how (<see cref="P:Xpress.Engine.Copy.EngineOptions.Memory" />).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Copy.ExplorerOptions">
+            <summary>The targets' explorer: watching folders, its memory and what is recorded of what is done outside the app (<see cref="P:Xpress.Engine.Copy.EngineOptions.Explorer" />).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Copy.TelemetryOptions">
+            <summary>How often and how speed and ETA are measured (<see cref="P:Xpress.Engine.Copy.EngineOptions.Telemetry" />).</summary>
+        </member>
+        <member name="T:Xpress.Engine.Copy.StorageOptions">
+            <summary>Where the engine keeps its journal and its history on disk (<see cref="P:Xpress.Engine.Copy.EngineOptions.Storage" />). By default, nowhere.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.SharedRam">
+            <summary>RAM for the shared pool (all sources): the read blocks waiting for each target to write them. It is an explicit ceiling, not a measurement. <c>null</c> (default) means automatic: the total RAM the runtime sees minus <see cref="P:Xpress.Engine.Copy.MemoryOptions.KeepFreeRam" />. Fixed when the engine is created; to change it, create another one.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.Preset">
+            <summary>Memory level the engine is created with. <see cref="F:Xpress.Engine.Copy.MemoryPreset.Basic" /> and <see cref="F:Xpress.Engine.Copy.MemoryPreset.Balanced" /> override <see cref="P:Xpress.Engine.Copy.MemoryOptions.SharedRam" />, <see cref="P:Xpress.Engine.Copy.MemoryOptions.Mode" />, <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" />, <see cref="P:Xpress.Engine.Copy.MemoryOptions.ExtraRam" />, <see cref="P:Xpress.Engine.Copy.MemoryOptions.KeepFreeRam" /> and <see cref="P:Xpress.Engine.Copy.MemoryOptions.LimitRam" />: the engine resolves them for the machine's RAM. <see cref="F:Xpress.Engine.Copy.MemoryPreset.Advanced" /> (default) uses this class's explicit values, as always.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.Mode">
+            <summary>What the reader does with a slow target in the middle of a file (<see cref="P:Xpress.Engine.Copy.MemoryOptions.Mode" />). Default: <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" />, like the Copier: bounded queue and predictable RAM. With <see cref="F:Xpress.Engine.Copy.MemoryMode.Throughput" /> fast targets get ahead and RAM can rise up to <see cref="P:Xpress.Engine.Copy.MemoryOptions.SharedRam" />.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.Blocks">
             <summary>Where block buffers live (<see cref="T:Xpress.Engine.Copy.BlockMemory" />). Default: <see cref="F:Xpress.Engine.Copy.BlockMemory.Managed" />. Fixed when the engine is created.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineOptions.SharedChunk">
             <summary>Chunk size of the shared readers (one per source volume). It is the same for all their shared targets. Default: 7 MB, like Xpress.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.KeepFreeRam">
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.KeepFreeRam">
             <summary>The Copier's "Free RAM": system RAM the copy never takes. If free RAM drops below this, the readers stop until it goes up. Default: 1 GB. Can be changed while running (<see cref="P:Xpress.Engine.Copy.EngineMemory.KeepFreeRam" />).</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.MemoryProbe">
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.Probe">
             <summary>How to know the system's free RAM. <c>null</c> disables the reserve.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.WatchFolders">
+        <member name="P:Xpress.Engine.Copy.ExplorerOptions.WatchFolders">
             <summary>Watch with the system the folders viewed with <see cref="M:Xpress.Engine.Copy.TargetExplorer.Watch(System.String)" /> (FileSystemWatcher on Windows, macOS and Linux), to read them only when they change. Default: yes. Turned off, <see cref="P:Xpress.Engine.Copy.FolderWatch.IsWatching" /> is always false and whoever shows them reads them again every so often.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.ExplorerCache">
+        <member name="P:Xpress.Engine.Copy.ExplorerOptions.Cache">
             <summary>Explorer memory: what is read from each folder of a target is kept, and what was already visited is shown instantly (and reread behind the scenes). It also reads ahead the subfolders of what is being viewed, to know how many items they have before entering. Default: yes. Turned off, every <see cref="M:Xpress.Engine.Copy.TargetExplorer.Browse(System.String,System.Boolean)" /> reads the disk.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.ExplorerCacheMaxFolders">
-            <summary>With <see cref="P:Xpress.Engine.Copy.EngineOptions.ExplorerCache" />: how many folders are remembered at most per device. Beyond that, those read longest ago are forgotten (never the root). Default: 20 000.</summary>
+        <member name="P:Xpress.Engine.Copy.ExplorerOptions.CacheMaxFolders">
+            <summary>With <see cref="P:Xpress.Engine.Copy.ExplorerOptions.Cache" />: how many folders are remembered at most per device. Beyond that, those read longest ago are forgotten (never the root). Default: 20 000.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.RecordOutsideDeletes">
-            <summary>With <see cref="P:Xpress.Engine.Copy.EngineOptions.ExplorerCache" />: record in the history (<see cref="F:Xpress.Engine.Copy.HistoryEvent.Deleted" />, with reason "Deleted outside the app") the files that disappear from the device without the engine deleting them: from the Finder, the Explorer or the phone itself. They are noticed when a folder is read again (the watched one being viewed or any that is visited again), never by walking the whole device behind the scenes. What happens while the device is disconnected or the engine is closed cannot be known. Default: yes.</summary>
+        <member name="P:Xpress.Engine.Copy.ExplorerOptions.RecordOutsideDeletes">
+            <summary>With <see cref="P:Xpress.Engine.Copy.ExplorerOptions.Cache" />: record in the history (<see cref="F:Xpress.Engine.Copy.HistoryEvent.Deleted" />, with reason "Deleted outside the app") the files that disappear from the device without the engine deleting them: from the Finder, the Explorer or the phone itself. They are noticed when a folder is read again (the watched one being viewed or any that is visited again), never by walking the whole device behind the scenes. What happens while the device is disconnected or the engine is closed cannot be known. Default: yes.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.RecordOutsideCopies">
-            <summary>With <see cref="P:Xpress.Engine.Copy.EngineOptions.ExplorerCache" />: record in the history (<see cref="F:Xpress.Engine.Copy.HistoryEvent.Copied" />, with reason "Copied outside the app") the files that appear in a target folder without the engine copying them: from the Finder, the Explorer or the phone itself. They are recorded when they stop growing, with their final size; a rename does not count. Default: yes.</summary>
+        <member name="P:Xpress.Engine.Copy.ExplorerOptions.RecordOutsideCopies">
+            <summary>With <see cref="P:Xpress.Engine.Copy.ExplorerOptions.Cache" />: record in the history (<see cref="F:Xpress.Engine.Copy.HistoryEvent.Copied" />, with reason "Copied outside the app") the files that appear in a target folder without the engine copying them: from the Finder, the Explorer or the phone itself. They are recorded when they stop growing, with their final size; a rename does not count. Default: yes.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.OutsideCopyMinBytes">
-            <summary>With <see cref="P:Xpress.Engine.Copy.EngineOptions.RecordOutsideCopies" />: what is copied from outside and is smaller than this is not recorded, so the day is not filled with thumbnails and caches that phones create. Default: 1 MB.</summary>
+        <member name="P:Xpress.Engine.Copy.ExplorerOptions.OutsideCopyMinBytes">
+            <summary>With <see cref="P:Xpress.Engine.Copy.ExplorerOptions.RecordOutsideCopies" />: what is copied from outside and is smaller than this is not recorded, so the day is not filled with thumbnails and caches that phones create. Default: 1 MB.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineOptions.StallTimeout">
             <summary>Deadline for each I/O operation of a file (open, read or write a chunk, flush, seal, rename): if it does not respond in this time, it is abandoned and the attempt counts as a retry. The engine never stays waiting on a hung disk. The final flush also gets extra time for what is left to flush (512 KB/s). Waits that are not I/O (RAM, pause, turn) have no deadline. Default: 2 min; must be positive.</summary>
@@ -676,31 +715,31 @@
         <member name="P:Xpress.Engine.Copy.EngineOptions.SessionMarkerValidity">
             <summary>How long a device's session marker is valid for a session this engine no longer has (another start): within this period, the device comes back with that session (<see cref="T:Xpress.Engine.Copy.SessionFound" />); after it, it comes in as new and its marker is rewritten. A session alive in the engine always recognizes its marker, whatever its age. Default: 24 h.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.TelemetryInterval">
+        <member name="P:Xpress.Engine.Copy.TelemetryOptions.Interval">
             <summary>How often speed and ETA are recalculated.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.SpeedWindow">
-            <summary>Window of the current speed (<see cref="P:Xpress.Engine.Copy.TargetSnapshot.CurrentBytesPerSecond" /> and the readers'): what moved in these last seconds, split into <see cref="P:Xpress.Engine.Copy.EngineOptions.SpeedSamples" /> samples. Default: 3 s. The session average (<see cref="P:Xpress.Engine.Copy.TargetSnapshot.BytesPerSecond" />) does not change: it is the one for statistics and the ETA.</summary>
+        <member name="P:Xpress.Engine.Copy.TelemetryOptions.SpeedWindow">
+            <summary>Window of the current speed (<see cref="P:Xpress.Engine.Copy.TargetSnapshot.CurrentBytesPerSecond" /> and the readers'): what moved in these last seconds, split into <see cref="P:Xpress.Engine.Copy.TelemetryOptions.SpeedSamples" /> samples. Default: 3 s. The session average (<see cref="P:Xpress.Engine.Copy.TargetSnapshot.BytesPerSecond" />) does not change: it is the one for statistics and the ETA.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.SpeedSamples">
-            <summary>Samples of the current speed: the window (<see cref="P:Xpress.Engine.Copy.EngineOptions.SpeedWindow" />) is split into equal samples and the speed is the average of the closed ones, as in the Copier. Default 3 (of 1 s with the 3 s window): the number updates when each sample closes, not on every telemetry tick. Before the first one closes, the open sample is used, so there is no ramp at the start.</summary>
+        <member name="P:Xpress.Engine.Copy.TelemetryOptions.SpeedSamples">
+            <summary>Samples of the current speed: the window (<see cref="P:Xpress.Engine.Copy.TelemetryOptions.SpeedWindow" />) is split into equal samples and the speed is the average of the closed ones, as in the Copier. Default 3 (of 1 s with the 3 s window): the number updates when each sample closes, not on every telemetry tick. Before the first one closes, the open sample is used, so there is no ramp at the start.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineOptions.CopyEmptyFiles">
             <summary>Copy empty files (0 bytes). Default: no, like the Copier: they tend to be leftovers or markers. They are not dropped silently: each one is skipped with the reason "empty file".</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.LimitRam">
-            <summary>"Limit RAM", like the Copier's global option. Off (default), a file that fits in free RAM is queued whole and the reader does not stop for the target; if it does not fit, the queue is already bounded to <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" /> + <see cref="P:Xpress.Engine.Copy.EngineOptions.ExtraRam" />. On, that cap is hard also in the middle of a file: no target ever goes over <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" /> + <see cref="P:Xpress.Engine.Copy.EngineOptions.ExtraRam" /> and the reader waits for the targets it is feeding. Uses less RAM, but the slow one holds things back more.</summary>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.LimitRam">
+            <summary>"Limit RAM", like the Copier's global option. Off (default), a file that fits in free RAM is queued whole and the reader does not stop for the target; if it does not fit, the queue is already bounded to <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" /> + <see cref="P:Xpress.Engine.Copy.MemoryOptions.ExtraRam" />. On, that cap is hard also in the middle of a file: no target ever goes over <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" /> + <see cref="P:Xpress.Engine.Copy.MemoryOptions.ExtraRam" /> and the reader waits for the targets it is feeding. Uses less RAM, but the slow one holds things back more.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.ProcessRam">
-            <summary>The Copier's "RAM per process" (512 MB by default): what a shared target may have read and not yet written to accept a new file. With <see cref="P:Xpress.Engine.Copy.EngineOptions.LimitRam" /> it is also its hard cap. A target's <see cref="P:Xpress.Engine.Copy.SharedRead.MaxRam" /> overrides this value; the only global ceiling is <see cref="P:Xpress.Engine.Copy.EngineOptions.SharedRam" />.</summary>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam">
+            <summary>The Copier's "RAM per process" (512 MB by default): what a shared target may have read and not yet written to accept a new file. With <see cref="P:Xpress.Engine.Copy.MemoryOptions.LimitRam" /> it is also its hard cap. A target's <see cref="P:Xpress.Engine.Copy.SharedRead.MaxRam" /> overrides this value; the only global ceiling is <see cref="P:Xpress.Engine.Copy.MemoryOptions.SharedRam" />.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.ExtraRam">
-            <summary>The Copier's "Extra RAM per process" (256 MB by default), "to accept files": a target somewhat above <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" />, but within this margin, joins the read others are already doing, instead of waiting for the file to be read again for it.</summary>
+        <member name="P:Xpress.Engine.Copy.MemoryOptions.ExtraRam">
+            <summary>The Copier's "Extra RAM per process" (256 MB by default), "to accept files": a target somewhat above <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" />, but within this margin, joins the read others are already doing, instead of waiting for the file to be read again for it.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.JournalPath">
+        <member name="P:Xpress.Engine.Copy.StorageOptions.JournalPath">
             <summary>Session journal (<see cref="T:Xpress.Engine.Copy.JournalSession" />): if set, the engine saves there what it has left to copy every time it changes (with a one-second margin) and when it closes. With no pending work, it deletes it. After a power cut, read it with <see cref="M:Xpress.Engine.Copy.JournalSession.Read(System.String)" /> and continue with <see cref="M:Xpress.Engine.Copy.CopyEngine.Restore(Xpress.Engine.Copy.JournalSession,Xpress.Engine.Copy.CopyOptions)" />. Default: none.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.EngineOptions.HistoryDir">
+        <member name="P:Xpress.Engine.Copy.StorageOptions.HistoryDir">
             <summary>History folder (<see cref="T:Xpress.Engine.Copy.DayHistory" />): if set, every copied or failed file is written there, one file per day, flushed to disk at once. Read it with <see cref="M:Xpress.Engine.Copy.DayHistory.Read(System.String,System.DateOnly)" />. Default: none.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineOptions.Culture">
@@ -798,14 +837,14 @@
         </member>
         <member name="T:Xpress.Engine.Copy.SharedRead">
             <summary>Reads from the source's shared reader. The chunk size is set by the source.</summary>
-            <param name="MaxRam">Shared RAM this target may have waiting to be written. While it has it taken, the reader keeps reading for the other targets and this one gets the next part later. In <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" /> it also bounds the queue of the file being read. <c>null</c>: <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" /> is used.</param>
+            <param name="MaxRam">Shared RAM this target may have waiting to be written. While it has it taken, the reader keeps reading for the other targets and this one gets the next part later. In <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" /> it also bounds the queue of the file being read. <c>null</c>: <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" /> is used.</param>
         </member>
         <member name="M:Xpress.Engine.Copy.SharedRead.#ctor(System.Nullable{System.Int64})">
             <summary>Reads from the source's shared reader. The chunk size is set by the source.</summary>
-            <param name="MaxRam">Shared RAM this target may have waiting to be written. While it has it taken, the reader keeps reading for the other targets and this one gets the next part later. In <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" /> it also bounds the queue of the file being read. <c>null</c>: <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" /> is used.</param>
+            <param name="MaxRam">Shared RAM this target may have waiting to be written. While it has it taken, the reader keeps reading for the other targets and this one gets the next part later. In <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" /> it also bounds the queue of the file being read. <c>null</c>: <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" /> is used.</param>
         </member>
         <member name="P:Xpress.Engine.Copy.SharedRead.MaxRam">
-            <summary>Shared RAM this target may have waiting to be written. While it has it taken, the reader keeps reading for the other targets and this one gets the next part later. In <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" /> it also bounds the queue of the file being read. <c>null</c>: <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" /> is used.</summary>
+            <summary>Shared RAM this target may have waiting to be written. While it has it taken, the reader keeps reading for the other targets and this one gets the next part later. In <see cref="F:Xpress.Engine.Copy.MemoryMode.Bounded" /> it also bounds the queue of the file being read. <c>null</c>: <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" /> is used.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.IsolatedRead">
             <summary>Reads the source on its own, with its own chunk and its own RAM cap.</summary>
@@ -817,7 +856,7 @@
             <summary>Shortcuts to create read strategies with default values.</summary>
         </member>
         <member name="M:Xpress.Engine.Copy.Read.Shared(System.Nullable{System.Int64})">
-            <summary>Shared read. By default, each target can take up <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" />.</summary>
+            <summary>Shared read. By default, each target can take up <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" />.</summary>
         </member>
         <member name="M:Xpress.Engine.Copy.Read.Isolated(System.Nullable{System.Int64},System.Nullable{System.Int64})">
             <summary>Isolated read. Default: 2 MB chunk and 200 MB of RAM, like Xpress.</summary>
@@ -1069,16 +1108,16 @@
         </member>
         <member name="T:Xpress.Engine.Copy.FileCompleted">
             <param name="Transfer">The file and its target.</param>
-            <param name="Repeat">It had already been delivered to this target in the session (it was deleted on the device and dropped again): it was copied again, but it is not a new delivery and must not be counted or billed.</param>
+            <param name="IsRecopy">It had already been delivered to this target in the session (it was deleted on the device and dropped again): it was copied again, but it is not a new delivery and must not be counted or billed.</param>
         </member>
         <member name="M:Xpress.Engine.Copy.FileCompleted.#ctor(Xpress.Engine.Copy.TransferInfo,System.Boolean)">
             <param name="Transfer">The file and its target.</param>
-            <param name="Repeat">It had already been delivered to this target in the session (it was deleted on the device and dropped again): it was copied again, but it is not a new delivery and must not be counted or billed.</param>
+            <param name="IsRecopy">It had already been delivered to this target in the session (it was deleted on the device and dropped again): it was copied again, but it is not a new delivery and must not be counted or billed.</param>
         </member>
         <member name="P:Xpress.Engine.Copy.FileCompleted.Transfer">
             <summary>The file and its target.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.FileCompleted.Repeat">
+        <member name="P:Xpress.Engine.Copy.FileCompleted.IsRecopy">
             <summary>It had already been delivered to this target in the session (it was deleted on the device and dropped again): it was copied again, but it is not a new delivery and must not be counted or billed.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.DeliveredFile">
@@ -1666,7 +1705,7 @@
             <summary>The target is not a folder on this machine: explorer, move, remove and the modes that delete are not available.</summary>
         </member>
         <member name="F:Xpress.Engine.Copy.MessageCode.SpeedSamplesPositive">
-            <summary><see cref="P:Xpress.Engine.Copy.EngineOptions.SpeedSamples" /> must be at least 1.</summary>
+            <summary><see cref="P:Xpress.Engine.Copy.TelemetryOptions.SpeedSamples" /> must be at least 1.</summary>
         </member>
         <member name="F:Xpress.Engine.Copy.MessageCode.HealthTelemetry">
             <summary>Name of the telemetry service in the health state.</summary>
@@ -2173,7 +2212,7 @@
             <param name="Path">Path inside the target.</param>
             <param name="Source">Full path of the source.</param>
             <param name="Size">Size in bytes.</param>
-            <param name="Repeat">It had already been delivered to that target in the session: it is not a new delivery.</param>
+            <param name="IsRecopy">It had already been delivered to that target in the session: it is not a new delivery.</param>
             <param name="Ms">How long it took to copy (0 if unknown).</param>
             <param name="Reason">Why it failed, or why it was recorded (an outside change), in the engine's language.</param>
             <param name="Code">The stable code of <paramref name="Reason" />, to recognize it without looking at the text.</param>
@@ -2189,7 +2228,7 @@
             <param name="Path">Path inside the target.</param>
             <param name="Source">Full path of the source.</param>
             <param name="Size">Size in bytes.</param>
-            <param name="Repeat">It had already been delivered to that target in the session: it is not a new delivery.</param>
+            <param name="IsRecopy">It had already been delivered to that target in the session: it is not a new delivery.</param>
             <param name="Ms">How long it took to copy (0 if unknown).</param>
             <param name="Reason">Why it failed, or why it was recorded (an outside change), in the engine's language.</param>
             <param name="Code">The stable code of <paramref name="Reason" />, to recognize it without looking at the text.</param>
@@ -2221,7 +2260,7 @@
         <member name="P:Xpress.Engine.Copy.HistoryEntry.Size">
             <summary>Size in bytes.</summary>
         </member>
-        <member name="P:Xpress.Engine.Copy.HistoryEntry.Repeat">
+        <member name="P:Xpress.Engine.Copy.HistoryEntry.IsRecopy">
             <summary>It had already been delivered to that target in the session: it is not a new delivery.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.HistoryEntry.Ms">
@@ -2234,7 +2273,7 @@
             <summary>The stable code of <paramref name="Reason" />, to recognize it without looking at the text.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.DayHistory">
-            <summary>Engine history: what was copied and what failed, one file per day (<c>yyyy-mm-dd.jsonl</c>, local day) in <see cref="P:Xpress.Engine.Copy.EngineOptions.HistoryDir" />. Append-only: it is never rewritten or deleted. Each line is flushed to disk as soon as it is written, so a power cut does not take away what was recorded; a half line (the cut caught it being written) is skipped when reading. What to do with it (statistics, months, billing) is up to the client.</summary>
+            <summary>Engine history: what was copied and what failed, one file per day (<c>yyyy-mm-dd.jsonl</c>, local day) in <see cref="P:Xpress.Engine.Copy.StorageOptions.HistoryDir" />. Append-only: it is never rewritten or deleted. Each line is flushed to disk as soon as it is written, so a power cut does not take away what was recorded; a half line (the cut caught it being written) is skipped when reading. What to do with it (statistics, months, billing) is up to the client.</summary>
         </member>
         <member name="M:Xpress.Engine.Copy.DayHistory.PathOf(System.String,System.DateOnly)">
             <summary>The file of one day.</summary>
@@ -2418,13 +2457,13 @@
             <summary>Why it failed, if it failed.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.JournalSession">
-            <summary>Session journal: what the engine still has to copy, per target. The engine itself writes it (<see cref="P:Xpress.Engine.Copy.EngineOptions.JournalPath" />) to recover the work if the power goes or the machine shuts down mid-copy. Continue with <see cref="M:Xpress.Engine.Copy.CopyEngine.Restore(Xpress.Engine.Copy.JournalSession,Xpress.Engine.Copy.CopyOptions)" />. It also serves to save a named session and load it later, like the Copier.</summary>
+            <summary>Session journal: what the engine still has to copy, per target. The engine itself writes it (<see cref="P:Xpress.Engine.Copy.StorageOptions.JournalPath" />) to recover the work if the power goes or the machine shuts down mid-copy. Continue with <see cref="M:Xpress.Engine.Copy.CopyEngine.Restore(Xpress.Engine.Copy.JournalSession,Xpress.Engine.Copy.CopyOptions)" />. It also serves to save a named session and load it later, like the Copier.</summary>
             <param name="SavedUtc">When it was written.</param>
             <param name="Targets">The targets with pending work, files with errors or something delivered.</param>
             <param name="Moves">The sources being moved that have not been removed yet: when continuing, they are only removed once all their targets have them (never earlier because the power went out).</param>
         </member>
         <member name="M:Xpress.Engine.Copy.JournalSession.#ctor(System.DateTime,System.Collections.Generic.IReadOnlyList{Xpress.Engine.Copy.JournalTarget},System.Collections.Generic.IReadOnlyList{Xpress.Engine.Copy.JournalMove})">
-            <summary>Session journal: what the engine still has to copy, per target. The engine itself writes it (<see cref="P:Xpress.Engine.Copy.EngineOptions.JournalPath" />) to recover the work if the power goes or the machine shuts down mid-copy. Continue with <see cref="M:Xpress.Engine.Copy.CopyEngine.Restore(Xpress.Engine.Copy.JournalSession,Xpress.Engine.Copy.CopyOptions)" />. It also serves to save a named session and load it later, like the Copier.</summary>
+            <summary>Session journal: what the engine still has to copy, per target. The engine itself writes it (<see cref="P:Xpress.Engine.Copy.StorageOptions.JournalPath" />) to recover the work if the power goes or the machine shuts down mid-copy. Continue with <see cref="M:Xpress.Engine.Copy.CopyEngine.Restore(Xpress.Engine.Copy.JournalSession,Xpress.Engine.Copy.CopyOptions)" />. It also serves to save a named session and load it later, like the Copier.</summary>
             <param name="SavedUtc">When it was written.</param>
             <param name="Targets">The targets with pending work, files with errors or something delivered.</param>
             <param name="Moves">The sources being moved that have not been removed yet: when continuing, they are only removed once all their targets have them (never earlier because the power went out).</param>
@@ -2625,7 +2664,7 @@
             <summary>Bytes of live native buffers (in use or kept in the pools), with <see cref="F:Xpress.Engine.Copy.BlockMemory.Native" />. Always 0 with <see cref="F:Xpress.Engine.Copy.BlockMemory.Managed" />.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.Preset">
-            <summary>Memory level the engine was created with (see <see cref="P:Xpress.Engine.Copy.EngineOptions.Preset" />). A preset is resolved for this machine and leaves no loose values half set.</summary>
+            <summary>Memory level the engine was created with (see <see cref="P:Xpress.Engine.Copy.MemoryOptions.Preset" />). A preset is resolved for this machine and leaves no loose values half set.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.Profile">
             <summary>Engine memory values. With Basic or Balanced, they come already trimmed to the machine's RAM; with Advanced, they reflect what was asked when the engine was created. The profile's ceiling is the goal: the effective one is <see cref="P:Xpress.Engine.Copy.EngineMemory.SharedRam" /> until another engine is created.</summary>
@@ -2634,19 +2673,19 @@
             <summary>Applies a memory profile. Per-device limits and the reserve change at once; the shared ceiling only changes when another engine is created. Returns <c>true</c> if the ceiling changes and a restart is needed. With a preset, the engine resolves it again for this machine.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.LimitRam">
-            <summary>"Limit RAM" (see <see cref="P:Xpress.Engine.Copy.EngineOptions.LimitRam" />). Can be changed while running.</summary>
+            <summary>"Limit RAM" (see <see cref="P:Xpress.Engine.Copy.MemoryOptions.LimitRam" />). Can be changed while running.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.Mode">
-            <summary>What the reader does with a slow target in the middle of a file (see <see cref="P:Xpress.Engine.Copy.EngineOptions.MemoryMode" />). Can be changed while running; affects the files that start afterwards.</summary>
+            <summary>What the reader does with a slow target in the middle of a file (see <see cref="P:Xpress.Engine.Copy.MemoryOptions.Mode" />). Can be changed while running; affects the files that start afterwards.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.ProcessRam">
-            <summary>"RAM per process" (see <see cref="P:Xpress.Engine.Copy.EngineOptions.ProcessRam" />). Can be changed while running.</summary>
+            <summary>"RAM per process" (see <see cref="P:Xpress.Engine.Copy.MemoryOptions.ProcessRam" />). Can be changed while running.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.ExtraRam">
-            <summary>"Extra RAM per process" (see <see cref="P:Xpress.Engine.Copy.EngineOptions.ExtraRam" />). Can be changed while running.</summary>
+            <summary>"Extra RAM per process" (see <see cref="P:Xpress.Engine.Copy.MemoryOptions.ExtraRam" />). Can be changed while running.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.EngineMemory.KeepFreeRam">
-            <summary>"Free RAM" (see <see cref="P:Xpress.Engine.Copy.EngineOptions.KeepFreeRam" />). Can be changed while running.</summary>
+            <summary>"Free RAM" (see <see cref="P:Xpress.Engine.Copy.MemoryOptions.KeepFreeRam" />). Can be changed while running.</summary>
         </member>
         <member name="T:Xpress.Engine.Copy.IMemoryProbe">
             <summary>Returns the system's free RAM, or <c>null</c> if unknown.</summary>
@@ -3135,7 +3174,7 @@
             <summary>Average speed of the session, without pauses or idle periods; the ETA comes from it.</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.TargetSnapshot.CurrentBytesPerSecond">
-            <summary>Current speed: the average of the closed samples of the window (<see cref="P:Xpress.Engine.Copy.EngineOptions.SpeedWindow" /> split into <see cref="P:Xpress.Engine.Copy.EngineOptions.SpeedSamples" />).</summary>
+            <summary>Current speed: the average of the closed samples of the window (<see cref="P:Xpress.Engine.Copy.TelemetryOptions.SpeedWindow" /> split into <see cref="P:Xpress.Engine.Copy.TelemetryOptions.SpeedSamples" />).</summary>
         </member>
         <member name="P:Xpress.Engine.Copy.TargetSnapshot.Eta">
             <summary>What it has left, or null if unknown.</summary>

@@ -232,7 +232,7 @@ public sealed class SyncTests
         using var _ = src; using var __ = dst;
         using var data = new TempDir("data");
         File.Copy(Path.Combine(show, "s1", "e1.bin"), Path.Combine(dst.Path, "Show", "e1.bin"));
-        await using (var engine = CopyEngine.Create(new EngineOptions { HistoryDir = data.Path }))
+        await using (var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = data.Path } }))
         {
             var target = engine.AddTarget(dst.Path);
             await engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Sync }).Completion.WaitAsync(Timeout, Ct);

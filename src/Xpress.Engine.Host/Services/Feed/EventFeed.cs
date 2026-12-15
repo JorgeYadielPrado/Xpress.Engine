@@ -156,7 +156,7 @@ internal sealed class EventFeed : IAsyncDisposable
         static string N(string path) => Path.GetFileName(path);
         return e switch
         {
-            FileCompleted { Repeat: true } c => (HostTexts.Format("FeedCopiedAgain", N(c.Transfer.DestinationPath)), "mute"),
+            FileCompleted { IsRecopy: true } c => (HostTexts.Format("FeedCopiedAgain", N(c.Transfer.DestinationPath)), "mute"),
             FileCompleted c => (HostTexts.Format("FeedCopied", N(c.Transfer.DestinationPath)), "ok"),
             FileSkipped s => (HostTexts.Format("NoteDeviceText", N(s.Transfer.DestinationPath), s.Reason), "mute"),
             FileRetrying r => (HostTexts.Format("FeedRetry", N(r.Transfer.DestinationPath), r.Attempt, r.Reason), "warn"),

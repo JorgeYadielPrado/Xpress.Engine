@@ -45,10 +45,10 @@ public sealed class RecopyTests
 
         // Los eventos llegan por su canal: se espera a tener los dos de la recopia.
         var limit = DateTime.UtcNow + Timeout;
-        while (log.Of<FileCompleted>().Count(c => c.Repeat) < 2 && DateTime.UtcNow < limit) await Task.Delay(20, Ct);
+        while (log.Of<FileCompleted>().Count(c => c.IsRecopy) < 2 && DateTime.UtcNow < limit) await Task.Delay(20, Ct);
         var completed = log.Of<FileCompleted>().ToList();
-        Assert.Equal(2, completed.Count(c => !c.Repeat));       // lo que se cobra
-        Assert.Equal(2, completed.Count(c => c.Repeat));
+        Assert.Equal(2, completed.Count(c => !c.IsRecopy));       // lo que se cobra
+        Assert.Equal(2, completed.Count(c => c.IsRecopy));
     }
 
     [Fact]
@@ -145,8 +145,8 @@ public sealed class RecopyTests
         var d = Assert.Single(target.GetDelivered());
         Assert.Equal(fromB, d.SourcePath);                      // el registro sabe de dónde vino la última copia
         Assert.Equal(2, d.Copies);
-        await log.WaitForAsync(e => e is FileCompleted { Repeat: true }, Timeout);
-        Assert.Equal(1, log.Of<FileCompleted>().Count(c => !c.Repeat));   // lo que se cobra
+        await log.WaitForAsync(e => e is FileCompleted { IsRecopy: true }, Timeout);
+        Assert.Equal(1, log.Of<FileCompleted>().Count(c => !c.IsRecopy));   // lo que se cobra
     }
 
     [Fact]

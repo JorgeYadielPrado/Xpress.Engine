@@ -7,22 +7,24 @@
         <member name="T:Xpress.Engine.Devices.AutoAttachExtensions">
             <summary>Auto-attach for any .NET app (console, WPF, Avalonia…), without ASP.NET: every device that appears is activated as a target and every one that comes back reattaches to its session. <code> await using var engine = CopyEngine.Create(); await using var devices = engine.AutoAttach(); // with the default policy </code></summary>
         </member>
-        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan})">
+        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)">
             <summary>Starts attaching with <see cref="T:Xpress.Engine.Devices.DefaultAttachPolicy" /> over <paramref name="provider" /> (default <see cref="P:Xpress.Engine.Devices.DeviceProvider.Default" />). To stop, dispose what is returned.</summary>
             <param name="engine">The engine that receives the targets.</param>
             <param name="provider">Where devices come from.</param>
             <param name="configure">To subscribe to the attachment events before the first check.</param>
             <param name="interval">How often it checks (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />).</param>
+            <param name="stopping">Also stops the scan when cancelled (the app closing); what is returned must still be closed.</param>
         </member>
-        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach``1(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{``0},System.Action{Xpress.Engine.Devices.DeviceAttacher{``0}},System.Nullable{System.TimeSpan})">
+        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach``1(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{``0},System.Action{Xpress.Engine.Devices.DeviceAttacher{``0}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)">
             <summary>Starts attaching with the app's policy (which ones, with what configuration).</summary>
             <param name="engine">The engine that receives the targets.</param>
             <param name="policy">Which devices there are and how they are activated.</param>
             <param name="configure">To subscribe to the attachment events before the first check.</param>
             <param name="interval">How often it checks (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />).</param>
+            <param name="stopping">Also stops the scan when cancelled (the app closing); what is returned must still be closed.</param>
         </member>
         <member name="T:Xpress.Engine.Devices.AutoAttachment`1">
-            <summary>An auto-attach in progress (<see cref="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan})" />). Disposing it stops checking and waits for it to finish; targets already attached stay.</summary>
+            <summary>An auto-attach in progress (<see cref="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)" />). Disposing it stops checking and waits for it to finish; targets already attached stay.</summary>
         </member>
         <member name="P:Xpress.Engine.Devices.AutoAttachment`1.Attacher">
             <summary>The attachment, with its events (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />…).</summary>
@@ -50,11 +52,11 @@
         </member>
         <member name="T:Xpress.Engine.Devices.DeviceAttacher`1">
             <summary>Activates every device that appears as a target, without the operator touching anything. If one that was disconnected comes back, registering it again lets the engine reattach it to its session (marker or identity). It knows nothing about settings or texts: it reports what happens through events.</summary>
-            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on.</remarks>
+            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on. The same can be read with <c>await foreach</c> (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)" />).</remarks>
         </member>
         <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.#ctor(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{`0})">
             <summary>Activates every device that appears as a target, without the operator touching anything. If one that was disconnected comes back, registering it again lets the engine reattach it to its session (marker or identity). It knows nothing about settings or texts: it reports what happens through events.</summary>
-            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on.</remarks>
+            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on. The same can be read with <c>await foreach</c> (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)" />).</remarks>
         </member>
         <member name="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval">
             <summary>Default check interval.</summary>
@@ -76,6 +78,102 @@
         </member>
         <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned">
             <summary>A check finished, with the devices that were there.</summary>
+        </member>
+        <member name="F:Xpress.Engine.Devices.DeviceAttacher`1.EventCapacity">
+            <summary>How many notices each reader keeps if it does not read them; beyond that, the oldest are lost.</summary>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)">
+            <summary>The attacher's notices from now on, to read with <c>await foreach</c>: the same as its events (<see cref="T:Xpress.Engine.Devices.DeviceAttached`1" />, <see cref="T:Xpress.Engine.Devices.DeviceAttachFailed`1" />…). It ends when the scan stops (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})" />) or when <paramref name="cancellationToken" /> is cancelled. If they are not read, the last <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.EventCapacity" /> are kept.</summary>
+            <param name="cancellationToken">To stop reading.</param>
+        </member>
+        <member name="T:Xpress.Engine.Devices.AttachEvent`1">
+            <summary>What the attacher reports (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)" />): the same notices as its .NET events, to read with <c>await foreach</c>.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceAttached`1">
+            <summary>It was activated as a target (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />).</summary>
+            <param name="Device">The device.</param>
+            <param name="Target">Its target in the engine.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttached`1.#ctor(`0,Xpress.Engine.Copy.Target)">
+            <summary>It was activated as a target (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />).</summary>
+            <param name="Device">The device.</param>
+            <param name="Target">Its target in the engine.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceAttached`1.Device">
+            <summary>The device.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceAttached`1.Target">
+            <summary>Its target in the engine.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceAttachFailed`1">
+            <summary>It could not be activated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.AttachFailed" />).</summary>
+            <param name="Device">The device.</param>
+            <param name="Error">Why.</param>
+            <param name="WillRetry">It is tried again on the next scan (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />): it is a warning, not a failure.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceAttachFailed`1.#ctor(`0,System.Exception,System.Boolean)">
+            <summary>It could not be activated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.AttachFailed" />).</summary>
+            <param name="Device">The device.</param>
+            <param name="Error">Why.</param>
+            <param name="WillRetry">It is tried again on the next scan (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />): it is a warning, not a failure.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceAttachFailed`1.Device">
+            <summary>The device.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceAttachFailed`1.Error">
+            <summary>Why.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceAttachFailed`1.WillRetry">
+            <summary>It is tried again on the next scan (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />): it is a warning, not a failure.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceFolderRestored`1">
+            <summary>Its working folder had been deleted and was created again (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestored" />).</summary>
+            <param name="Device">The device.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceFolderRestored`1.#ctor(`0)">
+            <summary>Its working folder had been deleted and was created again (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestored" />).</summary>
+            <param name="Device">The device.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceFolderRestored`1.Device">
+            <summary>The device.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1">
+            <summary>Its working folder could not be recreated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestoreFailed" />).</summary>
+            <param name="Device">The device.</param>
+            <param name="Error">Why.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1.#ctor(`0,System.Exception)">
+            <summary>Its working folder could not be recreated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestoreFailed" />).</summary>
+            <param name="Device">The device.</param>
+            <param name="Error">Why.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1.Device">
+            <summary>The device.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1.Error">
+            <summary>Why.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceScanFailed`1">
+            <summary>A whole scan failed; the next one runs anyway (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />).</summary>
+            <param name="Error">Why.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceScanFailed`1.#ctor(System.Exception)">
+            <summary>A whole scan failed; the next one runs anyway (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />).</summary>
+            <param name="Error">Why.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceScanFailed`1.Error">
+            <summary>Why.</summary>
+        </member>
+        <member name="T:Xpress.Engine.Devices.DeviceScanFinished`1">
+            <summary>A scan finished (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned" />).</summary>
+            <param name="Devices">The devices there were.</param>
+        </member>
+        <member name="M:Xpress.Engine.Devices.DeviceScanFinished`1.#ctor(System.Collections.Generic.IReadOnlyList{`0})">
+            <summary>A scan finished (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned" />).</summary>
+            <param name="Devices">The devices there were.</param>
+        </member>
+        <member name="P:Xpress.Engine.Devices.DeviceScanFinished`1.Devices">
+            <summary>The devices there were.</summary>
         </member>
         <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})">
             <summary>Checks every <paramref name="interval" /> (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />) until stopped.</summary>

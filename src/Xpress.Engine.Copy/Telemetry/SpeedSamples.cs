@@ -1,8 +1,8 @@
 namespace Xpress.Engine.Copy.Internal;
 
 /// <summary>
-/// Velocidad del momento por muestras, como el Copier: la ventana (<see cref="EngineOptions.SpeedWindow"/>)
-/// se parte en <see cref="EngineOptions.SpeedSamples"/> muestras de la misma duración y la velocidad
+/// Velocidad del momento por muestras, como el Copier: la ventana (<see cref="TelemetryOptions.SpeedWindow"/>)
+/// se parte en <see cref="TelemetryOptions.SpeedSamples"/> muestras de la misma duración y la velocidad
 /// es la media de las ya cerradas. El número no cambia con cada pulso de telemetría, solo al cerrar
 /// una muestra, así que no baila con cada intervalo. Antes de cerrar la primera se usa la muestra
 /// abierta: la velocidad es real desde el primer pulso, sin la rampa de tres segundos que se comía

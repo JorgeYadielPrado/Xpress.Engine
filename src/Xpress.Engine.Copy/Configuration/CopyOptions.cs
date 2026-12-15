@@ -166,4 +166,18 @@ public sealed record CopyOptions
     /// <see cref="MoveOptions"/>). Por defecto null: se copia. Solo con <see cref="CopyMode.Copy"/>.
     /// </summary>
     public MoveOptions? Move { get; init; }
+
+    /// <summary>
+    /// Comprueba estas opciones sin copiar nada: devuelve el código del primer problema, o null si valen.
+    /// Es lo mismo que mira <see cref="CopyEngine.Copy(IEnumerable{string}, IEnumerable{Target}, CopyOptions?)"/>,
+    /// salvo lo que depende del engine y de los destinos (la papelera para mover a ella y que los
+    /// destinos sean carpetas).
+    /// </summary>
+    public MessageCode? Validate()
+    {
+        if (Retries < 0) return MessageCode.RetriesNegative;
+        if (RetryDelays is null || RetryDelays.Any(d => d < TimeSpan.Zero)) return MessageCode.RetryDelaysNegative;
+        if (Move is not null && Mode != CopyMode.Copy) return MessageCode.MoveOnlyCopy;
+        return null;
+    }
 }

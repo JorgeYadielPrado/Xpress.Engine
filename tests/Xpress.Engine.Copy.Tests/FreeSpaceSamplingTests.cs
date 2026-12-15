@@ -121,7 +121,7 @@ public sealed class FreeSpaceSamplingTests
 
     private static CopyEngine CreateEngine(TimeSpan interval)
     {
-        var engine = CopyEngine.Create(new EngineOptions { TelemetryInterval = TimeSpan.FromMilliseconds(20) });
+        var engine = CopyEngine.Create(new EngineOptions { Telemetry = new() { Interval = TimeSpan.FromMilliseconds(20) } });
         engine.Timings.FreeSpaceInterval = interval;
         return engine;
     }
@@ -210,7 +210,7 @@ public sealed class FreeSpaceSamplingTests
             Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
         // Sin pulsos de fondo: la única medida posible es la del hueco entre ficheros.
-        await using var engine = CopyEngine.Create(new EngineOptions { TelemetryInterval = TimeSpan.FromHours(1) });
+        await using var engine = CopyEngine.Create(new EngineOptions { Telemetry = new() { Interval = TimeSpan.FromHours(1) } });
         engine.Timings.FreeSpaceInterval = TimeSpan.FromMilliseconds(1);
         var target = engine.AddTarget(driver);
 

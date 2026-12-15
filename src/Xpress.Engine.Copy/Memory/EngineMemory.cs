@@ -23,7 +23,7 @@ public sealed class EngineMemory
     public long NativeLiveBytes => _ram.NativeLiveBytes();
 
     /// <summary>
-    /// Nivel de memoria con el que se creó el engine (ver <see cref="EngineOptions.Preset"/>). Un
+    /// Nivel de memoria con el que se creó el engine (ver <see cref="MemoryOptions.Preset"/>). Un
     /// preset se resuelve para este equipo y no deja valores sueltos a medias.
     /// </summary>
     public MemoryPreset Preset => _ram.Preset;
@@ -42,7 +42,7 @@ public sealed class EngineMemory
     /// </summary>
     public bool Apply(MemoryProfile profile) => _ram.Apply(profile);
 
-    /// <summary>«Limitar RAM» (ver <see cref="EngineOptions.LimitRam"/>). Se puede cambiar en marcha.</summary>
+    /// <summary>«Limitar RAM» (ver <see cref="MemoryOptions.LimitRam"/>). Se puede cambiar en marcha.</summary>
     public bool LimitRam
     {
         get => _ram.LimitRam;
@@ -50,7 +50,7 @@ public sealed class EngineMemory
     }
 
     /// <summary>
-    /// Qué hace el lector con un destino lento a mitad de fichero (ver <see cref="EngineOptions.MemoryMode"/>).
+    /// Qué hace el lector con un destino lento a mitad de fichero (ver <see cref="MemoryOptions.Mode"/>).
     /// Se puede cambiar en marcha; afecta a los ficheros que empiecen después.
     /// </summary>
     public MemoryMode Mode
@@ -59,21 +59,21 @@ public sealed class EngineMemory
         set => _ram.Mode = value;
     }
 
-    /// <summary>«RAM por proceso» (ver <see cref="EngineOptions.ProcessRam"/>). Se puede cambiar en marcha.</summary>
+    /// <summary>«RAM por proceso» (ver <see cref="MemoryOptions.ProcessRam"/>). Se puede cambiar en marcha.</summary>
     public long ProcessRam
     {
         get => _ram.ProcessRam;
         set => _ram.ProcessRam = value;
     }
 
-    /// <summary>«RAM extra por proceso» (ver <see cref="EngineOptions.ExtraRam"/>). Se puede cambiar en marcha.</summary>
+    /// <summary>«RAM extra por proceso» (ver <see cref="MemoryOptions.ExtraRam"/>). Se puede cambiar en marcha.</summary>
     public long ExtraRam
     {
         get => _ram.ExtraRam;
         set => _ram.ExtraRam = value;
     }
 
-    /// <summary>«RAM libre» (ver <see cref="EngineOptions.KeepFreeRam"/>). Se puede cambiar en marcha.</summary>
+    /// <summary>«RAM libre» (ver <see cref="MemoryOptions.KeepFreeRam"/>). Se puede cambiar en marcha.</summary>
     public long KeepFreeRam
     {
         get => _ram.KeepFreeRam;

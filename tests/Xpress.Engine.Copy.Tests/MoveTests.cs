@@ -335,7 +335,7 @@ public sealed class MoveTests
 
         JournalSession? saved = null;
         {
-            await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+            await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
             engine.Timings.JournalDelay = TimeSpan.Zero;
             var ta = engine.AddTarget(a.Path);
             var tb = engine.AddTarget(b.Path);

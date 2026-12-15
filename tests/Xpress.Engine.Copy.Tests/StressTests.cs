@@ -41,7 +41,7 @@ public sealed class StressTests
         var dirs = Enumerable.Range(0, 5).Select(i => new TempDir($"stress{seed}-t{i}")).ToList();
         try
         {
-            await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 1.MB(), SharedChunk = 64.KB(), BlockMemory = memory });
+            await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), Memory = new() { SharedRam = 1.MB(), Blocks = memory } });
             await using var log = await EventLog.StartAsync(engine);
             // Dos teléfonos de mentira (MTP: solo en orden, tamaño declarado, id que cambia al renombrar).
             var phones = new[] { new FakeMtpDriver(), new FakeMtpDriver() };

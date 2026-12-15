@@ -20,11 +20,12 @@ public static class AutoAttachExtensions
     /// <param name="provider">De dónde salen los dispositivos.</param>
     /// <param name="configure">Para suscribirse a los eventos del enganche antes de la primera revisión.</param>
     /// <param name="interval">Cada cuánto se revisa (por defecto <see cref="DeviceAttacher{TDevice}.DefaultInterval"/>).</param>
+    /// <param name="stopping">Para la revisión también al cancelarse (el cierre de la app); igualmente hay que cerrar lo devuelto.</param>
     public static AutoAttachment<DeviceInfo> AutoAttach(this ICopyEngine engine, IDeviceProvider? provider = null,
-        Action<DeviceAttacher<DeviceInfo>>? configure = null, TimeSpan? interval = null)
+        Action<DeviceAttacher<DeviceInfo>>? configure = null, TimeSpan? interval = null, CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        return engine.AutoAttach(new DefaultAttachPolicy(engine, provider ?? DeviceProvider.Default), configure, interval);
+        return engine.AutoAttach(new DefaultAttachPolicy(engine, provider ?? DeviceProvider.Default), configure, interval, stopping);
     }
 
     /// <summary>Empieza a enganchar con la política de la app (cuáles, con qué configuración).</summary>
@@ -32,27 +33,29 @@ public static class AutoAttachExtensions
     /// <param name="policy">Qué dispositivos hay y cómo se activan.</param>
     /// <param name="configure">Para suscribirse a los eventos del enganche antes de la primera revisión.</param>
     /// <param name="interval">Cada cuánto se revisa (por defecto <see cref="DeviceAttacher{TDevice}.DefaultInterval"/>).</param>
+    /// <param name="stopping">Para la revisión también al cancelarse (el cierre de la app); igualmente hay que cerrar lo devuelto.</param>
     public static AutoAttachment<TDevice> AutoAttach<TDevice>(this ICopyEngine engine, IAttachPolicy<TDevice> policy,
-        Action<DeviceAttacher<TDevice>>? configure = null, TimeSpan? interval = null)
+        Action<DeviceAttacher<TDevice>>? configure = null, TimeSpan? interval = null, CancellationToken stopping = default)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(policy);
         var attacher = new DeviceAttacher<TDevice>(engine, policy);
         configure?.Invoke(attacher);
-        return new AutoAttachment<TDevice>(attacher, interval);
+        return new AutoAttachment<TDevice>(attacher, interval, stopping);
     }
 }
 
 /// <summary>
-/// Un auto-enganche en marcha (<see cref="AutoAttachExtensions.AutoAttach(ICopyEngine, IDeviceProvider?, Action{DeviceAttacher{DeviceInfo}}?, TimeSpan?)"/>).
+/// Un auto-enganche en marcha (<see cref="AutoAttachExtensions.AutoAttach(ICopyEngine, IDeviceProvider?, Action{DeviceAttacher{DeviceInfo}}?, TimeSpan?, CancellationToken)"/>).
 /// Cerrarlo para la revisión y espera a que termine; los destinos ya enganchados se quedan.
 /// </summary>
 public sealed class AutoAttachment<TDevice> : IAsyncDisposable
 {
-    private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationTokenSource _stop;
 
-    internal AutoAttachment(DeviceAttacher<TDevice> attacher, TimeSpan? interval)
+    internal AutoAttachment(DeviceAttacher<TDevice> attacher, TimeSpan? interval, CancellationToken stopping)
     {
+        _stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         Attacher = attacher;
         Completion = attacher.Start(_stop.Token, interval);
     }

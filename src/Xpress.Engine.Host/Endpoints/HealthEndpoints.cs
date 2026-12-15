@@ -22,7 +22,7 @@ internal static class HealthEndpoints
                 // La cifra del engine es contabilidad; la del proceso es la real.
                 Memory: new HealthMemoryView(
                     Mode: EngineStatus.MemoryModeText(engine),
-                    BlockMemory: engine.Options.BlockMemory == BlockMemory.Native ? "native" : "managed",
+                    BlockMemory: engine.Options.Memory.Blocks == BlockMemory.Native ? "native" : "managed",
                     NativeLive: engine.Memory.NativeLiveBytes,
                     snapshot.SharedRamInUse,
                     snapshot.SharedRamCapacity,

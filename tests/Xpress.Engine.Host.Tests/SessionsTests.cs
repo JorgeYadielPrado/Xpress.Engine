@@ -26,7 +26,7 @@ public sealed class SessionsTests : IDisposable
         var src = Folder("src-" + Path.GetFileName(device));
         await File.WriteAllBytesAsync(Path.Combine(src, "a.bin"), new byte[1000], Ct);
         await File.WriteAllBytesAsync(Path.Combine(src, "b.bin"), new byte[2000], Ct);
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = sessions.JournalPath });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = sessions.JournalPath } });
         var target = engine.AddTarget(device);
         await engine.Copy([src], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct);
         return target.SessionId;

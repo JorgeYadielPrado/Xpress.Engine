@@ -57,10 +57,13 @@ internal sealed partial class Settings
             {
                 CopyEmptyFiles = CopyEmptyFiles,
                 SharedChunk = SharedChunkMb * 1024L * 1024,
-                BlockMemory = ToBlockMemory(BlockMemory),
-                WatchFolders = WatchFolders,
-                RecordOutsideDeletes = RecordOutsideDeletes,
-                RecordOutsideCopies = RecordOutsideCopies,
+                Memory = options.Memory with { Blocks = ToBlockMemory(BlockMemory) },
+                Explorer = options.Explorer with
+                {
+                    WatchFolders = WatchFolders,
+                    RecordOutsideDeletes = RecordOutsideDeletes,
+                    RecordOutsideCopies = RecordOutsideCopies,
+                },
                 SessionMarkerValidity = TimeSpan.FromHours(SessionValidityHours),
             };
     }
@@ -69,10 +72,10 @@ internal sealed partial class Settings
     private bool CopyRestartRequired(CopyEngine? engine) => engine is not null && (
         engine.Options.CopyEmptyFiles != CopyEmptyFiles
         || engine.Options.SharedChunk != SharedChunkMb * 1024L * 1024
-        || engine.Options.BlockMemory != ToBlockMemory(BlockMemory)
-        || engine.Options.WatchFolders != WatchFolders
-        || engine.Options.RecordOutsideDeletes != RecordOutsideDeletes
-        || engine.Options.RecordOutsideCopies != RecordOutsideCopies
+        || engine.Options.Memory.Blocks != ToBlockMemory(BlockMemory)
+        || engine.Options.Explorer.WatchFolders != WatchFolders
+        || engine.Options.Explorer.RecordOutsideDeletes != RecordOutsideDeletes
+        || engine.Options.Explorer.RecordOutsideCopies != RecordOutsideCopies
         || engine.Options.SessionMarkerValidity != TimeSpan.FromHours(SessionValidityHours));
 
     public static Xpress.Engine.Copy.BlockMemory ToBlockMemory(string? mode) =>

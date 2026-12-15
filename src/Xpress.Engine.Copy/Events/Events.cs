@@ -31,11 +31,11 @@ public abstract record CopyEvent
 /// <summary>Un fichero empieza a escribirse en un destino.</summary>
 public sealed record FileStarted(TransferInfo Transfer) : CopyEvent;
 /// <param name="Transfer">El fichero y su destino.</param>
-/// <param name="Repeat">
+/// <param name="IsRecopy">
 /// Ya se había entregado a este destino en la sesión (lo borraron en el dispositivo y se volvió a
 /// tirar): se copió otra vez, pero no es una entrega nueva y no debe contarse ni cobrarse.
 /// </param>
-public sealed record FileCompleted(TransferInfo Transfer, bool Repeat = false) : CopyEvent;
+public sealed record FileCompleted(TransferInfo Transfer, bool IsRecopy = false) : CopyEvent;
 
 /// <summary>Un fichero entregado a un destino en la sesión (una entrada por fichero, nunca repetida).</summary>
 /// <param name="RelativePath">Ruta dentro del destino (la clave: una entrada por ruta).</param>

@@ -159,18 +159,6 @@ public sealed partial class CopyEngine
         if (!capabilities.Renames)
             throw Texts.Error(m => new ArgumentException(m), MessageCode.DriverCannotRename);
         ValidateWriteMode(config, capabilities);
-        if (config.SmallFileLimit <= 0)
-            throw Texts.Error(m => new ArgumentException(m), MessageCode.SmallFileLimitOutOfRange);
-        switch (config.Read)
-        {
-            case SharedRead { MaxRam: <= 0 }:
-                throw Texts.Error(m => new ArgumentException(m), MessageCode.SharedMaxRamPositive);
-            case IsolatedRead isolated when isolated.Chunk <= 0 || isolated.Chunk > int.MaxValue / 2:
-                throw Texts.Error(m => new ArgumentException(m), MessageCode.IsolatedChunkOutOfRange);
-            case IsolatedRead isolated when isolated.Chunk > isolated.MaxRam:
-                throw Texts.Error(m => new ArgumentException(m), MessageCode.IsolatedChunkTooBig);
-            case null:
-                throw Texts.Error(m => new ArgumentException(m), MessageCode.ReadRequired);
-        }
+        if (config.Validate() is { } invalid) throw Texts.Error(m => new ArgumentException(m), invalid);
     }
 }

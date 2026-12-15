@@ -204,7 +204,7 @@ public sealed class TargetDriverTests
         var show = MakeShow(src, files: 4, size: 1_000_000);
         var phone = new FakeMtpDriver();
         // Con poca RAM por destino el lector no puede adelantar más de un fichero: la prueba no depende de la máquina.
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), LimitRam = true, ProcessRam = 64.KB(), ExtraRam = 0 });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), Memory = new() { LimitRam = true, ProcessRam = 64.KB(), ExtraRam = 0 } });
         var target = engine.AddTarget(phone, Config(isolated));
         var sawPausing = false;
         var inCourse = 0;

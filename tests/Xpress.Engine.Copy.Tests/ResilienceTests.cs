@@ -29,8 +29,8 @@ public sealed class ResilienceTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            TelemetryInterval = TimeSpan.FromMilliseconds(20),
             CopyEmptyFiles = true,
+            Telemetry = new() { Interval = TimeSpan.FromMilliseconds(20) },
         }, new EngineServices { Io = io });
         io.TelemetryTick = () => throw new InvalidOperationException("tick roto");
 
@@ -57,7 +57,7 @@ public sealed class ResilienceTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            TelemetryInterval = TimeSpan.FromMilliseconds(20),
+            Telemetry = new() { Interval = TimeSpan.FromMilliseconds(20) },
         }, new EngineServices { Io = io });
         io.TelemetryTick = () => throw new InvalidOperationException("tick roto");
         await WaitUntilAsync(() => engine.GetSnapshot().Health?.State != EngineHealth.Healthy,

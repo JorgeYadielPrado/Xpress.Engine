@@ -107,7 +107,7 @@ nada por detrás. Avanzado no impone valores y usa los ajustes explícitos.
 |---|---|---|
 | Búfer | `byte[]` en el heap del GC | Páginas del sistema (`mmap`/`munmap` en macOS y Linux, `VirtualAlloc`/`VirtualFree` en Windows) |
 | Devolver la RAM | Vaciar el pool + GC completo con compactación (también con trabajo en curso) | Vaciar el pool la devuelve en el acto; solo en reposo, un GC normal sin compactar para lo demás del motor |
-| Ajuste | `EngineOptions.BlockMemory`, en el Host `blockMemory` (`managed`/`native`); vale al reiniciar | |
+| Ajuste | `EngineOptions.Memory.Blocks`, en el Host `blockMemory` (`managed`/`native`); vale al reiniciar | |
 
 **Por qué páginas y no `NativeMemory.AlignedAlloc`:** el `malloc` de macOS se queda con lo liberado de
 hasta ~8 MB (sus zonas de bloques medianos). Medido: con 0 bytes nativos vivos, la huella del

@@ -69,7 +69,7 @@ public sealed class MemoryPresetTests
     public async Task Creating_the_engine_with_a_preset_applies_its_resolved_values()
     {
         var expected = MemoryPresets.For(MemoryPreset.Basic, Internal.MemoryManager.MachineRam())!;
-        await using var engine = CopyEngine.Create(new EngineOptions { Preset = MemoryPreset.Basic });
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
 
         Assert.Equal(MemoryPreset.Basic, engine.Memory.Preset);
         Assert.Equal(expected, engine.Memory.Profile);
@@ -84,7 +84,7 @@ public sealed class MemoryPresetTests
     [Fact]
     public async Task Changing_preset_updates_hot_values_and_reports_the_ceiling_for_a_restart()
     {
-        await using var engine = CopyEngine.Create(new EngineOptions { Preset = MemoryPreset.Basic });
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
         var balanced = MemoryPresets.For(MemoryPreset.Balanced, Internal.MemoryManager.MachineRam())!;
 
         var restart = engine.Memory.Apply(balanced);
@@ -101,7 +101,7 @@ public sealed class MemoryPresetTests
     [Fact]
     public async Task A_preset_cannot_be_left_half_applied_by_the_caller()
     {
-        await using var engine = CopyEngine.Create(new EngineOptions { Preset = MemoryPreset.Basic });
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
         var wrong = new MemoryProfile(MemoryPreset.Balanced, MemoryMode.Bounded, 1 * Gb, 256 * Mb, 0, 0, true);
 
         engine.Memory.Apply(wrong);

@@ -13,8 +13,6 @@ public sealed partial class CopyEngine
     private void ValidateMove(CopyOptions options)
     {
         if (options.Move is not { } move) return;
-        if (options.Mode != CopyMode.Copy)
-            throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.MoveOnlyCopy);
         if (move.Removal == SourceRemoval.Recycle && _recycleBin is null)
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.MoveNeedsRecycleBin);
     }

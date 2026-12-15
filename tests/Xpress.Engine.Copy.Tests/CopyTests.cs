@@ -73,7 +73,7 @@ public sealed class CopyTests
         using var isolated = new TempDir("iso");
         var show = MakeShow(src);
 
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 1.MB(), SharedChunk = 64.KB(), CopyEmptyFiles = true });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), CopyEmptyFiles = true, Memory = new() { SharedRam = 1.MB() } });
         var t1 = engine.AddTarget(shared1.Path, new TargetConfig { Read = Read.Shared(maxRam: 256.KB()) });
         var t2 = engine.AddTarget(shared2.Path);
         var t3 = engine.AddTarget(isolated.Path, new TargetConfig { Read = Read.Isolated(chunk: 48.KB(), maxRam: 256.KB()) });
@@ -222,7 +222,7 @@ public sealed class CopyTests
         using var b = new TempDir("b");
         var file = src.File("movie.bin", 32 * 1024 * 1024);
 
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 8.MB(), SharedChunk = 1.MB() });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 1.MB(), Memory = new() { SharedRam = 8.MB() } });
         var ta = engine.AddTarget(a.Path);
         var tb = engine.AddTarget(b.Path, new TargetConfig { Read = Read.Shared(maxRam: 2.MB()) });
 
@@ -266,7 +266,7 @@ public sealed class CopyTests
         var dirs = Enumerable.Range(0, 5).Select(i => new TempDir($"t{i}")).ToList();
         try
         {
-            await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 2.MB(), SharedChunk = 512.KB() });
+            await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 512.KB(), Memory = new() { SharedRam = 2.MB() } });
             var result = await engine.Copy([file], dirs.Select(d => engine.AddTarget(d.Path)))
                 .Completion.WaitAsync(Timeout, Ct);
 
@@ -346,10 +346,10 @@ public sealed class CopyTests
         using var b = new TempDir("b");
         var file = src.File("a.bin", 10);
 
-        Assert.Throws<ArgumentException>(() => CopyEngine.Create(new EngineOptions { SharedRam = 4.MB() }));   // 7 MB no cabe en 4 MB
+        Assert.Throws<ArgumentException>(() => CopyEngine.Create(new EngineOptions { Memory = new() { SharedRam = 4.MB() } }));   // 7 MB no cabe en 4 MB
         Assert.Throws<ArgumentException>(() => CopyEngine.Create(new EngineOptions { SharedChunk = 0 }));
 
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 4.MB(), SharedChunk = 1.MB() });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 1.MB(), Memory = new() { SharedRam = 4.MB() } });
         Assert.Throws<ArgumentException>(() =>
             engine.AddTarget(b.Path, new TargetConfig { Read = Read.Isolated(chunk: 8.MB(), maxRam: 4.MB()) }));
 
@@ -365,9 +365,9 @@ public sealed class CopyTests
     public void Defaults_match_the_design()
     {
         var engine = new EngineOptions();
-        Assert.Null(engine.SharedRam);                        // automático: RAM total − reserva
-        Assert.Equal(MemoryMode.Bounded, engine.MemoryMode);  // como el Copier: cola acotada
-        Assert.Equal(1.GB(), engine.KeepFreeRam);
+        Assert.Null(engine.Memory.SharedRam);                        // automático: RAM total − reserva
+        Assert.Equal(MemoryMode.Bounded, engine.Memory.Mode);  // como el Copier: cola acotada
+        Assert.Equal(1.GB(), engine.Memory.KeepFreeRam);
 
         var target = new TargetConfig();
         Assert.Equal(Read.Shared(), target.Read);            // por defecto, la RAM por proceso

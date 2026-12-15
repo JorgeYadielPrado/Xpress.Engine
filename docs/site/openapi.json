@@ -2683,7 +2683,7 @@
           "path",
           "size",
           "at",
-          "repeat",
+          "isRecopy",
           "failed",
           "deleted"
         ],
@@ -2700,7 +2700,7 @@
             "type": "string",
             "format": "date-time"
           },
-          "repeat": {
+          "isRecopy": {
             "type": "boolean"
           },
           "failed": {

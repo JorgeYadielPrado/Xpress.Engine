@@ -75,13 +75,8 @@ public sealed class MemoryModeTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            SharedRam = 8L * Chunk,
             SharedChunk = Chunk,
-            ProcessRam = cap,
-            ExtraRam = 0,
-            KeepFreeRam = 0,
-            MemoryProbe = probe,
-            MemoryMode = MemoryMode.Bounded,
+            Memory = new() { SharedRam = 8L * Chunk, ProcessRam = cap, ExtraRam = 0, KeepFreeRam = 0, Probe = probe, Mode = MemoryMode.Bounded },
         }, new EngineServices { Io = io });
         var target = engine.AddTarget(dst.Path);
         long worst = 0;
@@ -111,11 +106,8 @@ public sealed class MemoryModeTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            SharedRam = 8L * Chunk,
             SharedChunk = Chunk,
-            ProcessRam = cap,
-            ExtraRam = 0,
-            MemoryMode = MemoryMode.Throughput,
+            Memory = new() { SharedRam = 8L * Chunk, ProcessRam = cap, ExtraRam = 0, Mode = MemoryMode.Throughput },
         }, new EngineServices { Io = io });
         var target = engine.AddTarget(dst.Path);
         long worst = 0;
@@ -148,7 +140,7 @@ public sealed class MemoryModeTests
         var writes = 0;
 
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 8L * Chunk, SharedChunk = Chunk }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { SharedRam = 8L * Chunk } }, new EngineServices { Io = io });
         engine.Timings.MaintainMinRetained = 0;   // en el test los búferes son pequeños; no esperamos a 64 MB
         // Solo el mantenimiento que llama el test: el de fondo podría vaciar el pool antes de mirarlo.
         engine.Timings.MaintenanceInterval = TimeSpan.FromHours(1);

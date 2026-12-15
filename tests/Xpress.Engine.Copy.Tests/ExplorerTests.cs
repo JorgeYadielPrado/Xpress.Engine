@@ -358,7 +358,7 @@ public sealed class ExplorerTests
     {
         using var dst = new TempDir("dst");
         dst.File("Show/a.bin", 1_000, seed: 1);
-        await using var engine = CopyEngine.Create(new EngineOptions { WatchFolders = false });
+        await using var engine = CopyEngine.Create(new EngineOptions { Explorer = new() { WatchFolders = false } });
         var target = engine.AddTarget(dst.Path);
         using var watch = target.Explorer.Watch("Show");
         Assert.False(watch.IsWatching);
@@ -464,7 +464,7 @@ public sealed class ExplorerTests
     {
         using var dst = new TempDir("dst");
         for (var i = 0; i < 10; i++) dst.File($"C{i}/f.bin", 10, seed: i);
-        await using var engine = CopyEngine.Create(new EngineOptions { ExplorerCacheMaxFolders = 3 });
+        await using var engine = CopyEngine.Create(new EngineOptions { Explorer = new() { CacheMaxFolders = 3 } });
         var target = engine.AddTarget(dst.Path, new TargetConfig { IndexDepth = IndexDepth.Full });
 
         await Until(() => target.Explorer.Index is { Complete: true, Folders: <= 3 }, "tope de caché");
@@ -482,7 +482,7 @@ public sealed class ExplorerTests
         using var dst = new TempDir("dst");
         Directory.CreateDirectory(Path.Combine(dst.Path, "Fotos"));
         src.File("Fotos/nueva.bin", 1_000, seed: 3);
-        await using var engine = CopyEngine.Create(new EngineOptions { WatchFolders = false });
+        await using var engine = CopyEngine.Create(new EngineOptions { Explorer = new() { WatchFolders = false } });
         var target = engine.AddTarget(dst.Path, new TargetConfig { VirtualExplorer = true });
 
         Assert.Empty(target.Explorer.Browse("Fotos").Entries);
@@ -509,7 +509,7 @@ public sealed class ExplorerTests
     {
         using var dst = new TempDir("dst");
         dst.File("Fotos/vista.bin", 10, seed: 1);
-        await using var engine = CopyEngine.Create(new EngineOptions { WatchFolders = false });
+        await using var engine = CopyEngine.Create(new EngineOptions { Explorer = new() { WatchFolders = false } });
         var target = engine.AddTarget(dst.Path, new TargetConfig { VirtualExplorer = true });
         Assert.Equal(["vista.bin"], target.Explorer.Browse("Fotos").Entries.Select(e => e.Name));
 
@@ -632,7 +632,7 @@ public sealed class ExplorerTests
     {
         using var dst = new TempDir("dst");
         dst.File("Show/a.bin", 1_000, seed: 1);
-        await using var engine = CopyEngine.Create(new EngineOptions { ExplorerCache = false });
+        await using var engine = CopyEngine.Create(new EngineOptions { Explorer = new() { Cache = false } });
         var target = engine.AddTarget(dst.Path);
         var listing = target.Explorer.Browse();
         Assert.False(listing.FromCache);
@@ -655,7 +655,7 @@ public sealed class ExplorerTests
         dst.File("Show/T1/y.bin", 600, seed: 6);
         dst.File("Show/T2/z.bin", 700, seed: 7);
         var history = Path.Combine(data.Path, "historial");
-        await using (var engine = CopyEngine.Create(new EngineOptions { HistoryDir = history }))
+        await using (var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = history } }))
         {
             var target = engine.AddTarget(dst.Path);
             target.Explorer.Browse("Show");
@@ -687,7 +687,7 @@ public sealed class ExplorerTests
         using var data = new TempDir("data");
         dst.File("Show/a.bin", 1_000, seed: 1);
         var history = Path.Combine(data.Path, "historial");
-        await using (var engine = CopyEngine.Create(new EngineOptions { HistoryDir = history, RecordOutsideDeletes = false }))
+        await using (var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = history }, Explorer = new() { RecordOutsideDeletes = false } }))
         {
             var target = engine.AddTarget(dst.Path);
             target.Explorer.Browse("Show");
@@ -706,7 +706,7 @@ public sealed class ExplorerTests
         dst.File("Fotos/2024/playa.jpg", 2_500, seed: 2);
         dst.File("Musica/tema.mp3", 800, seed: 3);
         var history = Path.Combine(data.Path, "historial");
-        await using (var engine = CopyEngine.Create(new EngineOptions { HistoryDir = history }))
+        await using (var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = history } }))
         {
             var target = engine.AddTarget(dst.Path);
             // Carpetas calientes (las que el explorador está mirando): se leen una vez y se vigilan.
@@ -739,7 +739,7 @@ public sealed class ExplorerTests
         dst.File("Fotos/vieja.jpg", 3_000_000, seed: 1);
         Directory.CreateDirectory(Path.Combine(dst.Path, "Pelis"));
         var history = Path.Combine(data.Path, "historial");
-        await using (var engine = CopyEngine.Create(new EngineOptions { HistoryDir = history }))
+        await using (var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = history } }))
         {
             var target = engine.AddTarget(dst.Path);
             // Carpetas calientes: se leen una vez y se vigilan; no se recorre el volumen entero.
@@ -759,12 +759,22 @@ public sealed class ExplorerTests
             File.WriteAllText(Path.Combine(dst.Path, "Fotos", "mini.txt"), "x");
             File.Move(Path.Combine(dst.Path, "Fotos", "vieja.jpg"), Path.Combine(dst.Path, "Fotos", "renombrada.jpg"));
             dst.File("Pelis/Nueva/peli.mkv", 2_000_000, seed: 2);
-            await Until(() => DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now))
-                .Count(e => e.Code == ReasonCode.CopiedOutside) == 2, "copias de fuera anotadas");
+            try
+            {
+                await Until(() => DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now))
+                    .Count(e => e.Code == ReasonCode.CopiedOutside) == 2, "copias de fuera anotadas");
+            }
+            catch (TimeoutException)
+            {
+                // Si falla, que diga qué se anotó: falló una vez en CI y no se ha podido reproducir.
+                var seen = DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now)).Select(e => $"{e.Event}/{e.Code} {e.Path} {e.Size}");
+                throw new TimeoutException($"copias de fuera anotadas; historial: {string.Join(" | ", seen)}");
+            }
             await Task.Delay(4000, Ct);   // nada más llega tarde
         }
         var outside = DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now)).Where(e => e.Code == ReasonCode.CopiedOutside).ToList();
         Assert.All(outside, e => Assert.Equal(HistoryEvent.Copied, e.Event));
+        Assert.True(outside.Count == 2, string.Join(" | ", outside.Select(e => $"{e.Path} {e.Size}")));
         Assert.Equal(
             new[] { Path.Combine("Fotos", "video.mp4"), Path.Combine("Pelis", "Nueva", "peli.mkv") },
             outside.Select(e => e.Path).Order(StringComparer.Ordinal));

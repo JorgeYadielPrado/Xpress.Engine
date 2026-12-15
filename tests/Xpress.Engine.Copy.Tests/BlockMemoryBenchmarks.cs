@@ -38,7 +38,7 @@ public sealed class BlockMemoryBenchmarks
             var pause0 = GC.GetTotalPauseDuration();
             var gen2 = GC.CollectionCount(2);
 
-            await using var engine = CopyEngine.Create(new EngineOptions { BlockMemory = memory });
+            await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Blocks = memory } });
             // Los pequeños por el lector compartido: si no, van por File.Copy y el pool no entra en juego.
             var targets = dirs.Select(d => engine.AddTarget(d.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared })).ToList();
 

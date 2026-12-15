@@ -1,6 +1,6 @@
 # Xpress.Engine
 
-> Multi-target file copy engine for .NET (net11.0, BCL only). Copy one source to many disks, USB
+> Multi-target file copy engine for .NET (net10.0 and net11.0, BCL only). Copy one source to many disks, USB
 > sticks and phones at once, without bottlenecks: one reader per source volume, files written as
 > `.xpart` and renamed only when complete, slow or unplugged targets never slow the others.
 
@@ -20,8 +20,9 @@ Key facts for code generation:
 - Decide by codes (`ReasonCode`, `MessageCode`, `EngineErrors.MessageOf`), never by parsing texts.
 - Per-area facades: `engine.Memory`, `engine.Readers[volume]`, `target.Explorer`, `target.WorkList`.
 - Isolated read for slow USB/phones: `new TargetConfig { Read = Read.Isolated() }`.
-- Crash safety: `EngineOptions.JournalPath` + `engine.Restore(...)`.
-- Auto-attach devices in a .NET app: package Xpress.Engine.Devices, `engine.AutoAttach()`.
+- Settings are grouped: `new EngineOptions { Memory = new() { … }, Explorer = new() { … }, Telemetry = new() { … }, Storage = new() { … } }`; check them first with `Validate()` (returns a `MessageCode?`).
+- Crash safety: `EngineOptions.Storage.JournalPath` + `engine.Restore(...)`.
+- Auto-attach devices in a .NET app: package Xpress.Engine.Devices, `engine.AutoAttach(stopping: ct)`; notices via `Attacher.ReadEventsAsync()`.
 - Custom destination: implement `ITargetDriver`, verify with `TargetDriverContract.CheckAsync` (Xpress.Engine.Copy.Testing).
 - Non-.NET UI: Xpress.Engine.Host (HTTP, errors as `{ error, code }`).
 

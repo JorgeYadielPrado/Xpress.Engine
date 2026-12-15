@@ -33,7 +33,7 @@ public sealed class BlockMemoryTests
     [Fact]
     public void The_default_is_managed()
     {
-        Assert.Equal(BlockMemory.Managed, new EngineOptions().BlockMemory);
+        Assert.Equal(BlockMemory.Managed, new EngineOptions().Memory.Blocks);
         var pool = new BlockPool(Chunk);
         pool.Return(pool.Rent(Chunk));
         Assert.Equal(0, pool.NativeLive);
@@ -90,10 +90,8 @@ public sealed class BlockMemoryTests
 
         var engine = CopyEngine.Create(new EngineOptions
         {
-            SharedRam = 16L * Chunk,
             SharedChunk = Chunk,
-            MemoryMode = mode,
-            BlockMemory = BlockMemory.Native,
+            Memory = new() { SharedRam = 16L * Chunk, Mode = mode, Blocks = BlockMemory.Native },
         });
         var shared1 = engine.AddTarget(a.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
         var shared2 = engine.AddTarget(b.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
@@ -123,7 +121,7 @@ public sealed class BlockMemoryTests
         using var dst = new TempDir("dst");
         src.File("Show/a.bin", 20 * Chunk, seed: 3);
         var show = Path.Combine(src.Path, "Show");
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, BlockMemory = BlockMemory.Native });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { Blocks = BlockMemory.Native } });
         var target = engine.AddTarget(dst.Path);
 
         await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
@@ -148,7 +146,7 @@ public sealed class BlockMemoryTests
         var writes = 0;
         io.BeforeWrite = (_, _) => Interlocked.Increment(ref writes) == 3 ? hang.Task : Task.CompletedTask;
         await using var engine = CopyEngine.Create(
-            new EngineOptions { SharedChunk = Chunk, StallTimeout = Stall, BlockMemory = BlockMemory.Native },
+            new EngineOptions { SharedChunk = Chunk, StallTimeout = Stall, Memory = new() { Blocks = BlockMemory.Native } },
             new EngineServices { Io = io });
         var target = engine.AddTarget(dst.Path, new TargetConfig
         {
@@ -181,7 +179,7 @@ public sealed class BlockMemoryTests
         for (var i = 0; i < 8; i++) src.File($"Show/e{i}.bin", 1024 * 1024, seed: i);
         var show = Path.Combine(src.Path, "Show");
         var io = new FakeEngineIo { BeforeWrite = (_, _) => Task.Delay(5) };
-        var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, BlockMemory = BlockMemory.Native }, new EngineServices { Io = io });
+        var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { Blocks = BlockMemory.Native } }, new EngineServices { Io = io });
         var target = engine.AddTarget(dst.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
         var job = engine.Copy([show], [target]);
         await WaitUntilAsync(() => engine.Memory.NativeLiveBytes > 0);

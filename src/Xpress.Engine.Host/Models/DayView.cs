@@ -13,7 +13,7 @@ internal sealed record DayDevice(Guid Session, string Name, string Kind, string 
     public int Deleted { get; init; }
     public long DeletedBytes { get; init; }
 }
-internal sealed record DayFile(string Path, long Size, DateTime At, bool Repeat, bool Failed, string? Reason)
+internal sealed record DayFile(string Path, long Size, DateTime At, bool IsRecopy, bool Failed, string? Reason)
 {
     /// <summary>Borrado del dispositivo (no copiado).</summary>
     public bool Deleted { get; init; }

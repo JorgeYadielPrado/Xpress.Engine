@@ -149,6 +149,9 @@ public static class ServiceRegistration
         }
         services.AddSingleton(sp => new DeviceScanner(options.DevicesWith(
             sp.GetRequiredService<NetworkShareProvider>(), sp.GetService<Services.Network.RemoteDeviceProvider>())));
+        // Las tareas de fondo del host se esperan al parar (StopAsync de los servicios alojados).
+        services.TryAddSingleton<HostTasks>();
+        services.AddHostedService(sp => sp.GetRequiredService<HostTasks>());
         services.TryAddSingleton<AutoAttach>();
         services.TryAddSingleton<WriteModeFallback>();
         services.TryAddSingleton<ServerInfo>();
@@ -180,14 +183,16 @@ public static class ServiceRegistration
 
     private static EngineOptions EngineOptionsFor(Settings settings, Sessions sessions) => settings.ApplyCopy(new EngineOptions
     {
-        JournalPath = sessions.JournalPath,
         // El engine anota cada fichero copiado o fallido en su historial del día.
-        HistoryDir = ServerPaths.HistoryDir,
+        Storage = new() { HistoryDir = ServerPaths.HistoryDir, JournalPath = sessions.JournalPath },
         // El nivel de memoria lo resuelve el engine para la RAM del equipo; Avanzado usa los
         // valores explícitos. El techo se fija al crear el engine: cambiarlo requiere reiniciar.
-        Preset = MemoryPresets.Parse(settings.MemoryPreset),
-        SharedRam = settings.SharedRamBytes(),
-        MemoryMode = Settings.ToMemoryMode(settings.MemoryMode),
+        Memory = new()
+        {
+            Preset = MemoryPresets.Parse(settings.MemoryPreset),
+            SharedRam = settings.SharedRamBytes(),
+            Mode = Settings.ToMemoryMode(settings.MemoryMode),
+        },
         // El idioma del servidor (ajuste Language): razones, resultados y errores del engine.
         Culture = ServerCulture.Current,
     });

@@ -180,12 +180,12 @@ public sealed partial class CopyEngine
                     {
                         reserved += file.Length;
                         target.Work.NoRoom.RemovePath(RelativeOf(t));   // ya va hacia ahí: deja de esperar sitio
-                        t.Repeat = IsDelivered(target, relative);
+                        t.IsRecopy = IsDelivered(target, relative);
                         // Entregado pero ya no está (borrado fuera y aún sin aviso): deja de contar ya,
                         // y el total vuelve a sumarlo desde ahora como pendiente, no al terminar.
-                        if (t.Repeat && target.Work.Deliveries.Contains(relative) && !look.Present(i))
+                        if (t.IsRecopy && target.Work.Deliveries.Contains(relative) && !look.Present(i))
                             target.Work.Deliveries.Forget(relative);
-                        t.Returning = t.Repeat && !target.Work.Deliveries.Contains(relative);
+                        t.Returning = t.IsRecopy && !target.Work.Deliveries.Contains(relative);
                         // Una tirada nueva: lo cancelado antes deja de pesar en el progreso.
                         target.Work.CancelledRecentFiles = 0;
                         target.Work.CancelledRecentBytes = 0;

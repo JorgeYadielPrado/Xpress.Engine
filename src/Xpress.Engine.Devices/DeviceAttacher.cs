@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices;
@@ -30,6 +32,7 @@ public interface IAttachPolicy<TDevice>
 /// <remarks>
 /// Los eventos se lanzan desde el hilo que revisa, sin ningún candado cogido. Una excepción en un
 /// manejador corta esa revisión y sale por <see cref="ScanFailed"/>; la siguiente revisión sigue.
+/// Lo mismo se puede leer con <c>await foreach</c> (<see cref="ReadEventsAsync"/>).
 /// </remarks>
 public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TDevice> policy)
 {
@@ -61,8 +64,75 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
     /// <summary>Terminó una revisión, con los dispositivos que había.</summary>
     public event Action<IReadOnlyList<TDevice>>? Scanned;
 
+    // Quienes leen los avisos con ReadEventsAsync. Hoja: dentro no se coge ningún otro candado.
+    private readonly Lock _sync = new();
+    private readonly List<Channel<AttachEvent<TDevice>>> _readers = [];
+    private bool _stopped;
+
+    /// <summary>Cuántos avisos guarda cada lector si no los va leyendo; pasado eso, se pierden los más viejos.</summary>
+    public const int EventCapacity = 1_000;
+
+    /// <summary>
+    /// Los avisos del enganche desde ahora, para leerlos con <c>await foreach</c>: los mismos que sus
+    /// eventos (<see cref="DeviceAttached{TDevice}"/>, <see cref="DeviceAttachFailed{TDevice}"/>…). Termina
+    /// cuando para la revisión (<see cref="Start"/>) o al cancelar <paramref name="cancellationToken"/>. Si
+    /// no se leen, se guardan los últimos <see cref="EventCapacity"/>.
+    /// </summary>
+    /// <param name="cancellationToken">Para dejar de leer.</param>
+    public IAsyncEnumerable<AttachEvent<TDevice>> ReadEventsAsync(CancellationToken cancellationToken = default)
+    {
+        // Se apunta ya (no al empezar a recorrerlo): no se pierde lo que pase entre medias.
+        var channel = Channel.CreateBounded<AttachEvent<TDevice>>(
+            new BoundedChannelOptions(EventCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        lock (_sync)
+        {
+            if (_stopped) channel.Writer.TryComplete();
+            else _readers.Add(channel);
+        }
+        return ReadAsync(channel, cancellationToken);
+    }
+
+    private async IAsyncEnumerable<AttachEvent<TDevice>> ReadAsync(Channel<AttachEvent<TDevice>> channel,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var e in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+                yield return e;
+        }
+        finally
+        {
+            lock (_sync) _readers.Remove(channel);
+        }
+    }
+
+    private void Publish(AttachEvent<TDevice> e)
+    {
+        lock (_sync)
+            foreach (var reader in _readers) reader.Writer.TryWrite(e);
+    }
+
     /// <summary>Revisa cada <paramref name="interval"/> (por defecto <see cref="DefaultInterval"/>) hasta que se pare.</summary>
     public async Task Start(CancellationToken stopping, TimeSpan? interval = null)
+    {
+        try
+        {
+            await LoopAsync(stopping, interval).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Quien lee los avisos termina con la revisión.
+            List<Channel<AttachEvent<TDevice>>> readers;
+            lock (_sync)
+            {
+                _stopped = true;
+                readers = [.. _readers];
+            }
+            foreach (var reader in readers) reader.Writer.TryComplete();
+        }
+    }
+
+    private async Task LoopAsync(CancellationToken stopping, TimeSpan? interval)
     {
         // Revisar puede tardar (el sistema tarda en listar): nunca en el hilo de quien llama, que
         // puede ser el de una ventana.
@@ -71,7 +141,7 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
         while (!stopping.IsCancellationRequested)
         {
             try { Scan(); }
-            catch (Exception e) { ScanFailed?.Invoke(e); }
+            catch (Exception e) { Publish(new DeviceScanFailed<TDevice>(e)); ScanFailed?.Invoke(e); }
             try { await Task.Delay(every, stopping).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
         }
     }
@@ -105,18 +175,21 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
                 // Está, pero ocupado: no se sabe si trae una sesión. Darlo de alta ahora como nuevo la
                 // perdería; se espera a la próxima revisión. O es un teléfono que el sistema aún lista
                 // pero ya no atiende (se está desconectando): tampoco es un fallo definitivo.
-                if (_retrying.Add(root)) AttachFailed?.Invoke(device, e);
+                if (_retrying.Add(root)) { Publish(new DeviceAttachFailed<TDevice>(device, e, WillRetry: true)); AttachFailed?.Invoke(device, e); }
                 continue;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 _failed.Add(root);
+                Publish(new DeviceAttachFailed<TDevice>(device, e, WillRetry: false));
                 AttachFailed?.Invoke(device, e);
                 continue;
             }
             _retrying.Remove(root);
+            Publish(new DeviceAttached<TDevice>(device, target));
             Attached?.Invoke(device, target);
         }
+        Publish(new DeviceScanFinished<TDevice>(devices));
         Scanned?.Invoke(devices);
     }
 
@@ -154,10 +227,15 @@ public sealed class DeviceAttacher<TDevice>(ICopyEngine engine, IAttachPolicy<TD
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
                 // Se sigue intentando en cada revisión, pero se avisa una sola vez.
-                if (_restoreFailed.Add(target.SessionId)) FolderRestoreFailed?.Invoke(device, e);
+                if (_restoreFailed.Add(target.SessionId))
+                {
+                    Publish(new DeviceFolderRestoreFailed<TDevice>(device, e));
+                    FolderRestoreFailed?.Invoke(device, e);
+                }
                 continue;
             }
             _restoreFailed.Remove(target.SessionId);
+            Publish(new DeviceFolderRestored<TDevice>(device));
             FolderRestored?.Invoke(device);
         }
     }

@@ -16,7 +16,7 @@ public sealed partial class CopyEngine
         return e switch
         {
             FileStarted x => t.Event(EventText.FileStarted, Name(x.Transfer), TargetName(x.Transfer.TargetId)),
-            FileCompleted x => t.Event(x.Repeat ? EventText.FileRecopied : EventText.FileCompleted, Name(x.Transfer), TargetName(x.Transfer.TargetId)),
+            FileCompleted x => t.Event(x.IsRecopy ? EventText.FileRecopied : EventText.FileCompleted, Name(x.Transfer), TargetName(x.Transfer.TargetId)),
             FileSkipped x => t.Event(EventText.FileSkipped, Name(x.Transfer), TargetName(x.Transfer.TargetId), x.Reason),
             FileRetrying x => t.Event(EventText.FileRetrying, Name(x.Transfer), TargetName(x.Transfer.TargetId), x.Attempt, x.Reason),
             FileFailed x => t.Event(EventText.FileFailed, Name(x.Transfer), TargetName(x.Transfer.TargetId), x.Reason),

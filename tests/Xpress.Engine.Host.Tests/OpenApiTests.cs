@@ -18,7 +18,8 @@ public sealed class OpenApiTests(HostFixture host) : IClassFixture<HostFixture>
         // Las descripciones salen de los /// del código: en Windows el fuente tiene CRLF y llegan con
         // saltos «\r\n» (o «\r» sueltos) dentro de los textos. El documento escrito es el mismo en todos los sistemas.
         var document = WithUnixLineBreaks(JsonNode.Parse(served)!);
-        var pretty = document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        // El sangrado usa por defecto el salto del sistema (CRLF en Windows): el escrito siempre va con «\n».
+        var pretty = document.ToJsonString(new JsonSerializerOptions { WriteIndented = true, NewLine = "\n" }) + "\n";
         var file = Path.Combine(PublicApiTests.RepoRoot(), "docs", "site", "openapi.json");
         var written = File.Exists(file) ? (await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n") : "";
 

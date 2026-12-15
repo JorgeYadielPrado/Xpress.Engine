@@ -33,8 +33,8 @@ internal sealed class TargetSpeed(IClock clock, int samples = 3)
     public double Average { get; private set; }
 
     /// <summary>
-    /// Velocidad del momento: lo escrito en la ventana (<see cref="EngineOptions.SpeedWindow"/>),
-    /// partida en <see cref="EngineOptions.SpeedSamples"/> muestras.
+    /// Velocidad del momento: lo escrito en la ventana (<see cref="TelemetryOptions.SpeedWindow"/>),
+    /// partida en <see cref="TelemetryOptions.SpeedSamples"/> muestras.
     /// </summary>
     public double Current { get; private set; }
 

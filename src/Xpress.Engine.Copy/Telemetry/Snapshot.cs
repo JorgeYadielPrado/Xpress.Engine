@@ -158,7 +158,7 @@ public sealed record TargetSnapshot
     /// <summary>Velocidad media de la sesión, sin pausas ni ratos ociosos; la ETA sale de ella.</summary>
     public required double BytesPerSecond { get; init; }
 
-    /// <summary>Velocidad del momento: la media de las muestras cerradas de la ventana (<see cref="EngineOptions.SpeedWindow"/> partida en <see cref="EngineOptions.SpeedSamples"/>).</summary>
+    /// <summary>Velocidad del momento: la media de las muestras cerradas de la ventana (<see cref="TelemetryOptions.SpeedWindow"/> partida en <see cref="TelemetryOptions.SpeedSamples"/>).</summary>
     public required double CurrentBytesPerSecond { get; init; }
 
     /// <summary>Lo que le queda, o null si no se sabe.</summary>

@@ -80,8 +80,8 @@ internal static class TodayReport
                     """);
                 foreach (var f in d.Items.Where(f => !f.Deleted))
                 {
-                    var cls = f.Failed ? " class=\"bad\"" : f.Repeat ? " class=\"rep\"" : "";
-                    var note = f.Failed ? $"<em>{E(HostTexts.Get("TodayError"))}{(f.Reason is { Length: > 0 } r ? ": " + E(r) : "")}</em>" : f.Repeat ? $"<em>{E(HostTexts.Get("TodayRepeated"))}</em>" : "";
+                    var cls = f.Failed ? " class=\"bad\"" : f.IsRecopy ? " class=\"rep\"" : "";
+                    var note = f.Failed ? $"<em>{E(HostTexts.Get("TodayError"))}{(f.Reason is { Length: > 0 } r ? ": " + E(r) : "")}</em>" : f.IsRecopy ? $"<em>{E(HostTexts.Get("TodayRepeated"))}</em>" : "";
                     var dot = !f.Failed && f.Reason is not null ? $"<i class=\"who ok\" title=\"{E(HostTexts.Get("TodayOutside"))}\"></i>" : "";
                     h.Append($"<tr{cls}><td class=\"time\">{Time(f.At)}</td><td class=\"file\"><b>{dot}{E(Path.GetFileName(f.Path))}</b><small>{E(Folder(f.Path))}</small>{note}</td><td class=\"num\">{E(Size(f.Size))}</td></tr>");
                 }

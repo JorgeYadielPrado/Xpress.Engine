@@ -28,8 +28,8 @@ public sealed class Target
         Identity = identity;
         Explorer = new TargetExplorer(this);
         WorkList = new TargetWorkList(this);
-        IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk, engine.Options.BlockMemory) : null;
-        Speed = new TargetSpeed(engine.Clock, engine.Options.SpeedSamples);
+        IsolatedBudget = config.Read is IsolatedRead read ? new RamBudget(read.MaxRam, read.Chunk, engine.Options.Memory.Blocks) : null;
+        Speed = new TargetSpeed(engine.Clock, engine.Options.Telemetry.SpeedSamples);
         // Llega con el engine en pausa general: espera como los demás.
         PauseState = new TargetPause(engine.IsPaused);
     }

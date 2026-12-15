@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Copy.Internal;
 
 /// <summary>
-/// El pulso del engine, una vez por <see cref="EngineOptions.TelemetryInterval"/>: velocidades de
+/// El pulso del engine, una vez por <see cref="TelemetryOptions.Interval"/>: velocidades de
 /// lectores y destinos, sonda de escrituras atascadas, devolución de RAM que sobra y guardado del
 /// diario. Un tick malo se registra en la salud y el siguiente sigue.
 /// </summary>
@@ -25,7 +25,7 @@ internal sealed class TelemetryService(
 
     public async Task RunAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(options.TelemetryInterval);
+        using var timer = new PeriodicTimer(options.Telemetry.Interval);
         _idleSince = clock.UtcNow;
         try
         {
@@ -54,7 +54,7 @@ internal sealed class TelemetryService(
 
         List<ReaderStats> readers;
         lock (host.Sync) readers = [.. host.ReaderStats];
-        foreach (var stats in readers) stats.UpdateSpeed(options.TelemetryInterval, options.SpeedWindow);
+        foreach (var stats in readers) stats.UpdateSpeed(options.Telemetry.Interval, options.Telemetry.SpeedWindow);
 
         lock (host.Sync)
             foreach (var target in host.RegisteredTargets) UpdateTarget(target);
@@ -148,12 +148,12 @@ internal sealed class TelemetryService(
     private void UpdateTarget(Target target)
     {
         var speed = target.Speed;
-        speed.Update(options.TelemetryInterval,
+        speed.Update(options.Telemetry.Interval,
             writing: target.Work.Running.Count > 0,
             // Pausado entre ficheros pero terminando el que tiene: ese rato sí trabaja.
             paused: target.PauseState.CountsAsPaused(target.IsConnected, target.Work.Running.Count > 0),
             idle: target.Work.Running.Count == 0 && target.Work.Deliveries.FilesDone == target.Work.Deliveries.FilesTotal,
-            window: options.SpeedWindow);
+            window: options.Telemetry.SpeedWindow);
         // Una escritura que no avanza: ¿sigue ahí el dispositivo? Si no, se corta.
         if (target.CanWork && !speed.Probing && target.Work.Running.Any(r => r.Writing)
             && clock.UtcNow - speed.LastProgressUtc > timings.StallProbeAfter)

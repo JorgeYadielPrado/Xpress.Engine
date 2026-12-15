@@ -29,7 +29,7 @@ public enum HistoryEvent
 /// <param name="Path">Ruta dentro del destino.</param>
 /// <param name="Source">Ruta completa del origen.</param>
 /// <param name="Size">Tamaño en bytes.</param>
-/// <param name="Repeat">Ya se había entregado a ese destino en la sesión: no es una entrega nueva.</param>
+/// <param name="IsRecopy">Ya se había entregado a ese destino en la sesión: no es una entrega nueva.</param>
 /// <param name="Ms">Lo que tardó en copiarse (0 si no se sabe).</param>
 /// <param name="Reason">Por qué falló, o por qué se anotó (un cambio de fuera), en el idioma del engine.</param>
 /// <param name="Code">El código estable de <paramref name="Reason"/>, para reconocerla sin mirar el texto.</param>
@@ -43,14 +43,14 @@ public sealed record HistoryEntry(
     string Path,
     string Source,
     long Size,
-    bool Repeat,
+    bool IsRecopy,
     long Ms,
     string? Reason,
     ReasonCode? Code = null);
 
 /// <summary>
 /// Historial del engine: lo copiado y lo fallido, un fichero por día (<c>aaaa-mm-dd.jsonl</c>, día
-/// local) en <see cref="EngineOptions.HistoryDir"/>. Solo se añade: nunca se reescribe ni se borra.
+/// local) en <see cref="StorageOptions.HistoryDir"/>. Solo se añade: nunca se reescribe ni se borra.
 /// Cada línea se vuelca al disco en cuanto se escribe, así que un apagón no se lleva lo anotado; una
 /// línea a medias (el corte la pilló escribiéndose) se salta al leer. Qué hacer con él (estadísticas,
 /// meses, cobros) lo decide el cliente.

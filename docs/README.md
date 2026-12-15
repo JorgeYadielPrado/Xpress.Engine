@@ -58,7 +58,7 @@ Los textos y la documentación van en español; el código, en inglés.
 | destino | `Target` (su id: `TargetId`) |
 | transferencia (un fichero hacia un destino) | `Transfer` (por fuera, `TransferInfo`; su id: `TransferId`) |
 | entrega, entregado (lo que hay en el dispositivo) | `TargetDeliveries`, `DeliveredFile`, `FilesDone`/`BytesDone` |
-| recopia (volver a copiar algo ya entregado) | `FilesRecopied`, `FilesRecopying`, `FileCompleted.Repeat` |
+| recopia (volver a copiar algo ya entregado) | `FilesRecopied`, `FilesRecopying`, `FileCompleted.IsRecopy`, `HistoryEntry.IsRecopy` |
 | «No caben» | `NoRoom` (`target.WorkList.GetNoRoom`, `FilesNoRoom`) |
 | lector (uno por volumen de origen) | `engine.Readers[volumen]`; por dentro, `SharedReader` y `ReaderRegistry` |
 | lectura compartida / aislada | `Read.Shared()` / `Read.Isolated()` (`SharedRead`, `IsolatedRead`) |

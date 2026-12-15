@@ -26,6 +26,7 @@ public class HostFixture : IAsyncLifetime
     public string DeviceRoot => Path.Combine(_dataDir, "memoria");
     public string DataDir => _dataDir;
     public IServiceProvider Services => _app!.Services;
+    public WebApplication App => _app!;
 
     public virtual async ValueTask InitializeAsync()
     {

@@ -15,7 +15,7 @@ public interface IJournalStore
     void Clear();
 }
 
-/// <summary>La pieza de serie: un fichero JSON (<see cref="EngineOptions.JournalPath"/>).</summary>
+/// <summary>La pieza de serie: un fichero JSON (<see cref="StorageOptions.JournalPath"/>).</summary>
 public sealed class FileJournalStore(string path) : IJournalStore
 {
     /// <summary>La ruta del fichero del diario.</summary>

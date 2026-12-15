@@ -35,7 +35,7 @@ public sealed class JournalTests
     private static async Task<JournalSession> CutAfterAsync(string show, string dst, string journal, int completed)
     {
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } }, new EngineServices { Io = io });
         engine.Timings.JournalDelay = TimeSpan.Zero;
         io.BeforeWrite = (_, _) => Task.Delay(120);
         await using var log = await EventLog.StartAsync(engine);
@@ -63,7 +63,7 @@ public sealed class JournalTests
         // Lo que ya tiene su nombre final en el dispositivo (también lo terminado tras escribir el diario).
         var onDisk = Directory.EnumerateFiles(Path.Combine(dst.Path, "Show"), "*.bin").Select(Path.GetFileName).ToHashSet();
 
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
         await using var log = await EventLog.StartAsync(engine);
         var job = engine.Restore(saved);
         Assert.NotNull(job);
@@ -102,7 +102,7 @@ public sealed class JournalTests
         File.WriteAllBytes(pending.Source, Enumerable.Range(0, (int)pending.Length).Select(i => (byte)(i * 7)).ToArray());
         File.SetLastWriteTimeUtc(pending.Source, pending.LastWriteUtc.AddMinutes(5));
 
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
         var job = engine.Restore(saved);
         Assert.NotNull(job);
         await job.Completion.WaitAsync(Timeout, Ct);
@@ -229,7 +229,7 @@ public sealed class JournalTests
         var show = MakeShow(src, files: 3);
         var journal = Path.Combine(data.Path, "session.json");
 
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } });
         engine.Timings.JournalDelay = TimeSpan.Zero;
         await engine.Copy([show], [engine.AddTarget(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
         await engine.DisposeAsync();
@@ -249,7 +249,7 @@ public sealed class JournalTests
         var show = MakeShow(src, files: 2);
         var journal = Path.Combine(data.Path, "session.json");
         Guid session;
-        await using (var first = CopyEngine.Create(new EngineOptions { JournalPath = journal }))
+        await using (var first = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = journal } }))
         {
             var target = first.AddTarget(dst.Path);
             session = target.SessionId;
@@ -258,7 +258,7 @@ public sealed class JournalTests
         var saved = JournalSession.Read(journal)!;
 
         // Otro arranque: el dispositivo ya está conectado y se registra antes de recuperar nada.
-        await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = Path.Combine(data.Path, "next.json") });
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { JournalPath = Path.Combine(data.Path, "next.json") } });
         var again = engine.AddTarget(dst.Path);
         Assert.Equal(session, again.SessionId);   // su marca vale: sigue con su sesión
         engine.Restore(saved);

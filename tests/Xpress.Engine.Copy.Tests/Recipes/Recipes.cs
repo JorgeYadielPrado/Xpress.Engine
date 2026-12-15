@@ -152,7 +152,7 @@ public sealed class JournalRecipe
             target.Pause();                                      // el corte: E02 queda pendiente
             var job = engine.Copy(Path.Combine(src.Path, "Show", "E02.mkv"), to: [dst.Path]);
             await Recipe.Until(() => job.GetProgress() is { IsPlanned: true, Files: 1 });
-            saved = engine.GetJournal()!;                        // con EngineOptions.JournalPath se guarda solo
+            saved = engine.GetJournal()!;                        // con EngineOptions.Storage.JournalPath se guarda solo
         }
 
         await using var again = CopyEngine.Create();

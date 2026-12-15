@@ -143,8 +143,8 @@ public sealed partial class CopyEngine
                     var t = RestoredTransfer(job, target, f, VolumeFor);
                     if (_state.ActiveDestinations.ContainsKey(t.DestinationPath)) continue;   // ya va hacia ahí
                     job.Attach(t);
-                    t.Repeat = IsDelivered(target, f.Destination);
-                    t.Returning = t.Repeat && !target.Work.Deliveries.Contains(f.Destination);
+                    t.IsRecopy = IsDelivered(target, f.Destination);
+                    t.Returning = t.IsRecopy && !target.Work.Deliveries.Contains(f.Destination);
                     t.Restored = true;
                     Count(t, +1);
                     job.Open++;

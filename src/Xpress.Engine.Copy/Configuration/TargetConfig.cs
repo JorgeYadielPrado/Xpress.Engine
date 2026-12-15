@@ -8,7 +8,7 @@ public abstract record ReadStrategy;
 /// RAM compartida que puede tener este destino esperando a ser escrita. Mientras la tenga ocupada,
 /// el lector sigue leyendo para los demás destinos y a este le llega lo siguiente después. En
 /// <see cref="MemoryMode.Bounded"/> además acota la cola del fichero que se está leyendo.
-/// <c>null</c>: se usa <see cref="EngineOptions.ProcessRam"/>.
+/// <c>null</c>: se usa <see cref="MemoryOptions.ProcessRam"/>.
 /// </param>
 public sealed record SharedRead(long? MaxRam = null) : ReadStrategy;
 
@@ -18,7 +18,7 @@ public sealed record IsolatedRead(long Chunk, long MaxRam) : ReadStrategy;
 /// <summary>Atajos para crear estrategias de lectura con valores por defecto.</summary>
 public static class Read
 {
-    /// <summary>Lectura compartida. Por defecto, cada destino puede ocupar <see cref="EngineOptions.ProcessRam"/>.</summary>
+    /// <summary>Lectura compartida. Por defecto, cada destino puede ocupar <see cref="MemoryOptions.ProcessRam"/>.</summary>
     public static SharedRead Shared(long? maxRam = null) => new(maxRam);
 
     /// <summary>Lectura aislada. Por defecto trozo de 2 MB y 200 MB de RAM, como Xpress.</summary>
@@ -149,6 +149,25 @@ public sealed record TargetConfig
 
     /// <summary>Hasta qué tamaño un fichero es pequeño, para <see cref="SmallFiles"/> y para escribirse con caché. Por defecto 1 MB.</summary>
     public long SmallFileLimit { get; init; } = 1.MB();
+
+    /// <summary>
+    /// Comprueba esta configuración sin añadir el destino: devuelve el código del primer problema, o
+    /// null si vale. Es lo mismo que mira <see cref="CopyEngine.AddTarget(string, TargetConfig?, DeviceIdentity?)"/>, salvo
+    /// lo que depende del driver (lo que sabe hacer) y del engine (el trozo compartido para
+    /// <see cref="WriteMode.Unbuffered"/>).
+    /// </summary>
+    public MessageCode? Validate()
+    {
+        if (SmallFileLimit <= 0) return MessageCode.SmallFileLimitOutOfRange;
+        return Read switch
+        {
+            SharedRead { MaxRam: <= 0 } => MessageCode.SharedMaxRamPositive,
+            IsolatedRead isolated when isolated.Chunk <= 0 || isolated.Chunk > int.MaxValue / 2 => MessageCode.IsolatedChunkOutOfRange,
+            IsolatedRead isolated when isolated.Chunk > isolated.MaxRam => MessageCode.IsolatedChunkTooBig,
+            null => MessageCode.ReadRequired,
+            _ => null,
+        };
+    }
 }
 
 /// <summary>Cómo copia un destino los ficheros pequeños (<see cref="TargetConfig.SmallFiles"/>).</summary>

@@ -48,13 +48,11 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         _recycleBin = services.RecycleBin;
         _moves = new MoveLedger(_state);
         Texts = Texts.For(options.Culture);
+        if (options.Validate() is { } invalid) throw Texts.Error(m => InvalidOptions(invalid, m, nameof(options)), invalid);
         // Un preset manda: se resuelve para la RAM del equipo y sustituye a los valores sueltos.
         Ram = MemoryManager.Create(options, Timings, IsolatedBudgets, Texts);
         Memory = new EngineMemory(Ram);
         Readers = new EngineReaders(this);
-        if (options.TelemetryInterval <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.TelemetryIntervalPositive);
-        if (options.StallTimeout <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.StallTimeoutPositive);
-        if (options.SpeedSamples < 1) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(options), m), MessageCode.SpeedSamplesPositive);
 
         Options = options;
         _health = new HealthMonitor(Clock, Texts, _shutdown.Token);
@@ -62,13 +60,13 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         Guard = new IoGuard(options, _background);
         _markers = new SessionMarkerService(Clock);
         _reconnect = new ReconnectMonitor(this, _health, Clock, Timings);
-        _readers = new ReaderRegistry(Sync, volume => new SharedReader(this, volume), options.SpeedSamples);
+        _readers = new ReaderRegistry(Sync, volume => new SharedReader(this, volume), options.Telemetry.SpeedSamples);
         _explorer = new ExplorerService(this, options, Clock, Io, Texts, _shutdown.Token);
         _journal = new SessionJournal(services.JournalStore, Clock, Timings, GetJournal);
         // El historial de serie se crea aquí, tras validar: si las opciones no valen, no queda un hilo abierto.
         _history = services.HistorySink is { } sink
             ? new HistoryLog(sink, ownsSink: false, Clock)
-            : new HistoryLog(options.HistoryDir is { Length: > 0 } dir ? new FileHistorySink(dir) : null, ownsSink: true, Clock);
+            : new HistoryLog(options.Storage.HistoryDir is { Length: > 0 } dir ? new FileHistorySink(dir) : null, ownsSink: true, Clock);
 
         _telemetryService = new TelemetryService(this, Ram, _journal, _health, _background, Io, Clock, options, Timings);
 
@@ -211,9 +209,7 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
                 throw Texts.Error(m => new ArgumentException(m, nameof(to)), MessageCode.TargetsNotRegistered);
         }
         options ??= new CopyOptions();
-        if (options.Retries < 0) throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.RetriesNegative);
-        if (options.RetryDelays is null || options.RetryDelays.Any(d => d < TimeSpan.Zero))
-            throw Texts.Error(m => new ArgumentException(m, nameof(options)), MessageCode.RetryDelaysNegative);
+        if (options.Validate() is { } invalid) throw Texts.Error(m => new ArgumentException(m, nameof(options)), invalid);
         ValidateMove(options);
         // Mover y los modos que borran miran y tocan el destino como carpeta: solo con un driver de carpetas.
         if ((options.Move is not null || options.Mode != CopyMode.Copy)
@@ -224,6 +220,11 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         Enqueue(job, paths, fixedItems);
         return job;
     }
+
+    /// <summary>La excepción de unas opciones del engine que no valen (la de siempre para cada código).</summary>
+    private static Exception InvalidOptions(MessageCode code, string message, string parameter) => code == MessageCode.SpeedSamplesPositive
+        ? new ArgumentOutOfRangeException(parameter, message)
+        : new ArgumentException(message, parameter);
 
     /// <summary>
     /// «Clonar lista»: da a otros destinos lo mismo que tiene <paramref name="from"/> en la sesión (lo

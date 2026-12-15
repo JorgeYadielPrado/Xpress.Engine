@@ -31,7 +31,7 @@ public sealed class PerformanceTests
         var show = Path.Combine(src.Path, "Show");
 
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = sharedRamMb * 1024L * 1024, SharedChunk = Chunk, MemoryMode = MemoryMode.Throughput }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { SharedRam = sharedRamMb * 1024L * 1024, Mode = MemoryMode.Throughput } }, new EngineServices { Io = io });
         // A trozos por el lector compartido: con la copia directa de pequeños (por defecto) cada
         // fichero sería una sola escritura y el lento apenas se retrasaría; no se mediría nada.
         var chunked = new TargetConfig { SmallFiles = SmallFileCopy.Shared };
@@ -68,12 +68,12 @@ public sealed class PerformanceTests
         Assert.Equal(auto, engine.Memory.SharedRam);
         Assert.Equal(MemoryMode.Bounded, engine.Memory.Mode);
 
-        await using var other = CopyEngine.Create(new EngineOptions { SharedRam = 2L * 1024 * 1024 * 1024 });
+        await using var other = CopyEngine.Create(new EngineOptions { Memory = new() { SharedRam = 2L * 1024 * 1024 * 1024 } });
         Assert.Equal(2L * 1024 * 1024 * 1024, other.Memory.SharedRam);
         Assert.Equal(MemoryMode.Bounded, other.Memory.Mode);
 
         // Sin tope de 4 GB: un equipo grande puede fijar un techo mucho mayor.
-        await using var huge = CopyEngine.Create(new EngineOptions { SharedRam = 64L * 1024 * 1024 * 1024 });
+        await using var huge = CopyEngine.Create(new EngineOptions { Memory = new() { SharedRam = 64L * 1024 * 1024 * 1024 } });
         Assert.Equal(64L * 1024 * 1024 * 1024, huge.Memory.SharedRam);
     }
 
@@ -87,7 +87,7 @@ public sealed class PerformanceTests
         var show = Path.Combine(src.Path, "Show");
 
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 4L * 1024 * 1024, SharedChunk = Chunk, LimitRam = true, ExtraRam = 0 }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { SharedRam = 4L * 1024 * 1024, LimitRam = true, ExtraRam = 0 } }, new EngineServices { Io = io });
         var cap = 256 * 1024;
         var ta = engine.AddTarget(a.Path, new TargetConfig { Read = Read.Shared(maxRam: cap) });
         var tb = engine.AddTarget(b.Path, new TargetConfig { Read = Read.Shared(maxRam: cap) });
@@ -116,7 +116,7 @@ public sealed class PerformanceTests
 
         var cap = 256 * 1024;
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 8L * 1024 * 1024, SharedChunk = Chunk, LimitRam = true, ProcessRam = cap, ExtraRam = 0 }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { SharedRam = 8L * 1024 * 1024, LimitRam = true, ProcessRam = cap, ExtraRam = 0 } }, new EngineServices { Io = io });
         var ta = engine.AddTarget(a.Path);
         var tb = engine.AddTarget(b.Path);
         long worst = 0;
@@ -146,10 +146,8 @@ public sealed class PerformanceTests
         var io = new FakeEngineIo();
         await using var engine = CopyEngine.Create(new EngineOptions
         {
-            SharedRam = 64L * 1024 * 1024,
             SharedChunk = Chunk,
-            ProcessRam = 256 * 1024,
-            ExtraRam = 64L * 1024 * 1024,
+            Memory = new() { SharedRam = 64L * 1024 * 1024, ProcessRam = 256 * 1024, ExtraRam = 64L * 1024 * 1024 },
         }, new EngineServices { Io = io });
         var ta = engine.AddTarget(a.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
         var tb = engine.AddTarget(b.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
@@ -171,7 +169,7 @@ public sealed class PerformanceTests
 
         var probe = new FakeProbe { Free = 4L * 1024 * 1024 * 1024 };
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, MemoryProbe = probe, KeepFreeRam = 1L * 1024 * 1024 * 1024 }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { Probe = probe, KeepFreeRam = 1L * 1024 * 1024 * 1024 } }, new EngineServices { Io = io });
         var ta = engine.AddTarget(a.Path);
         var writes = 0;
         var gate = new TaskCompletionSource();
@@ -213,7 +211,7 @@ public sealed class PerformanceTests
         for (var i = 0; i < 6; i++) src.File($"Show/E{i}.mkv", 3 * FileSize + 100, seed: i + 1);
         var show = Path.Combine(src.Path, "Show");
 
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 2L * 1024 * 1024, SharedChunk = Chunk });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { SharedRam = 2L * 1024 * 1024 } });
         var ta = engine.AddTarget(a.Path);
         var tb = engine.AddTarget(b.Path);
         var pool = engine.Ram.Shared.Pool;
@@ -277,7 +275,7 @@ public sealed class PerformanceTests
         var show = Path.Combine(src.Path, "Show");
 
         var io = new FakeEngineIo();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedRam = 1L * 1024 * 1024, SharedChunk = Chunk }, new EngineServices { Io = io });
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk, Memory = new() { SharedRam = 1L * 1024 * 1024 } }, new EngineServices { Io = io });
         var ta = engine.AddTarget(a.Path);
         var tb = engine.AddTarget(b.Path);
         io.BeforeWrite = async (_, _) => await Task.Delay(3);

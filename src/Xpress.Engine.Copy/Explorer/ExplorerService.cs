@@ -44,7 +44,7 @@ internal sealed partial class ExplorerService(
     public DeviceIndex? IndexFor(Target target)
     {
         // Una carpeta de este equipo se lee del disco; un celular, por el explorador de su driver.
-        if (!options.ExplorerCache) return null;
+        if (!options.Explorer.Cache) return null;
         if (!target.Driver.Capabilities.FileSystem && BrowserOf(target) is null) return null;
         DeviceIndex? old = null;
         DeviceIndex? result;
@@ -76,7 +76,7 @@ internal sealed partial class ExplorerService(
     }
 
     /// <summary>
-    /// Con <see cref="EngineOptions.RecordOutsideDeletes"/>: cada destino conectado mantiene su índice
+    /// Con <see cref="ExplorerOptions.RecordOutsideDeletes"/>: cada destino conectado mantiene su índice
     /// (solo hasta la profundidad configurada) para saber qué hay. No se vigila el volumen entero:
     /// solo las carpetas que el explorador está mirando tienen watcher (<see cref="Watch"/>), y lo
     /// demás se nota al releer. Así el indexado nunca compite con la copia. Lo llama la reconexión
@@ -84,7 +84,7 @@ internal sealed partial class ExplorerService(
     /// </summary>
     public void WatchDevices(ISet<Target> alive, ISet<Target>? unsure = null)
     {
-        if (!options.ExplorerCache) return;
+        if (!options.Explorer.Cache) return;
         foreach (var target in host.TargetsSnapshot())
         {
             // La sonda tardó (un celular ocupado, un disco saturado): no es desconectado. El índice se
@@ -188,7 +188,7 @@ internal sealed partial class ExplorerService(
         if (!exists) throw texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
         var rel = RelativeFolder(Path.GetFullPath(target.Root), dir);
         var index = IndexFor(target);
-        var watch = new FolderWatch(rel, dir, options.WatchFolders && browser is null,
+        var watch = new FolderWatch(rel, dir, options.Explorer.WatchFolders && browser is null,
             onChange: name => index?.OutsideChange(rel, name),
             onDispose: w => { lock (_sync) _watches.GetValueOrDefault(target)?.Remove(w); });
         lock (_sync)
@@ -212,7 +212,7 @@ internal sealed partial class ExplorerService(
     /// <summary>Bajo el candado propio: crea la memoria del explorador y la engancha a sus eventos.</summary>
     private DeviceIndex BuildIndex(Target target, string root, IndexDepth depth)
     {
-        var index = new DeviceIndex(clock, root, depth, options.ExplorerCacheMaxFolders,
+        var index = new DeviceIndex(clock, root, depth, options.Explorer.CacheMaxFolders,
             connected: () => Connected(target),
             // Un celular hace una sola operación a la vez: su índice tampoco lee mientras se borra.
             busy: target.Driver.Capabilities.FileSystem
@@ -231,7 +231,7 @@ internal sealed partial class ExplorerService(
                 foreach (var w in _watches.GetValueOrDefault(target) ?? [])
                     if (Planner.PathComparer.Equals(w.Folder, folder)) w.Bump();
         };
-        if (options.RecordOutsideDeletes)
+        if (options.Explorer.RecordOutsideDeletes)
             index.DeletedOutside += gone =>
             {
                 // Un aviso tardío puede referirse a una ruta que el engine ya volvió a copiar: lo que
@@ -240,9 +240,9 @@ internal sealed partial class ExplorerService(
                 var back = gone.Where(g => File.Exists(Path.Combine(root, g.Rel))).Select(g => g.Rel).ToHashSet(Planner.PathComparer);
                 host.DeletedOutside(target, gone, back);
             };
-        if (options.RecordOutsideCopies)
+        if (options.Explorer.RecordOutsideCopies)
         {
-            index.MinOutsideCopy = options.OutsideCopyMinBytes;
+            index.MinOutsideCopy = options.Explorer.OutsideCopyMinBytes;
             index.CopiedOutside += arrived => host.CopiedOutside(target, arrived);
         }
         return index;
