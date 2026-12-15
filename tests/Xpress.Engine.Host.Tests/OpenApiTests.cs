@@ -15,6 +15,9 @@ public sealed class OpenApiTests(HostFixture host) : IClassFixture<HostFixture>
     public async Task The_written_openapi_document_is_up_to_date()
     {
         var served = await host.Http.GetStringAsync("/api/openapi.json", TestContext.Current.CancellationToken);
+        // Las descripciones salen de los /// del código: en Windows el fuente tiene CRLF y llegan con
+        // «\r\n» dentro de los textos. El documento escrito es el mismo en todos los sistemas.
+        served = served.Replace(@"\r\n", @"\n", StringComparison.Ordinal);
         var pretty = JsonNode.Parse(served)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
         var file = Path.Combine(PublicApiTests.RepoRoot(), "docs", "site", "openapi.json");
         var written = File.Exists(file) ? await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken) : "";

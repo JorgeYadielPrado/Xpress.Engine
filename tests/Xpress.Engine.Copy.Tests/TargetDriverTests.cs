@@ -203,20 +203,27 @@ public sealed class TargetDriverTests
         using var src = new TempDir("src");
         var show = MakeShow(src, files: 4, size: 1_000_000);
         var phone = new FakeMtpDriver();
-        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        // Con poca RAM por destino el lector no puede adelantar más de un fichero: la prueba no depende de la máquina.
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB(), LimitRam = true, ProcessRam = 64.KB(), ExtraRam = 0 });
         var target = engine.AddTarget(phone, Config(isolated));
         var sawPausing = false;
+        var inCourse = 0;
         // Se pausa a mitad del primer fichero, desde la propia escritura: así es seguro que hay uno en curso.
+        // En compartido el lector puede llevar ya leídos por delante otros ficheros: también están en curso.
         phone.BeforeWrite = (_, written) =>
         {
             if (written == 0 || target.IsPaused) return;
             target.Pause(PauseAt.NextFile);
-            sawPausing = target.IsPausing && engine.GetSnapshot().Targets.Single(t => t.Id == target.Id).IsPausing;
+            var at = engine.GetSnapshot().Targets.Single(t => t.Id == target.Id);
+            inCourse = at.Running.Count;
+            sawPausing = target.IsPausing && at.IsPausing;
         };
         var job = engine.Copy([show], [target]);
 
-        // El que estaba en curso termina entero; no empieza otro.
-        await WaitUntilAsync(() => engine.GetSnapshot().Targets.Single(t => t.Id == target.Id) is { FilesDone: 1, Running.Count: 0 }, "el primero entero");
+        // Lo que estaba en curso termina entero; no empieza otro.
+        await WaitUntilAsync(() => inCourse > 0 && engine.GetSnapshot().Targets.Single(t => t.Id == target.Id) is { Running.Count: 0 } s
+            && s.FilesDone == inCourse, "lo que estaba en curso, entero");
+        Assert.InRange(inCourse, 1, 3);   // al menos el que se escribía; nunca los cuatro
         Assert.True(sawPausing);
         Assert.True(target.IsPaused);
         Assert.False(target.IsPausing);
@@ -226,9 +233,9 @@ public sealed class TargetDriverTests
         var snap = engine.GetSnapshot().Targets.Single(t => t.Id == target.Id);
         // El tiempo en pausa no cuenta en la velocidad media.
         Assert.True(snap.Elapsed - pausedAt < TimeSpan.FromMilliseconds(300), $"{pausedAt} → {snap.Elapsed}");
-        Assert.Equal(1, snap.FilesDone);
+        Assert.Equal(inCourse, snap.FilesDone);
         Assert.True(snap.IsPaused);
-        Assert.Single(phone.Files);   // nada a medias: el teléfono queda libre
+        Assert.Equal(inCourse, phone.Files.Count);   // nada a medias: el teléfono queda libre
         Assert.False(job.Completion.IsCompleted);
 
         phone.BeforeWrite = null;

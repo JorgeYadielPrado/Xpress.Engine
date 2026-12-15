@@ -23,7 +23,7 @@ const union = (parts) => {
 };
 const doc = (text, indent) => {
   if (!text) return '';
-  const lines = text.trim().split('\n');
+  const lines = text.trim().split(/\r?\n/);
   if (lines.length === 1) return `${indent}/** ${lines[0].replaceAll('*/', '*\\/')} */\n`;
   return `${indent}/**\n${lines.map(l => `${indent} * ${l.replaceAll('*/', '*\\/')}`.trimEnd()).join('\n')}\n${indent} */\n`;
 };
@@ -76,7 +76,8 @@ for (const [name, schema] of Object.entries(schemas).sort(([a], [b]) => a.locale
 }
 
 if (process.argv.includes('--check')) {
-  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : '';
+  // En Windows git puede dejar el fichero con CRLF: se compara el contenido, no los finales de línea.
+  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8').replaceAll('\r\n', '\n') : '';
   if (current !== out) {
     console.error('src/api.gen.ts no está al día con docs/site/openapi.json: ejecuta «npm run api:types».');
     process.exit(1);

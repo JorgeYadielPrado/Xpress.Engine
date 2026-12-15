@@ -1,0 +1,4 @@
+# Generados: iguales en todos los sistemas (los comprueban OpenApiTests y api-types.mjs --check).
+docs/site/openapi.json text eol=lf
+samples/Xpress.Engine.Desktop/app/src/api.gen.ts text eol=lf
+api/*.txt text eol=lf
