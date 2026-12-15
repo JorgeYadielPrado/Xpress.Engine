@@ -13,7 +13,8 @@ internal static class SessionsEndpoints
         var restorer = app.ServiceProvider.GetRequiredService<SessionRestorer>();
         var feed = app.ServiceProvider.GetRequiredService<EventFeed>();
 
-        app.MapGet("/api/recovery", () => sessions.Recovery() is { } r ? Results.Ok(restorer.ViewOf(null, r)) : Results.NoContent());
+        app.MapGet("/api/recovery", () => sessions.Recovery() is { } r ? Results.Ok(restorer.ViewOf(null, r)) : Results.NoContent())
+            .Produces<SessionView>().Produces(StatusCodes.Status204NoContent);
 
         app.MapPost("/api/recovery/continue", () =>
         {
@@ -21,7 +22,8 @@ internal static class SessionsEndpoints
             if (restorer.Continue(r, HostTexts.Get("UnfinishedResumed")) is { } error) return Results.BadRequest(error);
             sessions.DiscardRecovery();
             return Results.Ok();
-        });
+        })
+            .Done().Fails(StatusCodes.Status400BadRequest);
 
         app.MapPost("/api/recovery/discard", () =>
         {
@@ -37,7 +39,8 @@ internal static class SessionsEndpoints
             if (error is not null) return Results.BadRequest(error);
             feed.Note(HostTexts.Format("NoteUnfinishedSaved", request.Name!.Trim()), "acc");
             return Results.Ok();
-        });
+        })
+            .Done().Fails(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 
         app.MapGet("/api/sessions", () => sessions.Saved().Select(s => restorer.ViewOf(s.Name, s.Session)));
 
@@ -48,14 +51,16 @@ internal static class SessionsEndpoints
             if (restorer.Continue(session, HostTexts.Format("SessionLoaded", name)) is { } error) return Results.BadRequest(error);
             sessions.Delete(name);
             return Results.Ok();
-        });
+        })
+            .Done().Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
         app.MapDelete("/api/sessions/{name}", (string name) =>
         {
             if (!sessions.Delete(name)) return Results.NotFound(HostTexts.Error("SessionGone"));
             feed.Note(HostTexts.Format("NoteSessionDeleted", name), "warn");
             return Results.Ok();
-        });
+        })
+            .Done().Fails(StatusCodes.Status404NotFound);
         return app;
     }
 }

@@ -23,8 +23,9 @@ internal static class TargetsEndpoints
             if (device is null || !AutoAttach.Available(device, options))
                 return Results.BadRequest(HostTexts.Error("DeviceUnavailable"));
             var target = AutoAttach.Activate(engine, settings, device, options);
-            return Results.Ok(new { id = target.Id });
-        });
+            return Results.Ok(new TargetAdded(target.Id));
+        })
+            .Produces<TargetAdded>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapPost("/api/targets/{id:int}/{action}", (int id, string action, PriorityRequest? body) =>
         {
@@ -58,7 +59,8 @@ internal static class TargetsEndpoints
                 default: return Results.BadRequest(HostTexts.Error("UnknownAction", action));
             }
             return Results.Ok();
-        });
+        })
+            .Done().NoTarget().Fails(StatusCodes.Status400BadRequest);
 
         // Pausa general: todo el trabajo de la app. Cada destino pausado a mano sigue así al continuar.
         app.MapPost("/api/pause", () => { engine.Pause(); feed.Note(HostTexts.Get("NoteAllPaused"), "warn"); return Results.Ok(); });

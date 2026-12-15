@@ -17,7 +17,7 @@ const backKey = isWindows ? 'Retroceso' : '⌫';
 const split = (path: string) => path.split(/[\\/]/).filter(Boolean);
 const sep = (path: string) => (path.includes('\\') ? '\\' : '/');
 const parentOf = (path: string) => { const parts = split(path); parts.pop(); return parts.join(sep(path)); };
-const dateText = (iso: string | null) => (iso ? `${new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${formatTime(iso)}` : '');
+const dateText = (iso?: string | null) => (iso ? `${new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${formatTime(iso)}` : '');
 
 type SortKey = 'name' | 'size' | 'date';
 interface Sort { key: SortKey; desc: boolean }

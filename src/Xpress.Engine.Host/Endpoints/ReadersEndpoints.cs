@@ -17,22 +17,22 @@ internal static class ReadersEndpoints
             var result = engine.Readers[request.Root].SwitchTo(request.To);
             if (result.Switched)
                 feed.Note(HostTexts.Plural("NoteReaderSwitched", result.Files, devices.ReaderName(request.Root), devices.ReaderName(request.To), result.ToFolder), "acc");
-            return Results.Ok(new
-            {
+            return Results.Ok(new SwitchReaderView(
                 result.Switched,
                 result.Error,
                 result.FromFolder,
                 result.ToFolder,
                 result.Files,
                 result.Bytes,
-                Missing = result.Missing.Take(500).ToList(),
-                MissingCount = result.Missing.Count,
-            });
-        });
+                Missing: result.Missing.Take(500).ToList(),
+                MissingCount: result.Missing.Count));
+        })
+            .Produces<SwitchReaderView>();
 
         // Cuántos ficheros lee a la vez un lector (como la prioridad: se sube y se baja).
         app.MapPost("/api/readers/parallel", (ReaderParallelRequest request) =>
-            Results.Ok(new { parallel = engine.Readers[request.Root].SetParallel(request.Value) }));
+            Results.Ok(new ReaderParallel(engine.Readers[request.Root].SetParallel(request.Value))))
+            .Produces<ReaderParallel>();
 
         // Ayudar a lector: otro disco con la misma información lee parte de lo pendiente.
         app.MapPost("/api/readers/help", (ReaderHelperRequest request) =>
@@ -41,7 +41,8 @@ internal static class ReadersEndpoints
             if (result.Added)
                 feed.Note(HostTexts.Format("NoteReaderHelps", devices.ReaderName(request.Folder), devices.ReaderName(request.Root), result.Files), "acc");
             return Results.Ok(result);
-        });
+        })
+            .Produces<ReaderHelperResult>();
 
         app.MapPost("/api/readers/unhelp", (ReaderHelperRequest request) =>
         {
@@ -70,8 +71,9 @@ internal static class ReadersEndpoints
             var cancelled = engine.Readers[request.Root].Cancel();
             if (cancelled > 0)
                 feed.Note(HostTexts.Plural("NoteReaderCancelled", cancelled, devices.ReaderName(request.Root)), "warn");
-            return Results.Ok(new { cancelled });
-        });
+            return Results.Ok(new CancelledCount(cancelled));
+        })
+            .Produces<CancelledCount>();
         return app;
     }
 }

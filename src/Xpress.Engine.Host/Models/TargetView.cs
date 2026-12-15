@@ -12,8 +12,10 @@ internal sealed class TargetView
     /// <summary>El nombre del dispositivo, con alias o sin él.</summary>
     public required string DeviceName { get; init; }
     /// <summary>isolated o shared.</summary>
+    [System.ComponentModel.DataAnnotations.AllowedValues("isolated", "shared")]
     public required string Mode { get; init; }
     /// <summary>off, cancelled, paused, copy, queued, errors, done o idle.</summary>
+    [System.ComponentModel.DataAnnotations.AllowedValues("off", "cancelled", "paused", "copy", "queued", "errors", "done", "idle")]
     public required string State { get; init; }
     public bool IsPaused { get; init; }
     /// <summary>Pausado entre ficheros y aún terminando el que tiene en curso (luego, en pausa).</summary>
@@ -22,8 +24,8 @@ internal sealed class TargetView
     public bool Exploring { get; init; }
     public bool IsConnected { get; init; }
     public int WorkCount { get; init; }
-    public object? Deleting { get; init; }
-    public object? Index { get; init; }
+    public DeletingView? Deleting { get; init; }
+    public TargetIndexView? Index { get; init; }
     public int Priority { get; init; }
     public long BytesDone { get; init; }
     public long BytesTotal { get; init; }
@@ -52,7 +54,7 @@ internal sealed class TargetView
     public long ProgressDone { get; init; }
     public long ProgressTotal { get; init; }
     public int ElapsedSeconds { get; init; }
-    public object? Device { get; init; }
+    public TargetDeviceView? Device { get; init; }
     public double Speed { get; init; }
     public double CurrentSpeed { get; init; }
     public long RamInUse { get; init; }

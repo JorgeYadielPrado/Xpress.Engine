@@ -16,22 +16,12 @@ internal readonly record struct ProcessMemory(long WorkingSet, long PrivateBytes
 /// <summary>Piezas de JSON comunes a <c>/api/health</c> y <c>/api/snapshot</c>.</summary>
 internal static class EngineStatus
 {
-    public static object ProcessJson(ProcessMemory memory) => new
-    {
-        workingSet = memory.WorkingSet,
-        privateBytes = memory.PrivateBytes,
-        gcHeap = memory.GcHeap,
-        committed = memory.Committed,
-    };
+    public static ProcessMemoryView ProcessJson(ProcessMemory memory) =>
+        new(memory.WorkingSet, memory.PrivateBytes, memory.GcHeap, memory.Committed);
 
     /// <summary>Salud de los servicios de fondo, o null si el engine no la da.</summary>
-    public static object? HealthJson(EngineHealthInfo? health) => health is null ? null : new
-    {
-        state = health.State.ToString(),
-        health.Component,
-        health.Reason,
-        health.Faults,
-    };
+    public static EngineHealthView? HealthJson(EngineHealthInfo? health) => health is null ? null
+        : new(health.State.ToString(), health.Component, health.Reason, health.Faults);
 
     public static string MemoryModeText(CopyEngine engine) => engine.Memory.Mode == MemoryMode.Bounded ? "bounded" : "throughput";
 }

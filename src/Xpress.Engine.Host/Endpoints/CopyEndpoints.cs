@@ -28,8 +28,9 @@ internal static class CopyEndpoints
                 _ => copy.Options.OnlyFiles ? HostTexts.Get("CopyModeOnlyFiles") : "",
             };
             feed.Note(HostTexts.Plural("NoteCopyStarted", copy.Targets.Count, Format.Describe(copy.Paths), how), "acc");
-            return Results.Ok(new { jobId = job.Id });
-        });
+            return Results.Ok(new JobStarted(job.Id));
+        })
+            .Produces<JobStarted>().Fails(StatusCodes.Status400BadRequest);
 
         // Lo que haría una tirada en cada destino, sin tocar nada: para confirmar antes de borrar.
         app.MapPost("/api/copy/preview", (CopyRequest request) =>
@@ -38,25 +39,24 @@ internal static class CopyEndpoints
             try
             {
                 var plans = engine.PlanSync(copy.Paths, copy.Targets, copy.Options);
-                return Results.Ok(plans.Select(p => new
-                {
+                return Results.Ok(plans.Select(p => new SyncPreview(
                     p.TargetId,
-                    Name = devices.DeviceOf(p.Root)?.Name ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(p.Root)),
+                    Name: devices.DeviceOf(p.Root)?.Name ?? Path.GetFileName(Path.TrimEndingDirectorySeparator(p.Root)),
                     p.Refused,
                     p.Scopes,
-                    Delete = p.Delete.Take(200).Select(f => new { f.Path, f.Length }),
-                    DeleteCount = p.Delete.Count,
+                    Delete: p.Delete.Take(200),
+                    DeleteCount: p.Delete.Count,
                     p.DeleteBytes,
-                    MoveCount = p.Move.Count,
-                    CopyCount = p.Copy.Count,
-                    p.CopyBytes,
-                }));
+                    MoveCount: p.Move.Count,
+                    CopyCount: p.Copy.Count,
+                    p.CopyBytes)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return Results.BadRequest(HostError.From(e));
             }
-        });
+        })
+            .Produces<IEnumerable<SyncPreview>>().Fails(StatusCodes.Status400BadRequest);
 
         // Clonar lista: los destinos reciben lo que tiene «fromId», en la misma ruta, leído de los originales.
         app.MapPost("/api/clone", (CloneRequest request) =>
@@ -70,13 +70,14 @@ internal static class CopyEndpoints
                 var job = engine.Clone(from, to);
                 jobs.Add(job);
                 feed.Note(HostTexts.Plural("NoteCloned", to.Count, devices.DeviceOf(from.Root)?.Name ?? from.Root), "acc");
-                return Results.Ok(new { jobId = job.Id });
+                return Results.Ok(new JobStarted(job.Id));
             }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException)
             {
                 return Results.BadRequest(HostError.From(e));
             }
-        });
+        })
+            .Produces<JobStarted>().Fails(StatusCodes.Status400BadRequest);
         return app;
     }
 }

@@ -46,8 +46,9 @@ internal static class DocsEndpoints
             var url = $"{request.Scheme}://{request.Host}/docs/{Uri.EscapeDataString(page)}.html";
             if (lang is "es" or "en") url += "?lang=" + lang;
             shell.Launch(url);
-            return Results.Ok(new { url });
-        });
+            return Results.Ok(new UrlResult(url));
+        })
+            .Produces<UrlResult>().Fails(StatusCodes.Status404NotFound);
         return app;
     }
 }

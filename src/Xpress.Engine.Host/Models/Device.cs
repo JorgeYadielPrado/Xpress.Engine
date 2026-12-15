@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Xpress.Engine.Devices;
 
 namespace Xpress.Engine.Host.Models;
@@ -24,10 +25,12 @@ namespace Xpress.Engine.Host.Models;
 /// <param name="Alias">Alias que le puso el usuario; si lo tiene, se enseña en lugar de <paramref name="Name"/>.</param>
 public sealed record Device(
     string Id, string Name, string Root, long TotalBytes, long FreeBytes, string Format, bool IsSystem, int? TargetId,
-    string Kind, string DetectedKind, string Bus, string? Model, bool Visible, bool CanDelete,
-    string IndexDepth, string IndexCategory, DeviceIndexState? Index,
+    [property: AllowedValues("boot", "hdd", "external", "memory", "cell", "network")] string Kind,
+    [property: AllowedValues("boot", "hdd", "external", "memory", "cell", "network")] string DetectedKind, string Bus, string? Model, bool Visible, bool CanDelete,
+    [property: AllowedValues("off", "root", "two", "full")] string IndexDepth,
+    [property: AllowedValues("off", "root", "two", "full")] string IndexCategory, DeviceIndexState? Index,
     [property: System.Text.Json.Serialization.JsonIgnore] DeviceIdentity Identity,
     string? Alias = null);
 
 /// <summary>Progreso del indexado de un dispositivo.</summary>
-public sealed record DeviceIndexState(string Depth, int Folders, int Pending, bool Complete, long Reads);
+public sealed record DeviceIndexState([property: AllowedValues("off", "root", "two", "full")] string Depth, int Folders, int Pending, bool Complete, long Reads);

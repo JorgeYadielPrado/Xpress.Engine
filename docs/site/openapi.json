@@ -12,7 +12,14 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthView"
+                }
+              }
+            }
           }
         }
       }
@@ -27,7 +34,9 @@
             "description": "OK",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotView"
+                }
               }
             }
           }
@@ -44,11 +53,7 @@
             "name": "after",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int64"
             }
           }
@@ -77,7 +82,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -89,7 +111,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -104,7 +143,9 @@
             "description": "OK",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
               }
             }
           }
@@ -126,7 +167,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -170,7 +228,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -192,7 +270,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -214,7 +312,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -236,7 +354,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -258,7 +396,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -300,7 +458,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkShareStatus"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       },
@@ -320,7 +498,27 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkShareStatus"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -380,7 +578,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -429,6 +644,19 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -476,7 +704,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreOpened"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       },
@@ -499,6 +737,9 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -536,7 +777,37 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderListingView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -568,18 +839,24 @@
             "name": "since",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int64"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderChanged"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -618,11 +895,7 @@
             "name": "limit",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           },
@@ -636,7 +909,37 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -670,7 +973,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -704,7 +1037,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -738,7 +1101,17 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexSkipResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -762,7 +1135,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteCancelled"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -796,7 +1179,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResultView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -820,7 +1223,40 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkItemView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -854,7 +1290,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -888,7 +1354,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -922,7 +1418,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgottenCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -962,7 +1488,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequeuedCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -986,7 +1542,37 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearedCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -1020,7 +1606,37 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusyError"
+                }
+              }
+            }
           }
         }
       }
@@ -1042,7 +1658,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchReaderView"
+                }
+              }
+            }
           }
         }
       }
@@ -1064,7 +1687,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderParallel"
+                }
+              }
+            }
           }
         }
       }
@@ -1086,7 +1716,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderHelperResult"
+                }
+              }
+            }
           }
         }
       }
@@ -1174,7 +1811,14 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledCount"
+                }
+              }
+            }
           }
         }
       }
@@ -1196,7 +1840,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1218,7 +1879,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SyncPreview"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1240,7 +1921,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1262,7 +1960,27 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RemovePreview"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1284,7 +2002,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovalStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1315,7 +2050,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1327,7 +2079,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -1340,6 +2102,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1374,6 +2146,26 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1418,6 +2210,26 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1440,6 +2252,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1501,7 +2323,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
           }
         }
       }
@@ -1521,19 +2360,161 @@
         },
         "description": "Usar un dispositivo como destino a mano, por su ra\u00EDz."
       },
+      "BrowseEntryView": {
+        "required": [
+          "name",
+          "path",
+          "isFolder",
+          "length",
+          "state",
+          "progress",
+          "pending",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "delivered",
+              "copying",
+              "queued",
+              "failed",
+              "partial"
+            ],
+            "type": "string"
+          },
+          "progress": {
+            "type": "number",
+            "format": "double"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "skipped": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "edit": {
+            "enum": [
+              "create",
+              "rename",
+              "delete",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Una entrada del explorador, con lo que espera su turno sobre ella."
+      },
+      "BusyError": {
+        "required": [
+          "error",
+          "code",
+          "busy",
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "description": "Un error de un destino ocupado (409): un celular terminando un fichero. Se podr\u00E1 al acabarlo."
+      },
+      "CancelledCount": {
+        "required": [
+          "cancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos se cancelaron."
+      },
+      "ClearedCount": {
+        "required": [
+          "cleared"
+        ],
+        "type": "object",
+        "properties": {
+          "cleared": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos de \u00ABNo caben\u00BB se quitaron."
+      },
       "CloneRequest": {
         "required": [
-          "fromId",
-          "toIds"
+          "fromId"
         ],
         "type": "object",
         "properties": {
           "fromId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "toIds": {
@@ -1542,11 +2523,7 @@
               "array"
             ],
             "items": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           }
@@ -1554,11 +2531,6 @@
         "description": "Clonar la lista de un destino en otros."
       },
       "CopyRequest": {
-        "required": [
-          "paths",
-          "targetIds",
-          "onlyFiles"
-        ],
         "type": "object",
         "properties": {
           "paths": {
@@ -1576,11 +2548,7 @@
               "array"
             ],
             "items": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           },
@@ -1617,6 +2585,23 @@
         },
         "description": "Una tirada. Explorer: soltado en el explorador (en Folder, o\nen la ra\u00EDz si no viene): como un explorador, o con la estructura de la categor\u00EDa si el ajuste lo pide.\nMove: mover en vez de copiar; \u0060delete\u0060 borra el origen y \u0060recycle\u0060 lo\nmanda a la papelera, cuando todos los destinos lo tienen completo."
       },
+      "CurrentFile": {
+        "required": [
+          "name",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "El fichero que se escribe ahora en un destino: su nombre (sin carpeta) y cu\u00E1nto lleva."
+      },
       "DayDevice": {
         "required": [
           "session",
@@ -1630,7 +2615,9 @@
           "recopies",
           "errors",
           "speed",
-          "items"
+          "items",
+          "deleted",
+          "deletedBytes"
         ],
         "type": "object",
         "properties": {
@@ -1656,43 +2643,23 @@
             "format": "date-time"
           },
           "files": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "bytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "recopies": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "errors": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "speed": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "items": {
@@ -1702,19 +2669,11 @@
             }
           },
           "deleted": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "deletedBytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           }
         }
@@ -1726,7 +2685,7 @@
           "at",
           "repeat",
           "failed",
-          "reason"
+          "deleted"
         ],
         "type": "object",
         "properties": {
@@ -1734,11 +2693,7 @@
             "type": "string"
           },
           "size": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "at": {
@@ -1769,65 +2724,39 @@
           "files",
           "bytes",
           "recopies",
-          "errors"
+          "errors",
+          "deleted",
+          "deletedBytes"
         ],
         "type": "object",
         "properties": {
           "devices": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "files": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "bytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "recopies": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "errors": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "deleted": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Ficheros borrados del dispositivo y lo que ocupaban.",
             "format": "int32"
           },
           "deletedBytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           }
         }
@@ -1854,6 +2783,97 @@
           }
         }
       },
+      "DeleteCancelled": {
+        "required": [
+          "cancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          }
+        },
+        "description": "Si hab\u00EDa un borrado que cancelar."
+      },
+      "DeleteFailure": {
+        "required": [
+          "path",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "description": "Un fichero que no se pudo borrar y por qu\u00E9."
+      },
+      "DeleteResultView": {
+        "required": [
+          "files",
+          "bytes",
+          "running",
+          "queued",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cancelled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeleteFailure"
+            }
+          }
+        },
+        "description": "C\u00F3mo acab\u00F3 un borrado, o que sigue en segundo plano (\u0060running\u0060)."
+      },
+      "DeletingView": {
+        "required": [
+          "files",
+          "total",
+          "queued"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Un destino borrando en segundo plano: cu\u00E1ntos ficheros de cu\u00E1ntos y cu\u00E1ntos borrados esperan."
+      },
       "Device": {
         "required": [
           "id",
@@ -1863,16 +2883,13 @@
           "freeBytes",
           "format",
           "isSystem",
-          "targetId",
           "kind",
           "detectedKind",
           "bus",
-          "model",
           "visible",
           "canDelete",
           "indexDepth",
-          "indexCategory",
-          "index"
+          "indexCategory"
         ],
         "type": "object",
         "properties": {
@@ -1889,20 +2906,12 @@
             "description": "Ra\u00EDz montada."
           },
           "totalBytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Capacidad.",
             "format": "int64"
           },
           "freeBytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Espacio libre.",
             "format": "int64"
           },
@@ -1915,20 +2924,34 @@
             "description": "El disco del propio equipo: se lista, pero nunca se activa solo (suele ser el origen)."
           },
           "targetId": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "description": "El destino del engine que lo usa, si est\u00E1 activado.",
             "format": "int32"
           },
           "kind": {
+            "enum": [
+              "boot",
+              "hdd",
+              "external",
+              "memory",
+              "cell",
+              "network"
+            ],
             "type": "string",
             "description": "Tipo efectivo, como en el Copier: boot, hdd, external, memory, cell, network."
           },
           "detectedKind": {
+            "enum": [
+              "boot",
+              "hdd",
+              "external",
+              "memory",
+              "cell",
+              "network"
+            ],
             "type": "string",
             "description": "El tipo que detect\u00F3 el sistema; distinto de Kind si se cambi\u00F3 a mano."
           },
@@ -1952,10 +2975,22 @@
             "description": "Desde el explorador se puede borrar en \u00E9l."
           },
           "indexDepth": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
             "type": "string",
             "description": "Cu\u00E1nto indexa: off, root, two o full (lo elegido para este dispositivo o su categor\u00EDa)."
           },
           "indexCategory": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
             "type": "string",
             "description": "Profundidad de su categor\u00EDa: lo que se aplica al encender la casilla sin override."
           },
@@ -1982,8 +3017,7 @@
       },
       "DeviceAliasRequest": {
         "required": [
-          "id",
-          "alias"
+          "id"
         ],
         "type": "object",
         "properties": {
@@ -2001,7 +3035,6 @@
       },
       "DeviceDeleteRequest": {
         "required": [
-          "ids",
           "allowed"
         ],
         "type": "object",
@@ -2022,10 +3055,6 @@
         "description": "Dejar o no borrar desde el explorador en esos dispositivos."
       },
       "DeviceIndexRequest": {
-        "required": [
-          "ids",
-          "depth"
-        ],
         "type": "object",
         "properties": {
           "ids": {
@@ -2057,33 +3086,27 @@
         "type": "object",
         "properties": {
           "depth": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
             "type": "string"
           },
           "folders": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "pending": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "complete": {
             "type": "boolean"
           },
           "reads": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           }
         },
@@ -2091,8 +3114,7 @@
       },
       "DeviceKindRequest": {
         "required": [
-          "id",
-          "kind"
+          "id"
         ],
         "type": "object",
         "properties": {
@@ -2110,7 +3132,6 @@
       },
       "DeviceVisibleRequest": {
         "required": [
-          "ids",
           "visible"
         ],
         "type": "object",
@@ -2130,12 +3151,72 @@
         },
         "description": "Mostrar u ocultar dispositivos."
       },
-      "ExplorerRequest": {
+      "EditResult": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pending": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Crear carpeta o renombrar: la ruta que tiene (o tendr\u00E1) y si a\u00FAn espera su turno."
+      },
+      "EngineHealthView": {
         "required": [
-          "path",
-          "name",
-          "paths"
+          "state",
+          "faults"
         ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "Healthy",
+              "Degraded",
+              "Recovering",
+              "Stopped"
+            ],
+            "type": "string"
+          },
+          "component": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "faults": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Salud de los servicios de fondo del engine."
+      },
+      "ExploreOpened": {
+        "required": [
+          "pausesCopy"
+        ],
+        "type": "object",
+        "properties": {
+          "pausesCopy": {
+            "type": "boolean"
+          }
+        },
+        "description": "Abrir el explorador: si para la copia mientras est\u00E1 abierto (un celular)."
+      },
+      "ExplorerRequest": {
         "type": "object",
         "properties": {
           "path": {
@@ -2172,11 +3253,7 @@
         "type": "object",
         "properties": {
           "seq": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "at": {
@@ -2184,6 +3261,13 @@
             "format": "date-time"
           },
           "level": {
+            "enum": [
+              "ok",
+              "bad",
+              "warn",
+              "mute",
+              "acc"
+            ],
             "type": "string"
           },
           "text": {
@@ -2191,6 +3275,107 @@
           }
         },
         "description": "Un evento ya redactado para la interfaz."
+      },
+      "FirstCount": {
+        "required": [
+          "first"
+        ],
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos pasan a copiarse primero."
+      },
+      "FolderChanged": {
+        "required": [
+          "version",
+          "changed",
+          "watching"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "watching": {
+            "type": "boolean"
+          }
+        },
+        "description": "\u00BFCambi\u00F3 la carpeta desde la versi\u00F3n que tiene la interfaz?"
+      },
+      "FolderListingView": {
+        "required": [
+          "version",
+          "watching",
+          "fromCache",
+          "folder",
+          "free",
+          "total",
+          "hiddenCount",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "watching": {
+            "type": "boolean"
+          },
+          "fromCache": {
+            "type": "boolean"
+          },
+          "asOf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "free": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hiddenCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowseEntryView"
+            }
+          }
+        },
+        "description": "Una carpeta de un destino con el estado de cada fichero."
+      },
+      "ForgottenCount": {
+        "required": [
+          "forgotten"
+        ],
+        "type": "object",
+        "properties": {
+          "forgotten": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos entregados se olvidaron."
       },
       "FoundPeer": {
         "required": [
@@ -2214,11 +3399,7 @@
             "type": "string"
           },
           "port": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "manual": {
@@ -2231,20 +3412,103 @@
         },
         "description": "Un equipo con la app, visto en la red o a\u00F1adido a mano por su IP."
       },
+      "HealthMemoryView": {
+        "required": [
+          "mode",
+          "blockMemory",
+          "nativeLive",
+          "sharedRamInUse",
+          "sharedRamCapacity",
+          "sharedRamRetained",
+          "sharedRamAuto",
+          "process"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "bounded",
+              "throughput"
+            ],
+            "type": "string"
+          },
+          "blockMemory": {
+            "enum": [
+              "managed",
+              "native"
+            ],
+            "type": "string"
+          },
+          "nativeLive": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamInUse": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamCapacity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamRetained": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamAuto": {
+            "type": "boolean"
+          },
+          "process": {
+            "$ref": "#/components/schemas/ProcessMemoryView"
+          }
+        },
+        "description": "La memoria en \u0060/api/health\u0060: la contabilidad del engine y la del proceso."
+      },
+      "HealthView": {
+        "required": [
+          "ok",
+          "memory"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "engine": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EngineHealthView"
+              }
+            ]
+          },
+          "memory": {
+            "$ref": "#/components/schemas/HealthMemoryView"
+          }
+        },
+        "description": "\u0060/api/health\u0060: el engine sigue vivo y c\u00F3mo va su memoria."
+      },
       "HostError": {
         "required": [
-          "error",
-          "code"
+          "error"
         ],
         "type": "object",
         "properties": {
           "error": {
-            "type": "string"
+            "type": "string",
+            "description": "El texto, para ense\u00F1arlo."
           },
           "code": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El c\u00F3digo fijo, para decidir."
           }
-        }
+        },
+        "description": "Un error para la interfaz: el texto, en el idioma del servidor, para ense\u00F1arlo tal cual, y su\nc\u00F3digo fijo, para decidir qu\u00E9 hacer. El c\u00F3digo nunca cambia con el idioma: la interfaz compara\nel c\u00F3digo, jam\u00E1s el texto. Es la clave del texto en \u0060Resources/Strings*.resx\u0060 (por ejemplo\n\u0060PeerNotResponding\u0060), o el MessageCode/ReasonCode si viene del\nengine. Null solo si el error no es nuestro (el mensaje del sistema, tal cual)."
       },
       "IndexSkipRequest": {
         "required": [
@@ -2265,6 +3529,40 @@
         },
         "description": "Carpetas del explorador que pasan a no indexarse (\u0060Skip\u0060) o vuelven a indexarse."
       },
+      "IndexSkipResult": {
+        "required": [
+          "kind",
+          "count",
+          "hidden"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "description": "Dejar de indexar una carpeta (o volver a hacerlo) en los dispositivos de su tipo."
+      },
+      "JobStarted": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Una tirada que empez\u00F3: su trabajo en el engine."
+      },
       "LiveStatus": {
         "required": [
           "available",
@@ -2272,8 +3570,7 @@
           "showFiles",
           "running",
           "port",
-          "addresses",
-          "error"
+          "addresses"
         ],
         "type": "object",
         "properties": {
@@ -2292,11 +3589,7 @@
             "description": "Escuchando ahora."
           },
           "port": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "addresses": {
@@ -2315,6 +3608,127 @@
           }
         },
         "description": "C\u00F3mo est\u00E1 la p\u00E1gina en vivo, para la interfaz local."
+      },
+      "MemoryInfoView": {
+        "required": [
+          "preset",
+          "recommended",
+          "systemRamTotal",
+          "restartRequired",
+          "presets"
+        ],
+        "type": "object",
+        "properties": {
+          "preset": {
+            "enum": [
+              "basic",
+              "balanced",
+              "advanced"
+            ],
+            "type": "string"
+          },
+          "recommended": {
+            "enum": [
+              "basic",
+              "balanced",
+              "advanced"
+            ],
+            "type": "string"
+          },
+          "systemRamTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "restartRequired": {
+            "type": "boolean"
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryPresetView"
+            }
+          }
+        },
+        "description": "Los niveles de memoria y su reparto para este equipo."
+      },
+      "MemoryPresetView": {
+        "required": [
+          "id",
+          "label",
+          "targetPcRamGb",
+          "nominalSharedRamMb"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "basic",
+              "balanced",
+              "advanced"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "targetPcRamGb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nominalSharedRamMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mode": {
+            "enum": [
+              "bounded",
+              "throughput",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharedRamMb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "processRamMb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "extraRamMb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "freeRamGb": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "limitRam": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Un nivel de memoria. Avanzado no impone valores: los suyos van a null."
+      },
+      "MessageCode": {
+        "type": "integer"
       },
       "NetworkCode": {
         "required": [
@@ -2336,7 +3750,6 @@
         "required": [
           "device",
           "deviceName",
-          "file",
           "fileBytes",
           "fileLength",
           "files",
@@ -2362,38 +3775,22 @@
             "description": "El fichero que llega ahora, o null."
           },
           "fileBytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Lo que ya lleg\u00F3 de ese fichero.",
             "format": "int64"
           },
           "fileLength": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Su tama\u00F1o.",
             "format": "int64"
           },
           "files": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Ficheros completos en esta tanda.",
             "format": "int32"
           },
           "bytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Bytes recibidos en esta tanda.",
             "format": "int64"
           },
@@ -2416,9 +3813,8 @@
           "address",
           "port",
           "online",
-          "error",
           "devices",
-          "checkedUtc"
+          "incoming"
         ],
         "type": "object",
         "properties": {
@@ -2433,11 +3829,7 @@
             "type": "string"
           },
           "port": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "online": {
@@ -2450,11 +3842,7 @@
             ]
           },
           "devices": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "checkedUtc": {
@@ -2497,11 +3885,7 @@
             "type": "string"
           },
           "port": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "addresses": {
@@ -2513,9 +3897,6 @@
         }
       },
       "NetworkShareRequest": {
-        "required": [
-          "path"
-        ],
         "type": "object",
         "properties": {
           "path": {
@@ -2530,9 +3911,7 @@
       "NetworkShareStatus": {
         "required": [
           "path",
-          "online",
-          "checkedUtc",
-          "error"
+          "online"
         ],
         "type": "object",
         "properties": {
@@ -2565,8 +3944,6 @@
       "NetworkStatus": {
         "required": [
           "enabled",
-          "self",
-          "code",
           "found",
           "peers"
         ],
@@ -2610,18 +3987,25 @@
         },
         "description": "Este equipo y lo que hay alrededor, para la interfaz."
       },
-      "PriorityRequest": {
+      "PathResult": {
         "required": [
-          "delta"
+          "path"
         ],
         "type": "object",
         "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "description": "Una ruta: el fichero exportado, la carpeta del registro\u2026"
+      },
+      "PriorityRequest": {
+        "type": "object",
+        "properties": {
           "delta": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -2633,6 +4017,34 @@
           }
         },
         "description": "Cuerpo de las acciones de un destino: cu\u00E1nto sube la prioridad o qu\u00E9 ruta abrir."
+      },
+      "ProcessMemoryView": {
+        "required": [
+          "workingSet",
+          "privateBytes",
+          "gcHeap",
+          "committed"
+        ],
+        "type": "object",
+        "properties": {
+          "workingSet": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "privateBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gcHeap": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "committed": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Memoria real del proceso (lo que ve el sistema)."
       },
       "ReaderHelperRequest": {
         "required": [
@@ -2650,6 +4062,103 @@
         },
         "description": "Otra carpeta que ayuda a un lector."
       },
+      "ReaderHelperResult": {
+        "required": [
+          "added",
+          "files",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "boolean"
+          },
+          "errorCode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MessageCode"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Resultado de a\u00F1adir un ayudante: cu\u00E1ntos de los pendientes tiene."
+      },
+      "ReaderHelperView": {
+        "required": [
+          "name",
+          "folder",
+          "volume",
+          "reading",
+          "filesRead",
+          "bytesRead",
+          "speed"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "string"
+          },
+          "reading": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesRead": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesRead": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "Otro disco con la misma informaci\u00F3n que ayuda a un lector."
+      },
+      "ReaderParallel": {
+        "required": [
+          "parallel"
+        ],
+        "type": "object",
+        "properties": {
+          "parallel": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos ficheros lee a la vez el lector."
+      },
       "ReaderParallelRequest": {
         "required": [
           "root",
@@ -2661,11 +4170,7 @@
             "type": "string"
           },
           "value": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           }
         },
@@ -2683,11 +4188,237 @@
         },
         "description": "Un lector, por la ra\u00EDz del volumen que lee."
       },
-      "SaveSessionRequest": {
+      "ReaderView": {
         "required": [
+          "id",
+          "root",
           "name",
-          "replace"
+          "reading",
+          "parallel",
+          "paused",
+          "helpers",
+          "isIsolated",
+          "fileLength",
+          "fileRead",
+          "bytesRead",
+          "filesRead",
+          "bytesTotal",
+          "filesTotal",
+          "speed",
+          "state",
+          "targetIds",
+          "sourceOfTargetIds"
         ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "root": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reading": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parallel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReaderHelperView"
+            }
+          },
+          "isIsolated": {
+            "type": "boolean"
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileLength": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileRead": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesRead": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "filesRead": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "filesTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "state": {
+            "enum": [
+              "reading",
+              "waitingFreeRam",
+              "waitingWriters",
+              "waitingPaused",
+              "finished",
+              "paused",
+              "idle"
+            ],
+            "type": "string"
+          },
+          "targetIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "sourceOfTargetIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        },
+        "description": "Un lector activo: un volumen de origen que se est\u00E1 leyendo."
+      },
+      "RemovalStarted": {
+        "required": [
+          "started"
+        ],
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos destinos empezaron a quitar."
+      },
+      "RemovedCount": {
+        "required": [
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cu\u00E1ntos se quitaron de la lista."
+      },
+      "RemovePreview": {
+        "required": [
+          "targetId",
+          "name",
+          "removeCount",
+          "removeBytes",
+          "differentCount",
+          "different",
+          "missing",
+          "inWork"
+        ],
+        "type": "object",
+        "properties": {
+          "targetId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "refused": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "removeCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "differentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "different": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inWork": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Lo que se quitar\u00EDa de un destino, sin tocar nada."
+      },
+      "RequeuedCount": {
+        "required": [
+          "requeued"
+        ],
+        "type": "object",
+        "properties": {
+          "requeued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "Cu\u00E1ntos de \u00ABNo caben\u00BB se encolaron otra vez y su trabajo."
+      },
+      "SaveSessionRequest": {
         "type": "object",
         "properties": {
           "name": {
@@ -2705,6 +4436,25 @@
         },
         "description": "Guardar la copia sin terminar con un nombre."
       },
+      "SearchView": {
+        "required": [
+          "truncated",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "truncated": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowseEntryView"
+            }
+          }
+        },
+        "description": "Lo encontrado al buscar por nombre."
+      },
       "SessionDeviceView": {
         "required": [
           "root",
@@ -2721,26 +4471,17 @@
             "type": "string"
           },
           "files": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "bytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           }
         }
       },
       "SessionView": {
         "required": [
-          "name",
           "savedAt",
           "devices",
           "files",
@@ -2765,46 +4506,17 @@
             }
           },
           "files": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "bytes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           }
         },
         "description": "Resumen de una sesi\u00F3n sin terminar o guardada, para ense\u00F1arla."
       },
       "SettingsRequest": {
-        "required": [
-          "diskStructure",
-          "memoryStructure",
-          "cellStructure",
-          "customFolder",
-          "addDateToCustomFolder",
-          "unbufferedInternal",
-          "unbufferedNetwork",
-          "unbufferedExternal",
-          "unbufferedMemory",
-          "limitRam",
-          "processRamMb",
-          "extraRamMb",
-          "freeRamGb",
-          "sharedRamMb",
-          "memoryMode",
-          "memoryPreset",
-          "indexDisk",
-          "indexMemory",
-          "indexCell"
-        ],
         "type": "object",
         "properties": {
           "diskStructure": {
@@ -2868,38 +4580,30 @@
             ]
           },
           "processRamMb": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
           "extraRamMb": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
           "freeRamGb": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
           "sharedRamMb": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -2964,20 +4668,16 @@
             ]
           },
           "sharedChunkMb": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
           "sessionValidityHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -3006,11 +4706,9 @@
             ]
           },
           "smallFileLimitKb": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -3110,6 +4808,414 @@
         },
         "description": "Lo que se puede cambiar de los ajustes (lo que no venga, no se toca)."
       },
+      "SettingsView": {
+        "required": [
+          "diskStructure",
+          "memoryStructure",
+          "cellStructure",
+          "customFolder",
+          "addDateToCustomFolder",
+          "customFolderToday",
+          "unbufferedInternal",
+          "unbufferedNetwork",
+          "unbufferedExternal",
+          "unbufferedMemory",
+          "limitRam",
+          "processRamMb",
+          "extraRamMb",
+          "freeRamGb",
+          "sharedRamMb",
+          "memoryMode",
+          "memoryPreset",
+          "memory",
+          "indexDisk",
+          "indexMemory",
+          "indexCell",
+          "virtualDisk",
+          "virtualMemory",
+          "virtualCell",
+          "hideSkipDisk",
+          "hideSkipMemory",
+          "hideSkipCell",
+          "indexDiskSkip",
+          "indexMemorySkip",
+          "indexCellSkip",
+          "indexDiskSkipDefault",
+          "indexMemorySkipDefault",
+          "indexCellSkipDefault",
+          "explorerStructureDisk",
+          "explorerStructureMemory",
+          "explorerStructureCell",
+          "moveRemoval",
+          "language",
+          "autoMount",
+          "copyEmptyFiles",
+          "sharedChunkMb",
+          "blockMemory",
+          "sessionValidityHours",
+          "watchFolders",
+          "recordOutsideDeletes",
+          "recordOutsideCopies",
+          "smallFiles",
+          "smallFileLimitKb",
+          "verifySize",
+          "autoRequeueNoRoom",
+          "copyRestartRequired"
+        ],
+        "type": "object",
+        "properties": {
+          "diskStructure": {
+            "enum": [
+              "preserve",
+              "keepFolder",
+              "onlyFiles",
+              "customFolder",
+              "noStructure",
+              "topFolder"
+            ],
+            "type": "string"
+          },
+          "memoryStructure": {
+            "enum": [
+              "preserve",
+              "keepFolder",
+              "onlyFiles",
+              "customFolder",
+              "noStructure",
+              "topFolder"
+            ],
+            "type": "string"
+          },
+          "cellStructure": {
+            "enum": [
+              "preserve",
+              "keepFolder",
+              "onlyFiles",
+              "customFolder",
+              "noStructure",
+              "topFolder"
+            ],
+            "type": "string"
+          },
+          "customFolder": {
+            "type": "string"
+          },
+          "addDateToCustomFolder": {
+            "type": "boolean"
+          },
+          "customFolderToday": {
+            "type": "string"
+          },
+          "unbufferedInternal": {
+            "type": "boolean"
+          },
+          "unbufferedNetwork": {
+            "type": "boolean"
+          },
+          "unbufferedExternal": {
+            "type": "boolean"
+          },
+          "unbufferedMemory": {
+            "type": "boolean"
+          },
+          "limitRam": {
+            "type": "boolean"
+          },
+          "processRamMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "extraRamMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "freeRamGb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sharedRamMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "memoryMode": {
+            "enum": [
+              "bounded",
+              "throughput"
+            ],
+            "type": "string"
+          },
+          "memoryPreset": {
+            "enum": [
+              "basic",
+              "balanced",
+              "advanced"
+            ],
+            "type": "string"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/MemoryInfoView"
+          },
+          "indexDisk": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
+            "type": "string"
+          },
+          "indexMemory": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
+            "type": "string"
+          },
+          "indexCell": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
+            "type": "string"
+          },
+          "virtualDisk": {
+            "type": "boolean"
+          },
+          "virtualMemory": {
+            "type": "boolean"
+          },
+          "virtualCell": {
+            "type": "boolean"
+          },
+          "hideSkipDisk": {
+            "type": "boolean"
+          },
+          "hideSkipMemory": {
+            "type": "boolean"
+          },
+          "hideSkipCell": {
+            "type": "boolean"
+          },
+          "indexDiskSkip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexMemorySkip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexCellSkip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexDiskSkipDefault": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexMemorySkipDefault": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "indexCellSkipDefault": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "explorerStructureDisk": {
+            "type": "boolean"
+          },
+          "explorerStructureMemory": {
+            "type": "boolean"
+          },
+          "explorerStructureCell": {
+            "type": "boolean"
+          },
+          "moveRemoval": {
+            "enum": [
+              "delete",
+              "recycle"
+            ],
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "autoMount": {
+            "type": "boolean"
+          },
+          "copyEmptyFiles": {
+            "type": "boolean"
+          },
+          "sharedChunkMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockMemory": {
+            "enum": [
+              "managed",
+              "native"
+            ],
+            "type": "string"
+          },
+          "sessionValidityHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "watchFolders": {
+            "type": "boolean"
+          },
+          "recordOutsideDeletes": {
+            "type": "boolean"
+          },
+          "recordOutsideCopies": {
+            "type": "boolean"
+          },
+          "smallFiles": {
+            "enum": [
+              "direct",
+              "shared"
+            ],
+            "type": "string"
+          },
+          "smallFileLimitKb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verifySize": {
+            "type": "boolean"
+          },
+          "autoRequeueNoRoom": {
+            "type": "boolean"
+          },
+          "copyRestartRequired": {
+            "type": "boolean"
+          }
+        },
+        "description": "Los ajustes de la app (\u0060/api/settings\u0060)."
+      },
+      "SnapshotView": {
+        "required": [
+          "targets",
+          "readers",
+          "sharedRamInUse",
+          "sharedRamCapacity",
+          "sharedRamRetained",
+          "sharedRamAuto",
+          "memoryMode",
+          "memoryPreset",
+          "process",
+          "systemRamTotal",
+          "paused",
+          "sessionBytes",
+          "sessionFiles",
+          "sessionPercent",
+          "startedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetView"
+            }
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReaderView"
+            }
+          },
+          "sharedRamInUse": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamCapacity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamRetained": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sharedRamAuto": {
+            "type": "boolean"
+          },
+          "memoryMode": {
+            "enum": [
+              "bounded",
+              "throughput"
+            ],
+            "type": "string"
+          },
+          "memoryPreset": {
+            "enum": [
+              "basic",
+              "balanced",
+              "advanced"
+            ],
+            "type": "string"
+          },
+          "process": {
+            "$ref": "#/components/schemas/ProcessMemoryView"
+          },
+          "health": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EngineHealthView"
+              }
+            ]
+          },
+          "systemRamTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "systemRamAvailable": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "sessionBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessionFiles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sessionPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "La foto del estado para pintar la interfaz (\u0060/api/snapshot\u0060)."
+      },
       "SwitchReaderRequest": {
         "required": [
           "root",
@@ -3126,6 +5232,575 @@
         },
         "description": "Cambiar de lector: lo pendiente de Root pasa a leerse de To."
       },
+      "SwitchReaderView": {
+        "required": [
+          "switched",
+          "toFolder",
+          "files",
+          "bytes",
+          "missing",
+          "missingCount"
+        ],
+        "type": "object",
+        "properties": {
+          "switched": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toFolder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cambiar de lector: qu\u00E9 pas\u00F3 al otro disco y lo que no est\u00E1 en \u00E9l."
+      },
+      "SyncFile": {
+        "required": [
+          "path",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Un fichero de una vista previa de sincronizaci\u00F3n (ruta dentro del destino)."
+      },
+      "SyncPreview": {
+        "required": [
+          "targetId",
+          "name",
+          "scopes",
+          "delete",
+          "deleteCount",
+          "deleteBytes",
+          "moveCount",
+          "copyCount",
+          "copyBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "targetId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "refused": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "delete": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncFile"
+            }
+          },
+          "deleteCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deleteBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moveCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copyCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "copyBytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Lo que har\u00EDa una tirada en un destino, sin tocar nada."
+      },
+      "TargetAdded": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "El destino que se activ\u00F3 a mano."
+      },
+      "TargetDeviceView": {
+        "required": [
+          "id",
+          "name",
+          "format",
+          "freeBytes",
+          "totalBytes",
+          "kind",
+          "detectedKind",
+          "bus"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "alias": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "type": "string"
+          },
+          "freeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "enum": [
+              "boot",
+              "hdd",
+              "external",
+              "memory",
+              "cell",
+              "network"
+            ],
+            "type": "string"
+          },
+          "detectedKind": {
+            "enum": [
+              "boot",
+              "hdd",
+              "external",
+              "memory",
+              "cell",
+              "network"
+            ],
+            "type": "string"
+          },
+          "bus": {
+            "type": "string"
+          }
+        },
+        "description": "El dispositivo de un destino, si se conoce."
+      },
+      "TargetIndexView": {
+        "required": [
+          "depth",
+          "folders",
+          "pending",
+          "complete",
+          "diskReads"
+        ],
+        "type": "object",
+        "properties": {
+          "depth": {
+            "enum": [
+              "off",
+              "root",
+              "two",
+              "full"
+            ],
+            "type": "string"
+          },
+          "folders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "diskReads": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "C\u00F3mo va el indexado del explorador de un destino."
+      },
+      "TargetView": {
+        "required": [
+          "id",
+          "root",
+          "name",
+          "deviceName",
+          "mode",
+          "state",
+          "isPaused",
+          "isPausing",
+          "exploring",
+          "isConnected",
+          "workCount",
+          "priority",
+          "bytesDone",
+          "bytesTotal",
+          "percent",
+          "filesDone",
+          "filesTotal",
+          "filesFailed",
+          "filesNoRoom",
+          "bytesNoRoom",
+          "bytesRemaining",
+          "filesSkipped",
+          "filesRecopied",
+          "unbuffered",
+          "filesRecopying",
+          "filesCancelled",
+          "filesCancelledRecent",
+          "progressDone",
+          "progressTotal",
+          "elapsedSeconds",
+          "speed",
+          "currentSpeed",
+          "ramInUse",
+          "ramLimit",
+          "queued"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "root": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Lo que se ense\u00F1a: el alias si lo tiene; si no, el nombre del dispositivo."
+          },
+          "alias": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El alias (Target.Alias), o null."
+          },
+          "deviceName": {
+            "type": "string",
+            "description": "El nombre del dispositivo, con alias o sin \u00E9l."
+          },
+          "mode": {
+            "enum": [
+              "isolated",
+              "shared"
+            ],
+            "type": "string",
+            "description": "isolated o shared."
+          },
+          "state": {
+            "enum": [
+              "off",
+              "cancelled",
+              "paused",
+              "copy",
+              "queued",
+              "errors",
+              "done",
+              "idle"
+            ],
+            "type": "string",
+            "description": "off, cancelled, paused, copy, queued, errors, done o idle."
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "isPausing": {
+            "type": "boolean",
+            "description": "Pausado entre ficheros y a\u00FAn terminando el que tiene en curso (luego, en pausa)."
+          },
+          "exploring": {
+            "type": "boolean",
+            "description": "En pausa porque se est\u00E1 explorando su celular: sigue solo al cerrar el explorador."
+          },
+          "isConnected": {
+            "type": "boolean"
+          },
+          "workCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deleting": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeletingView"
+              }
+            ]
+          },
+          "index": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TargetIndexView"
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesDone": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "filesDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesFailed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesNoRoom": {
+            "type": "integer",
+            "description": "La lista \u00ABNo caben\u00BB: no cuenta en Files*/Bytes*.",
+            "format": "int32"
+          },
+          "bytesNoRoom": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesRemaining": {
+            "type": "integer",
+            "description": "Lo que a\u00FAn falta por escribir en el dispositivo.",
+            "format": "int64"
+          },
+          "freeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "El libre de ahora seg\u00FAn el engine: medido con el destino quieto y, entre muestras, esa medida\nmenos lo escrito. No baila mientras copia; null si el dispositivo no dice su libre.",
+            "format": "int64"
+          },
+          "freeAfter": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "El libre que le quedar\u00E1 al terminar su trabajo; null si el dispositivo no dice su libre.",
+            "format": "int64"
+          },
+          "filesSkipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesRecopied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unbuffered": {
+            "type": "boolean"
+          },
+          "filesRecopying": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesCancelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "filesCancelledRecent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "progressDone": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "progressTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "elapsedSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "device": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TargetDeviceView"
+              }
+            ]
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "currentSpeed": {
+            "type": "number",
+            "format": "double"
+          },
+          "ramInUse": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ramLimit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "etaSeconds": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CurrentFile"
+              }
+            ]
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Un destino en la foto (\u0060/api/snapshot\u0060). El orden de las propiedades es el del JSON."
+      },
+      "UrlResult": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "description": "La direcci\u00F3n que se abri\u00F3 en el navegador."
+      },
+      "WorkItemView": {
+        "required": [
+          "id",
+          "path",
+          "length",
+          "state",
+          "written",
+          "first"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "copying",
+              "done",
+              "failed",
+              "noroom",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "written": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Un fichero de la lista de trabajo de un destino."
+      },
       "WorkRequest": {
         "required": [
           "ids"
@@ -3135,11 +5810,7 @@
           "ids": {
             "type": "array",
             "items": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int64"
             }
           }

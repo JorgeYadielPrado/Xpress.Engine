@@ -22,13 +22,14 @@ internal static class TodayEndpoints
                 var path = Path.Combine(ServerPaths.DownloadsFolder(), $"Xpress Copy {day.Date}.html");
                 File.WriteAllText(path, TodayReport.Html(day, now));
                 shell.Reveal(path);
-                return Results.Ok(new { path });
+                return Results.Ok(new PathResult(path));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return Results.BadRequest(HostTexts.Error("TodaySaveFailed", e.Message));
             }
-        });
+        })
+            .Produces<PathResult>().Fails(StatusCodes.Status400BadRequest);
         return app;
     }
 }

@@ -23,7 +23,8 @@ internal static class SettingsEndpoints
             IndexDepths.ApplyAll(engine, settings, devices.Scan());
             devices.Invalidate();   // que la próxima lectura de dispositivos ya vea la profundidad nueva
             return error is null ? Results.Ok(settings.View(engine)) : Results.BadRequest(error);
-        });
+        })
+            .Produces<SettingsView>().Fails(StatusCodes.Status400BadRequest);
         return app;
     }
 }

@@ -97,27 +97,25 @@ internal sealed partial class Settings
         }
     }
 
-    public object View(CopyEngine? engine = null)
+    public SettingsView View(CopyEngine? engine = null)
     {
         lock (_sync)
-            return new
-            {
-                DiskStructure, MemoryStructure, CellStructure, CustomFolder, AddDateToCustomFolder, CustomFolderToday = CustomFolderName(),
+            return new(
+                DiskStructure, MemoryStructure, CellStructure, CustomFolder, AddDateToCustomFolder, CustomFolderToday: CustomFolderName(),
                 UnbufferedInternal, UnbufferedNetwork, UnbufferedExternal, UnbufferedMemory, LimitRam, ProcessRamMb, ExtraRamMb, FreeRamGb,
                 SharedRamMb, MemoryMode, MemoryPreset,
                 // Los tres niveles y su reparto para este equipo los da el engine, no el cliente.
-                memory = MemoryCatalog(engine),
+                Memory: MemoryCatalog(engine),
                 IndexDisk, IndexMemory, IndexCell, VirtualDisk, VirtualMemory, VirtualCell,
                 HideSkipDisk, HideSkipMemory, HideSkipCell,
-                IndexDiskSkip = DiskSkipFolders, IndexMemorySkip = MemorySkipFolders, IndexCellSkip = CellSkipFolders,
-                IndexDiskSkipDefault = DiskSkipDefault, IndexMemorySkipDefault = MemorySkipDefault, IndexCellSkipDefault = CellSkipDefault,
+                IndexDiskSkip: DiskSkipFolders, IndexMemorySkip: MemorySkipFolders, IndexCellSkip: CellSkipFolders,
+                IndexDiskSkipDefault: DiskSkipDefault, IndexMemorySkipDefault: MemorySkipDefault, IndexCellSkipDefault: CellSkipDefault,
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
                 MoveRemoval, Language, AutoMount,
                 CopyEmptyFiles, SharedChunkMb, BlockMemory, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
                 SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom,
                 // Lo que vale al reiniciar: si el engine en marcha tiene otro valor, la app lo avisa.
-                copyRestartRequired = CopyRestartRequired(engine),
-            };
+                CopyRestartRequired: CopyRestartRequired(engine));
     }
 
 

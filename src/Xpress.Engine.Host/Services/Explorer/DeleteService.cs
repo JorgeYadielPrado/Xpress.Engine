@@ -101,12 +101,12 @@ internal sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAs
         {
             // Sigue borrando, o espera a los de antes: el resultado irá al feed.
             Track(FinishAsync(t, done.Task));
-            return new(new { Files = 0, Bytes = 0L, Running = true, Queued = queued, Failed = Array.Empty<object>() }, null);
+            return new(new DeleteResultView(0, 0, null, Running: true, queued, []), null);
         }
         try { return new(Done(t, await done.Task.ConfigureAwait(false)), null); }
         catch (OperationCanceledException)
         {
-            return new(new { Files = 0, Bytes = 0L, Cancelled = true, Running = false, Queued = 0, Failed = Array.Empty<object>() }, null);
+            return new(new DeleteResultView(0, 0, Cancelled: true, Running: false, 0, []), null);
         }
         catch (Exception e)
         {
@@ -157,7 +157,7 @@ internal sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAs
         {
             Track(FinishEditAsync(t, done.Task, note));
             // La ruta que tendrá (la de la carpeta por crear): la interfaz la enseña y deja escribir su nombre.
-            return new(new { Pending = true, Path = edit.Kind == "create" ? edit.Path : null }, null);
+            return new(new EditResult(edit.Kind == "create" ? edit.Path : null, Pending: true), null);
         }
         try
         {
@@ -312,13 +312,13 @@ internal sealed class DeleteService(EventFeed feed, DeviceCatalog devices) : IAs
         }
     }
 
-    private object Done(Target t, DeleteResult result)
+    private DeleteResultView Done(Target t, DeleteResult result)
     {
         feed.Note(HostTexts.Format("NoteDeleteDone", devices.NameOf(t.Root), result.Cancelled ? HostTexts.Get("NoteDeleteCancelledPrefix") : "",
                 HostTexts.Plural("CountFiles", result.Files), Format.Size(result.Bytes))
             + (result.Failed.Count > 0 ? HostTexts.Format("NoteDeleteNotDeleted", result.Failed.Count, result.Failed[0].Reason) : ""),
             result.Failed.Count > 0 ? "warn" : "acc");
-        return new { result.Files, result.Bytes, result.Cancelled, Running = false, Queued = 0, Failed = result.Failed.Select(f => new { f.Path, f.Reason }) };
+        return new(result.Files, result.Bytes, result.Cancelled, Running: false, 0, result.Failed.Select(f => new DeleteFailure(f.Path, f.Reason)));
     }
 
     private async Task FinishAsync(Target t, Task<DeleteResult> task)

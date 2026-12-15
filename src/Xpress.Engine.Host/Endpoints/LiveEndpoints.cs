@@ -46,7 +46,8 @@ internal static class LiveEndpoints
             if (address is not null) url = $"http://{address}:{live.Port}/";
             shell.Launch(url);
             return Results.Ok(live.Status());
-        });
+        })
+            .Produces<LiveStatus>().Fails(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
         return app;
     }
 }

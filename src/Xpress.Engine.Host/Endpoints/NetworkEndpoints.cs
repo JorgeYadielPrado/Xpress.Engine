@@ -51,7 +51,8 @@ internal static class NetworkEndpoints
             {
                 return Results.BadRequest(Unreachable(request.Address, e));
             }
-        });
+        })
+            .Produces<NetworkStatus>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapPost("/api/network/pair", async (NetworkPairRequest request, CancellationToken ct) =>
         {
@@ -67,14 +68,16 @@ internal static class NetworkEndpoints
             {
                 return Results.BadRequest(e is InvalidOperationException ? HostError.From(e) : Unreachable(request.Address, e));
             }
-        });
+        })
+            .Produces<NetworkStatus>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapDelete("/api/network/peers/{id:guid}", async (Guid id, CancellationToken ct) =>
         {
             if (!await network.UnpairAsync(id, ct)) return Results.NotFound(HostTexts.Error("PeerNotPaired"));
             devices.Invalidate();
             return Results.Ok(network.Status());
-        });
+        })
+            .Produces<NetworkStatus>().Fails(StatusCodes.Status404NotFound);
 
         // ───── Para los otros equipos (solo TLS) ─────
         app.MapGet("/agent/hello", () => new NetworkService.Hello("xpress-copy", network.Me.Id, network.Me.Name));

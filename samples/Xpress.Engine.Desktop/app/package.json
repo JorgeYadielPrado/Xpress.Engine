@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/api-types.mjs --check && tsc -b && vite build",
+    "api:types": "node scripts/api-types.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

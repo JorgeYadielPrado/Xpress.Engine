@@ -35,7 +35,8 @@ internal static class DevicesEndpoints
             feed.Note(HostTexts.Format("NoteKindChanged", device.Name), "acc");
             IndexDepths.ApplyAll(engine, settings, devices.Scan());
             return Results.Ok(devices.Scan());
-        });
+        })
+            .Produces<IReadOnlyList<Device>>().Fails(StatusCodes.Status400BadRequest);
 
         // Poner o quitar el alias de un dispositivo: se enseña en lugar de su nombre, también en su destino activo.
         app.MapPost("/api/devices/alias", (DeviceAliasRequest request) =>
@@ -55,7 +56,8 @@ internal static class DevicesEndpoints
             }
             devices.Invalidate();
             return Results.Ok(devices.Scan());
-        });
+        })
+            .Produces<IReadOnlyList<Device>>().Fails(StatusCodes.Status400BadRequest);
 
         // Mostrar u ocultar dispositivos (como «Ocultar» del Copier). Uno visible se activa como destino;
         // uno oculto no sale en Destinos (salvo con trabajo en curso) ni recibe las tiradas «a todos».
@@ -72,7 +74,8 @@ internal static class DevicesEndpoints
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { feed.Note(HostTexts.Format("NoteCannotBeTarget", d.Name, e.Message), "bad"); }
                 }
             return Results.Ok(devices.Scan());
-        });
+        })
+            .Produces<IReadOnlyList<Device>>().Fails(StatusCodes.Status400BadRequest);
 
         // Dejar o no borrar desde el explorador en un dispositivo (por defecto sí, salvo en el del equipo).
         app.MapPost("/api/devices/delete-allowed", (DeviceDeleteRequest request) =>
@@ -82,7 +85,8 @@ internal static class DevicesEndpoints
             settings.SetCanDelete(chosen.Select(d => (d.Id, d.IsSystem)), request.Allowed);
             devices.Invalidate();
             return Results.Ok(devices.Scan());
-        });
+        })
+            .Produces<IReadOnlyList<Device>>().Fails(StatusCodes.Status400BadRequest);
 
         // Profundidad de indexado del explorador por dispositivo. null: la de su categoría.
         app.MapPost("/api/devices/index", (DeviceIndexRequest request) =>
@@ -95,7 +99,8 @@ internal static class DevicesEndpoints
             IndexDepths.ApplyAll(engine, settings, devices.Scan());
             devices.Invalidate();
             return Results.Ok(devices.Scan());
-        });
+        })
+            .Produces<IReadOnlyList<Device>>().Fails(StatusCodes.Status400BadRequest);
         return app;
     }
 }

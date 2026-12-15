@@ -33,4 +33,23 @@ public sealed class OpenApiTests(HostFixture host) : IClassFixture<HostFixture>
         Assert.Contains(paths, p => p.StartsWith("/api/targets", StringComparison.Ordinal));
         Assert.NotNull(served["components"]?["schemas"]?["HostError"]);
     }
+
+    /// <summary>
+    /// Toda respuesta con cuerpo dice su tipo: la interfaz genera sus tipos del documento, y un
+    /// <c>object</c> o un tipo anónimo saldría como esquema vacío.
+    /// </summary>
+    [Fact]
+    public async Task Every_response_body_has_a_schema()
+    {
+        var served = JsonNode.Parse(await host.Http.GetStringAsync("/api/openapi.json", TestContext.Current.CancellationToken))!;
+        var untyped = (
+            from path in served["paths"]!.AsObject()
+            from operation in path.Value!.AsObject()
+            from response in operation.Value!["responses"]!.AsObject()
+            from content in response.Value!["content"]?.AsObject() ?? []
+            let schema = content.Value!["schema"]?.AsObject()
+            where schema is null || schema.Count == 0
+            select $"{operation.Key.ToUpperInvariant()} {path.Key} {response.Key}").ToList();
+        Assert.Empty(untyped);
+    }
 }

@@ -23,7 +23,8 @@ internal static class NetworkSharesEndpoints
             _ = shares.List();
             devices.Invalidate();
             return Results.Ok(shares.Status());
-        });
+        })
+            .Produces<IReadOnlyList<NetworkShareStatus>>().Fails(StatusCodes.Status400BadRequest);
 
         app.MapDelete("/api/network-shares", (string path) =>
         {
@@ -31,7 +32,8 @@ internal static class NetworkSharesEndpoints
             feed.Note(HostTexts.Format("NoteShareRemoved", path), "acc");
             devices.Invalidate();
             return Results.Ok(shares.Status());
-        });
+        })
+            .Produces<IReadOnlyList<NetworkShareStatus>>().Fails(StatusCodes.Status404NotFound);
         return app;
     }
 }

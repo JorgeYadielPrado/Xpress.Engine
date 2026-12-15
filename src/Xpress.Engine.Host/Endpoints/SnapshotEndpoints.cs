@@ -25,13 +25,14 @@ internal static class SnapshotEndpoints
                 await feed.FlushAsync();   // lo último anotado, también en el fichero
                 var path = exporter.Export();
                 shell.Reveal(path);
-                return Results.Ok(new { path });
+                return Results.Ok(new PathResult(path));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return Results.BadRequest(HostTexts.Error("LogSaveFailed", e.Message));
             }
-        });
+        })
+            .Produces<PathResult>().Fails(StatusCodes.Status400BadRequest);
 
         // La carpeta del registro en el Finder / Explorador, con el fichero de hoy señalado.
         app.MapPost("/api/log/open", async () =>
@@ -43,13 +44,14 @@ internal static class SnapshotEndpoints
                 if (today is null) return Results.BadRequest(HostTexts.Error("LogNotOnDisk"));
                 Directory.CreateDirectory(Path.GetDirectoryName(today)!);
                 shell.Reveal(File.Exists(today) ? today : Path.GetDirectoryName(today)!);
-                return Results.Ok(new { path = today });
+                return Results.Ok(new PathResult(today));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
                 return Results.BadRequest(HostTexts.Error("LogFolderOpenFailed", e.Message));
             }
-        });
+        })
+            .Produces<PathResult>().Fails(StatusCodes.Status400BadRequest);
         return app;
     }
 }

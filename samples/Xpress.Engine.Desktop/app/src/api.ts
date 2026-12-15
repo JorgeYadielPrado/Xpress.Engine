@@ -1,3 +1,7 @@
+// Los tipos de lo que responde el servidor salen de su contrato (docs/site/openapi.json) en
+// api.gen.ts, generado con «npm run api:types». Aquí solo se les dan los nombres que usa la app.
+import type * as Api from './api.gen';
+
 // Cliente de la API local del engine (proceso .NET en 127.0.0.1:5199).
 const BASE = 'http://127.0.0.1:5199/api';
 // El publicador de Telegram de la demo es otro proceso .NET (xpress-copy-telegram, 127.0.0.1:5201):
@@ -5,211 +9,71 @@ const BASE = 'http://127.0.0.1:5199/api';
 const TELEGRAM_BASE = 'http://127.0.0.1:5201/api';
 
 /** Tipo de dispositivo, como en el Copier (lo decide la app, no el engine). */
-export type DeviceKind = 'boot' | 'hdd' | 'external' | 'memory' | 'cell' | 'network';
-
+export type DeviceKind = Api.Device['kind'];
 /** Modos de estructura, los del Copier. */
-export type StructureMode = 'preserve' | 'keepFolder' | 'onlyFiles' | 'customFolder' | 'noStructure' | 'topFolder';
-
+export type StructureMode = Api.SettingsView['diskStructure'];
 /** Modos de indexado del explorador: no, solo la raíz, dos niveles o todo. */
-export type IndexDepthMode = 'off' | 'root' | 'two' | 'full';
+export type IndexDepthMode = Api.Device['indexDepth'];
 
-export interface AppSettings {
-  diskStructure: StructureMode;
-  memoryStructure: StructureMode;
-  cellStructure: StructureMode;
-  customFolder: string;
-  addDateToCustomFolder: boolean;
-  /** La carpeta personalizada tal como se usará hoy (con la fecha si está activada). */
-  customFolderToday?: string;
-  /** Escritura sin búfer por tipo de dispositivo. */
-  unbufferedInternal: boolean;
-  unbufferedNetwork: boolean;
-  unbufferedExternal: boolean;
-  unbufferedMemory: boolean;
-  limitRam: boolean;
-  /** RAM por dispositivo, en MB (256–4096). */
-  processRamMb: number;
-  /** RAM extra por dispositivo para aceptar ficheros, en MB (0–1024). */
-  extraRamMb: number;
-  /** RAM libre que nunca se ocupa, en GB (0–8). */
-  freeRamGb: number;
-  /** Techo del reparto compartido (suma de todos los destinos), en MB. 0 = automático (RAM del sistema − reserva); manual hasta la RAM del equipo. Se aplica al reiniciar. */
-  sharedRamMb: number;
-  /** `bounded` acota al dispositivo lento (como el Copier); `throughput` deja adelantar a los rápidos. */
-  memoryMode: 'bounded' | 'throughput';
-  /** Nivel de los ajustes de memoria: `basic` e `balanced` aplican el preset del engine; `advanced` deja tocarlo todo. */
-  memoryPreset: MemoryPreset;
-  /** Catálogo de niveles resuelto por el engine para este equipo (solo lectura). */
-  memory?: MemoryInfo;
-  /** Indexado por categoría: discos y red, memorias, celulares. */
-  indexDisk: IndexDepthMode;
-  indexMemory: IndexDepthMode;
-  indexCell: IndexDepthMode;
-  /** Carpetas del celular que no se indexan (ni lo de dentro), por ejemplo «Android». */
-  indexCellSkip: string[];
-  /** Lo mismo en discos y red, y en memorias. */
-  indexDiskSkip: string[];
-  indexMemorySkip: string[];
-  /** Las de serie de cada tipo: lo que vuelve a poner «Restaurar la lista». */
-  indexDiskSkipDefault: string[];
-  indexMemorySkipDefault: string[];
-  indexCellSkipDefault: string[];
-  /** Explorador virtual (navegar desde la memoria) por tipo. En celulares viene encendido. */
-  virtualDisk: boolean;
-  virtualMemory: boolean;
-  virtualCell: boolean;
-  /** Las carpetas que no se indexan tampoco se ven en el explorador, por tipo. */
-  hideSkipDisk: boolean;
-  hideSkipMemory: boolean;
-  hideSkipCell: boolean;
-  /** Al soltar en el explorador, usar la estructura de la categoría (si no, como un explorador). */
-  explorerStructureDisk: boolean;
-  explorerStructureMemory: boolean;
-  explorerStructureCell: boolean;
-  /** Al mover: el origen va a la papelera (`recycle`, por defecto) o se borra sin más (`delete`). */
-  moveRemoval: MoveRemoval;
-  /** Ajustes del engine (Configuración › General). Estos cinco valen al reiniciar la app. */
-  copyEmptyFiles: boolean;
-  sharedChunkMb: number;
-  /** Dónde viven los búferes de copia: en el runtime (`managed`) o en memoria nativa (`native`). */
-  blockMemory: BlockMemory;
-  sessionValidityHours: number;
-  watchFolders: boolean;
-  /** Linux: montar solos los discos USB y las tarjetas que se enchufan sin montar. */
-  autoMount: boolean;
-  recordOutsideDeletes: boolean;
-  recordOutsideCopies: boolean;
-  /** Y estos, al conectar cada dispositivo. Los pequeños por copia directa: solo discos. */
-  smallFiles: 'direct' | 'shared';
-  smallFileLimitKb: number;
-  verifySize: boolean;
-  autoRequeueNoRoom: boolean;
-  /** Hay ajustes del engine guardados que el engine en marcha aún no usa (solo lectura). */
-  copyRestartRequired?: boolean;
-}
-
+export type AppSettings = Api.SettingsView;
 /** Nivel de memoria que define el engine. */
-export type MemoryPreset = 'basic' | 'balanced' | 'advanced';
-
-/** Un nivel con sus valores ya resueltos para este equipo; `null` en Avanzado: manda lo que haya. */
-export interface MemoryPresetInfo {
-  id: MemoryPreset;
-  label: string;
-  /** RAM del PC para el que está pensado el nivel (0 en Avanzado). */
-  targetPcRamGb: number;
-  /** Techo nominal del nivel (0 en Avanzado), para saber si se recortó a este equipo. */
-  nominalSharedRamMb: number;
-  /** Avanzado no impone valores: el servidor omite estos campos. */
-  mode?: 'bounded' | 'throughput' | null;
-  sharedRamMb?: number | null;
-  processRamMb?: number | null;
-  extraRamMb?: number | null;
-  freeRamGb?: number | null;
-  limitRam?: boolean | null;
-}
-
-/** Lo que el engine da al cliente: los tres niveles, el recomendado y si el techo espera reinicio. */
-export interface MemoryInfo {
-  preset: MemoryPreset;
-  recommended: MemoryPreset;
-  systemRamTotal: number;
-  restartRequired: boolean;
-  presets: MemoryPresetInfo[];
-}
+export type MemoryPreset = Api.MemoryPresetView['id'];
+export type MemoryPresetInfo = Api.MemoryPresetView;
+export type MemoryInfo = Api.MemoryInfoView;
+export type BlockMemory = Api.SettingsView['blockMemory'];
+/** Cómo se quita el origen al mover: borrado o a la papelera. */
+export type MoveRemoval = Api.SettingsView['moveRemoval'];
 
 /** Copiar, o dejar el destino igual que lo tirado. */
 export type CopyMode = 'copy' | 'differences' | 'mirror' | 'sync';
-/** Lo que hace una tirada: un modo del engine, o mover (copiar y quitar el origen cuando todos los destinos lo tienen). */
 /** Lo que hace una tirada: copiar en uno de sus modos, mover o quitar lo tirado (de la lista y del dispositivo). */
 export type DropMode = CopyMode | 'move' | 'remove';
-/** Cómo se quita el origen al mover: borrado o a la papelera. */
-export type MoveRemoval = 'delete' | 'recycle';
-
-export interface SyncPreview {
-  targetId: number;
-  name: string;
-  refused?: string | null;
-  scopes: string[];
-  delete: { path: string; length: number }[];
-  deleteCount: number;
-  deleteBytes: number;
-  moveCount: number;
-  copyCount: number;
-  copyBytes: number;
-}
-
+export type SyncPreview = Api.SyncPreview;
 /** Lo que quitaría de un destino una tirada con Ctrl (quitar tirando). */
-export interface RemovePreview {
-  targetId: number;
-  name: string;
-  refused?: string | null;
-  removeCount: number;
-  removeBytes: number;
-  differentCount: number;
-  different: string[];
-  missing: number;
-  /** En la lista de trabajo (en cola, copiando, fallidos o sin sitio): salen de ella. */
-  inWork: number;
-}
+export type RemovePreview = Api.RemovePreview;
 
-export type TargetState = 'copy' | 'off' | 'paused' | 'queued' | 'done' | 'errors' | 'idle' | 'cancelled';
-
-export interface Device {
-  id: string;
-  name: string;
-  /** Alias que le puso el usuario (Pepe, Ana…); si lo tiene, se muestra en lugar del nombre. */
-  alias?: string | null;
-  root: string;
-  totalBytes: number;
-  freeBytes: number;
-  format: string;
-  isSystem: boolean;
-  kind: DeviceKind;
-  /** El tipo detectado; distinto de kind si se cambió a mano. */
-  detectedKind: DeviceKind;
-  /** Conexión del disco como texto: USB, SATA, NVMe, SAS, RAID… (vacío si no se sabe). */
-  bus: string;
-  model?: string;
-  /** Sale en Destinos y recibe copias. */
-  visible: boolean;
-  /** Desde el explorador se puede borrar en él. */
-  canDelete: boolean;
-  /** Cuánto indexa el explorador: off, root, two o full (lo suyo o lo de su categoría). */
-  indexDepth: IndexDepthMode;
-  /** Profundidad de su categoría: se aplica al marcar «Indexar» sin override propio. */
-  indexCategory: IndexDepthMode;
-  /** Progreso del indexado (null si no indexa o aún no se ha creado). */
-  index?: DeviceIndexView | null;
-  targetId?: number;
-}
-
+export type Device = Api.Device;
+export type DeviceIndexView = Api.DeviceIndexState;
 /** Una carpeta de red registrada (\\servidor\\recurso o una carpeta montada). */
-export interface NetworkShare {
-  path: string;
-  online: boolean;
-  checkedUtc?: string | null;
-  error?: string | null;
-}
-
-/** La app en otros equipos de la red. */
+export type NetworkShare = Api.NetworkShareStatus;
 /** Lo que otro equipo copia (o acaba de copiar) a un disco de este. */
-export interface NetworkIncoming {
-  device: string; deviceName: string; file?: string | null; fileBytes: number; fileLength: number;
-  files: number; bytes: number; active: boolean; lastUtc: string;
-}
-
-export interface NetworkStatus {
-  enabled: boolean;
-  self?: { id: string; name: string; port: number; addresses: string[] } | null;
-  /** Código para emparejar mientras vale (dura 5 minutos). */
-  code?: { code: string; expires: string } | null;
-  /** Equipos con la app vistos en la red (o añadidos por IP) y aún sin emparejar. */
-  found: { id: string; name: string; address: string; port: number; manual: boolean }[];
-  /** Equipos emparejados: sus discos salen en Dispositivos. */
-  peers: { id: string; name: string; address: string; port: number; online: boolean; error?: string | null; errorCode?: string | null; devices: number; checkedUtc?: string | null; incoming: NetworkIncoming[] }[];
-}
-
+export type NetworkIncoming = Api.NetworkIncoming;
+/** La app en otros equipos de la red. */
+export type NetworkStatus = Api.NetworkStatus;
 /** La página en vivo para los clientes: solo lectura, en su propio puerto (5202), apagada de fábrica. */
+export type LiveStatus = Api.LiveStatus;
+
+export type Snapshot = Api.SnapshotView;
+export type TargetView = Api.TargetView;
+export type TargetState = Api.TargetView['state'];
+/** Un lector: el compartido de un volumen de origen, o el propio de un destino aislado. */
+export type ReaderView = Api.ReaderView;
+export type ReaderState = Api.ReaderView['state'];
+export type ReaderHelperView = Api.ReaderHelperView;
+export type ReaderHelperResult = Api.ReaderHelperResult;
+/** Cambiar lector: si no se cambió, por qué y qué falta en el nuevo. */
+export type SwitchReaderResult = Api.SwitchReaderView;
+export type ProcessMemoryView = Api.ProcessMemoryView;
+export type EngineMemoryView = Api.HealthMemoryView;
+export type EngineHealthView = Api.EngineHealthView;
+export type FeedItem = Api.FeedItem;
+export type SessionView = Api.SessionView;
+
+/** Estado de un fichero del destino para el engine en esta sesión. */
+export type EntryState = Api.BrowseEntryView['state'];
+export type BrowseEntry = Api.BrowseEntryView;
+export type FolderListing = Api.FolderListingView;
+export type SearchResult = Api.SearchView;
+/** Un fichero de la lista de trabajo de un destino (GET /api/targets/{id}/work). */
+export type WorkItem = Api.WorkItemView;
+export type WorkState = Api.WorkItemView['state'];
+/** Lo hecho hoy (GET /api/today). Fechas en UTC. */
+export type DayView = Api.DayView;
+export type DayDevice = Api.DayDevice;
+
+/** Trabajadores de un lector, como mucho. */
+export const maxReaderWorkers = 5;
+
 /**
  * Telegram: publicar en un canal cómo va cada dispositivo. Lo lleva el proceso de la demo
  * (xpress-copy-telegram), no el engine; el token nunca vuelve del proceso.
@@ -228,230 +92,6 @@ export interface TelegramStatus {
   /** El último error de Telegram, en claro. */
   error?: string | null;
   lastSent?: string | null;
-}
-
-export interface LiveStatus {
-  /** Este servidor puede abrirla (arrancado con red). */
-  available: boolean;
-  enabled: boolean;
-  /** Enseñar el nombre del fichero que se copia; de fábrica, no. */
-  showFiles: boolean;
-  running: boolean;
-  port: number;
-  addresses: string[];
-  error?: string | null;
-}
-
-export interface DeviceIndexView {
-  depth: IndexDepthMode;
-  folders: number;
-  pending: number;
-  complete: boolean;
-  reads: number;
-}
-
-export interface TargetView {
-  id: number;
-  root: string;
-  /** Lo que se muestra: el alias si lo tiene; si no, el nombre del dispositivo. */
-  name: string;
-  /** El alias, si lo tiene (entonces deviceName es el nombre real del dispositivo). */
-  alias?: string | null;
-  deviceName?: string;
-  mode: 'shared' | 'isolated';
-  state: TargetState;
-  isPaused: boolean;
-  /** Pausado entre ficheros y aún terminando el que tiene (luego, en pausa). */
-  isPausing?: boolean;
-  /** En pausa porque se está explorando su celular: sigue solo al cerrar el explorador. */
-  exploring?: boolean;
-  isConnected: boolean;
-  priority: number;
-  bytesDone: number;
-  bytesTotal: number;
-  percent: number;
-  filesDone: number;
-  filesTotal: number;
-  filesFailed: number;
-  /** La lista «No caben»: no cuenta en los ficheros ni en los bytes del dispositivo. */
-  filesNoRoom: number;
-  bytesNoRoom: number;
-  /** Lo que aún falta por escribir en el dispositivo. */
-  bytesRemaining: number;
-  /** El libre de ahora medido por el engine (estable mientras copia); null si no se sabe. */
-  freeBytes?: number | null;
-  /** El libre que le quedará al terminar su trabajo; null si el dispositivo no dice su libre. */
-  freeAfter?: number | null;
-  filesSkipped: number;
-  filesRecopied: number;
-  /** Escribe sin la caché del sistema (discos internos y red, como el Copier). */
-  unbuffered: boolean;
-  filesRecopying: number;
-  /** Lo que avanza la barra (incluye las recopias); bytesDone/bytesTotal es lo entregado, lo que cuenta. */
-  progressDone: number;
-  progressTotal: number;
-  filesCancelled: number;
-  filesCancelledRecent: number;
-  elapsedSeconds: number;
-  device?: { id: string; name: string; alias?: string | null; format: string; freeBytes: number; totalBytes: number; kind: DeviceKind; detectedKind: DeviceKind; bus: string };
-  /** Media de la sesión: estadísticas y tiempo que queda. */
-  speed: number;
-  /** La del momento: la media de las 3 muestras de 1 s. */
-  currentSpeed: number;
-  /** Lo leído que espera en RAM a escribirse aquí, y su tope. */
-  ramInUse: number;
-  ramLimit: number;
-  etaSeconds?: number;
-  /** El fichero que se escribe ahora. */
-  current?: { name: string; percent: number } | null;
-  /** Ficheros ya leídos que esperan su turno en este destino. */
-  queued: number;
-  /** Borrando en segundo plano (desde el explorador): ficheros hechos de cuántos. */
-  deleting?: { files: number; total: number; queued: number } | null;
-  /** Cómo va el indexado del explorador en su dispositivo (null si no indexa). */
-  index?: DeviceIndexView | null;
-  /** Ficheros en su lista de trabajo (copiados, por copiar, con error y cancelados). */
-  workCount: number;
-}
-
-export type ReaderState = 'reading' | 'waitingFreeRam' | 'waitingWriters' | 'waitingPaused' | 'finished' | 'idle' | 'paused';
-
-/** Un lector: el compartido de un volumen de origen, o el propio de un destino aislado. */
-export interface ReaderView {
-  /** Identidad del lector: la misma aunque cambie el disco del que lee. */
-  id: string;
-  /** Ficheros que lee ahora. */
-  reading: number;
-  /** Trabajadores: cuántos ficheros lee a la vez como mucho (de su disco y de cada ayudante). */
-  parallel: number;
-  /** Discos que le ayudan: leen parte de lo pendiente. */
-  helpers: ReaderHelperView[];
-  /** Lo pausaron: no empieza ningún fichero nuevo hasta continuarlo. */
-  paused: boolean;
-  root: string;
-  name: string;
-  isIsolated: boolean;
-  targetId?: number;
-  file?: string;
-  fileLength: number;
-  fileRead: number;
-  bytesRead: number;
-  filesRead: number;
-  /** Lo leído en la sesión más lo que le queda. */
-  bytesTotal: number;
-  filesTotal: number;
-  speed: number;
-  state: ReaderState;
-  /** Destinos a los que va el fichero que lee ahora. */
-  targetIds: number[];
-  /** Destinos que están en el volumen que lee (origen y destino a la vez). */
-  sourceOfTargetIds: number[];
-}
-
-export interface ReaderHelperView {
-  name: string;
-  folder: string;
-  volume: string;
-  reading: number;
-  filesRead: number;
-  bytesRead: number;
-  speed: number;
-}
-
-export interface ReaderHelperResult {
-  added: boolean;
-  error?: string;
-  folder?: string;
-  files: number;
-  bytes: number;
-}
-
-/** Trabajadores de un lector, como mucho. */
-export const maxReaderWorkers = 5;
-
-/** Cambiar lector: si no se cambió, por qué y qué falta en el nuevo. */
-export interface SwitchReaderResult {
-  switched: boolean;
-  error?: string;
-  fromFolder?: string;
-  toFolder: string;
-  files: number;
-  bytes: number;
-  missing: string[];
-  missingCount: number;
-}
-
-export interface Snapshot {
-  targets: TargetView[];
-  /** Lectores con trabajo ahora. */
-  readers: ReaderView[];
-  sharedRamInUse: number;
-  sharedRamCapacity: number;
-  /** Búferes libres guardados en el pool (memoria que el engine puede devolver). */
-  sharedRamRetained: number;
-  /** El techo compartido es automático (RAM del sistema − reserva), no un valor fijado. */
-  sharedRamAuto?: boolean;
-  /** Modo del lector compartido. */
-  memoryMode: 'bounded' | 'throughput';
-  /** Nivel con el que está corriendo el engine. */
-  memoryPreset?: MemoryPreset;
-  /** Memoria real del proceso (lo que ve el sistema), no la contabilidad del engine. */
-  process: ProcessMemoryView;
-  systemRamTotal: number;
-  systemRamAvailable?: number;
-  sessionBytes: number;
-  sessionFiles: number;
-  sessionPercent: number;
-  /** Pausa general: todo el trabajo de la app está en pausa. */
-  paused: boolean;
-  /** Salud de los servicios de fondo: el engine sigue vivo aunque algo falle. */
-  health?: EngineHealthView | null;
-}
-
-export interface ProcessMemoryView {
-  workingSet: number;
-  privateBytes: number;
-  gcHeap: number;
-  committed: number;
-}
-
-export type BlockMemory = 'managed' | 'native';
-
-export interface EngineMemoryView {
-  mode: 'bounded' | 'throughput';
-  /** Dónde viven los búferes de copia del engine en marcha. */
-  blockMemory?: BlockMemory;
-  /** Bytes de búferes nativos vivos (0 con `managed`). */
-  nativeLive?: number;
-  sharedRamInUse: number;
-  sharedRamCapacity: number;
-  sharedRamRetained: number;
-  sharedRamAuto?: boolean;
-  process: ProcessMemoryView;
-}
-
-export interface EngineHealthView {
-  state: 'Healthy' | 'Degraded' | 'Recovering' | 'Stopped';
-  component?: string | null;
-  reason?: string | null;
-  faults: number;
-}
-
-export interface FeedItem {
-  seq: number;
-  at: string;
-  level: 'ok' | 'bad' | 'warn' | 'mute' | 'acc';
-  text: string;
-}
-
-/** Una copia sin terminar (de la vez anterior) o una sesión guardada con nombre. */
-export interface SessionView {
-  /** Solo en las guardadas. */
-  name?: string;
-  savedAt: string;
-  devices: { root: string; name: string; files: number; bytes: number }[];
-  files: number;
-  bytes: number;
 }
 
 /**
@@ -480,56 +120,6 @@ async function callAt<T>(base: string, path: string, init?: RequestInit): Promis
 const call = <T,>(path: string, init?: RequestInit): Promise<T> => callAt(BASE, path, init);
 const callTelegram = <T,>(path: string, init?: RequestInit): Promise<T> => callAt(TELEGRAM_BASE, path, init);
 
-/** Estado de un fichero del destino para el engine en esta sesión. */
-export type EntryState = 'none' | 'delivered' | 'copying' | 'queued' | 'failed' | 'partial';
-export interface BrowseEntry {
-  name: string; path: string; isFolder: boolean; length: number; modified: string | null;
-  state: EntryState; progress: number; pending: number; failed: number;
-  /** En carpetas, si ya se leyeron (memoria del explorador): elementos y tamaño de todo lo de dentro. */
-  items?: number | null; size?: number | null;
-  /** Espera su turno (el celular termina un fichero): se creará, se renombrará a newName o se borrará. */
-  edit?: 'create' | 'rename' | 'delete' | null; newName?: string | null;
-  /** Carpeta que no se indexa, enseñada con el ojo (normalmente oculta). */
-  skipped?: boolean | null;
-}
-export interface FolderListing {
-  folder: string; free: number; total: number; entries: BrowseEntry[];
-  /** Lo último que se vio (el celular estaba ocupado), y cuándo. */
-  fromCache?: boolean; asOf?: string | null;
-  /** Carpetas que no se indexan y se ocultan aquí (o se enseñan marcadas, con el ojo). */
-  hiddenCount?: number;
-  /** Versión de la carpeta vigilada (-1 si no se vigila) y si el sistema avisa de sus cambios. */
-  version: number; watching: boolean;
-}
-export interface SearchResult { truncated: boolean; entries: BrowseEntry[] }
-
-/** Un fichero de la lista de trabajo de un destino (GET /api/targets/{id}/work). */
-export type WorkState = 'queued' | 'copying' | 'done' | 'failed' | 'noroom' | 'cancelled';
-export interface WorkItem {
-  /** La transferencia (para cancelarla o adelantarla); 0 si ya terminó. */
-  id: number;
-  path: string;
-  length: number;
-  state: WorkState;
-  written: number;
-  /** Se pidió copiarlo primero. */
-  first: boolean;
-  reason?: string | null;
-}
-
-/** Lo hecho hoy (GET /api/today). Fechas en UTC. */
-export interface DayView {
-  date: string;
-  totals: { devices: number; files: number; bytes: number; recopies: number; errors: number; deleted: number; deletedBytes: number };
-  devices: DayDevice[];
-}
-export interface DayDevice {
-  session: string; name: string; kind: string; root: string; start: string; end: string;
-  files: number; bytes: number; recopies: number; errors: number; speed: number; deleted: number; deletedBytes: number;
-  /** deleted: borrado del dispositivo (no copiado). */
-  items: { path: string; size: number; at: string; repeat: boolean; failed: boolean; deleted: boolean; reason?: string }[];
-}
-
 /**
  * Otro equipo emparejado, manejado desde aquí: lo mismo que la pantalla de Destinos, pedido a su
  * app a través de la nuestra (que reenvía por TLS). Lo que no está aquí no se puede hacer allí.
@@ -544,8 +134,8 @@ export const peerApi = (peer: string) => ({
 
 export const api = {
   /** Abre la documentación en el navegador del sistema, en la página indicada (la servida por el propio servidor, sin conexión). */
-  openDocs: (page = 'index') => call<{ url: string }>(`/docs/open?page=${encodeURIComponent(page)}`, { method: 'POST' }),
-  health: () => call<{ ok: boolean; engine?: EngineHealthView | null; memory?: EngineMemoryView }>('/health'),
+  openDocs: (page = 'index') => call<Api.UrlResult>(`/docs/open?page=${encodeURIComponent(page)}`, { method: 'POST' }),
+  health: () => call<Api.HealthView>('/health'),
   devices: () => call<Device[]>('/devices'),
   /** Carpetas de red registradas a mano y si responden. */
   networkShares: () => call<NetworkShare[]>('/network-shares'),
@@ -579,9 +169,9 @@ export const api = {
   snapshot: () => call<Snapshot>('/snapshot'),
   events: (after: number) => call<FeedItem[]>(`/events?after=${after}`),
   /** Guarda en Descargas un .zip con el resumen, el registro, el historial, los ajustes y las sesiones, y lo muestra en el Finder. */
-  exportLog: () => call<{ path: string }>('/log/export', { method: 'POST' }),
+  exportLog: () => call<Api.PathResult>('/log/export', { method: 'POST' }),
   /** Abre la carpeta del registro en el Finder / Explorador, con el fichero de hoy señalado. */
-  openLogFolder: () => call<{ path: string }>('/log/open', { method: 'POST' }),
+  openLogFolder: () => call<Api.PathResult>('/log/open', { method: 'POST' }),
   /** Muestra u oculta dispositivos (se recuerda). Uno visible se activa como destino. */
   setDevicesVisible: (ids: string[], visible: boolean) =>
     call<Device[]>('/devices/visible', { method: 'POST', body: JSON.stringify({ ids, visible }) }),
@@ -610,47 +200,47 @@ export const api = {
   browse: (id: number, path: string, all = false) => call<FolderListing>(`/targets/${id}/browse?path=${encodeURIComponent(path)}${all ? '&all=true' : ''}`),
   /** ¿Cambió la carpeta desde esa versión? No lee el disco. */
   changed: (id: number, path: string, since: number) =>
-    call<{ version: number; changed: boolean; watching: boolean }>(`/targets/${id}/changed?path=${encodeURIComponent(path)}&since=${since}`),
+    call<Api.FolderChanged>(`/targets/${id}/changed?path=${encodeURIComponent(path)}&since=${since}`),
   /** Busca por nombre en la carpeta y todo lo de dentro (sin mayúsculas ni tildes). */
   search: (id: number, path: string, q: string, signal?: AbortSignal, all = false) =>
     call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}${all ? '&all=true' : ''}`, { signal }),
   /** Esas carpetas dejan de indexarse (y de verse, si su tipo oculta) en su tipo de dispositivo, o vuelven. */
   indexSkip: (id: number, paths: string[], skip: boolean) =>
-    call<{ kind: string; count: number; hidden: boolean }>(`/targets/${id}/index-skip`, { method: 'POST', body: JSON.stringify({ paths, skip }) }),
+    call<Api.IndexSkipResult>(`/targets/${id}/index-skip`, { method: 'POST', body: JSON.stringify({ paths, skip }) }),
   /** Abre el explorador: en un celular, la copia se para entre ficheros mientras está abierto. */
-  exploreOpen: (id: number) => call<{ pausesCopy: boolean }>(`/targets/${id}/explore`, { method: 'POST' }),
+  exploreOpen: (id: number) => call<Api.ExploreOpened>(`/targets/${id}/explore`, { method: 'POST' }),
   /** Cierra el explorador: el celular sigue copiando. Sale aunque se esté cerrando la ventana. */
   exploreClose: (id: number) => call<void>(`/targets/${id}/explore`, { method: 'DELETE', keepalive: true }),
   /** Con pending, espera su turno (el celular termina un fichero) y se ve en la lista. */
   createFolder: (id: number, path: string, name: string) =>
-    call<{ path?: string; pending?: boolean }>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
+    call<Api.EditResult>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
   rename: (id: number, path: string, name: string) =>
-    call<{ path?: string; pending?: boolean }>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
+    call<Api.EditResult>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
   work: (id: number) => call<WorkItem[]>(`/targets/${id}/work`),
   cancelWork: (id: number, ids: number[]) =>
-    call<{ cancelled: number }>(`/targets/${id}/work/cancel`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    call<Api.CancelledCount>(`/targets/${id}/work/cancel`, { method: 'POST', body: JSON.stringify({ ids }) }),
   removeWork: (id: number, ids: number[]) =>
-    call<{ removed: number }>(`/targets/${id}/work/remove`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    call<Api.RemovedCount>(`/targets/${id}/work/remove`, { method: 'POST', body: JSON.stringify({ ids }) }),
   /** Lo copiado que no se puede borrar (dispositivo desconectado): sale de la lista sin tocar el dispositivo. */
   forgetWork: (id: number, paths: string[]) =>
-    call<{ forgotten: number }>(`/targets/${id}/work/forget`, { method: 'POST', body: JSON.stringify({ paths }) }),
+    call<Api.ForgottenCount>(`/targets/${id}/work/forget`, { method: 'POST', body: JSON.stringify({ paths }) }),
   /** «No caben»: encolar otra vez los elegidos (todos si no se pasa ninguno). Lo que siga sin caber vuelve a la lista. */
   requeueNoRoom: (id: number, ids?: number[]) =>
-    call<{ requeued: number; jobId?: number | null }>(`/targets/${id}/work/requeue`, { method: 'POST', body: JSON.stringify({ ids: ids ?? [] }) }),
+    call<Api.RequeuedCount>(`/targets/${id}/work/requeue`, { method: 'POST', body: JSON.stringify({ ids: ids ?? [] }) }),
   /** Vacía «No caben». */
-  clearNoRoom: (id: number) => call<{ cleared: number }>(`/targets/${id}/work/clear-noroom`, { method: 'POST' }),
+  clearNoRoom: (id: number) => call<Api.ClearedCount>(`/targets/${id}/work/clear-noroom`, { method: 'POST' }),
   firstWork: (id: number, ids: number[]) =>
-    call<{ first: number }>(`/targets/${id}/work/first`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    call<Api.FirstCount>(`/targets/${id}/work/first`, { method: 'POST', body: JSON.stringify({ ids }) }),
   /** `keep`: la carpeta abierta en el explorador; las demás que se queden vacías se quitan. */
   /** Cancela el borrado en curso de ese destino y los que esperan: lo ya borrado se queda borrado. */
-  cancelDelete: (id: number) => call<{ cancelled: boolean }>(`/targets/${id}/delete/cancel`, { method: 'POST' }),
+  cancelDelete: (id: number) => call<Api.DeleteCancelled>(`/targets/${id}/delete/cancel`, { method: 'POST' }),
   deleteEntries: (id: number, paths: string[], keep?: string) =>
-    call<{ files: number; bytes: number; running: boolean; queued: number; failed: { path: string; reason: string }[] }>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths, path: keep }) }),
+    call<Api.DeleteResultView>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths, path: keep }) }),
   pause: () => call<void>('/pause', { method: 'POST' }),
   resume: () => call<void>('/resume', { method: 'POST' }),
   /** Clonar lista: los destinos reciben lo que tiene el origen, en la misma ruta. */
   clone: (fromId: number, toIds: number[]) =>
-    call<{ jobId: number }>('/clone', { method: 'POST', body: JSON.stringify({ fromId, toIds }) }),
+    call<Api.JobStarted>('/clone', { method: 'POST', body: JSON.stringify({ fromId, toIds }) }),
   /** La copia sin terminar de la vez anterior (apagón, cierre), si la hay. */
   recovery: () => call<SessionView | undefined>('/recovery'),
   continueRecovery: () => call<void>('/recovery/continue', { method: 'POST' }),
@@ -666,7 +256,7 @@ export const api = {
   switchReader: (root: string, to: string) =>
     call<SwitchReaderResult>('/readers/switch', { method: 'POST', body: JSON.stringify({ root, to }) }),
   setReaderWorkers: (root: string, value: number) =>
-    call<{ parallel: number }>('/readers/parallel', { method: 'POST', body: JSON.stringify({ root, value }) }),
+    call<Api.ReaderParallel>('/readers/parallel', { method: 'POST', body: JSON.stringify({ root, value }) }),
   helpReader: (root: string, folder: string) =>
     call<ReaderHelperResult>('/readers/help', { method: 'POST', body: JSON.stringify({ root, folder }) }),
   unhelpReader: (root: string, folder: string) =>
@@ -674,17 +264,17 @@ export const api = {
   pauseReader: (root: string) => call<void>('/readers/pause', { method: 'POST', body: JSON.stringify({ root }) }),
   resumeReader: (root: string) => call<void>('/readers/resume', { method: 'POST', body: JSON.stringify({ root }) }),
   cancelReader: (root: string) =>
-    call<{ cancelled: number }>('/readers/cancel', { method: 'POST', body: JSON.stringify({ root }) }),
-  exportToday: () => call<{ path: string }>('/today/export', { method: 'POST' }),
+    call<Api.CancelledCount>('/readers/cancel', { method: 'POST', body: JSON.stringify({ root }) }),
+  exportToday: () => call<Api.PathResult>('/today/export', { method: 'POST' }),
   /** «explorer»: soltado en el explorador de un destino, en «folder» (vacía: la raíz). */
   copy: (paths: string[], targetIds?: number[], onlyFiles?: boolean, mode: CopyMode = 'copy', folder?: string, explorer?: boolean, move?: MoveRemoval) =>
-    call<{ jobId: number }>('/copy', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode, folder, explorer, move }) }),
+    call<Api.JobStarted>('/copy', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode, folder, explorer, move }) }),
   /** Quitar tirando (Ctrl al soltar): lo que se quitaría de cada destino, sin tocar nada. */
   removePreview: (paths: string[], targetIds: number[] | undefined, onlyFiles: boolean, folder?: string, explorer?: boolean) =>
     call<RemovePreview[]>('/remove/preview', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode: 'copy', folder, explorer }) }),
   /** Quitar tirando: quita de verdad (en segundo plano; el resultado va al registro). */
   remove: (paths: string[], targetIds: number[] | undefined, onlyFiles: boolean, folder?: string, explorer?: boolean) =>
-    call<{ started: number }>('/remove', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode: 'copy', folder, explorer }) }),
+    call<Api.RemovalStarted>('/remove', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode: 'copy', folder, explorer }) }),
   /** Lo que haría una tirada en cada destino, sin tocar nada. */
   copyPreview: (paths: string[], targetIds: number[] | undefined, onlyFiles: boolean, mode: CopyMode) =>
     call<SyncPreview[]>('/copy/preview', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode }) }),
@@ -706,7 +296,7 @@ export function formatBytes(bytes: number): string {
 export const shownSpeed = (t: { state: string; speed: number; currentSpeed: number }) =>
   t.state === 'copy' ? t.currentSpeed : t.speed;
 
-export const speedTip = (t: { state: string; speed: number; currentSpeed: number; elapsedSeconds?: number; etaSeconds?: number }) =>
+export const speedTip = (t: { state: string; speed: number; currentSpeed: number; elapsedSeconds?: number; etaSeconds?: number | null }) =>
   ['Velocidad',
     ...(t.state === 'copy' ? [`Ahora (últimos 3 s)\t${formatSpeed(t.currentSpeed)}`] : []),
     `Media de la sesión\t${formatSpeed(t.speed)}`,
@@ -718,7 +308,7 @@ export function formatSpeed(bytesPerSecond: number): string {
   return bytesPerSecond > 0 ? `${formatBytes(bytesPerSecond)}/s` : '—';
 }
 
-export function formatEta(seconds?: number): string {
+export function formatEta(seconds?: number | null): string {
   if (seconds == null) return '—';
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
