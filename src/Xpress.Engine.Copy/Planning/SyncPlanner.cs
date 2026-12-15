@@ -7,15 +7,8 @@ namespace Xpress.Engine.Copy.Internal;
 /// </summary>
 internal static class SyncPlanner
 {
-    // En el destino tampoco se miran ocultos ni de sistema: lo que no se copia nunca se borra.
-    private static readonly EnumerationOptions Enumeration = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
-    };
-
     public sealed record Work(
+        ITargetTree Tree,
         string Root,
         IReadOnlyList<string> Scopes,          // rutas completas
         IReadOnlyList<(string Path, long Length)> Delete,
@@ -26,9 +19,9 @@ internal static class SyncPlanner
 
     /// <summary>
     /// Lo que habría que hacer en un destino. <paramref name="busy"/>: rutas que otro trabajo está
-    /// escribiendo (no se tocan). No cambia nada en el disco.
+    /// escribiendo (no se tocan). No cambia nada en el destino.
     /// </summary>
-    public static Work Compute(IReadOnlyList<string> paths, IReadOnlyList<SourceFile> files, string root,
+    public static Work Compute(ITargetTree tree, IReadOnlyList<string> paths, IReadOnlyList<SourceFile> files, string root,
         Structure structure, CopyOptions options, Func<string, string> volumeOf, Func<string, bool> busy, bool copyEmpty, Texts texts)
     {
         var scopes = new List<string>();
@@ -41,7 +34,7 @@ internal static class SyncPlanner
             var probe = new SourceFile(Path.Combine(drop, "probe"), 0, default, volumeOf(drop), drop);
             var scope = Path.GetDirectoryName(StructureResolver.Relative(probe, structure, options.OnlyFiles));
             if (string.IsNullOrEmpty(scope))
-                return Refuse(root, texts.Reason(ReasonCode.RootScope));
+                return Refuse(tree, root, texts.Reason(ReasonCode.RootScope));
             var scopeFull = Path.GetFullPath(Path.Combine(root, scope));
             if (!scopes.Contains(scopeFull, Planner.PathComparer)) scopes.Add(scopeFull);
         }
@@ -52,45 +45,50 @@ internal static class SyncPlanner
 
         // Lo que sobra: está en el alcance y no es el destino de ningún fichero tirado.
         var extra = new List<(string Path, long Length)>();
-        foreach (var scope in scopes.Where(Directory.Exists))
+        var written = new Dictionary<string, DateTime>(Planner.PathComparer);
+        foreach (var scope in scopes)
         {
-            foreach (var path in Directory.EnumerateFiles(scope, "*", Enumeration))
+            foreach (var (path, length, date) in tree.Files(scope))
             {
                 if (expected.ContainsKey(path) || IsOwn(path) || busy(path)) continue;
-                long length;
-                try { length = new FileInfo(path).Length; }
-                catch (IOException) { continue; }
                 extra.Add((path, length));
+                written[path] = date;
             }
         }
 
         // Lo que falta o cambió (la copia normal lo hará; con Diferencias no se copia nada).
-        var missing = expected
-            .Where(e => !busy(e.Key) && (e.Value.Length > 0 || copyEmpty)
-                && !Planner.IsIdentical(e.Value, e.Key, options.IdenticalTolerance))
-            .ToList();
+        var candidates = expected.Where(e => !busy(e.Key) && (e.Value.Length > 0 || copyEmpty)).ToList();
+        var stats = tree.Stat([.. candidates.Select(e => e.Key)]);
+        var present = new HashSet<string>(Planner.PathComparer);
+        var missing = new List<KeyValuePair<string, SourceFile>>();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (stats[i] is { } stat)
+            {
+                present.Add(candidates[i].Key);
+                if (Planner.IsIdentical(candidates[i].Value, stat, options.IdenticalTolerance)) continue;
+            }
+            missing.Add(candidates[i]);
+        }
 
         var moves = new List<(string From, string To, long Length)>();
-        if (options.Mode == CopyMode.Sync)
+        if (options.Mode == CopyMode.Sync && tree.CanMove)
         {
             // Un fichero que falta y está en otro sitio se mueve allí en vez de copiarse. Solo si es el
             // mismo: nombre, tamaño y fecha (como «idéntico»). Con nombre y tamaño no basta: dos fotos
             // RAW sin comprimir de tarjetas distintas miden lo mismo y se llaman igual.
             var wanted = missing
-                .Where(e => !File.Exists(e.Key))
+                .Where(e => !present.Contains(e.Key))
                 .GroupBy(e => (Name: Path.GetFileName(e.Key).ToUpperInvariant(), e.Value.Length))
                 .ToDictionary(g => g.Key, g => g.Select(e => (To: e.Key, File: e.Value)).ToList());
             foreach (var (path, length) in extra.ToList())
             {
-                if (!wanted.TryGetValue((Path.GetFileName(path).ToUpperInvariant(), length), out var candidates) || candidates.Count == 0) continue;
-                DateTime written;
-                try { written = File.GetLastWriteTimeUtc(path); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                var stat = new TargetFileStat(length, written);
-                var match = candidates.FindIndex(c => Planner.IsIdentical(c.File, stat, options.IdenticalTolerance));
+                if (!wanted.TryGetValue((Path.GetFileName(path).ToUpperInvariant(), length), out var same) || same.Count == 0) continue;
+                var stat = new TargetFileStat(length, written[path]);
+                var match = same.FindIndex(c => Planner.IsIdentical(c.File, stat, options.IdenticalTolerance));
                 if (match < 0) continue;   // otro contenido: se copia el bueno y este se borra como sobrante
-                moves.Add((path, candidates[match].To, length));
-                candidates.RemoveAt(match);
+                moves.Add((path, same[match].To, length));
+                same.RemoveAt(match);
                 extra.Remove((path, length));
             }
             var moved = moves.Select(m => m.To).ToHashSet(Planner.PathComparer);
@@ -98,10 +96,10 @@ internal static class SyncPlanner
         }
 
         var copy = options.Mode == CopyMode.Differences ? [] : missing.Select(e => e.Value).ToList();
-        return new Work(root, scopes, extra, moves, copy, [.. expected.Keys], null);
+        return new Work(tree, root, scopes, extra, moves, copy, [.. expected.Keys], null);
     }
 
-    private static Work Refuse(string root, Reason reason) => new(root, [], [], [], [], [], reason);
+    public static Work Refuse(ITargetTree tree, string root, Reason reason) => new(tree, root, [], [], [], [], [], reason);
 
     /// <summary>Ficheros del propio engine: el .xpart de una copia a medias y la marca de sesión.</summary>
     private static bool IsOwn(string path) =>
@@ -119,8 +117,7 @@ internal static class SyncPlanner
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Move(from, to, overwrite: false);
+                work.Tree.Move(from, to);
                 moved.Add((from, to, length));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -132,9 +129,7 @@ internal static class SyncPlanner
         {
             try
             {
-                var info = new FileInfo(path);
-                if (info.Exists && info.IsReadOnly) info.IsReadOnly = false;
-                File.Delete(path);
+                work.Tree.Delete(path);
                 deleted.Add((path, length));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -143,20 +138,7 @@ internal static class SyncPlanner
             }
         }
         // Las carpetas que quedaron vacías dentro del alcance (el alcance se queda).
-        foreach (var scope in work.Scopes.Where(Directory.Exists))
-        {
-            try
-            {
-                var folders = Directory.EnumerateDirectories(scope, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-                    .OrderByDescending(d => d.Length).ToList();
-                foreach (var folder in folders)
-                {
-                    try { if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* se queda: no es un fallo del fichero */ }
-                }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* el dispositivo se fue */ }
-        }
+        foreach (var scope in work.Scopes) work.Tree.RemoveEmptyFolders(scope);
         return (moved, deleted, failed);
     }
 }

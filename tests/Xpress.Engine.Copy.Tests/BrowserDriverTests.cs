@@ -134,4 +134,74 @@ public sealed class BrowserDriverTests
         Assert.Equal(ReasonCode.TargetBusy, EngineErrors.ReasonOf(busy));
         Assert.Contains("video.mp4", busy.Message);
     }
+
+    [Fact]
+    public async Task Mirror_through_the_driver_deletes_what_is_left_over_and_its_empty_folders()
+    {
+        using var src = new TempDir("src");
+        using var disk = new TempDir("disk");
+        for (var i = 0; i < 3; i++) src.File($"Show/e{i}.bin", 50_000, seed: i);
+        var show = Path.Combine(src.Path, "Show");
+        // En el «dispositivo» sobra un fichero y una carpeta entera; lo de fuera del alcance no se toca.
+        disk.File("Show/sobra.bin", 1_000, seed: 9);
+        disk.File("Show/vieja/otro.bin", 1_000, seed: 8);
+        disk.File("Fuera/queda.bin", 1_000, seed: 7);
+        var remote = new RemoteLike(disk.Path);
+        await using var engine = CopyEngine.Create();
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(remote);
+
+        var result = await engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Mirror }).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(0, result.Failed);
+        Assertions.SameTree(show, Path.Combine(disk.Path, "Show"));
+        Assert.False(Directory.Exists(Path.Combine(disk.Path, "Show", "vieja")));
+        Assert.True(File.Exists(Path.Combine(disk.Path, "Fuera", "queda.bin")));
+        await log.WaitForAsync(e => log.Of<FileDeleted>().Count() == 2);
+    }
+
+    [Fact]
+    public async Task Sync_through_the_driver_copies_instead_of_moving_across_folders()
+    {
+        using var src = new TempDir("src");
+        using var disk = new TempDir("disk");
+        src.File("Show/s1/e1.bin", 50_000, seed: 1);
+        var show = Path.Combine(src.Path, "Show");
+        // Ya está, pero en otra carpeta: un driver solo renombra dentro de la misma, así que se copia y el viejo se borra.
+        Directory.CreateDirectory(Path.Combine(disk.Path, "Show", "viejo"));
+        File.Copy(Path.Combine(show, "s1", "e1.bin"), Path.Combine(disk.Path, "Show", "viejo", "e1.bin"));
+        var remote = new RemoteLike(disk.Path);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(remote);
+
+        var result = await engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Sync }).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(0, result.Failed);
+        Assertions.SameTree(show, Path.Combine(disk.Path, "Show"));
+        Assert.False(Directory.Exists(Path.Combine(disk.Path, "Show", "viejo")));
+    }
+
+    [Fact]
+    public async Task Removing_a_drop_through_the_driver_deletes_only_the_same_files()
+    {
+        using var src = new TempDir("src");
+        using var disk = new TempDir("disk");
+        for (var i = 0; i < 3; i++) src.File($"Show/sub/e{i}.bin", 50_000, seed: i);
+        var show = Path.Combine(src.Path, "Show");
+        var remote = new RemoteLike(disk.Path);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(remote);
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        // Uno lo cambiaron en el dispositivo: ya no es el mismo y se queda.
+        File.WriteAllBytes(Path.Combine(disk.Path, "Show", "sub", "e2.bin"), [1, 2, 3]);
+
+        var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
+        Assert.Null(plan.Refused);
+        Assert.Equal(2, plan.Remove.Count);
+        Assert.Single(plan.Different);
+        var done = await target.Explorer.RemoveDroppedAsync(plan, cancellationToken: Ct);
+
+        Assert.Equal(2, done.Files);
+        Assert.Equal(["e2.bin"], Directory.GetFiles(Path.Combine(disk.Path, "Show", "sub")).Select(Path.GetFileName));
+    }
 }

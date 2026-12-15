@@ -199,9 +199,11 @@ public sealed record TargetDriverCapabilities
     public bool Unbuffered { get; init; }
 
     /// <summary>
-    /// La raíz es una carpeta del sistema de ficheros de este equipo. El explorador, su índice, mover,
-    /// quitar tirando y los modos que borran (Diferencias, Espejo, Sincronizar) la usan directamente;
-    /// sin esto, no están disponibles para ese destino.
+    /// La raíz es una carpeta del sistema de ficheros de este equipo: el engine la mira y la toca
+    /// directamente. Sin esto, mover pregunta al driver (<see cref="ITargetDriver.Stat"/>), y el
+    /// explorador, quitar tirando y los modos que borran (Diferencias, Espejo, Sincronizar) necesitan
+    /// que el driver sea también <see cref="ITargetBrowser"/>; Sincronizar entonces no mueve entre
+    /// carpetas: copia y borra.
     /// </summary>
     public bool FileSystem { get; init; }
 

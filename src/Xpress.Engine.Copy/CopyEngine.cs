@@ -211,9 +211,9 @@ public sealed partial class CopyEngine : ICopyEngine, IReconnectHost, ITelemetry
         options ??= new CopyOptions();
         if (options.Validate() is { } invalid) throw Texts.Error(m => new ArgumentException(m, nameof(options)), invalid);
         ValidateMove(options);
-        // Mover y los modos que borran miran y tocan el destino como carpeta: solo con un driver de carpetas.
-        if ((options.Move is not null || options.Mode != CopyMode.Copy)
-            && targets.FirstOrDefault(t => !t.Driver.Capabilities.FileSystem) is { } other)
+        // Los modos que borran recorren y tocan el destino: como carpeta, o por su driver si sabe mirar y borrar.
+        if (options.Mode != CopyMode.Copy
+            && targets.FirstOrDefault(t => !t.Driver.Capabilities.FileSystem && t.Driver is not ITargetBrowser) is { } other)
             throw Texts.Error(m => new NotSupportedException(m), MessageCode.DriverNoFileSystem, other.Root);
 
         var job = new CopyJob(this, _state.NextJobId(), targets, options);

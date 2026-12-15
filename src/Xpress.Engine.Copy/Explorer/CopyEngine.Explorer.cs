@@ -126,12 +126,14 @@ public sealed partial class CopyEngine : IExplorerHost
         lock (Sync)
         {
             var root = target.Root;
-            var wanted = rels.Select(r => Path.TrimEndingDirectorySeparator(r)).Where(r => r.Length > 0 && r != ".").ToList();
+            var wanted = rels.Select(r => Path.TrimEndingDirectorySeparator(r)).Where(r => r.Length > 0 && r != ".").ToHashSet(Planner.PathComparer);
             if (wanted.Count == 0) return 0;
+            // Cada entrega mira su ruta y sus carpetas (pocas), no todas las pedidas: un lote de mil
+            // borrados con decenas de miles entregados no congela el candado.
             List<DeliveredFile> gone = [];
             foreach (var d in target.Work.Deliveries.All)
-                if (wanted.Any(w => Planner.PathComparer.Equals(d.RelativePath, w) || IsInside(d.RelativePath, w)))
-                    gone.Add(d);
+                for (var r = d.RelativePath; !string.IsNullOrEmpty(r); r = Path.GetDirectoryName(r))
+                    if (wanted.Contains(r)) { gone.Add(d); break; }
             foreach (var d in gone)
             {
                 if (_state.ActiveDestinations.ContainsKey(Path.GetFullPath(Path.Combine(root, d.RelativePath)))) continue;

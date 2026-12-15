@@ -13,8 +13,10 @@ internal sealed class MoveLeg(Guid session, Target? target, string root, string 
     public Target? Target { get; } = target;
     /// <summary>La raíz del destino (la actual, si vuelve con otra).</summary>
     public string Root => Target?.Root ?? root;
-    /// <summary>Dónde está el fichero entregado.</summary>
+    /// <summary>Dónde está el fichero entregado (solo si el destino es una carpeta: <see cref="Folder"/>).</summary>
     public string Destination => Path.GetFullPath(Path.Combine(Root, Relative));
+    /// <summary>¿Se mira como carpeta? Sí si su driver es de carpetas, o si viene del diario sin destino.</summary>
+    public bool Folder => Target?.Driver.Capabilities.FileSystem ?? true;
     /// <summary>Ruta dentro del destino (sigue valiendo si el dispositivo vuelve con otra raíz).</summary>
     public string Relative { get; set; } = relative;
     public Transfer? Transfer { get; set; } = transfer;
@@ -45,8 +47,8 @@ internal abstract record MoveDecision
 {
     public sealed record Wait : MoveDecision;
     public sealed record Keep(ReasonCode Code) : MoveDecision;
-    /// <summary>Se puede quitar, tras comprobar en disco estos destinos.</summary>
-    public sealed record Remove(IReadOnlyList<string> Destinations) : MoveDecision;
+    /// <summary>Se puede quitar, tras comprobar en cada destino (por su driver) que está completo.</summary>
+    public sealed record Remove(IReadOnlyList<MoveLeg> Legs) : MoveDecision;
 
     public static readonly Wait Waiting = new();
 }
@@ -146,7 +148,7 @@ internal sealed class MoveLedger(EngineState state)
         // Nadie más lo va a leer (otra tirada, un reintento), salvo destinos que ya no cuentan.
         if (state.SourceUsers.TryGetValue(entry.Source, out var users) && users.Any(u => !entry.Dropped.Contains(u.Target.SessionId)))
             return MoveDecision.Waiting;
-        return new MoveDecision.Remove([.. entry.Legs.Values.Where(l => !entry.Dropped.Contains(l.Session)).Select(l => l.Destination)]);
+        return new MoveDecision.Remove([.. entry.Legs.Values.Where(l => !entry.Dropped.Contains(l.Session))]);
     }
 
     /// <summary>Se quitó el origen: un intento posterior de leerlo falla como «ya se movió».</summary>

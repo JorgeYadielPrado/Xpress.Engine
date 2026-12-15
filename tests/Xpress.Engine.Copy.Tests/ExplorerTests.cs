@@ -857,4 +857,50 @@ public sealed class ExplorerTests
         target.Resume();
         await job.Completion.WaitAsync(Timeout, Ct);
     }
+
+    [Fact]
+    public async Task A_delivered_file_deleted_outside_in_a_folder_never_opened_stops_counting()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        using var data = new TempDir("data");
+        src.File("Show/a/b/c/hondo.bin", 2_000, seed: 1);
+        src.File("Show/a/b/c/otro.bin", 3_000, seed: 2);
+        src.File("Show/arriba.bin", 1_000, seed: 3);
+        var history = Path.Combine(data.Path, "historial");
+        await using var engine = CopyEngine.Create(new EngineOptions { Storage = new() { HistoryDir = history } });
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(dst.Path);
+        await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        // Nadie abre el explorador: el índice solo conoce la raíz. El dispositivo entero se vigila igual.
+        await Until(() => engine.Explorer.IndexOf(target) is { IsWatchingDevice: true }, "dispositivo vigilado");
+
+        File.Delete(Path.Combine(dst.Path, "Show", "a", "b", "c", "hondo.bin"));
+
+        var deep = Path.Combine("Show", "a", "b", "c", "hondo.bin");
+        await Until(() => log.Of<FileDeleted>().Any(d => d.Path == deep), "borrado de fuera notado");
+        Assert.Equal(2_000, log.Of<FileDeleted>().Single(d => d.Path == deep).Length);
+        Assert.Equal(2, engine.GetSnapshot().Targets.Single().FilesDone);
+        Assert.Contains(DayHistory.Read(history, DateOnly.FromDateTime(DateTime.Now)),
+            e => e.Event == HistoryEvent.Deleted && e.Code == ReasonCode.DeletedOutside && e.Path == deep);
+    }
+
+    [Fact]
+    public async Task A_folder_deleted_outside_takes_its_delivered_files_with_it()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        for (var i = 0; i < 5; i++) src.File($"Show/lote/f{i}.bin", 1_000, seed: i);
+        src.File("Show/queda.bin", 1_000, seed: 9);
+        await using var engine = CopyEngine.Create();
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(dst.Path);
+        await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        await Until(() => engine.Explorer.IndexOf(target) is { IsWatchingDevice: true }, "dispositivo vigilado");
+
+        Directory.Delete(Path.Combine(dst.Path, "Show", "lote"), recursive: true);
+
+        await Until(() => log.Of<FileDeleted>().Count() == 5, "los cinco de la carpeta");
+        Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesDone);
+    }
 }

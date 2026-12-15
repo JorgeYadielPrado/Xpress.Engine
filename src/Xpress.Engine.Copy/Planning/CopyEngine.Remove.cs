@@ -25,7 +25,7 @@ public sealed partial class CopyEngine
 
     private RemovalPlan PlanRemovalFor(Target target, List<SourceFile> files, CopyOptions options)
     {
-        if (!target.Driver.Capabilities.FileSystem)
+        if (!target.Driver.Capabilities.FileSystem && target.Driver is not ITargetBrowser)
             return new RemovalPlan(target.Id, target.Root, [], [], 0, [], Texts.Format(MessageCode.DriverNoFileSystem, target.Root)) { RefusedCode = MessageCode.DriverNoFileSystem };
         if (!target.IsConnected || !target.RootExists)
             return new RemovalPlan(target.Id, target.Root, [], [], 0, [], Texts.Get(MessageCode.DeviceNotConnected)) { RefusedCode = MessageCode.DeviceNotConnected };
@@ -39,19 +39,20 @@ public sealed partial class CopyEngine
         var folders = new HashSet<string>(Planner.PathComparer);
         var missing = 0;
         var relatives = new HashSet<string>(Planner.PathComparer);
-        foreach (var file in files)
+        var planned = files.Select(f => (File: f, Relative: StructureResolver.Relative(f, structure, options.OnlyFiles))).ToList();
+        // Tamaño y fecha de todo a la vez: en un teléfono, cada pregunta es un turno de espera.
+        var stats = TreeOf(target).Stat([.. planned.Select(p => Path.GetFullPath(Path.Combine(root, p.Relative)))]);
+        for (var i = 0; i < planned.Count; i++)
         {
-            var relative = StructureResolver.Relative(file, structure, options.OnlyFiles);
+            var (file, relative) = planned[i];
             relatives.Add(relative);
-            var full = Path.GetFullPath(Path.Combine(root, relative));
-            var info = new FileInfo(full);
-            if (!info.Exists) { missing++; continue; }
-            if (!Planner.IsIdentical(file, full, options.IdenticalTolerance))
+            if (stats[i] is not { } stat) { missing++; continue; }
+            if (!Planner.IsIdentical(file, stat, options.IdenticalTolerance))
             {
-                different.Add(new SyncFile(relative, info.Length));
+                different.Add(new SyncFile(relative, stat.Length));
                 continue;
             }
-            remove.Add(new SyncFile(relative, info.Length));
+            remove.Add(new SyncFile(relative, stat.Length));
             for (var dir = Path.GetDirectoryName(relative); !string.IsNullOrEmpty(dir) && !Contains(dir, kept); dir = Path.GetDirectoryName(dir))
                 folders.Add(dir);
         }

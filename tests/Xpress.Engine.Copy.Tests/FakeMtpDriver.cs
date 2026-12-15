@@ -72,6 +72,9 @@ internal sealed class FakeMtpDriver : ITargetDriver
     /// <summary>Cuántas subidas se descartaron con <c>Revert</c>.</summary>
     public int Reverts { get; private set; }
 
+    /// <summary>Rutas que <see cref="Stat"/> no encuentra, como si las hubieran borrado del teléfono.</summary>
+    public Func<string, bool>? Lost { get; set; }
+
     /// <summary>Se llama al empezar cada escritura (ruta del parcial, bytes ya escritos): para cortar en un momento exacto.</summary>
     public Action<string, long>? BeforeWrite { get; set; }
 
@@ -150,7 +153,7 @@ internal sealed class FakeMtpDriver : ITargetDriver
     {
         EnsurePlugged();
         lock (_sync)
-            return [.. paths.Select(p => _objects.TryGetValue(Check(p), out var o) ? new TargetFileStat(o.Data.Length, o.Date) : (TargetFileStat?)null)];
+            return [.. paths.Select(p => Lost?.Invoke(Check(p)) != true && _objects.TryGetValue(Check(p), out var o) ? new TargetFileStat(o.Data.Length, o.Date) : (TargetFileStat?)null)];
     }
 
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)

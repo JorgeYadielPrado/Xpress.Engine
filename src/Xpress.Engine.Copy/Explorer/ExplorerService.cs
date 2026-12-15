@@ -77,10 +77,9 @@ internal sealed partial class ExplorerService(
 
     /// <summary>
     /// Con <see cref="ExplorerOptions.RecordOutsideDeletes"/>: cada destino conectado mantiene su índice
-    /// (solo hasta la profundidad configurada) para saber qué hay. No se vigila el volumen entero:
-    /// solo las carpetas que el explorador está mirando tienen watcher (<see cref="Watch"/>), y lo
-    /// demás se nota al releer. Así el indexado nunca compite con la copia. Lo llama la reconexión
-    /// cada segundo.
+    /// (solo hasta la profundidad configurada) para saber qué hay, y un watcher recursivo sobre todo
+    /// el dispositivo que solo escucha (no lee): lo de fuera se nota también en carpetas nunca abiertas.
+    /// Así el indexado nunca compite con la copia. Lo llama la reconexión cada segundo.
     /// </summary>
     public void WatchDevices(ISet<Target> alive, ISet<Target>? unsure = null)
     {
@@ -231,6 +230,19 @@ internal sealed partial class ExplorerService(
                 foreach (var w in _watches.GetValueOrDefault(target) ?? [])
                     if (Planner.PathComparer.Equals(w.Folder, folder)) w.Bump();
         };
+        if (options.Explorer.RecordOutsideDeletes)
+        {
+            // El dispositivo entero, no solo lo abierto: lo borrado en una carpeta que nunca se abrió
+            // también deja de contar (si se entregó en la sesión) y va al historial.
+            index.WatchesDevice = options.Explorer.WatchFolders;
+            index.DeletedUnknown += rels =>
+            {
+                // Sin candados (es disco): lo que vuelve a estar no se olvida.
+                var root = target.Root;
+                var gone = rels.Where(r => !File.Exists(Path.Combine(root, r)) && !Directory.Exists(Path.Combine(root, r))).ToList();
+                if (gone.Count > 0) host.Missing(target, gone);
+            };
+        }
         if (options.Explorer.RecordOutsideDeletes)
             index.DeletedOutside += gone =>
             {

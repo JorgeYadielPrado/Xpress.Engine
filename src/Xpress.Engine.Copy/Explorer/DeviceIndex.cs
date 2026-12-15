@@ -194,6 +194,7 @@ internal sealed partial class DeviceIndex
     public void Dispose()
     {
         try { _cts.Cancel(); } catch (ObjectDisposedException) { }
+        StopDeviceWatch();
         _cts.Dispose();
     }
 
@@ -207,6 +208,7 @@ internal sealed partial class DeviceIndex
     public void Prime()
     {
         Enqueue("", Priority.Prefetch);
+        StartDeviceWatch();
         if (_maxDepth > 0) StartCrawl();
     }
 

@@ -435,6 +435,13 @@ internal sealed partial class ExplorerService
         EnsureConnected(target, texts);
         var root = Path.GetFullPath(target.Root);
         var items = plan.Remove.Select(f => Resolve(target, f.Path, allowRoot: false, texts)).Distinct(Planner.PathComparer).ToList();
+        if (BrowserOf(target) is { } browser)
+            return host.WhileDeleting(target, items, () =>
+            {
+                var result = DeleteWith(browser, target, root, items, progress, ct);
+                if (!result.Cancelled) RemoveEmptyFoldersWith(browser, target, root, plan.Folders);
+                return result;
+            });
         return host.WhileDeleting(target, items, () =>
         {
             using var quiet = IndexFor(target)?.HoldReading();   // el lector de fondo no abre carpetas mientras

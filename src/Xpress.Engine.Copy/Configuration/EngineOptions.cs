@@ -237,10 +237,11 @@ public sealed record ExplorerOptions
     /// <summary>
     /// Con <see cref="ExplorerOptions.Cache"/>: anotar en el historial (<see cref="HistoryEvent.Deleted"/>, con
     /// motivo «Borrado fuera de la app») los ficheros que desaparecen del dispositivo sin que los borre
-    /// el engine: desde el Finder, el Explorador o el propio teléfono. Se notan al releer una carpeta
-    /// (la vigilada que se está mirando o cualquiera que se vuelva a visitar), nunca recorriendo el
-    /// dispositivo entero por detrás. Lo que pasa con el dispositivo desconectado o el engine cerrado
-    /// no se puede saber. Por defecto sí.
+    /// el engine: desde el Finder, el Explorador o el propio teléfono. Con <see cref="WatchFolders"/>, un
+    /// destino que es una carpeta se vigila entero (un watcher que solo escucha, sin recorrerlo): lo
+    /// entregado que se borra en cualquier carpeta, abierta o no, deja de contar. Lo demás se nota al
+    /// releer una carpeta. Lo que pasa con el dispositivo desconectado o el engine cerrado no se puede
+    /// saber. Por defecto sí.
     /// </summary>
     public bool RecordOutsideDeletes { get; init; } = true;
 

@@ -5,7 +5,11 @@ namespace Xpress.Engine.Copy;
 /// <summary>Sincronizar: lo que sobra en el destino se borra y lo movido se mueve, antes de copiar.</summary>
 public sealed partial class CopyEngine
 {
-    private SyncPlanner.Work SyncRefused(Target target, Reason reason) => new(target.Root, [], [], [], [], [], reason);
+    private static SyncPlanner.Work SyncRefused(Target target, Reason reason) => SyncPlanner.Refuse(TreeOf(target), target.Root, reason);
+
+    /// <summary>Cómo se recorre y se toca el destino: como carpeta, o por su driver.</summary>
+    private static ITargetTree TreeOf(Target target) =>
+        ExplorerPaths.BrowserOf(target) is { } browser ? new DriverTree(target.Root, target.Driver, browser) : FolderTree.Instance;
 
     /// <summary>Calcula y hace el borrado y el movido de un destino. Fuera del candado.</summary>
     private (SyncPlanner.Work Work, SyncDone Done) SyncTarget(Target target, IReadOnlyList<string> paths,
@@ -46,7 +50,7 @@ public sealed partial class CopyEngine
         }
         try
         {
-            return SyncPlanner.Compute(paths, files, root, StructureFor(options, target), options, volumeOf,
+            return SyncPlanner.Compute(TreeOf(target), paths, files, root, StructureFor(options, target), options, volumeOf,
                 busy.Contains, Options.CopyEmptyFiles, Texts);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

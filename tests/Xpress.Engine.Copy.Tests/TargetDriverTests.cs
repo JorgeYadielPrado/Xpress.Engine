@@ -456,21 +456,63 @@ public sealed class TargetDriverTests
     }
 
     [Fact]
-    public async Task Moving_mirroring_and_browsing_need_a_folder_target()
+    public async Task Mirroring_and_browsing_need_a_folder_target()
     {
         using var src = new TempDir("src");
         var show = MakeShow(src, files: 1);
         await using var engine = CopyEngine.Create(null, new EngineServices { RecycleBin = null });
         var target = engine.AddTarget(new FakeMtpDriver());
 
-        var move = Assert.Throws<NotSupportedException>(() => engine.Copy([show], [target], new CopyOptions { Move = new MoveOptions() }));
-        Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(move));
         var mirror = Assert.Throws<NotSupportedException>(() => engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Mirror }));
         Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(mirror));
         Assert.Equal(MessageCode.DriverNoFileSystem, EngineErrors.MessageOf(Assert.Throws<NotSupportedException>(() => target.Explorer.Browse())));
         Assert.Null(target.Explorer.Index);
         var plan = Assert.Single(engine.PlanRemoval([show], [target], new CopyOptions()));
         Assert.Equal(MessageCode.DriverNoFileSystem, plan.RefusedCode);
+    }
+
+    [Fact]
+    public async Task Moving_to_a_phone_and_a_disk_removes_the_source_once_both_have_it()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, files: 3);
+        var originals = Directory.GetFiles(show, "*", SearchOption.AllDirectories)
+            .ToDictionary(f => Path.GetRelativePath(show, f), File.ReadAllBytes);
+        await using var engine = CopyEngine.Create(null, new EngineServices { RecycleBin = null });
+        var phone = new FakeMtpDriver();
+        var targets = new[] { engine.AddTarget(phone), engine.AddTarget(dst.Path) };
+
+        var job = engine.Copy([show], targets, new CopyOptions { Move = new MoveOptions { Removal = SourceRemoval.Delete } });
+        var result = await job.Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(3, result.SourcesRemoved);
+        Assert.Empty(Directory.GetFiles(src.Path, "*", SearchOption.AllDirectories));
+        foreach (var (relative, bytes) in originals)
+        {
+            Assert.Equal(bytes, phone.Files["Show/" + relative.Replace('\\', '/')]);
+            Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(dst.Path, "Show", relative)));
+        }
+    }
+
+    [Fact]
+    public async Task A_phone_that_lost_the_file_keeps_the_source()
+    {
+        using var src = new TempDir("src");
+        var show = MakeShow(src, files: 1);
+        var file = Directory.GetFiles(show).Single();
+        await using var engine = CopyEngine.Create(null, new EngineServices { RecycleBin = null });
+        var phone = new FakeMtpDriver();
+        var target = engine.AddTarget(phone);
+        // Se copia bien, pero al ir a quitar el origen el teléfono ya no lo tiene (lo borraron).
+        phone.Lost = path => path.StartsWith("Show/", StringComparison.OrdinalIgnoreCase);
+
+        var job = engine.Copy([show], [target], new CopyOptions { Move = new MoveOptions { Removal = SourceRemoval.Delete } });
+        var result = await job.Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(0, result.SourcesRemoved);
+        Assert.Equal(1, result.SourcesKept);
+        Assert.True(File.Exists(file));
     }
 
     [Fact]
