@@ -262,6 +262,8 @@ internal sealed partial class ExplorerService
     // Entre rondas de reintento de un borrado: empieza corto y crece hasta este tope.
     private static readonly TimeSpan FirstRetryWait = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(5);
+    // En Windows: lo que se espera a que otro programa suelte un fichero antes de darlo por fallido.
+    private static readonly TimeSpan WindowsInUseWait = TimeSpan.FromSeconds(10);
 
     private static bool IsInside(string root, string relative, string folder)
     {
@@ -385,7 +387,11 @@ internal sealed partial class ExplorerService
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct, shutdown);
         var waited = TimeSpan.Zero;
         var wait = FirstRetryWait;
-        while (!stop.IsCancellationRequested && Left() && waited < options.StallTimeout)
+        // En Windows, lo que no se deja borrar lo tiene abierto otro programa (miniaturas del Explorador,
+        // antivirus): se reintenta un rato corto y se da por fallido con su motivo, para no tener el
+        // destino parado; se puede volver a borrar luego.
+        var patience = OperatingSystem.IsWindows() ? TimeSpan.FromTicks(Math.Min(WindowsInUseWait.Ticks, options.StallTimeout.Ticks)) : options.StallTimeout;
+        while (!stop.IsCancellationRequested && Left() && waited < patience)
         {
             if (stop.Token.WaitHandle.WaitOne(wait)) break;   // cancelado mientras esperaba
             waited += wait;

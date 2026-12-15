@@ -97,10 +97,9 @@ internal sealed partial class DeviceIndex
         // copia que termina entre las dos preguntas sale en la segunda; al revés, se colaba como
         // cambio de fuera y la carpeta se releía sin motivo.
         if (_ownLive(Full(path))) return;   // se está copiando: llegará como entrega
-        lock (_sync)
-        {
-            if (_ownWrites.TryGetValue(path, out var at) && _clock.UtcNow - at < OwnWriteWindow) return;
-        }
+        // Lo acaba de escribir el engine: su aviso no es de fuera, salvo que ya no esté (se borró desde
+        // fuera enseguida, como el Explorador de Windows a los pocos segundos de terminar la copia).
+        if (RecentlyOwn(path) && Exists(path)) return;
         // El sistema puede avisar tarde o dos veces (en macOS, hasta de lo escrito justo antes de
         // empezar a vigilar). Si lo que hay en el disco es lo que ya se sabe, no hay nada que releer.
         if (Unchanged(rel, name)) return;
@@ -131,6 +130,19 @@ internal sealed partial class DeviceIndex
         {
             return false;
         }
+    }
+
+    /// <summary>¿Lo escribió el engine hace menos de <see cref="OwnWriteWindow"/>?</summary>
+    private bool RecentlyOwn(string rel)
+    {
+        lock (_sync) return _ownWrites.TryGetValue(rel, out var at) && _clock.UtcNow - at < OwnWriteWindow;
+    }
+
+    /// <summary>¿Sigue ahí? Fuera del candado (E/S). Ante la duda, sí: no se da por borrado sin saberlo.</summary>
+    private bool Exists(string rel)
+    {
+        try { return EntryAt(rel) is not null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
     }
 
     /// <summary>Bajo el candado: anota lo escrito por el engine y olvida lo viejo.</summary>

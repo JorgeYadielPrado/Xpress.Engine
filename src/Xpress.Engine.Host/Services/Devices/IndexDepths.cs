@@ -20,5 +20,6 @@ internal static class IndexDepths
         target.Explorer.SetHideIndexSkip(settings.HideSkipFor(device.Kind));
         target.Explorer.SetVirtual(settings.VirtualFor(device.Kind));
         target.Explorer.SetIndexDepth(settings.IndexDepthFor(device.Id, device.Kind));
+        target.DefaultPause = settings.PauseFor(target.Driver);
     }
 }

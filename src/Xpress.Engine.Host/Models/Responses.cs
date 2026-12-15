@@ -157,6 +157,7 @@ internal sealed record SettingsView(
     int SmallFileLimitKb,
     bool VerifySize,
     bool AutoRequeueNoRoom,
+    [property: AllowedValues("now", "file")] string MtpPause,
     bool CopyRestartRequired);
 
 /// <summary>Los niveles de memoria y su reparto para este equipo.</summary>

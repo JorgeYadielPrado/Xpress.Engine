@@ -144,6 +144,8 @@ internal sealed partial class DeviceIndex
             throw _texts.Error(m => new DirectoryNotFoundException(m), MessageCode.FolderGone);
         }
         var entries = listed;
+        // Fuera del candado: preguntar si está es E/S (y en un celular, esperar su turno).
+        var present = !Virtual && Present();
         bool changed;
         List<(string, long)> gone = [];
         lock (_sync)
@@ -152,7 +154,7 @@ internal sealed partial class DeviceIndex
             // Una carpeta que llegó desde fuera: todo lo suyo es nuevo.
             var before = old?.Entries ?? (_fresh.Remove(rel) ? [] : null);
             // Un celular no busca cambios de fuera: lo que cambia lo sabe la app porque lo hace ella.
-            if (!Virtual && before is not null && changed && Present()) Compare(rel, before, entries, gone);
+            if (present && before is not null && changed) Compare(rel, before, entries, gone);
             _folders[rel] = new Folder { Entries = entries, ReadUtc = _clock.UtcNow };
             TrimLocked();
         }

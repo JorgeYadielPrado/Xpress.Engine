@@ -552,6 +552,13 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
           <Dropdown label="Pequeño es hasta" value={String(settings.smallFileLimitKb)} onChange={v => onSave({ smallFileLimitKb: Number(v) })}
             options={[256, 512, 1024, 2048, 4096, 8192].map(v => ({ value: String(v), label: kb(v) }))} />
         </Row>
+        <Row icon="phone" label="Pausar un celular (MTP)"
+          hint={settings.mtpPause === 'file'
+            ? 'Termina el fichero que está copiando y suelta el celular: tarda más en pararse, pero Windows y el explorador lo pueden usar'
+            : 'Se para en el momento y sigue desde ahí, pero el celular queda ocupado mientras dura la pausa: Windows puede decir «en uso» y crear o borrar esperan'}>
+          <Dropdown label="Pausar un celular (MTP)" value={settings.mtpPause} onChange={v => onSave({ mtpPause: v as AppSettings['mtpPause'] })}
+            options={[{ value: 'now', label: 'Al momento' }, { value: 'file', label: 'Al terminar el fichero' }]} />
+        </Row>
         <Row icon="check" label="Verificar el tamaño" hint={settings.verifySize ? 'Cada fichero se comprueba antes de darlo por copiado' : 'Sin comprobar: más rápido, menos seguro'}>
           {toggle('verifySize', 'Verificar el tamaño')}
         </Row>

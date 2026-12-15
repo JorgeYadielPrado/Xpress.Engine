@@ -56,7 +56,7 @@ internal sealed partial class SharedReader
             // tamaño final, así que comprobar el tamaño no vería un trozo que faltara (quedarían ceros).
             EnsureAllWritten(t.BytesWritten, t.File.Length);
             lane.Stage = "sealing";
-            await _engine.Guard.CompleteAsync(lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
+            await _engine.Guard.CompleteAsync(t.Target, lane.Writer!, t.File.Length, lane.Token).ConfigureAwait(false);
             _engine.OnCompleted(t);
         }
         catch (Exception e)

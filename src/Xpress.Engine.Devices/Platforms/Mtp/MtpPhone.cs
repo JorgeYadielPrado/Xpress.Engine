@@ -16,6 +16,11 @@ namespace Xpress.Engine.Devices.Platforms.Mtp;
 /// por desconectado un momento (<see cref="Hung"/>), así el engine no gasta reintentos.
 /// </para>
 /// <para>
+/// Sin turnos durante <see cref="IdleClose"/>, la conexión se cierra: abierta, Windows no deja a otros
+/// programas (el Explorador) usar el teléfono, aunque la app esté quieta. Durante una copia los turnos van
+/// seguidos y no se cierra. Al reabrir se vuelven a buscar los ids; lo visto se queda.
+/// </para>
+/// <para>
 /// Tras un error se mira en el momento si el teléfono sigue ahí (se vuelve a abrir). Si no, «no está»
 /// (<see cref="Present"/>) hasta que se pueda abrir otra vez: la lista de teléfonos tarda en
 /// enterarse y, mientras, el engine gastaría reintentos por un cable quitado.
@@ -62,6 +67,51 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
     /// <summary>Tras colgarse, cuánto se da por desconectado. Por defecto, 10 s.</summary>
     public TimeSpan HungPause { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Sin usarlo este tiempo, se cierra la conexión para que otros programas puedan usar el teléfono.
+    /// Por defecto, 2 s. <see cref="Timeout.InfiniteTimeSpan"/>: nunca.
+    /// </summary>
+    public TimeSpan IdleClose { get; init; } = TimeSpan.FromSeconds(2);
+
+    private Timer? _idleTimer;
+    private long _releasedTicks;
+
+    /// <summary>¿Tiene ahora la conexión abierta? (para el diagnóstico y los tests).</summary>
+    public bool IsOpen
+    {
+        get { lock (_sync) return _session is not null; }
+    }
+
+    // Se soltó el teléfono: si nadie lo vuelve a coger en IdleClose, se cierra la conexión.
+    private void Released()
+    {
+        Interlocked.Exchange(ref _releasedTicks, DateTime.UtcNow.Ticks);
+        if (IdleClose == Timeout.InfiniteTimeSpan) return;
+        lock (_sync)
+        {
+            if (_session is null) return;
+            _idleTimer ??= new Timer(_ => CloseIfIdle());
+            _idleTimer.Change(IdleClose, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    // Desde el temporizador: solo si está libre ahora y lleva IdleClose sin usarse (y no sube nada).
+    private void CloseIfIdle()
+    {
+        if (!_gate.Wait(0)) return;   // en uso: al soltarlo se vuelve a armar
+        try
+        {
+            var idle = DateTime.UtcNow - new DateTime(Interlocked.Read(ref _releasedTicks), DateTimeKind.Utc);
+            if (idle < IdleClose || _uploading is not null)
+            {
+                lock (_sync) _idleTimer?.Change(IdleClose - idle > TimeSpan.Zero ? IdleClose - idle : IdleClose, Timeout.InfiniteTimeSpan);
+                return;
+            }
+            Drop();
+        }
+        finally { _gate.Release(); }
+    }
 
     /// <summary>¿Se colgó hace poco? Entonces «no está».</summary>
     public bool Hung => DateTime.UtcNow.Ticks < Interlocked.Read(ref _hungUntilTicks);
@@ -316,7 +366,9 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _released, 1) == 0) _phone._gate.Release();
+            if (Interlocked.Exchange(ref _released, 1) != 0) return;
+            _phone._gate.Release();
+            _phone.Released();
         }
     }
 

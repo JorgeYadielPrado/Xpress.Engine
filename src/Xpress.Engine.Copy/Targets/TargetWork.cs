@@ -93,6 +93,49 @@ internal sealed class TargetWork
     /// <summary>Le queda trabajo pendiente o en curso. Bajo Sync.</summary>
     internal bool HasOpenWork => Deliveries.FilesDone < Deliveries.FilesTotal || RepeatsOpen > 0 || Running.Count > 0;
 
+    private int _writesInFlight;
+
+    /// <summary>
+    /// Escrituras en el dispositivo en este momento (un trozo, una copia directa, sellar y renombrar). Sin
+    /// candado. Un borrado espera a que llegue a 0 antes de empezar: escribir y borrar a la vez en un
+    /// dispositivo lento se pisan.
+    /// </summary>
+    internal int WritesInFlight => Volatile.Read(ref _writesInFlight);
+
+    // Se marca cuando no queda ninguna escritura en curso (lo espera un borrado).
+    private readonly ManualResetEventSlim _writesIdle = new(initialState: true);
+
+    /// <summary>Cuenta una escritura en curso hasta que se suelta lo devuelto.</summary>
+    internal InFlight Writing()
+    {
+        if (Interlocked.Increment(ref _writesInFlight) == 1) _writesIdle.Reset();
+        return new InFlight(this);
+    }
+
+    internal readonly struct InFlight(TargetWork work) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (Interlocked.Decrement(ref work._writesInFlight) == 0) work._writesIdle.Set();
+        }
+    }
+
+    /// <summary>
+    /// Espera, como mucho <paramref name="limit"/>, a que no quede ninguna escritura en curso. Se vuelve a
+    /// mirar el contador cada poco: marcar y desmarcar el evento pueden cruzarse entre hilos.
+    /// </summary>
+    internal void WaitWritesIdle(TimeSpan limit, CancellationToken ct)
+    {
+        var until = Environment.TickCount64 + (long)limit.TotalMilliseconds;
+        while (WritesInFlight > 0 && !ct.IsCancellationRequested)
+        {
+            var left = until - Environment.TickCount64;
+            if (left <= 0) return;   // una escritura colgada: se borra igual
+            try { _writesIdle.Wait(TimeSpan.FromMilliseconds(Math.Min(left, 50)), ct); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
     /// <summary>Borrados desde el explorador en curso en este destino. Bajo Sync.</summary>
     internal int DeletesRunning { get; set; }
 

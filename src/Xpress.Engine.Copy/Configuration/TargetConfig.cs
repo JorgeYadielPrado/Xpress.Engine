@@ -96,6 +96,17 @@ public sealed record TargetConfig
     public VerifyMode Verify { get; init; } = VerifyMode.Size;
 
     /// <summary>
+    /// Cuándo se para al pausarlo si no se dice otra cosa (<see cref="Target.Pause"/>), también con la
+    /// pausa general. Por defecto <see cref="PauseAt.Now"/>: se queda en el mismo byte y, al continuar,
+    /// sigue desde ahí. En un dispositivo que no puede escribir a mitad de fichero (un teléfono por MTP,
+    /// <see cref="TargetDriverCapabilities.WritesAtOffset"/> = false) eso deja la subida abierta y el
+    /// dispositivo ocupado mientras dura la pausa (otros programas no pueden usarlo, y crear, renombrar o
+    /// borrar en él esperan a que continúe). Con <see cref="PauseAt.NextFile"/> termina el fichero en curso
+    /// y lo suelta: tarda más en pararse, pero queda libre. Se cambia en marcha con <see cref="Target.DefaultPause"/>.
+    /// </summary>
+    public PauseAt Pause { get; init; } = PauseAt.Now;
+
+    /// <summary>
     /// Cuánto indexa el explorador para este dispositivo. Por defecto solo la raíz; recorrer todo
     /// (<see cref="IndexDepth.Full"/>) es una decisión manual, porque recorre el dispositivo entero.
     /// </summary>

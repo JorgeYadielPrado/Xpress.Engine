@@ -6,7 +6,14 @@ namespace Xpress.Engine.Copy;
 public sealed partial class CopyEngine
 {
     // Fixed: ficheros con su ruta dentro del destino ya decidida (Clonar lista).
-    private sealed record PlanRequest(CopyJob Job, IReadOnlyList<string> Paths, IReadOnlyList<(string Source, string Relative)>? Fixed = null);
+    // Deferred: ya esperó a los borrados de sus destinos (vuelve en su orden, no se pone detrás otra vez).
+    private sealed record PlanRequest(CopyJob Job, IReadOnlyList<string> Paths, IReadOnlyList<(string Source, string Relative)>? Fixed = null, bool Deferred = false);
+
+    // Las tiradas que esperan a que acabe un borrado en sus destinos, sin frenar el planificador: cuántas
+    // hay por destino (una tirada nueva a ese destino va detrás, en orden) y la cadena que las devuelve.
+    private readonly Lock _deferSync = new();
+    private readonly Dictionary<Target, int> _deferredTargets = [];
+    private Task _deferredChain = Task.CompletedTask;
 
     /// <summary>Encola una petición para planificarla en segundo plano. No bloquea.</summary>
     internal void Enqueue(CopyJob job, IEnumerable<string> paths, IReadOnlyList<(string Source, string Relative)>? fixedItems = null)
@@ -34,7 +41,7 @@ public sealed partial class CopyEngine
                 // Un plan malo no puede llevarse por delante al planificador ni dejar el trabajo colgado.
                 try
                 {
-                    await WaitForDeletesAsync(request.Job.Targets, ct).ConfigureAwait(false);
+                    if (DeferForDeletes(request, ct)) continue;
                     Plan(request);
                     _health.Clear(MessageCode.HealthPlanner);
                 }
@@ -46,14 +53,41 @@ public sealed partial class CopyEngine
             }
         }
         catch (OperationCanceledException) { /* cierre normal */ }
+        Task chain;
+        lock (_deferSync) chain = _deferredChain;
+        await chain.ConfigureAwait(false);   // nunca lanza: al cerrar, lo que esperaba se da por no planificado
     }
 
-    /// <summary>Espera a que terminen los borrados en curso de esos destinos: el plan ve el disco ya borrado.</summary>
-    private Task WaitForDeletesAsync(IReadOnlyList<Target> targets, CancellationToken ct)
+    /// <summary>
+    /// Con un borrado en curso en alguno de sus destinos, la tirada espera aparte a que termine (el plan ve
+    /// el disco ya borrado) y vuelve a la cola en su orden; mientras, el planificador sigue con las demás.
+    /// Una tirada nueva a un destino con tiradas esperando va detrás de ellas. Devuelve si la apartó.
+    /// </summary>
+    private bool DeferForDeletes(PlanRequest request, CancellationToken ct)
     {
         List<Task> waits;
-        lock (Sync) waits = [.. targets.Select(t => t.Work.DeletesDone?.Task).OfType<Task>()];
-        return waits.Count == 0 ? Task.CompletedTask : Task.WhenAll(waits).WaitAsync(ct);
+        lock (Sync) waits = [.. request.Job.Targets.Select(t => t.Work.DeletesDone?.Task).OfType<Task>()];
+        lock (_deferSync)
+        {
+            var behind = !request.Deferred && request.Job.Targets.Any(_deferredTargets.ContainsKey);
+            if (waits.Count == 0 && !behind) return false;
+            foreach (var t in request.Job.Targets) _deferredTargets[t] = _deferredTargets.GetValueOrDefault(t) + 1;
+            _deferredChain = RequeueAfterAsync(request, [.. waits, _deferredChain], ct);
+        }
+        return true;
+    }
+
+    /// <summary>Espera los borrados (y a las tiradas apartadas antes) y devuelve la tirada a la cola. Nunca lanza.</summary>
+    private async Task RequeueAfterAsync(PlanRequest request, List<Task> waits, CancellationToken ct)
+    {
+        await Task.Yield();   // se crea con _deferSync cogido: lo de abajo (que lo coge y avisa) va fuera
+        try { await Task.WhenAll(waits).WaitAsync(ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) { /* cierre del engine: abajo se da por no planificada */ }
+        lock (_deferSync)
+            foreach (var t in request.Job.Targets)
+                if (_deferredTargets.TryGetValue(t, out var n) && n > 1) _deferredTargets[t] = n - 1;
+                else _deferredTargets.Remove(t);
+        if (ct.IsCancellationRequested || !_plans.Writer.TryWrite(request with { Deferred = true })) PlanDropped(request.Job);
     }
 
     /// <summary>Recorre las rutas, crea las transferencias y las reparte a lectores y escritores.</summary>

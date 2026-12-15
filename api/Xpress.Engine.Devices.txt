@@ -119,6 +119,7 @@ Xpress.Engine.Devices.MtpDeviceProvider : sealed class (Xpress.Engine.Devices.ID
 Xpress.Engine.Devices.MtpDeviceProvider.Culture { get; set; } -> System.Globalization.CultureInfo?
 Xpress.Engine.Devices.MtpDeviceProvider.DriverFor(string root) -> Xpress.Engine.Copy.ITargetDriver?
 Xpress.Engine.Devices.MtpDeviceProvider.HungPause { get; init; } -> System.TimeSpan
+Xpress.Engine.Devices.MtpDeviceProvider.IdleClose { get; init; } -> System.TimeSpan
 Xpress.Engine.Devices.MtpDeviceProvider.InfoInterval { get; init; } -> System.TimeSpan
 Xpress.Engine.Devices.MtpDeviceProvider.Interval { get; init; } -> System.TimeSpan
 Xpress.Engine.Devices.MtpDeviceProvider.List() -> System.Collections.Generic.IReadOnlyList<Xpress.Engine.Devices.DeviceInfo>

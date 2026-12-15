@@ -52,6 +52,19 @@ internal sealed partial class Settings
     public bool VirtualMemory { get; set; }
     public bool VirtualCell { get; set; } = true;
 
+    /// <summary>
+    /// Cuándo se para al pausarlo un dispositivo por MTP (no escribe a mitad de fichero): «now», al
+    /// momento (sigue en el mismo byte, pero el dispositivo queda ocupado mientras dura la pausa), o
+    /// «file», al terminar el fichero en curso (tarda más en pararse, pero queda libre). Por defecto «now».
+    /// </summary>
+    public string MtpPause { get; set; } = "now";
+
+    /// <summary>La pausa por defecto de un destino según su driver: el ajuste MTP si no escribe a mitad de fichero.</summary>
+    public PauseAt PauseFor(ITargetDriver driver)
+    {
+        lock (_sync) return !driver.Capabilities.WritesAtOffset && MtpPause == "file" ? PauseAt.NextFile : PauseAt.Now;
+    }
+
     /// <summary>¿Ese tipo de dispositivo se explora desde la memoria?</summary>
     public bool VirtualFor(string kind)
     {

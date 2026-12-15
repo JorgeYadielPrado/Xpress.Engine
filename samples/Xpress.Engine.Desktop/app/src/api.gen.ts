@@ -653,6 +653,7 @@ export interface SettingsRequest {
   indexMemorySkip?: string[] | null;
   blockMemory?: string | null;
   autoMount?: boolean | null;
+  mtpPause?: string | null;
 }
 
 /** Los ajustes de la app (`/api/settings`). */
@@ -707,6 +708,7 @@ export interface SettingsView {
   smallFileLimitKb: number;
   verifySize: boolean;
   autoRequeueNoRoom: boolean;
+  mtpPause: 'now' | 'file';
   copyRestartRequired: boolean;
 }
 

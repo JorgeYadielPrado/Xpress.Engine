@@ -528,13 +528,46 @@ public sealed class HostTests(HostFixture host) : IClassFixture<HostFixture>
         Assert.False(entries[0].TryGetProperty("skipped", out var none) && none.ValueKind == JsonValueKind.True);
     }
 
+    [Fact]
+    public async Task The_mtp_pause_setting_reaches_only_targets_that_cannot_write_mid_file()
+    {
+        var settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+        Assert.Equal("now", settings.GetProperty("mtpPause").GetString());
+        var engine = host.Services.GetRequiredService<CopyEngine>();
+        var phoneRoot = Path.Combine(host.DataDir, "telefono-pausa");
+        var diskRoot = Path.Combine(host.DataDir, "disco-pausa");
+        Directory.CreateDirectory(phoneRoot);
+        Directory.CreateDirectory(diskRoot);
+        var phone = new SmallDriver(phoneRoot, 1_000_000) { WritesAtOffset = false };
+        var disk = new SmallDriver(diskRoot, 1_000_000);
+        var store = host.Services.GetRequiredService<Xpress.Engine.Host.Services.Settings>();
+        try
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { mtpPause = "file" }, Ct)).EnsureSuccessStatusCode();
+            settings = await host.Http.GetFromJsonAsync<JsonElement>("/api/settings", Ct);
+            Assert.Equal("file", settings.GetProperty("mtpPause").GetString());
+            // Solo un driver que no escribe a mitad de fichero (MTP) termina el fichero al pausarse.
+            Assert.Equal(PauseAt.NextFile, store.PauseFor(phone));
+            Assert.Equal(PauseAt.Now, store.PauseFor(disk));
+            // Un valor desconocido no cambia nada.
+            (await host.Http.PostAsJsonAsync("/api/settings", new { mtpPause = "luego" }, Ct)).EnsureSuccessStatusCode();
+            Assert.Equal(PauseAt.NextFile, store.PauseFor(phone));
+        }
+        finally
+        {
+            (await host.Http.PostAsJsonAsync("/api/settings", new { mtpPause = "now" }, Ct)).EnsureSuccessStatusCode();
+        }
+        Assert.Equal(PauseAt.Now, store.PauseFor(phone));
+    }
+
     /// <summary>Una carpeta con capacidad de mentira: el libre es la capacidad menos lo que hay dentro.</summary>
     private sealed class SmallDriver(string root, long capacity) : ITargetDriver
     {
         private readonly FileSystemTargetDriver _inner = new(root);
         public long Capacity { get; set; } = capacity;
         public string Root => _inner.Root;
-        public TargetDriverCapabilities Capabilities => _inner.Capabilities;
+        public bool WritesAtOffset { get; init; } = true;
+        public TargetDriverCapabilities Capabilities => _inner.Capabilities with { WritesAtOffset = WritesAtOffset };
         public bool RootExists() => _inner.RootExists();
         public bool Responds() => _inner.Responds();
         public long? FreeSpace() => Capacity - Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);

@@ -67,6 +67,7 @@ internal sealed partial class Settings
                 var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
                 // La carpeta por defecto era «Xpress_Suite»: quien la tenía sin cambiar pasa a la nueva.
                 if (loaded.CustomFolder == "Xpress_Suite") loaded.CustomFolder = "Xpress_Copy";
+                if (loaded.MtpPause is not ("now" or "file")) loaded.MtpPause = "now";
                 // El nivel lo define el engine: un nombre roto cae en Básico y el preset manda.
                 if (!MemoryPresets.TryParse(loaded.MemoryPreset, out _))
                     loaded.MemoryPreset = MemoryPresets.Name(Preset.Basic);
@@ -113,7 +114,7 @@ internal sealed partial class Settings
                 ExplorerStructureDisk, ExplorerStructureMemory, ExplorerStructureCell,
                 MoveRemoval, Language, AutoMount,
                 CopyEmptyFiles, SharedChunkMb, BlockMemory, SessionValidityHours, WatchFolders, RecordOutsideDeletes, RecordOutsideCopies,
-                SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom,
+                SmallFiles, SmallFileLimitKb, VerifySize, AutoRequeueNoRoom, MtpPause,
                 // Lo que vale al reiniciar: si el engine en marcha tiene otro valor, la app lo avisa.
                 CopyRestartRequired: CopyRestartRequired(engine));
     }
@@ -165,6 +166,7 @@ internal sealed partial class Settings
             if (r.VirtualDisk is { } vd) VirtualDisk = vd;
             if (r.VirtualMemory is { } vm) VirtualMemory = vm;
             if (r.VirtualCell is { } vc) VirtualCell = vc;
+            if (r.MtpPause is "now" or "file") MtpPause = r.MtpPause;
             if (r.HideSkipDisk is { } hd) HideSkipDisk = hd;
             if (r.HideSkipMemory is { } hm) HideSkipMemory = hm;
             if (r.HideSkipCell is { } hc) HideSkipCell = hc;

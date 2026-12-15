@@ -102,7 +102,7 @@ public sealed partial class CopyEngine
                 var moved = TargetPaths.Combine(newRoot, relative);
                 if (_state.ActiveDestinations.TryGetValue(t.DestinationPath, out var active) && ReferenceEquals(active, t))
                 {
-                    _state.ActiveDestinations.Remove(t.DestinationPath);
+                    _state.ActiveDestinations.TryRemove(t.DestinationPath, out _);
                     _state.ActiveDestinations[moved] = t;
                 }
                 t.DestinationPath = moved;

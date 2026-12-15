@@ -130,7 +130,7 @@ public sealed partial class CopyEngine
         _state.Transfers.Remove(t.Id);
         t.Ended.TrySetResult();   // RunContinuationsAsynchronously: se puede con el candado cogido
         if (_state.ActiveDestinations.TryGetValue(t.DestinationPath, out var active) && ReferenceEquals(active, t))
-            _state.ActiveDestinations.Remove(t.DestinationPath);
+            _state.ActiveDestinations.TryRemove(t.DestinationPath, out _);
     }
 
     private void LeaveRunning(Transfer t, bool completed = false)

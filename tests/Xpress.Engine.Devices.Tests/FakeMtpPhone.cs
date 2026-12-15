@@ -153,8 +153,18 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     public IMtpSession Open(string pnpId)
     {
         if (!_plugged) throw new IOException("WPD: el dispositivo no está conectado.");
+        Interlocked.Increment(ref _opened);
+        Interlocked.Increment(ref _open);
         return new Session(this);
     }
+
+    private int _opened, _open;
+
+    /// <summary>Veces que se abrió una conexión.</summary>
+    public int Opened => Volatile.Read(ref _opened);
+
+    /// <summary>Conexiones abiertas ahora.</summary>
+    public int OpenNow => Volatile.Read(ref _open);
 
     private Obj Add(string parent, string name, bool folder, byte[] data)
     {
@@ -290,7 +300,12 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             hang?.Set();
         }
 
-        public void Dispose() => _closed = true;
+        public void Dispose()
+        {
+            if (_closed) return;
+            _closed = true;
+            Interlocked.Decrement(ref phone._open);
+        }
 
         private T Call<T>(Func<T> operation)
         {

@@ -119,9 +119,11 @@ internal sealed partial class DeviceIndex
             if (parentKnown) OutsideChange(parent, file);
             if (!deleted || parentKnown && !unknownFolder) return;   // una copia de fuera en una carpeta desconocida no cambia lo entregado
             if (_ownLive(Full(rel))) return;
+            // Recién escrito por el engine: si sigue ahí, el aviso es suyo; si no, se borró desde fuera.
+            if (RecentlyOwn(rel) && Exists(rel)) return;
             lock (_sync)
             {
-                if (Expected(rel) || IsOwn(rel)) return;
+                if (Expected(rel)) return;
                 _goneUnknown.Add(rel);
                 _goneFlusher ??= Task.Run(FlushGoneAsync);
             }

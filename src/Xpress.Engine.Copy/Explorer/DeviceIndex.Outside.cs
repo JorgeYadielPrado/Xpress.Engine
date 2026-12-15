@@ -38,7 +38,9 @@ internal sealed partial class DeviceIndex
             if (names.Contains(e.Name)) continue;
             var path = Path.Combine(rel, e.Name);
             if (Expected(path)) continue;   // lo está borrando o moviendo el engine
-            if (!e.IsFolder && IsOwn(path)) continue;   // el engine lo acaba de escribir o lo está escribiendo
+            // Se está escribiendo (el engine la renombra al acabar). Lo recién terminado sí cuenta: lo leído
+            // dice que ya no está, así que se borró desde fuera.
+            if (!e.IsFolder && _ownLive(Full(path))) continue;
             if (e.IsFolder)
             {
                 // Renombrada en la misma carpeta: es otra carpeta nueva. Lo de dentro no se borró.

@@ -46,4 +46,5 @@ internal sealed record SettingsRequest(
     IReadOnlyList<string>? IndexDiskSkip = null,
     IReadOnlyList<string>? IndexMemorySkip = null,
     string? BlockMemory = null,
-    bool? AutoMount = null);
+    bool? AutoMount = null,
+    string? MtpPause = null);

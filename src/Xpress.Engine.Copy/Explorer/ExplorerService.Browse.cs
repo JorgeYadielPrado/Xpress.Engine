@@ -6,13 +6,22 @@ namespace Xpress.Engine.Copy.Internal;
 /// <summary>Mirar y buscar: lo que hay en el dispositivo, con el estado de cada fichero para el engine.</summary>
 internal sealed partial class ExplorerService
 {
-    /// <summary>Lo entregado justo en la carpeta <paramref name="rel"/> que no está en lo leído: deja de contar.</summary>
+    /// <summary>
+    /// Lo entregado bajo la carpeta <paramref name="rel"/> que lo leído dice que ya no está: deja de contar.
+    /// Un fichero de aquí que no sale, y todo lo de dentro de una subcarpeta que ya no existe.
+    /// </summary>
     private void ForgetGone(Target target, string rel, List<DiskEntry> disk, HashSet<string> delivered)
     {
-        var present = disk.Where(e => !e.IsFolder).Select(e => e.Name).ToHashSet(Planner.PathComparer);
-        var gone = delivered
-            .Where(d => Planner.PathComparer.Equals(Path.GetDirectoryName(d) ?? "", rel) && !present.Contains(Path.GetFileName(d)))
-            .ToList();
+        var files = disk.Where(e => !e.IsFolder).Select(e => e.Name).ToHashSet(Planner.PathComparer);
+        var folders = disk.Where(e => e.IsFolder).Select(e => e.Name).ToHashSet(Planner.PathComparer);
+        var inside = rel.Length == 0 ? "" : rel + Path.DirectorySeparatorChar;
+        var gone = delivered.Where(d =>
+        {
+            if (!d.StartsWith(inside, PathCase)) return false;
+            var rest = d[inside.Length..];
+            var cut = rest.IndexOf(Path.DirectorySeparatorChar);
+            return cut < 0 ? !files.Contains(rest) : !folders.Contains(rest[..cut]);
+        }).ToList();
         if (gone.Count > 0) host.Missing(target, gone);
     }
 
@@ -111,11 +120,13 @@ internal sealed partial class ExplorerService
             entries[name] = new BrowseEntry(name, Rel(file), false, e.Length, e.LastWriteUtc, state, progress, 0, 0);
         }
 
-        // Lo que aún no está en el disco: ficheros en cola aquí, y carpetas que van a aparecer.
+        // Lo que aún no está en el disco: ficheros en cola aquí, y carpetas que van a aparecer. Una dirección
+        // (mtp://) separa con «/» en cualquier sistema; una carpeta, con el del sistema («\» en Windows).
+        var separator = TargetPaths.IsUri(dir) ? '/' : Path.DirectorySeparatorChar;
         void Count(string path, bool isFailed)
         {
             var rest = path[prefix.Length..];
-            var cut = rest.IndexOf(Path.DirectorySeparatorChar);
+            var cut = rest.IndexOf(separator);
             if (cut < 0) return;
             var name = rest[..cut];
             var entry = entries.TryGetValue(name, out var e) ? e
@@ -125,7 +136,7 @@ internal sealed partial class ExplorerService
         foreach (var l in live)
         {
             var rest = l.Path[prefix.Length..];
-            if (rest.Contains(Path.DirectorySeparatorChar)) Count(l.Path, false);
+            if (rest.Contains(separator)) Count(l.Path, false);
             else if (!entries.ContainsKey(rest))
                 entries[rest] = new BrowseEntry(rest, Rel(l.Path), false, l.Length, default, l.State, l.Progress, 0, 0);
         }
@@ -235,7 +246,7 @@ internal sealed partial class ExplorerService
     private static IEnumerable<(string Full, string Name, bool IsFolder, long Length, DateTime LastWriteUtc)> FromMemory(DeviceIndex memory, string root, string from)
     {
         foreach (var (rel, e) in memory.Walk(from))
-            yield return (Path.Combine(root, rel), e.Name, e.IsFolder, e.Length, e.LastWriteUtc);
+            yield return (TargetPaths.Combine(root, rel), e.Name, e.IsFolder, e.Length, e.LastWriteUtc);
     }
 
     /// <summary>Todo lo que hay bajo la carpeta, sin ocultos: del disco, o del driver si no es una carpeta de este equipo.</summary>

@@ -56,6 +56,35 @@ public sealed class MtpRootTests
     }
 
     [Fact]
+    public async Task What_is_queued_inside_a_folder_shows_as_that_folder_not_as_files_here()
+    {
+        using var src = new TempDir("src");
+        using var disk = new TempDir("disk");
+        var show = MakeShow(src);
+        var device = new UriDevice(disk.Path);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(device);
+        target.Pause();
+        var job = engine.Copy([show], [target]);
+        var limit = DateTime.UtcNow + Timeout;
+        while (engine.GetSnapshot().Targets.Single().FilesTotal < 3 && DateTime.UtcNow < limit) await Task.Delay(20, Ct);
+
+        // En cualquier sistema (también en Windows, donde el separador es «\»), lo que va a Show/sub se ve
+        // como la carpeta Show con su pendiente, no como ficheros con la ruta en el nombre.
+        var root = target.Explorer.Browse("").Entries;
+        var folder = Assert.Single(root);
+        Assert.Equal("Show", folder.Name);
+        Assert.True(folder.IsFolder);
+        Assert.Equal(3, folder.Pending);
+        var sub = Assert.Single(target.Explorer.Browse("Show").Entries);
+        Assert.Equal(("sub", true, 3), (sub.Name, sub.IsFolder, sub.Pending));
+        Assert.Equal(3, target.Explorer.Browse("Show/sub").Entries.Count(e => !e.IsFolder && !e.Name.Contains('/')));
+
+        target.Resume();
+        Assert.Equal(0, (await job.Completion.WaitAsync(Timeout, Ct)).Failed);
+    }
+
+    [Fact]
     public async Task Copying_to_a_phone_gives_destination_paths_under_its_uri()
     {
         using var src = new TempDir("src");

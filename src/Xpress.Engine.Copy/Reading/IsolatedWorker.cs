@@ -134,7 +134,7 @@ internal sealed class IsolatedWorker
             await writeTask.ConfigureAwait(false);
             // Última defensa: lo escrito tiene que ser el fichero entero (ver SharedReader.EnsureAllWritten).
             SharedReader.EnsureAllWritten(t.BytesWritten, file.Length);
-            await _engine.Guard.CompleteAsync(writer, file.Length, token).ConfigureAwait(false);
+            await _engine.Guard.CompleteAsync(_target, writer, file.Length, token).ConfigureAwait(false);
             _engine.OnCompleted(t);
         }
         catch (Exception e)

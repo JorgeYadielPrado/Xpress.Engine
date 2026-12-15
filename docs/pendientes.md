@@ -40,3 +40,10 @@ driver declara `FileSystem` (si no, se rechaza con `DriverNoFileSystem`):
   driver vuelve cuando el cliente lo registra (`AddTarget(driver)`, por su marca).
 - **`Resume.Checkpoint`**: no existe aún en `TargetConfig`. Cuando llegue, exigirá
   `WritesAtOffset` y se rechazará en `AddTarget` igual que `Unbuffered`.
+
+## Teléfono: vigilar cambios con eventos WPD (descartado)
+
+Para enterarse de lo que se borra o copia en el teléfono desde fuera, WPD avisa con eventos, pero solo
+con la conexión abierta. Tenerla abierta es justo lo que impide al Explorador de Windows usar el
+teléfono («El recurso solicitado ya está en uso»), así que se descarta: la app suelta el teléfono a los
+`MtpDeviceProvider.IdleClose` (2 s) sin uso, y lo borrado desde fuera se nota al volver a mirar la carpeta.

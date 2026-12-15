@@ -581,6 +581,9 @@
         <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.PhoneWait">
             <summary>How long the copy waits for its turn with the phone (the explorer, another upload) before going back to the queue without spending retries. Default: 30 s.</summary>
         </member>
+        <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.IdleClose">
+            <summary>If a phone is not used for this long, the app closes its connection: while open, Windows does not let other programs (Explorer) use it. Default: 2 s. <see cref="F:System.Threading.Timeout.InfiniteTimeSpan" />: never.</summary>
+        </member>
         <member name="P:Xpress.Engine.Devices.MtpDeviceProvider.HungPause">
             <summary>After hanging, how long the phone is considered disconnected. Default: 10 s.</summary>
         </member>

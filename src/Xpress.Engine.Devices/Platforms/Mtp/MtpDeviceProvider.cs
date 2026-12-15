@@ -60,7 +60,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
         {
             if (_drivers.TryGetValue(root, out var known)) return known;
             if (!_phones.TryGetValue(parts[0], out var phone))
-                _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause };
+                _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause, IdleClose = IdleClose };
             var driver = new MtpTargetDriver(root, phone, () => Locate(root)) { ProbeWait = PhoneWait };
             _drivers[root] = driver;
             return driver;
@@ -86,6 +86,12 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     /// cola sin gastar reintentos. Por defecto, 30 s.
     /// </summary>
     public TimeSpan PhoneWait { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Sin usar un teléfono este tiempo, la app cierra su conexión: abierta, Windows no deja que otros
+    /// programas (el Explorador) lo usen. Por defecto, 2 s. <see cref="Timeout.InfiniteTimeSpan"/>: nunca.
+    /// </summary>
+    public TimeSpan IdleClose { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Tras colgarse, cuánto se da el teléfono por desconectado. Por defecto, 10 s.</summary>
     public TimeSpan HungPause { get; init; } = TimeSpan.FromSeconds(10);

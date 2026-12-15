@@ -903,4 +903,42 @@ public sealed class ExplorerTests
         await Until(() => log.Of<FileDeleted>().Count() == 5, "los cinco de la carpeta");
         Assert.Equal(1, engine.GetSnapshot().Targets.Single().FilesDone);
     }
+
+    /// <summary>
+    /// Lo de Windows: se copian unos capítulos y, con el explorador de la app en su carpeta, se borran
+    /// desde el Explorador a los pocos segundos (dentro de la ventana en que el engine aún los tiene por
+    /// suyos), unos a la papelera de la memoria (<c>$RECYCLE.BIN</c>, un renombrado) y otros del todo.
+    /// Dejan de contar todos y salen de la lista de trabajo.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Files_deleted_outside_right_after_copying_stop_counting(bool explorerOpen)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        for (var i = 0; i < 5; i++) src.File($"Show/cap{i}.bin", 50_000, seed: i);
+        await using var engine = CopyEngine.Create();
+        await using var log = await EventLog.StartAsync(engine);
+        var target = engine.AddTarget(dst.Path);
+        // Como en la app: el explorador ya vigila el disco cuando llega la copia, así que el engine
+        // apunta lo que escribe y lo tiene por suyo unos segundos.
+        Assert.Empty(target.Explorer.Browse().Entries);
+        await Until(() => engine.Explorer.IndexOf(target) is { IsWatchingDevice: true }, "dispositivo vigilado");
+        await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        if (explorerOpen) Assert.Equal(5, target.Explorer.Browse("Show").Entries.Count);
+
+        var bin = Directory.CreateDirectory(Path.Combine(dst.Path, "$RECYCLE.BIN", "S-1-5-21")).FullName;
+        for (var i = 0; i < 5; i++)
+        {
+            var file = Path.Combine(dst.Path, "Show", $"cap{i}.bin");
+            if (i % 2 == 0) File.Move(file, Path.Combine(bin, $"$R{i}.bin"));
+            else File.Delete(file);
+        }
+
+        await Until(() => log.Of<FileDeleted>().Count() == 5, "los cinco borrados notados");
+        Assert.Equal(0, engine.GetSnapshot().Targets.Single().FilesDone);
+        Assert.DoesNotContain(target.WorkList.GetItems(), w => w.State == WorkState.Done);
+        if (explorerOpen) Assert.Empty(target.Explorer.Browse("Show").Entries);
+    }
 }

@@ -35,7 +35,7 @@ internal static class DirectCopy
         token.ThrowIfCancellationRequested();
         for (var left = file.Length; left > 0; left -= int.MaxValue)
             engine.OnProgress(t, (int)Math.Min(left, int.MaxValue));
-        await engine.Guard.CompleteAsync(part, file.Length, token).ConfigureAwait(false);
+        await engine.Guard.CompleteAsync(t.Target, part, file.Length, token).ConfigureAwait(false);
         engine.OnCompleted(t);
     }
 }

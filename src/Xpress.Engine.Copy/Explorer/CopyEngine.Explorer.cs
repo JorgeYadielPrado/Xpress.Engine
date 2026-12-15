@@ -56,10 +56,15 @@ public sealed partial class CopyEngine : IExplorerHost
 
     bool IExplorerHost.HasLiveAt(Target target, string full)
     {
+        // Sin el candado del núcleo: lo pregunta el índice con el suyo cogido, y el núcleo coge el del
+        // índice al entregar (Deliver → FileWritten). Cogerlo aquí colgaba el destino a veces (borrar
+        // mientras se copia: el índice releía la carpeta justo cuando terminaba un fichero).
+        var active = _state.ActiveDestinations;
+        if (active.TryGetValue(full, out var exact) && exact.Target == target) return true;
         var inside = WithSeparator(full);
-        lock (Sync)
-            return _state.Transfers.Values.Any(t => t.Target == target && !t.IsTerminal
-                && (Planner.PathComparer.Equals(t.DestinationPath, full) || t.DestinationPath.StartsWith(inside, PathCase)));
+        foreach (var (path, t) in active)
+            if (t.Target == target && path.StartsWith(inside, PathCase)) return true;
+        return false;
     }
 
     /// <summary>
@@ -76,12 +81,19 @@ public sealed partial class CopyEngine : IExplorerHost
             target.Work.DeletesRunning++;
             target.Work.DeletesDone ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
+        // Mientras se borra, el destino no escribe (fuera del candado: cerrar la puerta despierta a otros).
+        // Lo que estaba a mitad termina su trozo y espera; el borrado espera a eso, con plazo: una escritura
+        // colgada no lo retiene más que el plazo de E/S.
+        target.PauseState.DeleteStarted();
         try
         {
+            // Un teléfono termina su fichero (y el borrado espera su turno en el teléfono): no se espera aquí.
+            if (target.PauseState.DeleteStopsWrites) target.Work.WaitWritesIdle(Guard.Limit, _shutdown.Token);
             return work();
         }
         finally
         {
+            if (target.PauseState.DeleteEnded()) Kick();   // vuelve a escribir donde lo dejó
             TaskCompletionSource? done = null;
             lock (Sync)
             {

@@ -34,8 +34,8 @@ jobs:
           - name: resto
             part: rest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           # El motor se publica para net10 (LTS) y net11: hacen falta los dos entornos.
           dotnet-version: |
@@ -76,7 +76,7 @@ jobs:
         run: dotnet test tests/Xpress.Engine.Copy.Tests --filter "FullyQualifiedName~RealDisconnect" --blame-crash --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=detailed" --results-directory diag/results
       - name: Subir la traza de la desconexión real
         if: ${{ always() && matrix.part == 'rest' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: real-disconnect-diag
           path: diag
@@ -89,15 +89,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
       - name: Empaquetar
         run: dotnet pack Xpress.Engine.slnx -c Release -o artifacts/packages
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
           path: artifacts/packages
@@ -111,8 +111,8 @@ jobs:
       run:
         working-directory: samples/Xpress.Engine.Desktop/app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
           cache: npm
@@ -163,11 +163,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 'lts/*'
           cache: npm
@@ -219,21 +219,21 @@ jobs:
           done <<< "${{ matrix.bundles }}"
 
       - name: Subir ${{ steps.out.outputs.name1 }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.out.outputs.name1 }}
           path: ${{ steps.out.outputs.path1 }}
           if-no-files-found: error
       - name: Subir ${{ steps.out.outputs.name2 }}
         if: steps.out.outputs.name2 != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.out.outputs.name2 }}
           path: ${{ steps.out.outputs.path2 }}
           if-no-files-found: error
       - name: Subir ${{ steps.out.outputs.name3 }}
         if: steps.out.outputs.name3 != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.out.outputs.name3 }}
           path: ${{ steps.out.outputs.path3 }}

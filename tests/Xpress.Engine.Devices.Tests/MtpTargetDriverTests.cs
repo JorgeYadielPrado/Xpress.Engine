@@ -14,10 +14,11 @@ public sealed class MtpTargetDriverTests
 
     private static TargetConfig Config => new() { Read = Read.Isolated(chunk: 64.KB(), maxRam: 256.KB()) };
 
-    private static (MtpDeviceProvider Provider, ITargetDriver Driver) Connect(FakeMtpPhone phone, TimeSpan? watchdog = null, TimeSpan? phoneWait = null)
+    private static (MtpDeviceProvider Provider, ITargetDriver Driver) Connect(FakeMtpPhone phone, TimeSpan? watchdog = null, TimeSpan? phoneWait = null, TimeSpan? idleClose = null)
     {
         var provider = new MtpDeviceProvider(phone, phone)
         {
+            IdleClose = idleClose ?? TimeSpan.FromSeconds(2),
             Watchdog = watchdog ?? TimeSpan.FromSeconds(60),
             PhoneWait = phoneWait ?? TimeSpan.FromSeconds(30),
             HungPause = TimeSpan.FromMilliseconds(500),
@@ -83,6 +84,46 @@ public sealed class MtpTargetDriverTests
         SameTree(show, phone);
         Assert.Equal(6, phone.IdChanges);   // cada renombrado cambió el id: el driver lo volvió a buscar
         Assert.True(phone.HasMarker, "la marca se queda al terminar");
+    }
+
+    [Fact]
+    public async Task The_phone_connection_stays_open_while_copying_and_closes_once_it_is_unused()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 6, size: 200_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone, idleClose: TimeSpan.FromMilliseconds(300));
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        Assert.Equal(new JobResult(6, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        var opened = phone.Opened;
+
+        // Quieto, la app suelta el teléfono: otros programas (el Explorador de Windows) lo pueden usar.
+        await WaitUntilAsync(() => phone.OpenNow == 0, "cerrar la conexión");
+        // Mirar otra vez lo abre, y vuelve a soltarlo.
+        Assert.Contains(((ITargetBrowser)driver).List("Show")!, e => e.Path == "Show/Extras");
+        Assert.Equal(opened + 1, phone.Opened);
+        await WaitUntilAsync(() => phone.OpenNow == 0, "cerrar la conexión");
+        SameTree(show, phone);
+    }
+
+    [Fact]
+    public async Task A_copy_of_many_files_opens_the_phone_once()
+    {
+        using var src = new TempDir();
+        var show = MakeShow(src, files: 8, size: 100_000);
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone, idleClose: TimeSpan.FromMilliseconds(300));
+
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64.KB() });
+        var target = engine.AddTarget(driver, Config);
+        await WaitUntilAsync(() => phone.OpenNow == 0, "cerrar la conexión");   // lo que abrió al engancharlo (la marca) ya se cerró
+        var before = phone.Opened;
+        Assert.Equal(new JobResult(8, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+
+        Assert.Equal(before + 1, phone.Opened);   // los turnos van seguidos: no se cierra entre ficheros
+        SameTree(show, phone);
     }
 
     [Fact]

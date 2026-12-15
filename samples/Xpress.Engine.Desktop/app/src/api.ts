@@ -293,8 +293,9 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Copiando se ve la velocidad del momento (últimos 3 s); si no, la media de la sesión. */
+// Copiando, la del momento; en pausa no pasa nada en el dispositivo: 0 (la media sigue en el tooltip).
 export const shownSpeed = (t: { state: string; speed: number; currentSpeed: number }) =>
-  t.state === 'copy' ? t.currentSpeed : t.speed;
+  t.state === 'copy' ? t.currentSpeed : t.state === 'paused' ? 0 : t.speed;
 
 export const speedTip = (t: { state: string; speed: number; currentSpeed: number; elapsedSeconds?: number; etaSeconds?: number | null }) =>
   ['Velocidad',

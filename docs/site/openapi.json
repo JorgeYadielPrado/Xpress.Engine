@@ -4804,6 +4804,12 @@
               "null",
               "boolean"
             ]
+          },
+          "mtpPause": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "Lo que se puede cambiar de los ajustes (lo que no venga, no se toca)."
@@ -4860,6 +4866,7 @@
           "smallFileLimitKb",
           "verifySize",
           "autoRequeueNoRoom",
+          "mtpPause",
           "copyRestartRequired"
         ],
         "type": "object",
@@ -5101,6 +5108,13 @@
           },
           "autoRequeueNoRoom": {
             "type": "boolean"
+          },
+          "mtpPause": {
+            "enum": [
+              "now",
+              "file"
+            ],
+            "type": "string"
           },
           "copyRestartRequired": {
             "type": "boolean"

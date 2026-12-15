@@ -928,6 +928,7 @@ Xpress.Engine.Copy.Target : sealed class
 Xpress.Engine.Copy.Target.Alias { get; set; } -> string?
 Xpress.Engine.Copy.Target.Cancel() -> void
 Xpress.Engine.Copy.Target.Config { get; } -> Xpress.Engine.Copy.TargetConfig
+Xpress.Engine.Copy.Target.DefaultPause { get; set; } -> Xpress.Engine.Copy.PauseAt
 Xpress.Engine.Copy.Target.Driver { get; } -> Xpress.Engine.Copy.ITargetDriver
 Xpress.Engine.Copy.Target.Explorer { get; } -> Xpress.Engine.Copy.TargetExplorer
 Xpress.Engine.Copy.Target.ForgetDelivered(System.Collections.Generic.IEnumerable<string> paths) -> int
@@ -939,7 +940,7 @@ Xpress.Engine.Copy.Target.IsPaused { get; } -> bool
 Xpress.Engine.Copy.Target.IsPausedByItself { get; } -> bool
 Xpress.Engine.Copy.Target.IsPausing { get; } -> bool
 Xpress.Engine.Copy.Target.Labels { get; set; } -> System.Collections.Generic.IReadOnlyDictionary<string, string>
-Xpress.Engine.Copy.Target.Pause(Xpress.Engine.Copy.PauseAt at = Now) -> void
+Xpress.Engine.Copy.Target.Pause(Xpress.Engine.Copy.PauseAt? at = null) -> void
 Xpress.Engine.Copy.Target.Priority { get; set; } -> int
 Xpress.Engine.Copy.Target.Reconnect(string? newRoot = null) -> void
 Xpress.Engine.Copy.Target.ResetSession() -> System.Guid
@@ -956,6 +957,7 @@ Xpress.Engine.Copy.TargetConfig.AutoRequeueNoRoom { get; init; } -> bool
 Xpress.Engine.Copy.TargetConfig.HideIndexSkip { get; init; } -> bool
 Xpress.Engine.Copy.TargetConfig.IndexDepth { get; init; } -> Xpress.Engine.Copy.IndexDepth
 Xpress.Engine.Copy.TargetConfig.IndexSkip { get; init; } -> System.Collections.Generic.IReadOnlyList<string>
+Xpress.Engine.Copy.TargetConfig.Pause { get; init; } -> Xpress.Engine.Copy.PauseAt
 Xpress.Engine.Copy.TargetConfig.Read { get; init; } -> Xpress.Engine.Copy.ReadStrategy
 Xpress.Engine.Copy.TargetConfig.SessionMarker { get; init; } -> bool
 Xpress.Engine.Copy.TargetConfig.SmallFileLimit { get; init; } -> long

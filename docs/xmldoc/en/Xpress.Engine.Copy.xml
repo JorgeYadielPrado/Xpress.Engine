@@ -906,6 +906,9 @@
         <member name="P:Xpress.Engine.Copy.TargetConfig.Verify">
             <summary>What is checked before renaming the <c>.xpart</c> (<see cref="F:Xpress.Engine.Copy.VerifyMode.Size" /> by default).</summary>
         </member>
+        <member name="P:Xpress.Engine.Copy.TargetConfig.Pause">
+            <summary>When it stops when paused if nothing else is said (<see cref="M:Xpress.Engine.Copy.Target.Pause(System.Nullable{Xpress.Engine.Copy.PauseAt})" />), also with the global pause. By default <see cref="F:Xpress.Engine.Copy.PauseAt.Now" />: it stays at the same byte and, when resumed, continues from there. On a device that cannot write mid-file (a phone over MTP, <see cref="P:Xpress.Engine.Copy.TargetDriverCapabilities.WritesAtOffset" /> = false) that leaves the upload open and the device busy while the pause lasts (other programs cannot use it, and creating, renaming or deleting on it wait until it resumes). With <see cref="F:Xpress.Engine.Copy.PauseAt.NextFile" /> it finishes the file in progress and releases it: it takes longer to stop, but it is left free. It is changed on the fly with <see cref="P:Xpress.Engine.Copy.Target.DefaultPause" />.</summary>
+        </member>
         <member name="P:Xpress.Engine.Copy.TargetConfig.IndexDepth">
             <summary>How much the explorer indexes for this device. Default: only the root; walking everything (<see cref="F:Xpress.Engine.Copy.IndexDepth.Full" />) is a manual decision, because it walks the whole device.</summary>
         </member>
@@ -2771,7 +2774,7 @@
             <inheritdoc />
         </member>
         <member name="T:Xpress.Engine.Copy.PauseAt">
-            <summary>When a target stops when it is paused (<see cref="M:Xpress.Engine.Copy.Target.Pause(Xpress.Engine.Copy.PauseAt)" />).</summary>
+            <summary>When a target stops when it is paused (<see cref="M:Xpress.Engine.Copy.Target.Pause(System.Nullable{Xpress.Engine.Copy.PauseAt})" />).</summary>
         </member>
         <member name="F:Xpress.Engine.Copy.PauseAt.Now">
             <summary>Right away: what is in progress stays where it is. Default.</summary>
@@ -2845,8 +2848,11 @@
         <member name="P:Xpress.Engine.Copy.Target.IsPausedByItself">
             <summary>Paused itself (not by the global pause): it stays paused when the engine resumes.</summary>
         </member>
-        <member name="M:Xpress.Engine.Copy.Target.Pause(Xpress.Engine.Copy.PauseAt)">
-            <summary>Pauses this target. With <see cref="F:Xpress.Engine.Copy.PauseAt.Now" /> (default): if it reads isolated, it stays at the same byte; if it reads shared and its queue fills up while paused, it lets go of the current file so as not to slow the others down and will copy it whole when it resumes. With <see cref="F:Xpress.Engine.Copy.PauseAt.NextFile" />: it finishes the files it has in progress whole and does not start another.</summary>
+        <member name="M:Xpress.Engine.Copy.Target.Pause(System.Nullable{Xpress.Engine.Copy.PauseAt})">
+            <summary>Pauses this target. With <see cref="F:Xpress.Engine.Copy.PauseAt.Now" /> (default): if it reads isolated, it stays at the same byte; if it reads shared and its queue fills up while paused, it lets go of the current file so as not to slow the others down and will copy it whole when it resumes. With <see cref="F:Xpress.Engine.Copy.PauseAt.NextFile" />: it finishes the files it has in progress whole and does not start another. If not given, the one in <see cref="P:Xpress.Engine.Copy.Target.DefaultPause" />.</summary>
+        </member>
+        <member name="P:Xpress.Engine.Copy.Target.DefaultPause">
+            <summary>When it stops when paused if nothing else is said, also with the global pause (<see cref="P:Xpress.Engine.Copy.TargetConfig.Pause" />). It can be changed on the fly.</summary>
         </member>
         <member name="M:Xpress.Engine.Copy.Target.Resume">
             <summary>Resumes this target. With the engine globally paused, it waits for it to resume.</summary>

@@ -32,6 +32,32 @@ public sealed class Target
         Speed = new TargetSpeed(engine.Clock, engine.Options.Telemetry.SpeedSamples);
         // Llega con el engine en pausa general: espera como los demás.
         PauseState = new TargetPause(engine.IsPaused);
+        PauseState.SetDeleteFinishesFile(DeleteFinishesFile(_driver));
+        PauseState.SetPauseFinishesFile(config.Pause == PauseAt.NextFile);
+        _defaultPause = config.Pause;
+    }
+
+    /// <summary>
+    /// Un dispositivo que no puede escribir en mitad de un fichero (un teléfono por MTP,
+    /// <see cref="TargetDriverCapabilities.WritesAtOffset"/> = false) tiene la subida en curso abierta:
+    /// un borrado en él espera a que termine ese fichero (no puede ir antes), así que no lo para a medias.
+    /// </summary>
+    private static bool DeleteFinishesFile(ITargetDriver driver) => !driver.Capabilities.WritesAtOffset;
+
+    private volatile PauseAt _defaultPause;
+
+    /// <summary>
+    /// Cuándo se para al pausarlo si no se dice otra cosa, también con la pausa general
+    /// (<see cref="TargetConfig.Pause"/>). Se puede cambiar en marcha.
+    /// </summary>
+    public PauseAt DefaultPause
+    {
+        get => _defaultPause;
+        set
+        {
+            _defaultPause = value;
+            PauseState.SetPauseFinishesFile(value == PauseAt.NextFile);
+        }
     }
 
     /// <summary>Id del destino en este engine (el <c>TargetId</c> de eventos y fotos).</summary>
@@ -207,9 +233,11 @@ public sealed class Target
     /// mismo byte; si lee compartido y su cola se llena mientras está pausado, se suelta del fichero en
     /// curso para no frenar a los demás y lo copiará entero al continuar. Con
     /// <see cref="PauseAt.NextFile"/>: termina enteros los ficheros que tiene en curso y no empieza otro.
+    /// Sin decirlo, el de <see cref="DefaultPause"/>.
     /// </summary>
-    public void Pause(PauseAt at = PauseAt.Now)
+    public void Pause(PauseAt? at = null)
     {
+        at ??= DefaultPause;
         if (at == PauseAt.NextFile) PauseState.PauseAtNextFile();
         else PauseState.PauseNow();
     }
@@ -256,7 +284,11 @@ public sealed class Target
 
     /// <summary>Su velocidad: la actualiza el bucle de telemetría.</summary>
     internal TargetSpeed Speed { get; }
-    internal void SetDriver(ITargetDriver driver) => _driver = driver;
+    internal void SetDriver(ITargetDriver driver)
+    {
+        _driver = driver;
+        PauseState.SetDeleteFinishesFile(DeleteFinishesFile(driver));
+    }
 
 
     /// <summary>Su trabajo tal como lo lleva el núcleo (bajo <see cref="CopyEngine.Sync"/>).</summary>
