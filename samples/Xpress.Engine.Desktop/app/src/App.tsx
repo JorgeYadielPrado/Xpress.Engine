@@ -402,6 +402,21 @@ export default function App() {
   const moveRemovalRef = useRef<MoveRemoval>('recycle');
   moveRemovalRef.current = settings?.moveRemoval ?? 'recycle';
 
+  // Inicio: desde cualquier otra página (o desde un equipo emparejado) vuelve a Destinos. En Destinos
+  // no hace nada, así el explorador y las listas siguen usando Inicio para ir al principio.
+  useEffect(() => {
+    if (page === 'targets' && peer === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Home' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const el = e.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable) return;
+      e.preventDefault();
+      setPeer(null); setSelection([]); setPage('targets');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [page, peer]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // En un campo de texto, las teclas son del campo (también Ctrl+A y Escape).

@@ -14,9 +14,9 @@
       {
         "title": "Xpress Copy",
         "width": 820,
-        "height": 500,
+        "height": 600,
         "minWidth": 520,
-        "minHeight": 300,
+        "minHeight": 480,
         "resizable": true,
         "fullscreen": false,
         "dragDropEnabled": true,
