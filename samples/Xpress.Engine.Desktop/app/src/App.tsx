@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, formatBytes, peerApi, type AppSettings, type CopyMode, type DropMode, type Device, type Favorite, type FeedItem, type MoveRemoval, type Recent, type RemovePreview, type SessionView, type Snapshot, type SyncPreview, type TargetView } from './api';
 import { Sidebar, type Page } from './Sidebar';
 import { CopySheet, RenameFavorite } from './FavoriteSheet';
-import { favoriteSource, recentSource, type CopySource } from './favoriteText';
+import { favoriteSource, recentLine, recentProblem, recentSource, type CopySource } from './favoriteText';
 import { Icon } from './icons';
 import { Confirm } from './Confirm';
 import { FilterSelect } from './FilterSelect';
@@ -861,15 +861,18 @@ export default function App() {
         const close = () => setRecentMenu(null);
         return (
           <div className="menu" style={{ left: recentMenu.x, top: recentMenu.y }} role="menu" onClick={e => e.stopPropagation()}>
-            <div className="menu-title">{r.name} → {r.targets.map(t => t.name).join(', ')}</div>
+            <div className="menu-title">{r.name} {recentLine(r)}</div>
+            <div className="menu-note">
+              {r.paths.slice(0, 3).map(path => <span key={path}>{path}</span>)}
+              {r.paths.length > 3 && <span>y {r.paths.length - 3} más</span>}
+              {recentProblem(r) && <span className="warn">{recentProblem(r)}</span>}
+            </div>
             <button role="menuitem" disabled={r.moved || !r.available || to === 0}
-              data-tip={r.moved ? 'Se movió: el origen ya no está' : !r.available ? 'El origen ya no está' : to === 0 ? 'Ninguno de sus destinos está conectado' : 'Las mismas rutas a los mismos destinos (lo que ya tienen no se copia)'}
               onClick={() => { close(); repeatRecent(r); }}><Icon name="retry" size={13} />Repetir{to > 0 && to < r.targets.length ? ` (${to} de ${r.targets.length} conectados)` : ''}</button>
             {!onPeer && selection.length > 0 && <button role="menuitem" disabled={!r.available}
-              data-tip="Solo lo que les falta o cambió; no se borra nada"
               onClick={() => { close(); api.copy(r.paths, selection, r.onlyFiles).then(reloadFavorites).catch(fail); }}>
               <Icon name="modeCopy" size={13} />Copiar a {selection.length === 1 ? (n => n ? deviceName(n) : 'el seleccionado')(targets.find(t => t.id === selection[0])) : `los ${selection.length} seleccionados`}</button>}
-            <button role="menuitem" disabled={!r.available} data-tip="Elegir los destinos, viendo lo que le falta a cada uno"
+            <button role="menuitem" disabled={!r.available}
               onClick={() => { close(); setCopySheet(recentSource(r)); }}><Icon name="modeCopy" size={13} />Copiar a…</button>
             <button role="menuitem" disabled={!r.available} onClick={() => { close(); void addFavorite({ kind: 'source', paths: r.paths }); }}><Icon name="folderStar" size={13} />Guardar como favorito</button>
             <hr />

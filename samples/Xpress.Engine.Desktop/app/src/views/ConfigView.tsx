@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../icons';
 import { structureCategories, structureOf, structures } from '../model';
 import { isLinux } from '../platform';
 import { savedTheme, setTheme, type Theme } from '../theme';
-import { SIDEBAR_TEXT_MIN_WIDTH, useSidebarTexts } from '../sidebarPrefs';
+import { RECENT_COUNTS, SIDEBAR_TEXT_MIN_WIDTH, useRecentCount, useSidebarTexts } from '../sidebarPrefs';
 import { TelegramTab } from './TelegramTab';
 
 type BoolKey = 'unbufferedInternal' | 'unbufferedNetwork' | 'unbufferedExternal' | 'unbufferedMemory';
@@ -512,6 +512,7 @@ function Row({ icon, label, hint, children }: { icon: IconName; label: string; h
 function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
   const [theme, chooseTheme] = useState<Theme>(savedTheme);
   const [sidebarTexts, setSidebarTexts] = useSidebarTexts();
+  const [recentCount, setRecentCount] = useRecentCount();
   const themeInfo = themes.find(t => t.value === theme) ?? themes[0];
   const removal = moveRemovals.find(m => m.value === settings.moveRemoval) ?? moveRemovals[0];
   const toggle = (key: SwitchKey, label: string) => (
@@ -532,6 +533,10 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
           hint={`Iconos y nombres, como en el Finder, con la ventana de al menos ${SIDEBAR_TEXT_MIN_WIDTH} px. Más estrecha, solo iconos`}>
           <button className="switch" role="switch" aria-checked={sidebarTexts} aria-label="Barra lateral con textos"
             onClick={e => { e.preventDefault(); setSidebarTexts(!sidebarTexts); }} />
+        </Row>
+        <Row icon="clock" label="Recientes en la barra" hint="Cuántas de las últimas tiradas se ven en la barra lateral; todas, en Hoy">
+          <Dropdown label="Recientes en la barra" value={String(recentCount)} onChange={v => setRecentCount(Number(v))}
+            options={RECENT_COUNTS.map(n => ({ value: String(n), label: String(n) }))} />
         </Row>
         <Row icon="modeMove" label="Al mover, el origen" hint={removal.hint}>
           <Dropdown label="Al mover, el origen" value={removal.value} onChange={v => onSave({ moveRemoval: v as MoveRemoval })}

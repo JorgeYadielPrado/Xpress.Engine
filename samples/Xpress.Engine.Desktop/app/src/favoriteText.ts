@@ -33,6 +33,21 @@ export function recentTip(r: Recent): string {
   return [`${r.name}${how}${r.moved ? ' · movido' : ''}`, `A ${to}`, when(r.at), ...r.paths].join('\n');
 }
 
+/** A dónde y cómo fue, en una línea: «→ USB, SSD · espejo». */
+export function recentLine(r: Recent): string {
+  const to = r.targets.map(t => t.name).join(', ') || 'sin destinos';
+  const how = { copy: '', differences: ' · eliminar diferencias', mirror: ' · espejo', sync: ' · sincronizar' }[r.mode];
+  return `→ ${to}${how}${r.moved ? ' · movido' : ''}`;
+}
+
+/** Por qué no se puede repetir tal cual, o null si se puede. */
+export function recentProblem(r: Recent): string | null {
+  if (r.moved) return 'Se movió: el origen ya no está';
+  if (!r.available) return 'El origen ya no está';
+  if (!r.targets.some(t => t.targetId != null)) return 'Ninguno de sus destinos está conectado';
+  return null;
+}
+
 /** Lo que se copia desde la ventanita: un favorito de origen o una tirada reciente. */
 export interface CopySource {
   /** Para distinguir una de otra (la vista previa se pide otra vez si cambia). */

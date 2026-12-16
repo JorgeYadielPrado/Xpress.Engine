@@ -91,6 +91,11 @@ button:disabled{opacity:.4;cursor:default}
 .side .sitem small{flex:none;color:var(--mute);font-size:10.5px;font-variant-numeric:tabular-nums}
 .side .sitem .badge{flex:none;min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;line-height:16px;padding:0 4px;text-align:center}
 .side .sitem.more .slabel{color:var(--mute);padding-left:22px}
+.side .shead-row{display:flex;align-items:center;gap:2px}
+.side .shead-row .shead{flex:1;min-width:0}
+.side .scount-btn{display:flex;align-items:center;gap:2px;height:18px;padding:0 5px;border-radius:5px;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.side .scount-btn:hover,.side .scount-btn.open{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.menu .mcheck{width:12px;display:grid;place-items:center;flex:none}
 .side .shint{margin:2px 8px 4px;color:var(--mute);font-size:11px;line-height:1.4}
 .side .soff{display:flex;align-items:center;gap:7px;margin:0 8px 4px;color:var(--bad);font-size:11px}
 .side .soff .offline{width:8px;height:8px;border-radius:50%;background:var(--bad)}
@@ -441,6 +446,23 @@ button.folder:hover{border-color:var(--accent)}
 .menu button:hover .ic{color:#fff !important}
 .menu .ic{color:var(--mute)}
 .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.menu .menu-note{display:flex;flex-direction:column;gap:1px;max-width:340px;padding:0 8px 4px;font-size:11px;color:var(--mute)}
+.menu .menu-note span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr}
+.menu .menu-note .warn{color:var(--bad)}
+.menu.rlist{width:280px;max-height:min(70vh,560px);overflow-y:auto;scrollbar-width:none}
+.menu.rlist::-webkit-scrollbar{display:none}
+/* Vive dentro de .rail: sin esto le llegan el alto fijo y la opacidad de los iconos de la barra. */
+.menu.rlist button{display:flex;align-items:flex-start;width:100%;height:auto;padding:5px 8px;opacity:1}
+.menu.rlist button .ic{margin-top:2px;flex:none}
+.menu.rlist button.blocked .rsub{color:var(--bad)}
+.menu.rlist .seg.rcount{grid-template-columns:repeat(4,1fr)}
+.menu.rlist .seg.rcount button{justify-content:center;padding:4px 0}
+.menu.rlist .rtext{display:flex;flex-direction:column;min-width:0;flex:1}
+.menu.rlist .rname{display:flex;gap:8px;min-width:0}
+.menu.rlist .rname b{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu.rlist .rname small{flex:none;color:var(--mute)}
+.menu.rlist .rsub{color:var(--mute);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu.rlist button:hover .rsub,.menu.rlist button:hover .rname small{color:#fff}
 
 .overlay{position:absolute;inset:0 0 0 40px;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding:44px 12px;z-index:10}
 .overlay div{background:var(--accent);color:#fff;border-radius:8px;padding:7px 12px;font-weight:600;box-shadow:0 8px 24px rgb(0 0 0 / .25);display:flex;gap:7px;align-items:center}

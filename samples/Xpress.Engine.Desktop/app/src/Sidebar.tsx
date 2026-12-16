@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Favorite, NetworkStatus, Recent } from './api';
-import { favoriteIcon, favoriteTip, recentTip, when } from './favoriteText';
+import { favoriteIcon, favoriteTip, recentTip, when, recentLine, recentProblem } from './favoriteText';
 import { Icon, type IconName } from './icons';
-import { savedFolded, savedSidebarWidth, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_TEXT_MIN_WIDTH, useSidebarTexts, useWideWindow } from './sidebarPrefs';
+import { savedFolded, savedSidebarWidth, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_TEXT_MIN_WIDTH, useSidebarTexts, useWideWindow, useRecentCount, RECENT_COUNTS } from './sidebarPrefs';
 
 export type Page = 'targets' | 'today' | 'log' | 'settings' | 'network' | 'config';
 type Peer = NetworkStatus['peers'][number];
@@ -38,6 +38,18 @@ export function Sidebar(p: {
   const [recentOpen, setRecentOpen] = useState<{ x: number; y: number } | null>(null);
   // La reciente del desplegable cuyo menú está abierto: el desplegable sigue a la vista y ella marcada.
   const [recentPicked, setRecentPicked] = useState<string | null>(null);
+  const [recentCount, setRecentCount] = useRecentCount();
+  // El menú de cuántas recientes ver (vista con textos).
+  const [countMenu, setCountMenu] = useState<{ x: number; y: number } | null>(null);
+  const openCount = (x: number, y: number) => setCountMenu({ x: Math.min(x, window.innerWidth - 190), y: Math.min(y, window.innerHeight - 170) });
+  useEffect(() => {
+    if (!countMenu) return;
+    const close = () => setCountMenu(null);
+    const keys = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', keys);
+    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', keys); };
+  }, [countMenu]);
 
   useEffect(() => {
     if (!recentOpen) return;
@@ -130,10 +142,11 @@ export function Sidebar(p: {
         <button data-tip="Ayuda" data-tip-right="" aria-label="Ayuda" onClick={p.onDocs}><Icon name="book" size={17} /></button>
         <button className={on('config') ? 'on' : ''} data-tip="Configuración" data-tip-right="" aria-label="Configuración" onClick={() => p.goTo('config')}><Icon name="gear" size={17} /></button>
         {recentOpen && (
-          <div className="menu" role="menu" style={{ left: recentOpen.x, top: recentOpen.y }} onMouseDown={e => e.stopPropagation()}>
+          <div className="menu rlist" role="menu" style={{ left: recentOpen.x, top: recentOpen.y }} onMouseDown={e => e.stopPropagation()}>
             <div className="menu-title">Recientes</div>
-            {p.recents.slice(0, 10).map(r => (
-              <button key={r.id} role="menuitem" className={recentPicked === r.id ? 'on' : ''} data-tip={recentTip(r)} data-tip-right=""
+            {/* Sin tooltips: a dónde fue y si se puede repetir se leen en la propia fila. */}
+            {p.recents.slice(0, recentCount).map(r => (
+              <button key={r.id} role="menuitem" className={`${recentPicked === r.id ? 'on' : ''}${recentProblem(r) ? ' blocked' : ''}`}
                 onClick={e => {
                   // El menú de la reciente sale a su lado, como un submenú; el desplegable no se cierra.
                   e.stopPropagation();
@@ -141,10 +154,22 @@ export function Sidebar(p: {
                   setRecentPicked(r.id);
                   p.onRecent(r, at.right + 4, at.top - 4);
                 }}>
-                <Icon name={r.moved ? 'modeMove' : 'files'} size={13} />{r.name}<small className="grow-r">{when(r.at)}</small>
+                <Icon name={r.moved ? 'modeMove' : 'files'} size={13} />
+                <span className="rtext">
+                  <span className="rname"><b>{r.name}</b><small>{when(r.at)}</small></span>
+                  <small className="rsub">{recentProblem(r) ?? recentLine(r)}</small>
+                </span>
               </button>
             ))}
             <hr />
+            {/* Cuántas ver, aquí mismo (también en Configuración › General). */}
+            <div className="menu-title">Mostrar</div>
+            <div className="seg rcount">
+              {RECENT_COUNTS.map(n => (
+                <button key={n} className={recentCount === n ? 'on' : ''} aria-pressed={recentCount === n}
+                  onClick={e => { e.stopPropagation(); setRecentCount(n); }}>{n}</button>
+              ))}
+            </div>
             <button role="menuitem" onClick={() => { setRecentOpen(null); p.goTo('today'); }}><Icon name="chart" size={13} />Ver todo en Hoy</button>
           </div>
         )}
@@ -158,11 +183,15 @@ export function Sidebar(p: {
       <Icon name={icon} size={15} /><span className="slabel">{label}</span>{extra}
     </button>
   );
-  const section = (id: string, title: string, children: React.ReactNode, zone = false) => (
+  const section = (id: string, title: string, children: React.ReactNode, zone = false, extra?: React.ReactNode) => (
     <div className={`ssec${zone && p.dropZone && !p.dropFav ? ' drop' : ''}`} data-fav-zone={zone ? '' : undefined}>
-      <button className="shead" aria-expanded={!folded.includes(id)} onClick={() => fold(id)}>
-        {title}<Icon name={folded.includes(id) ? 'chevron' : 'chevronDown'} size={11} />
-      </button>
+      <div className="shead-row">
+        <button className="shead" aria-expanded={!folded.includes(id)} onClick={() => fold(id)}
+          onContextMenu={extra ? e => { e.preventDefault(); openCount(e.clientX, e.clientY); } : undefined}>
+          {title}<Icon name={folded.includes(id) ? 'chevron' : 'chevronDown'} size={11} />
+        </button>
+        {extra}
+      </div>
       {!folded.includes(id) && children}
     </div>
   );
@@ -192,7 +221,7 @@ export function Sidebar(p: {
           {p.favorites.length === 0 && <p className="shint">Clic derecho en una carpeta o un destino › Añadir a favoritos. También puedes soltar carpetas aquí.</p>}
         </>, true)}
         {p.recents.length > 0 && section('recent', 'Recientes', <>
-          {p.recents.slice(0, 8).map(r => (
+          {p.recents.slice(0, recentCount).map(r => (
             <button key={r.id} className={`sitem${r.available && !r.moved ? '' : ' away'}`} data-tip={recentTip(r)} data-tip-right=""
               // Sin que el clic llegue a la ventana: allí cierra los menús, también el que se acaba de abrir.
               onClick={e => { e.stopPropagation(); p.onRecent(r, e.clientX, e.clientY); }}
@@ -200,8 +229,15 @@ export function Sidebar(p: {
               <Icon name={r.moved ? 'modeMove' : 'files'} size={15} /><span className="slabel">{r.name}</span><small>{when(r.at)}</small>
             </button>
           ))}
-          {p.recents.length > 8 && <button className="sitem more" onClick={() => p.goTo('today')}><span className="slabel">Ver todo en Hoy</span></button>}
-        </>)}
+          {p.recents.length > recentCount && <button className="sitem more" onClick={() => p.goTo('today')}><span className="slabel">Ver todo en Hoy</span></button>}
+        </>, false,
+          // Cuántas ver: en la cabecera, como el «Mostrar» de las secciones del Finder (o clic derecho en ella).
+          <button className={`scount-btn${countMenu ? ' open' : ''}`} aria-haspopup="menu" aria-expanded={!!countMenu}
+            aria-label={`Recientes a mostrar: ${recentCount}`} data-tip="Cuántas mostrar" data-tip-right=""
+            onMouseDown={e => e.stopPropagation()}
+            onClick={e => { const at = e.currentTarget.getBoundingClientRect(); if (countMenu) setCountMenu(null); else openCount(at.left, at.bottom + 4); }}>
+            {recentCount}
+          </button>)}
       </div>
       <div className="ssec sfoot">
         {!p.online && <p className="soff"><span className="offline" />Sin conexión con el engine</p>}
@@ -211,6 +247,16 @@ export function Sidebar(p: {
         {item('docs', 'book', 'Ayuda', false, p.onDocs)}
         {item('config', 'gear', 'Configuración', on('config'), () => p.goTo('config'))}
       </div>
+      {countMenu && (
+        <div className="menu" role="menu" style={{ left: countMenu.x, top: countMenu.y }} onMouseDown={e => e.stopPropagation()}>
+          <div className="menu-title">Recientes a mostrar</div>
+          {RECENT_COUNTS.map(n => (
+            <button key={n} role="menuitemradio" aria-checked={recentCount === n} onClick={() => { setRecentCount(n); setCountMenu(null); }}>
+              <span className="mcheck">{recentCount === n && <Icon name="check" size={12} />}</span>{n}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="sresize" role="separator" aria-orientation="vertical" aria-label="Ancho de la barra" onMouseDown={startResize} />
     </nav>
   );

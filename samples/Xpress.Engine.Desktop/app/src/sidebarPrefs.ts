@@ -50,3 +50,24 @@ export function savedSidebarWidth(): number {
 export function savedFolded(): string[] {
   try { const v = JSON.parse(localStorage.getItem('sidebarFolded') ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
+
+/** Cuántas tiradas recientes se ven en la barra (las demás, en Hoy). */
+export const RECENT_COUNTS = [5, 10, 15, 20] as const;
+const RECENT_KEY = 'recentCount';
+const RECENT_EVENT = 'xpress:recent-count';
+const savedRecentCount = () => {
+  const n = Number(localStorage.getItem(RECENT_KEY));
+  return (RECENT_COUNTS as readonly number[]).includes(n) ? n : 10;
+};
+
+/** Cuántas recientes ver (en Configuración); por defecto, 10. */
+export function useRecentCount(): [number, (n: number) => void] {
+  const [count, setCount] = useState(savedRecentCount);
+  useEffect(() => {
+    const sync = () => setCount(savedRecentCount());
+    window.addEventListener(RECENT_EVENT, sync);
+    return () => window.removeEventListener(RECENT_EVENT, sync);
+  }, []);
+  const set = (n: number) => { localStorage.setItem(RECENT_KEY, String(n)); window.dispatchEvent(new Event(RECENT_EVENT)); };
+  return [count, set];
+}
