@@ -73,7 +73,8 @@ public sealed class DeleteWhileCopyingTests
         await using var log = await EventLog.StartAsync(engine);
         var target = engine.AddTarget(dst.Path, isolated ? new TargetConfig { Read = Read.Isolated(64.KB()) } : null);
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [target]);
-        await WaitUntilAsync(() => log.Of<FileCompleted>().Count() == 1, "primero copiado");
+        // Al menos uno: en un equipo lento pueden terminar dos entre una mirada y la siguiente.
+        await WaitUntilAsync(() => log.Of<FileCompleted>().Any(), "primero copiado");
 
         var during = -1;
         io.OnDelete = _ =>
@@ -84,7 +85,7 @@ public sealed class DeleteWhileCopyingTests
             Thread.Sleep(300);
             during = Volatile.Read(ref writes) - before;
         };
-        var first = Path.Combine("Show", Path.GetFileName(log.Of<FileCompleted>().Single().Transfer.DestinationPath));
+        var first = Path.Combine("Show", Path.GetFileName(log.Of<FileCompleted>().First().Transfer.DestinationPath));
         var result = await Task.Run(() => target.Explorer.Delete([first], keep: "Show", cancellationToken: Ct), Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
         Assert.Equal(1, result.Files);
