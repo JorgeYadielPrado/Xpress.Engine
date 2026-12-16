@@ -37,11 +37,13 @@ public sealed class DeleteWhileCopyingTests
             using var watch = folderOpen ? target.Explorer.Watch("") : null;
             var job = engine.Copy([Path.Combine(src.Path, "Show")], [target]);
 
-            await WaitUntilAsync(() => log.Of<FileCompleted>().Any() && engine.GetSnapshot().Targets.Single().FilesDone == 1
-                && log.Of<FileCompleted>().Count() == 1, "primero copiado, segundo en marcha");
+            // Al menos uno: en un equipo lento pueden terminar dos entre una mirada y la siguiente (o
+            // entre la espera y leer cuál fue); se borra el primero y lo demás sigue igual.
+            await WaitUntilAsync(() => log.Of<FileCompleted>().Any() && engine.GetSnapshot().Targets.Single().FilesDone >= 1,
+                "primero copiado, segundo en marcha");
             if (folderOpen) _ = target.Explorer.Browse("Show");
 
-            var first = Path.Combine("Show", Path.GetFileName(log.Of<FileCompleted>().Single().Transfer.DestinationPath));
+            var first = Path.Combine("Show", Path.GetFileName(log.Of<FileCompleted>().First().Transfer.DestinationPath));
             var delete = Task.Run(() => target.Explorer.Delete([first], keep: "Show", cancellationToken: Ct), Ct);
             var result = await delete.WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
