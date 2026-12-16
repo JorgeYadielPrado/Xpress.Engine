@@ -11,4 +11,5 @@
   <data name="PipeSourceNotFound" xml:space="preserve"><value>No se encuentra el origen: {0}</value></data>
   <data name="PipeNoTargets" xml:space="preserve"><value>No hay destinos activos.</value></data>
   <data name="PipeNoDevice" xml:space="preserve"><value>No hay dispositivo para el destino: {0}</value></data>
+  <data name="PipeNoFavorites" xml:space="preserve"><value>La app no guarda favoritos desde la shell.</value></data>
 </root>

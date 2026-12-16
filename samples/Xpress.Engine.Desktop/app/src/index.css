@@ -52,7 +52,7 @@ button:disabled{opacity:.4;cursor:default}
 .ib:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 
 /* ventana: riel + contenido */
-.window{height:100%;display:grid;grid-template-columns:40px minmax(0,1fr);position:relative}
+.window{height:100%;display:grid;grid-template-columns:auto minmax(0,1fr);position:relative}
 .rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;background:var(--side);border-right:1px solid var(--line)}
 .rail button{position:relative;width:30px;height:30px;display:grid;place-items:center;border-radius:7px;color:var(--mute)}
 .rail button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
@@ -60,6 +60,51 @@ button:disabled{opacity:.4;cursor:default}
 .rail .badge{position:absolute;top:1px;right:0;min-width:14px;height:14px;border-radius:7px;background:var(--bad);color:#fff;font-size:9px;font-weight:700;line-height:14px;padding:0 3px}
 .rail button.peer.away{opacity:.45}
 .rail .offline{width:8px;height:8px;border-radius:50%;background:var(--bad);margin-bottom:6px}
+.rail{width:40px}
+.rail button.away,.side .sitem.away{opacity:.45}
+.rail .rfavs{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:4px;padding-top:6px;border-top:1px solid var(--line);width:26px}
+.rail .rfavs.drop,.rail button.drop,.side .ssec.drop,.side .sitem.drop{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);border-radius:7px}
+.rail .rdrop{width:30px;height:30px;display:grid;place-items:center;color:var(--accent)}
+/* Barra lateral con iconos y textos, como la del Finder: solo con la ventana ancha (sidebarPrefs.ts). */
+.side{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--side);border-right:1px solid var(--line)}
+.side .stop{padding:8px 8px 0}
+.side .sscroll{flex:1;min-height:0;overflow:auto;padding:8px 8px 4px}
+.side .ssec{display:flex;flex-direction:column;gap:1px;margin-bottom:10px}
+.side .sfoot{margin:0;padding:6px 8px 8px;border-top:1px solid var(--line)}
+.side .shead{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 3px;font-size:11px;font-weight:600;color:var(--mute);border-radius:5px}
+.side .shead .ic{opacity:0}
+.side .shead:hover .ic,.side .shead:focus-visible .ic{opacity:1}
+.side .sitem{position:relative;display:flex;align-items:center;gap:7px;height:28px;padding:0 8px;border-radius:6px;text-align:left;color:var(--ink);min-width:0}
+.side .sitem .ic{color:var(--accent);flex:none}
+.side .sitem:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.side .sitem.on{background:var(--accent-soft)}
+.side .sitem.on .slabel{font-weight:600}
+.side .slabel{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .sitem small{flex:none;color:var(--mute);font-size:10.5px;font-variant-numeric:tabular-nums}
+.side .sitem .badge{flex:none;min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font-size:10px;font-weight:700;line-height:16px;padding:0 4px;text-align:center}
+.side .sitem.more .slabel{color:var(--mute);padding-left:22px}
+.side .shint{margin:2px 8px 4px;color:var(--mute);font-size:11px;line-height:1.4}
+.side .soff{display:flex;align-items:center;gap:7px;margin:0 8px 4px;color:var(--bad);font-size:11px}
+.side .soff .offline{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.side .sresize{position:absolute;top:0;right:-3px;bottom:0;width:6px;cursor:col-resize;z-index:5}
+.side .sresize:hover{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.stoggle{display:flex;align-items:center;gap:7px;color:var(--mute)}
+.rail .stoggle{width:30px;height:30px;justify-content:center;border-radius:7px;margin-bottom:4px}
+.rail .stoggle:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.side .stoggle{width:100%;height:28px;padding:0 8px;border-radius:6px}
+.side .stoggle:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.menu small.grow-r{margin-left:auto;padding-left:12px;color:var(--mute)}
+/* Copiar un favorito: lo que le falta a cada destino. */
+.dialog.fsheet b{display:flex;align-items:center;gap:6px}
+.fsheet .fpaths{margin:-6px 0 12px;padding:0;list-style:none;font-size:11px;color:var(--mute)}
+.fsheet .fpaths li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsheet .ftargets{display:flex;flex-direction:column;max-height:260px;overflow:auto;margin-bottom:14px;border:1px solid var(--line);border-radius:6px}
+.fsheet .ftargets label{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.fsheet .ftargets label:last-child{border-bottom:0}
+.fsheet .ftargets .fname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsheet .ftargets small{color:var(--mute);font-variant-numeric:tabular-nums}
+.fsheet .ftargets label.full small{color:var(--ok)}
+.fsheet .ftargets label.refused small{color:var(--warn)}
 .main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;min-width:0;min-height:0}
 .main > .rslot + .list{grid-row:2 / 4}
 

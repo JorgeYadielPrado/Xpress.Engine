@@ -18,6 +18,7 @@ public static class XpressEngineEndpoints
         app.MapWorkEndpoints();
         app.MapReadersEndpoints();
         app.MapCopyEndpoints();
+        app.MapFavoriteEndpoints();
         app.MapRemoveEndpoints();
         app.MapTodayEndpoints();
         app.MapSessionsEndpoints();

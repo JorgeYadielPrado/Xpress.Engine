@@ -101,7 +101,13 @@ function remember(key: string, listing: FolderListing) {
  * el estado de cada fichero para el engine, y deja crear carpetas, renombrar y borrar. Lo que se
  * suelta aquí se copia en la carpeta abierta.
  */
-export function ExplorerView({ target, device, path, onPath, onBack, fail, dropping, dropFolder, canDelete }: {
+/** Une la raíz de un destino y una ruta relativa suya, con el separador de esa raíz. */
+const joinPath = (root: string, rel: string) => {
+  const sep = root.includes('\\') ? '\\' : '/';
+  return `${root.replace(/[\\/]+$/, '')}${sep}${rel.replace(/[\\/]+/g, sep).replace(/^[\\/]+/, '')}`;
+};
+
+export function ExplorerView({ target, device, path, onPath, onBack, fail, dropping, dropFolder, canDelete, onFavorite }: {
   target: TargetView;
   /** El destino tal cual se ve en la lista (progreso, velocidad…): arriba, fijo al entrar en carpetas. */
   device: React.ReactNode;
@@ -114,6 +120,8 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
   dropFolder?: string;
   /** El dispositivo deja borrar (se elige en Dispositivos). */
   canDelete: boolean;
+  /** Añadir a favoritos: unas carpetas suyas como origen, o una carpeta suya como destino. */
+  onFavorite?: (favorite: { kind: 'source'; paths: string[] } | { kind: 'target'; folder?: string }) => void;
 }) {
   // Pestañas: explorar el dispositivo o su lista de trabajo (lo que el copiador tiene para él).
   const [tab, setTab] = useState<'explore' | 'work'>('explore');
@@ -562,6 +570,22 @@ export function ExplorerView({ target, device, path, onPath, onBack, fail, dropp
                 {back ? 'Indexar y mostrar' : hidesSkipped ? 'No indexar ni mostrar' : 'No indexar'}
               </button>
             );
+          })()}
+          {onFavorite && (() => {
+            // Lo elegido, como origen (se puede copiar a otros discos); la carpeta, como destino.
+            const folder = menu.row && chosen.length === 1 && chosen[0].isFolder ? chosen[0].path : menu.row ? undefined : path;
+            return <>
+              <hr />
+              {menu.row && chosen.length > 0 && !phone && <button role="menuitem" data-tip="Para copiarlo a otros destinos cuando quieras" onClick={() => {
+                setMenu(null);
+                onFavorite({ kind: 'source', paths: chosen.map(e => joinPath(target.root, e.path)) });
+              }}><Icon name="folderStar" size={13} />Añadir a favoritos{chosen.length > 1 ? ` (${chosen.length})` : ''}</button>}
+              {folder != null && <button role="menuitem" data-tip="Para soltarle cosas desde la barra lateral" onClick={() => {
+                setMenu(null);
+                onFavorite({ kind: 'target', folder: folder || undefined });
+              }}><Icon name="star" size={13} />{folder ? 'Añadir como destino favorito' : 'Añadir el dispositivo a favoritos'}</button>}
+              <hr />
+            </>;
           })()}
           <button role="menuitem" onClick={newFolder}><Icon name="folderPlus" size={13} />Nueva carpeta</button>
           {!phone && <button role="menuitem" onClick={() => { setMenu(null); api.reveal(target.id, menu.row && chosen.length === 1 ? chosen[0].path : path).catch(fail); }}>

@@ -143,6 +143,30 @@ public sealed class SyncTests
     }
 
     [Fact]
+    public async Task The_copy_preview_lists_only_what_a_copy_would_write_and_never_refuses_the_root()
+    {
+        var (src, dst, show) = Setup();
+        using var _ = src; using var __ = dst;
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path);
+
+        // Copiar no borra: ni sobrantes ni alcance; lo idéntico no cuenta.
+        var plan = Assert.Single(engine.PlanSync([show], [target], new CopyOptions()));
+        Assert.Null(plan.Refused);
+        Assert.Empty(plan.Delete);
+        Assert.Empty(plan.Scopes);
+        Assert.Equal([Path.Combine("Show", "b.bin"), Path.Combine("Show", "s1", "e1.bin")], plan.Copy.Select(f => f.Path).Order());
+
+        // En la raíz (Ficheros), un espejo se rechaza; copiar, no.
+        Assert.Null(Assert.Single(engine.PlanSync([show], [target], new CopyOptions { Structure = Structure.OnlyFiles })).Refused);
+
+        // Tras copiar, ya no queda nada por copiar.
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Empty(Assert.Single(engine.PlanSync([show], [target], new CopyOptions())).Copy);
+        Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "extra.bin")));
+    }
+
+    [Fact]
     public async Task A_scope_that_is_the_device_root_is_refused_and_nothing_is_touched()
     {
         var (src, dst, show) = Setup();

@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../icons';
 import { structureCategories, structureOf, structures } from '../model';
 import { isLinux } from '../platform';
 import { savedTheme, setTheme, type Theme } from '../theme';
+import { SIDEBAR_TEXT_MIN_WIDTH, useSidebarTexts } from '../sidebarPrefs';
 import { TelegramTab } from './TelegramTab';
 
 type BoolKey = 'unbufferedInternal' | 'unbufferedNetwork' | 'unbufferedExternal' | 'unbufferedMemory';
@@ -510,6 +511,7 @@ function Row({ icon, label, hint, children }: { icon: IconName; label: string; h
 
 function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (change: Partial<AppSettings>) => void }) {
   const [theme, chooseTheme] = useState<Theme>(savedTheme);
+  const [sidebarTexts, setSidebarTexts] = useSidebarTexts();
   const themeInfo = themes.find(t => t.value === theme) ?? themes[0];
   const removal = moveRemovals.find(m => m.value === settings.moveRemoval) ?? moveRemovals[0];
   const toggle = (key: SwitchKey, label: string) => (
@@ -525,6 +527,11 @@ function GeneralTab({ settings, onSave }: { settings: AppSettings; onSave: (chan
         <Row icon="theme" label="Tema" hint={themeInfo.hint}>
           <Dropdown label="Tema" value={theme} onChange={v => { chooseTheme(v as Theme); setTheme(v as Theme); }}
             options={themes.map(t => ({ value: t.value, label: t.label }))} />
+        </Row>
+        <Row icon="sidebar" label="Barra lateral con textos"
+          hint={`Iconos y nombres, como en el Finder, con la ventana de al menos ${SIDEBAR_TEXT_MIN_WIDTH} px. Más estrecha, solo iconos`}>
+          <button className="switch" role="switch" aria-checked={sidebarTexts} aria-label="Barra lateral con textos"
+            onClick={e => { e.preventDefault(); setSidebarTexts(!sidebarTexts); }} />
         </Row>
         <Row icon="modeMove" label="Al mover, el origen" hint={removal.hint}>
           <Dropdown label="Al mover, el origen" value={removal.value} onChange={v => onSave({ moveRemoval: v as MoveRemoval })}

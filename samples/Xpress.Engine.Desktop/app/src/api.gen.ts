@@ -248,6 +248,63 @@ export interface ExplorerRequest {
   paths?: string[] | null;
 }
 
+/**
+ * Copiar con un favorito. De origen: a TargetIds (sin ellos, a los destinos activos,
+ * como al soltar). De destino: Paths a ese dispositivo o carpeta.
+ */
+export interface FavoriteCopyRequest {
+  targetIds?: number[] | null;
+  paths?: string[] | null;
+}
+
+/**
+ * Guardar un favorito. De origen: Paths. De destino: TargetId (el
+ * destino activo cuyo dispositivo se guarda) o DeviceId, y Folder
+ * si es una carpeta suya (relativa a su raíz).
+ */
+export interface FavoriteRequest {
+  kind?: 'source' | 'target';
+  paths?: string[] | null;
+  targetId?: number | null;
+  deviceId?: string | null;
+  folder?: string | null;
+  name?: string | null;
+}
+
+/** Renombrar un favorito o cambiarlo de sitio (Index: su nueva posición). */
+export interface FavoriteUpdate {
+  name?: string | null;
+  index?: number | null;
+}
+
+/**
+ * Un favorito. De origen (`source`): carpetas o ficheros que se copian a menudo; copiar nunca
+ * borra, y cada destino recibe solo lo que le falta o cambió. De destino (`target`): un
+ * dispositivo y, si se eligió, una carpeta suya.
+ */
+export interface FavoriteView {
+  /** Su identificador. */
+  id: string;
+  /** Nombre para enseñar (lo elige el usuario). */
+  name: string;
+  /** De origen o de destino. */
+  kind: 'source' | 'target';
+  /** De origen: las rutas que se copian. */
+  paths: string[];
+  /** De destino: el identificador estable del dispositivo (string Device.Id). */
+  deviceId?: string | null;
+  /** De destino: la carpeta dentro del dispositivo, o null para el dispositivo entero. */
+  folder?: string | null;
+  /** Se puede usar ya: las rutas de origen existen, o el dispositivo está conectado. */
+  available: boolean;
+  /** De origen: las rutas que ya no existen. */
+  missing: string[];
+  /** De destino: el destino activo de ese dispositivo, si lo está. */
+  targetId?: number | null;
+  /** La última vez que se copió con él (UTC). */
+  lastUsed?: string | null;
+}
+
 /** Un evento ya redactado para la interfaz. */
 export interface FeedItem {
   seq: number;
@@ -547,6 +604,42 @@ export interface ReaderView {
   state: 'reading' | 'waitingFreeRam' | 'waitingWriters' | 'waitingPaused' | 'finished' | 'paused' | 'idle';
   targetIds: number[];
   sourceOfTargetIds: number[];
+}
+
+/** Un destino de una tirada reciente. */
+export interface RecentTargetView {
+  /** El dispositivo (string Device.Id), si se sabe. */
+  deviceId?: string | null;
+  /** Su nombre cuando se tiró. */
+  name: string;
+  /** El destino activo de ese dispositivo ahora, si lo está. */
+  targetId?: number | null;
+}
+
+/** Una tirada reciente, tal como se pidió. */
+export interface RecentView {
+  /** Su identificador. */
+  id: string;
+  /** Cuándo (UTC). */
+  at: string;
+  /** Lo tirado, para enseñarlo (el nombre de lo único tirado, o cuántas cosas). */
+  name: string;
+  /** Las rutas tiradas. */
+  paths: string[];
+  /** A qué dispositivos. */
+  targets: RecentTargetView[];
+  /** copy, differences, mirror o sync. */
+  mode: 'copy' | 'differences' | 'mirror' | 'sync';
+  /** Con «solo ficheros». */
+  onlyFiles: boolean;
+  /** Soltado en esa carpeta del explorador. */
+  folder?: string | null;
+  /** Soltado en el explorador. */
+  explorer: boolean;
+  /** Fue mover: el origen ya no está, no se puede repetir. */
+  moved: boolean;
+  /** Las rutas siguen ahí. */
+  available: boolean;
 }
 
 /** Cuántos destinos empezaron a quitar. */

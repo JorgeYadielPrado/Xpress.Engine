@@ -12,6 +12,7 @@ internal static class CopyEndpoints
         var feed = app.ServiceProvider.GetRequiredService<EventFeed>();
         var jobs = app.ServiceProvider.GetRequiredService<JobRegistry>();
         var resolver = app.ServiceProvider.GetRequiredService<CopyRequestResolver>();
+        var favorites = app.ServiceProvider.GetRequiredService<FavoriteService>();
 
         // Tirar rutas: vuelve al instante; el engine recorre, encola y reparte.
         // «mode»: copy (por defecto), differences, mirror o sync: dejar el destino igual que lo tirado.
@@ -20,6 +21,7 @@ internal static class CopyEndpoints
             if (resolver.Resolve(request, out var error) is not { } copy) return Results.BadRequest(error);
             var job = engine.Copy(copy.Paths, copy.Targets, copy.Options);
             jobs.Add(job);
+            favorites.Record(request, copy);
             var how = copy.Options.Mode switch
             {
                 CopyMode.Differences => HostTexts.Get("CopyModeDifferences"),

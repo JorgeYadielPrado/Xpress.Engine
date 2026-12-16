@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, formatBytes, peerApi, type AppSettings, type CopyMode, type DropMode, type Device, type FeedItem, type MoveRemoval, type RemovePreview, type SessionView, type Snapshot, type SyncPreview, type TargetView } from './api';
+import { api, ApiError, formatBytes, peerApi, type AppSettings, type CopyMode, type DropMode, type Device, type Favorite, type FeedItem, type MoveRemoval, type Recent, type RemovePreview, type SessionView, type Snapshot, type SyncPreview, type TargetView } from './api';
+import { Sidebar, type Page } from './Sidebar';
+import { CopySheet, RenameFavorite } from './FavoriteSheet';
+import { favoriteSource, recentSource, type CopySource } from './favoriteText';
 import { Icon } from './icons';
 import { Confirm } from './Confirm';
 import { FilterSelect } from './FilterSelect';
@@ -39,7 +42,6 @@ type Action = 'pause' | 'resume' | 'cancel' | 'priority' | 'priorityDown' | 'unp
 const isRemoteTarget = (t: TargetView) => (t.device ? isRemote(t.device) : t.root.includes('xpress-remote'));
 // Con trabajo de este equipo: su ficha en la página del otro enseña esta copia.
 const busy = (t: TargetView) => t.state === 'copy' || t.state === 'queued' || t.state === 'paused';
-type Page = 'targets' | 'today' | 'log' | 'settings' | 'network' | 'config';
 
 
 function usePoll<T>(load: () => Promise<T>, ms: number): [T | undefined, boolean] {
@@ -66,6 +68,18 @@ export default function App() {
   const [devices] = usePoll<Device[]>(api.devices, 1500);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [network] = usePoll(api.network, 3000);
+  // Favoritos y recientes: cambiar el contador los pide en el acto (tras añadir, copiar o quitar).
+  const [favTick, setFavTick] = useState(0);
+  const reloadFavorites = useCallback(() => setFavTick(n => n + 1), []);
+  const loadFavorites = useCallback(() => { void favTick; return api.favorites(); }, [favTick]);
+  const loadRecents = useCallback(() => { void favTick; return api.recent(20); }, [favTick]);
+  const [favorites] = usePoll<Favorite[]>(loadFavorites, 3000);
+  const [recents] = usePoll<Recent[]>(loadRecents, 3000);
+  // Copiar un favorito de origen (la ventanita de destinos), su menú, renombrarlo y el menú de una reciente.
+  const [copySheet, setCopySheet] = useState<CopySource | null>(null);
+  const [favMenu, setFavMenu] = useState<{ favorite: Favorite; x: number; y: number } | null>(null);
+  const [renaming, setRenaming] = useState<Favorite | null>(null);
+  const [recentMenu, setRecentMenu] = useState<{ recent: Recent; x: number; y: number } | null>(null);
   // Siempre se abre en Destinos, no donde se dejó.
   const [page, setPage] = useState<Page>('targets');
   // Claves de cuando se recordaba dónde se cerró: ya no se usan.
@@ -106,7 +120,8 @@ export default function App() {
   const altRef = useRef(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [seenBad, setSeenBad] = useState(0);
-  const [drag, setDrag] = useState<{ over?: number; folder?: string; remove?: boolean } | null>(null);
+  // `fav`: el favorito de destino bajo el cursor; `favZone`: la zona de favoritos (soltar ahí lo añade).
+  const [drag, setDrag] = useState<{ over?: number; folder?: string; remove?: boolean; fav?: string; favZone?: boolean } | null>(null);
   const [error, setError] = useState<string>();
   const [ask, setAsk] = useState<{ ids: number[] } | null>(null);
   const [recovery, setRecovery] = useState<SessionView>();
@@ -173,12 +188,18 @@ export default function App() {
     void load();
     return () => { alive = false; clearTimeout(timer); };
   }, []);
-  // La copia sin terminar de la vez anterior, también hasta conseguir respuesta del servidor.
+  // La copia sin terminar de la vez anterior, también hasta conseguir respuesta del servidor. Mientras
+  // la haya, se vuelve a preguntar: al reconocer sus discos, el servidor la continúa solo y deja de
+  // haberla, y la barra se va (si no, se quedaba con datos viejos y sus botones ya no valían).
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
     const load = () => api.recovery()
-      .then(r => { if (alive) setRecovery(r); })
+      .then(r => {
+        if (!alive) return;
+        setRecovery(prev => (r && prev && prev.savedAt === r.savedAt ? prev : r));
+        if (r) timer = window.setTimeout(load, 1500);
+      })
       .catch(() => { if (alive) timer = window.setTimeout(load, 1000); });
     void load();
     return () => { alive = false; clearTimeout(timer); };
@@ -387,14 +408,14 @@ export default function App() {
       const el = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable) return;
       if (exploreRef.current && targetsRef.current.some(t => t.id === exploreRef.current?.id)) return;   // el explorador tiene su propio teclado
-      if (e.key === 'Escape') { setSelection([]); setMenu(null); }
+      if (e.key === 'Escape') { setSelection([]); setMenu(null); setFavMenu(null); setRecentMenu(null); }
       if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && sortRef.current.key === 'manual' && selectionRef.current.length > 0) {
         e.preventDefault();
         nudgeRef.current(selectionRef.current, e.key === 'ArrowUp' ? 'up' : 'down');
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); setSelection(visibleRef.current.map(t => t.id)); }
     };
-    const close = () => setMenu(null);
+    const close = () => { setMenu(null); setFavMenu(null); setRecentMenu(null); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('click', close);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('click', close); };
@@ -419,6 +440,9 @@ export default function App() {
       const id = elementAt(x, y)?.closest('[data-id]')?.getAttribute('data-id');
       return id ? Number(id) : undefined;
     };
+    // En la barra lateral: un favorito de destino (soltar copia ahí) o la zona de favoritos (soltar los añade).
+    const favAt = (x: number, y: number) => elementAt(x, y)?.closest('[data-fav]')?.getAttribute('data-fav') ?? undefined;
+    const favZoneAt = (x: number, y: number) => !!elementAt(x, y)?.closest('[data-fav-zone]');
     // En el explorador, la carpeta de la lista que está debajo del cursor (como en el Finder).
     const folderAt = (x: number, y: number) =>
       elementAt(x, y)?.closest('[data-folder]')?.getAttribute('data-folder') ?? undefined;
@@ -500,6 +524,21 @@ export default function App() {
     import('@tauri-apps/api/webview').then(async ({ getCurrentWebview }) => {
       const off = await getCurrentWebview().onDragDropEvent(async event => {
         const p = event.payload;
+        // Sobre la barra lateral manda la barra, en cualquier página.
+        if (p.type === 'enter' || p.type === 'over') {
+          const fav = favAt(p.position.x, p.position.y);
+          const favZone = !fav && favZoneAt(p.position.x, p.position.y);
+          if (fav || favZone) { setDrag(d => (d && d.fav === fav && !!d.favZone === favZone ? d : { fav, favZone })); return; }
+        }
+        if (p.type === 'drop') {
+          const fav = favAt(p.position.x, p.position.y);
+          if (fav) { setDrag(null); api.copyFavorite(fav, { paths: p.paths }).then(reloadFavorites).catch(fail); return; }
+          if (favZoneAt(p.position.x, p.position.y)) {
+            setDrag(null);
+            api.addFavorite({ kind: 'source', paths: p.paths }).then(reloadFavorites).catch(fail);
+            return;
+          }
+        }
         if (pageRef.current === 'settings') {
           window.dispatchEvent(new CustomEvent(p.type === 'drop' ? 'xpress:share-drop' : 'xpress:share-drag',
             { detail: p.type === 'drop' ? p.paths : p.type !== 'leave' }));
@@ -535,7 +574,7 @@ export default function App() {
       if (cancelled) off(); else unlisten = off;
     });
     return () => { cancelled = true; unlisten?.(); };
-  }, [fail]);
+  }, [fail, reloadFavorites]);
 
   // Cada acción va a quien hace el trabajo: este equipo, o el otro en su página (salvo la copia que
   // este equipo le está haciendo a ese disco, que se maneja aquí).
@@ -564,7 +603,10 @@ export default function App() {
     : dropIds == null ? 'Selecciona destinos o suelta encima de uno'
     : dropIds.length === 1 ? `Soltar: solo a ${(n => n ? deviceName(n) : '')(targets.find(t => t.id === dropIds[0]))}`
     : `Soltar: a los ${dropIds.length} seleccionados`;
-  const dropText = onlyNext ? `${dropLabel} · solo ficheros` : dropLabel;
+  const dropFavorite = drag?.fav ? favorites?.find(f => f.id === drag.fav) : undefined;
+  const dropText = dropFavorite ? `Soltar: copiar a ${dropFavorite.name}`
+    : drag?.favZone ? 'Soltar: añadir a favoritos'
+    : onlyNext ? `${dropLabel} · solo ficheros` : dropLabel;
   const badCount = feed.filter(f => f.level === 'bad').length;
   const newBad = page === 'log' ? 0 : Math.max(0, badCount - seenBad);
   const goTo = (p: Page) => { if (p === 'targets') { setPeer(null); setSelection([]); } setPage(p); if (p === 'log') { setSeenBad(badCount); loadSessions(); } };
@@ -600,38 +642,58 @@ export default function App() {
     },
   };
 
+  // Clic en un favorito: de origen, la ventanita para elegir destinos; de destino, abrirlo en el explorador.
+  const openFavorite = (f: Favorite) => {
+    if (f.kind === 'source') {
+      if (!f.available) { fail(new Error(`Ya no existe: ${f.missing.join(', ')}`)); return; }
+      setCopySheet(favoriteSource(f));
+      return;
+    }
+    const t = f.targetId != null ? targets.find(x => x.id === f.targetId) : undefined;
+    if (!t) { fail(new Error(`${f.name} no está conectado.`)); return; }
+    setPeer(null);
+    setPage('targets');
+    setExplore({ id: t.id, root: t.root, path: f.folder ?? '' });
+  };
+  const addFavorite = (body: Parameters<typeof api.addFavorite>[0]) => api.addFavorite(body).then(reloadFavorites).catch(fail);
+  // Repetir una reciente: las mismas rutas a los mismos dispositivos que sigan conectados, como se tiró.
+  const repeatRecent = (r: Recent) => {
+    const ids = r.targets.map(t => t.targetId).filter((id): id is number => id != null);
+    if (ids.length === 0) { fail(new Error('Ninguno de sus destinos está conectado.')); return; }
+    const mode = r.mode as CopyMode;
+    if (r.explorer && ids.length === 1) {
+      api.copy(r.paths, ids, r.onlyFiles, mode, r.folder ?? undefined, true).then(reloadFavorites).catch(fail);
+      return;
+    }
+    if (mode === 'copy') { api.copy(r.paths, ids, r.onlyFiles).then(reloadFavorites).catch(fail); return; }
+    // Los modos que borran se confirman con lo que se hará, como al soltar.
+    api.copyPreview(r.paths, ids, r.onlyFiles, mode).then(plans => {
+      if (plans.some(x => x.deleteCount > 0 || x.refused)) setSyncAsk({ paths: r.paths, ids, only: r.onlyFiles, mode, plans });
+      else return api.copy(r.paths, ids, r.onlyFiles, mode).then(reloadFavorites);
+    }).catch(fail);
+  };
+
   // La ayuda abre la página de la vista en la que se está.
   const docsPage = page === 'targets' ? (explore && explored ? 'app-explorador' : 'app-destinos')
     : page === 'config' ? 'app-ajustes' : 'app-hoy';
 
   return (
     <div className="window">
-      <nav className="rail" aria-label="Secciones">
-        <button className={page === 'targets' && !onPeer ? 'on' : ''} data-tip="Destinos" data-tip-right="" aria-label="Destinos" onClick={() => goTo('targets')}><Icon name="stack" size={17} /></button>
-        {/* Cada equipo emparejado: su página de Destinos, como si se estuviera en él. */}
-        {peers.map(p => (
-          <button key={p.id} className={`peer${onPeer && peer === p.id ? ' on' : ''}${p.online ? '' : ' away'}`}
-            data-tip={p.online ? p.name : `${p.name} · sin conexión`} data-tip-right="" aria-label={`Destinos de ${p.name}`}
-            onClick={() => { if (peer !== p.id) setSelection([]); setPeer(p.id); setPage('targets'); }}><Icon name="computer" size={17} /></button>
-        ))}
-        <button className={page === 'today' ? 'on' : ''} data-tip="Hoy" data-tip-right="" aria-label="Hoy" onClick={() => goTo('today')}><Icon name="chart" size={17} /></button>
-        <span className="grow" />
-        {!online && <span className="offline" data-tip="Sin conexión con el engine" data-tip-right="" />}
-        <button className={page === 'log' ? 'on' : ''} data-tip="Registro" data-tip-right="" aria-label="Registro" onClick={() => goTo('log')}>
-          <Icon name="history" size={17} />
-          {newBad > 0 && <span className="badge">{newBad}</span>}
-        </button>
-        <button className={page === 'settings' ? 'on' : ''} data-tip="Dispositivos" data-tip-right="" aria-label="Dispositivos" onClick={() => goTo('settings')}><Icon name="devices" size={17} /></button>
-        <button className={page === 'network' ? 'on' : ''} data-tip="Red" data-tip-right="" aria-label="Red" onClick={() => goTo('network')}><Icon name="net" size={17} /></button>
-        <button data-tip="Ayuda" data-tip-right="" aria-label="Ayuda" onClick={() => api.openDocs(docsPage).catch(fail)}><Icon name="book" size={17} /></button>
-        <button className={page === 'config' ? 'on' : ''} data-tip="Configuración" data-tip-right="" aria-label="Configuración" onClick={() => goTo('config')}><Icon name="gear" size={17} /></button>
-      </nav>
+      <Sidebar page={page} onPeerPage={onPeer} peer={peer} peers={peers} goTo={goTo}
+        openPeer={id => { if (peer !== id) setSelection([]); setPeer(id); setPage('targets'); }}
+        online={online} newBad={newBad} onDocs={() => api.openDocs(docsPage).catch(fail)}
+        favorites={favorites ?? []} recents={recents ?? []}
+        onFavorite={openFavorite}
+        onFavoriteMenu={(favorite, x, y) => setFavMenu({ favorite, x: Math.min(x, window.innerWidth - 220), y: Math.min(y, window.innerHeight - 160) })}
+        onRecent={(recent, x, y) => setRecentMenu({ recent, x: Math.min(x, window.innerWidth - 240), y: Math.min(y, window.innerHeight - 160) })}
+        dropFav={drag?.fav ?? null} dropZone={!!drag} />
 
       <div className={`main${drag?.remove || (drag && mode === 'remove') ? ' removing' : ''}`}>
         {(drag?.remove || (drag && mode === 'remove')) && <div className="removehint"><Icon name="trash" size={13} />Soltar para quitarlo de la lista y del dispositivo (lo que es el mismo fichero)</div>}
         <div className="rslot">{recovery && <RecoveryBar recovery={recovery} onDone={afterRecovery} fail={fail} />}</div>
         {page === 'targets' && explore && explored && (
           <ExplorerView target={explorerTarget!} path={explore.path} onPath={explorePath} onBack={closeExplorer} fail={fail} dropping={!!drag} dropFolder={drag?.folder}
+            onFavorite={onPeer ? undefined : f => void addFavorite(f.kind === 'source' ? f : { kind: 'target', targetId: explorerTarget!.id, folder: f.folder })}
             canDelete={devices?.find(d => d.targetId === explorerTarget!.id)?.canDelete ?? true}
             device={<DetailedList {...viewProps} targets={[explored]} dropIds={undefined} onExplore={closeExplorer} />} />
         )}
@@ -735,6 +797,8 @@ export default function App() {
           </>}
           {chosen.length === 1 && <button role="menuitem" disabled={onPeer} data-tip={onPeer ? `Un disco de ${peerName} no se abre en este equipo` : undefined}
             onClick={() => { api.targetAction(chosen[0].id, 'open').catch(fail); setMenu(null); }}><Icon name="folder" size={13} />Abrir carpeta</button>}
+          {!onPeer && chosen.length === 1 && chosen[0].device && <button role="menuitem" data-tip="Para soltarle cosas desde la barra lateral"
+            onClick={() => { void addFavorite({ kind: 'target', targetId: chosen[0].id }); setMenu(null); }}><Icon name="star" size={13} />Añadir a favoritos</button>}
           {!onPeer && chosen.length === 1 && chosen[0].device && <button role="menuitem" onClick={() => { setAliasFor(chosen[0].device!); setMenu(null); }}>
             <Icon name="edit" size={13} />{chosen[0].alias ? 'Cambiar alias…' : 'Poner alias…'}</button>}
           {!onPeer && chosen.length === 1 && chosen[0].device && <><hr /><KindMenuItems device={chosen[0].device} onDone={() => setMenu(null)} fail={fail} /></>}
@@ -757,6 +821,47 @@ export default function App() {
       )}
 
       {aliasFor && <AliasDialog device={aliasFor} onDone={() => setAliasFor(null)} fail={fail} />}
+
+      {copySheet && <CopySheet source={copySheet} targets={snapshot?.targets.filter(t => !isRemoteTarget(t)) ?? []} selection={onPeer ? [] : selection}
+        onDone={() => { setCopySheet(null); reloadFavorites(); }} fail={fail} />}
+      {renaming && <RenameFavorite favorite={renaming} onDone={() => { setRenaming(null); reloadFavorites(); }} fail={fail} />}
+      {favMenu && (
+        <div className="menu" style={{ left: favMenu.x, top: favMenu.y }} role="menu" onClick={e => e.stopPropagation()} onMouseLeave={() => undefined}>
+          <div className="menu-title">{favMenu.favorite.name}</div>
+          {favMenu.favorite.kind === 'source'
+            ? <button role="menuitem" disabled={!favMenu.favorite.available} onClick={() => { setFavMenu(null); openFavorite(favMenu.favorite); }}><Icon name="modeCopy" size={13} />Copiar a…</button>
+            : <button role="menuitem" disabled={!favMenu.favorite.available} onClick={() => { setFavMenu(null); openFavorite(favMenu.favorite); }}><Icon name="folder" size={13} />Abrir</button>}
+          {(favorites?.length ?? 0) > 1 && <>
+            <button role="menuitem" onClick={() => { const f = favMenu.favorite; setFavMenu(null); api.updateFavorite(f.id, { index: 0 }).then(reloadFavorites).catch(fail); }}><Icon name="up" size={13} />Mover arriba del todo</button>
+            <button role="menuitem" onClick={() => { const f = favMenu.favorite; setFavMenu(null); api.updateFavorite(f.id, { index: 9999 }).then(reloadFavorites).catch(fail); }}><Icon name="down" size={13} />Mover abajo del todo</button>
+          </>}
+          <button role="menuitem" onClick={() => { setRenaming(favMenu.favorite); setFavMenu(null); }}><Icon name="edit" size={13} />Renombrar…</button>
+          <hr />
+          <button role="menuitem" className="danger" onClick={() => { const f = favMenu.favorite; setFavMenu(null); api.deleteFavorite(f.id).then(reloadFavorites).catch(fail); }}><Icon name="x" size={13} />Quitar de favoritos</button>
+        </div>
+      )}
+      {recentMenu && (() => {
+        const r = recentMenu.recent;
+        const to = r.targets.filter(t => t.targetId != null).length;
+        const close = () => setRecentMenu(null);
+        return (
+          <div className="menu" style={{ left: recentMenu.x, top: recentMenu.y }} role="menu" onClick={e => e.stopPropagation()}>
+            <div className="menu-title">{r.name} → {r.targets.map(t => t.name).join(', ')}</div>
+            <button role="menuitem" disabled={r.moved || !r.available || to === 0}
+              data-tip={r.moved ? 'Se movió: el origen ya no está' : !r.available ? 'El origen ya no está' : to === 0 ? 'Ninguno de sus destinos está conectado' : 'Las mismas rutas a los mismos destinos (lo que ya tienen no se copia)'}
+              onClick={() => { close(); repeatRecent(r); }}><Icon name="retry" size={13} />Repetir{to > 0 && to < r.targets.length ? ` (${to} de ${r.targets.length} conectados)` : ''}</button>
+            {!onPeer && selection.length > 0 && <button role="menuitem" disabled={!r.available}
+              data-tip="Solo lo que les falta o cambió; no se borra nada"
+              onClick={() => { close(); api.copy(r.paths, selection, r.onlyFiles).then(reloadFavorites).catch(fail); }}>
+              <Icon name="modeCopy" size={13} />Copiar a {selection.length === 1 ? (n => n ? deviceName(n) : 'el seleccionado')(targets.find(t => t.id === selection[0])) : `los ${selection.length} seleccionados`}</button>}
+            <button role="menuitem" disabled={!r.available} data-tip="Elegir los destinos, viendo lo que le falta a cada uno"
+              onClick={() => { close(); setCopySheet(recentSource(r)); }}><Icon name="modeCopy" size={13} />Copiar a…</button>
+            <button role="menuitem" disabled={!r.available} onClick={() => { close(); void addFavorite({ kind: 'source', paths: r.paths }); }}><Icon name="folderStar" size={13} />Guardar como favorito</button>
+            <hr />
+            <button role="menuitem" onClick={() => { close(); api.deleteRecent(r.id).then(reloadFavorites).catch(fail); }}><Icon name="x" size={13} />Quitar de Recientes</button>
+          </div>
+        );
+      })()}
 
       {drag && (
         <div className="overlay">

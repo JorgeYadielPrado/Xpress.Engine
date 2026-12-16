@@ -40,6 +40,19 @@ Se manda una línea JSON terminada en salto de línea y se recibe otra.
 
 Cada destino usa la estructura de su categoría, como al tirar desde la app.
 
+## Añadir a favoritos
+
+Con `"favorite":true` no se copia nada: las rutas se guardan como un favorito de la app (lo que se
+copia a menudo). Sirve para un «Añadir a favoritos de Xpress» en el menú del clic derecho del
+Finder o del Explorador de Windows.
+
+```text
+→ {"sources":["/Users/ana/Series/Show"],"favorite":true}
+← {"ok":true}
+```
+
+Las rutas tienen que existir. `target` no se usa. Si ya estaba ese favorito, no se repite.
+
 ## Ejemplos
 
 ### macOS y Linux (bash o zsh)
