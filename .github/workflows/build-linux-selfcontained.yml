@@ -1,0 +1,68 @@
+# Solo Linux: el .deb con el runtime de .NET dentro (self-contained), para que la máquina
+# que lo instala no necesite instalar .NET ni ASP.NET Core (por ejemplo, Deepin).
+# El workflow «Build» original sigue igual, framework-dependent, sin tocar nada suyo.
+name: Build Linux · .deb autocontenido
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: linux-selfcontained-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deb:
+    name: App · Linux .deb autocontenido
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: npm
+          cache-dependency-path: samples/Xpress.Engine.Desktop/app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: samples/Xpress.Engine.Desktop/app/src-tauri
+          key: x86_64-unknown-linux-gnu
+
+      - name: Paquetes del sistema para Tauri (Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf
+
+      # --self-contained true: el runtime de .NET y ASP.NET Core viajan DENTRO del ejecutable.
+      - name: Publicar el servidor del engine (autocontenido)
+        run: |
+          dotnet publish src/Xpress.Engine.Server -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -o out/server
+          mkdir -p samples/Xpress.Engine.Desktop/app/src-tauri/binaries
+          cp out/server/xpress-engine-server samples/Xpress.Engine.Desktop/app/src-tauri/binaries/xpress-engine-server-x86_64-unknown-linux-gnu
+
+      - name: Publicar el publicador de Telegram de la demo (autocontenido)
+        run: |
+          dotnet publish samples/Xpress.Engine.Desktop.Telegram -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -o out/telegram
+          cp out/telegram/xpress-copy-telegram samples/Xpress.Engine.Desktop/app/src-tauri/binaries/xpress-copy-telegram-x86_64-unknown-linux-gnu
+
+      - name: Compilar la app y el instalador
+        working-directory: samples/Xpress.Engine.Desktop/app
+        run: |
+          npm ci
+          npx tauri build --target x86_64-unknown-linux-gnu --config '{"bundle":{"externalBin":["binaries/xpress-engine-server","binaries/xpress-copy-telegram"]}}'
+
+      - name: Subir Xpress-Copy-Linux-deb-selfcontained
+        uses: actions/upload-artifact@v7
+        with:
+          name: Xpress-Copy-Linux-deb-selfcontained
+          path: samples/Xpress.Engine.Desktop/app/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
+          if-no-files-found: error
