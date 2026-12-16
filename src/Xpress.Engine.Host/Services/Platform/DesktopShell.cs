@@ -21,9 +21,16 @@ internal sealed class DesktopShell
             : OperatingSystem.IsMacOS() ? new ProcessStartInfo("open")
             : new ProcessStartInfo("xdg-open");
         start.UseShellExecute = false;
-        if (file && OperatingSystem.IsWindows()) start.ArgumentList.Add($"/select,{path}");
+        if (file && OperatingSystem.IsWindows()) start.Arguments = WindowsSelect(path);
         else if (file && OperatingSystem.IsMacOS()) { start.ArgumentList.Add("-R"); start.ArgumentList.Add(path); }
         else start.ArgumentList.Add(file ? Path.GetDirectoryName(path)! : path);
         Process.Start(start)?.Dispose();
     }
+
+    /// <summary>
+    /// Los argumentos de <c>explorer.exe</c> para señalar un fichero: <c>/select,"C:\…\fichero"</c>.
+    /// Con <c>ArgumentList</c>, una ruta con espacios («Xpress Engine») salía entrecomillada entera
+    /// (<c>"/select,C:\…"</c>), el Explorador no la entendía y abría Documentos.
+    /// </summary>
+    internal static string WindowsSelect(string path) => $"/select,\"{path}\"";
 }
