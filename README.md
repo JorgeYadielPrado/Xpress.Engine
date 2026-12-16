@@ -179,7 +179,7 @@ El motor no hace estas cosas por principio, pero todo cliente las necesita. Por 
 | [`Xpress.Engine.Platform`](src/Xpress.Engine.Platform) | Lo propio de cada sistema, como la papelera |
 | [`Xpress.Engine.Host`](src/Xpress.Engine.Host) | El motor por HTTP y pipe para interfaces que no son .NET |
 | [`Xpress.Engine.Server`](src/Xpress.Engine.Server) | El ejecutable `xpress-engine-server` sobre el Host |
-| [`samples/Xpress.Engine.Desktop`](samples/Xpress.Engine.Desktop) | Xpress Copy, una app de escritorio (Tauri + React) para probar el motor en copias reales |
+| [`samples/Xpress.Engine.Desktop`](samples/Xpress.Engine.Desktop) | Xpress Engine Demo, una app de escritorio (Tauri + React) para probar el motor en copias reales |
 
 La app se instala desde la acción **Build** de GitHub: cada subida a `main` genera los
 instaladores de Windows, macOS y Linux en **Artifacts**.

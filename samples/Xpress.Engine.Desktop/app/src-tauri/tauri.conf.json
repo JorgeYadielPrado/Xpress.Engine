@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Xpress Copy",
+  "productName": "Xpress Engine Demo",
   "version": "0.1.0",
   "identifier": "com.xpress.copy",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Xpress Copy",
+        "title": "Xpress Engine Demo",
         "width": 820,
         "height": 600,
         "minWidth": 520,

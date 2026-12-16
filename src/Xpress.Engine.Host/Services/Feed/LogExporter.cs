@@ -39,7 +39,7 @@ internal sealed class LogExporter(CopyEngine engine, EventFeed feed, Sessions se
     private string Summary(DateTime now)
     {
         var text = new StringBuilder();
-        text.AppendLine($"Xpress Copy — {now.ToString("yyyy-MM-dd h:mm:ss tt", CultureInfo.InvariantCulture)}");
+        text.AppendLine($"Xpress Engine — {now.ToString("yyyy-MM-dd h:mm:ss tt", CultureInfo.InvariantCulture)}");
         text.AppendLine(HostTexts.Format("SummarySystem", RuntimeInformation.OSDescription, RuntimeInformation.OSArchitecture));
         text.AppendLine(HostTexts.Format("SummaryRuntime", Environment.Version, typeof(CopyEngine).Assembly.GetName().Version, info.StartedAt.ToString("yyyy-MM-dd h:mm:ss tt", CultureInfo.InvariantCulture)));
         text.AppendLine(HostTexts.Format("SummaryRam", Format.Size(MemoryProbe.Default?.AvailableBytes() ?? 0), Format.Size(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes)));

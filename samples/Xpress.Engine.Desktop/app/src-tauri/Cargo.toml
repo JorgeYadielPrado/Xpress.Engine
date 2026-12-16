@@ -1,7 +1,7 @@
 [package]
 name = "xpress-copy"
 version = "0.1.0"
-description = "Xpress Copy"
+description = "Xpress Engine Demo"
 authors = ["Alexis Amaro Placeres"]
 license = "Apache-2.0"
 repository = "https://github.com/terranigma22/Xpress.Engine"

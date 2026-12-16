@@ -108,7 +108,7 @@
   <data name="SettingsUnknownLanguage" xml:space="preserve"><value>Unknown language: {0}</value></data>
   <data name="NotePeerCopying" xml:space="preserve"><value>{0} is copying to {1} over the network</value></data>
   <data name="NotePairCodeCreated" xml:space="preserve"><value>Network: pairing code created (valid for 5 minutes)</value></data>
-  <data name="PeerNotXpress" xml:space="preserve"><value>It is not an Xpress Copy app.</value></data>
+  <data name="PeerNotXpress" xml:space="preserve"><value>It is not an Xpress Engine app.</value></data>
   <data name="PeerIsSelf" xml:space="preserve"><value>It is this same computer.</value></data>
   <data name="PairCodeRejected" xml:space="preserve"><value>The code is wrong or has expired: ask for another one on the other computer.</value></data>
   <data name="PeerBadAnswer" xml:space="preserve"><value>The other computer did not answer properly.</value></data>
@@ -303,7 +303,7 @@
   <data name="ConsoleListening" xml:space="preserve"><value>xpress-engine-server listening on http://127.0.0.1:{0}{1}</value></data>
   <data name="ConsoleNoNetwork" xml:space="preserve"><value> (no network)</value></data>
   <data name="ConsoleAgentPort" xml:space="preserve"><value> and on port {0} for other computers</value></data>
-  <data name="LogZipName" xml:space="preserve"><value>Xpress Copy log {0}.zip</value></data>
+  <data name="LogZipName" xml:space="preserve"><value>Xpress Engine log {0}.zip</value></data>
   <data name="NoteMounted" xml:space="preserve"><value>{0} was mounted automatically</value></data>
   <data name="NoteMountFailed" xml:space="preserve"><value>{0}: could not be mounted ({1})</value></data>
   <data name="NoteMountTimedOut" xml:space="preserve"><value>{0}: mounting did not respond</value></data>

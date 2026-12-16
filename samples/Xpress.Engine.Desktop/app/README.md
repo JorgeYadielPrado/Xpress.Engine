@@ -1,4 +1,4 @@
-# Xpress Copy — app de escritorio (prueba de concepto)
+# Xpress Engine Demo — app de escritorio (prueba de concepto)
 
 Tauri v2 + React. La interfaz habla con `xpress-engine-server` (`src/Xpress.Engine.Server`, sobre la librería `src/Xpress.Engine.Host`), un proceso .NET local
 (127.0.0.1:5199) que aloja el engine. Tauri lo arranca al abrir la app y lo cierra al salir.
@@ -23,7 +23,7 @@ npx tauri dev
 ../build-mac.sh --intel  # Mac con Intel (antes: rustup target add x86_64-apple-darwin)
 ```
 
-Deja `Xpress Copy.app` y un `.dmg` en `src-tauri/target/<destino>/release/bundle/`. De momento los dos
+Deja `Xpress Engine Demo.app` y un `.dmg` en `src-tauri/target/<destino>/release/bundle/`. De momento los dos
 procesos .NET van **framework-dependent**: el Mac de pruebas necesita .NET 11 + ASP.NET Core Runtime 11.
 Para que el Mac del cliente no necesite .NET, `../build-mac.sh --self-contained` (el `.app` pasa de
 ~14 MB a ~230 MB).

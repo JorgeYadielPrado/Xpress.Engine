@@ -45,6 +45,28 @@ public sealed class MtpDeviceProviderTests
         Assert.DoesNotContain(" · ", sd.Label);
     }
 
+    [Fact]
+    public void A_usb_stick_that_windows_also_shows_as_a_portable_device_is_never_read_as_a_phone()
+    {
+        // Lo que vio un usuario: Windows enseña la memoria USB también por WPD, y abrirla fallaba.
+        const string stick = @"\\?\swd#wpdbusenum#_??_usbstor#disk&ven_kingston&prod_datatraveler_3.0&rev_#9&2c9362db&0&e0d55e6b6451f4a079b83f59&0#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}#{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
+        const string phone = @"\\?\usb#vid_04e8&pid_6860#r58n123#{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
+        var wpd = new FakeWpd();
+        wpd.Devices[stick] = Phone("STICK", "DataTraveler", new WpdStorage("s1", "{stick}", "Disco", null, 32 * GB, 10 * GB));
+        wpd.Failing[stick] = new FileNotFoundException("El sistema no puede encontrar el archivo especificado. (0x80070002)");
+        wpd.Devices[phone] = Phone("R58N123", "Galaxy S21", new WpdStorage("s10001", "{storage-int}", "Almacenamiento interno compartido", null, 128 * GB, 40 * GB));
+        var provider = new MtpDeviceProvider(wpd);
+        var failures = new List<string>();
+        provider.ReadFailed += (device, _) => failures.Add(device);
+
+        provider.Refresh();
+
+        Assert.Empty(failures);
+        Assert.Equal("Galaxy S21 (AIC)", Assert.Single(provider.List()).Label);
+        Assert.True(MtpDeviceProvider.IsDiskVolume(stick));
+        Assert.False(MtpDeviceProvider.IsDiskVolume(phone));
+    }
+
     [Theory]
     [InlineData("Almacenamiento interno compartido", "AIC")]
     [InlineData("Internal shared storage", "ISS")]

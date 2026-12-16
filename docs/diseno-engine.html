@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xpress Copy Engine: documentación de diseño</title>
+<title>Xpress Engine: documentación de diseño</title>
 <style>
 :root{--bg:#0d0f14;--card:#151922;--card2:#1b2030;--line:#262c3b;--text:#e7eaf1;--muted:#97a0b3;--accent:#5aa9ff;--ok:#3ecf8e;--warn:#f0b429;--bad:#ff6b6b;--violet:#a78bfa;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
 @media (prefers-color-scheme: light){:root{--bg:#f5f6f9;--card:#fff;--card2:#f0f2f7;--line:#e1e5ec;--text:#1a2030;--muted:#5a6478;--accent:#1f6fd1;--ok:#11734b;--warn:#875600;--bad:#c53030;--violet:#6d4fd6}}
@@ -87,7 +87,7 @@ footer{margin-top:72px;color:var(--muted);font-size:13px}
 <body>
 <div class="layout">
 <nav>
-<a class="brand" href="#top">Xpress Copy Engine</a>
+<a class="brand" href="#top">Xpress Engine</a>
 <a href="#que-es">Qué es</a>
 <a href="#conceptos">Conceptos</a>
 <a href="#arquitectura">Arquitectura</a>
@@ -111,7 +111,7 @@ footer{margin-top:72px;color:var(--muted);font-size:13px}
 <header class="hero">
 <div class="eyebrow">DISEÑO · BORRADOR v1 · 2026-12-02</div>
 <h1>Copiar a muchos destinos a la vez, sin cuellos de botella.</h1>
-<p class="lead">Xpress Copy Engine es el motor de copia de Xpress Copier, extraído, limpio y modular. Con él, cualquiera puede crear su propio copiador escribiendo solo la interfaz.</p>
+<p class="lead">Xpress Engine es el motor de copia de Xpress Copier, extraído, limpio y modular. Con él, cualquiera puede crear su propio copiador escribiendo solo la interfaz.</p>
 <p><a href="proceso-animado.html" style="color:var(--accent)">▶ Ver el proceso en vivo: un copiador WPF tirando ficheros sin parar</a></p>
 </header>
 
@@ -512,7 +512,7 @@ engine.Copy([<span class="s">@"D:\Fotos"</span>], [externo, usb], <span class="k
 <p>Antes de la interfaz real, una app de terminal sencilla y bonita, hecha con <b>Spectre.Console</b>. Funciona igual en Windows, macOS y Linux y sirve para probar el engine con discos reales y ver si hay cuellos de botella.</p>
 <div class="term">
 <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="tm" style="margin-left:10px">xcopy-tui</span></div>
-<div class="body"><span class="tb">╭─ Xpress Copy Engine ─────────────────────────────────────────── RAM 1.2/2.0 GB ─╮</span>
+<div class="body"><span class="tb">╭─ Xpress Engine ─────────────────────────────────────────── RAM 1.2/2.0 GB ─╮</span>
 <span class="tb">│</span> Origen  <span class="tv">D:\Series\The Show\T01</span>   lector compartido <span class="tg">148 MB/s</span>  lecturas <span class="ty">1/1</span>       <span class="tb">│</span>
 <span class="tb">├─────────────────────────────────────────────────────────────────────────────────┤</span>
 <span class="tb">│</span> <span class="tg">●</span> E:\  disco     <span class="tg">██████████████████░░░░░░</span>  76%  <span class="tg">121 MB/s</span>  ETA 00:38  <span class="tm">shared</span>     <span class="tb">│</span>

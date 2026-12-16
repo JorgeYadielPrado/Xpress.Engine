@@ -35,11 +35,11 @@ internal static class TodayReport
             <!DOCTYPE html>
             <html lang="{{Hosting.ServerCulture.Current.Name}}"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Xpress Copy · {{E(day.Date)}}</title>
+            <title>Xpress Engine · {{E(day.Date)}}</title>
             <style>{{Css}}</style></head>
             <body><div class="wrap">
             <header class="top">
-              <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Xpress Copy</div>
+              <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Xpress Engine</div>
               <div class="when">{{E(HostTexts.Format("TodayGenerated", generated.Day, Month(generated.Month), Clock(generated)))}}</div>
             </header>
             <h1>{{E(title)}}</h1>
@@ -132,7 +132,7 @@ internal static class TodayReport
         h.Append("</section>");
 
         h.Append("""
-            <footer>Xpress Copy</footer>
+            <footer>Xpress Engine</footer>
             </div>
             <script>
             // Pestañas: una a la vista. Al imprimir, las dos y todo desplegado.

@@ -74,6 +74,6 @@ public sealed class TelegramHostOptions
         var root = OperatingSystem.IsMacOS()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
             : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return Path.Combine(root, "Xpress Copy", "telegram");
+        return Path.Combine(root, "Xpress Engine", "telegram");
     }
 }

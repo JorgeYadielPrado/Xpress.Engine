@@ -157,7 +157,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     private void RefreshOnce()
     {
         IReadOnlyList<string> ids;
-        try { ids = _wpd.Devices(); }
+        try { ids = [.. _wpd.Devices().Where(id => !IsDiskVolume(id))]; }
         catch (Exception e)   // sin WPD no hay teléfonos; se avisa una vez y se sigue probando
         {
             Report("WPD", ref _listError, e);
@@ -217,6 +217,15 @@ public sealed class MtpDeviceProvider : IDeviceProvider
             else Report(id, ref entry.Error, error);
         }
     }
+
+    /// <summary>
+    /// Un volumen de disco que Windows también enseña como dispositivo portátil: memorias USB, tarjetas
+    /// y discos con letra (<c>\\?\swd#wpdbusenum#_??_usbstor#…</c>). No son teléfonos: ya los lista
+    /// el proveedor de discos, y abrirlos por WPD falla cuando el volumen cambia («no se encuentra el
+    /// archivo»). Un teléfono por MTP tiene su propio identificador USB (<c>\\?\usb#vid_…</c>).
+    /// </summary>
+    internal static bool IsDiskVolume(string pnpId) =>
+        pnpId.Contains("#wpdbusenum#_??_", StringComparison.OrdinalIgnoreCase);
 
     private void Report(string name, ref string? last, Exception e)
     {

@@ -7,7 +7,7 @@
     { group: { es: 'Empezar', en: 'Start' }, items: [
       ['docs', 'Inicio de la documentación', 'Documentation home'],
     ] },
-    { group: { es: 'La app Xpress Copy', en: 'The Xpress Copy app' }, items: [
+    { group: { es: 'La app Xpress Engine Demo', en: 'The Xpress Engine Demo app' }, items: [
       ['app', 'Primeros pasos', 'Getting started'],
       ['app-destinos', 'Destinos', 'Targets'],
       ['app-tirar', 'Tirar: modos y estructura', 'Dropping: modes and structure'],

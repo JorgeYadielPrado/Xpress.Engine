@@ -108,7 +108,7 @@
   <data name="SettingsUnknownLanguage" xml:space="preserve"><value>Idioma desconocido: {0}</value></data>
   <data name="NotePeerCopying" xml:space="preserve"><value>{0} está copiando a {1} por la red</value></data>
   <data name="NotePairCodeCreated" xml:space="preserve"><value>Red: código para emparejar creado (vale 5 minutos)</value></data>
-  <data name="PeerNotXpress" xml:space="preserve"><value>No es una app de Xpress Copy.</value></data>
+  <data name="PeerNotXpress" xml:space="preserve"><value>No es una app de Xpress Engine.</value></data>
   <data name="PeerIsSelf" xml:space="preserve"><value>Es este mismo equipo.</value></data>
   <data name="PairCodeRejected" xml:space="preserve"><value>El código no es correcto o ya caducó: pide otro en el otro equipo.</value></data>
   <data name="PeerBadAnswer" xml:space="preserve"><value>El otro equipo no respondió bien.</value></data>
@@ -303,7 +303,7 @@
   <data name="ConsoleListening" xml:space="preserve"><value>xpress-engine-server escuchando en http://127.0.0.1:{0}{1}</value></data>
   <data name="ConsoleNoNetwork" xml:space="preserve"><value> (sin red)</value></data>
   <data name="ConsoleAgentPort" xml:space="preserve"><value> y en el puerto {0} para otros equipos</value></data>
-  <data name="LogZipName" xml:space="preserve"><value>Registro Xpress Copy {0}.zip</value></data>
+  <data name="LogZipName" xml:space="preserve"><value>Registro Xpress Engine {0}.zip</value></data>
   <data name="NoteMounted" xml:space="preserve"><value>{0} se montó solo</value></data>
   <data name="NoteMountFailed" xml:space="preserve"><value>{0}: no se pudo montar ({1})</value></data>
   <data name="NoteMountTimedOut" xml:space="preserve"><value>{0}: el montaje no respondió</value></data>

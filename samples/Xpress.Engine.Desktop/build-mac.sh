@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Xpress Copy para macOS: el .app y el .dmg. De momento los dos procesos .NET van
+# Xpress Engine Demo para macOS: el .app y el .dmg. De momento los dos procesos .NET van
 # framework-dependent: el Mac de pruebas necesita .NET 11 + ASP.NET Core Runtime 11.
 #   ./build-mac.sh                  → Apple Silicon (M1, M2…)
 #   ./build-mac.sh --intel          → Mac con Intel (necesita: rustup target add x86_64-apple-darwin)

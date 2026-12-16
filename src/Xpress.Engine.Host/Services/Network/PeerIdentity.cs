@@ -54,7 +54,7 @@ internal sealed class PeerIdentity
         if (certificate is null)
         {
             using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-            var request = new CertificateRequest($"CN=Xpress Copy {id:N}", key, HashAlgorithmName.SHA256);
+            var request = new CertificateRequest($"CN=Xpress Engine {id:N}", key, HashAlgorithmName.SHA256);
             using var created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(20));
             var pfx = created.Export(X509ContentType.Pkcs12);
             File.WriteAllBytes(certFile, pfx);

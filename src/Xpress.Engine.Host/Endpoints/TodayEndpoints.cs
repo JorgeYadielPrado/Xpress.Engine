@@ -19,7 +19,7 @@ internal static class TodayEndpoints
             var day = Today.Of(ServerPaths.HistoryDir);
             try
             {
-                var path = Path.Combine(ServerPaths.DownloadsFolder(), $"Xpress Copy {day.Date}.html");
+                var path = Path.Combine(ServerPaths.DownloadsFolder(), $"Xpress Engine {day.Date}.html");
                 File.WriteAllText(path, TodayReport.Html(day, now));
                 shell.Reveal(path);
                 return Results.Ok(new PathResult(path));
