@@ -12,6 +12,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublishAot>true</PublishAot>
     <IsPackable>false</IsPackable>
+    <!-- El motor aún serializa Journal e Historia por reflexión (el spike de JSON
+         por source generation de docs/plan-aot.md está pendiente). Esta muestra no
+         usa journal ni historial, así que se silencia el análisis de trim/AOT de
+         esas rutas; si algún día se usan bajo AOT, har falta el source generation. -->
+    <NoWarn>$(NoWarn);IL2026;IL3050;IL3055;IL3056;IL3057</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
