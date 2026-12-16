@@ -9,7 +9,7 @@ using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Bindings.C;
 
-internal static unsafe class NativeBindings
+internal static class NativeBindings
 {
     private const int LogMax = 80;
 
@@ -22,13 +22,13 @@ internal static unsafe class NativeBindings
     // ---------- versión ----------
 
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Version")]
-    public static int Version(byte* buf, int cap) => Write(buf, cap, "xpress-bindings 0.9.0 (motor " + typeof(CopyEngine).Assembly.GetName().Version + ")");
+    public static unsafe int Version(byte* buf, int cap) => Write(buf, cap, "xpress-bindings 0.9.0 (motor " + typeof(CopyEngine).Assembly.GetName().Version + ")");
 
     // ---------- discos ----------
 
     // JSON: [{"root":"C:\\","label":"Sistema","free":123,"total":456}]
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Drives")]
-    public static int Drives(byte* buf, int cap)
+    public static unsafe int Drives(byte* buf, int cap)
     {
         var sb = new StringBuilder("[");
         var first = true;
@@ -54,7 +54,7 @@ internal static unsafe class NativeBindings
 
     // JSON: {"path":"...","entries":[{"name":"x","dir":true,"len":0}]}
     [UnmanagedCallersOnly(EntryPoint = "Xpress_List")]
-    public static int List(byte* pathPtr, byte* buf, int cap)
+    public static unsafe int List(byte* pathPtr, byte* buf, int cap)
     {
         var path = Read(pathPtr);
         if (string.IsNullOrEmpty(path)) return Write(buf, cap, "{\"entries\":[]}");
@@ -79,7 +79,7 @@ internal static unsafe class NativeBindings
     // ---------- motor y destinos ----------
 
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Create")]
-    public static int Create(byte* err, int cap)
+    public static unsafe int Create(byte* err, int cap)
     {
         lock (Gate)
         {
@@ -98,7 +98,7 @@ internal static unsafe class NativeBindings
 
     // JSON de destinos según el snapshot del motor: [{"id":1,"root":"...","bps":12.5}]
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Targets")]
-    public static int Targets(byte* buf, int cap)
+    public static unsafe int Targets(byte* buf, int cap)
     {
         lock (Gate)
         {
@@ -125,7 +125,7 @@ internal static unsafe class NativeBindings
     // Empieza una tirada: «source» hacia las raíces de «dests» (separadas por \n).
     // Devuelve 0 y arranca la bomba de eventos, o -1 con el motivo en «err».
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Copy")]
-    public static int Copy(byte* sourcePtr, byte* destsPtr, byte* err, int cap)
+    public static unsafe int Copy(byte* sourcePtr, byte* destsPtr, byte* err, int cap)
     {
         var source = Read(sourcePtr);
         var dests = Read(destsPtr)
@@ -155,7 +155,7 @@ internal static unsafe class NativeBindings
     //        "skipped":0,"running":1,"pending":3,"bytes":100,"bytesDone":50,
     //        "finished":false,"paused":false}
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Progress")]
-    public static int Progress(byte* buf, int cap)
+    public static unsafe int Progress(byte* buf, int cap)
     {
         lock (Gate)
         {
@@ -201,7 +201,7 @@ internal static unsafe class NativeBindings
 
     // JSON: ["línea 1","línea 2", …] con las últimas «LogMax» líneas del motor.
     [UnmanagedCallersOnly(EntryPoint = "Xpress_Log")]
-    public static int LogDump(byte* buf, int cap)
+    public static unsafe int LogDump(byte* buf, int cap)
     {
         lock (Gate)
         {
@@ -266,10 +266,10 @@ internal static unsafe class NativeBindings
         }
     }
 
-    private static string Read(byte* ptr) =>
+    private static unsafe string Read(byte* ptr) =>
         ptr == null ? string.Empty : Marshal.PtrToStringUTF8((nint)ptr) ?? string.Empty;
 
-    private static int Write(byte* buf, int cap, string s)
+    private static unsafe int Write(byte* buf, int cap, string s)
     {
         if (buf == null || cap <= 0) return -1;
         Span<byte> span = new(buf, cap);
@@ -279,7 +279,7 @@ internal static unsafe class NativeBindings
         return n;
     }
 
-    private static int WriteErr(byte* err, int cap, string message)
+    private static unsafe int WriteErr(byte* err, int cap, string message)
     {
         Write(err, cap, message);
         return -1;
