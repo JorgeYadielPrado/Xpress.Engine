@@ -1,8 +1,9 @@
 Xpress.Engine.Platform.CopyPipe : static class
 Xpress.Engine.Platform.CopyPipe.static SendAsync(string name, Xpress.Engine.Platform.PipeCopy copy, System.Threading.CancellationToken ct = null) -> System.Threading.Tasks.Task<string>
-Xpress.Engine.Platform.CopyPipe.static Start(Xpress.Engine.Copy.CopyEngine engine, string name, System.Func<Xpress.Engine.Platform.PipeCopy, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target>> resolve, System.Threading.CancellationToken ct, Xpress.Engine.Copy.CopyOptions? options = null, System.Action<Xpress.Engine.Copy.CopyJob, Xpress.Engine.Platform.PipeCopy>? started = null) -> System.Threading.Tasks.Task
+Xpress.Engine.Platform.CopyPipe.static Start(Xpress.Engine.Copy.CopyEngine engine, string name, System.Func<Xpress.Engine.Platform.PipeCopy, System.Collections.Generic.IReadOnlyList<Xpress.Engine.Copy.Target>> resolve, System.Threading.CancellationToken ct, Xpress.Engine.Copy.CopyOptions? options = null, System.Action<Xpress.Engine.Copy.CopyJob, Xpress.Engine.Platform.PipeCopy>? started = null, System.Func<Xpress.Engine.Platform.PipeCopy, string>? favorite = null) -> System.Threading.Tasks.Task
 Xpress.Engine.Platform.PipeCopy : sealed record
 Xpress.Engine.Platform.PipeCopy..ctor(System.Collections.Generic.IReadOnlyList<string> Sources, string? Target)
+Xpress.Engine.Platform.PipeCopy.Favorite { get; init; } -> bool
 Xpress.Engine.Platform.PipeCopy.Sources { get; init; } -> System.Collections.Generic.IReadOnlyList<string>
 Xpress.Engine.Platform.PipeCopy.Target { get; init; } -> string?
 Xpress.Engine.Platform.RecycleBin : static class

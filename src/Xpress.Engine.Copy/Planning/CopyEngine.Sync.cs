@@ -113,15 +113,59 @@ public sealed partial class CopyEngine
         var files = Planner.Expand(list, VolumeFor, FileFilter, Texts);
         return [.. to.Distinct().Select(target =>
         {
+            if (options.Mode == CopyMode.Copy) return PlanCopy(target, files, options);
             var work = ComputeSync(target, list, files, options, VolumeFor);
             string Rel(string path) => TargetPaths.Relative(work.Root, path);
-            var copy = options.Mode == CopyMode.Copy
-                ? files.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length))
-                : work.Copy.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length));
+            var copy = work.Copy.Select(f => new SyncFile(StructureResolver.Relative(f, StructureFor(options, target), options.OnlyFiles), f.Length));
             return new SyncPlan(target.Id, work.Root, [.. work.Scopes.Select(Rel)],
                 [.. work.Delete.Select(d => new SyncFile(Rel(d.Path), d.Length))],
                 [.. work.Move.Select(m => new SyncMove(Rel(m.From), Rel(m.To), m.Length))],
                 work.Refused is null ? [.. copy] : [], work.Refused?.Text) { RefusedCode = work.Refused?.Code };
         })];
+    }
+
+    /// <summary>
+    /// Copiar (no borra ni mueve): lo que de verdad se copiaría, con las mismas reglas que la copia.
+    /// Lo idéntico (con <see cref="CopyOptions.SkipIdentical"/>), lo vacío (sin
+    /// <see cref="EngineOptions.CopyEmptyFiles"/>) y lo que otro trabajo ya escribe se quedan fuera.
+    /// No tiene alcance: copiar nunca toca lo que ya hay, así que la raíz no se rechaza.
+    /// </summary>
+    private SyncPlan PlanCopy(Target target, IReadOnlyList<SourceFile> files, CopyOptions options)
+    {
+        string root;
+        HashSet<string> busy;
+        lock (Sync)
+        {
+            if (!target.IsConnected)
+            {
+                var reason = Texts.Reason(ReasonCode.TargetNotConnected);
+                return new SyncPlan(target.Id, target.Root, [], [], [], [], reason.Text) { RefusedCode = reason.Code };
+            }
+            root = target.Root;
+            busy = _state.ActiveDestinations.Keys.ToHashSet(Planner.PathComparer);
+        }
+        var structure = StructureFor(options, target);
+        var wanted = files
+            .Where(f => f.Length > 0 || Options.CopyEmptyFiles)
+            .Select(f => (File: f, Rel: StructureResolver.Relative(f, structure, options.OnlyFiles)))
+            .Select(x => (x.File, x.Rel, Full: TargetPaths.Combine(root, x.Rel)))
+            .Where(x => !busy.Contains(x.Full))
+            .ToList();
+        try
+        {
+            var stats = options.SkipIdentical ? TreeOf(target).Stat([.. wanted.Select(x => x.Full)]) : null;
+            var copy = new List<SyncFile>();
+            for (var i = 0; i < wanted.Count; i++)
+            {
+                if (stats?[i] is { } there && Planner.IsIdentical(wanted[i].File, there, options.IdenticalTolerance)) continue;
+                copy.Add(new SyncFile(wanted[i].Rel, wanted[i].File.Length));
+            }
+            return new SyncPlan(target.Id, root, [], [], [], copy, null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            var reason = Texts.Reason(ReasonCode.TargetUnreadable, e.Message);
+            return new SyncPlan(target.Id, root, [], [], [], [], reason.Text) { RefusedCode = reason.Code };
+        }
     }
 }

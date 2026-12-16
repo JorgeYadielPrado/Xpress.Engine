@@ -18,6 +18,8 @@ public static class ShellPipe
         var feed = app.Services.GetRequiredService<EventFeed>();
         var jobs = app.Services.GetRequiredService<JobRegistry>();
         var options = app.Services.GetRequiredService<XpressEngineHostOptions>();
+        var favorites = app.Services.GetRequiredService<FavoriteService>();
+        var copyOptions = new CopyOptions { StructureOf = t => settings.StructureFor(devices.DeviceOf(t.Root)?.Kind) };
 
         var listening = CopyPipe.Start(engine, pipeName, copy =>
             {
@@ -30,13 +32,21 @@ public static class ShellPipe
                 return device is null ? [] : [AutoAttach.Activate(engine, settings, device, options)];
             },
             app.Lifetime.ApplicationStopping,
-            new CopyOptions { StructureOf = t => settings.StructureFor(devices.DeviceOf(t.Root)?.Kind) },
+            copyOptions,
             (job, copy) =>
             {
                 jobs.Add(job);
+                favorites.Record(copy.Sources, job.Targets, copyOptions);
                 var to = copy.Target is null ? HostTexts.Get("PipeAllTargets")
                     : devices.NameOf(engine.Targets.Where(t => DevicePaths.IsUnder(Path.GetFullPath(copy.Target), t.Root)).MaxBy(t => t.Root.Length)?.Root ?? copy.Target);
                 feed.Note(HostTexts.Format("NoteShellCopy", Format.Describe([.. copy.Sources]), to), "acc");
+            },
+            // Clic derecho en el explorador de ficheros, «Añadir a favoritos».
+            copy =>
+            {
+                var error = favorites.AddFromShell(copy.Sources);
+                if (error is null) feed.Note(HostTexts.Format("NoteFavoriteAdded", Format.Describe([.. copy.Sources])), "acc");
+                return error;
             });
         app.Services.GetRequiredService<HostTasks>().Track(listening);
         Console.WriteLine(HostTexts.Format("ConsolePipe", pipeName));

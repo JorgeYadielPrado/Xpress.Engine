@@ -70,6 +70,10 @@ export type WorkState = Api.WorkItemView['state'];
 /** Lo hecho hoy (GET /api/today). Fechas en UTC. */
 export type DayView = Api.DayView;
 export type DayDevice = Api.DayDevice;
+/** Algo que se copia a menudo (de origen) o a dónde (de destino). Copiar con él nunca borra. */
+export type Favorite = Api.FavoriteView;
+/** Una tirada reciente, tal como se pidió. */
+export type Recent = Api.RecentView;
 
 /** Trabajadores de un lector, como mucho. */
 export const maxReaderWorkers = 5;
@@ -251,6 +255,19 @@ export const api = {
   loadSession: (name: string) => call<void>(`/sessions/${encodeURIComponent(name)}/load`, { method: 'POST' }),
   deleteSession: (name: string) => call<void>(`/sessions/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   /** Lo hecho hoy, del historial del engine. */
+  favorites: () => call<Favorite[]>('/favorites'),
+  addFavorite: (body: { kind: 'source'; paths: string[]; name?: string } | { kind: 'target'; targetId: number; folder?: string; name?: string }) =>
+    call<Favorite>('/favorites', { method: 'POST', body: JSON.stringify(body) }),
+  updateFavorite: (id: string, change: { name?: string; index?: number }) =>
+    call<Favorite>(`/favorites/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) }),
+  deleteFavorite: (id: string) => call<void>(`/favorites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** De origen: a esos destinos (sin ellos, a los activos). De destino: esas rutas a él. */
+  copyFavorite: (id: string, body: { targetIds?: number[]; paths?: string[] }) =>
+    call<Api.JobStarted>(`/favorites/${encodeURIComponent(id)}/copy`, { method: 'POST', body: JSON.stringify(body) }),
+  previewFavorite: (id: string, targetIds: number[]) =>
+    call<SyncPreview[]>(`/favorites/${encodeURIComponent(id)}/preview`, { method: 'POST', body: JSON.stringify({ targetIds }) }),
+  recent: (limit = 20) => call<Recent[]>(`/recent?limit=${limit}`),
+  deleteRecent: (id: string) => call<void>(`/recent/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   today: () => call<DayView>('/today'),
   /** Guarda el día en un HTML en Descargas y lo muestra en el Finder / Explorador. */
   switchReader: (root: string, to: string) =>

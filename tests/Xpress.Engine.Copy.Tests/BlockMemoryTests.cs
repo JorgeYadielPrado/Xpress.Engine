@@ -167,7 +167,9 @@ public sealed class BlockMemoryTests
         hang.SetResult();   // el disco «vuelve»: la escritura abandonada termina y suelta su búfer
 
         await WaitUntilAsync(() => Rented(pool) == 0);
-        Assert.True(engine.Ram.ReleaseIdle());
+        // Tras 2 s sin trabajo el engine ya vacía los pools él solo (TelemetryService): en un equipo
+        // lento puede adelantarse y entonces aquí no queda nada que soltar. Lo que importa es que vuelva.
+        engine.Ram.ReleaseIdle();
         Assert.Equal(0, pool.NativeLive);
     }
 

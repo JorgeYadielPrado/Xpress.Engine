@@ -308,4 +308,13 @@
   <data name="NoteMountFailed" xml:space="preserve"><value>{0}: no se pudo montar ({1})</value></data>
   <data name="NoteMountTimedOut" xml:space="preserve"><value>{0}: el montaje no respondió</value></data>
   <data name="NoteMountUnavailable" xml:space="preserve"><value>No se pueden montar discos solos: falta udisksctl</value></data>
+  <data name="FavoriteNothing" xml:space="preserve"><value>Elige las carpetas o ficheros que guardar como favorito.</value></data>
+  <data name="FavoriteSourceMissing" xml:space="preserve"><value>Ya no existe: {0}</value></data>
+  <data name="FavoriteNoDevice" xml:space="preserve"><value>No se conoce ese dispositivo: conéctalo para guardarlo como favorito.</value></data>
+  <data name="FavoriteFolderOf" xml:space="preserve"><value>{0} en {1}</value></data>
+  <data name="FavoriteUnknownKind" xml:space="preserve"><value>Tipo de favorito desconocido: {0}</value></data>
+  <data name="FavoriteGone" xml:space="preserve"><value>Ese favorito ya no existe.</value></data>
+  <data name="FavoriteNotConnected" xml:space="preserve"><value>{0} no está conectado.</value></data>
+  <data name="NoteFavoriteAdded" xml:space="preserve"><value>Añadido a favoritos: {0}</value></data>
+  <data name="RecentGone" xml:space="preserve"><value>Esa tirada ya no está en Recientes.</value></data>
 </root>

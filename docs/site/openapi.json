@@ -1943,6 +1943,329 @@
         }
       }
     },
+    "/api/favorites": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FavoriteView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/favorites/{id}": {
+      "patch": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/favorites/{id}/copy": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/favorites/{id}/preview": {
+      "post": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SyncPreview"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recent": {
+      "get": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecentView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recent/{id}": {
+      "delete": {
+        "tags": [
+          "Xpress.Engine.Host.Tests"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/remove/preview": {
       "post": {
         "tags": [
@@ -3243,6 +3566,178 @@
         },
         "description": "Carpeta nueva, renombrar y borrar desde el explorador."
       },
+      "FavoriteCopyRequest": {
+        "type": "object",
+        "properties": {
+          "targetIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Copiar con un favorito. De origen: a TargetIds (sin ellos, a los destinos activos,\ncomo al soltar). De destino: Paths a ese dispositivo o carpeta."
+      },
+      "FavoriteRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "source",
+              "target"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Guardar un favorito. De origen: Paths. De destino: TargetId (el\ndestino activo cuyo dispositivo se guarda) o DeviceId, y Folder\nsi es una carpeta suya (relativa a su ra\u00EDz)."
+      },
+      "FavoriteUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "index": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Renombrar un favorito o cambiarlo de sitio (Index: su nueva posici\u00F3n)."
+      },
+      "FavoriteView": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "paths",
+          "available",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Su identificador."
+          },
+          "name": {
+            "type": "string",
+            "description": "Nombre para ense\u00F1ar (lo elige el usuario)."
+          },
+          "kind": {
+            "enum": [
+              "source",
+              "target"
+            ],
+            "type": "string",
+            "description": "De origen o de destino."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "De origen: las rutas que se copian."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "De destino: el identificador estable del dispositivo (string Device.Id)."
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "De destino: la carpeta dentro del dispositivo, o null para el dispositivo entero."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Se puede usar ya: las rutas de origen existen, o el dispositivo est\u00E1 conectado."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "De origen: las rutas que ya no existen."
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "De destino: el destino activo de ese dispositivo, si lo est\u00E1.",
+            "format": "int32"
+          },
+          "lastUsed": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "La \u00FAltima vez que se copi\u00F3 con \u00E9l (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Un favorito. De origen (\u0060source\u0060): carpetas o ficheros que se copian a menudo; copiar nunca\nborra, y cada destino recibe solo lo que le falta o cambi\u00F3. De destino (\u0060target\u0060): un\ndispositivo y, si se eligi\u00F3, una carpeta suya."
+      },
       "FeedItem": {
         "required": [
           "seq",
@@ -4316,6 +4811,112 @@
           }
         },
         "description": "Un lector activo: un volumen de origen que se est\u00E1 leyendo."
+      },
+      "RecentTargetView": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El dispositivo (string Device.Id), si se sabe."
+          },
+          "name": {
+            "type": "string",
+            "description": "Su nombre cuando se tir\u00F3."
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "El destino activo de ese dispositivo ahora, si lo est\u00E1.",
+            "format": "int32"
+          }
+        },
+        "description": "Un destino de una tirada reciente."
+      },
+      "RecentView": {
+        "required": [
+          "id",
+          "at",
+          "name",
+          "paths",
+          "targets",
+          "mode",
+          "onlyFiles",
+          "explorer",
+          "moved",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Su identificador."
+          },
+          "at": {
+            "type": "string",
+            "description": "Cu\u00E1ndo (UTC).",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "description": "Lo tirado, para ense\u00F1arlo (el nombre de lo \u00FAnico tirado, o cu\u00E1ntas cosas)."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Las rutas tiradas."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentTargetView"
+            },
+            "description": "A qu\u00E9 dispositivos."
+          },
+          "mode": {
+            "enum": [
+              "copy",
+              "differences",
+              "mirror",
+              "sync"
+            ],
+            "type": "string",
+            "description": "copy, differences, mirror o sync."
+          },
+          "onlyFiles": {
+            "type": "boolean",
+            "description": "Con \u00ABsolo ficheros\u00BB."
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Soltado en esa carpeta del explorador."
+          },
+          "explorer": {
+            "type": "boolean",
+            "description": "Soltado en el explorador."
+          },
+          "moved": {
+            "type": "boolean",
+            "description": "Fue mover: el origen ya no est\u00E1, no se puede repetir."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Las rutas siguen ah\u00ED."
+          }
+        },
+        "description": "Una tirada reciente, tal como se pidi\u00F3."
       },
       "RemovalStarted": {
         "required": [

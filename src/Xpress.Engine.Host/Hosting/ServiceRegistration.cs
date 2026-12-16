@@ -117,6 +117,8 @@ public static class ServiceRegistration
         var sessions = new Sessions(Settings.DataDir);
         sessions.TakePrevious(TimeSpan.FromHours(settings.SessionValidityHours));
         services.AddSingleton(sessions);
+        services.AddSingleton(new Favorites(Settings.DataDir));
+        services.AddSingleton(new Recents(Settings.DataDir));
         services.AddSingleton(settings);
         services.AddSingleton(options);
         services.TryAddSingleton<HistoryFile>();
@@ -159,6 +161,7 @@ public static class ServiceRegistration
         services.TryAddSingleton<DeviceCatalog>();
         services.TryAddSingleton<JobRegistry>();
         services.TryAddSingleton<CopyRequestResolver>();
+        services.TryAddSingleton<FavoriteService>();
         services.TryAddSingleton<DeleteService>();
         services.TryAddSingleton<ExplorerSessions>();
         services.TryAddSingleton<FolderWatches>();
