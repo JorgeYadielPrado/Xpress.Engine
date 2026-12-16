@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Bindings C del motor: con PublishAot, «dotnet publish -r win-x64» sale una
+       librería nativa (motor.dll) que la UI en C carga con LoadLibrary y llama
+       como a cualquier DLL de C. Sin .NET instalado en la máquina donde corre.
+       En Windows el enlace de NativeAOT usa el compilador de MSVC: por eso la
+       DLL la compila la acción «Desktop C · motor nativo» de GitHub y aquí solo
+       se compila la UI (que solo necesita gcc de MSYS2 y SDL2). -->
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Bindings.C</RootNamespace>
+    <AssemblyName>motor</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Xpress.Engine.Copy\Xpress.Engine.Copy.csproj" />
+  </ItemGroup>
+
+</Project>

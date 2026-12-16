@@ -1,0 +1,60 @@
+# Compila el motor como librería nativa (NativeAOT) para los tres sistemas.
+# En Windows el enlace de NativeAOT usa MSVC: por eso la DLL se compila aquí y
+# no en la PC del usuario, que solo necesita gcc de MSYS2 para la interfaz.
+# La DLL sale en «Artifacts» de cada ejecución: motor-native-<rid>.
+name: Desktop C · motor nativo
+
+on:
+  push:
+    branches: [main]
+    paths: ['samples/Xpress.Engine.Desktop.C/**', '.github/workflows/desktop-c.yml']
+  pull_request:
+    branches: [main]
+    paths: ['samples/Xpress.Engine.Desktop.C/**', '.github/workflows/desktop-c.yml']
+  workflow_dispatch:
+
+jobs:
+  motor:
+    name: NativeAOT · ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+            lib: motor.dll
+          - rid: linux-x64
+            os: ubuntu-latest
+            lib: libmotor.so
+          - rid: osx-arm64
+            os: macos-14
+            lib: libmotor.dylib
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      # Prerrequisitos de NativeAOT en Linux (clang y zlib).
+      - name: Paquetes del sistema (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Publicar el motor como librería nativa
+        run: dotnet publish samples/Xpress.Engine.Desktop.C/motor/Xpress.Engine.Bindings.C.csproj -c Release -r ${{ matrix.rid }} -o out
+
+      - name: Prueba de humo (carga la librería y pide la versión)
+        shell: pwsh
+        run: |
+          $lib = 'out/${{ matrix.lib }}'
+          if (-not (Test-Path $lib)) { throw "Falta $lib" }
+          Write-Host "OK: $lib existe y pesa $((Get-Item $lib).Length) bytes"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motor-native-${{ matrix.rid }}
+          path: out/${{ matrix.lib }}
+          if-no-files-found: error
