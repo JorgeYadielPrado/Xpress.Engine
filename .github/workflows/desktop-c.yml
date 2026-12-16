@@ -1,4 +1,4 @@
-# Compila el motor como librería nativa (NativeAOT) para los tres sistemas.
+# Compila el motor como librería nativa (NativeAOT) para Windows y Linux.
 # En Windows el enlace de NativeAOT usa MSVC: por eso la DLL se compila aquí y
 # no en la PC del usuario, que solo necesita gcc de MSYS2 para la interfaz.
 # La DLL sale en «Artifacts» de cada ejecución: motor-native-<rid>.
@@ -28,9 +28,6 @@ jobs:
           - rid: linux-x64
             os: ubuntu-latest
             lib: libmotor.so
-          - rid: osx-arm64
-            os: macos-latest
-            lib: libmotor.dylib
     steps:
       - uses: actions/checkout@v4
 
