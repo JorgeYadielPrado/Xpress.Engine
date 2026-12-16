@@ -240,19 +240,21 @@ internal static unsafe class NativeBindings
         pump?.Cancel();
         pump = new CancellationTokenSource();
         var ct = pump.Token;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await foreach (var e in j.ReadEventsAsync(ct))
-                    Remember(eng.Describe(e));
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex) { Remember(ex.Message); }
-        }, ct);
+        _ = PumpAsync(eng, j, ct);
         _ = j.Completion.ContinueWith(
             t => Remember(t.IsFaulted ? t.Exception?.Message ?? "La tirada falló." : eng.Describe(new JobFinished(j.Id, t.Result))),
             CancellationToken.None);
+    }
+
+    private static async Task PumpAsync(CopyEngine eng, CopyJob j, CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var e in j.ReadEventsAsync(ct))
+                Remember(eng.Describe(e));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Remember(ex.Message); }
     }
 
     private static void Remember(string line)
