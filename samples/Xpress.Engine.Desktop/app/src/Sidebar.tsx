@@ -36,12 +36,16 @@ export function Sidebar(p: {
   const [width, setWidth] = useState(savedSidebarWidth);
   const [folded, setFolded] = useState<string[]>(savedFolded);
   const [recentOpen, setRecentOpen] = useState<{ x: number; y: number } | null>(null);
+  // La reciente del desplegable cuyo menú está abierto: el desplegable sigue a la vista y ella marcada.
+  const [recentPicked, setRecentPicked] = useState<string | null>(null);
 
   useEffect(() => {
     if (!recentOpen) return;
-    const close = () => setRecentOpen(null);
+    const close = () => { setRecentOpen(null); setRecentPicked(null); };
+    const keys = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
+    window.addEventListener('keydown', keys);
+    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', keys); };
   }, [recentOpen]);
 
   const fold = (id: string) => {
@@ -93,6 +97,8 @@ export function Sidebar(p: {
             onClick={() => p.openPeer(peer.id)}><Icon name="computer" size={17} /></button>
         ))}
         <button className={on('today') ? 'on' : ''} data-tip="Hoy" data-tip-right="" aria-label="Hoy" onClick={() => p.goTo('today')}><Icon name="chart" size={17} /></button>
+        {/* Solo lo del medio (recientes y favoritos) se desplaza; Destinos y lo de abajo se quedan quietos. */}
+        <div className="rmid">
         {p.recents.length > 0 && (
           <button className={recentOpen ? 'on' : ''} data-tip="Recientes" data-tip-right="" aria-label="Recientes"
             onMouseDown={e => e.stopPropagation()}
@@ -113,7 +119,7 @@ export function Sidebar(p: {
             {p.favorites.length === 0 && <span className="rdrop"><Icon name="folderStar" size={17} /></span>}
           </div>
         )}
-        <span className="grow" />
+        </div>
         {!p.online && <span className="offline" data-tip="Sin conexión con el engine" data-tip-right="" />}
         <button className={on('log') ? 'on' : ''} data-tip="Registro" data-tip-right="" aria-label="Registro" onClick={() => p.goTo('log')}>
           <Icon name="history" size={17} />
@@ -127,8 +133,14 @@ export function Sidebar(p: {
           <div className="menu" role="menu" style={{ left: recentOpen.x, top: recentOpen.y }} onMouseDown={e => e.stopPropagation()}>
             <div className="menu-title">Recientes</div>
             {p.recents.slice(0, 10).map(r => (
-              <button key={r.id} role="menuitem" data-tip={recentTip(r)} data-tip-right=""
-                onClick={e => { setRecentOpen(null); p.onRecent(r, e.clientX, e.clientY); }}>
+              <button key={r.id} role="menuitem" className={recentPicked === r.id ? 'on' : ''} data-tip={recentTip(r)} data-tip-right=""
+                onClick={e => {
+                  // El menú de la reciente sale a su lado, como un submenú; el desplegable no se cierra.
+                  e.stopPropagation();
+                  const at = e.currentTarget.getBoundingClientRect();
+                  setRecentPicked(r.id);
+                  p.onRecent(r, at.right + 4, at.top - 4);
+                }}>
                 <Icon name={r.moved ? 'modeMove' : 'files'} size={13} />{r.name}<small className="grow-r">{when(r.at)}</small>
               </button>
             ))}
@@ -157,14 +169,17 @@ export function Sidebar(p: {
 
   return (
     <nav className="side" aria-label="Secciones" style={{ width }}>
-      <div className="stop">{toggle}</div>
-      <div className="sscroll">
+      {/* Destinos, los equipos y Hoy se quedan quietos; solo Favoritos y Recientes se desplazan. */}
+      <div className="stop">
+        {toggle}
         <div className="ssec">
           {item('targets', 'stack', 'Destinos', on('targets'), () => p.goTo('targets'))}
           {p.peers.map(peer => item(`peer-${peer.id}`, 'computer', peer.name, p.onPeerPage && p.peer === peer.id, () => p.openPeer(peer.id),
             peer.online ? undefined : <small>sin conexión</small>, peer.online ? '' : ' away'))}
           {item('today', 'chart', 'Hoy', on('today'), () => p.goTo('today'))}
         </div>
+      </div>
+      <div className="sscroll">
         {section('favorites', 'Favoritos', <>
           {p.favorites.map(f => (
             <button key={f.id} className={`sitem${f.available ? '' : ' away'}${p.dropFav === f.id ? ' drop' : ''}`}
@@ -179,7 +194,8 @@ export function Sidebar(p: {
         {p.recents.length > 0 && section('recent', 'Recientes', <>
           {p.recents.slice(0, 8).map(r => (
             <button key={r.id} className={`sitem${r.available && !r.moved ? '' : ' away'}`} data-tip={recentTip(r)} data-tip-right=""
-              onClick={e => p.onRecent(r, e.clientX, e.clientY)}
+              // Sin que el clic llegue a la ventana: allí cierra los menús, también el que se acaba de abrir.
+              onClick={e => { e.stopPropagation(); p.onRecent(r, e.clientX, e.clientY); }}
               onContextMenu={e => { e.preventDefault(); p.onRecent(r, e.clientX, e.clientY); }}>
               <Icon name={r.moved ? 'modeMove' : 'files'} size={15} /><span className="slabel">{r.name}</span><small>{when(r.at)}</small>
             </button>
