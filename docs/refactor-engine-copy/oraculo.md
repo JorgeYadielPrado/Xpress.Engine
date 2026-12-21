@@ -1,0 +1,145 @@
+# Oráculo del motor nuevo
+
+Los 390 tests de `tests/Xpress.Engine.Copy.Tests` describen lo que hace hoy el motor. Cada uno se
+asigna a la fase del plan (`plan-motor-nuevo.md`, §5) en la que el motor nuevo tiene que cumplirlo.
+Al portarlo se escribe como escenario del arnés diferencial (`tests/Xpress.Engine.Copy.Next.Tests/Oracle`)
+con **las mismas aserciones**, y corre contra el motor viejo y el nuevo.
+
+Si un test describe varias features, va a la fase de la última que necesita.
+
+## Por fase
+
+| Fase | Ficheros de tests | Tests |
+|---|---|---:|
+| F1 Copiar a un disco | `CopyTests` 8, `StructureTests` 6, `EmptyFileTests` 2, `ValidateTests` 5, `Recipes` 7 (cada receta se vuelve a pasar en la fase de su feature) | 28 |
+| F2 Varios discos | `SmallFileCopyTests` 11, `ThrottleTests` 1, `MemoryModeTests` 5, `MemoryPresetTests` 9, `BlockMemoryTests` 7, `BlockMemoryBenchmarks` 1, `PickOrderTests` 3, `SpeedTests` 9, `PerformanceTests` 9, `StressTests` 1, `CopyTests` 2 | 58 |
+| F3 Controlar | `WorkListTests` 9, `PauseStateTests` 7, `JobProgressTests` 8, `DeleteCancelTests` 5, `ListScaleTests` 1, `CopyTests` 4 | 34 |
+| F4 Fallos | `ResilienceTests` 4, `HardeningTests` 13, `StallTests` 7, `NetworkTests` 5, `ProgressAfterFailureTests` 3, `CopyTests` 1 | 33 |
+| F5 Desconexión | `DisconnectTests` 13, `RealDisconnectTests` 1, `SessionMarkerTests` 8, `DeviceNameTests` 2, `AliasTests` 2 | 26 |
+| F6 No cabe | `NoRoomTests` 15, `FreeSpaceSamplingTests` 6 | 21 |
+| F7 Mover | `MoveTests` 16, `RemoveDroppedTests` 9 | 25 |
+| F8 Sincronizar y clonar | `SyncTests` 11, `RecopyTests` 13, `PauseAllCloneTests` 6 | 30 |
+| F9 Sesión | `JournalTests` 10, `PhoneSessionTests` 3 | 13 |
+| F10 Explorador | `ExplorerTests` 37, `DeleteWhileCopyingTests` 4, `BrowserDriverTests` 6 | 47 |
+| F11 Progreso y lectores | `TargetSpeedTests` 1, `HistoryTests` 6, `ReaderControlTests` 4, `ReaderHelpTests` 4, `ReaderSwitchTests` 5, `LocalizationTests` 12 | 32 |
+| F12 MTP y drivers | `DriverContractTests` 3, `TargetDriverTests` 19, `MtpRootTests` 4, `ExtensibilityTests` 9, `UnbufferedTests` 4 | 39 |
+| F13 Corte | `FacadeTests` 4 | 4 |
+| **Total** | | **390** |
+
+`StressTests` es un solo test con muchas comprobaciones: entra en F2 con los invariantes de lectores y
+se amplía en cada fase con los de esa fase.
+
+## F1, test a test
+
+| Test viejo | Escenario | Estado |
+|---|---|---|
+| `CopyTests.Defaults_copy_a_folder_to_two_targets` | `A_folder_lands_whole_and_identical` (un disco; dos en F2) | portado |
+| `CopyTests.Partial_files_in_the_origin_are_never_copied` | `Partial_files_in_the_origin_are_never_copied` | portado |
+| `CopyTests.Last_write_time_is_preserved` | `The_date_of_each_file_is_kept` | portado |
+| `CopyTests.Second_run_skips_identical_files` | `Copying_again_skips_what_is_already_identical` | portado |
+| `CopyTests.Changed_file_is_copied_again_and_replaced_safely` | `A_changed_file_is_copied_again_and_replaced` | portado |
+| `CopyTests.FilesOnly_flattens_and_skips_name_collisions` | `Flattening_never_overwrites_a_file_with_the_same_name` | portado |
+| `CopyTests.Impossible_configurations_are_rejected_clearly` | `A_target_whose_root_does_not_exist_is_rejected_and_never_created` (la raíz) y `OptionsTests.Copy_rejects_a_throw_without_paths_or_targets`; lo de RAM y trozos, F2 | portado (lo de F1) |
+| `CopyTests.Defaults_match_the_design` | `OptionsTests.Defaults_match_the_design` (estructura, idénticos ±100 s, vacíos); memoria, trozos, lectura y reintentos se añaden en su fase | portado (lo de F1) |
+| `CopyTests.Shared_and_isolated_targets_…`, `Tiny_shared_ram_…` | F2 | — |
+| `CopyTests.Cancelled_file_…`, `Paused_targets_…`, `Shared_target_paused_…`, `Files_can_be_added_…` | F3 | — |
+| `CopyTests.Write_error_is_retried_…` | F4 | — |
+| `StructureTests.What_you_throw_lands_where_the_Copier_puts_it` (30 filas) | `What_is_thrown_lands_where_the_Copier_puts_it` | portado |
+| `StructureTests.Each_target_can_have_its_own_structure_…` | igual | portado |
+| `StructureTests.Two_files_with_the_same_name_never_overwrite_each_other` | `Flattening_never_overwrites_…` | portado |
+| `StructureTests.Delivered_files_are_recorded_by_their_path_…` | `Delivered_files_are_recorded_by_their_path_in_the_target` (arnés, los dos motores) | portado |
+| `StructureTests.A_bad_custom_folder_name_is_rejected`, `A_custom_folder_can_have_subfolders` | `OptionsTests` (solo motor nuevo: es validación de su API) | portados |
+| `EmptyFileTests` (2) | `Empty_files_are_skipped_…`, `Empty_files_are_copied_when_asked` | portados |
+| `ValidateTests` (5) | Todo lo que validan (RAM, trozos, reintentos, telemetría, lectura aislada, «mover» con espejo) son opciones de F2, F4, F7, F8 y F11: cada caso entra con su opción | en su fase |
+| `Recipes` (7) | cada receta en la fase de su feature | — |
+
+Además, sin test viejo equivalente: `OptionsTests.The_same_root_twice_is_the_same_target`,
+`Reasons_come_in_the_language_of_the_engine`, `Closing_the_engine_ends_every_job` e
+`InventoryStateTests` (una ruta nunca cuenta dos veces).
+
+Pendiente de asignar: `Structure.Inside` y `Structure.Within` (soltar en una carpeta del explorador)
+no están en la tabla del Copier; van con el explorador, en F10.
+
+## F2, primera parte (F2a): leer una vez para varios discos
+
+Hecho: lector compartido por volumen de origen, un carril por destino, pequeños directos por destino,
+destinos aislados y la cadena de escritura de cada destino. Las decisiones están en
+`Features/Dispatch` (puras, en el coordinador) y la E/S en `Features/Pipeline` (`SharedReadWorker`,
+`PipelineWorker`, `Lane`, `Block`, `BlockPool`, `TargetChains`).
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `SmallFileCopyTests.By_default_each_target_copies_its_small_files_whole_one_after_another_in_order` | `DispatchTests.Small_files_are_copied_by_each_target_one_at_a_time_in_order` | portado (regla) |
+| `SmallFileCopyTests.Shared_small_files_are_read_once_for_every_target`, `Files_above_the_limit_go_through_the_reader_…` | `ManyDisksScenarios.Small_files_land_the_same_…` (lo que llega) y `DispatchTests.A_file_is_read_once_for_every_ready_target` (una lectura) | portado |
+| `SmallFileCopyTests.Isolated_targets_keep_their_own_reading_and_writing` | `ManyDisksScenarios.Shared_and_isolated_disks_get_the_same`, `DispatchTests.An_isolated_target_…` | portado |
+| `PerformanceTests.A_fast_target_does_not_wait_for_a_slow_one` | `DispatchTests.A_target_with_its_ram_full_does_not_join_the_next_read` (regla); con un disco lento de verdad, cuando haya drivers (F12) o ganchos de E/S | en parte |
+| `PerformanceTests.Block_buffers_are_reused_during_the_copy_and_released_when_idle` | `BlockPoolTests` | portado |
+| `StressTests` (un lector por volumen) | `DispatchTests.A_volume_never_has_two_reads_at_once_but_two_volumes_do` | regla portada; el estrés, pendiente |
+| `CopyTests.Defaults_copy_a_folder_to_two_targets` | `ManyDisksScenarios.The_same_folder_lands_whole_on_three_disks` | portado |
+
+Pendiente de F2 (F2b), con su porqué:
+- `MemoryModeTests`, `MemoryPresetTests`, `PerformanceTests` de RAM: los modos (acotado/rendimiento),
+  los preajustes y la reserva de RAM libre. Hoy hay un único ajuste provisional, `EngineOptions.TargetRam`
+  (256 MB por destino).
+- `BlockMemoryTests`: memoria nativa para los bloques.
+- `ThrottleTests` y la parte de `SmallFileCopyTests` que cuenta lecturas o simula fallos: necesitan
+  ganchos de E/S (`Io`) que el motor nuevo aún no tiene.
+- `SpeedTests` y `PerformanceTests.The_snapshot_shows_what_each_reader_is_doing`: la foto y las
+  velocidades; encajan mejor con F11 (Progress) y se moverán allí.
+- `PickOrderTests`: prioridad y «copiar primero» van con la lista de trabajo (F3).
+- `SmallFileCopyTests` de reintentos, desconexión, teléfonos y sin caché: F4, F5 y F12.
+
+## Salida de F2a: varios discos igual de rápido
+
+`Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD al 89 %, Debug; tres rondas
+alternando quién va primero y el mejor tiempo de cada motor):
+
+| Medida | Motor viejo | Motor nuevo |
+|---|---:|---:|
+| 1 fichero de 2 GB a 1 disco | 0,55 s | 0,55 s |
+| 1 fichero de 2 GB a 3 discos | 1,57 s | 1,59 s |
+| 5.000 ficheros de 8 KB a 1 disco | 2,66 s | 1,11 s |
+| 5.000 ficheros de 8 KB a 3 discos | 13,58 s | 1,49 s |
+| 2.000 × 20 KB + 20 × 40 MB a 3 discos | 3,20 s | 1,28 s |
+
+Tres cosas medidas que el motor nuevo tuvo que hacer como el viejo (cada una costaba de 1,5× a 3× en
+el fichero grande a 3 discos):
+- Abrir el parcial con `FileOptions.Asynchronous` (`PartFile.Create`).
+- Reutilizar los búferes de 7 MB (`BlockPool`); `ArrayPool.Shared` no guarda tantos y el recolector
+  frenaba. El pool solo se vacía cuando no hay lecturas ni búferes en uso.
+- Fuera de Windows, volcar cada 16 MB mientras se escribe (`PartFile.FlushEvery`).
+
+Antes, la medida comparaba mal: el segundo motor pagaba que el disco aún vaciaba lo del primero. Por
+eso ahora se alterna el orden y se toma el mejor tiempo.
+
+## Salida de F1: copiar a un disco igual de rápido
+
+`Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD, Debug, segunda de dos rondas):
+
+| Medida | Motor viejo | Motor nuevo |
+|---|---:|---:|
+| 1 fichero de 2 GB a un disco | 0,48 s | 0,47 s |
+| 5.000 ficheros de 8 KB a un disco | 2,77 s | 1,06 s |
+
+Dos cosas que hubo que traer del viejo para llegar ahí, porque son decisiones medidas y no detalles:
+- Los pequeños (< 1 MB) no se aseguran en el disco uno a uno (`WriteRules`): con `Flush(true)` por
+  fichero, los 5.000 pequeños tardaban 22,6 s (8× el viejo).
+- En macOS el volcado es `fsync` y no `F_FULLFSYNC` (`Io/DiskSync`): con este, el fichero grande iba
+  un 20 % más lento.
+
+Se usó 2 GB y no 20 GB por el espacio libre del equipo; el plan pide repetirlo con 20 GB en un disco
+real antes del corte (F13).
+
+## Puerta de rendimiento de F0
+
+`Performance/CoordinatorGateTests` (20-12-2026, Mac, Debug):
+
+| Medida | Resultado |
+|---|---:|
+| Motor viejo, 3.000 ficheros de 4 KB a 3 destinos (copia real) | ~1.470 transferencias/s |
+| Coordinador, ciclo de mensajes de una transferencia (empezar, terminar, 5 reacciones, observador, foto cada 5.000) desde 4 hilos | ~943.000 transferencias/s |
+| Holgura | ~640× (mínimo exigido: 10×) |
+
+Conclusión: el coordinador único no es cuello de botella; no hace falta el plan B. Dato aparte: el
+motor viejo copia los pequeños bastante despacio (~490 ficheros/s por destino); es una marca a
+batir en F2, no un objetivo de diseño.

@@ -9,6 +9,12 @@ interfaz que podrá servir a los dos motores.
 
 ## Motor de copia (`Xpress.Engine.Copy`)
 
+> **Reconstrucción en curso (desde el 20-12-2026).** `Xpress.Engine.Copy` está **congelado**: solo
+> arreglos graves, y cada uno añade su escenario al arnés de `tests/Xpress.Engine.Copy.Next.Tests/Oracle`
+> para que el motor nuevo lo herede. Lo nuevo se hace en `src/Xpress.Engine.Copy.Next` siguiendo
+> `docs/refactor-engine-copy/plan-motor-nuevo.md`; no se copia código del motor viejo. Sus reglas de
+> diseño las vigila `ArchitectureTests`.
+
 Motor de copia multi-destino, extraído del Copier de Xpress Suite. Su objetivo: que cualquiera
 pueda crear un copiador escribiendo solo su interfaz, con la potencia de Xpress y sin cuellos
 de botella.
@@ -38,12 +44,14 @@ código del engine); la interfaz decide por `code`, nunca buscando palabras en `
 | Carpeta | Qué es |
 |---|---|
 | `src/Xpress.Engine.Copy` | El engine (`net10.0` y `net11.0`), sin dependencias externas: solo BCL. Su `AGENTS.md` es la guía para quien lo usa (va en el paquete) |
+| `src/Xpress.Engine.Copy.Next` | **El motor nuevo en construcción** (`docs/refactor-engine-copy/plan-motor-nuevo.md`): coordinador único, features en `Features/<X>/` que reaccionan a hechos. En el corte (F13) sustituye a `Xpress.Engine.Copy` |
 | `src/Xpress.Engine.Copy.Testing` | Kit para quien escribe un driver: `TargetDriverContract.CheckAsync` comprueba un `ITargetDriver` |
 | `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, `DeviceWatcher`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
 | `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |
 | `src/Xpress.Engine.Host` | Librería ASP.NET para UIs no .NET: endpoints (`app.MapXpressEngine()`), DTO, ajustes, «Hoy», sesiones guardadas y pipe (`services.AddXpressEngine()`); lo público son solo sus puntos de entrada, el resto es interno. Su contrato HTTP: `docs/site/openapi.json` (`OpenApiTests`) |
 | `src/Xpress.Engine.Server` | Ejecutable fino `xpress-engine-server` sobre el Host: puerto, proceso padre, pipe y modo demo |
 | `tests/Xpress.Engine.Copy.Tests` | Tests de integración, xunit v3, con carpetas temporales reales; `Recipes/` son los casos típicos de una app (documentación que compila) |
+| `tests/Xpress.Engine.Copy.Next.Tests` | Núcleo, arquitectura, puerta de rendimiento y el arnés diferencial (`Oracle/`): cada escenario corre en el motor viejo y en el nuevo; inventario en `docs/refactor-engine-copy/oraculo.md` |
 | `tests/Xpress.Engine.Devices.Tests` | Auto-enganche y vigilancia con un proveedor falso (sin discos reales) |
 | `tests/Xpress.Engine.Platform.Tests` | La papelera de Linux en carpetas temporales y el pipe de la shell |
 | `tests/Xpress.Engine.Host.Tests` | El host en Kestrel con ajustes temporales y dispositivos falsos |
