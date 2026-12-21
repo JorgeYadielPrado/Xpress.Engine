@@ -21,10 +21,11 @@ internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail)
 internal sealed record ScanTarget(TargetId Id, string Root, Structure Structure);
 
 /// <summary>Recorrer lo tirado y mirar los destinos (E/S: lo hace el trabajador de planificación).</summary>
-internal sealed record ScanSources(JobId Job, IReadOnlyList<string> Paths, IReadOnlyList<ScanTarget> Targets, bool OnlyFiles, bool LookAtTargets) : IEffect;
+/// <param name="Scan">Cuál de los recorridos de la tirada (una tirada puede tener varios: lo añadido).</param>
+internal sealed record ScanSources(JobId Job, long Scan, IReadOnlyList<string> Paths, IReadOnlyList<ScanTarget> Targets, bool OnlyFiles, bool LookAtTargets) : IEffect;
 
 /// <summary>El trabajador terminó de recorrer: los ficheros en orden natural y lo que falló.</summary>
-internal sealed record SourcesScanned(JobId Job, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures) : ICommand;
+internal sealed record SourcesScanned(JobId Job, long Scan, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures) : ICommand;
 
 /// <summary>Lo decidido para un fichero en un destino: copiarlo (Skip null) u omitirlo con su razón.</summary>
 internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Relative, string Destination, ReasonCode? Skip);
@@ -32,5 +33,5 @@ internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Re
 /// <summary>Lo que hay que hacer con lo tirado, destino a destino y en su orden.</summary>
 internal sealed record FilesPlanned(JobId Job, IReadOnlyList<PlannedFile> Files) : IFact;
 
-/// <summary>La tirada ya está planificada entera (lo que falló al recorrer va aparte).</summary>
+/// <summary>Se planificó un recorrido de la tirada (lo que falló al recorrer va aparte).</summary>
 internal sealed record PlanFinished(JobId JobId, IReadOnlyList<ScanFailure> Failures) : IFact;

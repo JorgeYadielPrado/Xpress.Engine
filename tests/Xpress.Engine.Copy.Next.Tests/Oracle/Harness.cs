@@ -118,6 +118,12 @@ public interface IJobUnderTest
 
     /// <summary>Los eventos de la tirada, desde su creación. Completos cuando <see cref="Completion"/> termina.</summary>
     Task<IReadOnlyList<Observed>> EventsAsync();
+
+    /// <summary>Añade rutas a la tirada. Si ya terminó, falla con <see cref="InvalidOperationException"/>.</summary>
+    Task AddAsync(IReadOnlyList<string> paths);
+
+    /// <summary>Cancela lo que queda de la tirada.</summary>
+    void Cancel();
 }
 
 /// <summary>Un motor bajo prueba.</summary>
@@ -136,6 +142,22 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Bytes de memoria nativa que el motor tiene pedidos al sistema.</summary>
     long NativeLiveBytes { get; }
+
+    /// <summary>Pausa un destino: en el acto o, con <paramref name="atNextFile"/>, al terminar lo que copia.</summary>
+    void Pause(TargetRef target, bool atNextFile = false);
+
+    void Resume(TargetRef target);
+
+    /// <summary>Pausa general.</summary>
+    void PauseAll();
+
+    void ResumeAll();
+
+    /// <summary>Si un destino se ve en pausa; sin destino, si hay pausa general.</summary>
+    Task<bool> IsPausedAsync(TargetRef? target = null);
+
+    /// <summary>Cancela todo lo abierto de un destino.</summary>
+    void Cancel(TargetRef target);
 
     /// <summary>Tira rutas a unos destinos. Vuelve al momento.</summary>
     IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null);

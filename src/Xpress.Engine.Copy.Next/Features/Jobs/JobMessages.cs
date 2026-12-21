@@ -11,8 +11,14 @@ internal sealed record StartJob(JobId Id, IReadOnlyList<string> Paths, IReadOnly
 /// <summary>Cierra lo que quede abierto al cerrar el motor: toda tirada termina.</summary>
 internal sealed record CloseJobs : IRequest<int>;
 
-/// <summary>Hay una tirada nueva que planificar.</summary>
-internal sealed record JobOpened(JobId Id, IReadOnlyList<string> Paths, IReadOnlyList<TargetId> Targets, CopyOptions Options) : IFact;
+/// <summary>
+/// Añade rutas a una tirada viva: se planifican como las primeras. Contesta false si la tirada ya
+/// terminó (no se reabre).
+/// </summary>
+internal sealed record AddToJob(JobId Id, IReadOnlyList<string> Paths) : IRequest<bool>;
+
+/// <summary>Hay rutas de una tirada que planificar (al empezarla o al añadirle).</summary>
+internal sealed record PathsToPlan(JobId Id, IReadOnlyList<string> Paths, IReadOnlyList<TargetId> Targets, CopyOptions Options) : IFact;
 
 /// <summary>La tirada terminó: todo lo suyo acabó de una forma u otra.</summary>
 internal sealed record JobEnded(JobId Id, JobResult Result) : IFact;

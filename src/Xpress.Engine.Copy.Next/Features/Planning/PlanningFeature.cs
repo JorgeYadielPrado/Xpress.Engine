@@ -11,27 +11,29 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 internal sealed class PlanningFeature(bool copyEmptyFiles)
 {
     private readonly Dictionary<TargetId, string> _roots = [];
-    private readonly Dictionary<JobId, (IReadOnlyList<TargetId> Targets, CopyOptions Options)> _scanning = [];
+    private readonly Dictionary<long, (IReadOnlyList<TargetId> Targets, CopyOptions Options)> _scanning = [];
+    private long _lastScan;
 
     public void Register(Routes routes)
     {
         routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
-        routes.Fact<JobOpened>(OnJobOpened);
+        routes.Fact<PathsToPlan>(OnPathsToPlan);
         routes.Command<SourcesScanned>(OnScanned);
     }
 
-    private void OnJobOpened(JobOpened job, Turn turn)
+    private void OnPathsToPlan(PathsToPlan job, Turn turn)
     {
         // Un destino que no está registrado no recibe nada (la fachada solo da ids que creó el motor).
         var known = job.Targets.Where(_roots.ContainsKey).Distinct().ToList();
         var targets = known.Select(t => new ScanTarget(t, _roots[t], job.Options.StructureFor(t))).ToList();
-        _scanning[job.Id] = (known, job.Options);
-        turn.Run(new ScanSources(job.Id, job.Paths, targets, job.Options.OnlyFiles, job.Options.SkipIdentical));
+        var scan = ++_lastScan;
+        _scanning[scan] = (known, job.Options);
+        turn.Run(new ScanSources(job.Id, scan, job.Paths, targets, job.Options.OnlyFiles, job.Options.SkipIdentical));
     }
 
     private void OnScanned(SourcesScanned scan, Turn turn)
     {
-        if (!_scanning.Remove(scan.Job, out var job)) return;   // la tirada ya se cerró
+        if (!_scanning.Remove(scan.Scan, out var job)) return;
         turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles)));
         turn.Publish(new PlanFinished(scan.Job, scan.Failures));
     }

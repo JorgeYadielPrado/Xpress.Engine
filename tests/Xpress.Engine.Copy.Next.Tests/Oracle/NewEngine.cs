@@ -52,6 +52,18 @@ internal sealed class NewEngine : IEngineUnderTest
         return new TargetRef(await _engine.AddTargetAsync(root, config), root);
     }
 
+    public void Pause(TargetRef target, bool atNextFile = false) => _engine.Pause((TargetId)target.Handle, atNextFile ? PauseAt.NextFile : PauseAt.Now);
+
+    public void Resume(TargetRef target) => _engine.Resume((TargetId)target.Handle);
+
+    public void PauseAll() => _engine.PauseAll();
+
+    public void ResumeAll() => _engine.ResumeAll();
+
+    public Task<bool> IsPausedAsync(TargetRef? target = null) => _engine.IsPausedAsync((TargetId?)target?.Handle);
+
+    public void Cancel(TargetRef target) => _engine.Cancel((TargetId)target.Handle);
+
     public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) => _engine.DeliveredAsync((TargetId)target.Handle);
 
     public IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null)
@@ -76,12 +88,18 @@ internal sealed class NewEngine : IEngineUnderTest
     private sealed class Job : IJobUnderTest
     {
         private readonly Task<IReadOnlyList<Observed>> _events;
+        private readonly CopyJob _job;
 
         public Job(CopyJob job)
         {
+            _job = job;
             Completion = Map(job.Completion);
             _events = Collect(job);
         }
+
+        public Task AddAsync(IReadOnlyList<string> paths) => _job.AddAsync(paths);
+
+        public void Cancel() => _job.Cancel();
 
         public Task<Outcome> Completion { get; }
 

@@ -13,8 +13,8 @@ internal enum Route
     Isolated,
 }
 
-/// <summary>Una transferencia que espera a copiarse o se está copiando.</summary>
-internal sealed record Waiting(TransferInfo Info, Route Route);
+/// <summary>Una transferencia que espera a copiarse o se está copiando, con el volumen de su origen.</summary>
+internal sealed record Waiting(TransferInfo Info, Route Route, string Volume);
 
 /// <summary>Un destino, visto por el reparto.</summary>
 internal sealed class TargetSlot(string root, TargetConfig config)
@@ -23,7 +23,10 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     public TargetConfig Config { get; } = config;
 
     /// <summary>Lo suyo propio en espera (solo destinos aislados), en orden de llegada.</summary>
-    public Queue<TransferId> Own { get; } = new();
+    public LinkedList<TransferId> Own { get; } = new();
+
+    /// <summary>Puede empezar ficheros nuevos (no está en pausa).</summary>
+    public bool CanStart { get; set; } = true;
 
     /// <summary>Copiando un fichero por su cuenta (directa o aislada): no empieza otro.</summary>
     public bool Busy { get; set; }
@@ -48,10 +51,13 @@ internal sealed class ActiveRead(int budget, int lanes)
 }
 
 /// <summary>Un fichero de origen en espera y los destinos que lo esperan.</summary>
-internal sealed class SourceEntry(string path, long length)
+internal sealed class SourceEntry(string path, long length, TransferId first)
 {
     public string Path { get; } = path;
     public long Length { get; } = length;
+
+    /// <summary>La primera transferencia que la trajo: su sitio en el orden de llegada.</summary>
+    public TransferId First { get; } = first;
     public List<TransferId> Members { get; } = [];
 }
 
@@ -77,11 +83,25 @@ internal sealed class VolumeQueue
 
     public LinkedListNode<SourceEntry>? First => _entries.First;
 
-    public SourceEntry Add(string path, long length)
+    public SourceEntry Add(string path, long length, TransferId id)
     {
         if (_byPath.TryGetValue(path, out var node)) return node.Value;
-        var entry = new SourceEntry(path, length);
+        var entry = new SourceEntry(path, length, id);
         _byPath[path] = _entries.AddLast(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Vuelve a la cola lo cortado por una pausa, en su sitio del orden de llegada: delante de la primera
+    /// entrada que llegó después (mirando solo las primeras: lo cortado estaba al frente).
+    /// </summary>
+    public SourceEntry Return(string path, long length, TransferId id, int window)
+    {
+        if (_byPath.TryGetValue(path, out var known)) return known.Value;
+        var entry = new SourceEntry(path, length, id);
+        var node = _entries.First;
+        for (var seen = 0; node is not null && seen < window && node.Value.First.Value < id.Value; seen++) node = node.Next;
+        _byPath[path] = node is null ? _entries.AddLast(entry) : _entries.AddBefore(node, entry);
         return entry;
     }
 

@@ -32,5 +32,20 @@ internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;
 /// <summary>El intento de escritura falló (o se canceló); el parcial ya se quitó.</summary>
 internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled) : ICommand;
 
+/// <summary>
+/// Se cortó mientras se copiaba sin que nadie la cancelara (su destino se pausó en el acto): vuelve a la
+/// cola en su sitio, sin gastar nada. Su parcial ya se quitó.
+/// </summary>
+internal sealed record TransferRequeued(TransferInfo Transfer) : IFact;
+
+/// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen.</summary>
+internal sealed record CancelTransfer(TransferId Id) : ICommand;
+
+/// <summary>Cancela todo lo abierto de un destino.</summary>
+internal sealed record CancelTarget(TargetId Target) : ICommand;
+
+/// <summary>Cancela todo lo de una tirada, también lo que aún se esté planificando.</summary>
+internal sealed record CancelJob(JobId Job) : ICommand;
+
 /// <summary>Al cerrar el motor: lo que no terminó se da por cancelado.</summary>
 internal sealed record CloseTransfers : IRequest<int>;

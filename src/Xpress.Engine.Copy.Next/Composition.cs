@@ -5,6 +5,7 @@ using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Notify;
+using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -46,6 +47,7 @@ internal sealed class Composition
 
         new MemoryFeature(memory).Register(routes);
         new TargetsFeature().Register(routes);
+        new PauseFeature().Register(routes);
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, closing.Token).Register(routes);
@@ -54,7 +56,9 @@ internal sealed class Composition
         new InventoryFeature().Register(routes);
         var chains = new TargetChains(work);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
-        var io = new PipelineContext(inbox, chains, services.Throttle, services.Memory ?? SystemMemory.Instance, time, closing.Token);
+        var tokens = new WriteTokens(work, closing.Token);
+        tokens.Register(routes);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);

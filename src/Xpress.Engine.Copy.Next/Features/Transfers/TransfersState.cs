@@ -15,5 +15,14 @@ internal sealed class TransfersState
 
     public HashSet<string> BusyDestinations { get; } = new(Paths.Comparer);
 
+    /// <summary>Las que se están copiando (las demás esperan en una cola).</summary>
+    public HashSet<TransferId> Running { get; } = [];
+
+    /// <summary>Canceladas mientras se copiaban: terminan como canceladas cuando su escritura conteste.</summary>
+    public HashSet<TransferId> Cancelling { get; } = [];
+
+    /// <summary>Tiradas canceladas: lo que aún se planifique de ellas nace cancelado.</summary>
+    public HashSet<JobId> CancelledJobs { get; } = [];
+
     public TransferId NextId() => new(++_lastId);
 }

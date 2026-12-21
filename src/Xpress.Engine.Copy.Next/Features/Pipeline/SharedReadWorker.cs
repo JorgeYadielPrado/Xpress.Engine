@@ -23,7 +23,11 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
     {
         var lanes = read.Lanes.Select(spec => new Lane(spec, spec.Capacity)).ToList();
         // Cada carril se encadena ya (en el hilo del coordinador), en el orden en que se repartió.
-        foreach (var lane in lanes) io.Chains.Then(lane.Spec.Target, () => WriteLaneAsync(lane, read.Length));
+        foreach (var lane in lanes)
+        {
+            var token = io.Tokens.Open(lane.Spec.Id, lane.Spec.Target);
+            io.Chains.Then(lane.Spec.Target, () => WriteLaneAsync(lane, read.Length, token));
+        }
         pool.ReadStarted();
         io.Chains.Track(ReadAsync(read, lanes, new ReadBudget(read.Budget)));
     }
@@ -113,13 +117,13 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
     }
 
     /// <summary>Escribe lo que llega por el carril a un parcial y, si llegó entero y bien, lo sella.</summary>
-    private async Task WriteLaneAsync(Lane lane, long expected)
+    private async Task WriteLaneAsync(Lane lane, long expected, CancellationToken token)
     {
         var spec = lane.Spec;
         string? part = null;
         try
         {
-            io.Closing.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             if (!Directory.Exists(spec.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
             Directory.CreateDirectory(Path.GetDirectoryName(spec.Destination)!);
             part = PartFile.For(spec.Destination);
@@ -127,13 +131,13 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
             using (var output = PartFile.Create(part))
             {
                 long unflushed = 0;
-                await foreach (var block in lane.ReadAllAsync(io.Closing).ConfigureAwait(false))
+                await foreach (var block in lane.ReadAllAsync(token).ConfigureAwait(false))
                 {
                     try
                     {
                         order.Next(block.Offset, block.Length);
                         await io.BeforeWriteAsync(spec.Target, block.Length).ConfigureAwait(false);
-                        await RandomAccess.WriteAsync(output, block.Data, block.Offset, io.Closing).ConfigureAwait(false);
+                        await RandomAccess.WriteAsync(output, block.Data, block.Offset, token).ConfigureAwait(false);
                     }
                     finally { block.Release(); }
                     unflushed += block.Length;
@@ -145,12 +149,16 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
                 PartFile.Flush(output);
             }
             PartFile.Seal(part, spec.Destination, expected, lane.SourceStamp);
+            io.Tokens.Close(spec.Id);
             io.Inbox.Post(new WriteFinished(spec.Id, expected));
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
-            await lane.AbandonAsync().ConfigureAwait(false);
+            // El carril se sigue vaciando aparte hasta que el lector lo cierre: este destino no espera a
+            // que el lector acabe el fichero para los demás (una pausa vuelve a la cola al momento).
+            io.Chains.Track(lane.AbandonAsync());
             PartFile.Discard(part);
+            io.Tokens.Close(spec.Id);
             io.Inbox.Post(AttemptErrors.Of(spec.Id, e, io.Closing));
         }
     }

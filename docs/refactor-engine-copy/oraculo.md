@@ -121,7 +121,7 @@ Diferencias con el motor viejo:
 Pendiente, con su porqué:
 - `SpeedTests` y `PerformanceTests.The_snapshot_shows_what_each_reader_is_doing`: la foto y las
   velocidades; van con F11 (Progress).
-- `PickOrderTests`: prioridad y «copiar primero» van con la lista de trabajo (F3).
+- `PickOrderTests`: prioridad y «copiar primero» van con la lista de trabajo (F3b).
 - `SmallFileCopyTests` de reintentos, desconexión, teléfonos y sin caché: F4, F5 y F12.
 - `PerformanceTests.A_fast_target_does_not_wait_for_a_slow_one` con un disco lento de verdad: ya se
   puede con el freno; se añade con los escenarios de pausa (F3).
@@ -129,6 +129,31 @@ Pendiente, con su porqué:
 Medidas tras F2b (21-12-2026, Mac con SSD, Debug, mejor de tres rondas): 2 GB a 1 disco 0,56 / 0,57 s;
 2 GB a 3 discos 1,70 / 1,75 s; 5.000 × 8 KB a 1 disco 2,73 / 1,11 s; a 3 discos 13,75 / 1,50 s;
 mezcla a 3 discos 3,44 / 1,32 s (viejo / nuevo). Sin cambios respecto a F2a.
+
+## F3, primera parte (F3a): pausar, cancelar y añadir
+
+Hecho: la feature `Features/Pause` (dueña de la pausa de cada disco y de la general; publica
+`TargetGateChanged` con «puede empezar» y «debe parar»), los testigos de escritura (`WriteTokens`: parar
+un disco o un fichero corta su escritura y el parcial se quita), cancelar un fichero, un disco o la
+tirada (`Features/Transfers`), devolver a la cola en su orden lo cortado por una pausa, y añadir rutas a
+una tirada abierta (`CopyJob.AddAsync`; terminada, error). La fachada gana `Pause`, `Resume`,
+`PauseAll`, `ResumeAll`, `IsPausedAsync`, `Cancel` y `CancelFile`.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `PauseStateTests` (tabla de estados) | `Features/PauseRulesTests` | portado |
+| `PauseAllCloneTests.Pause_all_…` | `ControlScenarios.Pause_all_stops_every_disk_and_resume_finishes` | portado (los dos motores) |
+| `PauseAllCloneTests.A_target_paused_by_itself_…` | `ControlScenarios.A_disk_paused_by_itself_stays_paused_after_resume_all` | portado (los dos motores) |
+| `CopyTests.Paused_targets_…`, `Shared_target_paused_…` | `ControlScenarios.Pausing_a_disk_now_cuts_its_file_and_the_other_goes_on`, `Pausing_a_disk_at_the_next_file_starts_nothing_new` | portado (los dos motores) |
+| `JobProgressTests` (cancelar) | `ControlScenarios.Cancelling_a_disk_cancels_what_it_has_left`, `Cancelling_the_job_mid_copy_ends_it_cleanly` | portado (los dos motores) |
+| `CopyTests.Files_can_be_added_…` | `ControlScenarios.Adding_while_copying_lands_everything_in_the_same_job`, `Adding_to_a_finished_job_fails` | portado (los dos motores) |
+
+Nota: «pausar al siguiente fichero» termina **lo que el disco tiene en curso**. Con ficheros grandes y
+RAM de sobra, el lector compartido puede haber leído ya varios para ese disco, y todos cuentan como en
+curso; los dos motores hacen lo mismo. El escenario usa pequeños para ver el corte.
+
+Pendiente en F3b: la lista de trabajo (`WorkListTests`), «copiar primero» y prioridad
+(`PickOrderTests`) y `ListScaleTests`. `DeleteCancelTests` va con el explorador (F10).
 
 ## Salida de F2a: varios discos igual de rápido
 

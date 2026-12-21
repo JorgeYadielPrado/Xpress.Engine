@@ -9,6 +9,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 internal sealed record PipelineContext(
     IInbox Inbox,
     TargetChains Chains,
+    WriteTokens Tokens,
     IIoThrottle? Throttle,
     IMemoryProbe Memory,
     TimeProvider Time,

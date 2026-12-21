@@ -25,3 +25,9 @@ internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, str
 /// </param>
 /// <param name="KeepFreeRam">RAM del sistema que no se ocupa: con menos libre, el lector espera a sus carriles.</param>
 internal sealed record ReadShared(string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam) : IEffect;
+
+/// <summary>Cortar ya todo lo que un destino escribe o tiene encadenado (pausa en el acto).</summary>
+internal sealed record StopTarget(TargetId Target) : IEffect;
+
+/// <summary>Cortar la escritura de una transferencia (cancelada mientras se copiaba).</summary>
+internal sealed record StopTransfer(TransferId Id) : IEffect;

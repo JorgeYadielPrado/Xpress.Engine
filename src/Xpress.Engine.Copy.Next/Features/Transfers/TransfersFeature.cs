@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
@@ -17,6 +18,14 @@ internal sealed class TransfersFeature
         routes.Fact<FilesPlanned>(OnPlanned);
         routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
         routes.Command<WriteFailed>(OnWriteFailed);
+        routes.Fact<TransferStarted>((f, _) => _state.Running.Add(f.Transfer.Id));
+        routes.Command<CancelTransfer>((c, turn) => Cancel([c.Id], turn));
+        routes.Command<CancelTarget>((c, turn) => Cancel(_state.Open.Values.Where(t => t.Info.TargetId == c.Target).Select(t => t.Info.Id).ToList(), turn));
+        routes.Command<CancelJob>((c, turn) =>
+        {
+            _state.CancelledJobs.Add(c.Job);
+            Cancel(_state.Open.Values.Where(t => t.Info.JobId == c.Job).Select(t => t.Info.Id).ToList(), turn);
+        });
         routes.Request<CloseTransfers, int>(OnClose);
     }
 
@@ -26,6 +35,11 @@ internal sealed class TransfersFeature
         foreach (var file in plan.Files)
         {
             var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, file.Destination, file.Source.Length);
+            if (_state.CancelledJobs.Contains(plan.Job))
+            {
+                turn.Publish(new TransferEnded(info, file.Relative, Ending.Cancelled, null, null, WasQueued: false));
+                continue;
+            }
             var skip = file.Skip ?? (_state.BusyDestinations.Contains(file.Destination) ? ReasonCode.AlreadyQueued : null);
             if (skip is { } code)
             {
@@ -39,8 +53,41 @@ internal sealed class TransfersFeature
         if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
     }
 
-    private void OnWriteFailed(WriteFailed failed, Turn turn) =>
-        End(failed.Id, failed.Cancelled ? Ending.Cancelled : Ending.Failed, failed.Cancelled ? null : failed.Code, failed.Detail, turn);
+    private void OnWriteFailed(WriteFailed failed, Turn turn)
+    {
+        if (!failed.Cancelled)
+        {
+            End(failed.Id, Ending.Failed, failed.Code, failed.Detail, turn);
+            return;
+        }
+        // Cortada: al cerrar o porque alguien la canceló, termina; si no, la cortó una pausa y vuelve a la cola.
+        if (failed.Code == ReasonCode.EngineClosed || _state.Cancelling.Contains(failed.Id))
+        {
+            End(failed.Id, Ending.Cancelled, failed.Code == ReasonCode.EngineClosed ? failed.Code : null, null, turn);
+            return;
+        }
+        if (!_state.Open.TryGetValue(failed.Id, out var open)) return;
+        _state.Running.Remove(failed.Id);
+        turn.Publish(new TransferRequeued(open.Info));
+    }
+
+    /// <summary>
+    /// Lo que espera termina ya como cancelado. Lo que se está copiando se corta, y termina cuando su
+    /// escritura contesta: después de quitar el parcial, nunca antes.
+    /// </summary>
+    private void Cancel(IReadOnlyList<TransferId> ids, Turn turn)
+    {
+        foreach (var id in ids)
+        {
+            if (!_state.Open.ContainsKey(id)) continue;
+            if (!_state.Running.Contains(id))
+            {
+                End(id, Ending.Cancelled, null, null, turn);
+                continue;
+            }
+            if (_state.Cancelling.Add(id)) turn.Run(new StopTransfer(id));
+        }
+    }
 
     private int OnClose(CloseTransfers command, Turn turn)
     {
@@ -53,6 +100,8 @@ internal sealed class TransfersFeature
     {
         if (!_state.Open.Remove(id, out var transfer)) return;   // ya terminó (p. ej. cancelada al cerrar)
         _state.BusyDestinations.Remove(transfer.Info.DestinationPath);
+        _state.Running.Remove(id);
+        _state.Cancelling.Remove(id);
         turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: true));
     }
 }

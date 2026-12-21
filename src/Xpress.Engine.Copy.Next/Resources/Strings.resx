@@ -30,4 +30,5 @@
   <data name="ExtraRamNegative" xml:space="preserve"><value>The extra RAM per target cannot be negative.</value></data>
   <data name="KeepFreeRamNegative" xml:space="preserve"><value>The RAM to keep free cannot be negative.</value></data>
   <data name="MaxRamPositive" xml:space="preserve"><value>The RAM of a target must be greater than 0.</value></data>
+  <data name="JobFinished" xml:space="preserve"><value>The job already finished: nothing more can be added to it.</value></data>
 </root>

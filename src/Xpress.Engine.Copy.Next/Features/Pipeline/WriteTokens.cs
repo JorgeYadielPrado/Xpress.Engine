@@ -1,0 +1,51 @@
+using System.Collections.Concurrent;
+using Xpress.Engine.Copy.Next.Core;
+
+namespace Xpress.Engine.Copy.Next.Features.Pipeline;
+
+/// <summary>
+/// El token de cada escritura en marcha o encadenada: se crea al pedirla (en el hilo del coordinador) y
+/// se corta por transferencia (cancelar) o por destino (pausa en el acto). Lo cortado contesta con
+/// <c>WriteFailed</c> cancelado; quien lo cortó decide si vuelve a la cola o termina. Pieza hoja segura
+/// entre hilos. Cortar nunca dispara las continuaciones en el hilo que corta (<c>CancelAsync</c>).
+/// </summary>
+internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing)
+{
+    private readonly ConcurrentDictionary<TransferId, (TargetId Target, CancellationTokenSource Source)> _open = new();
+
+    public void Register(Routes routes)
+    {
+        routes.Effect<StopTarget>(stop =>
+        {
+            foreach (var (id, open) in _open)
+                if (open.Target == stop.Target) Cut(open.Source);
+        });
+        routes.Effect<StopTransfer>(stop =>
+        {
+            if (_open.TryGetValue(stop.Id, out var open)) Cut(open.Source);
+        });
+    }
+
+    /// <summary>El token de una escritura nueva (también corta al cerrar el motor).</summary>
+    public CancellationToken Open(TransferId id, TargetId target)
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(closing);
+        _open[id] = (target, source);
+        return source.Token;
+    }
+
+    /// <summary>La escritura terminó, de la forma que sea.</summary>
+    public void Close(TransferId id)
+    {
+        if (_open.TryRemove(id, out var open)) open.Source.Dispose();
+    }
+
+    private void Cut(CancellationTokenSource source)
+    {
+        try { work.Track(source.CancelAsync()); }
+        catch (ObjectDisposedException)
+        {
+            // Ya terminó y se cerró: no hay nada que cortar.
+        }
+    }
+}

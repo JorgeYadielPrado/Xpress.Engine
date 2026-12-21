@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Notify;
+using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -62,8 +63,32 @@ internal sealed class CopyEngine : IAsyncDisposable
         var full = paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
         _parts.Inbox.Post(new WatchJob(id, sink));
         _parts.Inbox.Post(new StartJob(id, full, [.. targets], options));
-        return new CopyJob(id, sink);
+        return new CopyJob(id, sink, _parts.Inbox);
     }
+
+    /// <summary>
+    /// Pausa un destino. En el acto (por defecto), lo que escribe se corta, su parcial se quita y vuelve a
+    /// la cola sin gastar nada; entre ficheros, termina lo que tiene y no empieza nada. Los demás siguen.
+    /// </summary>
+    public void Pause(TargetId target, PauseAt at = PauseAt.Now) => _parts.Inbox.Post(new PauseTarget(target, at));
+
+    /// <summary>Reanuda un destino. Con la pausa general puesta, espera a que se quite.</summary>
+    public void Resume(TargetId target) => _parts.Inbox.Post(new ResumeTarget(target));
+
+    /// <summary>Pausa general: todo para en el acto. Al quitarla, cada destino vuelve a lo que tenía.</summary>
+    public void PauseAll() => _parts.Inbox.Post(new PauseAll());
+
+    /// <summary>Quita la pausa general.</summary>
+    public void ResumeAll() => _parts.Inbox.Post(new ResumeAll());
+
+    /// <summary>Si un destino se ve en pausa (la suya o la general); sin destino, si hay pausa general.</summary>
+    public Task<bool> IsPausedAsync(TargetId? target = null) => _parts.Inbox.AskAsync(new GetPaused(target));
+
+    /// <summary>Cancela todo lo abierto de un destino. Lo que se escribía se corta y su parcial se quita.</summary>
+    public void Cancel(TargetId target) => _parts.Inbox.Post(new CancelTarget(target));
+
+    /// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen.</summary>
+    public void CancelFile(TransferId transfer) => _parts.Inbox.Post(new CancelTransfer(transfer));
 
     /// <summary>Lo que hay en un destino según la sesión: ficheros y bytes.</summary>
     public Task<InventoryTotals> InventoryAsync(TargetId target) => _parts.Inbox.AskAsync(new GetInventory(target));

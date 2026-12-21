@@ -30,4 +30,5 @@
   <data name="ExtraRamNegative" xml:space="preserve"><value>La RAM extra por destino no puede ser negativa.</value></data>
   <data name="KeepFreeRamNegative" xml:space="preserve"><value>La RAM que se deja libre no puede ser negativa.</value></data>
   <data name="MaxRamPositive" xml:space="preserve"><value>La RAM de un destino tiene que ser mayor que 0.</value></data>
+  <data name="JobFinished" xml:space="preserve"><value>La tirada ya terminó: no se le puede añadir nada.</value></data>
 </root>

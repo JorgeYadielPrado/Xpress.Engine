@@ -27,7 +27,7 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            result = new SourcesScanned(scan.Job, [], [.. scan.Paths.Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]);
+            result = new SourcesScanned(scan.Job, scan.Scan, [], [.. scan.Paths.Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]);
         }
         catch (OperationCanceledException)
         {
@@ -57,7 +57,7 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
                 files.Add(new ScannedFile(source, placements));
             }
         }
-        return new SourcesScanned(scan.Job, files, failures);
+        return new SourcesScanned(scan.Job, scan.Scan, files, failures);
     }
 
     /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor.</summary>

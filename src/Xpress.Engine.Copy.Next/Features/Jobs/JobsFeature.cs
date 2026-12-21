@@ -5,7 +5,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.Jobs;
 
 /// <summary>
-/// Las tiradas: cuánto les falta y cuándo terminan. Una tirada termina cuando se planificó todo y no
+/// Las tiradas: cuánto les falta y cuándo terminan. Una tirada termina cuando se planificó todo (también lo añadido) y no
 /// le queda nada abierto; entonces publica <see cref="JobEnded"/> una sola vez.
 /// </summary>
 internal sealed class JobsFeature
@@ -15,6 +15,7 @@ internal sealed class JobsFeature
     public void Register(Routes routes)
     {
         routes.Command<StartJob>(OnStart);
+        routes.Request<AddToJob, bool>(OnAdd);
         routes.Request<CloseJobs, int>(OnClose);
         routes.Fact<FilesPlanned>(OnFilesPlanned);
         routes.Fact<TransferEnded>(OnEnded);
@@ -23,8 +24,16 @@ internal sealed class JobsFeature
 
     private void OnStart(StartJob command, Turn turn)
     {
-        _jobs[command.Id] = new JobState();
-        turn.Publish(new JobOpened(command.Id, command.Paths, command.Targets, command.Options));
+        _jobs[command.Id] = new JobState { Targets = command.Targets, Options = command.Options, Planning = 1 };
+        turn.Publish(new PathsToPlan(command.Id, command.Paths, command.Targets, command.Options));
+    }
+
+    private bool OnAdd(AddToJob command, Turn turn)
+    {
+        if (!_jobs.TryGetValue(command.Id, out var job)) return false;
+        job.Planning++;
+        turn.Publish(new PathsToPlan(command.Id, command.Paths, job.Targets, job.Options));
+        return true;
     }
 
     // Se cuenta al planificar, no al encolar: PlanFinished sale en el mismo turno que FilesPlanned y
@@ -51,7 +60,7 @@ internal sealed class JobsFeature
     private void OnPlanned(PlanFinished fact, Turn turn)
     {
         if (!_jobs.TryGetValue(fact.JobId, out var job)) return;
-        job.Planned = true;
+        job.Planning--;
         TryFinish(fact.JobId, job, turn);
     }
 
@@ -61,7 +70,7 @@ internal sealed class JobsFeature
         var open = _jobs.ToList();
         foreach (var (id, job) in open)
         {
-            job.Planned = true;
+            job.Planning = 0;
             job.Cancelled += job.Open;
             job.Open = 0;
             TryFinish(id, job, turn);

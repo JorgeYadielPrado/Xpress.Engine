@@ -14,14 +14,18 @@ internal sealed class PipelineWorker(PipelineContext io)
 {
     private const int BufferSize = 4 * 1024 * 1024;
 
-    public void Register(Routes routes) => routes.Effect<WriteFile>(write => io.Chains.Then(write.Target, () => WriteAsync(write)));
+    public void Register(Routes routes) => routes.Effect<WriteFile>(write =>
+    {
+        var token = io.Tokens.Open(write.Id, write.Target);
+        io.Chains.Then(write.Target, () => WriteAsync(write, token));
+    });
 
-    private async Task WriteAsync(WriteFile write)
+    private async Task WriteAsync(WriteFile write, CancellationToken token)
     {
         string? part = null;
         try
         {
-            io.Closing.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             // El motor nunca crea la raíz de un destino: si no está, el dispositivo no está.
             if (!Directory.Exists(write.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
             var source = new FileInfo(write.Source);
@@ -31,16 +35,19 @@ internal sealed class PipelineWorker(PipelineContext io)
             part = PartFile.For(write.Destination);
 
             if (WriteRules.StyleOf(expected) == WriteStyle.Direct) await CopyDirectAsync(write, part, expected).ConfigureAwait(false);
-            else await CopyStreamedAsync(write, part, expected).ConfigureAwait(false);
-            io.Closing.ThrowIfCancellationRequested();
+            else await CopyStreamedAsync(write, part, expected, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
             if (new FileInfo(write.Source) is var now && (now.Length != expected || now.LastWriteTimeUtc != stamp))
                 throw new ReasonException(ReasonCode.SourceChanged);
             PartFile.Seal(part, write.Destination, expected, stamp);
+            io.Tokens.Close(write.Id);
             io.Inbox.Post(new WriteFinished(write.Id, expected));
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
+            // El parcial se quita antes de contestar: «cancelado» nunca deja nada a medias.
             PartFile.Discard(part);
+            io.Tokens.Close(write.Id);
             io.Inbox.Post(AttemptErrors.Of(write.Id, e, io.Closing));
         }
     }
@@ -55,9 +62,8 @@ internal sealed class PipelineWorker(PipelineContext io)
     }
 
     /// <summary>Un grande: lee el trozo siguiente mientras escribe el anterior, y lo asegura en el disco.</summary>
-    private async Task CopyStreamedAsync(WriteFile write, string part, long expected)
+    private async Task CopyStreamedAsync(WriteFile write, string part, long expected, CancellationToken closing)
     {
-        var closing = io.Closing;
         using var input = File.OpenHandle(write.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
         using var output = PartFile.Create(part);
         var current = ArrayPool<byte>.Shared.Rent(BufferSize);
@@ -104,10 +110,14 @@ internal static class AttemptErrors
     public static bool IsExpected(Exception e) =>
         e is OperationCanceledException or IOException or UnauthorizedAccessException or NotSupportedException;
 
+    /// <summary>
+    /// El fallo de un intento. Cortado al cerrar el motor: cancelado con <see cref="ReasonCode.EngineClosed"/>.
+    /// Cortado por otra cosa (pausa, cancelar): cancelado sin razón; quien lo cortó decide qué sigue.
+    /// </summary>
     public static WriteFailed Of(TransferId id, Exception e, CancellationToken closing) => e switch
     {
-        OperationCanceledException => new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true),
         _ when closing.IsCancellationRequested => new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true),
+        OperationCanceledException => new WriteFailed(id, ReasonCode.Other, null, Cancelled: true),
         ReasonException reason => new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false),
         _ => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false),
     };
