@@ -13,7 +13,7 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 internal sealed class PlanningFeature(bool copyEmptyFiles)
 {
     private readonly Dictionary<TargetId, string> _roots = [];
-    private readonly Dictionary<long, (IReadOnlyList<TargetId> Targets, CopyOptions Options)> _scanning = [];
+    private readonly Dictionary<long, (IReadOnlyList<ScanTarget> Targets, CopyOptions Options)> _scanning = [];
     private long _lastScan;
 
     // Orígenes que esta sesión movió: si alguien los pide, se le dice que se movieron, no que no existen.
@@ -35,16 +35,17 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
         var known = job.Targets.Where(_roots.ContainsKey).Distinct().ToList();
         var targets = known.Select(t => new ScanTarget(t, _roots[t], job.Options.StructureFor(t))).ToList();
         var scan = ++_lastScan;
-        _scanning[scan] = (known, job.Options);
-        turn.Run(new ScanSources(job.Id, scan, job.Paths, targets, job.Options.OnlyFiles, job.Options.SkipIdentical));
+        var sync = job.Options.Mode != CopyMode.Copy;
+        _scanning[scan] = (targets, job.Options);
+        turn.Run(new ScanSources(job.Id, scan, job.Paths, targets, job.Options.OnlyFiles, job.Options.SkipIdentical || sync, Strict: sync));
     }
 
     private void OnFixed(FixedToPlan job, Turn turn)
     {
-        var known = job.Targets.Where(_roots.ContainsKey).Distinct().ToList();
+        List<ScanTarget> targets = [.. job.Targets.Where(_roots.ContainsKey).Distinct().Select(t => new ScanTarget(t, _roots[t], job.Options.StructureFor(t)))];
         var scan = ++_lastScan;
-        _scanning[scan] = (known, job.Options);
-        turn.Run(new ScanSources(job.Id, scan, [], [.. known.Select(t => new ScanTarget(t, _roots[t], job.Options.StructureFor(t)))],
+        _scanning[scan] = (targets, job.Options);
+        turn.Run(new ScanSources(job.Id, scan, [], targets,
             OnlyFiles: false, job.Options.SkipIdentical, job.Files));
     }
 
@@ -52,7 +53,8 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
     {
         if (!_scanning.TryGetValue(scan.Scan, out var job)) return;
         if (scan.Files.Count > 0 || scan.Last)
-            turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles), scan.Scan, scan.Last));
+            turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, [.. job.Targets.Select(t => t.Id)], job.Options, copyEmptyFiles),
+                scan.Scan, scan.Last, PlanningRules.SyncOrderFor(scan.Folders ?? [], scan.Failures.Count > 0, job.Targets, job.Options)));
         if (!scan.Last) return;
         _scanning.Remove(scan.Scan);
         turn.Publish(new PlanFinished(scan.Job, [.. scan.Failures.Select(f =>

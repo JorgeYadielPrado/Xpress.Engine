@@ -18,7 +18,7 @@ internal sealed record TransfersQueued(IReadOnlyList<QueuedTransfer> Transfers) 
 /// Se atendió lo admitido de un recorrido: lo que entra en cola ya se publicó. Quien admite puede seguir
 /// con lo siguiente, con todo lo anterior contado.
 /// </summary>
-internal sealed record FilesTaken(long Scan, bool Last) : IFact;
+internal sealed record FilesTaken(JobId Job, long Scan, bool Last) : IFact;
 
 /// <summary>Empezó a copiarse (lo publica quien la reparte).</summary>
 internal sealed record TransferStarted(TransferInfo Transfer) : IFact;
@@ -60,6 +60,9 @@ internal sealed record GetOpen(TargetId Target) : IRequest<IReadOnlyList<(string
 
 /// <summary>Cancela todo lo abierto de un destino.</summary>
 internal sealed record CancelTarget(TargetId Target) : ICommand;
+
+/// <summary>Una tirada se canceló (lo suyo abierto termina después).</summary>
+internal sealed record JobCancelled(JobId Job) : IFact;
 
 /// <summary>Un destino se canceló entero (sus transferencias terminan después): deja de contar para lo que se mueve.</summary>
 internal sealed record TargetCancelled(TargetId Target) : IFact;

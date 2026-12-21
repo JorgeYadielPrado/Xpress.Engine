@@ -54,6 +54,13 @@
   <data name="MoveNeedsRecycleBin" xml:space="preserve"><value>Mover a la papelera necesita EngineServices.RecycleBin.</value></data>
   <data name="Reason_SourceMoved" xml:space="preserve"><value>El origen ya se movió.</value></data>
   <data name="CloneSourceIsTarget" xml:space="preserve"><value>Un destino no se puede clonar sobre sí mismo.</value></data>
-  <data name="CloneOnlyCopies" xml:space="preserve"><value>Clonar solo copia: no puede mover.</value></data>
+  <data name="CloneOnlyCopies" xml:space="preserve"><value>Clonar solo copia: no puede mover ni borrar.</value></data>
   <data name="CloneSourceEmpty" xml:space="preserve"><value>El destino que se quiere clonar no tiene nada en esta sesión.</value></data>
+  <data name="Reason_RootScope" xml:space="preserve"><value>Borraría en la raíz del destino: no se toca.</value></data>
+  <data name="Reason_SourceIncomplete" xml:space="preserve"><value>El origen no se pudo leer entero: no se borra nada.</value></data>
+  <data name="Reason_DeleteFailed" xml:space="preserve"><value>No se pudo borrar: {0}</value></data>
+  <data name="Reason_MoveFailed" xml:space="preserve"><value>No se pudo mover: {0}</value></data>
+  <data name="Reason_TargetUnreadable" xml:space="preserve"><value>No se puede leer el destino: {0}</value></data>
+  <data name="Reason_MovedInPlace" xml:space="preserve"><value>Movido a su sitio en el destino.</value></data>
+  <data name="MoveOnlyCopies" xml:space="preserve"><value>Mover solo funciona al copiar, no con los modos que borran en el destino.</value></data>
 </root>

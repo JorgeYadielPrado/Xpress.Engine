@@ -128,6 +128,12 @@ public sealed record TargetSetup
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
 public enum Layout { Preserve, KeepFolder, NoStructure, TopFolder, OnlyFiles, CustomFolder }
 
+/// <summary>Copiar o dejar el destino como el origen.</summary>
+public enum SyncMode { Copy, Differences, Mirror, Sync }
+
+/// <summary>Lo que haría una tirada en un destino (rutas relativas, en orden).</summary>
+public sealed record Preview(string? Refused, IReadOnlyList<string> Scopes, IReadOnlyList<string> Delete, IReadOnlyList<string> Move, IReadOnlyList<string> Copy, long DeleteBytes);
+
 /// <summary>Opciones de una tirada.</summary>
 public sealed record CopySetup
 {
@@ -145,6 +151,12 @@ public sealed record CopySetup
 
     /// <summary>Esperas antes de cada reintento; null deja las del motor.</summary>
     public IReadOnlyList<TimeSpan>? RetryDelays { get; init; }
+
+    /// <summary>Dejar el destino como el origen (por defecto, solo copiar).</summary>
+    public SyncMode Mode { get; init; }
+
+    /// <summary>Omitir lo que ya está igual; null deja lo del motor.</summary>
+    public bool? SkipIdentical { get; init; }
 
     /// <summary>Mover: quitar cada origen cuando todos sus destinos lo tengan.</summary>
     public bool Move { get; init; }
@@ -248,6 +260,9 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Cuántos ficheros tiene la lista de un destino.</summary>
     Task<int> WorkCountAsync(TargetRef target);
+
+    /// <summary>Lo que haría una tirada en un destino, sin tocar nada.</summary>
+    Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup);
 
     /// <summary>Vuelve a copiar lo que falló hacia un destino.</summary>
     Task RetryFailedAsync(TargetRef target);

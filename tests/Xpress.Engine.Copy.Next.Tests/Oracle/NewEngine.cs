@@ -154,6 +154,8 @@ internal sealed class NewEngine : IEngineUnderTest
     private static CopyOptions OptionsOf(CopySetup setup, List<CopyTarget> ids)
     {
         var options = new CopyOptions { OnlyFiles = setup.OnlyFiles };
+        options = options with { Mode = (CopyMode)(int)setup.Mode };
+        if (setup.SkipIdentical is { } skip) options = options with { SkipIdentical = skip };
         if (setup.Move) options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
         if (setup.Retries is { } retries) options = options with { Retries = retries };
         if (setup.RetryDelays is { } delays) options = options with { RetryDelays = delays };
@@ -161,6 +163,14 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.PerTarget is { } per)
             options = options with { StructureOf = t => per.TryGetValue(ids.FindIndex(i => i.Id == t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
         return options;
+    }
+
+    public async Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup)
+    {
+        List<CopyTarget> ids = [(CopyTarget)target.Handle];
+        var plan = Assert.Single(await _engine.PlanSyncAsync(paths, ids, OptionsOf(setup, ids)));
+        return new Preview(plan.Refused?.ToString(), [.. plan.Scopes.Order(StringComparer.Ordinal)], [.. plan.Delete.Select(d => d.Path).Order(StringComparer.Ordinal)],
+            [.. plan.Move.Select(m => $"{m.From} > {m.To}")], [.. plan.Copy.Select(c => c.Path).Order(StringComparer.Ordinal)], plan.DeleteBytes);
     }
 
     public Task RetryFailedAsync(TargetRef target) => ((CopyTarget)target.Handle).RetryFailedAsync();
@@ -217,6 +227,8 @@ internal sealed class NewEngine : IEngineUnderTest
             FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
             ItemFailed i => new Observed("ItemFailed", i.Code.ToString(), i.Path, i.Reason),
+            FileDeleted d => new Observed("FileDeleted", null, d.Path, null),
+            FileMoved m => new Observed("FileMoved", null, m.To, m.From),
             SourceRemoved r => new Observed("SourceRemoved", r.Recycled ? "Recycled" : "Deleted", r.Path, null),
             SourceKept k => new Observed("SourceKept", k.Code.ToString(), k.Path, k.Reason),
             FilesNoRoom n => new Observed("FilesNoRoom", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),

@@ -7,6 +7,7 @@ using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Retry;
+using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -50,6 +51,7 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         });
         routes.Observe<SourceGone>(f => Send(f.Job, new SourceRemoved(Now, f.Job, f.Path, f.Recycled)));
         routes.Observe<SourceStays>(f => Send(f.Job, new SourceKept(Now, f.Job, f.Path, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
+        routes.Observe<TargetSynced>(OnSynced);
         routes.Observe<FailedBack>(f => Send(f.Job, new FailedRequeued(Now, f.Job, f.Target, f.Files, f.Auto)));
         routes.Observe<NoRoomCut>(f => Send(f.Job, new FilesNoRoom(Now, f.Job, f.Target, f.Files, f.Bytes)));
         routes.Observe<Requeued>(f => Send(f.Job, new NoRoomRequeued(Now, f.Job, f.Target, f.Files, f.Bytes, f.Auto)));
@@ -75,6 +77,15 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         Ending.Failed => new FileFailed(Now, f.Transfer, f.Code ?? ReasonCode.Other, Texts.Reason(f.Code ?? ReasonCode.Other, f.Detail, culture)),
         _ => new FileCancelled(Now, f.Transfer),
     };
+
+    private void OnSynced(TargetSynced f)
+    {
+        var target = f.Outcome.Target;
+        foreach (var m in f.Outcome.Moved) Send(f.Job, new FileMoved(Now, f.Job, target, m.From, m.To, m.Length));
+        foreach (var d in f.Outcome.Deleted) Send(f.Job, new FileDeleted(Now, f.Job, target, d.Path, d.Length));
+        foreach (var x in f.Outcome.Failed) Send(f.Job, new ItemFailed(Now, f.Job, x.Path, x.Code, Texts.Reason(x.Code, x.Detail, culture)));
+        if (f.Outcome.Refused is { } why) Send(f.Job, new ItemFailed(Now, f.Job, f.Root, why, Texts.Reason(why, f.Outcome.Detail, culture)));
+    }
 
     private void OnPlanned(PlanFinished f)
     {

@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -16,6 +17,12 @@ internal sealed class InventoryFeature
     {
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sesión nueva: lo entregado se olvida
+        routes.Fact<TargetSynced>((f, _) =>
+        {
+            if (!_targets.TryGetValue(f.Outcome.Target, out var inventory)) return;
+            foreach (var move in f.Outcome.Moved) inventory.Move(move.From, move.To);
+            foreach (var file in f.Outcome.Deleted) inventory.Forget(file.Path);
+        });
         routes.Request<GetSources, IReadOnlyList<(string, string)>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? [.. i.Sources()] : []);
         routes.Request<GetInventory, InventoryTotals>(OnGet);
         routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.Delivered() : []);

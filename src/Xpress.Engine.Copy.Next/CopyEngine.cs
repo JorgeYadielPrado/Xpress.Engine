@@ -72,20 +72,36 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>Copia unas rutas (ficheros o carpetas) a unos destinos. Encola y vuelve al momento.</summary>
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions? options = null)
     {
+        options ??= new CopyOptions();
+        var full = Check(paths, targets, options);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var job = _jobs.Open();
+        _parts.Inbox.Post(new StartJob(job.Id, full, [.. targets.Select(t => t.Id)], options));
+        return job;
+    }
+
+    /// <summary>
+    /// Lo que haría esa tirada en cada destino, sin tocar nada: qué se borraría, qué se movería y qué se
+    /// copiaría. Para confirmar antes, porque borrar no se deshace.
+    /// </summary>
+    public Task<IReadOnlyList<SyncPlan>> PlanSyncAsync(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return _parts.Preview.PlanAsync(Check(paths, targets, options), [.. targets.Select(t => t.Id).Distinct()], options, cancel);
+    }
+
+    /// <summary>Lo pedido tiene sentido; devuelve las rutas completas.</summary>
+    private List<string> Check(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options)
+    {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(targets);
         if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
         if (targets.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.NoTargets);
         Check(targets);
-        options ??= new CopyOptions();
+        if (options.Move is not null && options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveOnlyCopies);
         if (options.Move is { Removal: SourceRemoval.Recycle } && !_recycles)
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-
-        var full = paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
-        var job = _jobs.Open();
-        _parts.Inbox.Post(new StartJob(job.Id, full, [.. targets.Select(t => t.Id)], options));
-        return job;
+        return paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
     }
 
     /// <summary>
@@ -101,7 +117,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         if (to.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.NoTargets);
         if (to.Contains(from)) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.CloneSourceIsTarget);
         options ??= new CopyOptions();
-        if (options.Move is not null) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.CloneOnlyCopies);
+        if (options.Move is not null || options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.CloneOnlyCopies);
 
         // Primero lo que va en camino: si algo llega entre las dos preguntas, sale en la segunda.
         var open = await _parts.Inbox.AskAsync(new GetOpen(from.Id)).ConfigureAwait(false);

@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
+using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -28,6 +29,12 @@ internal sealed class WorkListFeature
         routes.Request<CountWork, int>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.Rows.Count : 0);
         routes.Request<CopyFirst, bool>(OnCopyFirst);
         routes.Request<RemoveFromWork, int>(OnRemove);
+        routes.Fact<TargetSynced>((f, _) =>
+        {
+            if (!_targets.TryGetValue(f.Outcome.Target, out var work)) return;
+            foreach (var move in f.Outcome.Moved) if (Gone(work, move.From)) Arrive(work, move.To, move.Length);
+            foreach (var file in f.Outcome.Deleted) Gone(work, file.Path);
+        });
         routes.Fact<NoRoomDropped>((f, _) =>
         {
             if (!_targets.TryGetValue(f.Target, out var work)) return;
@@ -120,6 +127,14 @@ internal sealed class WorkListFeature
         else node = work.Rows.AddLast(row);
         work.ById[row.Id] = node;
         work.ByPath[fact.Relative] = node;
+    }
+
+    /// <summary>Lo entregado en esa ruta ya no está en el destino. Contesta si salía en la lista.</summary>
+    private static bool Gone(TargetWork work, string relative)
+    {
+        if (!work.ByPath.TryGetValue(relative, out var node) || node.Value.State != WorkState.Done) return false;
+        work.Remove(node);
+        return true;
     }
 
     private static void Arrive(TargetWork work, string relative, long length)

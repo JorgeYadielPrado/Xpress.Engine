@@ -17,7 +17,10 @@ internal sealed class NoRoomEntry(TransferId id, string relative, string source,
 /// <summary>Un lote planificado que espera a que se mida el espacio de sus destinos.</summary>
 internal sealed class HeldPlan(FilesPlanned plan)
 {
-    public FilesPlanned Plan { get; } = plan;
+    public FilesPlanned Plan { get; set; } = plan;
+
+    /// <summary>Antes de medir hay que borrar y mover en sus destinos (<see cref="FilesPlanned.Sync"/>), y ya se pidió.</summary>
+    public bool Syncing { get; set; }
     public bool Measured { get; set; }
 }
 
@@ -56,6 +59,9 @@ internal sealed class TargetSpace(string root, bool auto)
     public IEnumerable<NoRoomEntry> Listed => _entries.Where(e => e.Requeuing is null);
 
     public bool HasEntries => _entries.Count > 0;
+
+    /// <summary>Hacia dónde va algo en cola o copiándose, ahora (una copia).</summary>
+    public IReadOnlySet<string> OpenPaths() => new HashSet<string>(_openPaths, Paths.Comparer);
 
     public bool IsOpen(string relative) => _openPaths.Contains(relative);
 

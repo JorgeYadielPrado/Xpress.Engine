@@ -397,6 +397,34 @@ fallo de la tirada; si lo movió esta sesión, su razón es `SourceMoved`.
 Diferencia con el motor viejo: lo fallido vuelve en una tirada nueva con su aviso (`FailedRequeued`); en el
 viejo reaparecía dentro de la tirada de antes, aunque ya hubiera terminado.
 
+## F8, segunda parte (F8b): diferencias, espejo y sincronizar
+
+Hecho: `CopyOptions.Mode`. El origen se recorre en estricto (lo que no se puede ver cuenta como fallo) y la
+tirada espera su turno en la admisión: cuando le toca, con todo lo anterior ya contado, la feature `Sync` mueve
+y borra en cada destino, y solo entonces se mide el espacio y se encola lo que falta. Qué sobra lo decide
+`SyncRules`, puro, solo dentro de la carpeta que ocupa cada carpeta tirada. Un destino no se toca si el origen
+no se vio entero (`SourceIncomplete`), si el alcance sería su raíz (`RootScope`) o si no está. Nunca se borra:
+lo que otra copia lleva hacia allí, ocultos, ficheros del motor, enlaces (ni se siguen), lo de dentro de una
+carpeta tirada, ni un nombre que solo cambia en acentos descompuestos o mayúsculas. Un disco que deja de
+contestar se abandona (`StallTimeout` sin avanzar) sin frenar a los demás. La vista previa
+(`CopyEngine.PlanSyncAsync`) usa las mismas reglas y no toca nada. Los modos que borran no se mezclan con mover.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `SyncTests` (diferencias, espejo, sincronizar, otra fecha, vista previa, raíz, ficheros propios y ocultos, origen incompleto, lo que no se puede borrar) | `SyncScenarios` | portado (los dos motores) |
+| `SyncTests.Deleted_and_moved_files_go_to_the_day_history` | — | con el historial (F11) |
+
+Nuevos, en los dos motores: lo que otra tirada lleva a esa carpeta, los contadores tras borrar y mover, y el
+espacio medido después de borrar. Solo en el nuevo: cancelar antes de su turno no borra nada.
+
+**Fallos graves del motor viejo**, comprobados el 21-12-2026 con `Espejo` (los escenarios nuevos fallan en él):
+- Un enlace dentro de la carpeta del destino se sigue, y se borran ficheros de fuera de ella
+  (`A_link_inside_the_folder_is_neither_followed_nor_deleted`).
+- Una carpeta del origen que no se puede leer se salta en silencio y su copia se borra del destino
+  (`An_unreadable_folder_in_the_origin_deletes_nothing`).
+
+Sin probar: el abandono de un disco colgado a mitad de borrar (el arnés no tiene cómo colgar un borrado).
+
 ## Pendiente de medir: 2 GB a 3 discos
 
 El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin

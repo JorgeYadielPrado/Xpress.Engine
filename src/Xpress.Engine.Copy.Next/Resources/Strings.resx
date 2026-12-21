@@ -54,6 +54,13 @@
   <data name="MoveNeedsRecycleBin" xml:space="preserve"><value>Moving to the recycle bin needs EngineServices.RecycleBin.</value></data>
   <data name="Reason_SourceMoved" xml:space="preserve"><value>The source was already moved.</value></data>
   <data name="CloneSourceIsTarget" xml:space="preserve"><value>A target cannot be cloned onto itself.</value></data>
-  <data name="CloneOnlyCopies" xml:space="preserve"><value>Cloning only copies: it cannot move.</value></data>
+  <data name="CloneOnlyCopies" xml:space="preserve"><value>Cloning only copies: it cannot move or delete.</value></data>
   <data name="CloneSourceEmpty" xml:space="preserve"><value>The target to clone has nothing in this session.</value></data>
+  <data name="Reason_RootScope" xml:space="preserve"><value>It would delete at the root of the target: it is not touched.</value></data>
+  <data name="Reason_SourceIncomplete" xml:space="preserve"><value>The source could not be read in full: nothing is deleted.</value></data>
+  <data name="Reason_DeleteFailed" xml:space="preserve"><value>Could not delete: {0}</value></data>
+  <data name="Reason_MoveFailed" xml:space="preserve"><value>Could not move: {0}</value></data>
+  <data name="Reason_TargetUnreadable" xml:space="preserve"><value>The target cannot be read: {0}</value></data>
+  <data name="Reason_MovedInPlace" xml:space="preserve"><value>Moved into place on the target.</value></data>
+  <data name="MoveOnlyCopies" xml:space="preserve"><value>Moving only works when copying, not with the modes that delete on the target.</value></data>
 </root>

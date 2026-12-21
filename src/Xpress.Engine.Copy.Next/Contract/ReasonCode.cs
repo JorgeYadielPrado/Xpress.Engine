@@ -54,6 +54,24 @@ internal enum ReasonCode
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 
+    /// <summary>El alcance sería la raíz del destino: borraría lo que no es de la copia. No se toca.</summary>
+    RootScope,
+
+    /// <summary>El origen no se pudo ver entero: lo que falta parecería que sobra. No se borra nada.</summary>
+    SourceIncomplete,
+
+    /// <summary>Algo que sobraba no se pudo borrar.</summary>
+    DeleteFailed,
+
+    /// <summary>Algo no se pudo mover dentro del destino.</summary>
+    MoveFailed,
+
+    /// <summary>El destino no se puede recorrer: no se sabe qué sobra.</summary>
+    TargetUnreadable,
+
+    /// <summary>Ya estaba en otro sitio del destino y se movió al suyo.</summary>
+    MovedInPlace,
+
     /// <summary>El origen ya no está: esta sesión lo movió.</summary>
     SourceMoved,
 

@@ -13,6 +13,7 @@ using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Retry;
+using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -29,6 +30,7 @@ internal sealed class Composition
 {
     public required Inbox Inbox { get; init; }
     public required JobIds Ids { get; init; }
+    public required SyncPreview Preview { get; init; }
     public required Coordinator Coordinator { get; init; }
     public required BackgroundWork Work { get; init; }
     public required EventHub<CopyEvent> Events { get; init; }
@@ -50,6 +52,7 @@ internal sealed class Composition
         var closing = new CancellationTokenSource();
         var routes = new Routes();
         var ids = new JobIds();
+        var volumes = services.Volumes ?? SystemVolumes.Instance;
 
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
@@ -59,8 +62,9 @@ internal sealed class Composition
         new PauseFeature().Register(routes);
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
-        new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, options.PlanBatch, closing.Token).Register(routes);
+        new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
         new NoRoomFeature(options.Timings, ids).Register(routes);
+        new SyncFeature().Register(routes);
         new TransfersFeature().Register(routes);
         new MoveFeature().Register(routes);
         new FailuresFeature(options.Timings).Register(routes);
@@ -80,6 +84,7 @@ internal sealed class Composition
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new ConnectionWorker(probes, devices).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
+        new SyncWorker(probes, options.StallTimeout, closing.Token).Register(routes);
         new MoveWorker(probes, services.RecycleBin, services.Throttle, options.StallTimeout, closing.Token).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, devices, closing.Token);
         new PipelineWorker(io).Register(routes);
@@ -94,6 +99,7 @@ internal sealed class Composition
         {
             Inbox = inbox,
             Ids = ids,
+            Preview = new SyncPreview(inbox, volumes, options.CopyEmptyFiles, culture),
             Coordinator = new Coordinator(inbox, routes, time, fault),
             Work = work,
             Events = events,

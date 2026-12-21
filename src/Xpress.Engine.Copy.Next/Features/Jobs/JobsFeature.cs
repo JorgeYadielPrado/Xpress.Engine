@@ -1,6 +1,8 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Move;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.Jobs;
@@ -20,9 +22,11 @@ internal sealed class JobsFeature
         routes.Request<AddToJob, bool>(OnAdd);
         routes.Fact<FixedToPlan>((f, _) => _jobs[f.Id] = new JobState { Targets = f.Targets, Options = f.Options, Planning = 1 });
         routes.Request<CloseJobs, int>(OnClose);
-        routes.Fact<FilesPlanned>(OnFilesPlanned);
+        routes.Fact<FilesAdmitted>(OnAdmitted);
+        routes.Fact<FilesTaken>(OnTaken);
         routes.Fact<TransferEnded>(OnEnded);
-        routes.Fact<PlanFinished>(OnPlanned);
+        routes.Fact<PlanFinished>((f, _) => Fail(f.JobId, f.Failures.Count));   // lo que no se pudo ni recorrer
+        routes.Fact<TargetSynced>((f, _) => Fail(f.Job, f.Outcome.Failed.Count + (f.Outcome.Refused is null ? 0 : 1)));
         routes.Fact<MovesSettled>((f, turn) =>
         {
             // Si se le añadió algo mientras tanto, sigue viva: volverá a quedarse sin nada.
@@ -44,11 +48,23 @@ internal sealed class JobsFeature
         return true;
     }
 
-    // Se cuenta al planificar, no al encolar: PlanFinished sale en el mismo turno que FilesPlanned y
-    // antes que los hechos que este provoca (FIFO); si se contara al encolar, la tirada terminaría vacía.
-    private void OnFilesPlanned(FilesPlanned fact, Turn turn)
+    // Se cuenta lo admitido, y un recorrido acaba cuando se atendió su último lote: lo que cada fichero
+    // provoca (encolarse, omitirse) sale antes que FilesTaken, así la tirada nunca termina a medio encolar.
+    private void OnAdmitted(FilesAdmitted fact, Turn turn)
     {
         if (_jobs.TryGetValue(fact.Job, out var job)) job.Open += fact.Files.Count;
+    }
+
+    private void OnTaken(FilesTaken fact, Turn turn)
+    {
+        if (!fact.Last || !_jobs.TryGetValue(fact.Job, out var job)) return;
+        job.Planning--;
+        TryFinish(fact.Job, job, turn);
+    }
+
+    private void Fail(JobId id, int count)
+    {
+        if (_jobs.TryGetValue(id, out var job)) job.Failed += count;
     }
 
     private void OnEnded(TransferEnded fact, Turn turn)
@@ -64,14 +80,6 @@ internal sealed class JobsFeature
             case Ending.NoRoom: job.NoRoom++; break;
         }
         TryFinish(fact.Transfer.JobId, job, turn);
-    }
-
-    private void OnPlanned(PlanFinished fact, Turn turn)
-    {
-        if (!_jobs.TryGetValue(fact.JobId, out var job)) return;
-        job.Planning--;
-        job.Failed += fact.Failures.Count;   // lo que no se pudo ni recorrer
-        TryFinish(fact.JobId, job, turn);
     }
 
     /// <summary>Al cerrar: lo que no se llegó a planificar no se planificará; toda tirada termina ya.</summary>

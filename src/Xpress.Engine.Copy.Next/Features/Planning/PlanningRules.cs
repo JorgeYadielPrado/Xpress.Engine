@@ -23,9 +23,25 @@ internal static class PlanningRules
     {
         if (source.Length == 0 && !copyEmptyFiles) return ReasonCode.EmptyFile;
         if (Paths.Comparer.Equals(source.FullPath, place.Destination)) return ReasonCode.SameFile;
-        if (options.SkipIdentical && place.Existing is { } there && IsIdentical(source, there, options.IdenticalTolerance))
+        if ((options.SkipIdentical || options.Mode != CopyMode.Copy) && place.Existing is { } there && IsIdentical(source, there, options.IdenticalTolerance))
             return ReasonCode.AlreadyThere;
         return null;
+    }
+
+    /// <summary>
+    /// Dónde se puede borrar en cada destino: donde quedaría un fichero que estuviera justo dentro de cada
+    /// carpeta tirada. Un fichero suelto no da alcance. Null si la tirada solo copia.
+    /// </summary>
+    public static SyncOrder? SyncOrderFor(IReadOnlyList<ScannedFolder> folders, bool incomplete, IReadOnlyList<ScanTarget> targets, CopyOptions options)
+    {
+        if (options.Mode == CopyMode.Copy) return null;
+        var scopes = targets.ToDictionary(t => t.Id, t =>
+        {
+            var found = folders.Select(f => Path.GetDirectoryName(
+                StructureRules.Relative(t.Structure, options.OnlyFiles, f.Volume, f.Path, true, Path.Combine(f.Path, "x"))) ?? "").ToList();
+            return found.Contains("") ? null : (IReadOnlyList<string>)[.. found.Distinct(Paths.Comparer)];
+        });
+        return new SyncOrder(options.Mode, options.IdenticalTolerance, incomplete, scopes, [.. folders.Select(f => f.Path)]);
     }
 
     /// <summary>Mismo tamaño y misma fecha, con margen (FAT guarda la hora de 2 en 2 segundos).</summary>

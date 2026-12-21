@@ -17,6 +17,20 @@ internal sealed class TargetInventory
     /// <summary>Lo entregado, con el origen del que salió.</summary>
     public IEnumerable<(string Relative, string Source)> Sources() => _delivered.Select(d => (d.Key, d.Value.Source));
 
+    /// <summary>Ya no está en el destino: deja de contar.</summary>
+    public void Forget(string relative)
+    {
+        if (_delivered.Remove(relative, out var gone)) Bytes -= gone.Length;
+    }
+
+    /// <summary>Está en otra ruta del destino: sigue contando, una vez.</summary>
+    public void Move(string from, string to)
+    {
+        if (!_delivered.TryGetValue(from, out var file)) return;
+        Forget(from);
+        Deliver(to, file.Length, file.Source);
+    }
+
     /// <summary>La ruta está en el destino con este tamaño. Devuelve si ya estaba (una recopia).</summary>
     public bool Deliver(string relative, long length, string source)
     {

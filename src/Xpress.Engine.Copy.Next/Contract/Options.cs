@@ -167,6 +167,12 @@ internal sealed record Structure
 /// <summary>Ajustes de una tirada.</summary>
 internal sealed record CopyOptions
 {
+    /// <summary>
+    /// Copiar, o dejar el destino como el origen. Los modos que borran solo tocan la carpeta que ocupa cada
+    /// carpeta tirada; si fuera la raíz del destino, no lo tocan. Antes: <see cref="CopyEngine.PlanSyncAsync"/>.
+    /// </summary>
+    public CopyMode Mode { get; init; } = CopyMode.Copy;
+
     public Structure Structure { get; init; } = Structure.NoStructure;
 
     /// <summary>Estructura propia de algún destino; null usa <see cref="Structure"/>.</summary>

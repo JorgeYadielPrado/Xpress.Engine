@@ -38,6 +38,7 @@ internal enum TextKey
     CloneSourceIsTarget,
     CloneOnlyCopies,
     CloneSourceEmpty,
+    MoveOnlyCopies,
 }
 
 /// <summary>

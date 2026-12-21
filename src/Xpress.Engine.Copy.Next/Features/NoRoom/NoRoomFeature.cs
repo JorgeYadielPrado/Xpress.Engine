@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -40,6 +41,8 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
         routes.Fact<SessionRenewed>((f, _) => On(f.Target, t => t.Clear()));
 
         routes.Fact<FilesPlanned>(OnPlanned);
+        routes.Fact<PlanSynced>(OnSynced);
+        routes.Request<GetSyncViews, IReadOnlyList<SyncView>>((r, _) => Views(r.Targets));
         routes.Command<FreeMeasured>(OnMeasured);
         routes.Fact<FilesTaken>(OnTaken);
         routes.Command<MeasureDue>(OnDue);
@@ -83,17 +86,35 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     {
         var held = new HeldPlan(plan);
         _held.Enqueue(held);
-        List<FreeLook> looks = [.. plan.Files.Where(f => f.Skip is null).Select(f => f.Target).Distinct()
-            .Where(id => _targets.TryGetValue(id, out var t) && t.Online)
-            .Select(id => new FreeLook(id, _targets[id].Root, _targets[id].Epoch))];
-        if (looks.Count == 0) held.Measured = true;
-        else
-        {
-            _measuring[++_lastTicket] = held;
-            turn.Run(new MeasureFree(_lastTicket, looks));
-        }
+        if (plan.Sync is null) Measure(held, turn);   // si no, se mide después de borrar
         AdmitNext(turn);
     }
+
+    private void Measure(HeldPlan held, Turn turn)
+    {
+        List<FreeLook> looks = [.. held.Plan.Files.Where(f => f.Skip is null).Select(f => f.Target).Distinct()
+            .Where(id => _targets.TryGetValue(id, out var t) && t.Online)
+            .Select(id => new FreeLook(id, _targets[id].Root, _targets[id].Epoch))];
+        if (looks.Count == 0)
+        {
+            held.Measured = true;
+            return;
+        }
+        _measuring[++_lastTicket] = held;
+        turn.Run(new MeasureFree(_lastTicket, looks));
+    }
+
+    /// <summary>En los destinos de una tirada ya se borró y se movió: queda lo que falta por copiar.</summary>
+    private void OnSynced(PlanSynced synced, Turn turn)
+    {
+        if (!_held.TryPeek(out var held) || held.Plan.Scan != synced.Scan) return;
+        held.Plan = held.Plan with { Files = synced.Files };
+        Measure(held, turn);
+        AdmitNext(turn);
+    }
+
+    private IReadOnlyList<SyncView> Views(IEnumerable<TargetId> targets) => [.. targets.Where(_targets.ContainsKey)
+        .Select(id => new SyncView(id, _targets[id].Root, _targets[id].Online, _targets[id].OpenPaths()))];
 
     private void OnMeasured(FreeMeasured measured, Turn turn)
     {
@@ -107,7 +128,13 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     /// <summary>El siguiente lote, si ya se midió y el anterior ya está contado.</summary>
     private void AdmitNext(Turn turn)
     {
-        if (_admitting is not null || !_held.TryPeek(out var held) || !held.Measured) return;
+        if (_admitting is not null || !_held.TryPeek(out var held)) return;
+        if (held is { Plan.Sync: { } sync, Syncing: false })
+        {
+            held.Syncing = true;   // le toca: todo lo de antes ya está contado, y lo de después espera
+            turn.Publish(new SyncDue(held.Plan, Views(sync.Scopes.Keys)));
+        }
+        if (!held.Measured) return;
         _held.Dequeue();
         var plan = held.Plan;
         _admitting = plan.Job;

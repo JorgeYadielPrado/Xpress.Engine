@@ -37,6 +37,7 @@ internal sealed class TransfersFeature
         routes.Command<CancelJob>((c, turn) =>
         {
             _state.CancelledJobs.Add(c.Job);
+            turn.Publish(new JobCancelled(c.Job));
             _ = Cancel(_state.Open.Values.Where(t => t.Info.JobId == c.Job).Select(t => t.Info.Id).ToList(), turn);
         });
         routes.Request<GetOpen, IReadOnlyList<(string, string)>>((r, _) => [.. _state.Open.Values
@@ -77,7 +78,7 @@ internal sealed class TransfersFeature
         }
         if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
         foreach (var ended in outside) turn.Publish(ended);
-        turn.Publish(new FilesTaken(plan.Scan, plan.Last));
+        turn.Publish(new FilesTaken(plan.Job, plan.Scan, plan.Last));
     }
 
     /// <summary>Volvió en otra raíz: lo suyo abierto va a la nueva (nada de él se está copiando).</summary>
