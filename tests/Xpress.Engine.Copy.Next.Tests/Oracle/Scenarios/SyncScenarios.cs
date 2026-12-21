@@ -205,9 +205,9 @@ public sealed class SyncScenarios
         Assert.Equal(before, Assertions.Files(w.Dst.Path));
     }
 
-    // Solo el nuevo: el viejo se salta en silencio la carpeta que no puede leer, y borra su copia.
-    [Fact]
-    public async Task An_unreadable_folder_in_the_origin_deletes_nothing()
+    // Lo que no se pudo leer parecería que sobra (arreglado en el viejo el 21-12-2026).
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task An_unreadable_folder_in_the_origin_deletes_nothing(EngineFactory engines)
     {
         if (OperatingSystem.IsWindows()) Assert.Skip("Los permisos se quitan de otra forma en Windows.");
         using var w = new World();
@@ -217,7 +217,7 @@ public sealed class SyncScenarios
         Permit(locked, UnixFileMode.None);
         try
         {
-            await using var engine = Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup());
+            await using var engine = engines.Create(new EngineSetup());
             var target = await engine.AddTargetAsync(w.Dst.Path);
             Assert.Equal("SourceIncomplete", (await engine.PreviewAsync([w.Show], target, Mode(SyncMode.Mirror))).Refused);
             await engine.Copy([w.Show], [target], Mode(SyncMode.Mirror)).Completion.WaitAsync(Timeout, Ct);
@@ -226,16 +226,16 @@ public sealed class SyncScenarios
         finally { Permit(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
     }
 
-    // Solo el nuevo: un enlace dentro del alcance lleva fuera de él; ni se sigue ni se borra.
-    [Fact]
-    public async Task A_link_inside_the_folder_is_neither_followed_nor_deleted()
+    // Un enlace dentro del alcance lleva fuera de él; ni se sigue ni se borra (también arreglado en el viejo).
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task A_link_inside_the_folder_is_neither_followed_nor_deleted(EngineFactory engines)
     {
         if (OperatingSystem.IsWindows()) Assert.Skip("Crear enlaces pide permisos en Windows.");
         using var w = new World();
         using var elsewhere = new TempDir("elsewhere");
         var precious = elsewhere.File("fotos/unica.bin", 1_000);
         Directory.CreateSymbolicLink(w.There("enlace"), elsewhere.Path);
-        await using var engine = Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup());
+        await using var engine = engines.Create(new EngineSetup());
 
         await engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(Timeout, Ct);
         Assert.True(File.Exists(precious));

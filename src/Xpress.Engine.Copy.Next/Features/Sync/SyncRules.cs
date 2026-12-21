@@ -59,7 +59,8 @@ internal static class SyncRules
     /// </summary>
     private static string Name(string relative)
     {
-        try { return relative.Normalize(NormalizationForm.FormC); }
+        // El BOM con el que empiezan algunos nombres lo quita macOS al listar en exFAT y FAT.
+        try { return relative.Replace("\uFEFF", "", StringComparison.Ordinal).Normalize(NormalizationForm.FormC); }
         catch (ArgumentException) { return relative; }   // no es Unicode válido: tal cual
     }
 

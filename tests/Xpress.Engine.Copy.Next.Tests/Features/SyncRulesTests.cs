@@ -24,8 +24,8 @@ public sealed class SyncRulesTests
     // Un USB puede listar «é» como «e» + «´», o el nombre con otras mayúsculas: es el mismo fichero.
     [Fact]
     public void The_same_name_written_another_way_is_never_extra() =>
-        Assert.Equal("", Deleted(["Show/Canción ñ.mp3".Normalize(NormalizationForm.FormC), "Show/Foto.JPG"],
-            ["Show/Canción ñ.mp3".Normalize(NormalizationForm.FormD), "Show/foto.jpg"]));
+        Assert.Equal("", Deleted(["Show/Canción ñ.mp3".Normalize(NormalizationForm.FormC), "Show/Foto.JPG", "Show/\uFEFFnota.txt"],
+            ["Show/Canción ñ.mp3".Normalize(NormalizationForm.FormD), "Show/foto.jpg", "Show/nota.txt"]));
 
     [Fact]
     public void Nothing_inside_a_dropped_folder_is_deleted() =>

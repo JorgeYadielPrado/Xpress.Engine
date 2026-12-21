@@ -417,11 +417,12 @@ contestar se abandona (`StallTimeout` sin avanzar) sin frenar a los demás. La v
 Nuevos, en los dos motores: lo que otra tirada lleva a esa carpeta, los contadores tras borrar y mover, y el
 espacio medido después de borrar. Solo en el nuevo: cancelar antes de su turno no borra nada.
 
-**Fallos graves del motor viejo**, comprobados el 21-12-2026 con `Espejo` (los escenarios nuevos fallan en él):
-- Un enlace dentro de la carpeta del destino se sigue, y se borran ficheros de fuera de ella
-  (`A_link_inside_the_folder_is_neither_followed_nor_deleted`).
-- Una carpeta del origen que no se puede leer se salta en silencio y su copia se borra del destino
-  (`An_unreadable_folder_in_the_origin_deletes_nothing`).
+**Fallos graves del motor viejo**, encontrados aquí y arreglados en él el 21-12-2026 (`SyncTests`). Con Espejo,
+Sincronizar o Diferencias borraba ficheros buenos:
+- Lo que macOS lista de otra forma en exFAT y FAT (acentos descompuestos, sin el BOM inicial) parecía que
+  sobraba: un «Canción.mp3» que ya estaba bien se borraba.
+- Un enlace dentro de la carpeta del destino se seguía, y se borraban ficheros de fuera de ella.
+- Una carpeta del origen que no se podía leer se saltaba en silencio y su copia se borraba.
 
 Sin probar: el abandono de un disco colgado a mitad de borrar (el arnés no tiene cómo colgar un borrado).
 
