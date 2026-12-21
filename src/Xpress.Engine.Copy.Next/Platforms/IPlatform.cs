@@ -36,3 +36,15 @@ internal static class Platform
         : OperatingSystem.IsMacOS() ? new MacOS.MacPlatform()
         : new Linux.LinuxPlatform();
 }
+
+/// <summary>La RAM libre del sistema, según cada sistema.</summary>
+internal sealed class SystemMemory : IMemoryProbe
+{
+    public static SystemMemory Instance { get; } = new();
+
+    private SystemMemory()
+    {
+    }
+
+    public long? AvailableRam() => Platform.Current.AvailableRam();
+}

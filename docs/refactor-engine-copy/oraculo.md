@@ -77,17 +77,53 @@ destinos aislados y la cadena de escritura de cada destino. Las decisiones está
 | `StressTests` (un lector por volumen) | `DispatchTests.A_volume_never_has_two_reads_at_once_but_two_volumes_do` | regla portada; el estrés, pendiente |
 | `CopyTests.Defaults_copy_a_folder_to_two_targets` | `ManyDisksScenarios.The_same_folder_lands_whole_on_three_disks` | portado |
 
-Pendiente de F2 (F2b), con su porqué:
-- `MemoryModeTests`, `MemoryPresetTests`, `PerformanceTests` de RAM: los modos (acotado/rendimiento),
-  los preajustes y la reserva de RAM libre. Hoy hay un único ajuste provisional, `EngineOptions.TargetRam`
-  (256 MB por destino).
-- `BlockMemoryTests`: memoria nativa para los bloques.
-- `ThrottleTests` y la parte de `SmallFileCopyTests` que cuenta lecturas o simula fallos: necesitan
-  ganchos de E/S (`Io`) que el motor nuevo aún no tiene.
+## F2, segunda parte (F2b): la memoria
+
+Hecho: `EngineOptions.Memory` (modos acotado y rendimiento, techo de RAM, RAM por destino y extra,
+reserva de RAM libre, «limitar RAM», búferes nativos) y los tres niveles (`MemoryPresets`), en
+`Contract/Memory.cs`. La feature `Features/Memory` es la dueña de los valores vigentes y los cambia en
+marcha (`ApplyMemory` → `MemoryChanged`). El techo lo impone `BlockPool` (nadie tiene más trozos en
+uso de los que caben); el tamaño de cada carril lo decide `SharedReadWorker.CapacityOf`; la reserva de
+RAM libre es la única espera por sondeo del motor. Lo de cada sistema (RAM libre, `fsync`, volúmenes)
+está en `Platforms/<Sistema>/`. El freno de diagnóstico es `EngineServices.Throttle`.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `MemoryModeTests.Bounded_stops_the_reader_at_the_slow_targets_ram` | `MemoryScenarios.Bounded_stops_the_reader_at_the_slow_disks_ram` | portado (los dos motores) |
+| `MemoryModeTests.Throughput_lets_the_reader_run_past_the_targets_ram` | `MemoryScenarios.Throughput_lets_the_reader_run_past_the_disks_ram` | portado (los dos motores) |
+| «limitar RAM» (`SharedReader`, sin test propio) | `MemoryScenarios.Limiting_ram_bounds_the_disk_even_when_the_file_fits`, `DispatchTests.With_limited_ram_…` | nuevo |
+| la reserva de RAM libre (sin test propio) | `MemoryScenarios.Without_free_ram_the_reader_goes_one_chunk_at_a_time_and_finishes` | nuevo |
+| `MemoryModeTests` del pool por clases de tamaño y `Maintenance_…` | no aplica: el motor nuevo solo guarda trozos enteros y suelta los guardados al quedarse sin trabajo | descartado |
+| `MemoryPresetTests` (todos) | `Features/MemoryTests` | portado |
+| `BlockMemoryTests.A_native_copy_…_frees_everything` | `MemoryScenarios.A_native_copy_is_identical_and_frees_everything` | portado (los dos motores) |
+| `BlockMemoryTests` del pool nativo | `BlockPoolTests` (nativo y gestionado) | portado |
+| `ThrottleTests.The_throttle_sees_reads_and_writes` | `MemoryScenarios.The_io_tap_sees_reads_and_writes` | portado (los dos motores) |
+| `StressTests` (lectores y RAM) | `MemoryScenarios.Two_source_volumes_with_a_tiny_ram_ceiling_never_hang` | solo el nuevo (ver abajo) |
+
+Diferencias con el motor viejo:
+- **El viejo se cuelga** con dos volúmenes de origen y el techo de RAM lleno, en los dos modos
+  (`Two_source_volumes_with_a_tiny_ram_ceiling_never_hang`, siempre, 21-12-2026). Un lector llena el
+  techo con trozos para un disco que aún escribe lo del otro volumen, y el otro lector ya no consigue
+  RAM para acabarlo. En la app pasaría con Básico (2 GB de techo, 512 MB por disco) copiando desde dos
+  orígenes a varios discos. El nuevo lo evita en el reparto: un disco solo encadena lecturas de un
+  mismo volumen. El viejo está congelado y no se ha tocado.
+- Con búferes nativos, el viejo guarda la memoria hasta el reposo; el nuevo la suelta en cuanto no hay
+  lecturas ni trozos en uso. Con búferes gestionados no se fuerza el recolector (el viejo sí lo hacía
+  en su mantenimiento): la RAM la recoge el recolector cuando quiere.
+- «Limitar RAM» es más estricto: un disco recibe un fichero cada vez por el lector compartido, así nunca
+  suma dos carriles.
+
+Pendiente, con su porqué:
 - `SpeedTests` y `PerformanceTests.The_snapshot_shows_what_each_reader_is_doing`: la foto y las
-  velocidades; encajan mejor con F11 (Progress) y se moverán allí.
+  velocidades; van con F11 (Progress).
 - `PickOrderTests`: prioridad y «copiar primero» van con la lista de trabajo (F3).
 - `SmallFileCopyTests` de reintentos, desconexión, teléfonos y sin caché: F4, F5 y F12.
+- `PerformanceTests.A_fast_target_does_not_wait_for_a_slow_one` con un disco lento de verdad: ya se
+  puede con el freno; se añade con los escenarios de pausa (F3).
+
+Medidas tras F2b (21-12-2026, Mac con SSD, Debug, mejor de tres rondas): 2 GB a 1 disco 0,56 / 0,57 s;
+2 GB a 3 discos 1,70 / 1,75 s; 5.000 × 8 KB a 1 disco 2,73 / 1,11 s; a 3 discos 13,75 / 1,50 s;
+mezcla a 3 discos 3,44 / 1,32 s (viejo / nuevo). Sin cambios respecto a F2a.
 
 ## Salida de F2a: varios discos igual de rápido
 

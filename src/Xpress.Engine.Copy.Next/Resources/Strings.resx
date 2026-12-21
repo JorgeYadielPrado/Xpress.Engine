@@ -24,5 +24,9 @@
   <data name="InvalidFolderName" xml:space="preserve"><value>Invalid folder name: '{0}'.</value></data>
   <data name="SmallFileLimitOutOfRange" xml:space="preserve"><value>The small-file limit must be greater than 0.</value></data>
   <data name="SharedChunkOutOfRange" xml:space="preserve"><value>The shared chunk must be between 64 KB and 64 MB.</value></data>
-  <data name="TargetRamPositive" xml:space="preserve"><value>The RAM per target must be greater than 0.</value></data>
+  <data name="SharedRamPositive" xml:space="preserve"><value>The shared RAM must be greater than 0.</value></data>
+  <data name="ProcessRamPositive" xml:space="preserve"><value>The RAM per target must be greater than 0.</value></data>
+  <data name="ExtraRamNegative" xml:space="preserve"><value>The extra RAM per target cannot be negative.</value></data>
+  <data name="KeepFreeRamNegative" xml:space="preserve"><value>The RAM to keep free cannot be negative.</value></data>
+  <data name="MaxRamPositive" xml:space="preserve"><value>The RAM of a target must be greater than 0.</value></data>
 </root>

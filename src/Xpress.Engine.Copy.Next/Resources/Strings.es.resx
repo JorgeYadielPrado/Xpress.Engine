@@ -24,5 +24,9 @@
   <data name="InvalidFolderName" xml:space="preserve"><value>Nombre de carpeta no válido: '{0}'.</value></data>
   <data name="SmallFileLimitOutOfRange" xml:space="preserve"><value>El límite de fichero pequeño tiene que ser mayor que 0.</value></data>
   <data name="SharedChunkOutOfRange" xml:space="preserve"><value>El trozo compartido tiene que estar entre 64 KB y 64 MB.</value></data>
-  <data name="TargetRamPositive" xml:space="preserve"><value>La RAM por destino tiene que ser mayor que 0.</value></data>
+  <data name="SharedRamPositive" xml:space="preserve"><value>La RAM compartida tiene que ser mayor que 0.</value></data>
+  <data name="ProcessRamPositive" xml:space="preserve"><value>La RAM por destino tiene que ser mayor que 0.</value></data>
+  <data name="ExtraRamNegative" xml:space="preserve"><value>La RAM extra por destino no puede ser negativa.</value></data>
+  <data name="KeepFreeRamNegative" xml:space="preserve"><value>La RAM que se deja libre no puede ser negativa.</value></data>
+  <data name="MaxRamPositive" xml:space="preserve"><value>La RAM de un destino tiene que ser mayor que 0.</value></data>
 </root>

@@ -44,7 +44,7 @@ código del engine); la interfaz decide por `code`, nunca buscando palabras en `
 | Carpeta | Qué es |
 |---|---|
 | `src/Xpress.Engine.Copy` | El engine (`net10.0` y `net11.0`), sin dependencias externas: solo BCL. Su `AGENTS.md` es la guía para quien lo usa (va en el paquete) |
-| `src/Xpress.Engine.Copy.Next` | **El motor nuevo en construcción** (`docs/refactor-engine-copy/plan-motor-nuevo.md`): coordinador único, features en `Features/<X>/` que reaccionan a hechos. En el corte (F13) sustituye a `Xpress.Engine.Copy` |
+| `src/Xpress.Engine.Copy.Next` | **El motor nuevo en construcción** (`docs/refactor-engine-copy/plan-motor-nuevo.md`): coordinador único, features en `Features/<X>/` que reaccionan a hechos; lo de cada sistema, solo en `Platforms/<Sistema>/`. En el corte (F13) sustituye a `Xpress.Engine.Copy` |
 | `src/Xpress.Engine.Copy.Testing` | Kit para quien escribe un driver: `TargetDriverContract.CheckAsync` comprueba un `ITargetDriver` |
 | `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, `DeviceWatcher`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
 | `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |

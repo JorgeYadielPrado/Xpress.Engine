@@ -34,8 +34,15 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     /// <summary>Carriles recibidos de lecturas compartidas que aún no terminó de escribir.</summary>
     public int Lanes { get; set; }
 
-    /// <summary>Bytes de esos carriles: con <see cref="EngineOptions.TargetRam"/> llenos, no entra en más lecturas.</summary>
+    /// <summary>Bytes de esos carriles: con su RAM llena (<see cref="MemoryProfile.CapOf"/>), no entra en más lecturas.</summary>
     public long LaneBytes { get; set; }
+
+    /// <summary>
+    /// El volumen de esos carriles. Un destino solo encadena lecturas de un mismo volumen: así lo que
+    /// espera en sus carriles ya está leído o lo está leyendo ese lector, y dos lectores nunca se esperan
+    /// el uno al otro a través de un destino cuando el techo de RAM se llena.
+    /// </summary>
+    public string? LaneVolume { get; set; }
 }
 
 /// <summary>Un fichero de origen en espera y los destinos que lo esperan.</summary>

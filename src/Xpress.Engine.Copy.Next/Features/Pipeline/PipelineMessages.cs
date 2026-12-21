@@ -11,11 +11,15 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, string Source, string Destination) : IEffect;
 
 /// <summary>Un destino de una lectura compartida: a dónde va lo leído.</summary>
-internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination);
+/// <param name="Cap">Lo que su carril puede tener leído y sin escribir en modo acotado (su RAM más la extra).</param>
+internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, long Cap);
+
+/// <summary>Cómo usa la RAM una lectura compartida (los valores vigentes al empezarla).</summary>
+internal sealed record ReadMemory(MemoryMode Mode, bool LimitRam, long KeepFreeRam);
 
 /// <summary>
 /// El lector del volumen lee un fichero una sola vez y reparte cada trozo a todos sus destinos (un
 /// carril por destino, que lo escribe en su turno). Al acabar de leer manda <c>SharedReadDone</c>; cada
 /// carril contesta por su cuenta con <c>WriteFinished</c> o <c>WriteFailed</c>.
 /// </summary>
-internal sealed record ReadShared(string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes) : IEffect;
+internal sealed record ReadShared(string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, ReadMemory Memory) : IEffect;

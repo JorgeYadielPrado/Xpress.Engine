@@ -12,6 +12,61 @@ public sealed record EngineSetup
 
     /// <summary>Si se da, todas las rutas de origen se consideran de un volumen con esta raíz (hace de «E:»).</summary>
     public string? VolumeRoot { get; init; }
+
+    /// <summary>Si se da, el volumen de cada ruta de origen (manda sobre <see cref="VolumeRoot"/>).</summary>
+    public Func<string, string>? VolumeOf { get; init; }
+
+    /// <summary>El trozo compartido (null: el del motor, 7 MB).</summary>
+    public int? SharedChunk { get; init; }
+
+    /// <summary>La memoria (null: la del motor por defecto).</summary>
+    public MemorySetup? Memory { get; init; }
+
+    /// <summary>Lo que se mira o se frena antes de cada lectura y escritura de datos.</summary>
+    public IoTap? Tap { get; init; }
+}
+
+/// <summary>La memoria de un escenario (los valores sueltos, sin preset).</summary>
+public sealed record MemorySetup
+{
+    /// <summary>Los rápidos se adelantan (por defecto, acotado como el Copier).</summary>
+    public bool Throughput { get; init; }
+
+    public long? SharedRam { get; init; }
+    public long ProcessRam { get; init; } = 512L * 1024 * 1024;
+    public long ExtraRam { get; init; } = 256L * 1024 * 1024;
+    public long KeepFreeRam { get; init; } = 1024L * 1024 * 1024;
+    public bool LimitRam { get; init; }
+
+    /// <summary>Búferes en memoria nativa.</summary>
+    public bool Native { get; init; }
+
+    /// <summary>La RAM libre que ve el motor (null: la del sistema).</summary>
+    public long? FreeRam { get; init; }
+}
+
+/// <summary>Ganchos de E/S: antes de leer un trozo del origen y antes de escribir uno en un destino.</summary>
+public sealed class IoTap
+{
+    private int _reads, _writes;
+
+    public Func<Task>? BeforeRead { get; init; }
+    public Func<Task>? BeforeWrite { get; init; }
+
+    public int Reads => Volatile.Read(ref _reads);
+    public int Writes => Volatile.Read(ref _writes);
+
+    public Task ReadAsync()
+    {
+        Interlocked.Increment(ref _reads);
+        return BeforeRead?.Invoke() ?? Task.CompletedTask;
+    }
+
+    public Task WriteAsync()
+    {
+        Interlocked.Increment(ref _writes);
+        return BeforeWrite?.Invoke() ?? Task.CompletedTask;
+    }
 }
 
 /// <summary>Cómo se configura un destino.</summary>
@@ -75,6 +130,12 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Las rutas, relativas al destino y en orden, que la sesión dejó en él.</summary>
     Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target);
+
+    /// <summary>RAM de trozos compartidos en uso ahora mismo (leída y aún sin escribir).</summary>
+    long RamInUse { get; }
+
+    /// <summary>Bytes de memoria nativa que el motor tiene pedidos al sistema.</summary>
+    long NativeLiveBytes { get; }
 
     /// <summary>Tira rutas a unos destinos. Vuelve al momento.</summary>
     IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null);

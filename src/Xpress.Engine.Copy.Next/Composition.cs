@@ -3,11 +3,13 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next;
 
@@ -27,6 +29,9 @@ internal sealed class Composition
     /// <summary>Los búferes de los trozos compartidos: se sueltan al cerrar.</summary>
     public required BlockPool Blocks { get; init; }
 
+    /// <summary>La memoria con la que se creó el motor (el techo de <see cref="Blocks"/>).</summary>
+    public required MemoryProfile Memory { get; init; }
+
     public static Composition Build(EngineOptions options, EngineServices services, Action<Exception, object> fault)
     {
         var time = services.Time ?? TimeProvider.System;
@@ -37,17 +42,21 @@ internal sealed class Composition
         var closing = new CancellationTokenSource();
         var routes = new Routes();
 
+        var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
+
+        new MemoryFeature(memory).Register(routes);
         new TargetsFeature().Register(routes);
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, closing.Token).Register(routes);
         new TransfersFeature().Register(routes);
-        new DispatchFeature(options.TargetRam).Register(routes);
+        new DispatchFeature(memory, options.SharedChunk).Register(routes);
         new InventoryFeature().Register(routes);
         var chains = new TargetChains(work);
-        var blocks = new BlockPool(options.SharedChunk);
-        new PipelineWorker(inbox, chains, closing.Token).Register(routes);
-        new SharedReadWorker(inbox, chains, blocks, SharedReadWorker.CapacityFor(options), closing.Token).Register(routes);
+        var blocks = new BlockPool(options.SharedChunk, memory.SharedRam, options.Memory.Blocks);
+        var io = new PipelineContext(inbox, chains, services.Throttle, services.Memory ?? SystemMemory.Instance, time, closing.Token);
+        new PipelineWorker(io).Register(routes);
+        new SharedReadWorker(io, blocks).Register(routes);
         new NotifyWorker(time, culture, events).Register(routes);
 
         return new Composition
@@ -58,6 +67,7 @@ internal sealed class Composition
             Events = events,
             Closing = closing,
             Blocks = blocks,
+            Memory = memory,
         };
     }
 }

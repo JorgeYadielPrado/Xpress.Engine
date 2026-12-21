@@ -15,6 +15,51 @@ namespace Xpress.Engine.Copy.Next.Tests.Features;
 public sealed class DispatchTests
 {
     private const long MB = 1024 * 1024;
+    private const int Chunk = 7 * 1024 * 1024;
+
+    [Fact]
+    public async Task A_target_only_chains_reads_of_one_volume()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 1);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
+        await rig.ReadDoneAsync("V");   // a.mkv leído; el destino aún lo escribe
+
+        await rig.QueueAsync(("W", "/w/b.mkv", 20 * MB, [1]), ("V", "/v/c.mkv", 20 * MB, [1]));
+
+        // Del mismo volumen se encadena; del otro no, hasta que acabe lo de V: dos lectores nunca se
+        // esperan a través de un destino.
+        Assert.Equal(["/v/a.mkv", "/v/c.mkv"], rig.Reads.Select(r => r.Source));
+
+        await rig.ReadDoneAsync("V");
+        await rig.EndAsync(rig.IdOf(1, "/v/a.mkv"));
+        Assert.Equal(2, rig.Reads.Count);
+        await rig.EndAsync(rig.IdOf(1, "/v/c.mkv"));
+
+        Assert.Equal("/w/b.mkv", rig.Reads[2].Source);
+    }
+
+    [Fact]
+    public async Task With_limited_ram_a_target_takes_one_file_at_a_time()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 1, limitRam: true);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [1]));
+        await rig.ReadDoneAsync("V");
+
+        Assert.Single(rig.Reads);   // sin «limitar», b.mkv ya se estaría leyendo
+
+        await rig.EndAsync(rig.IdOf(1, "/v/a.mkv"));
+
+        Assert.Equal("/v/b.mkv", rig.Reads[1].Source);
+    }
+
+    [Fact]
+    public async Task Each_lane_carries_the_ram_of_its_target()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 64 * MB, maxRam: (2, 300 * MB));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]));
+
+        Assert.Equal([64 * MB, 300 * MB], rig.Reads[0].Lanes.Select(l => l.Cap));
+    }
 
     [Fact]
     public async Task A_file_is_read_once_for_every_ready_target()
@@ -134,10 +179,10 @@ public sealed class DispatchTests
         private long _lastId;
         private TaskCompletionSource? _barrier;
 
-        private DispatchRig(long targetRam)
+        private DispatchRig(MemoryProfile memory)
         {
             var routes = new Routes();
-            new DispatchFeature(targetRam).Register(routes);
+            new DispatchFeature(memory, Chunk).Register(routes);
             routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) turn.Publish(fact); turn.Publish(new Barrier()); });
             routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
             routes.Effect<ReadShared>(r => { lock (_reads) _reads.Add(r); });
@@ -149,11 +194,15 @@ public sealed class DispatchTests
 
         public IReadOnlyList<WriteFile> Writes { get { lock (_writes) return [.. _writes]; } }
 
-        public static async Task<DispatchRig> StartAsync(int targets, long targetRam = 256 * MB, int[]? isolated = null)
+        public static async Task<DispatchRig> StartAsync(int targets, long targetRam = 256 * MB, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null)
         {
-            var rig = new DispatchRig(targetRam);
+            var rig = new DispatchRig(new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, 8L * 1024 * MB, targetRam, 0, 0, limitRam));
             var facts = Enumerable.Range(1, targets).Select(i => (IFact)new TargetRegistered(new TargetId(i), $"/t{i}",
-                new TargetConfig { Read = isolated?.Contains(i) == true ? ReadMode.Isolated : ReadMode.Shared }));
+                new TargetConfig
+                {
+                    Read = isolated?.Contains(i) == true ? ReadMode.Isolated : ReadMode.Shared,
+                    MaxRam = maxRam?.Target == i ? maxRam.Value.Ram : null,
+                }));
             await rig.SendAsync([.. facts]);
             return rig;
         }

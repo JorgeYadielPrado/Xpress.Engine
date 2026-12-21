@@ -12,7 +12,6 @@ internal sealed record EngineOptions
     public CultureInfo? Culture { get; init; }
 
     private readonly int _sharedChunk = 7 * 1024 * 1024;
-    private readonly long _targetRam = 256L * 1024 * 1024;
 
     /// <summary>El trozo del lector compartido: uno para todos los destinos. Por defecto 7 MB; de 64 KB a 64 MB.</summary>
     public int SharedChunk
@@ -26,20 +25,8 @@ internal sealed record EngineOptions
         }
     }
 
-    /// <summary>
-    /// RAM leída y aún sin escribir que puede tener cada destino compartido. Con eso lleno, el destino no
-    /// entra en la lectura siguiente (no frena a los demás) y la lectura en curso lo espera. Por defecto
-    /// 256 MB. Provisional: en F2 lo sustituyen los modos y preajustes de memoria.
-    /// </summary>
-    public long TargetRam
-    {
-        get => _targetRam;
-        init
-        {
-            if (value <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(TargetRam), m), TextKey.TargetRamPositive);
-            _targetRam = value;
-        }
-    }
+    /// <summary>La memoria de la copia (<see cref="MemoryOptions"/>).</summary>
+    public MemoryOptions Memory { get; init; } = new();
 }
 
 /// <summary>Las piezas enchufables del motor. Lo que no se da usa el del sistema.</summary>
@@ -50,6 +37,12 @@ internal sealed record EngineServices
 
     /// <summary>En qué volumen está cada ruta (decide la estructura «Preserve» y los lectores).</summary>
     public IVolumes? Volumes { get; init; }
+
+    /// <summary>La RAM libre del sistema. Por defecto, la de cada sistema (<c>Platforms/</c>).</summary>
+    public IMemoryProbe? Memory { get; init; }
+
+    /// <summary>Freno de diagnóstico de lecturas y escrituras. Por defecto, ninguno.</summary>
+    public IIoThrottle? Throttle { get; init; }
 }
 
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>

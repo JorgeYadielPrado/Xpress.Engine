@@ -7,9 +7,36 @@ internal sealed class NewEngine : IEngineUnderTest
 
     public NewEngine(EngineSetup setup)
     {
-        var services = setup.VolumeRoot is { } root ? new EngineServices { Volumes = new FixedVolume(root) } : null;
-        _engine = CopyEngine.Create(new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles }, services);
+        var services = new EngineServices
+        {
+            Volumes = setup.VolumeOf is { } of ? new MappedVolume(of) : setup.VolumeRoot is { } root ? new FixedVolume(root) : null,
+            Memory = setup.Memory?.FreeRam is { } free ? new FixedFreeRam(free) : null,
+            Throttle = setup.Tap is { } tap ? new Tapped(tap) : null,
+        };
+        var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
+        if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
+        if (setup.Memory is { } m)
+        {
+            options = options with
+            {
+                Memory = new MemoryOptions
+                {
+                    Mode = m.Throughput ? MemoryMode.Throughput : MemoryMode.Bounded,
+                    SharedRam = m.SharedRam,
+                    ProcessRam = m.ProcessRam,
+                    ExtraRam = m.ExtraRam,
+                    KeepFreeRam = m.KeepFreeRam,
+                    LimitRam = m.LimitRam,
+                    Blocks = m.Native ? BlockMemory.Native : BlockMemory.Managed,
+                },
+            };
+        }
+        _engine = CopyEngine.Create(options, services);
     }
+
+    public long RamInUse => _engine.RamInUse;
+
+    public long NativeLiveBytes => _engine.NativeLiveBytes;
 
     public string Name => "new";
 
@@ -81,6 +108,23 @@ internal sealed class NewEngine : IEngineUnderTest
             }
             return seen;
         }
+    }
+
+    private sealed class FixedFreeRam(long free) : IMemoryProbe
+    {
+        public long? AvailableRam() => free;
+    }
+
+    private sealed class Tapped(IoTap tap) : IIoThrottle
+    {
+        public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
+
+        public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync();
+    }
+
+    private sealed class MappedVolume(Func<string, string> of) : IVolumes
+    {
+        public string RootOf(string fullPath) => of(fullPath);
     }
 
     private sealed class FixedVolume(string root) : IVolumes

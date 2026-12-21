@@ -10,18 +10,18 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// aseguran en el disco uno a uno; los grandes van por trozos, leyendo el siguiente mientras se escribe
 /// el anterior, y se aseguran antes de renombrar.
 /// </summary>
-internal sealed class PipelineWorker(IInbox inbox, TargetChains chains, CancellationToken closing)
+internal sealed class PipelineWorker(PipelineContext io)
 {
     private const int BufferSize = 4 * 1024 * 1024;
 
-    public void Register(Routes routes) => routes.Effect<WriteFile>(write => chains.Then(write.Target, () => WriteAsync(write)));
+    public void Register(Routes routes) => routes.Effect<WriteFile>(write => io.Chains.Then(write.Target, () => WriteAsync(write)));
 
     private async Task WriteAsync(WriteFile write)
     {
         string? part = null;
         try
         {
-            closing.ThrowIfCancellationRequested();
+            io.Closing.ThrowIfCancellationRequested();
             // El motor nunca crea la raíz de un destino: si no está, el dispositivo no está.
             if (!Directory.Exists(write.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
             var source = new FileInfo(write.Source);
@@ -30,35 +30,48 @@ internal sealed class PipelineWorker(IInbox inbox, TargetChains chains, Cancella
             Directory.CreateDirectory(Path.GetDirectoryName(write.Destination)!);
             part = PartFile.For(write.Destination);
 
-            if (WriteRules.StyleOf(expected) == WriteStyle.Direct) File.Copy(write.Source, part, overwrite: false);
-            else await CopyStreamedAsync(write.Source, part).ConfigureAwait(false);
-            closing.ThrowIfCancellationRequested();
+            if (WriteRules.StyleOf(expected) == WriteStyle.Direct) await CopyDirectAsync(write, part, expected).ConfigureAwait(false);
+            else await CopyStreamedAsync(write, part).ConfigureAwait(false);
+            io.Closing.ThrowIfCancellationRequested();
             if (new FileInfo(write.Source) is var now && (now.Length != expected || now.LastWriteTimeUtc != stamp))
                 throw new ReasonException(ReasonCode.SourceChanged);
             PartFile.Seal(part, write.Destination, expected, stamp);
-            inbox.Post(new WriteFinished(write.Id, expected));
+            io.Inbox.Post(new WriteFinished(write.Id, expected));
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
             PartFile.Discard(part);
-            inbox.Post(AttemptErrors.Of(write.Id, e, closing));
+            io.Inbox.Post(AttemptErrors.Of(write.Id, e, io.Closing));
         }
     }
 
-    /// <summary>Un grande: lee el trozo siguiente mientras escribe el anterior, y lo asegura en el disco.</summary>
-    private async Task CopyStreamedAsync(string source, string part)
+    /// <summary>Un pequeño: lo copia el sistema entero, de una vez (el freno lo ve como una lectura y una escritura).</summary>
+    private async Task CopyDirectAsync(WriteFile write, string part, long length)
     {
-        using var input = File.OpenHandle(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
+        var size = (int)Math.Min(length, int.MaxValue);
+        await io.BeforeReadAsync(write.Source, size).ConfigureAwait(false);
+        await io.BeforeWriteAsync(write.Target, size).ConfigureAwait(false);
+        File.Copy(write.Source, part, overwrite: false);
+    }
+
+    /// <summary>Un grande: lee el trozo siguiente mientras escribe el anterior, y lo asegura en el disco.</summary>
+    private async Task CopyStreamedAsync(WriteFile write, string part)
+    {
+        var closing = io.Closing;
+        using var input = File.OpenHandle(write.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
         using var output = PartFile.Create(part);
         var current = ArrayPool<byte>.Shared.Rent(BufferSize);
         var next = ArrayPool<byte>.Shared.Rent(BufferSize);
         try
         {
             long offset = 0, unflushed = 0;
+            await io.BeforeReadAsync(write.Source, BufferSize).ConfigureAwait(false);
             var read = await RandomAccess.ReadAsync(input, current.AsMemory(0, BufferSize), 0, closing).ConfigureAwait(false);
             while (read > 0)
             {
+                await io.BeforeWriteAsync(write.Target, read).ConfigureAwait(false);
                 var writing = RandomAccess.WriteAsync(output, current.AsMemory(0, read), offset, closing);
+                await io.BeforeReadAsync(write.Source, BufferSize).ConfigureAwait(false);
                 var nextRead = await RandomAccess.ReadAsync(input, next.AsMemory(0, BufferSize), offset + read, closing).ConfigureAwait(false);
                 await writing.ConfigureAwait(false);
                 offset += read;

@@ -11,15 +11,19 @@ public sealed class BlockPoolTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public void Buffers_are_reused_while_reading_and_released_when_idle()
+    private const int Chunk = 64 * 1024;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Buffers_are_reused_while_reading_and_released_when_idle(bool native)
     {
-        var pool = new BlockPool(64 * 1024);
+        var pool = new BlockPool(Chunk, 8 * Chunk, native ? BlockMemory.Native : BlockMemory.Managed);
         pool.ReadStarted();
 
-        var first = pool.Rent();
+        var first = await pool.RentAsync(Ct);
         pool.Return(first);
-        var again = pool.Rent();
+        var again = await pool.RentAsync(Ct);
 
         Assert.Same(first, again);
         Assert.Equal(1, pool.InUse);
@@ -27,16 +31,59 @@ public sealed class BlockPoolTests
         pool.Return(again);
         Assert.Equal(1, pool.Idle);   // la lectura sigue: se guarda
 
+        Assert.Equal(Chunk, pool.LiveBytes);
+
         pool.ReadEnded();
         Assert.Equal(0, pool.Idle);   // sin lecturas ni búferes en uso: RAM a 0
+        Assert.Equal(0, pool.LiveBytes);
     }
 
     [Fact]
-    public void A_block_goes_back_to_the_pool_only_when_every_lane_released_it()
+    public async Task The_ram_ceiling_holds_whoever_asks_for_one_more_chunk()
     {
-        var pool = new BlockPool(64 * 1024);
+        var pool = new BlockPool(Chunk, 2 * Chunk);
         pool.ReadStarted();
-        var block = new Block(pool);
+        var one = await pool.RentAsync(Ct);
+        await pool.RentAsync(Ct);
+
+        var third = pool.RentAsync(Ct).AsTask();
+        await Task.Delay(50, Ct);
+        Assert.False(third.IsCompleted);   // el techo está lleno: espera
+
+        pool.Return(one);
+        await third.WaitAsync(Timeout, Ct);
+        Assert.Equal(2, pool.InUse);
+    }
+
+    [Fact]
+    public void The_ceiling_is_never_below_one_chunk()
+    {
+        Assert.Equal(1, new BlockPool(Chunk, 10).Capacity);
+        Assert.Equal(3, new BlockPool(Chunk, 3 * Chunk + 5).Capacity);
+    }
+
+    [Fact]
+    public async Task A_native_buffer_holds_what_was_written_to_it()
+    {
+        var pool = new BlockPool(Chunk, Chunk, BlockMemory.Native);
+        pool.ReadStarted();
+        var block = await Block.RentAsync(pool, Ct);
+        block.Space.Span.Fill(7);
+        block.Filled(0, 100);
+
+        Assert.All(block.Data.ToArray(), b => Assert.Equal(7, b));
+        block.SetReferences(1);
+        block.Release();
+        pool.ReadEnded();
+        Assert.Equal(0, pool.LiveBytes);
+    }
+
+    [Fact]
+    public async Task A_block_goes_back_to_the_pool_only_when_every_lane_released_it()
+    {
+        var pool = new BlockPool(Chunk, 8 * Chunk);
+        pool.ReadStarted();
+        var block = await Block.RentAsync(pool, Ct);
         block.SetReferences(3);
 
         block.Release();

@@ -7,22 +7,26 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 internal sealed class Block
 {
     private readonly BlockPool _pool;
-    private readonly byte[] _buffer;
+    private readonly BlockBuffer _buffer;
     private int _references;
 
-    public Block(BlockPool pool)
+    private Block(BlockPool pool, BlockBuffer buffer)
     {
         _pool = pool;
-        _buffer = pool.Rent();
+        _buffer = buffer;
     }
+
+    /// <summary>Un trozo vacío del pool; con el techo de RAM lleno, espera.</summary>
+    public static async ValueTask<Block> RentAsync(BlockPool pool, CancellationToken cancellationToken) =>
+        new(pool, await pool.RentAsync(cancellationToken).ConfigureAwait(false));
 
     public int Length { get; private set; }
 
     public long Offset { get; private set; }
 
-    public Memory<byte> Space => _buffer.AsMemory();
+    public Memory<byte> Space => _buffer.Memory;
 
-    public ReadOnlyMemory<byte> Data => _buffer.AsMemory(0, Length);
+    public ReadOnlyMemory<byte> Data => _buffer.Memory[..Length];
 
     /// <summary>Lo leído: su tamaño y su posición en el fichero.</summary>
     public void Filled(long offset, int length)

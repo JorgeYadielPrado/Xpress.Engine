@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Notify;
@@ -69,6 +70,38 @@ internal sealed class CopyEngine : IAsyncDisposable
 
     /// <summary>Las rutas, relativas al destino, que la sesión dejó en él.</summary>
     public Task<IReadOnlyList<string>> DeliveredAsync(TargetId target) => _parts.Inbox.AskAsync(new GetDelivered(target));
+
+    /// <summary>
+    /// La memoria vigente. Su techo (<see cref="MemoryProfile.SharedRam"/>) es el objetivo: el efectivo es
+    /// el del motor creado.
+    /// </summary>
+    public Task<MemoryProfile> MemoryAsync() => _parts.Inbox.AskAsync(new GetMemory());
+
+    /// <summary>
+    /// Cambia la memoria en marcha, para lo que empiece después. Un preset se vuelve a resolver para este
+    /// equipo (no se aceptan valores sueltos a medias). Devuelve si el techo cambia y hace falta crear el
+    /// motor de nuevo para tenerlo.
+    /// </summary>
+    public Task<bool> ApplyMemoryAsync(MemoryProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var resolved = MemoryPresets.For(profile.Preset, MemoryPresets.MachineRam(), _parts.Blocks.Chunk) ?? profile;
+        // Los mismos límites que al crear el motor.
+        _ = new MemoryOptions
+        {
+            SharedRam = resolved.SharedRam,
+            ProcessRam = resolved.ProcessRam,
+            ExtraRam = resolved.ExtraRam,
+            KeepFreeRam = resolved.KeepFreeRam,
+        };
+        return _parts.Inbox.AskAsync(new ApplyMemory(resolved));
+    }
+
+    /// <summary>RAM de trozos compartidos en uso: leída y aún sin escribir (sin trabajo, 0).</summary>
+    internal long RamInUse => (long)_parts.Blocks.InUse * _parts.Blocks.Chunk;
+
+    /// <summary>Bytes de memoria nativa pedidos al sistema (0 con búferes gestionados o sin trabajo).</summary>
+    internal long NativeLiveBytes => _parts.Blocks.Native ? _parts.Blocks.LiveBytes : 0;
 
     /// <summary>Búferes de trozos compartidos en uso y guardados (diagnóstico: sin trabajo, los dos a 0).</summary>
     internal (int InUse, int Idle) Blocks => (_parts.Blocks.InUse, _parts.Blocks.Idle);

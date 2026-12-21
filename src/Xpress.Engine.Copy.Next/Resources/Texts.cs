@@ -19,7 +19,11 @@ internal enum TextKey
     InvalidFolderName,
     SmallFileLimitOutOfRange,
     SharedChunkOutOfRange,
-    TargetRamPositive,
+    SharedRamPositive,
+    ProcessRamPositive,
+    ExtraRamNegative,
+    KeepFreeRamNegative,
+    MaxRamPositive,
 }
 
 /// <summary>

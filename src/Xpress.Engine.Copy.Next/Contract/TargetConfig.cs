@@ -30,6 +30,7 @@ internal enum SmallFileCopy
 internal sealed record TargetConfig
 {
     private readonly long _smallFileLimit = 1024 * 1024;
+    private readonly long? _maxRam;
 
     public ReadMode Read { get; init; } = ReadMode.Shared;
 
@@ -43,6 +44,20 @@ internal sealed record TargetConfig
         {
             if (value <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SmallFileLimit), m), TextKey.SmallFileLimitOutOfRange);
             _smallFileLimit = value;
+        }
+    }
+
+    /// <summary>
+    /// RAM leída y sin escribir que puede tener este destino compartido; null usa
+    /// <see cref="MemoryOptions.ProcessRam"/>.
+    /// </summary>
+    public long? MaxRam
+    {
+        get => _maxRam;
+        init
+        {
+            if (value is <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(MaxRam), m), TextKey.MaxRamPositive);
+            _maxRam = value;
         }
     }
 
