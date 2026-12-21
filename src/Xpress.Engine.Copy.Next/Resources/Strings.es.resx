@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="CommandHasNoOwner" xml:space="preserve"><value>Ninguna feature atiende el mensaje '{0}'.</value></data>
+  <data name="CommandHasTwoOwners" xml:space="preserve"><value>El mensaje '{0}' ya tiene dueño: un comando tiene exactamente uno.</value></data>
+  <data name="EffectHasNoRunner" xml:space="preserve"><value>Ningún trabajador ejecuta el efecto '{0}'.</value></data>
+  <data name="EffectHasTwoRunners" xml:space="preserve"><value>El efecto '{0}' ya tiene trabajador: un efecto tiene exactamente uno.</value></data>
+  <data name="TargetMissing" xml:space="preserve"><value>El destino '{0}' no existe: ¿está conectado el dispositivo?</value></data>
+  <data name="NothingToCopy" xml:space="preserve"><value>No hay nada que copiar: no se dio ninguna ruta.</value></data>
+  <data name="NoTargets" xml:space="preserve"><value>No hay ningún destino al que copiar.</value></data>
+  <data name="CustomFolderMissing" xml:space="preserve"><value>La carpeta personalizada necesita un nombre.</value></data>
+  <data name="Reason_Other" xml:space="preserve"><value>{0}</value></data>
+  <data name="Reason_EmptyFile" xml:space="preserve"><value>Fichero vacío (0 bytes): no se copia.</value></data>
+  <data name="Reason_SameFile" xml:space="preserve"><value>Origen y destino son el mismo fichero.</value></data>
+  <data name="Reason_AlreadyQueued" xml:space="preserve"><value>Ya está en cola para este destino.</value></data>
+  <data name="Reason_AlreadyThere" xml:space="preserve"><value>Ya está en el destino, idéntico.</value></data>
+  <data name="Reason_SourceMissing" xml:space="preserve"><value>El origen no existe.</value></data>
+  <data name="Reason_SourceChanged" xml:space="preserve"><value>El origen cambió durante la copia.</value></data>
+  <data name="Reason_TargetDisconnected" xml:space="preserve"><value>El destino no está conectado.</value></data>
+  <data name="Reason_EngineClosed" xml:space="preserve"><value>Se cerró el motor.</value></data>
+  <data name="InvalidFolderName" xml:space="preserve"><value>Nombre de carpeta no válido: '{0}'.</value></data>
+  <data name="SmallFileLimitOutOfRange" xml:space="preserve"><value>El límite de fichero pequeño tiene que ser mayor que 0.</value></data>
+  <data name="SharedChunkOutOfRange" xml:space="preserve"><value>El trozo compartido tiene que estar entre 64 KB y 64 MB.</value></data>
+  <data name="TargetRamPositive" xml:space="preserve"><value>La RAM por destino tiene que ser mayor que 0.</value></data>
+</root>

@@ -1,0 +1,53 @@
+using System.Globalization;
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next.Features.Notify;
+
+/// <summary>
+/// Traduce los hechos a eventos para quien mira (la tirada y el motor), con sus textos en el idioma del
+/// motor. Solo observa: corre al cerrar cada lote y no toca el estado de nadie.
+/// </summary>
+internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, EventHub<CopyEvent> hub)
+{
+    private readonly Dictionary<JobId, JobSink> _sinks = [];
+
+    public void Register(Routes routes)
+    {
+        routes.Command<WatchJob>((c, _) => _sinks[c.Job] = c.Sink);
+        routes.Observe<TransferStarted>(f => Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer)));
+        routes.Observe<TransferEnded>(f => Send(f.Transfer.JobId, Map(f)));
+        routes.Observe<PlanFinished>(OnPlanned);
+        routes.Observe<JobEnded>(OnJobEnded);
+    }
+
+    private DateTimeOffset Now => time.GetUtcNow();
+
+    private CopyEvent Map(TransferEnded f) => f.Ending switch
+    {
+        Ending.Completed => new FileCompleted(Now, f.Transfer),
+        Ending.Skipped => new FileSkipped(Now, f.Transfer, f.Code ?? ReasonCode.Other, Texts.Reason(f.Code ?? ReasonCode.Other, f.Detail, culture)),
+        Ending.Failed => new FileFailed(Now, f.Transfer, f.Code ?? ReasonCode.Other, Texts.Reason(f.Code ?? ReasonCode.Other, f.Detail, culture)),
+        _ => new FileCancelled(Now, f.Transfer),
+    };
+
+    private void OnPlanned(PlanFinished f)
+    {
+        foreach (var failure in f.Failures)
+            Send(f.JobId, new ItemFailed(Now, f.JobId, failure.Path, failure.Code, Texts.Reason(failure.Code, failure.Detail, culture)));
+    }
+
+    private void OnJobEnded(JobEnded f)
+    {
+        Send(f.Id, new JobFinished(Now, f.Id, f.Result));
+        if (_sinks.Remove(f.Id, out var sink)) sink.Finish(f.Result);
+    }
+
+    private void Send(JobId job, CopyEvent e)
+    {
+        if (_sinks.TryGetValue(job, out var sink)) sink.Write(e);
+        hub.Publish(e);
+    }
+}

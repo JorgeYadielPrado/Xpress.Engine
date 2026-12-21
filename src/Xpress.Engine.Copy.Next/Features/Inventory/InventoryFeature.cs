@@ -1,0 +1,36 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next.Features.Inventory;
+
+/// <summary>
+/// Dueño único de «qué hay en cada destino». Escucha cómo terminan las transferencias; nadie más
+/// toca estos contadores.
+/// </summary>
+internal sealed class InventoryFeature
+{
+    private readonly Dictionary<TargetId, TargetInventory> _targets = [];
+
+    public void Register(Routes routes)
+    {
+        routes.Fact<TransferEnded>(OnEnded);
+        routes.Request<GetInventory, InventoryTotals>(OnGet);
+        routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.Delivered() : []);
+    }
+
+    private void OnEnded(TransferEnded fact, Turn turn)
+    {
+        var arrived = fact.Ending == Ending.Completed
+            || (fact.Ending == Ending.Skipped && fact.Code == ReasonCode.AlreadyThere);
+        if (arrived) Of(fact.Transfer.TargetId).Deliver(fact.Relative, fact.Transfer.Length);
+    }
+
+    private InventoryTotals OnGet(GetInventory request, Turn turn) =>
+        _targets.TryGetValue(request.Target, out var inventory) ? new(inventory.Files, inventory.Bytes) : new(0, 0);
+
+    private TargetInventory Of(TargetId target)
+    {
+        if (!_targets.TryGetValue(target, out var inventory)) _targets[target] = inventory = new TargetInventory();
+        return inventory;
+    }
+}

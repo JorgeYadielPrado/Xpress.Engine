@@ -1,0 +1,35 @@
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>
+/// Por qué un fichero se omitió, falló o espera. Es el código fijo que la interfaz usa para decidir;
+/// el texto, en el idioma del motor, sale de los recursos (<c>Reason_&lt;código&gt;</c>).
+/// </summary>
+internal enum ReasonCode
+{
+    /// <summary>Sin código más concreto: el texto lleva el detalle.</summary>
+    Other,
+
+    /// <summary>Fichero vacío (0 bytes) y el motor no copia vacíos.</summary>
+    EmptyFile,
+
+    /// <summary>Origen y destino son el mismo fichero.</summary>
+    SameFile,
+
+    /// <summary>Ya hay una copia hacia esa ruta del destino.</summary>
+    AlreadyQueued,
+
+    /// <summary>Ya está igual en el destino.</summary>
+    AlreadyThere,
+
+    /// <summary>Lo tirado no existe.</summary>
+    SourceMissing,
+
+    /// <summary>El origen cambió mientras se copiaba.</summary>
+    SourceChanged,
+
+    /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
+    TargetDisconnected,
+
+    /// <summary>El motor se cerró antes de terminar.</summary>
+    EngineClosed,
+}

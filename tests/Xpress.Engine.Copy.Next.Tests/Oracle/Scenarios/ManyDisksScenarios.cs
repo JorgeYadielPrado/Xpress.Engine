@@ -1,0 +1,118 @@
+namespace Xpress.Engine.Copy.Next.Tests.Oracle.Scenarios;
+
+/// <summary>
+/// F2 — Varios discos a la vez (plan §5): lo que llega a cada disco, sea cual sea su configuración.
+/// Cuántas veces se lee el origen y quién espera a quién se prueba en las reglas del reparto
+/// (<c>Features/DispatchTests</c>), que es donde se decide.
+/// </summary>
+public sealed class ManyDisksScenarios
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Pequeños, medianos y grandes en subcarpetas (más de un trozo compartido: 7 MB).</summary>
+    private static string MakeMix(TempDir dir)
+    {
+        for (var i = 0; i < 25; i++) dir.File($"Mix/small/{i:00}.txt", 1_000 + i * 997, seed: i);
+        dir.File("Mix/medium/a.bin", 2 * 1024 * 1024 + 5, seed: 100);
+        dir.File("Mix/medium/b.bin", 1024 * 1024, seed: 101);
+        dir.File("Mix/big/movie.mkv", 16 * 1024 * 1024 + 321, seed: 102);
+        dir.File("Mix/big/other.mkv", 9 * 1024 * 1024, seed: 103);
+        return Path.Combine(dir.Path, "Mix");
+    }
+
+    // Flujo 1: tres USB. CopyTests.Defaults_copy_a_folder_to_two_targets (con tres).
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task The_same_folder_lands_whole_on_three_disks(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        using var c = new TempDir("c");
+        var mix = MakeMix(src);
+
+        await using var engine = engines.Create();
+        var targets = new[] { await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path), await engine.AddTargetAsync(c.Path) };
+        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(new Outcome(29 * 3, 0, 0, 0), outcome);
+        foreach (var dst in new[] { a, b, c })
+        {
+            Assertions.SameTree(mix, Path.Combine(dst.Path, "Mix"));
+            Assertions.NoPartials(dst.Path);
+        }
+    }
+
+    // Flujo 3: memoria aislada. SmallFileCopyTests.Isolated_targets_keep_their_own_reading_and_writing.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Shared_and_isolated_disks_get_the_same(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var shared = new TempDir("shared");
+        using var isolated = new TempDir("isolated");
+        var mix = MakeMix(src);
+
+        await using var engine = engines.Create();
+        var targets = new[] { await engine.AddTargetAsync(shared.Path), await engine.AddTargetAsync(isolated.Path, new TargetSetup { Isolated = true }) };
+        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(new Outcome(29 * 2, 0, 0, 0), outcome);
+        Assertions.SameTree(mix, Path.Combine(shared.Path, "Mix"));
+        Assertions.SameTree(mix, Path.Combine(isolated.Path, "Mix"));
+        Assertions.NoPartials(shared.Path);
+        Assertions.NoPartials(isolated.Path);
+    }
+
+    // Flujo 4: los pequeños por el lector o cada disco los suyos. SmallFileCopyTests (lo que llega).
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Small_files_land_the_same_copied_direct_or_through_the_reader(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var direct = new TempDir("direct");
+        using var through = new TempDir("through");
+        using var limit = new TempDir("limit");
+        var mix = MakeMix(src);
+
+        await using var engine = engines.Create();
+        var targets = new[]
+        {
+            await engine.AddTargetAsync(direct.Path),
+            await engine.AddTargetAsync(through.Path, new TargetSetup { SmallFilesShared = true }),
+            await engine.AddTargetAsync(limit.Path, new TargetSetup { SmallFileLimit = 3_000 }),
+        };
+        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(new Outcome(29 * 3, 0, 0, 0), outcome);
+        foreach (var dst in new[] { direct, through, limit })
+        {
+            Assertions.SameTree(mix, Path.Combine(dst.Path, "Mix"));
+            Assertions.NoPartials(dst.Path);
+        }
+    }
+
+    // Flujo 6 (en un volumen): dos tiradas seguidas a los mismos discos comparten lector sin pisarse.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Two_throws_at_once_to_the_same_disks_both_land(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        var mix = MakeMix(src);
+        src.File("Other/x.bin", 8 * 1024 * 1024 + 1, seed: 7);
+        src.File("Other/y.txt", 10, seed: 8);
+
+        await using var engine = engines.Create();
+        var targets = new[] { await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path) };
+        var first = engine.Copy([mix], targets);
+        var second = engine.Copy([Path.Combine(src.Path, "Other")], targets);
+
+        Assert.Equal(new Outcome(29 * 2, 0, 0, 0), await first.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2 * 2, 0, 0, 0), await second.Completion.WaitAsync(Timeout, Ct));
+        foreach (var dst in new[] { a, b })
+        {
+            Assertions.SameTree(mix, Path.Combine(dst.Path, "Mix"));
+            Assertions.SameTree(Path.Combine(src.Path, "Other"), Path.Combine(dst.Path, "Other"));
+            Assertions.NoPartials(dst.Path);
+        }
+    }
+}

@@ -1,0 +1,63 @@
+using System.Globalization;
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Dispatch;
+using Xpress.Engine.Copy.Next.Features.Inventory;
+using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Notify;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Targets;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>
+/// Las piezas vivas del motor, ya montadas. Es el único sitio que conoce todas las features: cada una
+/// se apunta a sus mensajes y no sabe de las demás. El orden de apuntarse es el orden de las
+/// reacciones a un mismo hecho.
+/// </summary>
+internal sealed class Composition
+{
+    public required Inbox Inbox { get; init; }
+    public required Coordinator Coordinator { get; init; }
+    public required BackgroundWork Work { get; init; }
+    public required EventHub<CopyEvent> Events { get; init; }
+    public required CancellationTokenSource Closing { get; init; }
+
+    /// <summary>Los búferes de los trozos compartidos: se sueltan al cerrar.</summary>
+    public required BlockPool Blocks { get; init; }
+
+    public static Composition Build(EngineOptions options, EngineServices services, Action<Exception, object> fault)
+    {
+        var time = services.Time ?? TimeProvider.System;
+        var culture = options.Culture ?? CultureInfo.InvariantCulture;
+        var inbox = new Inbox();
+        var work = new BackgroundWork(fault);
+        var events = new EventHub<CopyEvent>();
+        var closing = new CancellationTokenSource();
+        var routes = new Routes();
+
+        new TargetsFeature().Register(routes);
+        new JobsFeature().Register(routes);
+        new PlanningFeature(options.CopyEmptyFiles).Register(routes);
+        new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, closing.Token).Register(routes);
+        new TransfersFeature().Register(routes);
+        new DispatchFeature(options.TargetRam).Register(routes);
+        new InventoryFeature().Register(routes);
+        var chains = new TargetChains(work);
+        var blocks = new BlockPool(options.SharedChunk);
+        new PipelineWorker(inbox, chains, closing.Token).Register(routes);
+        new SharedReadWorker(inbox, chains, blocks, SharedReadWorker.CapacityFor(options), closing.Token).Register(routes);
+        new NotifyWorker(time, culture, events).Register(routes);
+
+        return new Composition
+        {
+            Inbox = inbox,
+            Coordinator = new Coordinator(inbox, routes, time, fault),
+            Work = work,
+            Events = events,
+            Closing = closing,
+            Blocks = blocks,
+        };
+    }
+}

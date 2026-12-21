@@ -1,0 +1,23 @@
+# Reglas que vigila el compilador (BannedApiAnalyzers, RS0030). Un uso legítimo va con
+# #pragma warning disable RS0030 y su porqué.
+# Asincronía: nunca bloquear esperando una tarea.
+M:System.Threading.Tasks.Task.Wait;Nada de .Wait(): se espera con await
+M:System.Threading.Tasks.Task.Wait(System.Int32);Nada de .Wait(): se espera con await
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Nada de .Wait(): se espera con await
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Nada de .Wait(): se espera con await
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Nada de WaitAll: await Task.WhenAll
+P:System.Threading.Tasks.Task`1.Result;Nada de .Result: se espera con await
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult;Nada de GetAwaiter().GetResult(): se espera con await
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult;Nada de GetAwaiter().GetResult(): se espera con await
+M:System.Threading.Thread.Sleep(System.Int32);Nada de Thread.Sleep
+M:System.Threading.Thread.Sleep(System.TimeSpan);Nada de Thread.Sleep
+# El tiempo sale del TimeProvider del motor: así los tests lo controlan.
+P:System.DateTime.Now;La hora sale del TimeProvider del motor
+P:System.DateTime.UtcNow;La hora sale del TimeProvider del motor
+P:System.DateTimeOffset.Now;La hora sale del TimeProvider del motor
+P:System.DateTimeOffset.UtcNow;La hora sale del TimeProvider del motor
+# Las esperas van por el Scheduler del coordinador; nada de dormir tareas sueltas.
+M:System.Threading.Tasks.Task.Delay(System.Int32);Las esperas van por el Scheduler (turn.After)
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Las esperas van por el Scheduler (turn.After)
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);Las esperas van por el Scheduler (turn.After)
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);Las esperas van por el Scheduler (turn.After)

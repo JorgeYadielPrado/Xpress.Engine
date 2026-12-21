@@ -1,0 +1,19 @@
+namespace Xpress.Engine.Copy.Next.Features.Transfers;
+
+/// <summary>Una transferencia abierta (en cola o en curso). Las terminadas no se guardan.</summary>
+internal sealed record OpenTransfer(TransferInfo Info, string Relative);
+
+/// <summary>
+/// Las transferencias abiertas y las rutas de destino ocupadas: nunca hay dos transferencias abiertas
+/// hacia el mismo fichero.
+/// </summary>
+internal sealed class TransfersState
+{
+    private long _lastId;
+
+    public Dictionary<TransferId, OpenTransfer> Open { get; } = [];
+
+    public HashSet<string> BusyDestinations { get; } = new(Paths.Comparer);
+
+    public TransferId NextId() => new(++_lastId);
+}

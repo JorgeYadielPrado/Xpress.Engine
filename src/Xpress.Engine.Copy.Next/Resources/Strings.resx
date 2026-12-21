@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="CommandHasNoOwner" xml:space="preserve"><value>No feature handles the message '{0}'.</value></data>
+  <data name="CommandHasTwoOwners" xml:space="preserve"><value>The message '{0}' already has an owner: a command has exactly one.</value></data>
+  <data name="EffectHasNoRunner" xml:space="preserve"><value>No worker runs the effect '{0}'.</value></data>
+  <data name="EffectHasTwoRunners" xml:space="preserve"><value>The effect '{0}' already has a worker: an effect has exactly one.</value></data>
+  <data name="TargetMissing" xml:space="preserve"><value>The target '{0}' does not exist: is the device connected?</value></data>
+  <data name="NothingToCopy" xml:space="preserve"><value>There is nothing to copy: no paths were given.</value></data>
+  <data name="NoTargets" xml:space="preserve"><value>There is no target to copy to.</value></data>
+  <data name="CustomFolderMissing" xml:space="preserve"><value>The custom folder needs a name.</value></data>
+  <data name="Reason_Other" xml:space="preserve"><value>{0}</value></data>
+  <data name="Reason_EmptyFile" xml:space="preserve"><value>Empty file (0 bytes): not copied.</value></data>
+  <data name="Reason_SameFile" xml:space="preserve"><value>Source and target are the same file.</value></data>
+  <data name="Reason_AlreadyQueued" xml:space="preserve"><value>Already queued for this target.</value></data>
+  <data name="Reason_AlreadyThere" xml:space="preserve"><value>Already on the target, identical.</value></data>
+  <data name="Reason_SourceMissing" xml:space="preserve"><value>The source does not exist.</value></data>
+  <data name="Reason_SourceChanged" xml:space="preserve"><value>The source changed during the copy.</value></data>
+  <data name="Reason_TargetDisconnected" xml:space="preserve"><value>The target is not connected.</value></data>
+  <data name="Reason_EngineClosed" xml:space="preserve"><value>The engine was closed.</value></data>
+  <data name="InvalidFolderName" xml:space="preserve"><value>Invalid folder name: '{0}'.</value></data>
+  <data name="SmallFileLimitOutOfRange" xml:space="preserve"><value>The small-file limit must be greater than 0.</value></data>
+  <data name="SharedChunkOutOfRange" xml:space="preserve"><value>The shared chunk must be between 64 KB and 64 MB.</value></data>
+  <data name="TargetRamPositive" xml:space="preserve"><value>The RAM per target must be greater than 0.</value></data>
+</root>

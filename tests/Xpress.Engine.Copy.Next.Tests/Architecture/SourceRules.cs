@@ -1,0 +1,95 @@
+using System.Text.RegularExpressions;
+
+namespace Xpress.Engine.Copy.Next.Tests.Architecture;
+
+/// <summary>Un fichero de código: su ruta relativa a la raíz del motor (con '/') y su texto.</summary>
+internal sealed record SourceFile(string Path, string Text)
+{
+    /// <summary>La feature a la que pertenece (<c>Features/&lt;X&gt;/…</c>), o null.</summary>
+    public string? Feature => Path.StartsWith("Features/", StringComparison.Ordinal) && Path.Count(c => c == '/') >= 2
+        ? Path.Split('/')[1]
+        : null;
+
+    public bool IsMessages => Path.EndsWith("Messages.cs", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Código que corre en el turno del coordinador: reglas, estado y el cableado de la feature. Es puro:
+    /// ni E/S, ni esperas, ni candados. La E/S solo va en los trabajadores (<c>*Worker.cs</c>).
+    /// </summary>
+    public bool IsRules => Path.EndsWith("Rules.cs", StringComparison.Ordinal)
+        || Path.EndsWith("State.cs", StringComparison.Ordinal)
+        || Path.EndsWith("Feature.cs", StringComparison.Ordinal);
+}
+
+/// <summary>
+/// Las reglas de diseño del motor nuevo que se pueden comprobar leyendo el código
+/// (docs/refactor-engine-copy/plan-motor-nuevo.md, §3.8). Devuelven las infracciones con su sitio.
+/// </summary>
+internal static partial class SourceRules
+{
+    public const int MaxLines = 400;
+
+    /// <summary>Ficheros que pueden usar <c>lock</c>, con su porqué. Todo lo demás es del coordinador.</summary>
+    public static readonly IReadOnlyDictionary<string, string> LockAllowed = new Dictionary<string, string>
+    {
+    };
+
+    private static readonly string[] ForbiddenInRules =
+        ["await ", "async ", "lock (", "Task", "System.IO", "File.", "Directory.", "Thread", "TimeProvider", "GetUtcNow", "Channel"];
+
+    public static IEnumerable<string> Check(IReadOnlyList<SourceFile> files)
+    {
+        foreach (var file in files)
+        {
+            var code = Code(file.Text);
+            if (Partial().IsMatch(code)) yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
+
+            var lines = file.Text.Split('\n').Length;
+            if (lines > MaxLines) yield return $"{file.Path}: {lines} líneas (máximo {MaxLines}).";
+
+            if (code.Contains("lock (", StringComparison.Ordinal) && !LockAllowed.ContainsKey(file.Path))
+                yield return $"{file.Path}: usa 'lock'; el estado es del coordinador (si es una pieza hoja, va en LockAllowed con su porqué).";
+
+            if (file.IsRules)
+                foreach (var token in ForbiddenInRules.Where(t => code.Contains(t, StringComparison.Ordinal)))
+                    yield return $"{file.Path}: las reglas son puras y usan '{token.Trim()}'.";
+        }
+
+        // Una feature solo ve de otra sus comandos y hechos (*Messages.cs), nunca su estado ni sus trabajadores.
+        var privateTypes = files
+            .Where(f => f.Feature is not null && !f.IsMessages)
+            .SelectMany(f => Declared().Matches(Code(f.Text)).Select(m => (f.Feature!, Name: m.Groups["name"].Value)))
+            .Distinct()
+            .ToList();
+        foreach (var file in files.Where(f => f.Feature is not null))
+        {
+            var code = Code(file.Text);
+            foreach (var (owner, name) in privateTypes.Where(p => p.Item1 != file.Feature))
+                if (Regex.IsMatch(code, $@"\b{Regex.Escape(name)}\b"))
+                    yield return $"{file.Path}: usa '{name}', que es de Features/{owner} y no está en sus mensajes.";
+        }
+    }
+
+    /// <summary>El código sin comentarios ni textos entre comillas (lo que cuenta para las reglas).</summary>
+    public static string Code(string text)
+    {
+        var noBlock = BlockComment().Replace(text, " ");
+        var noLine = LineComment().Replace(noBlock, " ");
+        return StringLiteral().Replace(noLine, "\"\"");
+    }
+
+    [GeneratedRegex(@"\bpartial\s+(class|record|struct|interface)\b")]
+    private static partial Regex Partial();
+
+    [GeneratedRegex(@"\b(class|record|struct|interface|enum)\s+(?<name>[A-Z]\w*)")]
+    private static partial Regex Declared();
+
+    [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
+    private static partial Regex BlockComment();
+
+    [GeneratedRegex(@"//[^\n]*")]
+    private static partial Regex LineComment();
+
+    [GeneratedRegex(@"@?\$?""(?:[^""\\\n]|\\.)*""")]
+    private static partial Regex StringLiteral();
+}

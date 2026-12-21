@@ -1,0 +1,198 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Dispatch;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Targets;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Tests.Core;
+
+namespace Xpress.Engine.Copy.Next.Tests.Features;
+
+/// <summary>
+/// Las reglas del reparto (F2), sin disco: qué lecturas y copias se piden y cuándo. Aquí se prueba lo
+/// que el oráculo no puede ver desde fuera: que el origen se lee una vez para todos, que un volumen
+/// nunca tiene dos lecturas a la vez y que un destino lento no frena a los demás.
+/// </summary>
+public sealed class DispatchTests
+{
+    private const long MB = 1024 * 1024;
+
+    [Fact]
+    public async Task A_file_is_read_once_for_every_ready_target()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 3);
+        await rig.QueueAsync(("V", "/src/a.mkv", 20 * MB, [1, 2, 3]));
+
+        var read = Assert.Single(rig.Reads);
+        Assert.Equal("/src/a.mkv", read.Source);
+        Assert.Equal([1, 2, 3], read.Lanes.Select(l => l.Target.Value));
+        Assert.Empty(rig.Writes);
+    }
+
+    [Fact]
+    public async Task A_volume_never_has_two_reads_at_once_but_two_volumes_do()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 3);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]), ("W", "/w/c.mkv", 20 * MB, [3]));
+
+        Assert.Equal(["/v/a.mkv", "/w/c.mkv"], rig.Reads.Select(r => r.Source).Order());
+
+        await rig.ReadDoneAsync("V");
+
+        Assert.Equal(["/v/a.mkv", "/v/b.mkv", "/w/c.mkv"], rig.Reads.Select(r => r.Source).Order());
+    }
+
+    [Fact]
+    public async Task A_target_with_its_ram_full_does_not_join_the_next_read()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 20 * MB);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]));
+        await rig.ReadDoneAsync("V");
+        await rig.EndAsync(rig.Reads[0].Lanes.Single(l => l.Target.Value == 2).Id);   // el 2 ya lo escribió; el 1 no
+
+        await rig.QueueAsync(("V", "/v/b.mkv", 20 * MB, [1, 2]));
+
+        var second = rig.Reads[1];
+        Assert.Equal([2], second.Lanes.Select(l => l.Target.Value));   // el 1 no frena al 2: lo leerá luego
+
+        await rig.EndAsync(rig.Reads[0].Lanes.Single(l => l.Target.Value == 1).Id);
+        await rig.ReadDoneAsync("V");
+
+        var third = rig.Reads[2];
+        Assert.Equal("/v/b.mkv", third.Source);
+        Assert.Equal([1], third.Lanes.Select(l => l.Target.Value));
+    }
+
+    [Fact]
+    public async Task Small_files_are_copied_by_each_target_one_at_a_time_in_order()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.QueueAsync(("V", "/v/1.txt", 10, [1, 2]), ("V", "/v/2.txt", 10, [1, 2]), ("V", "/v/3.txt", 10, [1, 2]));
+
+        Assert.Empty(rig.Reads);
+        Assert.Equal([(1, "/v/1.txt"), (2, "/v/1.txt")], rig.Writes.Select(w => (w.Target.Value, w.Source)));
+
+        await rig.EndAsync(rig.Writes[0].Id);
+
+        Assert.Equal((1, "/v/2.txt"), (rig.Writes[2].Target.Value, rig.Writes[2].Source));
+        Assert.Equal(3, rig.Writes.Count);
+    }
+
+    [Fact]
+    public async Task An_isolated_target_copies_by_itself_and_never_joins_a_shared_read()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2, isolated: [2]);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]), ("V", "/v/b.mkv", 20 * MB, [2]));
+
+        var read = Assert.Single(rig.Reads);
+        Assert.Equal([1], read.Lanes.Select(l => l.Target.Value));
+        var write = Assert.Single(rig.Writes);
+        Assert.Equal((2, "/v/a.mkv"), (write.Target.Value, write.Source));
+    }
+
+    [Fact]
+    public async Task A_target_copying_small_files_joins_reads_only_when_it_is_free()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.QueueAsync(("V", "/v/1.txt", 10, [1]), ("V", "/v/a.mkv", 20 * MB, [1, 2]));
+
+        // El 1 está copiando su pequeño: la lectura de a.mkv sale solo para el 2.
+        Assert.Equal([2], Assert.Single(rig.Reads).Lanes.Select(l => l.Target.Value));
+
+        await rig.EndAsync(rig.Writes[0].Id);
+        await rig.ReadDoneAsync("V");
+
+        Assert.Equal([1], rig.Reads[1].Lanes.Select(l => l.Target.Value));
+    }
+
+    [Fact]
+    public async Task What_ends_before_starting_leaves_its_queue_and_never_frees_a_busy_target()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2, isolated: [1]);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [1]), ("V", "/v/c.mkv", 20 * MB, [1, 2]));
+        var copying = Assert.Single(rig.Writes);                        // el aislado copia a.mkv
+        var waitingB = rig.IdOf(1, "/v/b.mkv");
+        var waitingC = rig.IdOf(2, "/v/c.mkv");
+        var readC = Assert.Single(rig.Reads);                           // c.mkv para el 2, ya leyéndose
+        Assert.Equal(waitingC, Assert.Single(readC.Lanes).Id);
+
+        await rig.EndAsync(waitingB);                                   // b.mkv se cancela antes de empezar
+
+        Assert.Single(rig.Writes);                                      // el 1 sigue ocupado con a.mkv: nada nuevo
+
+        await rig.EndAsync(copying.Id);
+
+        Assert.Equal("/v/c.mkv", rig.Writes[1].Source);                // b.mkv salió de la cola: va c.mkv
+    }
+
+    /// <summary>El reparto solo, con los hechos que lo mueven y los efectos que pide.</summary>
+    private sealed class DispatchRig : IAsyncDisposable
+    {
+        private readonly Rig _rig;
+        private readonly Dictionary<TransferId, TransferInfo> _infos = [];
+        private readonly List<ReadShared> _reads = [];
+        private readonly List<WriteFile> _writes = [];
+        private long _lastId;
+        private TaskCompletionSource? _barrier;
+
+        private DispatchRig(long targetRam)
+        {
+            var routes = new Routes();
+            new DispatchFeature(targetRam).Register(routes);
+            routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) turn.Publish(fact); turn.Publish(new Barrier()); });
+            routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
+            routes.Effect<ReadShared>(r => { lock (_reads) _reads.Add(r); });
+            routes.Effect<WriteFile>(w => { lock (_writes) _writes.Add(w); });
+            _rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
+        }
+
+        public IReadOnlyList<ReadShared> Reads { get { lock (_reads) return [.. _reads]; } }
+
+        public IReadOnlyList<WriteFile> Writes { get { lock (_writes) return [.. _writes]; } }
+
+        public static async Task<DispatchRig> StartAsync(int targets, long targetRam = 256 * MB, int[]? isolated = null)
+        {
+            var rig = new DispatchRig(targetRam);
+            var facts = Enumerable.Range(1, targets).Select(i => (IFact)new TargetRegistered(new TargetId(i), $"/t{i}",
+                new TargetConfig { Read = isolated?.Contains(i) == true ? ReadMode.Isolated : ReadMode.Shared }));
+            await rig.SendAsync([.. facts]);
+            return rig;
+        }
+
+        public Task QueueAsync(params (string Volume, string Source, long Length, int[] Targets)[] files)
+        {
+            var queued = new List<QueuedTransfer>();
+            foreach (var target in files.SelectMany(f => f.Targets).Distinct().Order())
+            {
+                foreach (var file in files.Where(f => f.Targets.Contains(target)))
+                {
+                    var info = new TransferInfo(new TransferId(++_lastId), new JobId(1), new TargetId(target), file.Source, $"/t{target}{file.Source}", file.Length);
+                    _infos[info.Id] = info;
+                    queued.Add(new QueuedTransfer(info, file.Source, file.Volume));
+                }
+            }
+            return SendAsync(new TransfersQueued(queued));
+        }
+
+        public TransferId IdOf(int target, string source) =>
+            _infos.Values.Single(i => i.TargetId.Value == target && i.SourcePath == source).Id;
+
+        public Task ReadDoneAsync(string volume) => SendAsync(new ReadDoneFact(volume));
+
+        public Task EndAsync(TransferId id) => SendAsync(new TransferEnded(_infos[id], "", Ending.Completed, null, null, WasQueued: true));
+
+        private async Task SendAsync(params IFact[] facts)
+        {
+            _barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // SharedReadDone es un comando del reparto: se manda tal cual; lo demás son hechos.
+            if (facts is [ReadDoneFact done]) { _rig.Post(new SharedReadDone(done.Volume)); _rig.Post(new Emit([])); }
+            else _rig.Post(new Emit(facts));
+            await _barrier.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        public ValueTask DisposeAsync() => _rig.DisposeAsync();
+
+        private sealed record Emit(IReadOnlyList<IFact> Facts) : ICommand;
+        private sealed record Barrier : IFact;
+        private sealed record ReadDoneFact(string Volume) : IFact;
+    }
+}

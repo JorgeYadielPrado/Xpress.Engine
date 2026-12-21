@@ -1,0 +1,36 @@
+using Xpress.Engine.Copy.Next.Core;
+
+namespace Xpress.Engine.Copy.Next.Features.Planning;
+
+/// <summary>Un fichero de origen tal como estaba al mirarlo, y la raíz de su volumen (decide su lector).</summary>
+internal sealed record SourceFile(string FullPath, long Length, DateTime LastWriteUtc, string Volume);
+
+/// <summary>Un fichero que ya hay en el destino: su tamaño y su fecha.</summary>
+internal readonly record struct Stamp(long Length, DateTime LastWriteUtc);
+
+/// <summary>Dónde iría un fichero en un destino y qué hay ya allí.</summary>
+internal sealed record Placement(TargetId Target, string Relative, string Destination, Stamp? Existing);
+
+/// <summary>Un fichero del origen y dónde va en cada destino.</summary>
+internal sealed record ScannedFile(SourceFile Source, IReadOnlyList<Placement> Placements);
+
+/// <summary>Algo tirado que no se pudo recorrer.</summary>
+internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail);
+
+/// <summary>Un destino de la tirada, con lo que el expansor necesita saber de él.</summary>
+internal sealed record ScanTarget(TargetId Id, string Root, Structure Structure);
+
+/// <summary>Recorrer lo tirado y mirar los destinos (E/S: lo hace el trabajador de planificación).</summary>
+internal sealed record ScanSources(JobId Job, IReadOnlyList<string> Paths, IReadOnlyList<ScanTarget> Targets, bool OnlyFiles, bool LookAtTargets) : IEffect;
+
+/// <summary>El trabajador terminó de recorrer: los ficheros en orden natural y lo que falló.</summary>
+internal sealed record SourcesScanned(JobId Job, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures) : ICommand;
+
+/// <summary>Lo decidido para un fichero en un destino: copiarlo (Skip null) u omitirlo con su razón.</summary>
+internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Relative, string Destination, ReasonCode? Skip);
+
+/// <summary>Lo que hay que hacer con lo tirado, destino a destino y en su orden.</summary>
+internal sealed record FilesPlanned(JobId Job, IReadOnlyList<PlannedFile> Files) : IFact;
+
+/// <summary>La tirada ya está planificada entera (lo que falló al recorrer va aparte).</summary>
+internal sealed record PlanFinished(JobId JobId, IReadOnlyList<ScanFailure> Failures) : IFact;

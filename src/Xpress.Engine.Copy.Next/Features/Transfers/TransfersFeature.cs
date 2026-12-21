@@ -1,0 +1,58 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Planning;
+
+namespace Xpress.Engine.Copy.Next.Features.Transfers;
+
+/// <summary>
+/// El ciclo de vida de cada fichero hacia cada destino: nace de la planificación, entra en cola y
+/// termina de una sola forma (<see cref="TransferEnded"/>). No decide quién copia ni cuándo: eso es de
+/// <c>Dispatch</c>, que reacciona a <see cref="TransfersQueued"/>.
+/// </summary>
+internal sealed class TransfersFeature
+{
+    private readonly TransfersState _state = new();
+
+    public void Register(Routes routes)
+    {
+        routes.Fact<FilesPlanned>(OnPlanned);
+        routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
+        routes.Command<WriteFailed>(OnWriteFailed);
+        routes.Request<CloseTransfers, int>(OnClose);
+    }
+
+    private void OnPlanned(FilesPlanned plan, Turn turn)
+    {
+        var queued = new List<QueuedTransfer>(plan.Files.Count);
+        foreach (var file in plan.Files)
+        {
+            var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, file.Destination, file.Source.Length);
+            var skip = file.Skip ?? (_state.BusyDestinations.Contains(file.Destination) ? ReasonCode.AlreadyQueued : null);
+            if (skip is { } code)
+            {
+                turn.Publish(new TransferEnded(info, file.Relative, Ending.Skipped, code, null, WasQueued: false));
+                continue;
+            }
+            _state.Open[info.Id] = new OpenTransfer(info, file.Relative);
+            _state.BusyDestinations.Add(file.Destination);
+            queued.Add(new QueuedTransfer(info, file.Relative, file.Source.Volume));
+        }
+        if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
+    }
+
+    private void OnWriteFailed(WriteFailed failed, Turn turn) =>
+        End(failed.Id, failed.Cancelled ? Ending.Cancelled : Ending.Failed, failed.Cancelled ? null : failed.Code, failed.Detail, turn);
+
+    private int OnClose(CloseTransfers command, Turn turn)
+    {
+        var open = _state.Open.Keys.ToList();
+        foreach (var id in open) End(id, Ending.Cancelled, ReasonCode.EngineClosed, null, turn);
+        return open.Count;
+    }
+
+    private void End(TransferId id, Ending ending, ReasonCode? code, string? detail, Turn turn)
+    {
+        if (!_state.Open.Remove(id, out var transfer)) return;   // ya terminó (p. ej. cancelada al cerrar)
+        _state.BusyDestinations.Remove(transfer.Info.DestinationPath);
+        turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: true));
+    }
+}

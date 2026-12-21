@@ -1,0 +1,131 @@
+using System.Globalization;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>Ajustes del motor. Todo tiene un valor por defecto pensado para un PC modesto.</summary>
+internal sealed record EngineOptions
+{
+    /// <summary>Copiar los ficheros vacíos (0 bytes). Por defecto se omiten, con su razón, como el Copier.</summary>
+    public bool CopyEmptyFiles { get; init; }
+
+    /// <summary>El idioma de los textos (razones, eventos, errores). Por defecto, el neutro (inglés).</summary>
+    public CultureInfo? Culture { get; init; }
+
+    private readonly int _sharedChunk = 7 * 1024 * 1024;
+    private readonly long _targetRam = 256L * 1024 * 1024;
+
+    /// <summary>El trozo del lector compartido: uno para todos los destinos. Por defecto 7 MB; de 64 KB a 64 MB.</summary>
+    public int SharedChunk
+    {
+        get => _sharedChunk;
+        init
+        {
+            if (value is < 64 * 1024 or > 64 * 1024 * 1024)
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SharedChunk), m), TextKey.SharedChunkOutOfRange);
+            _sharedChunk = value;
+        }
+    }
+
+    /// <summary>
+    /// RAM leída y aún sin escribir que puede tener cada destino compartido. Con eso lleno, el destino no
+    /// entra en la lectura siguiente (no frena a los demás) y la lectura en curso lo espera. Por defecto
+    /// 256 MB. Provisional: en F2 lo sustituyen los modos y preajustes de memoria.
+    /// </summary>
+    public long TargetRam
+    {
+        get => _targetRam;
+        init
+        {
+            if (value <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(TargetRam), m), TextKey.TargetRamPositive);
+            _targetRam = value;
+        }
+    }
+}
+
+/// <summary>Las piezas enchufables del motor. Lo que no se da usa el del sistema.</summary>
+internal sealed record EngineServices
+{
+    /// <summary>La hora y los temporizadores.</summary>
+    public TimeProvider? Time { get; init; }
+
+    /// <summary>En qué volumen está cada ruta (decide la estructura «Preserve» y los lectores).</summary>
+    public IVolumes? Volumes { get; init; }
+}
+
+/// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
+internal enum StructureMode
+{
+    /// <summary>Lo tirado, sin lo de encima: una carpeta con su contenido; un fichero solo. Por defecto.</summary>
+    NoStructure,
+
+    /// <summary>La ruta entera desde la raíz del volumen de origen.</summary>
+    Preserve,
+
+    /// <summary>Lo tirado con su carpeta: una carpeta con su nombre; un fichero dentro de la suya.</summary>
+    KeepFolder,
+
+    /// <summary>Como <see cref="KeepFolder"/> con un nivel más por encima.</summary>
+    TopFolder,
+
+    /// <summary>Solo los ficheros, sin carpetas.</summary>
+    OnlyFiles,
+
+    /// <summary>Dentro de una carpeta con nombre propio, y debajo como <see cref="KeepFolder"/>.</summary>
+    CustomFolder,
+}
+
+/// <summary>
+/// Una estructura: el modo y, con <see cref="StructureMode.CustomFolder"/>, el nombre de la carpeta.
+/// Una carpeta imposible se rechaza al crearla, no al copiar.
+/// </summary>
+internal sealed record Structure
+{
+    public Structure(StructureMode mode, string? customFolder = null)
+    {
+        Mode = mode;
+        if (mode != StructureMode.CustomFolder) return;
+        if (string.IsNullOrWhiteSpace(customFolder))
+            throw Texts.Error(m => new ArgumentException(m, nameof(customFolder)), TextKey.CustomFolderMissing);
+        CustomFolder = CheckFolder(customFolder);
+    }
+
+    public StructureMode Mode { get; }
+
+    /// <summary>La carpeta, relativa al destino y con el separador del sistema (puede tener subcarpetas).</summary>
+    public string? CustomFolder { get; }
+
+    public static Structure NoStructure { get; } = new(StructureMode.NoStructure);
+
+    public static Structure Custom(string folder) => new(StructureMode.CustomFolder, folder);
+
+    /// <summary>Relativa, sin «..», «.» ni nombres que el sistema no admite.</summary>
+    private static string CheckFolder(string folder)
+    {
+        var trimmed = folder.Trim();
+        var parts = trimmed.TrimEnd('/', '\\').Split('/', '\\');
+        if (Path.IsPathRooted(trimmed) || trimmed.StartsWith('/') || trimmed.StartsWith('\\')
+            || parts.Any(p => p is ".." or "." or "" || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            throw Texts.Error(m => new ArgumentException(m, nameof(folder)), TextKey.InvalidFolderName, folder);
+        return string.Join(Path.DirectorySeparatorChar, parts);
+    }
+}
+
+/// <summary>Ajustes de una tirada.</summary>
+internal sealed record CopyOptions
+{
+    public Structure Structure { get; init; } = Structure.NoStructure;
+
+    /// <summary>Estructura propia de algún destino; null usa <see cref="Structure"/>.</summary>
+    public Func<TargetId, Structure?>? StructureOf { get; init; }
+
+    /// <summary>Clic derecho «solo ficheros»: aplana sea cual sea el modo, salvo la carpeta personalizada.</summary>
+    public bool OnlyFiles { get; init; }
+
+    /// <summary>Omitir lo que ya está igual en el destino (mismo tamaño y fecha). Por defecto, sí.</summary>
+    public bool SkipIdentical { get; init; } = true;
+
+    /// <summary>Diferencia de fecha que aún cuenta como igual. Por defecto ±100 s, como Xpress.</summary>
+    public TimeSpan IdenticalTolerance { get; init; } = TimeSpan.FromSeconds(100);
+
+    public Structure StructureFor(TargetId target) => StructureOf?.Invoke(target) ?? Structure;
+}
