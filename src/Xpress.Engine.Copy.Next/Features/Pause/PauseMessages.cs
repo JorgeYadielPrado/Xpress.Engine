@@ -17,7 +17,11 @@ internal sealed record ResumeAll : ICommand;
 /// <summary>Si un destino (o, sin destino, el motor) se ve en pausa.</summary>
 internal sealed record GetPaused(TargetId? Target) : IRequest<bool>;
 
+/// <summary>Lo que un destino puede hacer ahora: empezar ficheros nuevos y si tiene que parar ya.</summary>
+internal sealed record TargetGate(TargetId Target, bool CanStart, bool MustStop);
+
 /// <summary>
-/// Cambió lo que un destino puede hacer: empezar ficheros nuevos y si lo que escribe tiene que parar ya.
+/// Cambió lo que pueden hacer unos destinos, todos a la vez (la pausa general los cambia juntos): quien
+/// reparte decide con todos ya cambiados, no uno a uno.
 /// </summary>
-internal sealed record TargetGateChanged(TargetId Target, bool CanStart, bool MustStop) : IFact;
+internal sealed record TargetGatesChanged(IReadOnlyList<TargetGate> Gates) : IFact;

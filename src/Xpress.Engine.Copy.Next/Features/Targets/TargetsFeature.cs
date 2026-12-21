@@ -12,7 +12,14 @@ internal sealed class TargetsFeature
     private readonly Dictionary<string, TargetId> _byRoot = new(Paths.Comparer);
     private int _lastId;
 
-    public void Register(Routes routes) => routes.Request<RegisterTarget, TargetId>(OnRegister);
+    public void Register(Routes routes)
+    {
+        routes.Request<RegisterTarget, TargetId>(OnRegister);
+        routes.Command<SetPriority>((c, turn) =>
+        {
+            if (c.Target.Value > 0 && c.Target.Value <= _lastId) turn.Publish(new TargetPriorityChanged(c.Target, c.Priority));
+        });
+    }
 
     private TargetId OnRegister(RegisterTarget command, Turn turn)
     {

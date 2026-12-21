@@ -6,6 +6,7 @@ using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next;
 
@@ -87,8 +88,40 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>Cancela todo lo abierto de un destino. Lo que se escribía se corta y su parcial se quita.</summary>
     public void Cancel(TargetId target) => _parts.Inbox.Post(new CancelTarget(target));
 
-    /// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen.</summary>
-    public void CancelFile(TransferId transfer) => _parts.Inbox.Post(new CancelTransfer(transfer));
+    /// <summary>
+    /// Cancela un fichero hacia un destino; los demás destinos siguen. Si se escribía, termina como
+    /// cancelado después de quitar su parcial. Contesta si estaba vivo.
+    /// </summary>
+    public Task<bool> CancelFileAsync(TransferId transfer) => _parts.Inbox.AskAsync(new CancelTransfer(transfer));
+
+    /// <summary>Cambia la prioridad de un destino (por defecto 0): con más, su lector lo atiende antes.</summary>
+    public void SetPriority(TargetId target, int priority) => _parts.Inbox.Post(new SetPriority(target, priority));
+
+    /// <summary>
+    /// La lista de trabajo de un destino: lo que espera, lo que se copia, lo que ya está y lo fallido, en
+    /// el orden en que se encoló (o en el que se movió). Lo cancelado sale de la lista.
+    /// </summary>
+    public Task<IReadOnlyList<WorkItem>> WorkAsync(TargetId target) => _parts.Inbox.AskAsync(new GetWork(target));
+
+    /// <summary>Cuántos ficheros tiene la lista de trabajo de un destino, sin armarla.</summary>
+    public Task<int> WorkCountAsync(TargetId target) => _parts.Inbox.AskAsync(new CountWork(target));
+
+    /// <summary>
+    /// Copia primero un fichero que espera: es el siguiente de su destino (detrás de lo pedido antes). Si
+    /// va por el lector compartido, los demás destinos de ese fichero lo reciben a la vez. Contesta si se
+    /// pudo (no si ya se copia o terminó).
+    /// </summary>
+    public Task<bool> CopyFirstAsync(TargetId target, TransferId transfer) => _parts.Inbox.AskAsync(new CopyFirst(target, transfer));
+
+    /// <summary>
+    /// Quita ficheros de la lista de trabajo de un destino: lo que espera o se copia se cancela, lo fallido
+    /// se olvida. Lo que ya está en el destino no se quita así (se borra del dispositivo). Contesta cuántos quitó.
+    /// </summary>
+    public Task<int> RemoveFromWorkAsync(TargetId target, IReadOnlyList<TransferId> transfers)
+    {
+        ArgumentNullException.ThrowIfNull(transfers);
+        return _parts.Inbox.AskAsync(new RemoveFromWork(target, [.. transfers]));
+    }
 
     /// <summary>Lo que hay en un destino según la sesión: ficheros y bytes.</summary>
     public Task<InventoryTotals> InventoryAsync(TargetId target) => _parts.Inbox.AskAsync(new GetInventory(target));

@@ -121,7 +121,7 @@ Diferencias con el motor viejo:
 Pendiente, con su porqué:
 - `SpeedTests` y `PerformanceTests.The_snapshot_shows_what_each_reader_is_doing`: la foto y las
   velocidades; van con F11 (Progress).
-- `PickOrderTests`: prioridad y «copiar primero» van con la lista de trabajo (F3b).
+- `PickOrderTests`: portado en F3b.
 - `SmallFileCopyTests` de reintentos, desconexión, teléfonos y sin caché: F4, F5 y F12.
 - `PerformanceTests.A_fast_target_does_not_wait_for_a_slow_one` con un disco lento de verdad: ya se
   puede con el freno; se añade con los escenarios de pausa (F3).
@@ -152,8 +152,34 @@ Nota: «pausar al siguiente fichero» termina **lo que el disco tiene en curso**
 RAM de sobra, el lector compartido puede haber leído ya varios para ese disco, y todos cuentan como en
 curso; los dos motores hacen lo mismo. El escenario usa pequeños para ver el corte.
 
-Pendiente en F3b: la lista de trabajo (`WorkListTests`), «copiar primero» y prioridad
-(`PickOrderTests`) y `ListScaleTests`. `DeleteCancelTests` va con el explorador (F10).
+## F3, segunda parte (F3b): la lista de trabajo y el orden
+
+Hecho: la feature `Features/WorkList`, dueña de la lista de cada destino y de su orden (el de encolado o
+el que puso el usuario; copiarse o terminar no mueve una fila). Cancelar saca el fichero de la lista;
+quitar cancela lo vivo y olvida lo fallido; lo que ya está en el destino no se quita así. «Copiar
+primero» mueve la fila y publica `MovedFirst`: el reparto pasa ese fichero delante en su volumen (o en
+la cola del aislado). El reparto elige con el orden de Xpress (`PickRules`): lo pedido primero, la
+prioridad del destino (`SetPriority`), todos sus destinos listos, más destinos y la llegada. La pausa
+publica sus cambios de una vez (`TargetGatesChanged`): quitar la pausa general suelta todos los discos
+antes de elegir. La fachada gana `WorkAsync`, `WorkCountAsync`, `CopyFirstAsync`, `RemoveFromWorkAsync`,
+`CancelFileAsync` (contesta si estaba vivo) y `SetPriority`.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `WorkListTests` (ver, cancelar, quitar, copiar primero, orden, movido a mano, volver a tirar, fallido que se copia) | `WorkListScenarios` (7 escenarios) | portado (los dos motores) |
+| `WorkListTests.Removing_a_delivered_file_that_is_no_longer_there_…`, `Forgetting_delivered_files_…` | — | con el explorador (F10) |
+| `PickOrderTests` (los tres) | `WorkListScenarios.Files_go_in_arrival_order_…`, `More_disks_and_a_higher_priority_…` (también con pequeños por el lector), `Copy_first_still_jumps_ahead_…`; `Features/PickRulesTests` | portado (los dos motores) |
+| `ListScaleTests` | `ListScaleScenarios` | portado (los dos motores) |
+
+Diferencias con el motor viejo:
+- La fila de un fallo dice su código (`ReasonCode`), no el texto: la interfaz pone el texto por el código.
+- Con los pequeños por el lector compartido, lo del destino con más prioridad se lee antes que todo en
+  el nuevo; el viejo, con la máquina cargada, a veces elige antes de que ese destino esté libre (suelta
+  los discos de uno en uno al quitar la pausa general). Esa comprobación solo corre en el nuevo.
+- Escala (10.000 ficheros × 3 discos, 21-12-2026, Mac): planificar 0,36 / 0,15 s; la lista 8,3 / 0,8 ms;
+  contarla 0,21 / 0,00 ms (viejo / nuevo).
+
+`DeleteCancelTests` va con el explorador (F10).
 
 ## Salida de F2a: varios discos igual de rápido
 

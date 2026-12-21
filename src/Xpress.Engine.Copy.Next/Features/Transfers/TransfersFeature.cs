@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -19,12 +20,13 @@ internal sealed class TransfersFeature
         routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
         routes.Command<WriteFailed>(OnWriteFailed);
         routes.Fact<TransferStarted>((f, _) => _state.Running.Add(f.Transfer.Id));
-        routes.Command<CancelTransfer>((c, turn) => Cancel([c.Id], turn));
-        routes.Command<CancelTarget>((c, turn) => Cancel(_state.Open.Values.Where(t => t.Info.TargetId == c.Target).Select(t => t.Info.Id).ToList(), turn));
+        routes.Request<CancelTransfer, bool>((c, turn) => _state.Open.ContainsKey(c.Id) && !_state.Cancelling.Contains(c.Id) && Cancel([c.Id], turn) > 0);
+        routes.Fact<WorkRemoved>((f, turn) => Cancel(f.Ids, turn));
+        routes.Command<CancelTarget>((c, turn) => _ = Cancel(_state.Open.Values.Where(t => t.Info.TargetId == c.Target).Select(t => t.Info.Id).ToList(), turn));
         routes.Command<CancelJob>((c, turn) =>
         {
             _state.CancelledJobs.Add(c.Job);
-            Cancel(_state.Open.Values.Where(t => t.Info.JobId == c.Job).Select(t => t.Info.Id).ToList(), turn);
+            _ = Cancel(_state.Open.Values.Where(t => t.Info.JobId == c.Job).Select(t => t.Info.Id).ToList(), turn);
         });
         routes.Request<CloseTransfers, int>(OnClose);
     }
@@ -75,11 +77,13 @@ internal sealed class TransfersFeature
     /// Lo que espera termina ya como cancelado. Lo que se está copiando se corta, y termina cuando su
     /// escritura contesta: después de quitar el parcial, nunca antes.
     /// </summary>
-    private void Cancel(IReadOnlyList<TransferId> ids, Turn turn)
+    private int Cancel(IReadOnlyList<TransferId> ids, Turn turn)
     {
+        var cancelled = 0;
         foreach (var id in ids)
         {
             if (!_state.Open.ContainsKey(id)) continue;
+            cancelled++;
             if (!_state.Running.Contains(id))
             {
                 End(id, Ending.Cancelled, null, null, turn);
@@ -87,6 +91,7 @@ internal sealed class TransfersFeature
             }
             if (_state.Cancelling.Add(id)) turn.Run(new StopTransfer(id));
         }
+        return cancelled;
     }
 
     private int OnClose(CloseTransfers command, Turn turn)

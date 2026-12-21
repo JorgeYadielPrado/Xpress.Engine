@@ -25,6 +25,9 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     /// <summary>Lo suyo propio en espera (solo destinos aislados), en orden de llegada.</summary>
     public LinkedList<TransferId> Own { get; } = new();
 
+    /// <summary>Su prioridad: con más, el lector lo atiende antes.</summary>
+    public int Priority { get; set; }
+
     /// <summary>Puede empezar ficheros nuevos (no está en pausa).</summary>
     public bool CanStart { get; set; } = true;
 
@@ -59,6 +62,18 @@ internal sealed class SourceEntry(string path, long length, TransferId first)
     /// <summary>La primera transferencia que la trajo: su sitio en el orden de llegada.</summary>
     public TransferId First { get; } = first;
     public List<TransferId> Members { get; } = [];
+
+    /// <summary>A cuántos destinos va (los que llegaron a esperarlo, aunque ya hayan empezado).</summary>
+    public int Fanout { get; set; }
+
+    /// <summary>En qué orden se pidió copiarlo primero; 0 si no se pidió.</summary>
+    public long FirstOrder { get; set; }
+
+    public void Join(TransferId id)
+    {
+        Members.Add(id);
+        Fanout++;
+    }
 }
 
 /// <summary>
@@ -100,9 +115,22 @@ internal sealed class VolumeQueue
         if (_byPath.TryGetValue(path, out var known)) return known.Value;
         var entry = new SourceEntry(path, length, id);
         var node = _entries.First;
-        for (var seen = 0; node is not null && seen < window && node.Value.First.Value < id.Value; seen++) node = node.Next;
+        for (var seen = 0; node is not null && seen < window && (node.Value.FirstOrder != 0 || node.Value.First.Value < id.Value); seen++)
+            node = node.Next;
         _byPath[path] = node is null ? _entries.AddLast(entry) : _entries.AddBefore(node, entry);
         return entry;
+    }
+
+    /// <summary>Pasa la entrada delante de todo, detrás de lo pedido primero antes que ella.</summary>
+    public void MoveFirst(SourceEntry entry, long order)
+    {
+        if (!_byPath.TryGetValue(entry.Path, out var node) || (entry.FirstOrder != 0 && entry.FirstOrder <= order)) return;
+        entry.FirstOrder = order;
+        _entries.Remove(node);
+        var at = _entries.First;
+        while (at is not null && at.Value.FirstOrder != 0 && at.Value.FirstOrder < order) at = at.Next;
+        if (at is null) _entries.AddLast(node);
+        else _entries.AddBefore(at, node);
     }
 
     public void RemoveMember(SourceEntry entry, TransferId id)
@@ -123,6 +151,9 @@ internal sealed class DispatchState
 
     /// <summary>Las que ya empezaron a copiarse (las demás esperan en una cola).</summary>
     public HashSet<TransferId> Running { get; } = [];
+
+    /// <summary>Lo pedido copiar primero que aún espera, con el orden en que se pidió.</summary>
+    public Dictionary<TransferId, long> Firsts { get; } = [];
 
     /// <summary>Trozos del techo de RAM reservados por las lecturas que aún no la devolvieron.</summary>
     public int Reserved { get; set; }

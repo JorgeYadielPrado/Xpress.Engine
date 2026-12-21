@@ -34,7 +34,47 @@ internal sealed class OldEngine : IEngineUnderTest
             };
         }
         _engine = Old.CopyEngine.Create(options, services);
+        _watching = WatchAsync(_stop.Token);
     }
+
+    private readonly List<string> _started = [];
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Task _watching;
+
+    public IReadOnlyList<string> Started
+    {
+        get { lock (_started) return [.. _started]; }
+    }
+
+    private async Task WatchAsync(CancellationToken stop)
+    {
+        try
+        {
+            await foreach (var e in _engine.SubscribeEvents(stop).ConfigureAwait(false))
+                if (e is Old.FileStarted s) lock (_started) _started.Add(s.Transfer.DestinationPath);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // Se deja de mirar al cerrar el arnés.
+            return;
+        }
+    }
+
+    private static Old.TargetWorkList Work(TargetRef target) => ((Old.Target)target.Handle).WorkList;
+
+    public Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target) =>
+        Task.FromResult<IReadOnlyList<WorkRow>>([.. Work(target).GetItems().Select(w => new WorkRow(w.Id, w.Path, w.State.ToString(), w.First))]);
+
+    public Task<int> WorkCountAsync(TargetRef target) => Task.FromResult(Work(target).Count);
+
+    public Task<bool> CopyFirstAsync(TargetRef target, object id) => Task.FromResult(Work(target).CopyFirst((long)id));
+
+    public Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids) =>
+        Task.FromResult(Work(target).Remove(ids.Cast<long>()));
+
+    public Task<bool> CancelFileAsync(TargetRef target, object id) => Task.FromResult(Work(target).Cancel((long)id));
+
+    public void SetPriority(TargetRef target, int priority) => ((Old.Target)target.Handle).Priority = priority;
 
     public long RamInUse => _engine.GetSnapshot().SharedRamInUse;
 
@@ -81,7 +121,13 @@ internal sealed class OldEngine : IEngineUnderTest
         return new Job(_engine.Copy(paths, olds, options));
     }
 
-    public ValueTask DisposeAsync() => _engine.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _engine.DisposeAsync();
+        await _stop.CancelAsync();
+        await _watching;
+        _stop.Dispose();
+    }
 
     private static Old.Structure StructureOf(Layout layout, string? custom) => layout switch
     {

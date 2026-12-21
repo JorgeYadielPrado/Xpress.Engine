@@ -1,0 +1,149 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next.Features.WorkList;
+
+/// <summary>
+/// La lista de trabajo de cada destino (plan §3.3, «WorkList»): lo que espera, lo que se copia, lo que ya
+/// está y lo fallido, en el orden en que se encoló. Cancelar saca el fichero de la lista. Es dueña del
+/// orden que ve el usuario; el reparto se entera de «copiar primero» por <see cref="MovedFirst"/>.
+/// </summary>
+internal sealed class WorkListFeature
+{
+    private readonly Dictionary<TargetId, TargetWork> _targets = [];
+    private long _firstOrder;
+
+    public void Register(Routes routes)
+    {
+        routes.Fact<TransfersQueued>(OnQueued);
+        routes.Fact<TransferStarted>((f, _) => Set(f.Transfer, WorkState.Copying));
+        routes.Fact<TransferRequeued>((f, _) => Set(f.Transfer, WorkState.Queued));
+        routes.Fact<TransferEnded>(OnEnded);
+        routes.Request<GetWork, IReadOnlyList<WorkItem>>((r, _) =>
+            _targets.TryGetValue(r.Target, out var work) ? [.. work.Rows.Select(row => row.ToItem())] : []);
+        routes.Request<CountWork, int>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.Rows.Count : 0);
+        routes.Request<CopyFirst, bool>(OnCopyFirst);
+        routes.Request<RemoveFromWork, int>(OnRemove);
+    }
+
+    private void OnQueued(TransfersQueued fact, Turn turn)
+    {
+        foreach (var queued in fact.Transfers)
+        {
+            var info = queued.Transfer;
+            var work = Of(info.TargetId);
+            var row = new WorkRow(info.Id, queued.Relative, info.Length);
+            LinkedListNode<WorkRow> node;
+            if (work.ByPath.TryGetValue(queued.Relative, out var latest))
+            {
+                if (latest.Value.State == WorkState.Failed)
+                {
+                    // Un fallo que vuelve a copiarse sale solo como lo que es ahora, en su sitio.
+                    node = work.Rows.AddAfter(latest, row);
+                    work.Remove(latest);
+                }
+                else
+                {
+                    // Lo ya entregado de esa ruta sale justo antes de su copia nueva, hasta que esta termine.
+                    node = work.Rows.AddAfter(latest, row);
+                    row.Replaces = latest.Value.State == WorkState.Done ? latest : latest.Value.Replaces;
+                }
+            }
+            else
+            {
+                node = work.Rows.AddLast(row);
+            }
+            work.ById[info.Id] = node;
+            work.ByPath[queued.Relative] = node;
+        }
+    }
+
+    private void Set(TransferInfo info, WorkState state)
+    {
+        if (_targets.TryGetValue(info.TargetId, out var work) && work.ById.TryGetValue(info.Id, out var node))
+            node.Value.State = state;
+    }
+
+    private void OnEnded(TransferEnded fact, Turn turn)
+    {
+        var work = Of(fact.Transfer.TargetId);
+        var arrived = fact.Ending == Ending.Completed
+            || (fact.Ending == Ending.Skipped && fact.Code == ReasonCode.AlreadyThere);
+        if (!work.ById.TryGetValue(fact.Transfer.Id, out var node))
+        {
+            // Lo que ya estaba al planificar no llegó a la cola: entra en la lista como lo que hay.
+            if (arrived) Arrive(work, fact.Relative, fact.Transfer.Length);
+            return;
+        }
+        var row = node.Value;
+        switch (fact.Ending)
+        {
+            case Ending.Failed:
+                row.State = WorkState.Failed;
+                row.Code = fact.Code;
+                break;
+            case var _ when arrived:
+                work.ById.Remove(row.Id);
+                row.State = WorkState.Done;
+                row.First = false;
+                if (row.Replaces is { List: not null } before) work.Rows.Remove(before);
+                row.Replaces = null;
+                break;
+            default:
+                // Cancelado u omitido: sale de la lista (los contadores de la tirada sí lo cuentan).
+                work.Remove(node);
+                break;
+        }
+    }
+
+    private static void Arrive(TargetWork work, string relative, long length)
+    {
+        if (work.ByPath.TryGetValue(relative, out var latest) && latest.Value.State == WorkState.Done)
+        {
+            latest.Value.Length = length;
+            return;
+        }
+        var row = new WorkRow(default, relative, length) { State = WorkState.Done };
+        work.ByPath[relative] = work.Rows.AddLast(row);
+    }
+
+    private bool OnCopyFirst(CopyFirst request, Turn turn)
+    {
+        if (!_targets.TryGetValue(request.Target, out var work) || !work.ById.TryGetValue(request.Id, out var node)
+            || node.Value.State != WorkState.Queued) return false;
+        // Delante del primero que espera sin haberse pedido primero: detrás de lo movido antes.
+        var before = work.Rows.First;
+        while (before is not null && (before == node || before.Value.State != WorkState.Queued || before.Value.First))
+            before = before.Next;
+        if (before is not null)
+        {
+            work.Rows.Remove(node);
+            work.Rows.AddBefore(before, node);
+        }
+        node.Value.First = true;
+        turn.Publish(new MovedFirst(request.Id, ++_firstOrder));
+        return true;
+    }
+
+    private int OnRemove(RemoveFromWork request, Turn turn)
+    {
+        if (!_targets.TryGetValue(request.Target, out var work)) return 0;
+        var removed = 0;
+        List<TransferId> live = [];
+        foreach (var id in request.Ids.Distinct())
+        {
+            if (id == default || !work.ById.TryGetValue(id, out var node)) continue;
+            if (node.Value.State != WorkState.Failed) live.Add(id);
+            work.Remove(node);
+            removed++;
+        }
+        if (live.Count > 0) turn.Publish(new WorkRemoved(live));
+        return removed;
+    }
+
+    private TargetWork Of(TargetId target)
+    {
+        if (!_targets.TryGetValue(target, out var work)) _targets[target] = work = new TargetWork();
+        return work;
+    }
+}

@@ -5,7 +5,7 @@ using Xpress.Engine.Copy.Next.Features.Targets;
 namespace Xpress.Engine.Copy.Next.Features.Pause;
 
 /// <summary>
-/// La pausa de cada destino y la general. Publica <see cref="TargetGateChanged"/> cuando cambia lo que un
+/// La pausa de cada destino y la general. Publica <see cref="TargetGatesChanged"/> cuando cambia lo que un
 /// destino puede hacer; si tiene que parar ya, pide cortar lo que escribe (<see cref="StopTarget"/>), y lo
 /// cortado vuelve a la cola sin gastar nada. Un destino pausado nunca frena a los demás.
 /// </summary>
@@ -16,7 +16,7 @@ internal sealed class PauseFeature
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, turn) => Set(f.Id, PauseRules.Running(_engine), turn, force: true));
+        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine), turn, force: true)], turn));
         routes.Command<PauseTarget>((c, turn) => Change(c.Target, p => p.Pause(c.At), turn));
         routes.Command<ResumeTarget>((c, turn) => Change(c.Target, p => p.Resume(), turn));
         routes.Command<PauseAll>((_, turn) => SetEngine(true, turn));
@@ -29,20 +29,27 @@ internal sealed class PauseFeature
     {
         if (_engine == paused) return;
         _engine = paused;
-        foreach (var id in _targets.Keys.ToList()) Change(id, p => p.WithEngine(paused), turn);
+        Publish([.. _targets.Keys.ToList().Select(id => Set(id, _targets[id].WithEngine(paused), turn, force: false))], turn);
     }
 
     private void Change(TargetId id, Func<PauseRules, PauseRules> change, Turn turn)
     {
-        if (_targets.TryGetValue(id, out var before)) Set(id, change(before), turn, force: false);
+        if (_targets.TryGetValue(id, out var before)) Publish([Set(id, change(before), turn, force: false)], turn);
     }
 
-    private void Set(TargetId id, PauseRules after, Turn turn, bool force)
+    /// <summary>Guarda la pausa nueva; si cambia lo que puede hacer, devuelve su puerta (y si tiene que parar, lo corta).</summary>
+    private TargetGate? Set(TargetId id, PauseRules after, Turn turn, bool force)
     {
         var before = _targets.GetValueOrDefault(id);
         _targets[id] = after;
-        if (!force && before is not null && before.CanStartFile == after.CanStartFile && before.MustStop == after.MustStop) return;
-        turn.Publish(new TargetGateChanged(id, after.CanStartFile, after.MustStop));
+        if (!force && before is not null && before.CanStartFile == after.CanStartFile && before.MustStop == after.MustStop) return null;
         if (after.MustStop && before?.MustStop != true) turn.Run(new StopTarget(id));
+        return new TargetGate(id, after.CanStartFile, after.MustStop);
+    }
+
+    private static void Publish(IReadOnlyList<TargetGate?> gates, Turn turn)
+    {
+        List<TargetGate> changed = [.. gates.OfType<TargetGate>()];
+        if (changed.Count > 0) turn.Publish(new TargetGatesChanged(changed));
     }
 }

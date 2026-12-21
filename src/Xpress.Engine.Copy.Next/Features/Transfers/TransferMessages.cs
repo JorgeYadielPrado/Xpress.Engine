@@ -38,8 +38,8 @@ internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detai
 /// </summary>
 internal sealed record TransferRequeued(TransferInfo Transfer) : IFact;
 
-/// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen.</summary>
-internal sealed record CancelTransfer(TransferId Id) : ICommand;
+/// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen. Contesta si estaba vivo.</summary>
+internal sealed record CancelTransfer(TransferId Id) : IRequest<bool>;
 
 /// <summary>Cancela todo lo abierto de un destino.</summary>
 internal sealed record CancelTarget(TargetId Target) : ICommand;

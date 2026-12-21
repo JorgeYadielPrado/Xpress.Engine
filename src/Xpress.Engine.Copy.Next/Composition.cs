@@ -10,6 +10,7 @@ using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.WorkList;
 using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next;
@@ -52,6 +53,7 @@ internal sealed class Composition
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, closing.Token).Register(routes);
         new TransfersFeature().Register(routes);
+        new WorkListFeature().Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
         new InventoryFeature().Register(routes);
         var chains = new TargetChains(work);

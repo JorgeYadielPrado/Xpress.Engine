@@ -32,7 +32,37 @@ internal sealed class NewEngine : IEngineUnderTest
             };
         }
         _engine = CopyEngine.Create(options, services);
+        _watching = WatchAsync();
     }
+
+    private readonly List<string> _started = [];
+    private readonly Task _watching;
+
+    public IReadOnlyList<string> Started
+    {
+        get { lock (_started) return [.. _started]; }
+    }
+
+    /// <summary>Se suscribe al momento (antes del primer await) y anota cada fichero que empieza.</summary>
+    private async Task WatchAsync()
+    {
+        await foreach (var e in _engine.Events.ConfigureAwait(false))
+            if (e is FileStarted s) lock (_started) _started.Add(s.Transfer.DestinationPath);
+    }
+
+    public async Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target) =>
+        [.. (await _engine.WorkAsync((TargetId)target.Handle)).Select(w => new WorkRow(w.Id, w.Path, w.State.ToString(), w.First))];
+
+    public Task<int> WorkCountAsync(TargetRef target) => _engine.WorkCountAsync((TargetId)target.Handle);
+
+    public Task<bool> CopyFirstAsync(TargetRef target, object id) => _engine.CopyFirstAsync((TargetId)target.Handle, (TransferId)id);
+
+    public Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids) =>
+        _engine.RemoveFromWorkAsync((TargetId)target.Handle, [.. ids.Cast<TransferId>()]);
+
+    public Task<bool> CancelFileAsync(TargetRef target, object id) => _engine.CancelFileAsync((TransferId)id);
+
+    public void SetPriority(TargetRef target, int priority) => _engine.SetPriority((TargetId)target.Handle, priority);
 
     public long RamInUse => _engine.RamInUse;
 
@@ -77,7 +107,11 @@ internal sealed class NewEngine : IEngineUnderTest
         return new Job(_engine.Copy(paths, ids, options));
     }
 
-    public ValueTask DisposeAsync() => _engine.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _engine.DisposeAsync();
+        await _watching;
+    }
 
     private static Structure StructureOf(Layout layout, string? custom) => layout switch
     {

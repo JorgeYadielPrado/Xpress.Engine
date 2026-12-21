@@ -104,6 +104,9 @@ public sealed record CopySetup
 /// <summary>El resultado de una tirada: cuántas transferencias acabaron de cada forma.</summary>
 public sealed record Outcome(int Completed, int Skipped, int Failed, int Cancelled);
 
+/// <summary>Una fila de la lista de trabajo vista desde fuera. <paramref name="Id"/> es el id del motor que la dio.</summary>
+public sealed record WorkRow(object Id, string Path, string State, bool First);
+
 /// <summary>Un evento visto desde fuera: qué pasó, con qué código y a qué fichero.</summary>
 public sealed record Observed(string Kind, string? Code, string? Path, string? Text);
 
@@ -160,6 +163,27 @@ public interface IEngineUnderTest : IAsyncDisposable
     void Cancel(TargetRef target);
 
     /// <summary>Tira rutas a unos destinos. Vuelve al momento.</summary>
+    /// <summary>Las rutas completas de destino en el orden en que empezaron a copiarse, en todo el motor.</summary>
+    IReadOnlyList<string> Started { get; }
+
+    /// <summary>La lista de trabajo de un destino.</summary>
+    Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target);
+
+    /// <summary>Cuántos ficheros tiene la lista de un destino.</summary>
+    Task<int> WorkCountAsync(TargetRef target);
+
+    /// <summary>Copia primero un fichero que espera.</summary>
+    Task<bool> CopyFirstAsync(TargetRef target, object id);
+
+    /// <summary>Quita ficheros de la lista; contesta cuántos.</summary>
+    Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids);
+
+    /// <summary>Cancela un fichero de la lista; contesta si estaba vivo.</summary>
+    Task<bool> CancelFileAsync(TargetRef target, object id);
+
+    /// <summary>Cambia la prioridad de un destino.</summary>
+    void SetPriority(TargetRef target, int priority);
+
     IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null);
 }
 
@@ -184,4 +208,21 @@ public static class Engines
     ];
 
     public static TheoryData<EngineFactory> All() => [.. Factories];
+
+    /// <summary>Cada motor con un destino compartido y con uno aislado.</summary>
+    public static TheoryData<EngineFactory, bool> WithIsolation() => WithFlag();
+
+    /// <summary>Cada motor con los pequeños copiados por cada destino y por el lector compartido.</summary>
+    public static TheoryData<EngineFactory, bool> WithSharedSmallFiles() => WithFlag();
+
+    private static TheoryData<EngineFactory, bool> WithFlag()
+    {
+        var data = new TheoryData<EngineFactory, bool>();
+        foreach (var factory in Factories)
+        {
+            data.Add(factory, false);
+            data.Add(factory, true);
+        }
+        return data;
+    }
 }

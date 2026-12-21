@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 
@@ -26,6 +27,7 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     internal const int Window = 64;
 
     private readonly DispatchState _state = new();
+    private readonly List<SourceEntry> _window = [];
     private long? _freeRam;
 
     public void Register(Routes routes)
@@ -35,13 +37,25 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>(OnReadDone);
         routes.Fact<FreeRamChanged>((f, _) => _freeRam = f.Bytes);
-        routes.Fact<TargetGateChanged>((f, turn) =>
+        routes.Fact<TargetGatesChanged>((f, turn) =>
         {
-            if (!_state.Targets.TryGetValue(f.Target, out var slot)) return;
-            slot.CanStart = f.CanStart;
-            if (f.CanStart) Dispatch(turn);
+            var opened = false;
+            foreach (var gate in f.Gates)
+            {
+                if (!_state.Targets.TryGetValue(gate.Target, out var slot)) continue;
+                slot.CanStart = gate.CanStart;
+                opened |= gate.CanStart;
+            }
+            if (opened) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
+        routes.Fact<MovedFirst>(OnMovedFirst);
+        routes.Fact<TargetPriorityChanged>((f, turn) =>
+        {
+            if (!_state.Targets.TryGetValue(f.Target, out var slot)) return;
+            slot.Priority = f.Priority;
+            Dispatch(turn);
+        });
         routes.Fact<MemoryChanged>((f, turn) =>
         {
             memory = f.Profile;
@@ -65,8 +79,33 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
             }
             var volume = _state.VolumeOf(queued.Volume);
             var entry = volume.Add(info.SourcePath, info.Length, info.Id);
-            entry.Members.Add(info.Id);
+            entry.Join(info.Id);
             _state.Places[info.Id] = (volume, entry);
+        }
+        Dispatch(turn);
+    }
+
+    /// <summary>
+    /// Copiar primero: un aislado lo pasa al principio de su cola (detrás de lo pedido antes); en un
+    /// volumen, su fichero pasa delante, y los demás destinos que lo esperan lo reciben a la vez.
+    /// </summary>
+    private void OnMovedFirst(MovedFirst fact, Turn turn)
+    {
+        if (!_state.Transfers.TryGetValue(fact.Id, out var waiting) || _state.Running.Contains(fact.Id)) return;
+        _state.Firsts[fact.Id] = fact.Order;
+        if (waiting.Route == Route.Isolated)
+        {
+            var slot = _state.Targets[waiting.Info.TargetId];
+            if (slot.Own.Find(fact.Id) is not { } node) return;
+            slot.Own.Remove(node);
+            var at = slot.Own.First;
+            while (at is not null && _state.Firsts.ContainsKey(at.Value)) at = at.Next;
+            if (at is null) slot.Own.AddLast(node);
+            else slot.Own.AddBefore(at, node);
+        }
+        else if (_state.Places.TryGetValue(fact.Id, out var place))
+        {
+            place.Volume.MoveFirst(place.Entry, fact.Order);
         }
         Dispatch(turn);
     }
@@ -74,6 +113,7 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var id = fact.Transfer.Id;
+        _state.Firsts.Remove(id);
         if (!_state.Transfers.Remove(id, out var waiting)) return;
         if (!_state.Running.Remove(id))
         {
@@ -99,7 +139,7 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         if (waiting.Route == Route.Isolated)
         {
             var node = slot.Own.First;
-            while (node is not null && node.Value.Value < id.Value) node = node.Next;
+            while (node is not null && (_state.Firsts.ContainsKey(node.Value) || node.Value.Value < id.Value)) node = node.Next;
             if (node is null) slot.Own.AddLast(id);
             else slot.Own.AddBefore(node, id);
         }
@@ -107,8 +147,9 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         {
             var volume = _state.VolumeOf(waiting.Volume);
             var entry = volume.Return(waiting.Info.SourcePath, waiting.Info.Length, id, Window);
-            entry.Members.Add(id);
+            entry.Join(id);
             _state.Places[id] = (volume, entry);
+            if (_state.Firsts.TryGetValue(id, out var order)) volume.MoveFirst(entry, order);
         }
         Dispatch(turn);
     }
@@ -168,28 +209,27 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     }
 
     /// <summary>
-    /// Mira las primeras entradas del volumen: arranca las copias directas de los destinos libres y, si
-    /// el lector está libre, elige el fichero que leer: el primero que todos sus destinos pueden recibir
-    /// ya y, si no hay ninguno, el primero que alguno puede recibir.
+    /// Mira las primeras entradas del volumen en el orden de Xpress (<see cref="PickRules"/>): arranca las
+    /// copias directas de los destinos libres y, si el lector está libre, elige el fichero que leer.
     /// </summary>
     private void Pick(string name, VolumeQueue volume, Turn turn)
     {
         // Con el lector ocupado solo se arrancan directas. Si la lectura elegida no cabe en la RAM, espera
         // ella: ninguna de detrás la adelanta en este volumen.
-        SourceEntry? best = null;
-        var bestComplete = false;
-        var seen = 0;
-        for (var node = volume.First; node is not null && seen < Window; seen++)
+        _window.Clear();
+        for (var node = volume.First; node is not null && _window.Count < Window; node = node.Next) _window.Add(node.Value);
+        _window.Sort(PickRules.CompareDirect);
+        ReadOption? best = null;
+        foreach (var entry in _window)
         {
-            var entry = node.Value;
-            node = node.Next;   // la entrada puede vaciarse y salir de la cola al arrancar sus directas
             StartDirect(volume, entry, turn);
-            if (volume.Reading || bestComplete || entry.Members.Count == 0) continue;
-            var (ready, total) = SharedReady(name, entry);
-            if (ready == 0) continue;
-            if (best is null || ready == total) (best, bestComplete) = (entry, ready == total);
+            if (volume.Reading || entry.Members.Count == 0) continue;
+            var option = Option(name, entry);
+            if (option.Ready == 0) continue;
+            if (best is not { } current || PickRules.Beats(option, current)) best = option;
         }
-        if (best is not null) StartRead(name, volume, best, turn);
+        _window.Clear();
+        if (best is { } chosen) StartRead(name, volume, chosen.Entry, turn);
     }
 
     private void StartDirect(VolumeQueue volume, SourceEntry entry, Turn turn)
@@ -205,17 +245,20 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         }
     }
 
-    private (int Ready, int Total) SharedReady(string volume, SourceEntry entry)
+    private ReadOption Option(string volume, SourceEntry entry)
     {
-        int ready = 0, total = 0;
+        int ready = 0, total = 0, priority = int.MinValue;
         foreach (var id in entry.Members)
         {
             var waiting = _state.Transfers[id];
             if (waiting.Route != Route.Shared) continue;
             total++;
-            if (CanJoinRead(_state.Targets[waiting.Info.TargetId], volume)) ready++;
+            var slot = _state.Targets[waiting.Info.TargetId];
+            if (!CanJoinRead(slot, volume)) continue;
+            ready++;
+            priority = Math.Max(priority, slot.Priority);
         }
-        return (ready, total);
+        return new ReadOption(entry, priority, ready == total, ready);
     }
 
     private bool CanJoinRead(TargetSlot slot, string volume) =>

@@ -10,3 +10,9 @@ internal sealed record RegisterTarget(string Root, TargetConfig Config) : IReque
 
 /// <summary>Hay un destino nuevo con esa raíz y esa configuración.</summary>
 internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config) : IFact;
+
+/// <summary>Cambia la prioridad de un destino: con más, su lector lo atiende antes. Por defecto 0.</summary>
+internal sealed record SetPriority(TargetId Target, int Priority) : ICommand;
+
+/// <summary>La prioridad de un destino cambió.</summary>
+internal sealed record TargetPriorityChanged(TargetId Target, int Priority) : IFact;
