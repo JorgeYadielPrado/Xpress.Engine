@@ -39,6 +39,10 @@ public sealed class WorkListScenarios
     private static List<string> StartedTo(IEngineUnderTest engine, TargetRef target) =>
         [.. engine.Started.Where(p => p.StartsWith(target.Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)).Select(p => Path.GetFileName(p))];
 
+    /// <summary>Los eventos del motor viajan por un canal: los últimos pueden llegar después de terminar.</summary>
+    private static Task AllStartedAsync(IEngineUnderTest engine, int files) =>
+        WaitUntilAsync(() => Task.FromResult(engine.Started.Count >= files), "llegan los eventos");
+
     // WorkListTests.The_work_list_shows_queued_and_done_files_and_drops_the_cancelled
     [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
     public async Task The_list_shows_queued_and_done_files_and_drops_the_cancelled(EngineFactory engines)
@@ -257,6 +261,7 @@ public sealed class WorkListScenarios
         await WaitUntilAsync(() => Task.FromResult(StartedTo(engine, ta).Count == 20), "A copiado");
         engine.Resume(tb);
         await job.Completion.WaitAsync(Timeout, Ct);
+        await AllStartedAsync(engine, 40);
 
         List<string> inOrder = [.. Enumerable.Range(0, 20).Select(i => $"s{i:D2}.bin")];
         Assert.Equal(inOrder, StartedTo(engine, ta));
@@ -287,6 +292,14 @@ public sealed class WorkListScenarios
         engine.SetPriority(tc, 1);
         engine.ResumeAll();
         await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(Timeout, Ct);
+        await AllStartedAsync(engine, 23);
+        if (engines.Name == "old")
+        {
+            // Al quitar la pausa general suelta los discos de uno en uno: con la máquina cargada, elige antes
+            // de que estén todos y el orden baila (ver oraculo.md). Su orden lo vigila PickOrderTests.
+            Assert.Equal((15, 5, 3), (StartedTo(engine, ta).Count, StartedTo(engine, tb).Count, StartedTo(engine, tc).Count));
+            return;
+        }
 
         Assert.Equal(["high00.bin", "high01.bin", "high02.bin"], StartedTo(engine, tc));
         // En A, lo que va a dos destinos va antes que lo que va solo, aunque llegó después; cada grupo en orden.
@@ -294,11 +307,9 @@ public sealed class WorkListScenarios
         Assert.True(inA.IndexOf("both00.bin") < inA.IndexOf("solo00.bin"), string.Join(", ", inA));
         Assert.Equal([.. Enumerable.Range(0, 5).Select(i => $"both{i:D2}.bin")], inA.Where(f => f.StartsWith("both", StringComparison.Ordinal)));
         Assert.Equal([.. Enumerable.Range(0, 10).Select(i => $"solo{i:D2}.bin")], inA.Where(f => f.StartsWith("solo", StringComparison.Ordinal)));
-        if (sharedSmall && engines.Name == "new")
+        if (sharedSmall)
         {
-            // Por el lector compartido, lo del destino con más prioridad se lee antes que todo lo demás. El
-            // viejo no siempre: al quitar la pausa general suelta los discos de uno en uno y, con la máquina
-            // cargada, su lector elige antes de que C esté libre (ver oraculo.md).
+            // Por el lector compartido, lo del destino con más prioridad se lee antes que todo lo demás.
             var all = engine.Started.Select(Path.GetFileName).ToList();
             Assert.Equal("high00.bin", all[0]);
         }
@@ -322,12 +333,11 @@ public sealed class WorkListScenarios
         Assert.True(await engine.CopyFirstAsync(ta, last.Id));
         engine.ResumeAll();
         await job.Completion.WaitAsync(Timeout, Ct);
-        // Los eventos del motor viajan por un canal: los últimos pueden llegar después de terminar.
-        await WaitUntilAsync(() => Task.FromResult(StartedTo(engine, ta).Count() >= 30), "llegan los eventos");
+        await AllStartedAsync(engine, 60);
 
         Assert.Equal("s29.bin", StartedTo(engine, ta)[0]);
         string[] rest = [.. Enumerable.Range(0, 29).Select(i => $"s{i:D2}.bin")];
-        // En el viejo, visto por sus eventos, el resto sale a veces (1 de cada ~20 baterías) en otro orden.
+        // En el viejo, con la máquina cargada, el resto sale a veces en otro orden (ver oraculo.md).
         if (engines.Name == "new") Assert.Equal(rest, StartedTo(engine, ta).Skip(1));
         else Assert.Equal(rest, StartedTo(engine, ta).Skip(1).Order(StringComparer.Ordinal));
     }

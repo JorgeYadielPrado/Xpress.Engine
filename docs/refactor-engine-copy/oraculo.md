@@ -187,10 +187,11 @@ después nunca se cuela delante. Antes el nuevo las recorría a la vez y una tir
 una grande (el escenario lo detecta). `EngineOptions.PlanBatch` (null por defecto) entrega el recorrido
 por lotes para que la copia empiece antes al tirar carpetas enormes; el orden es el mismo.
 
-Nota (21-12-2026): `Copy_first_still_jumps_ahead_when_the_queue_is_long` falló dos veces en el motor viejo, en
-baterías completas, con el resto de la cola en otro orden; no se pudo repetir aislado ni con la CPU cargada, y
-no se sabe la causa. Al viejo se le pide solo que lo pedido vaya primero y que llegue todo; al nuevo, el orden
-completo.
+Nota (21-12-2026): al quitar la pausa general, el motor viejo suelta los discos de uno en uno y, con la
+máquina cargada, el orden de la cola baila (visto con 10 procesos ocupando la CPU: 1 fallo en 25 pasadas del
+viejo, ninguno del nuevo). En los escenarios que salen de una pausa general
+(`Copy_first_still_jumps_ahead_…`, `More_disks_and_a_higher_priority_…`) el orden completo se le exige solo al
+nuevo; el del viejo lo vigila su `PickOrderTests`.
 
 ## F4, primera parte (F4a): reintentos y errores definitivos
 
