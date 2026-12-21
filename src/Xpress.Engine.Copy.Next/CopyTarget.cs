@@ -1,0 +1,155 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Inventory;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
+using Xpress.Engine.Copy.Next.Features.Pause;
+using Xpress.Engine.Copy.Next.Features.Targets;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.WorkList;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>
+/// Un destino, visto por quien usa el motor: todo lo que se le puede pedir o preguntar. Es solo su id y a
+/// quién preguntar: no guarda ningún dato del destino, que podría quedarse viejo. Dos que son el mismo
+/// destino son iguales.
+/// </summary>
+internal sealed class CopyTarget : IEquatable<CopyTarget>
+{
+    private readonly IInbox _inbox;
+    private readonly JobStarter _jobs;
+
+    internal CopyTarget(TargetId id, IInbox inbox, JobStarter jobs)
+    {
+        Id = id;
+        _inbox = inbox;
+        _jobs = jobs;
+    }
+
+    /// <summary>Su id: el que llevan los eventos.</summary>
+    public TargetId Id { get; }
+
+    // ───────── conexión y sesión ─────────
+
+    /// <summary>Si está conectado. Desconectado, sus ficheros esperan a que vuelva sin gastar intentos.</summary>
+    public Task<bool> IsConnectedAsync() => _inbox.AskAsync(new GetConnected(Id));
+
+    /// <summary>
+    /// Lo reengancha a mano, desconectado, en otra raíz (el cliente sabe que es él). Un destino vacío que se
+    /// registró en esa raíz mientras tanto sobra y se retira.
+    /// </summary>
+    public async Task ReconnectAsync(string root)
+    {
+        var full = TargetRoots.Existing(root);
+        if (await _inbox.AskAsync(new ReconnectTarget(Id, full)).ConfigureAwait(false) is { } refused)
+            throw Texts.Error(m => new InvalidOperationException(m), refused, full);
+    }
+
+    /// <summary>Su sesión: la que escribe en su marca. Null si se retiró.</summary>
+    public Task<Guid?> SessionAsync() => _inbox.AskAsync(new GetSession(Id));
+
+    /// <summary>
+    /// Empieza una sesión nueva, sin trabajo abierto: lo entregado se olvida (los ficheros siguen en el
+    /// dispositivo) y su marca se reescribe. Devuelve la sesión nueva.
+    /// </summary>
+    public async Task<Guid> ResetSessionAsync()
+    {
+        var (session, error) = await _inbox.AskAsync(new ResetSession(Id)).ConfigureAwait(false);
+        return session ?? throw Texts.Error(m => new InvalidOperationException(m), error ?? TextKey.UnknownTarget);
+    }
+
+    /// <summary>Le pone un alias (vacío lo quita). Se guarda en mayúsculas.</summary>
+    public void SetAlias(string? alias) => _inbox.Post(new SetAlias(Id, alias));
+
+    /// <summary>Su alias (null: sin alias).</summary>
+    public Task<string?> AliasAsync() => _inbox.AskAsync(new GetAlias(Id));
+
+    // ───────── parar y seguir ─────────
+
+    /// <summary>
+    /// Lo pausa. En el acto (por defecto), lo que escribe se corta, su parcial se quita y vuelve a la cola
+    /// sin gastar nada; entre ficheros, termina lo que tiene y no empieza nada. Los demás siguen.
+    /// </summary>
+    public void Pause(PauseAt at = PauseAt.Now) => _inbox.Post(new PauseTarget(Id, at));
+
+    /// <summary>Lo reanuda. Con la pausa general puesta, espera a que se quite.</summary>
+    public void Resume() => _inbox.Post(new ResumeTarget(Id));
+
+    /// <summary>Si se ve en pausa (la suya o la general).</summary>
+    public Task<bool> IsPausedAsync() => _inbox.AskAsync(new GetPaused(Id));
+
+    /// <summary>Cancela todo lo que tiene abierto. Lo que se escribía se corta y su parcial se quita.</summary>
+    public void Cancel() => _inbox.Post(new CancelTarget(Id));
+
+    /// <summary>Cambia su prioridad (por defecto 0): con más, su lector lo atiende antes.</summary>
+    public void SetPriority(int priority) => _inbox.Post(new SetPriority(Id, priority));
+
+    // ───────── su lista de trabajo ─────────
+
+    /// <summary>
+    /// Su lista de trabajo: lo que espera, lo que se copia, lo que ya está y lo fallido, en el orden en que
+    /// se encoló (o en el que se movió). Lo cancelado sale de la lista.
+    /// </summary>
+    public Task<IReadOnlyList<WorkItem>> WorkAsync() => _inbox.AskAsync(new GetWork(Id));
+
+    /// <summary>Cuántos ficheros tiene su lista de trabajo, sin armarla.</summary>
+    public Task<int> WorkCountAsync() => _inbox.AskAsync(new CountWork(Id));
+
+    /// <summary>
+    /// Copia primero un fichero que espera: es su siguiente (detrás de lo pedido antes). Si va por el lector
+    /// compartido, los demás destinos de ese fichero lo reciben a la vez. Contesta si se pudo (no si ya se
+    /// copia o terminó).
+    /// </summary>
+    public Task<bool> CopyFirstAsync(TransferId transfer) => _inbox.AskAsync(new CopyFirst(Id, transfer));
+
+    /// <summary>
+    /// Quita ficheros de su lista: lo que espera o se copia se cancela, lo fallido se olvida. Lo que ya está
+    /// en el destino no se quita así (se borra del dispositivo). Contesta cuántos quitó.
+    /// </summary>
+    public Task<int> RemoveFromWorkAsync(IReadOnlyList<TransferId> transfers)
+    {
+        ArgumentNullException.ThrowIfNull(transfers);
+        return _inbox.AskAsync(new RemoveFromWork(Id, [.. transfers]));
+    }
+
+    // ───────── lo que no cabe ─────────
+
+    /// <summary>Lo que no cupo, en orden: espera a que haya sitio.</summary>
+    public Task<IReadOnlyList<NoRoomItem>> NoRoomAsync() => _inbox.AskAsync(new GetNoRoom(Id));
+
+    /// <summary>
+    /// Vuelve a planificar lo que no cupo, en una tirada nueva: lo que siga sin caber vuelve a la lista. Null
+    /// si no había nada.
+    /// </summary>
+    public async Task<CopyJob?> RequeueNoRoomAsync()
+    {
+        var job = _jobs.Open();
+        if (await _inbox.AskAsync(new RequeueNoRoom(Id, job.Id)).ConfigureAwait(false)) return job;
+        _jobs.Discard(job);
+        return null;
+    }
+
+    /// <summary>Vacía la lista de lo que no cupo. Contesta cuántos había.</summary>
+    public Task<int> ClearNoRoomAsync() => _inbox.AskAsync(new ClearNoRoom(Id));
+
+    // ───────── lo que hay en él ─────────
+
+    /// <summary>Lo que hay en él según la sesión: ficheros y bytes.</summary>
+    public Task<InventoryTotals> InventoryAsync() => _inbox.AskAsync(new GetInventory(Id));
+
+    /// <summary>Las rutas, relativas a su raíz, que la sesión dejó en él.</summary>
+    public Task<IReadOnlyList<string>> DeliveredAsync() => _inbox.AskAsync(new GetDelivered(Id));
+
+    // ───────── identidad ─────────
+
+    /// <summary>Si es un destino del motor de <paramref name="inbox"/>: los ids de dos motores se repiten.</summary>
+    internal bool BelongsTo(IInbox inbox) => ReferenceEquals(_inbox, inbox);
+
+    public bool Equals(CopyTarget? other) => other is not null && other.Id == Id && other.BelongsTo(_inbox);
+
+    public override bool Equals(object? obj) => Equals(obj as CopyTarget);
+
+    public override int GetHashCode() => Id.GetHashCode();
+
+    public override string ToString() => $"CopyTarget {Id.Value}";
+}

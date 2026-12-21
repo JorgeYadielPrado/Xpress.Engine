@@ -72,26 +72,26 @@ internal sealed class NewEngine : IEngineUnderTest
     }
 
     public async Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target) =>
-        [.. (await _engine.WorkAsync((TargetId)target.Handle)).Select(w => new WorkRow(w.Id, w.Path, w.State.ToString(), w.First))];
+        [.. (await ((CopyTarget)target.Handle).WorkAsync()).Select(w => new WorkRow(w.Id, w.Path, w.State.ToString(), w.First))];
 
-    public Task<int> WorkCountAsync(TargetRef target) => _engine.WorkCountAsync((TargetId)target.Handle);
+    public Task<int> WorkCountAsync(TargetRef target) => ((CopyTarget)target.Handle).WorkCountAsync();
 
     public async Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target) =>
-        [.. (await _engine.NoRoomAsync((TargetId)target.Handle)).Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))];
+        [.. (await ((CopyTarget)target.Handle).NoRoomAsync()).Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))];
 
     public async Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target) =>
-        await _engine.RequeueNoRoomAsync((TargetId)target.Handle) is { } job ? new Job(job) : null;
+        await ((CopyTarget)target.Handle).RequeueNoRoomAsync() is { } job ? new Job(job) : null;
 
-    public Task<int> ClearNoRoomAsync(TargetRef target) => _engine.ClearNoRoomAsync((TargetId)target.Handle);
+    public Task<int> ClearNoRoomAsync(TargetRef target) => ((CopyTarget)target.Handle).ClearNoRoomAsync();
 
-    public Task<bool> CopyFirstAsync(TargetRef target, object id) => _engine.CopyFirstAsync((TargetId)target.Handle, (TransferId)id);
+    public Task<bool> CopyFirstAsync(TargetRef target, object id) => ((CopyTarget)target.Handle).CopyFirstAsync((TransferId)id);
 
     public Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids) =>
-        _engine.RemoveFromWorkAsync((TargetId)target.Handle, [.. ids.Cast<TransferId>()]);
+        ((CopyTarget)target.Handle).RemoveFromWorkAsync([.. ids.Cast<TransferId>()]);
 
     public Task<bool> CancelFileAsync(TargetRef target, object id) => _engine.CancelFileAsync((TransferId)id);
 
-    public void SetPriority(TargetRef target, int priority) => _engine.SetPriority((TargetId)target.Handle, priority);
+    public void SetPriority(TargetRef target, int priority) => ((CopyTarget)target.Handle).SetPriority(priority);
 
     public long RamInUse => _engine.RamInUse;
 
@@ -112,49 +112,49 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         var identity = setup.Identity is { } pairs ? DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;
         var id = await _engine.AddTargetAsync(root, config, identity);
-        _roots[id] = root;
+        _roots[id.Id] = root;
         return new TargetRef(id, root);
     }
 
-    public void Pause(TargetRef target, bool atNextFile = false) => _engine.Pause((TargetId)target.Handle, atNextFile ? PauseAt.NextFile : PauseAt.Now);
+    public void Pause(TargetRef target, bool atNextFile = false) => ((CopyTarget)target.Handle).Pause(atNextFile ? PauseAt.NextFile : PauseAt.Now);
 
-    public void Resume(TargetRef target) => _engine.Resume((TargetId)target.Handle);
+    public void Resume(TargetRef target) => ((CopyTarget)target.Handle).Resume();
 
     public void PauseAll() => _engine.PauseAll();
 
     public void ResumeAll() => _engine.ResumeAll();
 
-    public Task<bool> IsPausedAsync(TargetRef? target = null) => _engine.IsPausedAsync((TargetId?)target?.Handle);
+    public Task<bool> IsPausedAsync(TargetRef? target = null) => target is null ? _engine.IsPausedAsync() : ((CopyTarget)target.Handle).IsPausedAsync();
 
-    public void Cancel(TargetRef target) => _engine.Cancel((TargetId)target.Handle);
+    public void Cancel(TargetRef target) => ((CopyTarget)target.Handle).Cancel();
 
-    public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) => _engine.DeliveredAsync((TargetId)target.Handle);
+    public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) => ((CopyTarget)target.Handle).DeliveredAsync();
 
-    public Task<bool> IsConnectedAsync(TargetRef target) => _engine.IsConnectedAsync((TargetId)target.Handle);
+    public Task<bool> IsConnectedAsync(TargetRef target) => ((CopyTarget)target.Handle).IsConnectedAsync();
 
-    public Task ReconnectAsync(TargetRef target, string root) => _engine.ReconnectAsync((TargetId)target.Handle, root);
+    public Task ReconnectAsync(TargetRef target, string root) => ((CopyTarget)target.Handle).ReconnectAsync(root);
 
-    public Task<Guid> ResetSessionAsync(TargetRef target) => _engine.ResetSessionAsync((TargetId)target.Handle);
+    public Task<Guid> ResetSessionAsync(TargetRef target) => ((CopyTarget)target.Handle).ResetSessionAsync();
 
-    public async Task<IReadOnlyList<object>> TargetsAsync() => [.. (await _engine.TargetsAsync()).Select(id => (object)id)];
+    public async Task<IReadOnlyList<object>> TargetsAsync() => [.. (await _engine.TargetsAsync()).Cast<object>()];
 
-    public void SetAlias(TargetRef target, string? alias) => _engine.SetAlias((TargetId)target.Handle, alias);
+    public void SetAlias(TargetRef target, string? alias) => ((CopyTarget)target.Handle).SetAlias(alias);
 
-    public Task<string?> AliasAsync(TargetRef target) => _engine.AliasAsync((TargetId)target.Handle);
+    public Task<string?> AliasAsync(TargetRef target) => ((CopyTarget)target.Handle).AliasAsync();
 
-    public async Task<Guid> SessionAsync(TargetRef target) => await _engine.SessionAsync((TargetId)target.Handle) ?? Guid.Empty;
+    public async Task<Guid> SessionAsync(TargetRef target) => await ((CopyTarget)target.Handle).SessionAsync() ?? Guid.Empty;
 
     public IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null)
     {
         setup ??= new CopySetup();
-        var ids = targets.Select(t => (TargetId)t.Handle).ToList();
+        var ids = targets.Select(t => (CopyTarget)t.Handle).ToList();
         var options = new CopyOptions { OnlyFiles = setup.OnlyFiles };
         if (setup.Move) options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
         if (setup.Retries is { } retries) options = options with { Retries = retries };
         if (setup.RetryDelays is { } delays) options = options with { RetryDelays = delays };
         if (setup.Layout is { } layout) options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
         if (setup.PerTarget is { } per)
-            options = options with { StructureOf = t => per.TryGetValue(ids.IndexOf(t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
+            options = options with { StructureOf = t => per.TryGetValue(ids.FindIndex(i => i.Id == t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
         return new Job(_engine.Copy(paths, ids, options));
     }
 

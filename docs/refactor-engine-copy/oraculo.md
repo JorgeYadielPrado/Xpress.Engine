@@ -187,6 +187,11 @@ después nunca se cuela delante. Antes el nuevo las recorría a la vez y una tir
 una grande (el escenario lo detecta). `EngineOptions.PlanBatch` (null por defecto) entrega el recorrido
 por lotes para que la copia empiece antes al tirar carpetas enormes; el orden es el mismo.
 
+Nota (21-12-2026): `Copy_first_still_jumps_ahead_when_the_queue_is_long` falló dos veces en el motor viejo, en
+baterías completas, con el resto de la cola en otro orden; no se pudo repetir aislado ni con la CPU cargada, y
+no se sabe la causa. Al viejo se le pide solo que lo pedido vaya primero y que llegue todo; al nuevo, el orden
+completo.
+
 ## F4, primera parte (F4a): reintentos y errores definitivos
 
 Hecho: la feature `Features/Failures`. Un intento que falla sin que nadie lo corte publica

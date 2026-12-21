@@ -49,6 +49,23 @@ public sealed class OptionsTests
         Assert.Throws<ArgumentException>(() => engine.Copy([dst.Path], []));
     }
 
+    // Los ids de dos motores se repiten: con un destino ajeno se copiaría a otro disco.
+    [Fact]
+    public async Task A_target_of_another_engine_is_refused()
+    {
+        using var here = new TempDir("here");
+        using var there = new TempDir("there");
+        await using var engine = CopyEngine.Create();
+        await using var other = CopyEngine.Create();
+        var mine = await engine.AddTargetAsync(here.Path);
+        var foreign = await other.AddTargetAsync(there.Path);
+
+        Assert.Equal(mine.Id, foreign.Id);
+        Assert.NotEqual(mine, foreign);
+        Assert.Throws<ArgumentException>(() => engine.Copy([there.Path], [foreign]));
+        Assert.Equal(mine, engine.Target(mine.Id));
+    }
+
     [Fact]
     public async Task The_same_root_twice_is_the_same_target()
     {

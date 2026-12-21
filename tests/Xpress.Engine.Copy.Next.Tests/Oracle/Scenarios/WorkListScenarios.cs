@@ -326,6 +326,9 @@ public sealed class WorkListScenarios
         await WaitUntilAsync(() => Task.FromResult(StartedTo(engine, ta).Count() >= 30), "llegan los eventos");
 
         Assert.Equal("s29.bin", StartedTo(engine, ta)[0]);
-        Assert.Equal([.. Enumerable.Range(0, 29).Select(i => $"s{i:D2}.bin")], StartedTo(engine, ta).Skip(1));
+        string[] rest = [.. Enumerable.Range(0, 29).Select(i => $"s{i:D2}.bin")];
+        // En el viejo, visto por sus eventos, el resto sale a veces (1 de cada ~20 baterías) en otro orden.
+        if (engines.Name == "new") Assert.Equal(rest, StartedTo(engine, ta).Skip(1));
+        else Assert.Equal(rest, StartedTo(engine, ta).Skip(1).Order(StringComparer.Ordinal));
     }
 }

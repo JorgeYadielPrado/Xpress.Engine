@@ -28,6 +28,7 @@ internal sealed record SourceFile(string Path, string Text)
 internal static partial class SourceRules
 {
     public const int MaxLines = 400;
+    public const int MaxFacadeLines = 300;
 
     /// <summary>Ficheros que pueden usar <c>lock</c>, con su porqué. Todo lo demás es del coordinador.</summary>
     public static readonly IReadOnlyDictionary<string, string> LockAllowed = new Dictionary<string, string>
@@ -51,7 +52,9 @@ internal static partial class SourceRules
             if (Partial().IsMatch(code)) yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
 
             var lines = file.Text.Split('\n').Length;
-            if (lines > MaxLines) yield return $"{file.Path}: {lines} líneas (máximo {MaxLines}).";
+            // Lo que ve quien usa el motor solo valida y pide: si crece, es que se le está metiendo lógica.
+            var max = file.Path is "CopyEngine.cs" or "CopyTarget.cs" or "CopyJob.cs" ? MaxFacadeLines : MaxLines;
+            if (lines > max) yield return $"{file.Path}: {lines} líneas (máximo {max}).";
 
             if (code.Contains("lock (", StringComparison.Ordinal) && !LockAllowed.ContainsKey(file.Path))
                 yield return $"{file.Path}: usa 'lock'; el estado es del coordinador (si es una pieza hoja, va en LockAllowed con su porqué).";

@@ -44,14 +44,8 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
     {
         if (!devices.RootExists(look.Root)) return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
         var (read, marker) = look.ReadMarker ? SessionMarker.Look(look.Root) : (false, null);
-        var evidence = !look.Connected && marker is null && look.Sample.Any(s => IsThere(look.Root, s.Relative, s.Length));
+        var evidence = !look.Connected && marker is null && TargetRoots.HasAny(look.Root, look.Sample);
         return new TargetSeen(look.Target, RootAnswer.There, read, marker, evidence);
-    }
-
-    private static bool IsThere(string root, string relative, long length)
-    {
-        try { return new FileInfo(Path.Combine(root, relative)) is { Exists: true } file && file.Length == length; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>Vigila el destino durante el plazo: en cuanto deja de responder, se desconectó.</summary>

@@ -39,6 +39,7 @@ public sealed class ArchitectureTests
         var bad = new SourceFile[]
         {
             new("Core/Big.cs", "partial class Big {}\n" + new string('\n', SourceRules.MaxLines)),
+            new("CopyEngine.cs", new string('\n', SourceRules.MaxFacadeLines)),
             new("Features/Transfers/TransferRules.cs", "class TransferRules { void A() { lock (x) {} File.Exists(\"a\"); } }"),
             new("Features/Transfers/TransferState.cs", "internal sealed class TransferTable {}"),
             new("Features/Transfers/TransferMessages.cs", "internal sealed record TransferEnded(long Id) : IFact;"),
@@ -50,6 +51,7 @@ public sealed class ArchitectureTests
 
         Assert.Contains(found, v => v.StartsWith("Core/Big.cs", StringComparison.Ordinal) && v.Contains("partial", StringComparison.Ordinal));
         Assert.Contains(found, v => v.StartsWith("Core/Big.cs", StringComparison.Ordinal) && v.Contains("líneas", StringComparison.Ordinal));
+        Assert.Contains(found, v => v.StartsWith("CopyEngine.cs:", StringComparison.Ordinal));
         Assert.Contains(found, v => v.Contains("TransferRules.cs", StringComparison.Ordinal) && v.Contains("'lock'", StringComparison.Ordinal));
         Assert.Contains(found, v => v.Contains("TransferRules.cs", StringComparison.Ordinal) && v.Contains("'File.'", StringComparison.Ordinal));
         // Jobs puede usar el hecho de Transfers, pero no su estado.

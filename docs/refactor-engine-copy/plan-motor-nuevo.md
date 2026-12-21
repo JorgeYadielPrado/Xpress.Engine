@@ -297,6 +297,8 @@ deja de ser 10 sumas y restas: es la definición del mapa. Coste O(1) por cambio
 ```
 src/<motor nuevo>/                   dónde y con qué nombre: se decide en F0
 ├── CopyEngine.cs                    fachada: valida y envía; ≤ 300 líneas, sin lógica
+├── CopyTarget.cs                    lo que se le pide a un destino (solo su id: no guarda datos); ≤ 300 líneas
+├── CopyJob.cs                       lo que se le pide a una tirada; ≤ 300 líneas
 ├── Core/                            Coordinator, Scheduler, mensajes base, EventHub, Texts
 ├── Io/                              ITargetDriver y capacidades, FileSystemTargetDriver, IoGuard, IClock
 └── Features/<Feature>/
