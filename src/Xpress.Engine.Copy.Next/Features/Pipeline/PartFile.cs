@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy.Next.Io;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
@@ -30,15 +30,11 @@ internal static class PartFile
         File.Move(part, destination, overwrite: true);
     }
 
-    /// <summary>
-    /// Fuera de Windows, cada cuánto se vuelca lo escrito mientras se escribe. macOS y Linux aceptan
-    /// gigas en su caché al instante y luego tardan en vaciarla de golpe (con varios destinos a la vez,
-    /// mucho); volcando cada 16 MB, el ritmo es el del disco. Windows ya frena la escritura él solo.
-    /// </summary>
-    public static readonly long FlushEvery = OperatingSystem.IsWindows() ? long.MaxValue : 16L * 1024 * 1024;
+    /// <summary>Cada cuánto se vuelca lo escrito mientras se escribe (lo decide cada sistema).</summary>
+    public static readonly long FlushEvery = Platform.Current.FlushEvery;
 
     /// <summary>Lo asegura en el disco (los grandes y los compartidos; los pequeños directos, no).</summary>
-    public static void Flush(Microsoft.Win32.SafeHandles.SafeFileHandle handle) => DiskSync.Flush(handle);
+    public static void Flush(Microsoft.Win32.SafeHandles.SafeFileHandle handle) => Platform.Current.Flush(handle);
 
     /// <summary>Quita el parcial de un intento que no terminó. Si no se puede, se queda: nunca engaña a nadie.</summary>
     public static void Discard(string? part)

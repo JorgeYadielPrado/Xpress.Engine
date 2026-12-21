@@ -43,6 +43,8 @@ public sealed class ArchitectureTests
             new("Features/Transfers/TransferState.cs", "internal sealed class TransferTable {}"),
             new("Features/Transfers/TransferMessages.cs", "internal sealed record TransferEnded(long Id) : IFact;"),
             new("Features/Jobs/JobRules.cs", "class JobRules { void On(TransferEnded e, TransferTable t) {} }"),
+            new("Features/Pipeline/PipelineWorker.cs", "class PipelineWorker { bool W = OperatingSystem.IsWindows(); }"),
+            new("Platforms/MacOS/MacPlatform.cs", "class MacPlatform { [DllImport(\"libc\")] static extern int fsync(int fd); }"),
         };
         var found = SourceRules.Check(bad).ToList();
 
@@ -53,6 +55,9 @@ public sealed class ArchitectureTests
         // Jobs puede usar el hecho de Transfers, pero no su estado.
         Assert.Contains(found, v => v.Contains("JobRules.cs", StringComparison.Ordinal) && v.Contains("'TransferTable'", StringComparison.Ordinal));
         Assert.DoesNotContain(found, v => v.Contains("'TransferEnded'", StringComparison.Ordinal));
+        // Lo de un sistema solo dentro de Platforms/.
+        Assert.Contains(found, v => v.Contains("PipelineWorker.cs", StringComparison.Ordinal) && v.Contains("'OperatingSystem.Is'", StringComparison.Ordinal));
+        Assert.DoesNotContain(found, v => v.StartsWith("Platforms/", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,0 +1,41 @@
+using Microsoft.Win32.SafeHandles;
+using Xpress.Engine.Copy.Next.Platforms.Unix;
+
+namespace Xpress.Engine.Copy.Next.Platforms.Linux;
+
+/// <summary>Linux: rutas que distinguen mayúsculas, volcado cada 16 MB y la RAM libre de <c>/proc/meminfo</c>.</summary>
+internal sealed class LinuxPlatform : IPlatform
+{
+    public StringComparer PathComparer => StringComparer.Ordinal;
+
+    public StringComparison PathComparison => StringComparison.Ordinal;
+
+    /// <summary>
+    /// Linux acepta gigas en su caché al instante y luego tarda en vaciarla de golpe (con varios destinos
+    /// a la vez, mucho); volcando cada 16 MB, el ritmo es el del disco.
+    /// </summary>
+    public long FlushEvery => 16L * 1024 * 1024;
+
+    public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
+
+    public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
+
+    /// <summary><c>MemAvailable</c>: lo que el núcleo calcula que puede dar sin tirar de swap.</summary>
+    public long? AvailableRam()
+    {
+        try
+        {
+            foreach (var line in File.ReadLines("/proc/meminfo"))
+            {
+                if (!line.StartsWith("MemAvailable:", StringComparison.Ordinal)) continue;
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                return parts.Length >= 2 && long.TryParse(parts[1], out var kb) ? kb * 1024 : null;
+            }
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+}

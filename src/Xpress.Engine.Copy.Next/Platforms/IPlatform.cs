@@ -1,0 +1,38 @@
+using Microsoft.Win32.SafeHandles;
+
+namespace Xpress.Engine.Copy.Next.Platforms;
+
+/// <summary>
+/// Lo que cambia de un sistema a otro. Cada sistema lo implementa en su carpeta
+/// (<c>Platforms/Windows</c>, <c>Platforms/MacOS</c>, <c>Platforms/Linux</c>); fuera de
+/// <c>Platforms/</c> nadie pregunta en qué sistema corre (lo vigila <c>ArchitectureTests</c>).
+/// </summary>
+internal interface IPlatform
+{
+    /// <summary>Cómo se comparan las rutas: sin distinguir mayúsculas donde el sistema no las distingue.</summary>
+    StringComparer PathComparer { get; }
+
+    /// <summary>Lo mismo que <see cref="PathComparer"/>, para comparar cadenas.</summary>
+    StringComparison PathComparison { get; }
+
+    /// <summary>Cada cuántos bytes escritos se vuelca al disco mientras se escribe (<see cref="long.MaxValue"/>: solo al final).</summary>
+    long FlushEvery { get; }
+
+    /// <summary>Asegura en el dispositivo lo que el sistema tiene en caché de un fichero abierto.</summary>
+    void Flush(SafeFileHandle handle);
+
+    /// <summary>La raíz del volumen de una ruta completa.</summary>
+    string VolumeRootOf(string fullPath);
+
+    /// <summary>RAM libre del sistema en bytes, o null si no se sabe.</summary>
+    long? AvailableRam();
+}
+
+/// <summary>El sistema en que corre el motor: el único sitio que lo pregunta.</summary>
+internal static class Platform
+{
+    public static IPlatform Current { get; } =
+        OperatingSystem.IsWindows() ? new Windows.WindowsPlatform()
+        : OperatingSystem.IsMacOS() ? new MacOS.MacPlatform()
+        : new Linux.LinuxPlatform();
+}

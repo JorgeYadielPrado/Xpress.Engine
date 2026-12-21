@@ -37,11 +37,17 @@ internal static partial class SourceRules
     private static readonly string[] ForbiddenInRules =
         ["await ", "async ", "lock (", "Task", "System.IO", "File.", "Directory.", "Thread", "TimeProvider", "GetUtcNow", "Channel"];
 
+    /// <summary>Lo que solo puede aparecer en <c>Platforms/</c>: preguntar el sistema o llamar a sus API nativas.</summary>
+    private static readonly string[] PlatformOnly = ["OperatingSystem.Is", "DllImport", "LibraryImport", "Marshal."];
+
     public static IEnumerable<string> Check(IReadOnlyList<SourceFile> files)
     {
         foreach (var file in files)
         {
             var code = Code(file.Text);
+            if (!file.Path.StartsWith("Platforms/", StringComparison.Ordinal))
+                foreach (var token in PlatformOnly.Where(t => code.Contains(t, StringComparison.Ordinal)))
+                    yield return $"{file.Path}: usa '{token}'; lo de un sistema va en Platforms/<Sistema>/.";
             if (Partial().IsMatch(code)) yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
 
             var lines = file.Text.Split('\n').Length;

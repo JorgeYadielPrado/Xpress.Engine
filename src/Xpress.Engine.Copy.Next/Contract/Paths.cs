@@ -3,9 +3,9 @@ namespace Xpress.Engine.Copy.Next;
 /// <summary>Cómo se comparan las rutas: sin distinguir mayúsculas donde el sistema no las distingue.</summary>
 internal static class Paths
 {
-    public static StringComparer Comparer { get; } = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+    public static StringComparer Comparer { get; } = Platforms.Platform.Current.PathComparer;
 
-    public static StringComparison Comparison { get; } = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+    public static StringComparison Comparison { get; } = Platforms.Platform.Current.PathComparison;
 
     /// <summary>La marca de sesión del motor en la raíz de un destino: nunca se copia ni se pisa.</summary>
     public const string SessionMarker = ".xpress-session";
