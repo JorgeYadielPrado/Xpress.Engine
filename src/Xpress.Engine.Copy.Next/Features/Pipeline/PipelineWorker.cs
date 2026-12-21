@@ -31,7 +31,7 @@ internal sealed class PipelineWorker(PipelineContext io)
             part = PartFile.For(write.Destination);
 
             if (WriteRules.StyleOf(expected) == WriteStyle.Direct) await CopyDirectAsync(write, part, expected).ConfigureAwait(false);
-            else await CopyStreamedAsync(write, part).ConfigureAwait(false);
+            else await CopyStreamedAsync(write, part, expected).ConfigureAwait(false);
             io.Closing.ThrowIfCancellationRequested();
             if (new FileInfo(write.Source) is var now && (now.Length != expected || now.LastWriteTimeUtc != stamp))
                 throw new ReasonException(ReasonCode.SourceChanged);
@@ -55,7 +55,7 @@ internal sealed class PipelineWorker(PipelineContext io)
     }
 
     /// <summary>Un grande: lee el trozo siguiente mientras escribe el anterior, y lo asegura en el disco.</summary>
-    private async Task CopyStreamedAsync(WriteFile write, string part)
+    private async Task CopyStreamedAsync(WriteFile write, string part, long expected)
     {
         var closing = io.Closing;
         using var input = File.OpenHandle(write.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
@@ -64,11 +64,13 @@ internal sealed class PipelineWorker(PipelineContext io)
         var next = ArrayPool<byte>.Shared.Rent(BufferSize);
         try
         {
+            var order = new SequentialWrite(expected);
             long offset = 0, unflushed = 0;
             await io.BeforeReadAsync(write.Source, BufferSize).ConfigureAwait(false);
             var read = await RandomAccess.ReadAsync(input, current.AsMemory(0, BufferSize), 0, closing).ConfigureAwait(false);
             while (read > 0)
             {
+                order.Next(offset, read);
                 await io.BeforeWriteAsync(write.Target, read).ConfigureAwait(false);
                 var writing = RandomAccess.WriteAsync(output, current.AsMemory(0, read), offset, closing);
                 await io.BeforeReadAsync(write.Source, BufferSize).ConfigureAwait(false);
@@ -84,6 +86,7 @@ internal sealed class PipelineWorker(PipelineContext io)
                 (current, next) = (next, current);
                 read = nextRead;
             }
+            order.Complete();
             PartFile.Flush(output);
         }
         finally

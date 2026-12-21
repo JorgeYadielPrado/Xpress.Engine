@@ -19,6 +19,7 @@
   <data name="Reason_AlreadyThere" xml:space="preserve"><value>Ya está en el destino, idéntico.</value></data>
   <data name="Reason_SourceMissing" xml:space="preserve"><value>El origen no existe.</value></data>
   <data name="Reason_SourceChanged" xml:space="preserve"><value>El origen cambió durante la copia.</value></data>
+  <data name="Reason_IncompleteWrite" xml:space="preserve"><value>No se escribió todo, en orden: la copia se descartó.</value></data>
   <data name="Reason_TargetDisconnected" xml:space="preserve"><value>El destino no está conectado.</value></data>
   <data name="Reason_EngineClosed" xml:space="preserve"><value>Se cerró el motor.</value></data>
   <data name="InvalidFolderName" xml:space="preserve"><value>Nombre de carpeta no válido: '{0}'.</value></data>

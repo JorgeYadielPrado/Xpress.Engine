@@ -27,6 +27,9 @@ internal enum ReasonCode
     /// <summary>El origen cambió mientras se copiaba.</summary>
     SourceChanged,
 
+    /// <summary>Lo escrito no es el fichero entero y en orden (faltó o sobró algún trozo): la copia se descarta.</summary>
+    IncompleteWrite,
+
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 

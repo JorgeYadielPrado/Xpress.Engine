@@ -123,6 +123,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
             if (!Directory.Exists(spec.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
             Directory.CreateDirectory(Path.GetDirectoryName(spec.Destination)!);
             part = PartFile.For(spec.Destination);
+            var order = new SequentialWrite(expected);
             using (var output = PartFile.Create(part))
             {
                 long unflushed = 0;
@@ -130,6 +131,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
                 {
                     try
                     {
+                        order.Next(block.Offset, block.Length);
                         await io.BeforeWriteAsync(spec.Target, block.Length).ConfigureAwait(false);
                         await RandomAccess.WriteAsync(output, block.Data, block.Offset, io.Closing).ConfigureAwait(false);
                     }
@@ -139,6 +141,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
                     unflushed = 0;
                     PartFile.Flush(output);
                 }
+                order.Complete();
                 PartFile.Flush(output);
             }
             PartFile.Seal(part, spec.Destination, expected, lane.SourceStamp);

@@ -19,6 +19,7 @@
   <data name="Reason_AlreadyThere" xml:space="preserve"><value>Already on the target, identical.</value></data>
   <data name="Reason_SourceMissing" xml:space="preserve"><value>The source does not exist.</value></data>
   <data name="Reason_SourceChanged" xml:space="preserve"><value>The source changed during the copy.</value></data>
+  <data name="Reason_IncompleteWrite" xml:space="preserve"><value>Not everything was written, in order: the copy was discarded.</value></data>
   <data name="Reason_TargetDisconnected" xml:space="preserve"><value>The target is not connected.</value></data>
   <data name="Reason_EngineClosed" xml:space="preserve"><value>The engine was closed.</value></data>
   <data name="InvalidFolderName" xml:space="preserve"><value>Invalid folder name: '{0}'.</value></data>
