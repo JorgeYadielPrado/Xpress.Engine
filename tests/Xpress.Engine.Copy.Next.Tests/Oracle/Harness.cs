@@ -24,6 +24,9 @@ public sealed record EngineSetup
 
     /// <summary>Lo que se mira o se frena antes de cada lectura y escritura de datos.</summary>
     public IoTap? Tap { get; init; }
+
+    /// <summary>Lotes del recorrido (solo el motor nuevo; el viejo no los tiene y lo ignora).</summary>
+    public int? PlanBatch { get; init; }
 }
 
 /// <summary>La memoria de un escenario (los valores sueltos, sin preset).</summary>

@@ -52,7 +52,7 @@ internal sealed class Composition
         new PauseFeature().Register(routes);
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
-        new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, closing.Token).Register(routes);
+        new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, options.PlanBatch, closing.Token).Register(routes);
         new TransfersFeature().Register(routes);
         new FailuresFeature().Register(routes);
         new TransfersWorker(inbox, work).Register(routes);

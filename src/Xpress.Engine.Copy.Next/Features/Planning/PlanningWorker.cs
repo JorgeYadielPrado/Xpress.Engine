@@ -1,12 +1,16 @@
+using System.Threading.Channels;
 using Xpress.Engine.Copy.Next.Core;
 
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 
 /// <summary>
-/// Recorre lo tirado y mira qué hay ya en los destinos. Corre fuera del coordinador y contesta con
-/// <see cref="SourcesScanned"/>; pase lo que pase contesta, para que la tirada pueda terminar.
+/// Recorre lo tirado y mira qué hay ya en los destinos, fuera del coordinador. Las tiradas esperan en una
+/// cola (un <see cref="Channel{T}"/>) y un solo lector las resuelve de una en una, en el orden en que se
+/// tiraron: tirar nunca bloquea, y lo tirado después nunca se cuela delante. Contesta con
+/// <see cref="SourcesScanned"/> (por lotes si <paramref name="batch"/> lo pide); pase lo que pase contesta,
+/// para que la tirada pueda terminar.
 /// </summary>
-internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes volumes, CancellationToken closing)
+internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes volumes, int? batch, CancellationToken closing)
 {
     private static readonly EnumerationOptions AllFiles = new()
     {
@@ -15,28 +19,42 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
         AttributesToSkip = 0,
     };
 
-    public void Register(Routes routes) => routes.Effect<ScanSources>(scan => work.Track(ScanAsync(scan)));
+    private readonly Channel<ScanSources> _queue = Channel.CreateUnbounded<ScanSources>(new UnboundedChannelOptions { SingleReader = true });
 
-    private async Task ScanAsync(ScanSources scan)
+    public void Register(Routes routes)
+    {
+        routes.Effect<ScanSources>(scan => _queue.Writer.TryWrite(scan));
+        work.Track(RunAsync());
+    }
+
+    private async Task RunAsync()
     {
         await Task.Yield();   // fuera del hilo del coordinador
-        SourcesScanned result;
         try
         {
-            result = Scan(scan);
+            await foreach (var scan in _queue.Reader.ReadAllAsync(closing).ConfigureAwait(false))
+                Run(scan);
+        }
+        catch (OperationCanceledException) when (closing.IsCancellationRequested)
+        {
+            return;   // el motor se cierra: él termina las tiradas
+        }
+    }
+
+    private void Run(ScanSources scan)
+    {
+        try
+        {
+            Scan(scan);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            result = new SourcesScanned(scan.Job, scan.Scan, [], [.. scan.Paths.Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]);
+            // Lo ya entregado en lotes se queda; lo tirado se da por no recorrido.
+            inbox.Post(new SourcesScanned(scan.Job, scan.Scan, [], [.. scan.Paths.Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]));
         }
-        catch (OperationCanceledException)
-        {
-            return;   // el motor se cierra: él termina la tirada
-        }
-        inbox.Post(result);
     }
 
-    private SourcesScanned Scan(ScanSources scan)
+    private void Scan(ScanSources scan)
     {
         var files = new List<ScannedFile>();
         var failures = new List<ScanFailure>();
@@ -55,9 +73,12 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
                 closing.ThrowIfCancellationRequested();
                 var placements = scan.Targets.Select(t => Place(t, scan, volume, thrown, isFolder, source)).ToList();
                 files.Add(new ScannedFile(source, placements));
+                if (batch is not { } size || files.Count < size) continue;
+                inbox.Post(new SourcesScanned(scan.Job, scan.Scan, files, [], Last: false));
+                files = [];
             }
         }
-        return new SourcesScanned(scan.Job, scan.Scan, files, failures);
+        inbox.Post(new SourcesScanned(scan.Job, scan.Scan, files, failures));
     }
 
     /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor.</summary>

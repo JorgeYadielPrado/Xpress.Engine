@@ -15,6 +15,7 @@ internal sealed class NewEngine : IEngineUnderTest
         };
         var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
+        if (setup.PlanBatch is { } batch) options = options with { PlanBatch = batch };
         if (setup.Memory is { } m)
         {
             options = options with

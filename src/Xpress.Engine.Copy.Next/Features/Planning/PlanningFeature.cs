@@ -33,8 +33,11 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
 
     private void OnScanned(SourcesScanned scan, Turn turn)
     {
-        if (!_scanning.Remove(scan.Scan, out var job)) return;
-        turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles)));
+        if (!_scanning.TryGetValue(scan.Scan, out var job)) return;
+        if (scan.Files.Count > 0 || scan.Last)
+            turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles)));
+        if (!scan.Last) return;
+        _scanning.Remove(scan.Scan);
         turn.Publish(new PlanFinished(scan.Job, scan.Failures));
     }
 }

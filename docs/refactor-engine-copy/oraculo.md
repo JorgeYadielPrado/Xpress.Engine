@@ -181,6 +181,12 @@ Diferencias con el motor viejo:
 
 `DeleteCancelTests` va con el explorador (F10).
 
+Tiradas seguidas (`JobOrderScenarios`, los dos motores): las tiradas esperan en una cola (`Channel`) y un
+solo lector las recorre de una en una, en el orden en que se tiraron; tirar nunca bloquea y lo tirado
+después nunca se cuela delante. Antes el nuevo las recorría a la vez y una tirada pequeña adelantaba a
+una grande (el escenario lo detecta). `EngineOptions.PlanBatch` (null por defecto) entrega el recorrido
+por lotes para que la copia empiece antes al tirar carpetas enormes; el orden es el mismo.
+
 ## F4, primera parte (F4a): reintentos y errores definitivos
 
 Hecho: la feature `Features/Failures`. Un intento que falla sin que nadie lo corte publica

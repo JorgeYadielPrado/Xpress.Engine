@@ -37,4 +37,5 @@
   <data name="Reason_PathTooLong" xml:space="preserve"><value>The path is too long for the target.</value></data>
   <data name="RetriesNegative" xml:space="preserve"><value>Retries cannot be negative.</value></data>
   <data name="RetryDelaysNegative" xml:space="preserve"><value>RetryDelays cannot contain negative values.</value></data>
+  <data name="PlanBatchPositive" xml:space="preserve"><value>PlanBatch must be greater than 0.</value></data>
 </root>

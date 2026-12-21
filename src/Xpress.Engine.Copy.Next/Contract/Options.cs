@@ -25,6 +25,24 @@ internal sealed record EngineOptions
         }
     }
 
+    private readonly int? _planBatch;
+
+    /// <summary>
+    /// Cuántos ficheros entrega el recorrido de una tirada de cada vez. Null (por defecto): la tirada entra
+    /// entera al terminar de recorrerla. Con un número, la copia empieza con el primer lote, sin esperar a
+    /// recorrerlo todo (útil al tirar carpetas enormes). Las tiradas se resuelven siempre de una en una y
+    /// en el orden en que se tiraron, con lotes o sin ellos.
+    /// </summary>
+    public int? PlanBatch
+    {
+        get => _planBatch;
+        init
+        {
+            if (value is <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(PlanBatch), m), TextKey.PlanBatchPositive);
+            _planBatch = value;
+        }
+    }
+
     /// <summary>La memoria de la copia (<see cref="MemoryOptions"/>).</summary>
     public MemoryOptions Memory { get; init; } = new();
 }

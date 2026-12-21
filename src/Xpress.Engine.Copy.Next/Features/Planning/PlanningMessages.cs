@@ -24,8 +24,11 @@ internal sealed record ScanTarget(TargetId Id, string Root, Structure Structure)
 /// <param name="Scan">Cuál de los recorridos de la tirada (una tirada puede tener varios: lo añadido).</param>
 internal sealed record ScanSources(JobId Job, long Scan, IReadOnlyList<string> Paths, IReadOnlyList<ScanTarget> Targets, bool OnlyFiles, bool LookAtTargets) : IEffect;
 
-/// <summary>El trabajador terminó de recorrer: los ficheros en orden natural y lo que falló.</summary>
-internal sealed record SourcesScanned(JobId Job, long Scan, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures) : ICommand;
+/// <summary>
+/// Lo recorrido, en orden natural: un lote o, con <paramref name="Last"/>, lo que quedaba y lo que falló.
+/// Los lotes de un recorrido llegan en orden, y los recorridos, en el orden en que se tiraron.
+/// </summary>
+internal sealed record SourcesScanned(JobId Job, long Scan, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures, bool Last = true) : ICommand;
 
 /// <summary>Lo decidido para un fichero en un destino: copiarlo (Skip null) u omitirlo con su razón.</summary>
 internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Relative, string Destination, ReasonCode? Skip);

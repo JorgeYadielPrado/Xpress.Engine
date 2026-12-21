@@ -26,6 +26,7 @@ internal enum TextKey
     MaxRamPositive,
     RetriesNegative,
     RetryDelaysNegative,
+    PlanBatchPositive,
     JobFinished,
 }
 
