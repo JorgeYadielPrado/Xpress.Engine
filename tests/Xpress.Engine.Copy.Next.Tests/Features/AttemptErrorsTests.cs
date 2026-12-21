@@ -35,6 +35,19 @@ public sealed class AttemptErrorsTests
     }
 
     [Fact]
+    public void A_cut_path_is_looked_at_before_spending_an_attempt()
+    {
+        var network = OperatingSystem.IsWindows() ? unchecked((int)0x80070040) : OperatingSystem.IsMacOS() ? 50 : 100;
+        Assert.True(AttemptErrors.Of(Id, new IOException("x", network), CancellationToken.None).Network);
+        Assert.True(AttemptErrors.Of(Id, new FileNotFoundException("x"), CancellationToken.None).Network);
+        Assert.True(AttemptErrors.Of(Id, new DirectoryNotFoundException("x"), CancellationToken.None).Network);
+        var eio = OperatingSystem.IsWindows() ? unchecked((int)0x8007001F) : 5;
+        Assert.False(AttemptErrors.Of(Id, new IOException("x", eio), CancellationToken.None).Network);
+        var full = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
+        Assert.False(AttemptErrors.Of(Id, new IOException("x", full), CancellationToken.None).Network);   // definitivo manda
+    }
+
+    [Fact]
     public void Negative_retries_or_delays_are_rejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new CopyOptions { Retries = -1 });

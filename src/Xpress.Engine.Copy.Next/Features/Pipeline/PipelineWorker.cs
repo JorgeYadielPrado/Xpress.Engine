@@ -189,6 +189,9 @@ internal static class AttemptErrors
         ReasonException reason => new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false),
         PathTooLongException => new WriteFailed(id, ReasonCode.PathTooLong, null, Cancelled: false, Permanent: true),
         IOException io when Platform.Current.PermanentError(io.HResult) is { } code => new WriteFailed(id, code, null, Cancelled: false, Permanent: true),
+        IOException io when Platform.Current.IsNetworkError(io.HResult) => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: true),
+        // Lo que desaparece de golpe puede ser un recurso de red que se cayó (sin su raíz): se mira antes de gastar.
+        FileNotFoundException or DirectoryNotFoundException => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: true),
         _ => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false),
     };
 }

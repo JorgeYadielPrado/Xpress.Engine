@@ -18,6 +18,8 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
         if (setup.PlanBatch is { } batch) options = options with { PlanBatch = batch };
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
+        if (setup.SourceProbeEvery is { } every) options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
+        if (setup.SourceWaitLimit is { } limit) options = options with { Timings = options.Timings with { SourceWaitLimit = limit } };
         if (setup.Memory is { } m)
         {
             options = options with
@@ -170,6 +172,7 @@ internal sealed class NewEngine : IEngineUnderTest
             FileCompleted c => new Observed("FileCompleted", null, c.Transfer.SourcePath, null),
             FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
+            FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
             _ => new Observed(e.GetType().Name, null, null, null),
         };
 

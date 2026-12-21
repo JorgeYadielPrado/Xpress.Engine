@@ -74,4 +74,9 @@ internal sealed class MacPlatform : IPlatform
     private static extern int host_page_size(uint host, out nuint pageSize);
 
     public ReasonCode? PermanentError(int hresult) => UnixErrors.Permanent(hresult);
+
+    // ENETDOWN, ENETUNREACH, ENETRESET, ECONNRESET, ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ESTALE (los números de macOS).
+    private static readonly HashSet<int> Network = [50, 51, 52, 54, 60, 64, 65, 70];
+
+    public bool IsNetworkError(int hresult) => Network.Contains(hresult);
 }

@@ -13,3 +13,15 @@ internal sealed record RetryReady(TransferId Id) : IFact;
 
 /// <summary>No se reintenta más (error definitivo o sin intentos): falla con esta razón.</summary>
 internal sealed record GaveUp(TransferId Id, ReasonCode Code, string? Detail) : IFact;
+
+/// <summary>El origen de esta transferencia no responde: espera a que vuelva, sin gastar intentos.</summary>
+internal sealed record WaitingForSource(TransferInfo Transfer) : IFact;
+
+/// <summary>¿Responde la raíz de este volumen de origen? (E/S, con plazo: lo hace su trabajador).</summary>
+internal sealed record ProbeSource(string Volume) : IEffect;
+
+/// <summary>Lo que contestó la sonda del origen.</summary>
+internal sealed record SourceProbed(string Volume, bool Responds) : ICommand;
+
+/// <summary>Le toca volver a mirar un origen caído (lo entrega el temporizador central).</summary>
+internal sealed record ProbeSourceDue(string Volume) : ICommand;

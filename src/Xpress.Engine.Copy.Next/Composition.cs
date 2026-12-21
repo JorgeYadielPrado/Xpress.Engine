@@ -54,7 +54,7 @@ internal sealed class Composition
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, options.PlanBatch, closing.Token).Register(routes);
         new TransfersFeature().Register(routes);
-        new FailuresFeature().Register(routes);
+        new FailuresFeature(options.Timings).Register(routes);
         new TransfersWorker(inbox, work).Register(routes);
         new WorkListFeature().Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
@@ -63,7 +63,9 @@ internal sealed class Composition
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
         var tokens = new WriteTokens(work, closing.Token);
         tokens.Register(routes);
-        var guard = new IoGuard(options.StallTimeout, time, new BackgroundWork(fault), closing.Token);
+        var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
+        var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
+        new FailuresWorker(inbox, work, abandoned, options.Timings, time).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);

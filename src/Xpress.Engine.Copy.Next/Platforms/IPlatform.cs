@@ -32,6 +32,12 @@ internal interface IPlatform
     /// lo mismo para fallar igual. Null si merece reintento. Se decide por el código, nunca por el dispositivo.
     /// </summary>
     ReasonCode? PermanentError(int hresult);
+
+    /// <summary>
+    /// El error dice que el camino al fichero se cortó (red caída, servidor que no responde, recurso que
+    /// desaparece): no es culpa del fichero, y no se gasta un intento por él sin mirar antes qué se cayó.
+    /// </summary>
+    bool IsNetworkError(int hresult);
 }
 
 /// <summary>El sistema en que corre el motor: el único sitio que lo pregunta.</summary>

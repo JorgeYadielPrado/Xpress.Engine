@@ -42,6 +42,9 @@ internal enum ReasonCode
     /// <summary>La ruta es demasiado larga para el destino. Definitivo.</summary>
     PathTooLong,
 
+    /// <summary>El origen no responde (una carpeta de red caída): el fichero espera a que vuelva, sin gastar intentos.</summary>
+    SourceUnavailable,
+
     /// <summary>Una operación de disco no respondió en su plazo (<see cref="EngineOptions.StallTimeout"/>): se reintenta.</summary>
     Stalled,
 

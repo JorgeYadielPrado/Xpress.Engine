@@ -59,4 +59,10 @@ internal sealed class WindowsPlatform : IPlatform
             _ => null,
         };
     }
+
+    // ERROR_REM_NOT_LIST, BAD_NETPATH, UNEXP_NET_ERR, NETNAME_DELETED, BAD_NET_NAME, SEM_TIMEOUT,
+    // NETWORK_UNREACHABLE, CONNECTION_ABORTED, NOT_CONNECTED.
+    private static readonly HashSet<int> Network = [51, 53, 59, 64, 67, 121, 1231, 1236, 2250];
+
+    public bool IsNetworkError(int hresult) => (uint)hresult >> 16 == 0x8007 && Network.Contains(hresult & 0xFFFF);
 }

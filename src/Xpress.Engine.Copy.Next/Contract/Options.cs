@@ -60,6 +60,9 @@ internal sealed record EngineOptions
         }
     }
 
+    /// <summary>Los tiempos de las sondas (<see cref="EngineTimings"/>).</summary>
+    public EngineTimings Timings { get; init; } = new();
+
     /// <summary>La memoria de la copia (<see cref="MemoryOptions"/>).</summary>
     public MemoryOptions Memory { get; init; } = new();
 }
@@ -185,4 +188,17 @@ internal sealed record CopyOptions
     private readonly IReadOnlyList<TimeSpan> _retryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
 
     public Structure StructureFor(TargetId target) => StructureOf?.Invoke(target) ?? Structure;
+}
+
+/// <summary>Los tiempos de las sondas del motor. Valores fijos pensados para el uso normal; los tests los acortan.</summary>
+internal sealed record EngineTimings
+{
+    /// <summary>Plazo de una sonda (¿responde esta carpeta?): pasado, se da por que no. Por defecto 2 s.</summary>
+    public TimeSpan ProbeTimeout { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Con un origen que no responde, cada cuánto se vuelve a mirar. Por defecto 10 s.</summary>
+    public TimeSpan SourceProbeEvery { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Cuánto esperan los ficheros a que su origen vuelva antes de contar el intento. Por defecto 10 minutos.</summary>
+    public TimeSpan SourceWaitLimit { get; init; } = TimeSpan.FromMinutes(10);
 }

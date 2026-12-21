@@ -232,6 +232,26 @@ Diferencias con el motor viejo:
 - Con una operación colgada, la RAM de su trozo sigue contada hasta que la operación vuelve: dice lo que
   de verdad está en uso.
 
+## F4, tercera parte (F4c): origen de red caído
+
+Hecho: un error de red (por código, en `Platforms/<Sistema>`) o un fichero que desaparece de golpe ya no
+gasta un intento sin más. `Failures` mira si responde la raíz del volumen de origen, **una sonda por
+volumen, no por fichero** (con plazo `EngineTimings.ProbeTimeout`; una sonda colgada cuenta como que no).
+Si responde, el fallo no era del origen y cuenta como intento. Si no, sus ficheros esperan
+(`FileRequeued` con `SourceUnavailable`) y se vuelve a mirar cada `SourceProbeEvery` por el temporizador
+central; cuando vuelve, se reencolan sin gastar nada. Pasado `SourceWaitLimit` (10 minutos), la espera
+cuenta como intento. Cancelar mientras espera termina al momento.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `NetworkTests.A_network_source_that_drops_makes_the_file_wait_…` | `NetworkSourceScenarios` | portado (los dos motores) |
+| `NetworkTests` (clasificación del error de red) | `Features/AttemptErrorsTests` | portado |
+| `NetworkTests` (destino de red, sonda del destino) | — | con desconectar y reconectar (F5) |
+| `NetworkTests.Unbuffered_not_supported_…` | — | con los drivers (F12) |
+
+Nuevos, en los dos motores: el origen que no vuelve falla al pasar el límite; cancelar mientras espera.
+En el arnés, los tiempos del viejo (internos) se ponen por reflexión.
+
 ## Salida de F2a: varios discos igual de rápido
 
 `Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD al 89 %, Debug; tres rondas

@@ -31,13 +31,14 @@ internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;
 
 /// <summary>El intento de escritura falló (o se canceló); el parcial ya se quitó.</summary>
 /// <param name="Permanent">El error es definitivo: repetir fallaría igual.</param>
-internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled, bool Permanent = false) : ICommand;
+/// <param name="Network">El camino al fichero se cortó (error de red, o desapareció de golpe): antes de gastar un intento se mira si se cayó el origen.</param>
+internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled, bool Permanent = false, bool Network = false) : ICommand;
 
 /// <summary>
 /// Un intento falló sin que nadie lo cortara. La transferencia sigue abierta y fuera de toda cola: quien
 /// lleva los reintentos decide si vuelve (<c>RetryReady</c>) o se da por fallida (<c>GaveUp</c>).
 /// </summary>
-internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent) : IFact;
+internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent, bool Network = false) : IFact;
 
 /// <summary>
 /// Se cortó mientras se copiaba sin que nadie la cancelara (su destino se pausó en el acto): vuelve a la

@@ -35,7 +35,17 @@ internal sealed class OldEngine : IEngineUnderTest
             };
         }
         _engine = Old.CopyEngine.Create(options, services);
+        if (setup.SourceProbeEvery is { } every) SetTiming(_engine, every, "ProbeBackoff", "NetworkProbeWindow");
+        if (setup.SourceWaitLimit is { } limit) SetTiming(_engine, limit, "SourceWaitLimit");
         _watching = WatchAsync(_stop.Token);
+    }
+
+    // Los tiempos de las sondas del viejo son internos (no los ve este ensamblado): se ponen por reflexión, solo aquí.
+    private static void SetTiming(Old.CopyEngine engine, TimeSpan value, params string[] names)
+    {
+        const System.Reflection.BindingFlags Inner = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        var timings = typeof(Old.CopyEngine).GetProperty("Timings", Inner)!.GetValue(engine)!;
+        foreach (var name in names) timings.GetType().GetProperty(name, Inner)!.SetValue(timings, value);
     }
 
     private readonly List<string> _started = [];
@@ -186,6 +196,7 @@ internal sealed class OldEngine : IEngineUnderTest
             Old.FileCompleted c => new Observed("FileCompleted", null, c.Transfer.SourcePath, null),
             Old.FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             Old.FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
+            Old.FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
             _ => new Observed(e.GetType().Name, null, null, null),
         };
 

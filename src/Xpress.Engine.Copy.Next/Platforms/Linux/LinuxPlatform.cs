@@ -40,4 +40,9 @@ internal sealed class LinuxPlatform : IPlatform
     }
 
     public ReasonCode? PermanentError(int hresult) => UnixErrors.Permanent(hresult);
+
+    // ENETDOWN, ENETUNREACH, ENETRESET, ECONNRESET, ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ESTALE.
+    private static readonly HashSet<int> Network = [100, 101, 102, 104, 110, 112, 113, 116];
+
+    public bool IsNetworkError(int hresult) => Network.Contains(hresult);
 }

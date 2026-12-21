@@ -20,6 +20,8 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         routes.Command<WatchJob>((c, _) => _sinks[c.Job] = c.Sink);
         routes.Observe<TransferStarted>(f => Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer)));
         routes.Observe<TransferEnded>(f => Send(f.Transfer.JobId, Map(f)));
+        routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
+            new FileRequeued(Now, f.Transfer, ReasonCode.SourceUnavailable, Texts.Reason(ReasonCode.SourceUnavailable, null, culture))));
         routes.Observe<Retrying>(f => Send(f.Transfer.JobId,
             new FileRetrying(Now, f.Transfer, f.Attempt, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
         routes.Observe<PlanFinished>(OnPlanned);

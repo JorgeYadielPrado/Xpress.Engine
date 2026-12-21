@@ -30,6 +30,12 @@ public sealed record EngineSetup
 
     /// <summary>Plazo de cada operación de disco; null deja el del motor.</summary>
     public TimeSpan? StallTimeout { get; init; }
+
+    /// <summary>Cada cuánto se mira un origen caído (en el viejo, su espera entre sondas y la ventana de red); null deja el del motor.</summary>
+    public TimeSpan? SourceProbeEvery { get; init; }
+
+    /// <summary>Cuánto esperan los ficheros a un origen caído antes de contar el intento; null deja el del motor.</summary>
+    public TimeSpan? SourceWaitLimit { get; init; }
 }
 
 /// <summary>La memoria de un escenario (los valores sueltos, sin preset).</summary>
