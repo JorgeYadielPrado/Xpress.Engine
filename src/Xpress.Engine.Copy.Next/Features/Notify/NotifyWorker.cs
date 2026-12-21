@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.Notify;
@@ -39,6 +40,10 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
             _offline.Remove(f.Target);
             hub.Publish(new TargetReconnected(Now, f.Target, f.OldRoot, f.NewRoot, f.How));
         });
+        routes.Observe<SessionAdopted>(f => hub.Publish(new SessionFound(Now, f.Id, f.Session, f.MarkedAt)));
+        routes.Observe<SessionRenewed>(f => hub.Publish(new SessionReset(Now, f.Target, f.Session)));
+        routes.Observe<Ambiguous>(f => hub.Publish(new ReconnectAmbiguous(Now, f.NewTarget, f.Candidates)));
+        routes.Observe<Duplicated>(f => hub.Publish(new DuplicateIdentity(Now, f.NewTarget, f.Existing)));
         routes.Observe<Retrying>(f => Send(f.Transfer.JobId,
             new FileRetrying(Now, f.Transfer, f.Attempt, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
         routes.Observe<PlanFinished>(OnPlanned);

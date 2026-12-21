@@ -29,6 +29,11 @@ internal enum TextKey
     PlanBatchPositive,
     StallTimeoutPositive,
     JobFinished,
+    SessionMarkerValidityPositive,
+    TargetHasWork,
+    TargetStillConnected,
+    TargetPathInUse,
+    UnknownTarget,
 }
 
 /// <summary>

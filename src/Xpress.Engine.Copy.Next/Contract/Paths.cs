@@ -13,6 +13,17 @@ internal static class Paths
     /// <summary>Extensión de los parciales: un fichero a medio escribir.</summary>
     public const string PartExtension = ".xpart";
 
+    /// <summary>¿Está <paramref name="path"/> dentro de <paramref name="root"/>?</summary>
+    public static bool IsUnder(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, path);
+        return relative != "." && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+    }
+
+    /// <summary>La misma ruta, con <paramref name="from"/> cambiado por <paramref name="to"/> (un destino que volvió en otra raíz).</summary>
+    public static string Rebase(string from, string to, string path) =>
+        IsUnder(from, path) ? Path.Combine(to, Path.GetRelativePath(from, path)) : path;
+
     /// <summary>¿Es algo que el motor nunca copia (parciales y marcas)?</summary>
     public static bool IsEngineFile(string path)
     {

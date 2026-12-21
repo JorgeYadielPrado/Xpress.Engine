@@ -41,4 +41,9 @@
   <data name="StallTimeoutPositive" xml:space="preserve"><value>StallTimeout must be positive.</value></data>
   <data name="Reason_Stalled" xml:space="preserve"><value>No response from the disk for {0} s: the attempt is abandoned and retried.</value></data>
   <data name="Reason_SourceUnavailable" xml:space="preserve"><value>The source is not responding: the file waits for it to come back.</value></data>
+  <data name="SessionMarkerValidityPositive" xml:space="preserve"><value>The validity of a session marker must be greater than zero.</value></data>
+  <data name="TargetHasWork" xml:space="preserve"><value>The target still has work open: finish it or cancel it first.</value></data>
+  <data name="TargetStillConnected" xml:space="preserve"><value>The target is connected: only a disconnected target can be reconnected by hand.</value></data>
+  <data name="TargetPathInUse" xml:space="preserve"><value>Another target with work of its own uses '{0}'.</value></data>
+  <data name="UnknownTarget" xml:space="preserve"><value>There is no such target.</value></data>
 </root>

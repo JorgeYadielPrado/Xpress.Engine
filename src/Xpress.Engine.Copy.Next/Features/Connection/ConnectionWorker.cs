@@ -20,6 +20,18 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
         routes.Effect<WatchTargets>(watch => work.Track(WatchAsync(watch.Looks)));
         routes.Effect<CheckDevice>(check => work.Track(CheckAsync(check)));
         routes.Effect<WriteMarker>(write => work.Track(WriteMarkerAsync(write)));
+        routes.Effect<CleanParts>(clean => work.Track(TimedAsync(() =>
+        {
+            foreach (var part in clean.Parts)
+            {
+                try { File.Delete(Path.Combine(clean.Root, part)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    System.Diagnostics.Trace.TraceWarning(e.Message);   // se queda: nunca engaña (no tiene su nombre final)
+                }
+            }
+            return true;
+        })));
     }
 
     private async Task WatchAsync(IReadOnlyList<TargetLook> looks)

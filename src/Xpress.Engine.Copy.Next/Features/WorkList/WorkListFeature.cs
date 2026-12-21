@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.WorkList;
@@ -20,6 +21,7 @@ internal sealed class WorkListFeature
         routes.Fact<TransferRequeued>((f, _) => Set(f.Transfer, WorkState.Queued));
         routes.Fact<AttemptFailed>((f, _) => Set(f.Transfer, WorkState.Queued));   // espera su reintento
         routes.Fact<TransferEnded>(OnEnded);
+        routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sin trabajo abierto: solo quedaba lo entregado
         routes.Request<GetWork, IReadOnlyList<WorkItem>>((r, _) =>
             _targets.TryGetValue(r.Target, out var work) ? [.. work.Rows.Select(row => row.ToItem())] : []);
         routes.Request<CountWork, int>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.Rows.Count : 0);

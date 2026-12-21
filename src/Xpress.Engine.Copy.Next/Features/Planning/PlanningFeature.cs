@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Targets;
 
@@ -17,6 +18,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
     public void Register(Routes routes)
     {
         routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
+        routes.Fact<TargetCameBack>((f, _) => _roots[f.Target] = f.NewRoot);
         routes.Fact<PathsToPlan>(OnPathsToPlan);
         routes.Command<SourcesScanned>(OnScanned);
     }

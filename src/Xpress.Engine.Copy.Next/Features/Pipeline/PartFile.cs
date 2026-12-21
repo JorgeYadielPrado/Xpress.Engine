@@ -36,14 +36,22 @@ internal static class PartFile
     /// <summary>Lo asegura en el disco (los grandes y los compartidos; los pequeños directos, no).</summary>
     public static void Flush(Microsoft.Win32.SafeHandles.SafeFileHandle handle) => Platform.Current.Flush(handle);
 
-    /// <summary>Quita el parcial de un intento que no terminó. Si no se puede, se queda: nunca engaña a nadie.</summary>
-    public static void Discard(string? part)
+    /// <summary>
+    /// Quita el parcial de un intento que no terminó. Si no se puede, se queda: nunca engaña a nadie (no
+    /// tiene su nombre final). Devuelve si quedó.
+    /// </summary>
+    public static bool Discard(string? part)
     {
-        if (part is null) return;
-        try { File.Delete(part); }
+        if (part is null) return false;
+        try
+        {
+            File.Delete(part);
+            return false;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             System.Diagnostics.Trace.TraceWarning(e.Message);
+            return true;
         }
     }
 }

@@ -22,7 +22,8 @@ internal sealed class ConnectionFeature(EngineTimings timings)
     {
         routes.Fact<TargetRegistered>((f, turn) =>
         {
-            _devices[f.Id] = new DeviceState(f.Root, f.Config, f.Session);
+            _devices[f.Id] = new DeviceState(f.Root, f.Config, f.Session) { MarkerOnDisk = f.Adopted, MarkerEver = f.Adopted };
+            if (f.Adopted) Ready(f.Id, _devices[f.Id], turn);
             Schedule(turn);
         });
         routes.Fact<TargetDisplaced>((f, turn) =>
@@ -31,7 +32,14 @@ internal sealed class ConnectionFeature(EngineTimings timings)
         });
         routes.Fact<TargetReclaimed>((f, turn) =>
         {
-            if (_devices.TryGetValue(f.Id, out var device) && !device.Connected) Back(f.Id, device, f.Root, ReconnectHow.Marker, turn);
+            if (_devices.TryGetValue(f.Id, out var device) && !device.Connected) Back(f.Id, device, f.Root, f.How, turn);
+        });
+        routes.Fact<TargetRetired>((f, _) => _devices.Remove(f.Id));
+        routes.Fact<SessionRenewed>(OnRenewed);
+        routes.Command<PartLeft>((c, _) =>
+        {
+            if (_devices.TryGetValue(c.Target, out var device) && Paths.IsUnder(device.Root, c.Part))
+                device.Leftovers.Add(Path.GetRelativePath(device.Root, c.Part));
         });
         routes.Fact<TransfersQueued>((f, turn) =>
         {
@@ -142,6 +150,19 @@ internal sealed class ConnectionFeature(EngineTimings timings)
         Ready(written.Target, device, turn);
     }
 
+    /// <summary>Sesión nueva: su marca se reescribe (ya, si el dispositivo está y la tuvo; si no, antes del próximo fichero).</summary>
+    private void OnRenewed(SessionRenewed renewed, Turn turn)
+    {
+        if (!_devices.TryGetValue(renewed.Target, out var device)) return;
+        device.Session = renewed.Session;
+        device.MarkerOnDisk = false;
+        device.MarkerRefused = false;
+        device.MarkerMissing = 0;
+        device.Sample.Clear();
+        Ready(renewed.Target, device, turn);
+        if (device.MarkerEver) EnsureMarker(renewed.Target, turn);
+    }
+
     private static void Offline(TargetId target, DeviceState device, Turn turn)
     {
         device.Connected = false;
@@ -157,6 +178,12 @@ internal sealed class ConnectionFeature(EngineTimings timings)
         device.Connected = true;
         device.MarkerMissing = 0;
         turn.Publish(new TargetCameBack(target, old, root, how));
+        // Los parciales que no se pudieron quitar cuando se fue: se quitan ahora, en su raíz de ahora.
+        if (device.Leftovers.Count > 0)
+        {
+            turn.Run(new CleanParts(root, [.. device.Leftovers]));
+            device.Leftovers.Clear();
+        }
         Ready(target, device, turn);
         EnsureMarker(target, turn);
     }

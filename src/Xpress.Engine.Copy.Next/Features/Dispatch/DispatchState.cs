@@ -19,7 +19,7 @@ internal sealed record Waiting(TransferInfo Info, Route Route, string Volume);
 /// <summary>Un destino, visto por el reparto.</summary>
 internal sealed class TargetSlot(string root, TargetConfig config)
 {
-    public string Root { get; } = root;
+    public string Root { get; set; } = root;
     public TargetConfig Config { get; } = config;
 
     /// <summary>Lo suyo propio en espera (solo destinos aislados), en orden de llegada.</summary>

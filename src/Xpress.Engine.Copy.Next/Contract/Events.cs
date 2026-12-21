@@ -44,6 +44,24 @@ internal enum ReconnectHow
 /// <summary>Un destino desconectado volvió (quizá en otra ruta) y sigue con su sesión.</summary>
 internal sealed record TargetReconnected(DateTimeOffset At, TargetId TargetId, string OldRoot, string NewRoot, ReconnectHow How) : CopyEvent(At);
 
+/// <summary>
+/// Llegó un dispositivo que podría ser el de varias sesiones desconectadas: no se adivina. Entró como
+/// destino nuevo; el cliente decide reconectando a mano uno de ellos o cancelándolos.
+/// </summary>
+internal sealed record ReconnectAmbiguous(DateTimeOffset At, TargetId NewTarget, IReadOnlyList<TargetId> Candidates) : CopyEvent(At);
+
+/// <summary>
+/// El dispositivo traía la marca válida de una sesión que este motor no tiene (otro arranque): sigue con
+/// ella. El cliente puede retomarla o empezar otra con un reinicio de sesión.
+/// </summary>
+internal sealed record SessionFound(DateTimeOffset At, TargetId TargetId, Guid Session, DateTimeOffset? MarkedAt) : CopyEvent(At);
+
+/// <summary>Se empezó una sesión nueva en un destino: lo entregado se olvidó (los ficheros siguen allí).</summary>
+internal sealed record SessionReset(DateTimeOffset At, TargetId TargetId, Guid Session) : CopyEvent(At);
+
+/// <summary>Un destino nuevo tiene los mismos datos que otro conectado (o su marca, clonada): se acepta y se avisa.</summary>
+internal sealed record DuplicateIdentity(DateTimeOffset At, TargetId NewTarget, TargetId Existing) : CopyEvent(At);
+
 internal sealed record FileCancelled(DateTimeOffset At, TransferInfo Transfer) : CopyEvent(At);
 
 /// <summary>Algo tirado que no se pudo ni planificar (no existe, no se puede leer).</summary>

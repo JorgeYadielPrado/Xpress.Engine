@@ -62,6 +62,20 @@ internal static class SessionMarker
         Platforms.Platform.Current.Hide(path);
     }
 
+    /// <summary>Cuándo se escribió la marca (la fecha del fichero), o null si no hay. Nunca lanza.</summary>
+    public static DateTimeOffset? WrittenAt(string root)
+    {
+        try
+        {
+            var path = PathIn(root);
+            return File.Exists(path) ? new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Lee la marca. <c>Read</c> es false si el dispositivo no dejó leer (ocupado, desconectándose): no
     /// es lo mismo que no tener marca. Nunca lanza.

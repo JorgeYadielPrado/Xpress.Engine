@@ -3,30 +3,75 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Features.Targets;
 
 /// <summary>
-/// Da de alta un destino ya comprobado (la fachada mira que su raíz existe antes: el motor nunca la
-/// crea, y lee su marca de sesión). Contesta con su id. La misma raíz es el mismo destino mientras esté
-/// conectado, o si vuelve con su marca; si no, es otro dispositivo en la misma ruta y es otro destino.
+/// Da de alta un destino ya comprobado: la fachada mira antes que su raíz existe (el motor nunca la crea),
+/// lee su marca y prueba en el disco qué candidatos por identidad tienen allí sus ficheros. Contesta con
+/// su id: el de un destino que vuelve, si es seguro que es él (<see cref="TargetRules"/>), o uno nuevo.
 /// </summary>
 /// <param name="Marker">La sesión que dice la marca de su raíz (null: sin marca).</param>
-internal sealed record RegisterTarget(string Root, TargetConfig Config, Guid? Marker = null) : IRequest<TargetId>;
+/// <param name="MarkedAt">Cuándo se escribió esa marca.</param>
+/// <param name="Evidenced">Candidatos por identidad (<see cref="FindByIdentity"/>) con ficheros suyos en esta raíz.</param>
+internal sealed record RegisterTarget(
+    string Root,
+    TargetConfig Config,
+    Guid? Marker = null,
+    DateTimeOffset? MarkedAt = null,
+    DeviceIdentity? Identity = null,
+    IReadOnlyList<TargetId>? Evidenced = null) : IRequest<TargetId>;
+
+/// <summary>Un destino desconectado que podría ser el dispositivo que llega, con lo que dejó en él (para probarlo).</summary>
+internal sealed record IdentityCandidate(TargetId Target, IReadOnlyList<(string Relative, long Length)> Sample);
+
+/// <summary>Los destinos desconectados que, sin marca, podrían ser este dispositivo por su identidad.</summary>
+internal sealed record FindByIdentity(DeviceIdentity Identity) : IRequest<IReadOnlyList<IdentityCandidate>>;
 
 /// <summary>Hay un destino nuevo con esa raíz, esa configuración y esa sesión.</summary>
-internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default) : IFact;
+/// <param name="Adopted">Su sesión es la de la marca que ya tenía (de otro arranque): la marca ya está.</param>
+internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false) : IFact;
+
+/// <summary>Un destino desconectado es el dispositivo que llega a esa raíz: lo reengancha quien lleva la conexión.</summary>
+internal sealed record TargetReclaimed(TargetId Id, string Root, ReconnectHow How) : IFact;
 
 /// <summary>
-/// Se registró la raíz de un destino desconectado y tiene su marca: es él, que volvió. Lo reengancha
-/// quien lleva la conexión.
-/// </summary>
-internal sealed record TargetReclaimed(TargetId Id, string Root) : IFact;
-
-/// <summary>
-/// Se registró la raíz de un destino conectado que ya dejó su marca, y la que hay no es la suya: otro
-/// dispositivo ocupa su ruta. El de antes se da por desconectado (espera al suyo).
+/// Otro dispositivo ocupa la raíz de un destino conectado (no tiene su marca, o no es su identidad): el de
+/// antes se da por desconectado y espera al suyo.
 /// </summary>
 internal sealed record TargetDisplaced(TargetId Id) : IFact;
 
+/// <summary>Un destino sin nada (vacío, sin trabajo nunca) se retira: sobraba al reconectar otro en su raíz.</summary>
+internal sealed record TargetRetired(TargetId Id) : IFact;
+
+/// <summary>El dispositivo traía la marca válida de una sesión de otro arranque: sigue con ella.</summary>
+internal sealed record SessionAdopted(TargetId Id, Guid Session, DateTimeOffset? MarkedAt) : IFact;
+
+/// <summary>Un dispositivo podría ser el de varias sesiones desconectadas: entró como nuevo y no se adivina.</summary>
+internal sealed record Ambiguous(TargetId NewTarget, IReadOnlyList<TargetId> Candidates) : IFact;
+
+/// <summary>Un destino nuevo tiene los mismos datos que otro conectado (o su marca, clonada).</summary>
+internal sealed record Duplicated(TargetId NewTarget, TargetId Existing) : IFact;
+
+/// <summary>
+/// Reengancha a mano un destino desconectado en otra raíz. Un destino vacío registrado en esa raíz sobra y
+/// se retira. Contesta null si se hizo, o por qué no.
+/// </summary>
+internal sealed record ReconnectTarget(TargetId Target, string Root) : IRequest<TextKey?>;
+
+/// <summary>Empieza una sesión nueva en un destino sin trabajo abierto: lo entregado se olvida. Contesta la sesión, o por qué no.</summary>
+internal sealed record ResetSession(TargetId Target) : IRequest<(Guid? Session, TextKey? Error)>;
+
+/// <summary>Un destino empezó una sesión nueva: lo entregado se olvida y su marca se reescribe.</summary>
+internal sealed record SessionRenewed(TargetId Target, Guid Session) : IFact;
+
 /// <summary>La sesión de un destino (la de su marca).</summary>
 internal sealed record GetSession(TargetId Target) : IRequest<Guid?>;
+
+/// <summary>Los destinos registrados (sin los retirados), en orden de alta.</summary>
+internal sealed record ListTargets : IRequest<IReadOnlyList<TargetId>>;
+
+/// <summary>Le pone (o quita, vacío) un alias a un destino. Siempre en mayúsculas.</summary>
+internal sealed record SetAlias(TargetId Target, string? Alias) : ICommand;
+
+/// <summary>El alias de un destino (null: sin alias).</summary>
+internal sealed record GetAlias(TargetId Target) : IRequest<string?>;
 
 /// <summary>Cambia la prioridad de un destino: con más, su lector lo atiende antes. Por defecto 0.</summary>
 internal sealed record SetPriority(TargetId Target, int Priority) : ICommand;

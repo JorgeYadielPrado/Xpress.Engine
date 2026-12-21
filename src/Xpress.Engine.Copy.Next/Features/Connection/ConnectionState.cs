@@ -8,7 +8,7 @@ internal sealed class DeviceState(string root, TargetConfig config, Guid session
 
     public string Root { get; set; } = root;
     public TargetConfig Config { get; } = config;
-    public Guid Session { get; } = session;
+    public Guid Session { get; set; } = session;
     public bool Connected { get; set; } = true;
 
     /// <summary>Su marca está en el dispositivo (la dejó esta sesión).</summary>
@@ -31,6 +31,9 @@ internal sealed class DeviceState(string root, TargetConfig config, Guid session
 
     /// <summary>Su sonda se colgó: no se le vuelve a mirar hasta entonces.</summary>
     public DateTimeOffset QuietUntil { get; set; }
+
+    /// <summary>Parciales (relativos a su raíz) que no se pudieron quitar: se fue con ellos.</summary>
+    public HashSet<string> Leftovers { get; } = new(Paths.Comparer);
 
     /// <summary>Lo último que la sesión dejó en él: la prueba de que es él si no tiene marca.</summary>
     public Queue<(string Relative, long Length)> Sample { get; } = new();

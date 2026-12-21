@@ -2,6 +2,7 @@ using Microsoft.Win32.SafeHandles;
 using Xpress.Engine.Copy.Next.Platforms;
 using System.Buffers;
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
@@ -56,8 +57,9 @@ internal sealed class PipelineWorker(PipelineContext io)
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
-            // El parcial se quita antes de contestar: «cancelado» nunca deja nada a medias.
-            PartFile.Discard(part);
+            // El parcial se quita antes de contestar: «cancelado» nunca deja nada a medias. Si el
+            // dispositivo se fue con él, se quita cuando vuelva.
+            if (PartFile.Discard(part)) io.Inbox.Post(new PartLeft(write.Target, part!));
             io.Tokens.Close(write.Id);
             io.Inbox.Post(AttemptErrors.Of(write.Id, e, io.Closing));
         }

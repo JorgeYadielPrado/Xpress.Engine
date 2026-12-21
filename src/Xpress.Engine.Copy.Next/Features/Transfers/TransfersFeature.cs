@@ -1,7 +1,9 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
@@ -14,10 +16,13 @@ namespace Xpress.Engine.Copy.Next.Features.Transfers;
 internal sealed class TransfersFeature
 {
     private readonly TransfersState _state = new();
+    private readonly Dictionary<TargetId, string> _roots = [];
 
     public void Register(Routes routes)
     {
         routes.Fact<FilesPlanned>(OnPlanned);
+        routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
+        routes.Fact<TargetCameBack>(OnCameBack);
         routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
         routes.Command<WriteFailed>(OnWriteFailed);
         routes.Fact<TransferStarted>((f, _) => _state.Running.Add(f.Transfer.Id));
@@ -43,7 +48,9 @@ internal sealed class TransfersFeature
         var queued = new List<QueuedTransfer>(plan.Files.Count);
         foreach (var file in plan.Files)
         {
-            var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, file.Destination, file.Source.Length);
+            // A su raíz de ahora: si volvió en otra mientras se planificaba, lo planificado va a la nueva.
+            var destination = _roots.TryGetValue(file.Target, out var root) ? Path.Combine(root, file.Relative) : file.Destination;
+            var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, destination, file.Source.Length);
             if (_state.CancelledJobs.Contains(plan.Job))
             {
                 turn.Publish(new TransferEnded(info, file.Relative, Ending.Cancelled, null, null, WasQueued: false));
@@ -60,6 +67,20 @@ internal sealed class TransfersFeature
             queued.Add(new QueuedTransfer(info, file.Relative, file.Source.Volume));
         }
         if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
+    }
+
+    /// <summary>Volvió en otra raíz: lo suyo abierto va a la nueva (nada de él se está copiando).</summary>
+    private void OnCameBack(TargetCameBack back, Turn turn)
+    {
+        _roots[back.Target] = back.NewRoot;
+        if (Paths.Comparer.Equals(back.OldRoot, back.NewRoot)) return;
+        foreach (var (id, open) in _state.Open.Where(o => o.Value.Info.TargetId == back.Target).ToList())
+        {
+            var moved = Paths.Rebase(back.OldRoot, back.NewRoot, open.Info.DestinationPath);
+            _state.BusyDestinations.Remove(open.Info.DestinationPath);
+            _state.BusyDestinations.Add(moved);
+            _state.Open[id] = open with { Info = open.Info with { DestinationPath = moved } };
+        }
     }
 
     private void OnWriteFailed(WriteFailed failed, Turn turn)

@@ -99,7 +99,8 @@ internal sealed class NewEngine : IEngineUnderTest
             SessionMarker = !setup.NoSessionMarker,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
-        var id = await _engine.AddTargetAsync(root, config);
+        var identity = setup.Identity is { } pairs ? DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;
+        var id = await _engine.AddTargetAsync(root, config, identity);
         _roots[id] = root;
         return new TargetRef(id, root);
     }
@@ -119,6 +120,16 @@ internal sealed class NewEngine : IEngineUnderTest
     public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) => _engine.DeliveredAsync((TargetId)target.Handle);
 
     public Task<bool> IsConnectedAsync(TargetRef target) => _engine.IsConnectedAsync((TargetId)target.Handle);
+
+    public Task ReconnectAsync(TargetRef target, string root) => _engine.ReconnectAsync((TargetId)target.Handle, root);
+
+    public Task<Guid> ResetSessionAsync(TargetRef target) => _engine.ResetSessionAsync((TargetId)target.Handle);
+
+    public async Task<IReadOnlyList<object>> TargetsAsync() => [.. (await _engine.TargetsAsync()).Select(id => (object)id)];
+
+    public void SetAlias(TargetRef target, string? alias) => _engine.SetAlias((TargetId)target.Handle, alias);
+
+    public Task<string?> AliasAsync(TargetRef target) => _engine.AliasAsync((TargetId)target.Handle);
 
     public async Task<Guid> SessionAsync(TargetRef target) => await _engine.SessionAsync((TargetId)target.Handle) ?? Guid.Empty;
 
@@ -182,6 +193,8 @@ internal sealed class NewEngine : IEngineUnderTest
             FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
             TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
+            ReconnectAmbiguous a => new Observed("ReconnectAmbiguous", a.Candidates.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null),
+            SessionFound s => new Observed("SessionFound", s.Session.ToString(), null, null),
             _ => new Observed(e.GetType().Name, null, null, null),
         };
 

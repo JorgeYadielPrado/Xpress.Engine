@@ -60,6 +60,23 @@ internal sealed record EngineOptions
         }
     }
 
+    /// <summary>
+    /// Cuánto vale la marca de una sesión que este motor no tiene (de otro arranque): dentro del plazo, el
+    /// dispositivo vuelve con esa sesión (<see cref="SessionFound"/>); pasado, entra como nuevo. Por
+    /// defecto 24 horas.
+    /// </summary>
+    public TimeSpan SessionMarkerValidity
+    {
+        get => _markerValidity;
+        init
+        {
+            if (value <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SessionMarkerValidity), m), TextKey.SessionMarkerValidityPositive);
+            _markerValidity = value;
+        }
+    }
+
+    private readonly TimeSpan _markerValidity = TimeSpan.FromHours(24);
+
     /// <summary>Los tiempos de las sondas (<see cref="EngineTimings"/>).</summary>
     public EngineTimings Timings { get; init; } = new();
 

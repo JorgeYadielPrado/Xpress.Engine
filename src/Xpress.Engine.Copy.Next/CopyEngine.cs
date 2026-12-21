@@ -42,13 +42,66 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// dispositivo no está). La misma raíz es el mismo destino mientras siga conectado, o si vuelve con su
     /// marca de sesión; otro dispositivo en esa ruta es otro destino.
     /// </summary>
-    public Task<TargetId> AddTargetAsync(string root, TargetConfig? config = null)
+    /// <param name="identity">Datos del dispositivo (opcional): sin marca, lo reconocen si vuelve en otra ruta.</param>
+    public async Task<TargetId> AddTargetAsync(string root, TargetConfig? config = null, DeviceIdentity? identity = null)
+    {
+        var full = ExistingRoot(root);
+        var marker = SessionMarker.Look(full).Session;
+        var markedAt = marker is null ? null : SessionMarker.WrittenAt(full);
+        // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen
+        // allí sus ficheros (el coordinador no hace E/S).
+        IReadOnlyList<TargetId> evidenced = [];
+        if (marker is null && identity is { IsEmpty: false })
+        {
+            var candidates = await _parts.Inbox.AskAsync(new FindByIdentity(identity)).ConfigureAwait(false);
+            evidenced = [.. candidates.Where(c => c.Sample.Any(s => IsThere(full, s.Relative, s.Length))).Select(c => c.Target)];
+        }
+        return await _parts.Inbox.AskAsync(new RegisterTarget(full, config ?? new TargetConfig(), marker, markedAt, identity, evidenced)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reengancha a mano un destino desconectado en otra raíz (el cliente sabe que es él). Un destino vacío
+    /// que se registró en esa raíz mientras tanto sobra y se retira.
+    /// </summary>
+    public async Task ReconnectAsync(TargetId target, string root)
+    {
+        var full = ExistingRoot(root);
+        if (await _parts.Inbox.AskAsync(new ReconnectTarget(target, full)).ConfigureAwait(false) is { } refused)
+            throw Texts.Error(m => new InvalidOperationException(m), refused, full);
+    }
+
+    /// <summary>
+    /// Empieza una sesión nueva en un destino sin trabajo abierto: lo entregado se olvida (los ficheros
+    /// siguen en el dispositivo) y su marca se reescribe. Devuelve la sesión nueva.
+    /// </summary>
+    public async Task<Guid> ResetSessionAsync(TargetId target)
+    {
+        var (session, error) = await _parts.Inbox.AskAsync(new ResetSession(target)).ConfigureAwait(false);
+        return session ?? throw Texts.Error(m => new InvalidOperationException(m), error ?? TextKey.UnknownTarget);
+    }
+
+    /// <summary>Los destinos registrados, en orden de alta (sin los retirados).</summary>
+    public Task<IReadOnlyList<TargetId>> TargetsAsync() => _parts.Inbox.AskAsync(new ListTargets());
+
+    /// <summary>Le pone un alias a un destino (vacío lo quita). Se guarda en mayúsculas.</summary>
+    public void SetAlias(TargetId target, string? alias) => _parts.Inbox.Post(new SetAlias(target, alias));
+
+    /// <summary>El alias de un destino (null: sin alias).</summary>
+    public Task<string?> AliasAsync(TargetId target) => _parts.Inbox.AskAsync(new GetAlias(target));
+
+    private static string ExistingRoot(string root)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         var full = Path.GetFullPath(root);
         if (!Directory.Exists(full))
             throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.TargetMissing, full);
-        return _parts.Inbox.AskAsync(new RegisterTarget(full, config ?? new TargetConfig(), SessionMarker.Look(full).Session));
+        return full;
+    }
+
+    private static bool IsThere(string root, string relative, long length)
+    {
+        try { return new FileInfo(Path.Combine(root, relative)) is { Exists: true } file && file.Length == length; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>Si un destino está conectado. Desconectado, sus ficheros esperan a que vuelva sin gastar intentos.</summary>

@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
@@ -49,6 +50,14 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
             if (opened) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
+        routes.Fact<TargetCameBack>((f, _) =>
+        {
+            // Volvió en otra raíz: lo suyo en espera se escribe en la nueva.
+            if (!_state.Targets.TryGetValue(f.Target, out var slot) || Paths.Comparer.Equals(f.OldRoot, f.NewRoot)) return;
+            slot.Root = f.NewRoot;
+            foreach (var (id, waiting) in _state.Transfers.Where(t => t.Value.Info.TargetId == f.Target).ToList())
+                _state.Transfers[id] = waiting with { Info = waiting.Info with { DestinationPath = Paths.Rebase(f.OldRoot, f.NewRoot, waiting.Info.DestinationPath) } };
+        });
         routes.Fact<AttemptFailed>((f, turn) =>
         {
             // Falló y espera su reintento fuera de toda cola: suelta lo que ocupaba.

@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -178,7 +179,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
             // El carril se sigue vaciando aparte hasta que el lector lo cierre: este destino no espera a
             // que el lector acabe el fichero para los demás (una pausa vuelve a la cola al momento).
             io.Chains.Track(lane.AbandonAsync());
-            PartFile.Discard(part);
+            if (PartFile.Discard(part)) io.Inbox.Post(new PartLeft(spec.Target, part!));
             io.Tokens.Close(spec.Id);
             io.Inbox.Post(AttemptErrors.Of(spec.Id, e, io.Closing));
         }

@@ -49,7 +49,7 @@ internal sealed class Composition
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
         new MemoryFeature(memory).Register(routes);
-        new TargetsFeature().Register(routes);
+        new TargetsFeature(options.SessionMarkerValidity).Register(routes);
         new ConnectionFeature(options.Timings).Register(routes);
         new PauseFeature().Register(routes);
         new JobsFeature().Register(routes);

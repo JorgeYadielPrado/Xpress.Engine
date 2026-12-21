@@ -280,12 +280,40 @@ primero el origen (una sonda rápida) y, si responde, el destino.
 | `SessionMarkerTests.The_same_device_coming_back_after_finishing_…` | `DisconnectScenarios.An_idle_target_…` | portado (los dos motores) |
 | `SessionMarkerTests.Copying_a_device_to_another_never_copies_its_marker`, `A_marker_dropped_on_its_own_…` | `DisconnectScenarios.A_session_marker_is_never_copied` | portado (los dos motores) |
 | `DisconnectTests.A_damaged_partial_from_an_earlier_attempt_…` | — | ya cubierto: cada intento tiene su propio parcial (F4b) |
-| Volver en otra ruta, identidad, a mano, ambiguo; marca de otro arranque; reiniciar sesión; alias; nombres | — | F5b |
+| Volver en otra ruta, identidad, a mano, ambiguo; marca de otro arranque; reiniciar sesión; alias | — | F5b (abajo) |
 | `DisconnectTests.A_file_that_failed_…_is_copied_again_when_the_device_comes_back`, `Failed_files_can_be_copied_again_by_hand` | — | con reintentar los fallidos (F8) |
-| `RealDisconnectTests` y limpiar `.xpart` que quedaron en un disco que se fue | — | F5b |
 
 Pruebas puras: `Features/ConnectionRulesTests` y la tabla de `PauseRulesTests` con desconectado y sin marca.
 En el arnés, la desconexión se simula con una sonda (`EngineSetup.Unplugged`) en los dos motores.
+
+## F5, segunda parte (F5b): otra ruta, identidad, a mano y sesión nueva
+
+Hecho: quién es el dispositivo que se registra lo decide una regla pura (`TargetRules`). Su marca manda:
+un destino desconectado vuelve con ella esté donde esté. Sin marca, por identidad solo vuelven destinos
+desconectados que nunca la tuvieron, con todas las claves comunes iguales y ficheros suyos presentes en la
+raíz nueva (lo prueba la fachada en el disco antes de preguntar: el coordinador no hace E/S); si son
+varios, no se adivina (`ReconnectAmbiguous`). La marca válida de una sesión de otro arranque
+(`EngineOptions.SessionMarkerValidity`, 24 h) se adopta (`SessionFound`). Al volver en otra raíz, lo
+abierto y lo que aún se planifica se reubica en la nueva. Reconectar a mano retira el destino vacío que se
+registró en esa raíz. Empezar de cero solo sin trabajo abierto: lo entregado se olvida y la marca se
+reescribe. El alias va en mayúsculas. Los parciales que no se pudieron quitar porque el disco se fue se
+quitan cuando vuelve.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `DisconnectTests.Same_device_coming_back_with_another_path_…` | `ReconnectScenarios` | portado (los dos motores) |
+| `DisconnectTests.Without_marker_identity_needs_every_common_key_…` | `ReconnectScenarios` (con reconectar a mano) | portado (los dos motores) |
+| `DisconnectTests.Without_marker_matching_identity_and_evidence_…` | `ReconnectScenarios` | portado (los dos motores) |
+| `DisconnectTests.A_device_that_could_belong_to_two_sessions_…` | `ReconnectScenarios` | portado (los dos motores) |
+| `SessionMarkerTests.A_valid_marker_from_another_run_…` | `ReconnectScenarios` | portado (los dos motores) |
+| `SessionMarkerTests.Resetting_the_session_…` (los dos) | `ReconnectScenarios` | portado (los dos motores) |
+| `AliasTests.A_target_has_no_alias_by_default_…` | `ReconnectScenarios` | portado (los dos motores) |
+| `AliasTests.The_alias_survives_the_journal` | — | con el diario (F9) |
+| `DeviceNameTests` | — | con el explorador (F10): borrar por el nombre que lista el disco |
+| `RealDisconnectTests` | — | disco virtual real, solo a mano (`XPRESS_REAL_DISCONNECT=1`): se pasa en el corte (F13) |
+
+Nuevo, en los dos motores: un parcial que se fue con el disco se quita al volver. Pruebas puras:
+`Features/TargetRulesTests`.
 
 ## Salida de F2a: varios discos igual de rápido
 

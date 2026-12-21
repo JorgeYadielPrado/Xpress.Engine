@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.Inventory;
@@ -14,6 +15,7 @@ internal sealed class InventoryFeature
     public void Register(Routes routes)
     {
         routes.Fact<TransferEnded>(OnEnded);
+        routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sesión nueva: lo entregado se olvida
         routes.Request<GetInventory, InventoryTotals>(OnGet);
         routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.Delivered() : []);
     }

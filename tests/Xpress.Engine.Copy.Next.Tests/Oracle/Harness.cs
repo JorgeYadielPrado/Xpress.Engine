@@ -105,6 +105,9 @@ public sealed record TargetSetup
 
     /// <summary>Sin marca de sesión en su raíz (por defecto, se deja).</summary>
     public bool NoSessionMarker { get; init; }
+
+    /// <summary>Datos del dispositivo (clave, valor): sin marca, lo reconocen si vuelve en otra ruta.</summary>
+    public IReadOnlyList<(string Key, string Value)>? Identity { get; init; }
 }
 
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
@@ -176,6 +179,19 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>La sesión de un destino (la que escribe en su marca).</summary>
     Task<Guid> SessionAsync(TargetRef target);
+
+    /// <summary>Reengancha a mano un destino desconectado en otra raíz.</summary>
+    Task ReconnectAsync(TargetRef target, string root);
+
+    /// <summary>Empieza una sesión nueva; falla con <see cref="InvalidOperationException"/> si tiene trabajo abierto.</summary>
+    Task<Guid> ResetSessionAsync(TargetRef target);
+
+    /// <summary>Los destinos registrados (sus handles), sin los retirados.</summary>
+    Task<IReadOnlyList<object>> TargetsAsync();
+
+    void SetAlias(TargetRef target, string? alias);
+
+    Task<string?> AliasAsync(TargetRef target);
 
     /// <summary>RAM de trozos compartidos en uso ahora mismo (leída y aún sin escribir).</summary>
     long RamInUse { get; }

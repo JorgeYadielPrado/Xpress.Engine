@@ -117,10 +117,25 @@ internal sealed class OldEngine : IEngineUnderTest
             SessionMarker = !setup.NoSessionMarker,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
-        return Task.FromResult(new TargetRef(_engine.AddTarget(root, config), root));
+        var identity = setup.Identity is { } pairs ? Old.DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;
+        return Task.FromResult(new TargetRef(_engine.AddTarget(root, config, identity), root));
     }
 
     public Task<bool> IsConnectedAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).IsConnected);
+
+    public Task ReconnectAsync(TargetRef target, string root)
+    {
+        ((Old.Target)target.Handle).Reconnect(root);
+        return Task.CompletedTask;
+    }
+
+    public Task<Guid> ResetSessionAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).ResetSession());
+
+    public Task<IReadOnlyList<object>> TargetsAsync() => Task.FromResult<IReadOnlyList<object>>([.. _engine.Targets.Cast<object>()]);
+
+    public void SetAlias(TargetRef target, string? alias) => ((Old.Target)target.Handle).Alias = alias;
+
+    public Task<string?> AliasAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).Alias);
 
     public Task<Guid> SessionAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).SessionId);
 
@@ -206,6 +221,8 @@ internal sealed class OldEngine : IEngineUnderTest
             Old.FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
             Old.TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             Old.TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
+            Old.ReconnectAmbiguous a => new Observed("ReconnectAmbiguous", a.CandidateTargetIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null),
+            Old.SessionFound s => new Observed("SessionFound", s.SessionId.ToString(), null, null),
             _ => new Observed(e.GetType().Name, null, null, null),
         };
 
