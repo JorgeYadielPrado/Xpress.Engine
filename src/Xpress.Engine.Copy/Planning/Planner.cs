@@ -6,18 +6,16 @@ namespace Xpress.Engine.Copy.Internal;
 internal static class Planner
 {
     // Qué se salta lo decide el filtro (IFileFilter), no el sistema.
-    private static readonly EnumerationOptions Enumeration = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = 0,
-    };
+    private static readonly EnumerationOptions Enumeration = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+    private static readonly EnumerationOptions Strict = new() { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0 };
 
     /// <summary>
     /// Recorre lo tirado. Cada fichero guarda de dónde viene (volumen y carpeta tirada); la ruta en
-    /// cada destino la decide después su estructura (<see cref="StructureResolver"/>).
+    /// cada destino la decide después su estructura (<see cref="StructureResolver"/>). Con
+    /// <paramref name="strict"/>, una carpeta que no se puede leer es un error, no se salta: si luego se
+    /// borra lo que sobra, lo que no se vio parecería que sobra.
     /// </summary>
-    public static List<SourceFile> Expand(IEnumerable<string> items, Func<string, string> volumeOf, IFileFilter filter, Texts texts)
+    public static List<SourceFile> Expand(IEnumerable<string> items, Func<string, string> volumeOf, IFileFilter filter, Texts texts, bool strict = false)
     {
         var files = new List<SourceFile>();
         foreach (var item in items)
@@ -32,7 +30,7 @@ internal static class Planner
             {
                 var root = Path.TrimEndingDirectorySeparator(full);
                 var volume = volumeOf(root);
-                foreach (var path in FilesIn(root, filter))
+                foreach (var path in FilesIn(root, filter, strict))
                     files.Add(Describe(path, volume, root));
             }
             else
@@ -47,8 +45,8 @@ internal static class Planner
     /// Los ficheros de una carpeta y sus subcarpetas que deja pasar el filtro. La marca de sesión nunca:
     /// es del dispositivo (copiar una memoria a otra le daría la sesión ajena).
     /// </summary>
-    private static IEnumerable<string> FilesIn(string root, IFileFilter filter) =>
-        new FileSystemEnumerable<string>(root, (ref entry) => entry.ToFullPath(), Enumeration)
+    private static IEnumerable<string> FilesIn(string root, IFileFilter filter, bool strict) =>
+        new FileSystemEnumerable<string>(root, (ref entry) => entry.ToFullPath(), strict ? Strict : Enumeration)
         {
             ShouldIncludePredicate = (ref entry) => !entry.IsDirectory
                 && !IsEngineFile(entry.FileName.ToString())

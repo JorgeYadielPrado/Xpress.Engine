@@ -34,14 +34,17 @@ internal sealed class FolderTree : ITargetTree
     {
         RecurseSubdirectories = true,
         IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+        // Tampoco los enlaces: seguirlos saldría del alcance y se borraría lo que hay fuera de él.
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
     };
+
+    private static bool IsLink(string folder) => new DirectoryInfo(folder) is { Exists: true } d && d.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     public bool CanMove => true;
 
     public IEnumerable<(string Path, long Length, DateTime Written)> Files(string scope)
     {
-        if (!Directory.Exists(scope)) yield break;
+        if (!Directory.Exists(scope) || IsLink(scope)) yield break;
         foreach (var path in Directory.EnumerateFiles(scope, "*", Enumeration))
         {
             FileInfo info;
@@ -73,10 +76,10 @@ internal sealed class FolderTree : ITargetTree
 
     public void RemoveEmptyFolders(string scope)
     {
-        if (!Directory.Exists(scope)) return;
+        if (!Directory.Exists(scope) || IsLink(scope)) return;
         try
         {
-            var folders = Directory.EnumerateDirectories(scope, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
+            var folders = Directory.EnumerateDirectories(scope, "*", Enumeration)
                 .OrderByDescending(d => d.Length).ToList();
             foreach (var folder in folders)
             {

@@ -100,7 +100,7 @@ public sealed partial class CopyEngine
         string VolumeFor(string path) => volumes.VolumeOf(path);
         foreach (var path in request.Paths)
         {
-            try { files.AddRange(Planner.Expand([path], VolumeFor, FileFilter, Texts)); }
+            try { files.AddRange(Planner.Expand([path], VolumeFor, FileFilter, Texts, strict: job.Options.Mode != CopyMode.Copy)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 failures.Add((path, e is FileNotFoundException or DirectoryNotFoundException

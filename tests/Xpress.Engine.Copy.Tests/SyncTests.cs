@@ -268,4 +268,91 @@ public sealed class SyncTests
         Assert.Equal(Path.Combine("Show", "s1", "e1.bin"), moved.Path);
         Assert.Equal(Path.Combine("Show", "e1.bin"), moved.Source);
     }
+
+    [Fact]
+    public async Task A_link_inside_the_scope_is_neither_followed_nor_deleted()
+    {
+        if (OperatingSystem.IsWindows()) return;   // crear enlaces pide permisos
+        var (src, dst, show) = Setup();
+        using var _ = src; using var __ = dst;
+        using var elsewhere = new TempDir("elsewhere");
+        var precious = elsewhere.File("fotos/unica.bin", 1_000, seed: 1);
+        Directory.CreateDirectory(Path.Combine(elsewhere.Path, "vacia"));
+        var link = Path.Combine(dst.Path, "Show", "enlace");
+        Directory.CreateSymbolicLink(link, elsewhere.Path);
+        await using var engine = CopyEngine.Create();
+        var target = engine.AddTarget(dst.Path);
+
+        await engine.Copy([show], [target], new CopyOptions { Mode = CopyMode.Mirror }).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.True(File.Exists(precious));
+        Assert.True(Directory.Exists(Path.Combine(elsewhere.Path, "vacia")));
+        Assert.True(Directory.Exists(link));
+        Assert.False(File.Exists(Path.Combine(dst.Path, "Show", "extra.bin")));
+    }
+
+    [Fact]
+    public async Task A_folder_of_the_origin_that_cannot_be_read_deletes_nothing()
+    {
+        if (OperatingSystem.IsWindows()) return;   // los permisos se quitan de otra forma
+        var (src, dst, show) = Setup();
+        using var _ = src; using var __ = dst;
+        dst.File("Show/s1/e1.bin", 70_000, seed: 3);
+        var locked = Path.Combine(show, "s1");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            await using var engine = CopyEngine.Create();
+            var target = engine.AddTarget(dst.Path);
+            var options = new CopyOptions { Mode = CopyMode.Mirror };
+
+            Assert.Equal(ReasonCode.SourceIncomplete, Assert.Single(engine.PlanSync([show], [target], options)).RefusedCode);
+            var result = await engine.Copy([show], [target], options).Completion.WaitAsync(Timeout, Ct);
+
+            Assert.True(result.Failed > 0);
+            Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "s1", "e1.bin")));
+            Assert.True(File.Exists(Path.Combine(dst.Path, "Show", "extra.bin")));
+            // Copiar sin borrar sigue igual: se salta lo que no puede leer y copia el resto.
+            Assert.True((await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct)).Completed > 0);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    /// <summary>macOS lista en exFAT y FAT los acentos descompuestos y sin el BOM inicial: es el mismo fichero, no sobra.</summary>
+    [Fact]
+    public void A_name_the_disk_lists_another_way_is_not_extra()
+    {
+        using var src = new TempDir("src");
+        var name = "Canci\u00f3n.mp3";
+        var file = src.File($"Show/{name}", 10, seed: 1);
+        src.File("Show/\uFEFFnota.txt", 10, seed: 2);
+        var show = Path.Combine(src.Path, "Show");
+        var texts = new Internal.Texts(System.Globalization.CultureInfo.InvariantCulture);
+        var files = Directory.EnumerateFiles(show).Select(f => new SourceFile(f, 10, File.GetLastWriteTimeUtc(f), "/", show)).ToList();
+        var root = Path.Combine(src.Path, "usb");
+        var tree = new ListingTree([
+            Path.Combine(root, "Show", name.Normalize(System.Text.NormalizationForm.FormD)),
+            Path.Combine(root, "Show", "nota.txt"),
+            Path.Combine(root, "Show", "sobra.txt")]);
+
+        var work = Internal.SyncPlanner.Compute(tree, [show], files, root, Structure.NoStructure,
+            new CopyOptions { Mode = CopyMode.Mirror }, _ => "/", _ => false, copyEmpty: false, texts);
+
+        Assert.Equal([Path.Combine(root, "Show", "sobra.txt")], work.Delete.Select(d => d.Path));
+        Assert.True(File.Exists(file));
+    }
+
+    /// <summary>Un destino que solo lista: cada nombre tal como lo daría el disco.</summary>
+    private sealed class ListingTree(IReadOnlyList<string> paths) : Internal.ITargetTree
+    {
+        public bool CanMove => true;
+        public IEnumerable<(string Path, long Length, DateTime Written)> Files(string scope) => paths.Select(p => (p, 10L, DateTime.UtcNow));
+        public IReadOnlyList<TargetFileStat?> Stat(IReadOnlyList<string> wanted) => [.. wanted.Select(_ => (TargetFileStat?)null)];
+        public void Move(string from, string to) => throw new NotSupportedException();
+        public void Delete(string path) => throw new NotSupportedException();
+        public void RemoveEmptyFolders(string scope) => throw new NotSupportedException();
+    }
 }

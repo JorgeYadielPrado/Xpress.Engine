@@ -46,7 +46,7 @@ public sealed partial class CopyEngine
             if (!target.IsConnected) return SyncRefused(target, Texts.Reason(ReasonCode.TargetNotConnected));
             root = target.Root;
             // Lo que otro trabajo está copiando ahí no se toca.
-            busy = _state.ActiveDestinations.Keys.ToHashSet(Planner.PathComparer);
+            busy = _state.ActiveDestinations.Keys.ToHashSet(DeviceNameComparer.Instance);
         }
         try
         {
@@ -110,8 +110,19 @@ public sealed partial class CopyEngine
         var list = paths.ToList();
         var volumes = VolumeResolver.Snapshot();
         string VolumeFor(string path) => volumes.VolumeOf(path);
-        var files = Planner.Expand(list, VolumeFor, FileFilter, Texts);
-        return [.. to.Distinct().Select(target =>
+        var targets = to.Distinct().ToList();
+        List<SourceFile> files;
+        try
+        {
+            files = Planner.Expand(list, VolumeFor, FileFilter, Texts, strict: options.Mode != CopyMode.Copy);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException and not FileNotFoundException)
+        {
+            // Lo mismo que hará la copia: el origen no se ve entero, no se borra nada.
+            var why = Texts.Reason(ReasonCode.SourceIncomplete);
+            return [.. targets.Select(t => new SyncPlan(t.Id, t.Root, [], [], [], [], why.Text) { RefusedCode = why.Code })];
+        }
+        return [.. targets.Select(target =>
         {
             if (options.Mode == CopyMode.Copy) return PlanCopy(target, files, options);
             var work = ComputeSync(target, list, files, options, VolumeFor);
