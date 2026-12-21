@@ -16,6 +16,7 @@ internal sealed class JobsFeature
     {
         routes.Command<StartJob>(OnStart);
         routes.Request<AddToJob, bool>(OnAdd);
+        routes.Fact<FixedToPlan>((f, _) => _jobs[f.Id] = new JobState { Targets = [f.Target], Options = f.Options, Planning = 1 });
         routes.Request<CloseJobs, int>(OnClose);
         routes.Fact<FilesPlanned>(OnFilesPlanned);
         routes.Fact<TransferEnded>(OnEnded);
@@ -53,6 +54,7 @@ internal sealed class JobsFeature
             case Ending.Skipped: job.Skipped++; break;
             case Ending.Failed: job.Failed++; break;
             case Ending.Cancelled: job.Cancelled++; break;
+            case Ending.NoRoom: job.NoRoom++; break;
         }
         TryFinish(fact.Transfer.JobId, job, turn);
     }

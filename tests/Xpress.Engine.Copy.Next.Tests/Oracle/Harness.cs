@@ -40,6 +40,12 @@ public sealed record EngineSetup
     /// <summary>Desenchufar a voluntad: con la raíz de un destino, true mientras su dispositivo «no está».</summary>
     public Func<string, bool>? Unplugged { get; init; }
 
+    /// <summary>El espacio libre de cada raíz (null: el del sistema); su respuesta null es «no se sabe».</summary>
+    public Func<string, long?>? FreeSpace { get; init; }
+
+    /// <summary>Cada cuánto se mira si ya hay sitio para lo que no cupo; null deja el del motor.</summary>
+    public TimeSpan? FreeSpaceInterval { get; init; }
+
     /// <summary>Cuánto se vigila un destino tras un error antes de contar el intento; null deja el del motor.</summary>
     public TimeSpan? DeviceProbeWindow { get; init; }
 }
@@ -106,6 +112,9 @@ public sealed record TargetSetup
     /// <summary>Sin marca de sesión en su raíz (por defecto, se deja).</summary>
     public bool NoSessionMarker { get; init; }
 
+    /// <summary>Lo que no cabe solo entra cuando se pide (por defecto, solo).</summary>
+    public bool ManualNoRoom { get; init; }
+
     /// <summary>Datos del dispositivo (clave, valor): sin marca, lo reconocen si vuelve en otra ruta.</summary>
     public IReadOnlyList<(string Key, string Value)>? Identity { get; init; }
 }
@@ -136,7 +145,7 @@ public sealed record CopySetup
 }
 
 /// <summary>El resultado de una tirada: cuántas transferencias acabaron de cada forma.</summary>
-public sealed record Outcome(int Completed, int Skipped, int Failed, int Cancelled);
+public sealed record Outcome(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0);
 
 /// <summary>Una fila de la lista de trabajo vista desde fuera. <paramref name="Id"/> es el id del motor que la dio.</summary>
 public sealed record WorkRow(object Id, string Path, string State, bool First);
@@ -227,6 +236,15 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Cuántos ficheros tiene la lista de un destino.</summary>
     Task<int> WorkCountAsync(TargetRef target);
+
+    /// <summary>Lo que no cupo en un destino, en orden.</summary>
+    Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target);
+
+    /// <summary>Vuelve a planificar lo que no cupo; null si no había nada.</summary>
+    Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target);
+
+    /// <summary>Vacía la lista de lo que no cupo. Contesta cuántos había.</summary>
+    Task<int> ClearNoRoomAsync(TargetRef target);
 
     /// <summary>Copia primero un fichero que espera.</summary>
     Task<bool> CopyFirstAsync(TargetRef target, object id);

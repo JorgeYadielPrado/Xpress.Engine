@@ -37,6 +37,12 @@ internal sealed record TargetConfig
     public SmallFileCopy SmallFiles { get; init; } = SmallFileCopy.Direct;
 
     /// <summary>
+    /// Lo que no cabe entra solo cuando hay sitio (alguien borró algo). Si no, espera a que se pida. Por
+    /// defecto, sí.
+    /// </summary>
+    public bool AutoRequeueNoRoom { get; init; } = true;
+
+    /// <summary>
     /// Deja la marca de sesión en la raíz antes del primer fichero (y se queda al terminar): reconoce el
     /// dispositivo con certeza si se desconecta y vuelve. Por defecto, sí.
     /// </summary>

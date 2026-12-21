@@ -4,4 +4,27 @@ namespace Xpress.Engine.Copy.Next.Core;
 /// Lo que necesita un trabajador que sondea con plazo: a dónde contesta, dónde sigue su trabajo, dónde
 /// se dejan las sondas colgadas (cerrar no las espera), los plazos y la hora.
 /// </summary>
-internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWork Abandoned, EngineTimings Timings, TimeProvider Time);
+internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWork Abandoned, EngineTimings Timings, TimeProvider Time)
+{
+    /// <summary>
+    /// Corre una sonda con plazo (<see cref="EngineTimings.ProbeTimeout"/>). Si no contesta, se abandona y
+    /// se sigue vigilando aparte. Un error de disco es una respuesta: el valor vacío.
+    /// </summary>
+    public async Task<(bool Answered, T? Value)> TryAsync<T>(Func<T> probe)
+    {
+        var running = Task.Run(probe);
+        try
+        {
+            return (true, await running.WaitAsync(Timings.ProbeTimeout, Time).ConfigureAwait(false));
+        }
+        catch (TimeoutException)
+        {
+            Abandoned.Track(running);
+            return (false, default);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (true, default);
+        }
+    }
+}

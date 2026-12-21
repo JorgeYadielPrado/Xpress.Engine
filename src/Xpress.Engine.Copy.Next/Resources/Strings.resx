@@ -40,6 +40,7 @@
   <data name="PlanBatchPositive" xml:space="preserve"><value>PlanBatch must be greater than 0.</value></data>
   <data name="StallTimeoutPositive" xml:space="preserve"><value>StallTimeout must be positive.</value></data>
   <data name="Reason_Stalled" xml:space="preserve"><value>No response from the disk for {0} s: the attempt is abandoned and retried.</value></data>
+  <data name="Reason_NoRoom" xml:space="preserve"><value>It does not fit in the free space of the target.</value></data>
   <data name="Reason_SourceUnavailable" xml:space="preserve"><value>The source is not responding: the file waits for it to come back.</value></data>
   <data name="SessionMarkerValidityPositive" xml:space="preserve"><value>The validity of a session marker must be greater than zero.</value></data>
   <data name="TargetHasWork" xml:space="preserve"><value>The target still has work open: finish it or cancel it first.</value></data>

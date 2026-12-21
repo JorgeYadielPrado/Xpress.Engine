@@ -9,18 +9,12 @@ namespace Xpress.Engine.Copy.Next.Features.Connection;
 /// </summary>
 internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
 {
-    private readonly IInbox inbox = kit.Inbox;
-    private readonly BackgroundWork work = kit.Work;
-    private readonly BackgroundWork abandoned = kit.Abandoned;
-    private readonly EngineTimings timings = kit.Timings;
-    private readonly TimeProvider time = kit.Time;
-
     public void Register(Routes routes)
     {
-        routes.Effect<WatchTargets>(watch => work.Track(WatchAsync(watch.Looks)));
-        routes.Effect<CheckDevice>(check => work.Track(CheckAsync(check)));
-        routes.Effect<WriteMarker>(write => work.Track(WriteMarkerAsync(write)));
-        routes.Effect<CleanParts>(clean => work.Track(TimedAsync(() =>
+        routes.Effect<WatchTargets>(watch => kit.Work.Track(WatchAsync(watch.Looks)));
+        routes.Effect<CheckDevice>(check => kit.Work.Track(CheckAsync(check)));
+        routes.Effect<WriteMarker>(write => kit.Work.Track(WriteMarkerAsync(write)));
+        routes.Effect<CleanParts>(clean => kit.Work.Track(kit.TryAsync(() =>
         {
             foreach (var part in clean.Parts)
             {
@@ -37,12 +31,12 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
     private async Task WatchAsync(IReadOnlyList<TargetLook> looks)
     {
         var seen = await Task.WhenAll(looks.Select(LookAsync)).ConfigureAwait(false);
-        inbox.Post(new TargetsWatched(seen));
+        kit.Inbox.Post(new TargetsWatched(seen));
     }
 
     private async Task<TargetSeen> LookAsync(TargetLook look)
     {
-        var (answered, seen) = await TimedAsync(() => See(look)).ConfigureAwait(false);
+        var (answered, seen) = await kit.TryAsync(() => See(look)).ConfigureAwait(false);
         return answered && seen is not null ? seen : new TargetSeen(look.Target, RootAnswer.Unknown, false, null, false);
     }
 
@@ -63,24 +57,24 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
     /// <summary>Vigila el destino durante el plazo: en cuanto deja de responder, se desconectó.</summary>
     private async Task CheckAsync(CheckDevice check)
     {
-        var until = time.GetUtcNow() + timings.DeviceProbeWindow;
+        var until = kit.Time.GetUtcNow() + kit.Timings.DeviceProbeWindow;
         while (true)
         {
-            var (answered, responds) = await TimedAsync(() => devices.Responds(check.Root)).ConfigureAwait(false);
+            var (answered, responds) = await kit.TryAsync(() => devices.Responds(check.Root)).ConfigureAwait(false);
             if (!answered || !responds)
             {
-                inbox.Post(new DeviceChecked(check.Target, Responds: false));
+                kit.Inbox.Post(new DeviceChecked(check.Target, Responds: false));
                 return;
             }
-            if (time.GetUtcNow() >= until) break;
-            await Task.Delay(timings.DeviceProbeEvery, time).ConfigureAwait(false);
+            if (kit.Time.GetUtcNow() >= until) break;
+            await Task.Delay(kit.Timings.DeviceProbeEvery, kit.Time).ConfigureAwait(false);
         }
-        inbox.Post(new DeviceChecked(check.Target, Responds: true));
+        kit.Inbox.Post(new DeviceChecked(check.Target, Responds: true));
     }
 
     private async Task WriteMarkerAsync(WriteMarker write)
     {
-        var (answered, written) = await TimedAsync(() =>
+        var (answered, written) = await kit.TryAsync(() =>
         {
             try
             {
@@ -92,25 +86,6 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
                 return false;
             }
         }).ConfigureAwait(false);
-        inbox.Post(new MarkerWritten(write.Target, answered && written));
-    }
-
-    /// <summary>Corre una sonda con plazo; si no contesta, se abandona (y se sigue vigilando aparte).</summary>
-    private async Task<(bool Answered, T? Value)> TimedAsync<T>(Func<T> probe)
-    {
-        var running = Task.Run(probe);
-        try
-        {
-            return (true, await running.WaitAsync(timings.ProbeTimeout, time).ConfigureAwait(false));
-        }
-        catch (TimeoutException)
-        {
-            abandoned.Track(running);
-            return (false, default);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return (true, default);
-        }
+        kit.Inbox.Post(new MarkerWritten(write.Target, answered && written));
     }
 }

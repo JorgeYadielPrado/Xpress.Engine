@@ -231,6 +231,9 @@ internal sealed record EngineTimings
     /// <summary>Durante esa vigilancia, cada cuánto se le pregunta. Por defecto 200 ms.</summary>
     public TimeSpan DeviceProbeEvery { get; init; } = TimeSpan.FromMilliseconds(200);
 
+    /// <summary>Con algo en «No caben» que entra solo, cada cuánto se mira el espacio libre. Por defecto 5 s.</summary>
+    public TimeSpan FreeSpaceInterval { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>Tras una sonda de destino colgada, cuánto se espera antes de volver a sondearlo. Por defecto 10 s.</summary>
     public TimeSpan ProbeBackoff { get; init; } = TimeSpan.FromSeconds(10);
 }

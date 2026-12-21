@@ -20,5 +20,14 @@ internal sealed record AddToJob(JobId Id, IReadOnlyList<string> Paths) : IReques
 /// <summary>Hay rutas de una tirada que planificar (al empezarla o al añadirle).</summary>
 internal sealed record PathsToPlan(JobId Id, IReadOnlyList<string> Paths, IReadOnlyList<TargetId> Targets, CopyOptions Options) : IFact;
 
+/// <summary>Un fichero que ya se sabe dónde va en su destino.</summary>
+internal sealed record FixedFile(string Source, string Relative);
+
+/// <summary>
+/// Empieza una tirada de ficheros con su sitio ya decidido (lo de «No caben» que vuelve): se miran otra
+/// vez en el origen y se planifican como cualquier otra, detrás de las tiradas de antes.
+/// </summary>
+internal sealed record FixedToPlan(JobId Id, TargetId Target, IReadOnlyList<FixedFile> Files, CopyOptions Options) : IFact;
+
 /// <summary>La tirada terminó: todo lo suyo acabó de una forma u otra.</summary>
 internal sealed record JobEnded(JobId Id, JobResult Result) : IFact;

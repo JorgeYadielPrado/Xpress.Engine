@@ -17,8 +17,9 @@ internal sealed class JobState
     public int Skipped { get; set; }
     public int Failed { get; set; }
     public int Cancelled { get; set; }
+    public int NoRoom { get; set; }
 
     public bool CanFinish => Planning == 0 && Open == 0;
 
-    public JobResult Result => new(Completed, Skipped, Failed, Cancelled);
+    public JobResult Result => new(Completed, Skipped, Failed, Cancelled, NoRoom);
 }

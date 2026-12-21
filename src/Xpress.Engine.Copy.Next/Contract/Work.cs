@@ -14,7 +14,16 @@ internal enum WorkState
 
     /// <summary>No se pudo copiar.</summary>
     Failed,
+
+    /// <summary>No cabe en el destino: espera en «No caben» a que haya sitio.</summary>
+    NoRoom,
 }
+
+/// <summary>Un fichero que no cupo en un destino.</summary>
+/// <param name="Id">Su fila en la lista de trabajo (para quitarlo).</param>
+/// <param name="Path">Su ruta dentro del destino.</param>
+/// <param name="Source">El fichero de origen.</param>
+internal sealed record NoRoomItem(TransferId Id, string Path, string Source, long Length);
 
 /// <summary>Un fichero de la lista de trabajo de un destino.</summary>
 /// <param name="Id">Su transferencia (para cancelarla, adelantarla o quitarla); 0 si ya está en el destino.</param>

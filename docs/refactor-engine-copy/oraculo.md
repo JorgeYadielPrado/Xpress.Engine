@@ -315,6 +315,34 @@ quitan cuando vuelve.
 Nuevo, en los dos motores: un parcial que se fue con el disco se quita al volver. Pruebas puras:
 `Features/TargetRulesTests`.
 
+## F6: no cabe
+
+Hecho: entre planificar y encolar hay un paso, la feature `NoRoom`. Cada lote planificado espera a que se
+mida el espacio de sus destinos (con plazo) y se corta en orden (`NoRoomRules`, puro): desde el primero que
+no cabe, ese y los que lo siguen quedan en «No caben» de ese destino, sin tocar a los demás. No es un fallo:
+`Ending.NoRoom`, `JobResult.NoRoom`, `WorkState.NoRoom` y un solo aviso por tirada y destino
+(`FilesNoRoom`). Los lotes se admiten de uno en uno y en orden, con lo ya encolado contado contra el
+espacio. Una medida solo vale si nada empezó ni acabó mientras se tomaba; con un parcial abierto, solo si
+dice más. Sin saber el espacio, no se corta nada. Lo que espera vuelve a planificarse en una tirada nueva
+con sus mismas rutas (`FixedToPlan`, que servirá para clonar en F8): a mano, o solo
+(`TargetConfig.AutoRequeueNoRoom`) cuando cabe el primero, mirado cada `EngineTimings.FreeSpaceInterval`, al
+quedar el destino sin trabajo y al volver.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `NoRoomTests.What_does_not_fit_…`, `What_is_already_queued_…`, `Requeue_by_hand_…`, `With_auto_requeue_off_…`, `The_list_can_be_trimmed_…`, `Without_known_free_space_everything_is_queued` | `NoRoomScenarios` | portado (los dos motores) |
+| `NoRoomTests.No_room_enters_by_itself_…`, `Deleting_from_outside_…` | `NoRoomScenarios.When_free_space_grows_…` | portado (los dos motores) |
+| `NoRoomTests.A_drop_is_queued_and_copied_in_natural_order` | `NoRoomScenarios` | portado (los dos motores) |
+| `FreeSpaceSamplingTests.A_low_reading_while_writing_…`, `Deleting_outside_while_writing_…` | `Features/NoRoomRulesTests` | portado como cuenta pura |
+| `NoRoomTests.Moving_keeps_the_source_that_did_not_fit` | — | con mover (F7) |
+| `NoRoomTests.The_list_survives_the_journal` | — | con el diario (F9) |
+| Borrar desde la app (`Deleting_on_the_target_…`, `Deleting_from_the_app_…`) | — | con el explorador (F10) |
+| `The_snapshot_says_the_free_space_left_…`, `Without_known_free_space_there_is_no_free_after`, resto de `FreeSpaceSamplingTests` | — | con la foto y el libre que se ve (F11) |
+
+Nuevos, en los dos motores: un disco lleno no corta a los demás; lo que esperaba y perdió su origen sale de
+la lista. Arreglado de F5b: lo planificado para la raíz vieja de un disco que volvió en otra ocupaba la ruta
+equivocada y podía haber dos copias hacia el mismo fichero (`Features/TransfersTests`).
+
 ## Salida de F2a: varios discos igual de rápido
 
 `Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD al 89 %, Debug; tres rondas

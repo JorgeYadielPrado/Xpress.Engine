@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -20,7 +21,7 @@ internal sealed class TransfersFeature
 
     public void Register(Routes routes)
     {
-        routes.Fact<FilesPlanned>(OnPlanned);
+        routes.Fact<FilesAdmitted>(OnAdmitted);
         routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
         routes.Fact<TargetCameBack>(OnCameBack);
         routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
@@ -43,9 +44,10 @@ internal sealed class TransfersFeature
         routes.Command<SourceLooked>(OnSourceLooked);
     }
 
-    private void OnPlanned(FilesPlanned plan, Turn turn)
+    private void OnAdmitted(FilesAdmitted plan, Turn turn)
     {
         var queued = new List<QueuedTransfer>(plan.Files.Count);
+        var outside = new List<TransferEnded>();   // lo que no cabe va detrás de lo que sí (así se cortó)
         foreach (var file in plan.Files)
         {
             // A su raíz de ahora: si volvió en otra mientras se planificaba, lo planificado va a la nueva.
@@ -56,17 +58,20 @@ internal sealed class TransfersFeature
                 turn.Publish(new TransferEnded(info, file.Relative, Ending.Cancelled, null, null, WasQueued: false));
                 continue;
             }
-            var skip = file.Skip ?? (_state.BusyDestinations.Contains(file.Destination) ? ReasonCode.AlreadyQueued : null);
+            var skip = file.Skip ?? (_state.BusyDestinations.Contains(destination) ? ReasonCode.AlreadyQueued : null);
             if (skip is { } code)
             {
-                turn.Publish(new TransferEnded(info, file.Relative, Ending.Skipped, code, null, WasQueued: false));
+                if (code == ReasonCode.NoRoom) outside.Add(new TransferEnded(info, file.Relative, Ending.NoRoom, code, null, WasQueued: false));
+                else turn.Publish(new TransferEnded(info, file.Relative, Ending.Skipped, code, null, WasQueued: false));
                 continue;
             }
             _state.Open[info.Id] = new OpenTransfer(info, file.Relative);
-            _state.BusyDestinations.Add(file.Destination);
+            _state.BusyDestinations.Add(destination);
             queued.Add(new QueuedTransfer(info, file.Relative, file.Source.Volume));
         }
         if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
+        foreach (var ended in outside) turn.Publish(ended);
+        turn.Publish(new FilesTaken(plan.Scan, plan.Last));
     }
 
     /// <summary>Volvió en otra raíz: lo suyo abierto va a la nueva (nada de él se está copiando).</summary>

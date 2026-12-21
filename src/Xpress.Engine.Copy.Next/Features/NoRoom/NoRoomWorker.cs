@@ -1,0 +1,16 @@
+using Xpress.Engine.Copy.Next.Core;
+
+namespace Xpress.Engine.Copy.Next.Features.NoRoom;
+
+/// <summary>Pregunta el espacio libre de unos destinos, con plazo. Contesta siempre: lo que no se sabe, null.</summary>
+internal sealed class NoRoomWorker(ProbeKit kit, IDeviceProbe devices)
+{
+    public void Register(Routes routes) => routes.Effect<MeasureFree>(measure => kit.Work.Track(MeasureAsync(measure)));
+
+    private async Task MeasureAsync(MeasureFree measure)
+    {
+        var free = await Task.WhenAll(measure.Looks.Select(async look =>
+            (look, (await kit.TryAsync(() => devices.FreeSpace(look.Root)).ConfigureAwait(false)).Value))).ConfigureAwait(false);
+        kit.Inbox.Post(new FreeMeasured(measure.Ticket, free));
+    }
+}

@@ -6,6 +6,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Oracle;
 internal sealed class OldEngine : IEngineUnderTest
 {
     private readonly Old.CopyEngine _engine;
+    private readonly Func<string, long?>? _freeSpace;
 
     public OldEngine(EngineSetup setup)
     {
@@ -38,6 +39,8 @@ internal sealed class OldEngine : IEngineUnderTest
         _engine = Old.CopyEngine.Create(options, services);
         if (setup.SourceProbeEvery is { } every) SetTiming(_engine, every, "ProbeBackoff", "NetworkProbeWindow");
         if (setup.DeviceProbeWindow is { } window) SetTiming(_engine, window, "DeviceProbeWindow");
+        if (setup.FreeSpaceInterval is { } interval) SetTiming(_engine, interval, "FreeSpaceInterval");
+        _freeSpace = setup.FreeSpace;
         if (setup.SourceWaitLimit is { } limit) SetTiming(_engine, limit, "SourceWaitLimit");
         _watching = WatchAsync(_stop.Token);
     }
@@ -92,6 +95,14 @@ internal sealed class OldEngine : IEngineUnderTest
 
     public Task<int> WorkCountAsync(TargetRef target) => Task.FromResult(Work(target).Count);
 
+    public Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target) =>
+        Task.FromResult<IReadOnlyList<WorkRow>>([.. Work(target).GetNoRoom().Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))]);
+
+    public Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target) =>
+        Task.FromResult<IJobUnderTest?>(Work(target).RequeueNoRoom() is { } job ? new Job(job) : null);
+
+    public Task<int> ClearNoRoomAsync(TargetRef target) => Task.FromResult(Work(target).ClearNoRoom());
+
     public Task<bool> CopyFirstAsync(TargetRef target, object id) => Task.FromResult(Work(target).CopyFirst((long)id));
 
     public Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids) =>
@@ -115,10 +126,14 @@ internal sealed class OldEngine : IEngineUnderTest
             Read = setup.Isolated ? Old.Read.Isolated() : Old.Read.Shared(),
             SmallFiles = setup.SmallFilesShared ? Old.SmallFileCopy.Shared : Old.SmallFileCopy.Direct,
             SessionMarker = !setup.NoSessionMarker,
+            AutoRequeueNoRoom = !setup.ManualNoRoom,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         var identity = setup.Identity is { } pairs ? Old.DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;
-        return Task.FromResult(new TargetRef(_engine.AddTarget(root, config, identity), root));
+        var target = _freeSpace is { } free
+            ? _engine.AddTarget(new SpaceDriver(root, free), config, identity)
+            : _engine.AddTarget(root, config, identity);
+        return Task.FromResult(new TargetRef(target, root));
     }
 
     public Task<bool> IsConnectedAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).IsConnected);
@@ -209,7 +224,7 @@ internal sealed class OldEngine : IEngineUnderTest
         private static async Task<Outcome> Map(Task<Old.JobResult> completion)
         {
             var r = await completion.ConfigureAwait(false);
-            return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled);
+            return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled, r.NoRoom);
         }
 
         public static Observed Observe(Old.CopyEvent e) => e switch
@@ -219,6 +234,8 @@ internal sealed class OldEngine : IEngineUnderTest
             Old.FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             Old.FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             Old.FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
+            Old.FilesNoRoom n => new Observed("FilesNoRoom", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            Old.NoRoomRequeued n => new Observed("NoRoomRequeued", n.Auto ? "Auto" : "Manual", null, n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             Old.TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             Old.TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
             Old.ReconnectAmbiguous a => new Observed("ReconnectAmbiguous", a.CandidateTargetIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null),
@@ -247,6 +264,23 @@ internal sealed class OldEngine : IEngineUnderTest
         public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
 
         public Task BeforeWriteAsync(Old.Target target, int size) => tap.WriteAsync(target.Root);
+    }
+
+    /// <summary>El driver de serie con el espacio libre que diga la prueba.</summary>
+    private sealed class SpaceDriver(string root, Func<string, long?> free) : Old.ITargetDriver
+    {
+        private readonly Old.FileSystemTargetDriver _inner = new(root);
+        public string Root => _inner.Root;
+        public Old.TargetDriverCapabilities Capabilities => _inner.Capabilities;
+        public bool RootExists() => _inner.RootExists();
+        public bool Responds() => _inner.Responds();
+        public long? FreeSpace() => free(root);
+        public IReadOnlyList<Old.TargetFileStat?> Stat(IReadOnlyList<string> paths) => _inner.Stat(paths);
+        public Old.ITargetPart OpenPart(Old.TargetPartRequest request, Action<string>? abandoned = null) => _inner.OpenPart(request, abandoned);
+        public bool DeletePart(string path) => _inner.DeletePart(path);
+        public Guid? ReadMarker() => _inner.ReadMarker();
+        public void WriteMarker(Guid sessionId) => _inner.WriteMarker(sessionId);
+        public void DeleteMarker() => _inner.DeleteMarker();
     }
 
     private sealed class Unpluggable(Func<string, bool> unplugged) : Old.IDeviceProbe

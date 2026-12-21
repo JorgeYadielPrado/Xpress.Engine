@@ -15,6 +15,9 @@ internal interface IDeviceProbe
     /// «existiendo» un momento, pero ya no deja leerla.
     /// </summary>
     bool Responds(string root);
+
+    /// <summary>Bytes libres del destino, o null si no se sabe (entonces no se corta nada por espacio).</summary>
+    long? FreeSpace(string root);
 }
 
 /// <summary>La sonda de serie: el sistema de ficheros.</summary>
@@ -27,6 +30,15 @@ internal sealed class SystemDevices : IDeviceProbe
     }
 
     public bool RootExists(string root) => Directory.Exists(root);
+
+    public long? FreeSpace(string root)
+    {
+        try { return new DriveInfo(root).AvailableFreeSpace; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;   // una carpeta de red en Windows, o un disco que se va: no se sabe
+        }
+    }
 
     public bool Responds(string root)
     {

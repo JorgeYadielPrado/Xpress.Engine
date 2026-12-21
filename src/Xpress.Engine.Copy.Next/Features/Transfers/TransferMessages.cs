@@ -3,7 +3,7 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
 
 /// <summary>Cómo acabó una transferencia. Solo hay un camino de cierre: <see cref="TransferEnded"/>.</summary>
-internal enum Ending { Completed, Skipped, Failed, Cancelled }
+internal enum Ending { Completed, Skipped, Failed, Cancelled, NoRoom }
 
 /// <summary>Una transferencia en cola, con lo que hace falta para copiarla.</summary>
 internal sealed record QueuedTransfer(TransferInfo Transfer, string Relative, string Volume);
@@ -13,6 +13,12 @@ internal sealed record QueuedTransfer(TransferInfo Transfer, string Relative, st
 /// reparte ve juntos los destinos de un mismo fichero (y puede leerlo una sola vez para todos).
 /// </summary>
 internal sealed record TransfersQueued(IReadOnlyList<QueuedTransfer> Transfers) : IFact;
+
+/// <summary>
+/// Se atendió lo admitido de un recorrido: lo que entra en cola ya se publicó. Quien admite puede seguir
+/// con lo siguiente, con todo lo anterior contado.
+/// </summary>
+internal sealed record FilesTaken(long Scan, bool Last) : IFact;
 
 /// <summary>Empezó a copiarse (lo publica quien la reparte).</summary>
 internal sealed record TransferStarted(TransferInfo Transfer) : IFact;

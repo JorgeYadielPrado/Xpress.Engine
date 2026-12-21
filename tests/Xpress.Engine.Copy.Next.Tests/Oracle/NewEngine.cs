@@ -13,7 +13,7 @@ internal sealed class NewEngine : IEngineUnderTest
             Volumes = setup.VolumeOf is { } of ? new MappedVolume(of) : setup.VolumeRoot is { } root ? new FixedVolume(root) : null,
             Memory = setup.Memory?.FreeRam is { } free ? new FixedFreeRam(free) : null,
             Throttle = setup.Tap is { } tap ? new Tapped(tap, id => _roots.GetValueOrDefault(id, "")) : null,
-            Devices = setup.Unplugged is { } unplugged ? new Unpluggable(unplugged) : null,
+            Devices = setup.Unplugged is null && setup.FreeSpace is null ? null : new Simulated(setup.Unplugged ?? (_ => false), setup.FreeSpace ?? SystemDevices.Instance.FreeSpace),
         };
         var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
@@ -21,6 +21,7 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.SourceProbeEvery is { } every) options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
         if (setup.DeviceProbeWindow is { } window) options = options with { Timings = options.Timings with { DeviceProbeWindow = window } };
+        if (setup.FreeSpaceInterval is { } interval) options = options with { Timings = options.Timings with { FreeSpaceInterval = interval } };
         if (setup.SourceWaitLimit is { } limit) options = options with { Timings = options.Timings with { SourceWaitLimit = limit } };
         if (setup.Memory is { } m)
         {
@@ -74,6 +75,14 @@ internal sealed class NewEngine : IEngineUnderTest
 
     public Task<int> WorkCountAsync(TargetRef target) => _engine.WorkCountAsync((TargetId)target.Handle);
 
+    public async Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target) =>
+        [.. (await _engine.NoRoomAsync((TargetId)target.Handle)).Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))];
+
+    public async Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target) =>
+        await _engine.RequeueNoRoomAsync((TargetId)target.Handle) is { } job ? new Job(job) : null;
+
+    public Task<int> ClearNoRoomAsync(TargetRef target) => _engine.ClearNoRoomAsync((TargetId)target.Handle);
+
     public Task<bool> CopyFirstAsync(TargetRef target, object id) => _engine.CopyFirstAsync((TargetId)target.Handle, (TransferId)id);
 
     public Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids) =>
@@ -97,6 +106,7 @@ internal sealed class NewEngine : IEngineUnderTest
             Read = setup.Isolated ? ReadMode.Isolated : ReadMode.Shared,
             SmallFiles = setup.SmallFilesShared ? SmallFileCopy.Shared : SmallFileCopy.Direct,
             SessionMarker = !setup.NoSessionMarker,
+            AutoRequeueNoRoom = !setup.ManualNoRoom,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         var identity = setup.Identity is { } pairs ? DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;
@@ -181,7 +191,7 @@ internal sealed class NewEngine : IEngineUnderTest
         private static async Task<Outcome> Map(Task<JobResult> completion)
         {
             var r = await completion.ConfigureAwait(false);
-            return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled);
+            return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled, r.NoRoom);
         }
 
         public static Observed Observe(CopyEvent e) => e switch
@@ -191,6 +201,8 @@ internal sealed class NewEngine : IEngineUnderTest
             FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
+            FilesNoRoom n => new Observed("FilesNoRoom", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            NoRoomRequeued n => new Observed("NoRoomRequeued", n.Auto ? "Auto" : "Manual", null, n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
             ReconnectAmbiguous a => new Observed("ReconnectAmbiguous", a.Candidates.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null),
@@ -221,8 +233,10 @@ internal sealed class NewEngine : IEngineUnderTest
         public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync(rootOf(target));
     }
 
-    private sealed class Unpluggable(Func<string, bool> unplugged) : IDeviceProbe
+    private sealed class Simulated(Func<string, bool> unplugged, Func<string, long?> freeSpace) : IDeviceProbe
     {
+        public long? FreeSpace(string root) => freeSpace(root);
+
         public bool RootExists(string root) => !unplugged(root) && SystemDevices.Instance.RootExists(root);
 
         public bool Responds(string root) => !unplugged(root) && SystemDevices.Instance.Responds(root);

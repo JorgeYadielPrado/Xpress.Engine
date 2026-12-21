@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Jobs;
 
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 
@@ -21,8 +22,9 @@ internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail)
 internal sealed record ScanTarget(TargetId Id, string Root, Structure Structure);
 
 /// <summary>Recorrer lo tirado y mirar los destinos (E/S: lo hace el trabajador de planificación).</summary>
+/// <param name="Fixed">En vez de recorrer rutas, estos ficheros, cada uno a su sitio ya decidido.</param>
 /// <param name="Scan">Cuál de los recorridos de la tirada (una tirada puede tener varios: lo añadido).</param>
-internal sealed record ScanSources(JobId Job, long Scan, IReadOnlyList<string> Paths, IReadOnlyList<ScanTarget> Targets, bool OnlyFiles, bool LookAtTargets) : IEffect;
+internal sealed record ScanSources(JobId Job, long Scan, IReadOnlyList<string> Paths, IReadOnlyList<ScanTarget> Targets, bool OnlyFiles, bool LookAtTargets, IReadOnlyList<FixedFile>? Fixed = null) : IEffect;
 
 /// <summary>
 /// Lo recorrido, en orden natural: un lote o, con <paramref name="Last"/>, lo que quedaba y lo que falló.
@@ -33,8 +35,12 @@ internal sealed record SourcesScanned(JobId Job, long Scan, IReadOnlyList<Scanne
 /// <summary>Lo decidido para un fichero en un destino: copiarlo (Skip null) u omitirlo con su razón.</summary>
 internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Relative, string Destination, ReasonCode? Skip);
 
-/// <summary>Lo que hay que hacer con lo tirado, destino a destino y en su orden.</summary>
-internal sealed record FilesPlanned(JobId Job, IReadOnlyList<PlannedFile> Files) : IFact;
+/// <summary>
+/// Lo que hay que hacer con lo tirado, destino a destino y en su orden. Falta ver si cabe: lo que se
+/// encola sale de <c>FilesAdmitted</c>.
+/// </summary>
+/// <param name="Last">Con esto termina el recorrido (con lotes, el último).</param>
+internal sealed record FilesPlanned(JobId Job, IReadOnlyList<PlannedFile> Files, long Scan = 0, bool Last = true) : IFact;
 
 /// <summary>Se planificó un recorrido de la tirada (lo que falló al recorrer va aparte).</summary>
 internal sealed record PlanFinished(JobId JobId, IReadOnlyList<ScanFailure> Failures) : IFact;

@@ -20,6 +20,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
         routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
         routes.Fact<TargetCameBack>((f, _) => _roots[f.Target] = f.NewRoot);
         routes.Fact<PathsToPlan>(OnPathsToPlan);
+        routes.Fact<FixedToPlan>(OnFixed);
         routes.Command<SourcesScanned>(OnScanned);
     }
 
@@ -33,11 +34,20 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
         turn.Run(new ScanSources(job.Id, scan, job.Paths, targets, job.Options.OnlyFiles, job.Options.SkipIdentical));
     }
 
+    private void OnFixed(FixedToPlan job, Turn turn)
+    {
+        List<TargetId> known = _roots.ContainsKey(job.Target) ? [job.Target] : [];
+        var scan = ++_lastScan;
+        _scanning[scan] = (known, job.Options);
+        turn.Run(new ScanSources(job.Id, scan, [], [.. known.Select(t => new ScanTarget(t, _roots[t], job.Options.StructureFor(t)))],
+            OnlyFiles: false, job.Options.SkipIdentical, job.Files));
+    }
+
     private void OnScanned(SourcesScanned scan, Turn turn)
     {
         if (!_scanning.TryGetValue(scan.Scan, out var job)) return;
         if (scan.Files.Count > 0 || scan.Last)
-            turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles)));
+            turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles), scan.Scan, scan.Last));
         if (!scan.Last) return;
         _scanning.Remove(scan.Scan);
         turn.Publish(new PlanFinished(scan.Job, scan.Failures));

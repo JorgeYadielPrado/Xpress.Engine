@@ -322,6 +322,8 @@ public sealed class WorkListScenarios
         Assert.True(await engine.CopyFirstAsync(ta, last.Id));
         engine.ResumeAll();
         await job.Completion.WaitAsync(Timeout, Ct);
+        // Los eventos del motor viajan por un canal: los últimos pueden llegar después de terminar.
+        await WaitUntilAsync(() => Task.FromResult(StartedTo(engine, ta).Count() >= 30), "llegan los eventos");
 
         Assert.Equal("s29.bin", StartedTo(engine, ta)[0]);
         Assert.Equal([.. Enumerable.Range(0, 29).Select(i => $"s{i:D2}.bin")], StartedTo(engine, ta).Skip(1));

@@ -50,7 +50,7 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // Lo ya entregado en lotes se queda; lo tirado se da por no recorrido.
-            inbox.Post(new SourcesScanned(scan.Job, scan.Scan, [], [.. scan.Paths.Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]));
+            inbox.Post(new SourcesScanned(scan.Job, scan.Scan, [], [.. scan.Paths.Concat((scan.Fixed ?? []).Select(f => f.Source)).Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]));
         }
     }
 
@@ -58,6 +58,17 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
     {
         var files = new List<ScannedFile>();
         var failures = new List<ScanFailure>();
+        foreach (var (path, relative) in scan.Fixed ?? [])
+        {
+            closing.ThrowIfCancellationRequested();
+            var info = new FileInfo(path);
+            if (!info.Exists)
+            {
+                failures.Add(new ScanFailure(path, ReasonCode.SourceMissing, null));
+                continue;
+            }
+            files.Add(new ScannedFile(Look(info, volumes.RootOf(path)), [.. scan.Targets.Select(t => PlaceAt(t, relative, scan.LookAtTargets))]));
+        }
         foreach (var thrown in scan.Paths)
         {
             closing.ThrowIfCancellationRequested();
@@ -101,9 +112,14 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
     private static Placement Place(ScanTarget target, ScanSources scan, string volume, string thrown, bool isFolder, SourceFile source)
     {
         var relative = StructureRules.Relative(target.Structure, scan.OnlyFiles, volume, thrown, isFolder, source.FullPath);
+        return PlaceAt(target, relative, scan.LookAtTargets);
+    }
+
+    private static Placement PlaceAt(ScanTarget target, string relative, bool look)
+    {
         var destination = Path.Combine(target.Root, relative);
         Stamp? existing = null;
-        if (scan.LookAtTargets)
+        if (look)
         {
             var there = new FileInfo(destination);
             if (there.Exists) existing = new Stamp(there.Length, there.LastWriteTimeUtc);

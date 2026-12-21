@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -183,6 +184,26 @@ internal sealed class CopyEngine : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(transfers);
         return _parts.Inbox.AskAsync(new RemoveFromWork(target, [.. transfers]));
     }
+
+    /// <summary>Lo que no cupo en un destino, en orden: espera a que haya sitio.</summary>
+    public Task<IReadOnlyList<NoRoomItem>> NoRoomAsync(TargetId target) => _parts.Inbox.AskAsync(new GetNoRoom(target));
+
+    /// <summary>
+    /// Vuelve a planificar lo que no cupo en un destino, en una tirada nueva: lo que siga sin caber vuelve
+    /// a la lista. Null si no había nada.
+    /// </summary>
+    public async Task<CopyJob?> RequeueNoRoomAsync(TargetId target)
+    {
+        var id = new JobId(Interlocked.Increment(ref _lastJob));
+        var sink = new JobSink();
+        _parts.Inbox.Post(new WatchJob(id, sink));
+        if (await _parts.Inbox.AskAsync(new RequeueNoRoom(target, id)).ConfigureAwait(false)) return new CopyJob(id, sink, _parts.Inbox);
+        _parts.Inbox.Post(new UnwatchJob(id));
+        return null;
+    }
+
+    /// <summary>Vacía la lista de lo que no cupo en un destino. Contesta cuántos había.</summary>
+    public Task<int> ClearNoRoomAsync(TargetId target) => _parts.Inbox.AskAsync(new ClearNoRoom(target));
 
     /// <summary>Lo que hay en un destino según la sesión: ficheros y bytes.</summary>
     public Task<InventoryTotals> InventoryAsync(TargetId target) => _parts.Inbox.AskAsync(new GetInventory(target));

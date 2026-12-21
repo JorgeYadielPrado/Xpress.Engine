@@ -29,6 +29,7 @@ internal sealed class FailuresFeature(EngineTimings timings)
     public void Register(Routes routes)
     {
         routes.Fact<PathsToPlan>((f, _) => _policies[f.Id] = (f.Options.Retries, f.Options.RetryDelays));
+        routes.Fact<FixedToPlan>((f, _) => _policies[f.Id] = (f.Options.Retries, f.Options.RetryDelays));
         routes.Fact<JobEnded>((f, _) => _policies.Remove(f.Id));
         routes.Fact<TransfersQueued>((f, _) =>
         {

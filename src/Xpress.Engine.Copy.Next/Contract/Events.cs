@@ -4,7 +4,7 @@ namespace Xpress.Engine.Copy.Next;
 internal sealed record TransferInfo(TransferId Id, JobId JobId, TargetId TargetId, string SourcePath, string DestinationPath, long Length);
 
 /// <summary>Cuántas transferencias de una tirada acabaron de cada forma.</summary>
-internal sealed record JobResult(int Completed, int Skipped, int Failed, int Cancelled);
+internal sealed record JobResult(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0);
 
 /// <summary>Algo que pasó en el motor y que la interfaz puede mostrar.</summary>
 internal abstract record CopyEvent(DateTimeOffset At);
@@ -22,6 +22,12 @@ internal sealed record FileFailed(DateTimeOffset At, TransferInfo Transfer, Reas
 internal sealed record FileRetrying(DateTimeOffset At, TransferInfo Transfer, int Attempt, ReasonCode Code, string Reason) : CopyEvent(At);
 /// <summary>El fichero vuelve a esperar sin gastar un intento (su origen no responde, su disco no está…).</summary>
 internal sealed record FileRequeued(DateTimeOffset At, TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent(At);
+/// <summary>De una tirada, esto no cabe en un destino: quedó en su lista «No caben» (no es un fallo).</summary>
+internal sealed record FilesNoRoom(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes) : CopyEvent(At);
+
+/// <summary>Lo de «No caben» se volvió a planificar en una tirada nueva: a mano o, con <paramref name="Auto"/>, solo.</summary>
+internal sealed record NoRoomRequeued(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes, bool Auto) : CopyEvent(At);
+
 /// <summary>Un destino se desconectó: sus ficheros esperan a que vuelva, sin gastar intentos.</summary>
 internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, string Root) : CopyEvent(At);
 

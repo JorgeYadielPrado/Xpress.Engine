@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -27,6 +28,11 @@ internal sealed class WorkListFeature
         routes.Request<CountWork, int>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.Rows.Count : 0);
         routes.Request<CopyFirst, bool>(OnCopyFirst);
         routes.Request<RemoveFromWork, int>(OnRemove);
+        routes.Fact<NoRoomDropped>((f, _) =>
+        {
+            if (!_targets.TryGetValue(f.Target, out var work)) return;
+            foreach (var id in f.Ids) if (work.ById.TryGetValue(id, out var node)) work.Remove(node);
+        });
     }
 
     private void OnQueued(TransfersQueued fact, Turn turn)
@@ -39,9 +45,9 @@ internal sealed class WorkListFeature
             LinkedListNode<WorkRow> node;
             if (work.ByPath.TryGetValue(queued.Relative, out var latest))
             {
-                if (latest.Value.State == WorkState.Failed)
+                if (latest.Value.State is WorkState.Failed or WorkState.NoRoom)
                 {
-                    // Un fallo que vuelve a copiarse sale solo como lo que es ahora, en su sitio.
+                    // Un fallo (o algo que no cabía) que vuelve a copiarse sale solo como lo que es ahora, en su sitio.
                     node = work.Rows.AddAfter(latest, row);
                     work.Remove(latest);
                 }
@@ -76,6 +82,7 @@ internal sealed class WorkListFeature
         {
             // Lo que ya estaba al planificar no llegó a la cola: entra en la lista como lo que hay.
             if (arrived) Arrive(work, fact.Relative, fact.Transfer.Length);
+            else if (fact.Ending == Ending.NoRoom) Wait(work, fact);
             return;
         }
         var row = node.Value;
@@ -99,12 +106,36 @@ internal sealed class WorkListFeature
         }
     }
 
+    /// <summary>No cabe: sale en la lista como tal, una sola vez por ruta (manda lo último que se tiró).</summary>
+    private static void Wait(TargetWork work, TransferEnded fact)
+    {
+        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = WorkState.NoRoom, Code = ReasonCode.NoRoom };
+        LinkedListNode<WorkRow> node;
+        if (work.ByPath.TryGetValue(fact.Relative, out var latest))
+        {
+            node = work.Rows.AddAfter(latest, row);
+            if (latest.Value.State is WorkState.NoRoom or WorkState.Failed) work.Remove(latest);
+            else row.Replaces = latest.Value.State == WorkState.Done ? latest : latest.Value.Replaces;
+        }
+        else node = work.Rows.AddLast(row);
+        work.ById[row.Id] = node;
+        work.ByPath[fact.Relative] = node;
+    }
+
     private static void Arrive(TargetWork work, string relative, long length)
     {
-        if (work.ByPath.TryGetValue(relative, out var latest) && latest.Value.State == WorkState.Done)
+        if (work.ByPath.TryGetValue(relative, out var latest))
         {
-            latest.Value.Length = length;
-            return;
+            if (latest.Value.State == WorkState.NoRoom)
+            {
+                work.Remove(latest);   // esperaba sitio, pero ya está
+                work.ByPath.TryGetValue(relative, out latest);
+            }
+            if (latest?.Value.State == WorkState.Done)
+            {
+                latest.Value.Length = length;
+                return;
+            }
         }
         var row = new WorkRow(default, relative, length) { State = WorkState.Done };
         work.ByPath[relative] = work.Rows.AddLast(row);

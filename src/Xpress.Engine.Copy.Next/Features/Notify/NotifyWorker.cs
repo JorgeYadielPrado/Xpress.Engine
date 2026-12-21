@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -21,8 +22,13 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
     public void Register(Routes routes)
     {
         routes.Command<WatchJob>((c, _) => _sinks[c.Job] = c.Sink);
+        routes.Command<UnwatchJob>((c, _) => _sinks.Remove(c.Job));
         routes.Observe<TransferStarted>(f => Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer)));
-        routes.Observe<TransferEnded>(f => Send(f.Transfer.JobId, Map(f)));
+        routes.Observe<TransferEnded>(f =>
+        {
+            // Lo que no cabe se avisa junto (FilesNoRoom): pueden ser miles.
+            if (f.Ending != Ending.NoRoom) Send(f.Transfer.JobId, Map(f));
+        });
         routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
             new FileRequeued(Now, f.Transfer, ReasonCode.SourceUnavailable, Texts.Reason(ReasonCode.SourceUnavailable, null, culture))));
         // Lo cortado porque su destino se fue vuelve a la cola: se avisa por qué.
@@ -40,6 +46,8 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
             _offline.Remove(f.Target);
             hub.Publish(new TargetReconnected(Now, f.Target, f.OldRoot, f.NewRoot, f.How));
         });
+        routes.Observe<NoRoomCut>(f => Send(f.Job, new FilesNoRoom(Now, f.Job, f.Target, f.Files, f.Bytes)));
+        routes.Observe<Requeued>(f => Send(f.Job, new NoRoomRequeued(Now, f.Job, f.Target, f.Files, f.Bytes, f.Auto)));
         routes.Observe<SessionAdopted>(f => hub.Publish(new SessionFound(Now, f.Id, f.Session, f.MarkedAt)));
         routes.Observe<SessionRenewed>(f => hub.Publish(new SessionReset(Now, f.Target, f.Session)));
         routes.Observe<Ambiguous>(f => hub.Publish(new ReconnectAmbiguous(Now, f.NewTarget, f.Candidates)));
