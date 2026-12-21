@@ -24,6 +24,8 @@ internal enum TextKey
     ExtraRamNegative,
     KeepFreeRamNegative,
     MaxRamPositive,
+    RetriesNegative,
+    RetryDelaysNegative,
     JobFinished,
 }
 

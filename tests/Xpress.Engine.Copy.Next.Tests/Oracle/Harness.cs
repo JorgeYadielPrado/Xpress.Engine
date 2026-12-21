@@ -97,6 +97,12 @@ public sealed record CopySetup
     /// <summary>Clic derecho «solo ficheros»: aplana sea cual sea el modo (salvo la carpeta personalizada).</summary>
     public bool OnlyFiles { get; init; }
 
+    /// <summary>Reintentos por fichero; null deja el valor por defecto del motor.</summary>
+    public int? Retries { get; init; }
+
+    /// <summary>Esperas antes de cada reintento; null deja las del motor.</summary>
+    public IReadOnlyList<TimeSpan>? RetryDelays { get; init; }
+
     /// <summary>Estructura distinta por destino (por su posición en la tirada).</summary>
     public IReadOnlyDictionary<int, (Layout Layout, string? Custom)>? PerTarget { get; init; }
 }
@@ -165,6 +171,9 @@ public interface IEngineUnderTest : IAsyncDisposable
     /// <summary>Tira rutas a unos destinos. Vuelve al momento.</summary>
     /// <summary>Las rutas completas de destino en el orden en que empezaron a copiarse, en todo el motor.</summary>
     IReadOnlyList<string> Started { get; }
+
+    /// <summary>Todos los eventos del motor vistos hasta ahora, en orden.</summary>
+    IReadOnlyList<Observed> Seen { get; }
 
     /// <summary>La lista de trabajo de un destino.</summary>
     Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target);

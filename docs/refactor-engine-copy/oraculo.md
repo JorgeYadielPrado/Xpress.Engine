@@ -181,6 +181,27 @@ Diferencias con el motor viejo:
 
 `DeleteCancelTests` va con el explorador (F10).
 
+## F4, primera parte (F4a): reintentos y errores definitivos
+
+Hecho: la feature `Features/Failures`. Un intento que falla sin que nadie lo corte publica
+`AttemptFailed`; si el error es definitivo (`DiskFull`, `FileTooLarge`, `InvalidName`, `PathTooLong`, por
+su código, en `Platforms/<Sistema>/`) falla ya; si no, se reintenta tras su espera
+(`CopyOptions.Retries` = 2, `RetryDelays` = 1 s y 3 s) hasta agotar los intentos (`FileRetrying`). Las
+esperas van por el temporizador central (`turn.After`), nunca una tarea por fichero; cancelar mientras se
+espera termina al momento. Antes de reintentar, `Transfers` vuelve a mirar el origen (`LookAtSource`): si
+cambió, el reintento copia la versión nueva entera, también por el lector compartido.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `HardeningTests.Permanent_errors_are_recognised_by_their_code` | `Features/AttemptErrorsTests` | portado |
+| `HardeningTests.Cancel_while_waiting_for_a_retry_closes_the_job_at_once` | `FailureScenarios.Cancelling_while_waiting_for_a_retry_…` | portado (los dos motores) |
+| `HardeningTests.Source_changed_during_copy_is_detected_and_copied_again` | `FailureScenarios.A_source_changed_mid_copy_is_copied_again_whole` | portado (los dos motores) |
+| reintento y error definitivo (sin test propio) | `FailureScenarios.A_passing_error_…`, `Without_attempts_left_…`, `A_permanent_error_fails_at_once_…` | nuevo (los dos motores) |
+
+Pendiente: discos colgados (`StallTests`, F4b); origen de red caído (`NetworkTests`, F4c); mirar el
+dispositivo tras un error y esperar sin gastar intentos (con F5); reintentar los fallidos a mano (con F8,
+que planifica una lista fija).
+
 ## Salida de F2a: varios discos igual de rápido
 
 `Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD al 89 %, Debug; tres rondas

@@ -49,6 +49,13 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
             if (opened) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
+        routes.Fact<AttemptFailed>((f, turn) =>
+        {
+            // Falló y espera su reintento fuera de toda cola: suelta lo que ocupaba.
+            if (!_state.Transfers.TryGetValue(f.Transfer.Id, out var waiting) || !_state.Running.Remove(f.Transfer.Id)) return;
+            Free(waiting);
+            Dispatch(turn);
+        });
         routes.Fact<MovedFirst>(OnMovedFirst);
         routes.Fact<TargetPriorityChanged>((f, turn) =>
         {
@@ -127,15 +134,19 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     }
 
     /// <summary>
-    /// Cortada por una pausa: deja libre lo que ocupaba y vuelve a esperar en su sitio. No empezará hasta
-    /// que su destino pueda.
+    /// Cortada por una pausa, o lista para su reintento: deja libre lo que ocupaba (si aún lo ocupaba) y
+    /// vuelve a esperar en su sitio del orden de llegada. No empezará hasta que su destino pueda.
     /// </summary>
     private void OnRequeued(TransferRequeued fact, Turn turn)
     {
         var id = fact.Transfer.Id;
-        if (!_state.Transfers.TryGetValue(id, out var waiting) || !_state.Running.Remove(id)) return;
-        Free(waiting);
+        if (!_state.Transfers.TryGetValue(id, out var waiting) || _state.Places.ContainsKey(id)) return;
         var slot = _state.Targets[waiting.Info.TargetId];
+        if (waiting.Route == Route.Isolated && slot.Own.Contains(id)) return;
+        if (_state.Running.Remove(id)) Free(waiting);
+        // Un reintento vuelve con el tamaño que tiene ahora su origen.
+        waiting = waiting with { Info = fact.Transfer };
+        _state.Transfers[id] = waiting;
         if (waiting.Route == Route.Isolated)
         {
             var node = slot.Own.First;

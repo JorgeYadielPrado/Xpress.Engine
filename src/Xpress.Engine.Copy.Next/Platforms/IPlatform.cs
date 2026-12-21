@@ -26,6 +26,12 @@ internal interface IPlatform
 
     /// <summary>RAM libre del sistema en bytes, o null si no se sabe.</summary>
     long? AvailableRam();
+
+    /// <summary>
+    /// El código si un error de E/S (su <see cref="Exception.HResult"/>) es definitivo: repetir escribiría
+    /// lo mismo para fallar igual. Null si merece reintento. Se decide por el código, nunca por el dispositivo.
+    /// </summary>
+    ReasonCode? PermanentError(int hresult);
 }
 
 /// <summary>El sistema en que corre el motor: el único sitio que lo pregunta.</summary>

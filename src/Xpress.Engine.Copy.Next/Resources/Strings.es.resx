@@ -31,4 +31,10 @@
   <data name="KeepFreeRamNegative" xml:space="preserve"><value>La RAM que se deja libre no puede ser negativa.</value></data>
   <data name="MaxRamPositive" xml:space="preserve"><value>La RAM de un destino tiene que ser mayor que 0.</value></data>
   <data name="JobFinished" xml:space="preserve"><value>La tirada ya terminó: no se le puede añadir nada.</value></data>
+  <data name="Reason_DiskFull" xml:space="preserve"><value>No hay espacio en el destino.</value></data>
+  <data name="Reason_FileTooLarge" xml:space="preserve"><value>El fichero es demasiado grande para el sistema de ficheros del destino.</value></data>
+  <data name="Reason_InvalidName" xml:space="preserve"><value>El nombre del fichero no es válido en el destino.</value></data>
+  <data name="Reason_PathTooLong" xml:space="preserve"><value>La ruta es demasiado larga para el destino.</value></data>
+  <data name="RetriesNegative" xml:space="preserve"><value>Retries no puede ser negativo.</value></data>
+  <data name="RetryDelaysNegative" xml:space="preserve"><value>RetryDelays no puede tener valores negativos.</value></data>
 </root>

@@ -18,6 +18,8 @@ internal sealed record FileSkipped(DateTimeOffset At, TransferInfo Transfer, Rea
 
 internal sealed record FileFailed(DateTimeOffset At, TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent(At);
 
+/// <summary>Un intento falló sin ser definitivo: se reintenta tras su espera. <paramref name="Attempt"/> empieza en 1.</summary>
+internal sealed record FileRetrying(DateTimeOffset At, TransferInfo Transfer, int Attempt, ReasonCode Code, string Reason) : CopyEvent(At);
 internal sealed record FileCancelled(DateTimeOffset At, TransferInfo Transfer) : CopyEvent(At);
 
 /// <summary>Algo tirado que no se pudo ni planificar (no existe, no se puede leer).</summary>

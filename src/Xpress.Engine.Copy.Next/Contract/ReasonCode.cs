@@ -30,6 +30,18 @@ internal enum ReasonCode
     /// <summary>Lo escrito no es el fichero entero y en orden (faltó o sobró algún trozo): la copia se descarta.</summary>
     IncompleteWrite,
 
+    /// <summary>No hay espacio en el destino. Definitivo: no se reintenta.</summary>
+    DiskFull,
+
+    /// <summary>El fichero es demasiado grande para el sistema de ficheros del destino. Definitivo.</summary>
+    FileTooLarge,
+
+    /// <summary>El nombre no vale en el destino. Definitivo.</summary>
+    InvalidName,
+
+    /// <summary>La ruta es demasiado larga para el destino. Definitivo.</summary>
+    PathTooLong,
+
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 

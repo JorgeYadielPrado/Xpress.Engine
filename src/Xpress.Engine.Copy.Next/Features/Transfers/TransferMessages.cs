@@ -30,7 +30,14 @@ internal sealed record TransferEnded(TransferInfo Transfer, string Relative, End
 internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;
 
 /// <summary>El intento de escritura falló (o se canceló); el parcial ya se quitó.</summary>
-internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled) : ICommand;
+/// <param name="Permanent">El error es definitivo: repetir fallaría igual.</param>
+internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled, bool Permanent = false) : ICommand;
+
+/// <summary>
+/// Un intento falló sin que nadie lo cortara. La transferencia sigue abierta y fuera de toda cola: quien
+/// lleva los reintentos decide si vuelve (<c>RetryReady</c>) o se da por fallida (<c>GaveUp</c>).
+/// </summary>
+internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent) : IFact;
 
 /// <summary>
 /// Se cortó mientras se copiaba sin que nadie la cancelara (su destino se pausó en el acto): vuelve a la
@@ -49,3 +56,12 @@ internal sealed record CancelJob(JobId Job) : ICommand;
 
 /// <summary>Al cerrar el motor: lo que no terminó se da por cancelado.</summary>
 internal sealed record CloseTransfers : IRequest<int>;
+
+/// <summary>
+/// Antes de reintentar, mirar el origen otra vez: si cambió, el reintento copia la versión nueva entera
+/// (E/S: lo hace su trabajador).
+/// </summary>
+internal sealed record LookAtSource(TransferId Id, string Path) : IEffect;
+
+/// <summary>Lo que hay ahora en el origen: su tamaño, o null si ya no está.</summary>
+internal sealed record SourceLooked(TransferId Id, long? Length) : ICommand;

@@ -120,5 +120,34 @@ internal sealed record CopyOptions
     /// <summary>Diferencia de fecha que aún cuenta como igual. Por defecto ±100 s, como Xpress.</summary>
     public TimeSpan IdenticalTolerance { get; init; } = TimeSpan.FromSeconds(100);
 
+    /// <summary>Reintentos por fichero tras un error que no es definitivo. Por defecto 2.</summary>
+    public int Retries
+    {
+        get => _retries;
+        init
+        {
+            if (value < 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(Retries), m), TextKey.RetriesNegative);
+            _retries = value;
+        }
+    }
+
+    /// <summary>
+    /// Espera antes de cada reintento (el último valor se repite). Por defecto 1 s y 3 s, para aguantar
+    /// cortes breves, como una memoria USB que se reinicia.
+    /// </summary>
+    public IReadOnlyList<TimeSpan> RetryDelays
+    {
+        get => _retryDelays;
+        init
+        {
+            if (value is null || value.Any(d => d < TimeSpan.Zero))
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(RetryDelays), m), TextKey.RetryDelaysNegative);
+            _retryDelays = [.. value];
+        }
+    }
+
+    private readonly int _retries = 2;
+    private readonly IReadOnlyList<TimeSpan> _retryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
+
     public Structure StructureFor(TargetId target) => StructureOf?.Invoke(target) ?? Structure;
 }

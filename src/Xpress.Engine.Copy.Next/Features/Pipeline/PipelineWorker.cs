@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy.Next.Platforms;
 using System.Buffers;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -114,11 +115,14 @@ internal static class AttemptErrors
     /// El fallo de un intento. Cortado al cerrar el motor: cancelado con <see cref="ReasonCode.EngineClosed"/>.
     /// Cortado por otra cosa (pausa, cancelar): cancelado sin razón; quien lo cortó decide qué sigue.
     /// </summary>
+    /// Un error definitivo (disco lleno, nombre no válido, ruta larga…) lo dice su código: no se reintenta.
     public static WriteFailed Of(TransferId id, Exception e, CancellationToken closing) => e switch
     {
         _ when closing.IsCancellationRequested => new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true),
         OperationCanceledException => new WriteFailed(id, ReasonCode.Other, null, Cancelled: true),
         ReasonException reason => new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false),
+        PathTooLongException => new WriteFailed(id, ReasonCode.PathTooLong, null, Cancelled: false, Permanent: true),
+        IOException io when Platform.Current.PermanentError(io.HResult) is { } code => new WriteFailed(id, code, null, Cancelled: false, Permanent: true),
         _ => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false),
     };
 }

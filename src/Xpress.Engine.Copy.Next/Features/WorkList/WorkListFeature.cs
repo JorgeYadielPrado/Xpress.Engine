@@ -18,6 +18,7 @@ internal sealed class WorkListFeature
         routes.Fact<TransfersQueued>(OnQueued);
         routes.Fact<TransferStarted>((f, _) => Set(f.Transfer, WorkState.Copying));
         routes.Fact<TransferRequeued>((f, _) => Set(f.Transfer, WorkState.Queued));
+        routes.Fact<AttemptFailed>((f, _) => Set(f.Transfer, WorkState.Queued));   // espera su reintento
         routes.Fact<TransferEnded>(OnEnded);
         routes.Request<GetWork, IReadOnlyList<WorkItem>>((r, _) =>
             _targets.TryGetValue(r.Target, out var work) ? [.. work.Rows.Select(row => row.ToItem())] : []);

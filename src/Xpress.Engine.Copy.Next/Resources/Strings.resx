@@ -31,4 +31,10 @@
   <data name="KeepFreeRamNegative" xml:space="preserve"><value>The RAM to keep free cannot be negative.</value></data>
   <data name="MaxRamPositive" xml:space="preserve"><value>The RAM of a target must be greater than 0.</value></data>
   <data name="JobFinished" xml:space="preserve"><value>The job already finished: nothing more can be added to it.</value></data>
+  <data name="Reason_DiskFull" xml:space="preserve"><value>No space left on the target.</value></data>
+  <data name="Reason_FileTooLarge" xml:space="preserve"><value>The file is too large for the target's file system.</value></data>
+  <data name="Reason_InvalidName" xml:space="preserve"><value>The file name is not valid on the target.</value></data>
+  <data name="Reason_PathTooLong" xml:space="preserve"><value>The path is too long for the target.</value></data>
+  <data name="RetriesNegative" xml:space="preserve"><value>Retries cannot be negative.</value></data>
+  <data name="RetryDelaysNegative" xml:space="preserve"><value>RetryDelays cannot contain negative values.</value></data>
 </root>

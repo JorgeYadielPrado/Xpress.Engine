@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -29,6 +30,12 @@ internal sealed class TransfersFeature
             _ = Cancel(_state.Open.Values.Where(t => t.Info.JobId == c.Job).Select(t => t.Info.Id).ToList(), turn);
         });
         routes.Request<CloseTransfers, int>(OnClose);
+        routes.Fact<GaveUp>((f, turn) => End(f.Id, Ending.Failed, f.Code, f.Detail, turn));
+        routes.Fact<RetryReady>((f, turn) =>
+        {
+            if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath));
+        });
+        routes.Command<SourceLooked>(OnSourceLooked);
     }
 
     private void OnPlanned(FilesPlanned plan, Turn turn)
@@ -59,7 +66,11 @@ internal sealed class TransfersFeature
     {
         if (!failed.Cancelled)
         {
-            End(failed.Id, Ending.Failed, failed.Code, failed.Detail, turn);
+            if (!_state.Open.TryGetValue(failed.Id, out var attempt)) return;
+            _state.Running.Remove(failed.Id);
+            // Cancelado mientras fallaba: termina como cancelado, sin reintentos.
+            if (_state.Cancelling.Contains(failed.Id)) End(failed.Id, Ending.Cancelled, null, null, turn);
+            else turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent));
             return;
         }
         // Cortada: al cerrar o porque alguien la canceló, termina; si no, la cortó una pausa y vuelve a la cola.
@@ -92,6 +103,20 @@ internal sealed class TransfersFeature
             if (_state.Cancelling.Add(id)) turn.Run(new StopTransfer(id));
         }
         return cancelled;
+    }
+
+    /// <summary>Vuelve a la cola con el tamaño que tiene ahora su origen; si ya no está, falla.</summary>
+    private void OnSourceLooked(SourceLooked looked, Turn turn)
+    {
+        if (!_state.Open.TryGetValue(looked.Id, out var open) || _state.Running.Contains(looked.Id)) return;
+        if (looked.Length is not { } length)
+        {
+            End(looked.Id, Ending.Failed, ReasonCode.SourceMissing, null, turn);
+            return;
+        }
+        var info = open.Info with { Length = length };
+        _state.Open[looked.Id] = open with { Info = info };
+        turn.Publish(new TransferRequeued(info));
     }
 
     private int OnClose(CloseTransfers command, Turn turn)

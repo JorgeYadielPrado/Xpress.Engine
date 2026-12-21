@@ -1,6 +1,7 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
+using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Memory;
@@ -53,6 +54,8 @@ internal sealed class Composition
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, closing.Token).Register(routes);
         new TransfersFeature().Register(routes);
+        new FailuresFeature().Register(routes);
+        new TransfersWorker(inbox, work).Register(routes);
         new WorkListFeature().Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
         new InventoryFeature().Register(routes);

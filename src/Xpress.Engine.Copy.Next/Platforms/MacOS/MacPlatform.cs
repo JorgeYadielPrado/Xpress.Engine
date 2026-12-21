@@ -72,4 +72,6 @@ internal sealed class MacPlatform : IPlatform
 
     [DllImport("libSystem.dylib")]
     private static extern int host_page_size(uint host, out nuint pageSize);
+
+    public ReasonCode? PermanentError(int hresult) => UnixErrors.Permanent(hresult);
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -19,6 +20,8 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         routes.Command<WatchJob>((c, _) => _sinks[c.Job] = c.Sink);
         routes.Observe<TransferStarted>(f => Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer)));
         routes.Observe<TransferEnded>(f => Send(f.Transfer.JobId, Map(f)));
+        routes.Observe<Retrying>(f => Send(f.Transfer.JobId,
+            new FileRetrying(Now, f.Transfer, f.Attempt, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
         routes.Observe<PlanFinished>(OnPlanned);
         routes.Observe<JobEnded>(OnJobEnded);
     }

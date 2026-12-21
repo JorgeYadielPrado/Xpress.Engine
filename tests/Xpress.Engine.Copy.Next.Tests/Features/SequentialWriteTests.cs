@@ -52,9 +52,11 @@ public sealed class SequentialWriteTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_source_cut_short_mid_copy_never_lands_with_its_final_name(bool isolated)
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public async Task A_source_cut_short_mid_copy_never_lands_half_written(bool isolated, int retries)
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
@@ -64,10 +66,21 @@ public sealed class SequentialWriteTests
 
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 1024 * 1024 }, new EngineServices { Throttle = throttle });
         var target = await engine.AddTargetAsync(dst.Path, new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared });
-        var result = await engine.Copy([file], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        var options = new CopyOptions { Retries = retries, RetryDelays = [TimeSpan.Zero] };
+        var result = await engine.Copy([file], [target], options).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, result.Failed);
-        Assert.False(File.Exists(Path.Combine(dst.Path, "app.exe")));
+        if (retries == 0)
+        {
+            // Sin reintentos, falla: lo escrito no era el fichero entero.
+            Assert.Equal(1, result.Failed);
+            Assert.False(File.Exists(Path.Combine(dst.Path, "app.exe")));
+        }
+        else
+        {
+            // Con reintentos, el siguiente mira el origen otra vez y copia la versión nueva, entera.
+            Assert.Equal(1, result.Completed);
+            Assertions.SameFile(file, Path.Combine(dst.Path, "app.exe"));
+        }
         Assertions.NoPartials(dst.Path);
     }
 

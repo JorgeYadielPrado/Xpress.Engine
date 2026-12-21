@@ -38,4 +38,6 @@ internal sealed class LinuxPlatform : IPlatform
             return null;
         }
     }
+
+    public ReasonCode? PermanentError(int hresult) => UnixErrors.Permanent(hresult);
 }

@@ -41,4 +41,22 @@ internal sealed class WindowsPlatform : IPlatform
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+
+    // HResult = 0x8007xxxx con el código Win32 en los 16 bits bajos.
+    private const int ErrorHandleDiskFull = 39;
+    private const int ErrorDiskFull = 112;
+    private const int ErrorInvalidName = 123;
+    private const int ErrorFileTooLarge = 223;
+
+    public ReasonCode? PermanentError(int hresult)
+    {
+        if ((uint)hresult >> 16 != 0x8007) return null;
+        return (hresult & 0xFFFF) switch
+        {
+            ErrorDiskFull or ErrorHandleDiskFull => ReasonCode.DiskFull,
+            ErrorFileTooLarge => ReasonCode.FileTooLarge,
+            ErrorInvalidName => ReasonCode.InvalidName,
+            _ => null,
+        };
+    }
 }

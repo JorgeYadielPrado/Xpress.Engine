@@ -38,6 +38,12 @@ internal sealed class OldEngine : IEngineUnderTest
     }
 
     private readonly List<string> _started = [];
+    private readonly List<Observed> _seen = [];
+
+    public IReadOnlyList<Observed> Seen
+    {
+        get { lock (_started) return [.. _seen]; }
+    }
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _watching;
 
@@ -51,7 +57,13 @@ internal sealed class OldEngine : IEngineUnderTest
         try
         {
             await foreach (var e in _engine.SubscribeEvents(stop).ConfigureAwait(false))
-                if (e is Old.FileStarted s) lock (_started) _started.Add(s.Transfer.DestinationPath);
+                            {
+                lock (_started)
+                {
+                    if (e is Old.FileStarted s) _started.Add(s.Transfer.DestinationPath);
+                    _seen.Add(Job.Observe(e));
+                }
+            }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -115,6 +127,8 @@ internal sealed class OldEngine : IEngineUnderTest
         setup ??= new CopySetup();
         var olds = targets.Select(t => (Old.Target)t.Handle).ToList();
         var options = new Old.CopyOptions { OnlyFiles = setup.OnlyFiles };
+        if (setup.Retries is { } retries) options = options with { Retries = retries };
+        if (setup.RetryDelays is { } delays) options = options with { RetryDelays = delays };
         if (setup.Layout is { } layout) options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
         if (setup.PerTarget is { } per)
             options = options with { StructureOf = t => per.TryGetValue(olds.IndexOf(t), out var s) ? StructureOf(s.Layout, s.Custom) : options.Structure };
@@ -165,18 +179,21 @@ internal sealed class OldEngine : IEngineUnderTest
             return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled);
         }
 
+        public static Observed Observe(Old.CopyEvent e) => e switch
+        {
+            Old.FileSkipped s => new Observed("FileSkipped", s.Code.ToString(), s.Transfer.SourcePath, s.Reason),
+            Old.FileCompleted c => new Observed("FileCompleted", null, c.Transfer.SourcePath, null),
+            Old.FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
+            Old.FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
+            _ => new Observed(e.GetType().Name, null, null, null),
+        };
+
         private static async Task<IReadOnlyList<Observed>> Collect(Old.CopyJob job)
         {
             var seen = new List<Observed>();
             await foreach (var e in job.ReadEventsAsync().ConfigureAwait(false))
             {
-                seen.Add(e switch
-                {
-                    Old.FileSkipped s => new Observed("FileSkipped", s.Code.ToString(), s.Transfer.SourcePath, s.Reason),
-                    Old.FileCompleted c => new Observed("FileCompleted", null, c.Transfer.SourcePath, null),
-                    Old.FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
-                    _ => new Observed(e.GetType().Name, null, null, null),
-                });
+                seen.Add(Observe(e));
             }
             return seen;
         }
