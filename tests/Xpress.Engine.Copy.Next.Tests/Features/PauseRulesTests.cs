@@ -66,4 +66,27 @@ public sealed class PauseRulesTests
         Is(p, false, true, false, true);
         Is(p.WithEngine(false), true, false, false, false);
     }
+
+    [Fact]
+    public void Disconnected_stops_at_once_without_showing_as_paused_and_coming_back_resumes()
+    {
+        var offline = PauseRules.Running(false).WithReadiness(online: false, marked: true);
+        Is(offline, canStart: false, mustStop: true, byItself: false, shown: false);
+        Is(offline.WithReadiness(online: true, marked: true), true, false, false, false);
+    }
+
+    [Fact]
+    public void Without_its_marker_yet_nothing_starts_and_nothing_is_cut()
+    {
+        var unmarked = PauseRules.Running(false, unmarked: true);
+        Is(unmarked, canStart: false, mustStop: false, byItself: false, shown: false);
+        Is(unmarked.WithReadiness(online: true, marked: true), true, false, false, false);
+    }
+
+    [Fact]
+    public void Coming_back_keeps_a_pause_of_its_own()
+    {
+        var paused = PauseRules.Running(false).Pause(PauseAt.Now).WithReadiness(false, true).WithReadiness(true, true);
+        Is(paused, canStart: false, mustStop: true, byItself: true, shown: true);
+    }
 }

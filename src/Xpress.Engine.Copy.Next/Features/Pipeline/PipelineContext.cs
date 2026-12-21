@@ -6,6 +6,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// <param name="Throttle">Freno de diagnóstico; null, ninguno.</param>
 /// <param name="Memory">La RAM libre del sistema.</param>
 /// <param name="Time">Para la única espera por sondeo: la de RAM libre.</param>
+/// <param name="Devices">Si la raíz de un destino está: sin ella no se escribe (el motor nunca la crea).</param>
 internal sealed record PipelineContext(
     IInbox Inbox,
     TargetChains Chains,
@@ -14,6 +15,7 @@ internal sealed record PipelineContext(
     IMemoryProbe Memory,
     TimeProvider Time,
     IoGuard Guard,
+    IDeviceProbe Devices,
     CancellationToken Closing)
 {
     public Task BeforeReadAsync(string path, int size) => Throttle?.BeforeReadAsync(path, size) ?? Task.CompletedTask;

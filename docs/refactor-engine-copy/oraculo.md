@@ -252,6 +252,41 @@ cuenta como intento. Cancelar mientras espera termina al momento.
 Nuevos, en los dos motores: el origen que no vuelve falla al pasar el límite; cancelar mientras espera.
 En el arnés, los tiempos del viejo (internos) se ponen por reflexión.
 
+## F5, primera parte (F5a): desenchufar y volver por la misma ruta
+
+Hecho: la feature `Connection` lleva si cada destino está, con **una sonda por destino, nunca una por
+fichero**: una vuelta cada `EngineTimings.TargetWatchEvery` (1 s) mira si siguen ahí y si volvieron los
+desconectados; tras un error de escritura, `Failures` pide una vigilancia corta del destino
+(`DeviceProbeWindow`, 2 s; una aunque fallen muchos ficheros a la vez) antes de cobrar el intento.
+Desconectado es una parada forzada más en la puerta de cada destino (junto a la pausa): lo que escribe se
+corta y vuelve a la cola sin gastar nada (`FileRequeued` con `TargetDisconnected`), y nada empieza hasta
+que vuelva. Solo vuelve con certeza (`ConnectionRules`, puro): su marca, o (sin marca nunca) ficheros de
+la sesión presentes. La marca de sesión se deja antes del primer fichero (otra parada en la puerta hasta
+que queda) y se queda al terminar. Registrar la raíz de un destino da el mismo si tiene su marca, o si
+sigue conectado y aún no la dejó; si no, es otro dispositivo, y el de antes se da por desconectado.
+Los escritores preguntan a la sonda (`IDeviceProbe`) si la raíz está. Con un error de red se mira
+primero el origen (una sonda rápida) y, si responde, el destino.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `DisconnectTests.Unplugged_target_waits_without_spending_retries_…` | `DisconnectScenarios` | portado (los dos motores) |
+| `DisconnectTests.A_write_error_that_comes_before_the_device_vanishes_…` | `DisconnectScenarios` | portado (los dos motores) |
+| `DisconnectTests.A_definitive_error_is_not_retried_when_the_device_comes_back` | `DisconnectScenarios` | portado (los dos motores) |
+| `DisconnectTests.An_idle_target_that_disappears_…` | `DisconnectScenarios.An_idle_target_that_goes_and_comes_back_…` | portado, sin identidad (los dos motores) |
+| `DisconnectTests.Another_device_taking_the_same_path_…` | `DisconnectScenarios` | portado (los dos motores) |
+| `DisconnectTests.The_marker_is_written_before_copying_…` | `DisconnectScenarios` | portado (los dos motores) |
+| `SessionMarkerTests.Another_device_in_the_same_path_after_finishing_…` | `DisconnectScenarios` | portado, sin identidad (los dos motores) |
+| `SessionMarkerTests.A_device_with_the_same_files_…_but_no_marker_…` | `DisconnectScenarios` | portado, sin identidad (los dos motores) |
+| `SessionMarkerTests.The_same_device_coming_back_after_finishing_…` | `DisconnectScenarios.An_idle_target_…` | portado (los dos motores) |
+| `SessionMarkerTests.Copying_a_device_to_another_never_copies_its_marker`, `A_marker_dropped_on_its_own_…` | `DisconnectScenarios.A_session_marker_is_never_copied` | portado (los dos motores) |
+| `DisconnectTests.A_damaged_partial_from_an_earlier_attempt_…` | — | ya cubierto: cada intento tiene su propio parcial (F4b) |
+| Volver en otra ruta, identidad, a mano, ambiguo; marca de otro arranque; reiniciar sesión; alias; nombres | — | F5b |
+| `DisconnectTests.A_file_that_failed_…_is_copied_again_when_the_device_comes_back`, `Failed_files_can_be_copied_again_by_hand` | — | con reintentar los fallidos (F8) |
+| `RealDisconnectTests` y limpiar `.xpart` que quedaron en un disco que se fue | — | F5b |
+
+Pruebas puras: `Features/ConnectionRulesTests` y la tabla de `PauseRulesTests` con desconectado y sin marca.
+En el arnés, la desconexión se simula con una sonda (`EngineSetup.Unplugged`) en los dos motores.
+
 ## Salida de F2a: varios discos igual de rápido
 
 `Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD al 89 %, Debug; tres rondas

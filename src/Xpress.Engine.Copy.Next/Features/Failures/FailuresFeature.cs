@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -7,7 +8,8 @@ namespace Xpress.Engine.Copy.Next.Features.Failures;
 /// <summary>
 /// Qué pasa cuando un intento falla (plan §3.3, «Failures»): un error definitivo falla ya; los demás se
 /// reintentan tras su espera (<see cref="CopyOptions.RetryDelays"/>) hasta <see cref="CopyOptions.Retries"/>
-/// veces. Un error de red no gasta un intento sin mirar antes si se cayó el origen: una sonda por volumen;
+/// veces. Antes de cobrar un intento se mira su destino (una vigilancia por destino, no por fichero): si
+/// se desconectó, el fichero espera a que vuelva sin gastar nada. Un error de red no gasta un intento sin mirar antes si se cayó el origen: una sonda por volumen;
 /// si está caído, sus ficheros esperan a que vuelva (<see cref="EngineTimings.SourceWaitLimit"/>). Las
 /// esperas van por el temporizador central, nunca una tarea por fichero; cancelar o cerrar mientras se
 /// espera termina al momento.
@@ -20,6 +22,10 @@ internal sealed class FailuresFeature(EngineTimings timings)
     private readonly Dictionary<JobId, (int Retries, IReadOnlyList<TimeSpan> Delays)> _policies = [];
     private readonly Dictionary<TransferId, int> _attempts = [];
 
+    // Fallos que esperan a saber si su destino sigue ahí, por destino; y los destinos desconectados.
+    private readonly Dictionary<TargetId, List<AttemptFailed>> _inDoubt = [];
+    private readonly HashSet<TargetId> _offline = [];
+
     public void Register(Routes routes)
     {
         routes.Fact<PathsToPlan>((f, _) => _policies[f.Id] = (f.Options.Retries, f.Options.RetryDelays));
@@ -29,6 +35,14 @@ internal sealed class FailuresFeature(EngineTimings timings)
             foreach (var queued in f.Transfers) _volumes[queued.Transfer.Id] = queued.Volume;
         });
         routes.Fact<AttemptFailed>(OnFailed);
+        routes.Fact<DeviceCheckDone>(OnDeviceChecked);
+        routes.Fact<TargetWentOffline>((f, turn) =>
+        {
+            _offline.Add(f.Target);
+            // Lo que esperaba la vigilancia de ese destino ya lo sabe: espera a que vuelva.
+            if (_inDoubt.Remove(f.Target, out var held)) foreach (var fact in held) WaitForDevice(fact, turn);
+        });
+        routes.Fact<TargetCameBack>((f, _) => _offline.Remove(f.Target));
         routes.Command<SourceProbed>(OnProbed);
         routes.Command<ProbeSourceDue>((c, turn) =>
         {
@@ -45,24 +59,65 @@ internal sealed class FailuresFeature(EngineTimings timings)
 
     private void OnFailed(AttemptFailed fact, Turn turn)
     {
-        if (fact.Network && !fact.Permanent && _volumes.TryGetValue(fact.Transfer.Id, out var volume))
+        if (fact.Permanent)
         {
-            if (!_sources.TryGetValue(volume, out var watch)) _sources[volume] = watch = new SourceWatch();
-            watch.Held.Add(fact);
-            if (watch.Down) turn.Publish(new WaitingForSource(fact.Transfer));
-            else if (!watch.Probing)
-            {
-                watch.Probing = true;
-                turn.Run(new ProbeSource(volume));
-            }
+            Count(fact, turn);   // definitivo: falla ya, esté o no su destino
             return;
         }
-        Count(fact, turn);
+        if (_offline.Contains(fact.Transfer.TargetId))
+        {
+            WaitForDevice(fact, turn);
+            return;
+        }
+        // Un error de red: primero el origen (una sonda rápida); si responde, se mira el destino.
+        if (fact.Network && _volumes.TryGetValue(fact.Transfer.Id, out var volume)) WatchSource(fact, volume, turn);
+        else Doubt(fact, turn);
+    }
+
+    /// <summary>Espera a saber si su destino sigue ahí (una vigilancia por destino aunque fallen muchos).</summary>
+    private void Doubt(AttemptFailed fact, Turn turn)
+    {
+        var target = fact.Transfer.TargetId;
+        if (!_inDoubt.TryGetValue(target, out var held))
+        {
+            _inDoubt[target] = held = [];
+            turn.Publish(new DeviceInDoubt(target));
+        }
+        held.Add(fact);
+    }
+
+    /// <summary>
+    /// Se desconectó: vuelve a la cola sin gastar nada (su destino no empieza hasta que vuelva). Sigue ahí:
+    /// el fallo no era de nadie que se fue, y cuenta el intento.
+    /// </summary>
+    private void OnDeviceChecked(DeviceCheckDone done, Turn turn)
+    {
+        if (!_inDoubt.Remove(done.Target, out var held)) return;
+        foreach (var fact in held)
+        {
+            if (!done.Responds) WaitForDevice(fact, turn);
+            else Count(fact, turn);
+        }
+    }
+
+    /// <summary>Vuelve a la cola sin gastar nada; su destino no empieza hasta que vuelva (el aviso sale al reencolarse).</summary>
+    private static void WaitForDevice(AttemptFailed fact, Turn turn) => turn.Publish(new RetryReady(fact.Transfer.Id));
+
+    private void WatchSource(AttemptFailed fact, string volume, Turn turn)
+    {
+        if (!_sources.TryGetValue(volume, out var watch)) _sources[volume] = watch = new SourceWatch();
+        watch.Held.Add(fact);
+        if (watch.Down) turn.Publish(new WaitingForSource(fact.Transfer));
+        else if (!watch.Probing)
+        {
+            watch.Probing = true;
+            turn.Run(new ProbeSource(volume));
+        }
     }
 
     /// <summary>
     /// Responde: si estaba caído, sus ficheros vuelven sin gastar nada; si no, el fallo no era del origen y
-    /// cuenta como intento. No responde: esperan, y se vuelve a mirar dentro de un rato, hasta el límite.
+    /// se mira el destino. Pasado el límite, cuenta como intento. No responde: esperan, y se vuelve a mirar dentro de un rato, hasta el límite.
     /// </summary>
     private void OnProbed(SourceProbed probed, Turn turn)
     {
@@ -74,8 +129,9 @@ internal sealed class FailuresFeature(EngineTimings timings)
             turn.CancelTimer(new ProbeKey(probed.Volume));
             foreach (var fact in watch.Held)
             {
-                if (probed.Responds && watch.Down) turn.Publish(new RetryReady(fact.Transfer.Id));
-                else Count(fact, turn);
+                if (!probed.Responds) Count(fact, turn);
+                else if (watch.Down) turn.Publish(new RetryReady(fact.Transfer.Id));
+                else Doubt(fact, turn);
             }
             return;
         }
@@ -92,6 +148,7 @@ internal sealed class FailuresFeature(EngineTimings timings)
     {
         var id = fact.Transfer.Id;
         if (_attempts.Remove(id)) turn.CancelTimer(new RetryKey(id));
+        if (_inDoubt.TryGetValue(fact.Transfer.TargetId, out var doubted)) doubted.RemoveAll(f => f.Transfer.Id == id);
         if (!_volumes.Remove(id, out var volume) || !_sources.TryGetValue(volume, out var watch)) return;
         watch.Held.RemoveAll(f => f.Transfer.Id == id);
         if (watch.Held.Count > 0 || watch.Probing) return;

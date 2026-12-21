@@ -79,4 +79,9 @@ internal sealed class MacPlatform : IPlatform
     private static readonly HashSet<int> Network = [50, 51, 52, 54, 60, 64, 65, 70];
 
     public bool IsNetworkError(int hresult) => Network.Contains(hresult);
+
+    public void Hide(string path)
+    {
+        // El punto inicial ya lo oculta.
+    }
 }

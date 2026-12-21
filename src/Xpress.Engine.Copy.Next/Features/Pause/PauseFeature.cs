@@ -1,11 +1,12 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Targets;
 
 namespace Xpress.Engine.Copy.Next.Features.Pause;
 
 /// <summary>
-/// La pausa de cada destino y la general. Publica <see cref="TargetGatesChanged"/> cuando cambia lo que un
+/// La pausa de cada destino y la general, más las paradas forzadas (desconectado, sin marca aún). Publica <see cref="TargetGatesChanged"/> cuando cambia lo que un
 /// destino puede hacer; si tiene que parar ya, pide cortar lo que escribe (<see cref="StopTarget"/>), y lo
 /// cortado vuelve a la cola sin gastar nada. Un destino pausado nunca frena a los demás.
 /// </summary>
@@ -16,7 +17,8 @@ internal sealed class PauseFeature
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine), turn, force: true)], turn));
+        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine, f.Config.SessionMarker), turn, force: true)], turn));
+        routes.Fact<TargetReadiness>((f, turn) => Change(f.Target, p => p.WithReadiness(f.Online, f.Marked), turn));
         routes.Command<PauseTarget>((c, turn) => Change(c.Target, p => p.Pause(c.At), turn));
         routes.Command<ResumeTarget>((c, turn) => Change(c.Target, p => p.Resume(), turn));
         routes.Command<PauseAll>((_, turn) => SetEngine(true, turn));

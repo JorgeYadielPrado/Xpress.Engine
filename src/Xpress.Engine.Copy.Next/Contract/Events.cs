@@ -22,6 +22,28 @@ internal sealed record FileFailed(DateTimeOffset At, TransferInfo Transfer, Reas
 internal sealed record FileRetrying(DateTimeOffset At, TransferInfo Transfer, int Attempt, ReasonCode Code, string Reason) : CopyEvent(At);
 /// <summary>El fichero vuelve a esperar sin gastar un intento (su origen no responde, su disco no está…).</summary>
 internal sealed record FileRequeued(DateTimeOffset At, TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent(At);
+/// <summary>Un destino se desconectó: sus ficheros esperan a que vuelva, sin gastar intentos.</summary>
+internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, string Root) : CopyEvent(At);
+
+/// <summary>Cómo se reconoció un destino que volvió.</summary>
+internal enum ReconnectHow
+{
+    /// <summary>Por su marca de sesión.</summary>
+    Marker,
+
+    /// <summary>Sin marca nunca: en su ruta, con ficheros de la sesión presentes.</summary>
+    Path,
+
+    /// <summary>Por su identidad y ficheros de la sesión presentes.</summary>
+    Identity,
+
+    /// <summary>Lo reenganchó el cliente a mano.</summary>
+    Manual,
+}
+
+/// <summary>Un destino desconectado volvió (quizá en otra ruta) y sigue con su sesión.</summary>
+internal sealed record TargetReconnected(DateTimeOffset At, TargetId TargetId, string OldRoot, string NewRoot, ReconnectHow How) : CopyEvent(At);
+
 internal sealed record FileCancelled(DateTimeOffset At, TransferInfo Transfer) : CopyEvent(At);
 
 /// <summary>Algo tirado que no se pudo ni planificar (no existe, no se puede leer).</summary>

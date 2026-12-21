@@ -36,6 +36,12 @@ internal sealed record TargetConfig
 
     public SmallFileCopy SmallFiles { get; init; } = SmallFileCopy.Direct;
 
+    /// <summary>
+    /// Deja la marca de sesión en la raíz antes del primer fichero (y se queda al terminar): reconoce el
+    /// dispositivo con certeza si se desconecta y vuelve. Por defecto, sí.
+    /// </summary>
+    public bool SessionMarker { get; init; } = true;
+
     /// <summary>Por debajo de este tamaño un fichero es pequeño. Por defecto 1 MB.</summary>
     public long SmallFileLimit
     {

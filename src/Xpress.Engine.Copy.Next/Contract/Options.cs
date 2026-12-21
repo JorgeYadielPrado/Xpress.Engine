@@ -81,6 +81,9 @@ internal sealed record EngineServices
 
     /// <summary>Freno de diagnóstico de lecturas y escrituras. Por defecto, ninguno.</summary>
     public IIoThrottle? Throttle { get; init; }
+
+    /// <summary>Si el dispositivo de un destino está. Por defecto, el sistema de ficheros.</summary>
+    public IDeviceProbe? Devices { get; init; }
 }
 
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
@@ -201,4 +204,16 @@ internal sealed record EngineTimings
 
     /// <summary>Cuánto esperan los ficheros a que su origen vuelva antes de contar el intento. Por defecto 10 minutos.</summary>
     public TimeSpan SourceWaitLimit { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Cada cuánto se mira si los destinos siguen ahí (y si volvieron los desconectados). Por defecto 1 s.</summary>
+    public TimeSpan TargetWatchEvery { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Tras un error de escritura, cuánto se vigila el destino antes de contarlo como intento. Por defecto 2 s.</summary>
+    public TimeSpan DeviceProbeWindow { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Durante esa vigilancia, cada cuánto se le pregunta. Por defecto 200 ms.</summary>
+    public TimeSpan DeviceProbeEvery { get; init; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Tras una sonda de destino colgada, cuánto se espera antes de volver a sondearlo. Por defecto 10 s.</summary>
+    public TimeSpan ProbeBackoff { get; init; } = TimeSpan.FromSeconds(10);
 }

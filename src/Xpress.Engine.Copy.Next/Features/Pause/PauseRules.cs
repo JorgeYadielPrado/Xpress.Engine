@@ -7,25 +7,29 @@ namespace Xpress.Engine.Copy.Next.Features.Pause;
 /// <param name="Now">Pausado por él en el acto.</param>
 /// <param name="NextFile">Pausado por él entre ficheros (con <paramref name="Now"/>, manda «en el acto»).</param>
 /// <param name="Engine">Pausa general del motor.</param>
-internal sealed record PauseRules(bool Now, bool NextFile, bool Engine)
+/// <param name="Offline">Desconectado: una pausa forzada en el acto, que no se ve como pausa.</param>
+/// <param name="Unmarked">Aún sin su marca de sesión: no empieza nada hasta que quede.</param>
+internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Offline = false, bool Unmarked = false)
 {
-    public static PauseRules Running(bool enginePaused) => new(false, false, enginePaused);
+    public static PauseRules Running(bool enginePaused, bool unmarked = false) => new(false, false, enginePaused, Unmarked: unmarked);
 
     /// <summary>Puede empezar un fichero nuevo.</summary>
-    public bool CanStartFile => !Engine && !Now && !NextFile;
+    public bool CanStartFile => !Engine && !Now && !NextFile && !Offline && !Unmarked;
 
     /// <summary>Lo que está escribiendo tiene que parar ya.</summary>
-    public bool MustStop => Engine || Now;
+    public bool MustStop => Engine || Now || Offline;
 
     /// <summary>Pausado por él (no solo por la general).</summary>
     public bool ByItself => Now || NextFile;
 
-    /// <summary>Se muestra en pausa (también entre ficheros mientras termina lo suyo).</summary>
-    public bool ShownPaused => MustStop || NextFile;
+    /// <summary>Se muestra en pausa (también entre ficheros mientras termina lo suyo). Desconectado no es pausa.</summary>
+    public bool ShownPaused => Engine || Now || NextFile;
 
     public PauseRules Pause(PauseAt at) => at == PauseAt.Now ? this with { Now = true, NextFile = false } : Now ? this : this with { NextFile = true };
 
     public PauseRules Resume() => this with { Now = false, NextFile = false };
 
     public PauseRules WithEngine(bool paused) => this with { Engine = paused };
+
+    public PauseRules WithReadiness(bool online, bool marked) => this with { Offline = !online, Unmarked = !marked };
 }

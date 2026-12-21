@@ -38,6 +38,9 @@ internal interface IPlatform
     /// desaparece): no es culpa del fichero, y no se gasta un intento por él sin mirar antes qué se cayó.
     /// </summary>
     bool IsNetworkError(int hresult);
+
+    /// <summary>Oculta un fichero del motor (la marca de sesión). En macOS y Linux ya lo oculta su punto inicial.</summary>
+    void Hide(string path);
 }
 
 /// <summary>El sistema en que corre el motor: el único sitio que lo pregunta.</summary>

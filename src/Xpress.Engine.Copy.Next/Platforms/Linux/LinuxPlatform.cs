@@ -45,4 +45,9 @@ internal sealed class LinuxPlatform : IPlatform
     private static readonly HashSet<int> Network = [100, 101, 102, 104, 110, 112, 113, 116];
 
     public bool IsNetworkError(int hresult) => Network.Contains(hresult);
+
+    public void Hide(string path)
+    {
+        // El punto inicial ya lo oculta.
+    }
 }

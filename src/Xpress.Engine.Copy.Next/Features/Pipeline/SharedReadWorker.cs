@@ -145,7 +145,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
             token.ThrowIfCancellationRequested();
             await guard.RunAsync(() =>
             {
-                if (!Directory.Exists(spec.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
+                if (!io.Devices.RootExists(spec.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
                 Directory.CreateDirectory(Path.GetDirectoryName(spec.Destination)!);
             }).ConfigureAwait(false);
             part = PartFile.For(spec.Destination);

@@ -32,7 +32,7 @@ internal sealed class PipelineWorker(PipelineContext io)
             var (expected, stamp) = await guard.RunAsync(() =>
             {
                 // El motor nunca crea la raíz de un destino: si no está, el dispositivo no está.
-                if (!Directory.Exists(write.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
+                if (!io.Devices.RootExists(write.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
                 var source = new FileInfo(write.Source);
                 Directory.CreateDirectory(Path.GetDirectoryName(write.Destination)!);
                 return (source.Length, source.LastWriteTimeUtc);

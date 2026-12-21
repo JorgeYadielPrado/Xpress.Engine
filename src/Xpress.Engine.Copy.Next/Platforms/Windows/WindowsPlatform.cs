@@ -65,4 +65,6 @@ internal sealed class WindowsPlatform : IPlatform
     private static readonly HashSet<int> Network = [51, 53, 59, 64, 67, 121, 1231, 1236, 2250];
 
     public bool IsNetworkError(int hresult) => (uint)hresult >> 16 == 0x8007 && Network.Contains(hresult & 0xFFFF);
+
+    public void Hide(string path) => File.SetAttributes(path, FileAttributes.Hidden);
 }

@@ -13,6 +13,7 @@ internal sealed class OldEngine : IEngineUnderTest
         {
             VolumeResolver = setup.VolumeOf is { } of ? new MappedVolume(of) : setup.VolumeRoot is { } root ? new FixedVolume(root) : null,
             Throttle = setup.Tap is { } tap ? new Tapped(tap) : null,
+            DeviceProbe = setup.Unplugged is { } unplugged ? new Unpluggable(unplugged) : null,
         };
         var options = new Old.EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
@@ -36,6 +37,7 @@ internal sealed class OldEngine : IEngineUnderTest
         }
         _engine = Old.CopyEngine.Create(options, services);
         if (setup.SourceProbeEvery is { } every) SetTiming(_engine, every, "ProbeBackoff", "NetworkProbeWindow");
+        if (setup.DeviceProbeWindow is { } window) SetTiming(_engine, window, "DeviceProbeWindow");
         if (setup.SourceWaitLimit is { } limit) SetTiming(_engine, limit, "SourceWaitLimit");
         _watching = WatchAsync(_stop.Token);
     }
@@ -112,10 +114,15 @@ internal sealed class OldEngine : IEngineUnderTest
         {
             Read = setup.Isolated ? Old.Read.Isolated() : Old.Read.Shared(),
             SmallFiles = setup.SmallFilesShared ? Old.SmallFileCopy.Shared : Old.SmallFileCopy.Direct,
+            SessionMarker = !setup.NoSessionMarker,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         return Task.FromResult(new TargetRef(_engine.AddTarget(root, config), root));
     }
+
+    public Task<bool> IsConnectedAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).IsConnected);
+
+    public Task<Guid> SessionAsync(TargetRef target) => Task.FromResult(((Old.Target)target.Handle).SessionId);
 
     public void Pause(TargetRef target, bool atNextFile = false) => ((Old.Target)target.Handle).Pause(atNextFile ? Old.PauseAt.NextFile : Old.PauseAt.Now);
 
@@ -197,6 +204,8 @@ internal sealed class OldEngine : IEngineUnderTest
             Old.FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             Old.FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             Old.FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
+            Old.TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
+            Old.TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
             _ => new Observed(e.GetType().Name, null, null, null),
         };
 
@@ -221,6 +230,13 @@ internal sealed class OldEngine : IEngineUnderTest
         public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
 
         public Task BeforeWriteAsync(Old.Target target, int size) => tap.WriteAsync(target.Root);
+    }
+
+    private sealed class Unpluggable(Func<string, bool> unplugged) : Old.IDeviceProbe
+    {
+        public bool RootExists(Old.Target target) => !unplugged(target.Root) && Old.FileSystemDeviceProbe.Instance.RootExists(target);
+
+        public bool Responds(Old.Target target) => !unplugged(target.Root) && Old.FileSystemDeviceProbe.Instance.Responds(target);
     }
 
     private sealed class MappedVolume(Func<string, string> of) : Old.IVolumeResolver, Old.IVolumeMap

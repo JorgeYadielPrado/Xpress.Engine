@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
@@ -14,6 +15,7 @@ namespace Xpress.Engine.Copy.Next.Features.Notify;
 internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, EventHub<CopyEvent> hub)
 {
     private readonly Dictionary<JobId, JobSink> _sinks = [];
+    private readonly HashSet<TargetId> _offline = [];
 
     public void Register(Routes routes)
     {
@@ -22,6 +24,21 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         routes.Observe<TransferEnded>(f => Send(f.Transfer.JobId, Map(f)));
         routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
             new FileRequeued(Now, f.Transfer, ReasonCode.SourceUnavailable, Texts.Reason(ReasonCode.SourceUnavailable, null, culture))));
+        // Lo cortado porque su destino se fue vuelve a la cola: se avisa por qué.
+        routes.Observe<TransferRequeued>(f =>
+        {
+            if (_offline.Contains(f.Transfer.TargetId)) Disconnected(f.Transfer);
+        });
+        routes.Observe<TargetWentOffline>(f =>
+        {
+            _offline.Add(f.Target);
+            hub.Publish(new TargetDisconnected(Now, f.Target, f.Root));
+        });
+        routes.Observe<TargetCameBack>(f =>
+        {
+            _offline.Remove(f.Target);
+            hub.Publish(new TargetReconnected(Now, f.Target, f.OldRoot, f.NewRoot, f.How));
+        });
         routes.Observe<Retrying>(f => Send(f.Transfer.JobId,
             new FileRetrying(Now, f.Transfer, f.Attempt, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
         routes.Observe<PlanFinished>(OnPlanned);
@@ -29,6 +46,9 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
     }
 
     private DateTimeOffset Now => time.GetUtcNow();
+
+    private void Disconnected(TransferInfo transfer) => Send(transfer.JobId,
+        new FileRequeued(Now, transfer, ReasonCode.TargetDisconnected, Texts.Reason(ReasonCode.TargetDisconnected, null, culture)));
 
     private CopyEvent Map(TransferEnded f) => f.Ending switch
     {

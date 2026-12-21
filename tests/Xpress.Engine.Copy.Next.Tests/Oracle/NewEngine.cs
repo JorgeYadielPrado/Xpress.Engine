@@ -13,12 +13,14 @@ internal sealed class NewEngine : IEngineUnderTest
             Volumes = setup.VolumeOf is { } of ? new MappedVolume(of) : setup.VolumeRoot is { } root ? new FixedVolume(root) : null,
             Memory = setup.Memory?.FreeRam is { } free ? new FixedFreeRam(free) : null,
             Throttle = setup.Tap is { } tap ? new Tapped(tap, id => _roots.GetValueOrDefault(id, "")) : null,
+            Devices = setup.Unplugged is { } unplugged ? new Unpluggable(unplugged) : null,
         };
         var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
         if (setup.PlanBatch is { } batch) options = options with { PlanBatch = batch };
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.SourceProbeEvery is { } every) options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
+        if (setup.DeviceProbeWindow is { } window) options = options with { Timings = options.Timings with { DeviceProbeWindow = window } };
         if (setup.SourceWaitLimit is { } limit) options = options with { Timings = options.Timings with { SourceWaitLimit = limit } };
         if (setup.Memory is { } m)
         {
@@ -94,6 +96,7 @@ internal sealed class NewEngine : IEngineUnderTest
         {
             Read = setup.Isolated ? ReadMode.Isolated : ReadMode.Shared,
             SmallFiles = setup.SmallFilesShared ? SmallFileCopy.Shared : SmallFileCopy.Direct,
+            SessionMarker = !setup.NoSessionMarker,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         var id = await _engine.AddTargetAsync(root, config);
@@ -114,6 +117,10 @@ internal sealed class NewEngine : IEngineUnderTest
     public void Cancel(TargetRef target) => _engine.Cancel((TargetId)target.Handle);
 
     public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) => _engine.DeliveredAsync((TargetId)target.Handle);
+
+    public Task<bool> IsConnectedAsync(TargetRef target) => _engine.IsConnectedAsync((TargetId)target.Handle);
+
+    public async Task<Guid> SessionAsync(TargetRef target) => await _engine.SessionAsync((TargetId)target.Handle) ?? Guid.Empty;
 
     public IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null)
     {
@@ -173,6 +180,8 @@ internal sealed class NewEngine : IEngineUnderTest
             FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
+            TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
+            TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
             _ => new Observed(e.GetType().Name, null, null, null),
         };
 
@@ -197,6 +206,13 @@ internal sealed class NewEngine : IEngineUnderTest
         public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
 
         public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync(rootOf(target));
+    }
+
+    private sealed class Unpluggable(Func<string, bool> unplugged) : IDeviceProbe
+    {
+        public bool RootExists(string root) => !unplugged(root) && SystemDevices.Instance.RootExists(root);
+
+        public bool Responds(string root) => !unplugged(root) && SystemDevices.Instance.Responds(root);
     }
 
     private sealed class MappedVolume(Func<string, string> of) : IVolumes

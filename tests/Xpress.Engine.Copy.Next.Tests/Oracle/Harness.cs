@@ -36,6 +36,12 @@ public sealed record EngineSetup
 
     /// <summary>Cuánto esperan los ficheros a un origen caído antes de contar el intento; null deja el del motor.</summary>
     public TimeSpan? SourceWaitLimit { get; init; }
+
+    /// <summary>Desenchufar a voluntad: con la raíz de un destino, true mientras su dispositivo «no está».</summary>
+    public Func<string, bool>? Unplugged { get; init; }
+
+    /// <summary>Cuánto se vigila un destino tras un error antes de contar el intento; null deja el del motor.</summary>
+    public TimeSpan? DeviceProbeWindow { get; init; }
 }
 
 /// <summary>La memoria de un escenario (los valores sueltos, sin preset).</summary>
@@ -96,6 +102,9 @@ public sealed record TargetSetup
 
     /// <summary>Por debajo de este tamaño un fichero es pequeño (null: el valor por defecto).</summary>
     public long? SmallFileLimit { get; init; }
+
+    /// <summary>Sin marca de sesión en su raíz (por defecto, se deja).</summary>
+    public bool NoSessionMarker { get; init; }
 }
 
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
@@ -161,6 +170,12 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Las rutas, relativas al destino y en orden, que la sesión dejó en él.</summary>
     Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target);
+
+    /// <summary>Si un destino está conectado.</summary>
+    Task<bool> IsConnectedAsync(TargetRef target);
+
+    /// <summary>La sesión de un destino (la que escribe en su marca).</summary>
+    Task<Guid> SessionAsync(TargetRef target);
 
     /// <summary>RAM de trozos compartidos en uso ahora mismo (leída y aún sin escribir).</summary>
     long RamInUse { get; }

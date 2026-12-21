@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Inventory;
@@ -49,6 +50,7 @@ internal sealed class Composition
 
         new MemoryFeature(memory).Register(routes);
         new TargetsFeature().Register(routes);
+        new ConnectionFeature(options.Timings).Register(routes);
         new PauseFeature().Register(routes);
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
@@ -66,7 +68,9 @@ internal sealed class Composition
         var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
         var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
         new FailuresWorker(inbox, work, abandoned, options.Timings, time).Register(routes);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, closing.Token);
+        var devices = services.Devices ?? SystemDevices.Instance;
+        new ConnectionWorker(new ProbeKit(inbox, work, abandoned, options.Timings, time), devices).Register(routes);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, devices, closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);

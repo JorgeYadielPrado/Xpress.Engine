@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
@@ -38,7 +39,8 @@ internal sealed class CopyEngine : IAsyncDisposable
 
     /// <summary>
     /// Registra un destino por su raíz. La raíz tiene que existir: el motor nunca la crea (si no está, el
-    /// dispositivo no está). La misma raíz dos veces es el mismo destino.
+    /// dispositivo no está). La misma raíz es el mismo destino mientras siga conectado, o si vuelve con su
+    /// marca de sesión; otro dispositivo en esa ruta es otro destino.
     /// </summary>
     public Task<TargetId> AddTargetAsync(string root, TargetConfig? config = null)
     {
@@ -46,8 +48,14 @@ internal sealed class CopyEngine : IAsyncDisposable
         var full = Path.GetFullPath(root);
         if (!Directory.Exists(full))
             throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.TargetMissing, full);
-        return _parts.Inbox.AskAsync(new RegisterTarget(full, config ?? new TargetConfig()));
+        return _parts.Inbox.AskAsync(new RegisterTarget(full, config ?? new TargetConfig(), SessionMarker.Look(full).Session));
     }
+
+    /// <summary>Si un destino está conectado. Desconectado, sus ficheros esperan a que vuelva sin gastar intentos.</summary>
+    public Task<bool> IsConnectedAsync(TargetId target) => _parts.Inbox.AskAsync(new GetConnected(target));
+
+    /// <summary>La sesión de un destino: la que escribe en su marca.</summary>
+    public Task<Guid?> SessionAsync(TargetId target) => _parts.Inbox.AskAsync(new GetSession(target));
 
     /// <summary>Copia unas rutas (ficheros o carpetas) a unos destinos. Encola y vuelve al momento.</summary>
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetId> targets, CopyOptions? options = null)
