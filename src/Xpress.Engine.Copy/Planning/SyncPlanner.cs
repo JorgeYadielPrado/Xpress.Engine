@@ -44,13 +44,16 @@ internal static class SyncPlanner
             expected[TargetPaths.Combine(root, StructureResolver.Relative(file, structure, options.OnlyFiles))] = file;
 
         // Lo que sobra: está en el alcance y no es el destino de ningún fichero tirado.
+        // El disco puede listar el nombre de otra forma que el origen (macOS da los acentos descompuestos en
+        // exFAT y FAT): comparado tal cual, un fichero bueno parecería que sobra y se borraría.
+        var keep = expected.Keys.ToHashSet(DeviceNameComparer.Instance);
         var extra = new List<(string Path, long Length)>();
         var written = new Dictionary<string, DateTime>(Planner.PathComparer);
         foreach (var scope in scopes)
         {
             foreach (var (path, length, date) in tree.Files(scope))
             {
-                if (expected.ContainsKey(path) || IsOwn(path) || busy(path)) continue;
+                if (keep.Contains(path) || IsOwn(path) || busy(path)) continue;
                 extra.Add((path, length));
                 written[path] = date;
             }
