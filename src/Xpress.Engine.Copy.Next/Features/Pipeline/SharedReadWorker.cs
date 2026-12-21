@@ -39,8 +39,11 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
         var stamp = default(DateTime);
         try
         {
-            stamp = new FileInfo(read.Source).LastWriteTimeUtc;
-            using var source = File.OpenHandle(read.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan);
+            var guard = io.Guard;
+            stamp = await guard.RunAsync(() => new FileInfo(read.Source).LastWriteTimeUtc).ConfigureAwait(false);
+            using var source = await guard.RunAsync(
+                () => File.OpenHandle(read.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan),
+                handle => handle.Dispose()).ConfigureAwait(false);
             for (long offset = 0; offset < read.Length;)
             {
                 var live = lanes.Where(l => l.Alive).ToList();
@@ -53,8 +56,8 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
                 await PublishAsync(block, live).ConfigureAwait(false);
                 offset += got;
             }
-            if (new FileInfo(read.Source) is var now && (now.Length != read.Length || now.LastWriteTimeUtc != stamp))
-                throw new ReasonException(ReasonCode.SourceChanged);
+            var (length, written) = await guard.RunAsync(() => new FileInfo(read.Source) is var now ? (now.Length, now.LastWriteTimeUtc) : default).ConfigureAwait(false);
+            if (length != read.Length || written != stamp) throw new ReasonException(ReasonCode.SourceChanged);
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
@@ -83,18 +86,33 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
     {
         try
         {
-            await io.BeforeReadAsync(path, size).ConfigureAwait(false);
-            var got = await RandomAccess.ReadAsync(source, block.Space[..size], offset, io.Closing).ConfigureAwait(false);
+            // Si la lectura se abandona, el trozo lo suelta ella al volver: aún escribe en él.
+            var got = await io.Guard.RunAsync(ReadIntoAsync(source, path, block, offset, size), _ => Drop(block)).ConfigureAwait(false);
             if (got == 0) throw new ReasonException(ReasonCode.SourceChanged);   // el origen encogió
             block.Filled(offset, got);
             return got;
         }
-        catch
+        catch (AbandonedException)
         {
-            block.SetReferences(1);
-            block.Release();
             throw;
         }
+        catch
+        {
+            Drop(block);
+            throw;
+        }
+    }
+
+    private async Task<int> ReadIntoAsync(Microsoft.Win32.SafeHandles.SafeFileHandle source, string path, Block block, long offset, int size)
+    {
+        await io.BeforeReadAsync(path, size).ConfigureAwait(false);
+        return await RandomAccess.ReadAsync(source, block.Space[..size], offset, io.Closing).ConfigureAwait(false);
+    }
+
+    private static void Drop(Block block)
+    {
+        block.SetReferences(1);
+        block.Release();
     }
 
     /// <summary>Da el trozo a cada carril vivo; si se corta a mitad, suelta las referencias no entregadas.</summary>
@@ -120,35 +138,38 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
     private async Task WriteLaneAsync(Lane lane, long expected, CancellationToken token)
     {
         var spec = lane.Spec;
+        var guard = io.Guard;
         string? part = null;
         try
         {
             token.ThrowIfCancellationRequested();
-            if (!Directory.Exists(spec.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
-            Directory.CreateDirectory(Path.GetDirectoryName(spec.Destination)!);
+            await guard.RunAsync(() =>
+            {
+                if (!Directory.Exists(spec.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
+                Directory.CreateDirectory(Path.GetDirectoryName(spec.Destination)!);
+            }).ConfigureAwait(false);
             part = PartFile.For(spec.Destination);
+            var thisPart = part;
             var order = new SequentialWrite(expected);
-            using (var output = PartFile.Create(part))
+            using (var output = await guard.RunAsync(() => PartFile.Create(thisPart), handle =>
+            {
+                handle.Dispose();
+                PartFile.Discard(thisPart);
+            }).ConfigureAwait(false))
             {
                 long unflushed = 0;
                 await foreach (var block in lane.ReadAllAsync(token).ConfigureAwait(false))
                 {
-                    try
-                    {
-                        order.Next(block.Offset, block.Length);
-                        await io.BeforeWriteAsync(spec.Target, block.Length).ConfigureAwait(false);
-                        await RandomAccess.WriteAsync(output, block.Data, block.Offset, token).ConfigureAwait(false);
-                    }
-                    finally { block.Release(); }
+                    await WriteBlockAsync(spec, output, block, order, thisPart, token).ConfigureAwait(false);
                     unflushed += block.Length;
                     if (unflushed < PartFile.FlushEvery) continue;
                     unflushed = 0;
-                    PartFile.Flush(output);
+                    await guard.RunAsync(() => PartFile.Flush(output)).ConfigureAwait(false);
                 }
                 order.Complete();
-                PartFile.Flush(output);
+                await guard.RunAsync(() => PartFile.Flush(output)).ConfigureAwait(false);
             }
-            PartFile.Seal(part, spec.Destination, expected, lane.SourceStamp);
+            await guard.RunAsync(() => PartFile.Seal(thisPart, spec.Destination, expected, lane.SourceStamp), () => PartFile.Discard(thisPart)).ConfigureAwait(false);
             io.Tokens.Close(spec.Id);
             io.Inbox.Post(new WriteFinished(spec.Id, expected));
         }
@@ -161,5 +182,48 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
             io.Tokens.Close(spec.Id);
             io.Inbox.Post(AttemptErrors.Of(spec.Id, e, io.Closing));
         }
+    }
+
+    /// <summary>
+    /// Escribe un trozo en su sitio, con plazo, y lo suelta. Si la escritura se abandona, el trozo lo suelta
+    /// ella al volver (aún lee de él) y quita el parcial.
+    /// </summary>
+    private async Task WriteBlockAsync(LaneSpec spec, Microsoft.Win32.SafeHandles.SafeFileHandle output, Block block, SequentialWrite order, string part, CancellationToken token)
+    {
+        Task writing;
+        try
+        {
+            order.Next(block.Offset, block.Length);
+            writing = WriteIntoAsync(spec.Target, output, block, token);
+        }
+        catch
+        {
+            block.Release();
+            throw;
+        }
+        try
+        {
+            await io.Guard.RunAsync(writing, () =>
+            {
+                block.Release();
+                PartFile.Discard(part);
+            }).ConfigureAwait(false);
+        }
+        catch (AbandonedException)
+        {
+            throw;
+        }
+        catch
+        {
+            block.Release();
+            throw;
+        }
+        block.Release();
+    }
+
+    private async Task WriteIntoAsync(TargetId target, Microsoft.Win32.SafeHandles.SafeFileHandle output, Block block, CancellationToken token)
+    {
+        await io.BeforeWriteAsync(target, block.Length).ConfigureAwait(false);
+        await RandomAccess.WriteAsync(output, block.Data, block.Offset, token).ConfigureAwait(false);
     }
 }

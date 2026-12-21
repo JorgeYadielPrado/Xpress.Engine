@@ -49,7 +49,7 @@ internal static class PartFile
 }
 
 /// <summary>Un fallo con su razón (el origen cambió, el destino no está…).</summary>
-internal sealed class ReasonException(ReasonCode code, string? detail = null) : IOException(Texts.Reason(code, detail, null))
+internal class ReasonException(ReasonCode code, string? detail = null) : IOException(Texts.Reason(code, detail, null))
 {
     public ReasonCode Code { get; } = code;
     public string? Detail { get; } = detail;

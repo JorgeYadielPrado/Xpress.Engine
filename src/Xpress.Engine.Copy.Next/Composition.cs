@@ -63,7 +63,8 @@ internal sealed class Composition
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
         var tokens = new WriteTokens(work, closing.Token);
         tokens.Register(routes);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, closing.Token);
+        var guard = new IoGuard(options.StallTimeout, time, new BackgroundWork(fault), closing.Token);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);

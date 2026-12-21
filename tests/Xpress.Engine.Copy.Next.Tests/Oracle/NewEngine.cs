@@ -4,6 +4,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Oracle;
 internal sealed class NewEngine : IEngineUnderTest
 {
     private readonly CopyEngine _engine;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<TargetId, string> _roots = new();
 
     public NewEngine(EngineSetup setup)
     {
@@ -11,11 +12,12 @@ internal sealed class NewEngine : IEngineUnderTest
         {
             Volumes = setup.VolumeOf is { } of ? new MappedVolume(of) : setup.VolumeRoot is { } root ? new FixedVolume(root) : null,
             Memory = setup.Memory?.FreeRam is { } free ? new FixedFreeRam(free) : null,
-            Throttle = setup.Tap is { } tap ? new Tapped(tap) : null,
+            Throttle = setup.Tap is { } tap ? new Tapped(tap, id => _roots.GetValueOrDefault(id, "")) : null,
         };
         var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
         if (setup.PlanBatch is { } batch) options = options with { PlanBatch = batch };
+        if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.Memory is { } m)
         {
             options = options with
@@ -92,7 +94,9 @@ internal sealed class NewEngine : IEngineUnderTest
             SmallFiles = setup.SmallFilesShared ? SmallFileCopy.Shared : SmallFileCopy.Direct,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
-        return new TargetRef(await _engine.AddTargetAsync(root, config), root);
+        var id = await _engine.AddTargetAsync(root, config);
+        _roots[id] = root;
+        return new TargetRef(id, root);
     }
 
     public void Pause(TargetRef target, bool atNextFile = false) => _engine.Pause((TargetId)target.Handle, atNextFile ? PauseAt.NextFile : PauseAt.Now);
@@ -185,11 +189,11 @@ internal sealed class NewEngine : IEngineUnderTest
         public long? AvailableRam() => free;
     }
 
-    private sealed class Tapped(IoTap tap) : IIoThrottle
+    private sealed class Tapped(IoTap tap, Func<TargetId, string> rootOf) : IIoThrottle
     {
         public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
 
-        public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync();
+        public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync(rootOf(target));
     }
 
     private sealed class MappedVolume(Func<string, string> of) : IVolumes

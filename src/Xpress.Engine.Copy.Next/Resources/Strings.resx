@@ -38,4 +38,6 @@
   <data name="RetriesNegative" xml:space="preserve"><value>Retries cannot be negative.</value></data>
   <data name="RetryDelaysNegative" xml:space="preserve"><value>RetryDelays cannot contain negative values.</value></data>
   <data name="PlanBatchPositive" xml:space="preserve"><value>PlanBatch must be greater than 0.</value></data>
+  <data name="StallTimeoutPositive" xml:space="preserve"><value>StallTimeout must be positive.</value></data>
+  <data name="Reason_Stalled" xml:space="preserve"><value>No response from the disk for {0} s: the attempt is abandoned and retried.</value></data>
 </root>

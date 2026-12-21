@@ -204,9 +204,33 @@ cambió, el reintento copia la versión nueva entera, también por el lector com
 | `HardeningTests.Source_changed_during_copy_is_detected_and_copied_again` | `FailureScenarios.A_source_changed_mid_copy_is_copied_again_whole` | portado (los dos motores) |
 | reintento y error definitivo (sin test propio) | `FailureScenarios.A_passing_error_…`, `Without_attempts_left_…`, `A_permanent_error_fails_at_once_…` | nuevo (los dos motores) |
 
-Pendiente: discos colgados (`StallTests`, F4b); origen de red caído (`NetworkTests`, F4c); mirar el
+Pendiente: origen de red caído (`NetworkTests`, F4c); mirar el
 dispositivo tras un error y esperar sin gastar intentos (con F5); reintentar los fallidos a mano (con F8,
 que planifica una lista fija).
+
+## F4, segunda parte (F4b): discos colgados
+
+Hecho: `IoGuard` pone plazo (`EngineOptions.StallTimeout`, 2 minutos por defecto) a cada operación de
+disco: mirar el destino y el origen, abrir, leer, escribir, volcar, sellar y renombrar, también la copia
+entera de los pequeños. Lo que no responde se abandona: el intento falla con `Stalled` y se reintenta
+como cualquier error pasajero (en un parcial nuevo: cada intento tiene el suyo). La operación colgada se
+sigue vigilando y, cuando por fin vuelve, suelta lo suyo: el trozo de RAM en el que aún lee o escribe (con
+búferes nativos, soltarlo antes sería escribir en memoria liberada), su manejador y su parcial. Cerrar el
+motor no espera a lo abandonado. Las esperas legítimas (pausa, RAM, turno) no tienen plazo.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `StallTests.A_write_that_never_returns_is_abandoned_and_retried` | `StallScenarios` (compartido y aislado) | portado (los dos motores) |
+| `StallTests.A_small_file_copied_whole_that_never_returns_…` | `StallScenarios` | portado (los dos motores) |
+| `StallTests.A_hung_target_never_holds_back_the_others` | `StallScenarios.A_hung_disk_never_holds_back_the_others` | portado (los dos motores) |
+| `StallTests.A_slow_disk_that_keeps_going_and_a_long_pause_…` | `StallScenarios` (compartido y aislado) | portado (los dos motores) |
+| `StallTests.Closing_the_engine_with_an_operation_that_never_returns_…` | `StallScenarios.Closing_with_…` | portado (los dos motores) |
+| `StallTests.The_stall_timeout_must_be_positive` | `Features/AttemptErrorsTests` | portado |
+| `StallTests.A_seal_or_rename_that_never_returns_…` | — | con los drivers (F12): el arnés no tiene un sellado que se cuelgue |
+
+Diferencias con el motor viejo:
+- Con una operación colgada, la RAM de su trozo sigue contada hasta que la operación vuelve: dice lo que
+  de verdad está en uso.
 
 ## Salida de F2a: varios discos igual de rápido
 

@@ -27,6 +27,7 @@ internal enum TextKey
     RetriesNegative,
     RetryDelaysNegative,
     PlanBatchPositive,
+    StallTimeoutPositive,
     JobFinished,
 }
 

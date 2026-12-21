@@ -13,6 +13,7 @@ internal sealed record PipelineContext(
     IIoThrottle? Throttle,
     IMemoryProbe Memory,
     TimeProvider Time,
+    IoGuard Guard,
     CancellationToken Closing)
 {
     public Task BeforeReadAsync(string path, int size) => Throttle?.BeforeReadAsync(path, size) ?? Task.CompletedTask;

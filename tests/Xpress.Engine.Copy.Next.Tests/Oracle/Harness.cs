@@ -27,6 +27,9 @@ public sealed record EngineSetup
 
     /// <summary>Lotes del recorrido (solo el motor nuevo; el viejo no los tiene y lo ignora).</summary>
     public int? PlanBatch { get; init; }
+
+    /// <summary>Plazo de cada operación de disco; null deja el del motor.</summary>
+    public TimeSpan? StallTimeout { get; init; }
 }
 
 /// <summary>La memoria de un escenario (los valores sueltos, sin preset).</summary>
@@ -56,6 +59,9 @@ public sealed class IoTap
     public Func<Task>? BeforeRead { get; init; }
     public Func<Task>? BeforeWrite { get; init; }
 
+    /// <summary>Antes de cada escritura, con la raíz del destino que escribe (después de <see cref="BeforeWrite"/>).</summary>
+    public Func<string, Task>? BeforeWriteTo { get; init; }
+
     public int Reads => Volatile.Read(ref _reads);
     public int Writes => Volatile.Read(ref _writes);
 
@@ -65,10 +71,11 @@ public sealed class IoTap
         return BeforeRead?.Invoke() ?? Task.CompletedTask;
     }
 
-    public Task WriteAsync()
+    public async Task WriteAsync(string root)
     {
         Interlocked.Increment(ref _writes);
-        return BeforeWrite?.Invoke() ?? Task.CompletedTask;
+        if (BeforeWrite is { } before) await before();
+        if (BeforeWriteTo is { } to) await to(root);
     }
 }
 

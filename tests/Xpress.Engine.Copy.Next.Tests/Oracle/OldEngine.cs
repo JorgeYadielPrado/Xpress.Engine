@@ -16,6 +16,7 @@ internal sealed class OldEngine : IEngineUnderTest
         };
         var options = new Old.EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
+        if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.Memory is { } m)
         {
             options = options with
@@ -208,7 +209,7 @@ internal sealed class OldEngine : IEngineUnderTest
     {
         public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
 
-        public Task BeforeWriteAsync(Old.Target target, int size) => tap.WriteAsync();
+        public Task BeforeWriteAsync(Old.Target target, int size) => tap.WriteAsync(target.Root);
     }
 
     private sealed class MappedVolume(Func<string, string> of) : Old.IVolumeResolver, Old.IVolumeMap

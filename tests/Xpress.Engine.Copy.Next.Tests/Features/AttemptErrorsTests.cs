@@ -41,4 +41,13 @@ public sealed class AttemptErrorsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new CopyOptions { RetryDelays = [TimeSpan.FromSeconds(-1)] });
         Assert.Equal(2, new CopyOptions().Retries);
     }
+
+    // StallTests.The_stall_timeout_must_be_positive
+    [Fact]
+    public void The_stall_timeout_is_two_minutes_and_must_be_positive()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(2), new EngineOptions().StallTimeout);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EngineOptions { StallTimeout = TimeSpan.Zero });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EngineOptions { PlanBatch = 0 });
+    }
 }

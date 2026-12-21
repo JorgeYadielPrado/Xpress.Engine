@@ -42,6 +42,9 @@ internal enum ReasonCode
     /// <summary>La ruta es demasiado larga para el destino. Definitivo.</summary>
     PathTooLong,
 
+    /// <summary>Una operación de disco no respondió en su plazo (<see cref="EngineOptions.StallTimeout"/>): se reintenta.</summary>
+    Stalled,
+
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 
