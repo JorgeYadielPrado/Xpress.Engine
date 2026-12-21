@@ -16,21 +16,20 @@ public sealed class BlockPoolTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Buffers_are_reused_while_reading_and_released_when_idle(bool native)
+    public void Buffers_are_reused_while_reading_and_released_when_idle(bool native)
     {
-        var pool = new BlockPool(Chunk, 8 * Chunk, native ? BlockMemory.Native : BlockMemory.Managed);
+        var pool = new BlockPool(Chunk, native ? BlockMemory.Native : BlockMemory.Managed);
         pool.ReadStarted();
 
-        var first = await pool.RentAsync(Ct);
+        var first = pool.Rent();
         pool.Return(first);
-        var again = await pool.RentAsync(Ct);
+        var again = pool.Rent();
 
         Assert.Same(first, again);
         Assert.Equal(1, pool.InUse);
 
         pool.Return(again);
         Assert.Equal(1, pool.Idle);   // la lectura sigue: se guarda
-
         Assert.Equal(Chunk, pool.LiveBytes);
 
         pool.ReadEnded();
@@ -39,35 +38,33 @@ public sealed class BlockPoolTests
     }
 
     [Fact]
-    public async Task The_ram_ceiling_holds_whoever_asks_for_one_more_chunk()
+    public async Task A_read_never_holds_more_than_its_budget_and_waits_only_for_its_own_blocks()
     {
-        var pool = new BlockPool(Chunk, 2 * Chunk);
+        var pool = new BlockPool(Chunk);
+        var budget = new ReadBudget(2);
         pool.ReadStarted();
-        var one = await pool.RentAsync(Ct);
-        await pool.RentAsync(Ct);
+        var one = await Block.RentAsync(pool, budget, Ct);
+        await Block.RentAsync(pool, budget, Ct);
 
-        var third = pool.RentAsync(Ct).AsTask();
+        var third = Block.RentAsync(pool, budget, Ct).AsTask();
         await Task.Delay(50, Ct);
-        Assert.False(third.IsCompleted);   // el techo está lleno: espera
+        Assert.False(third.IsCompleted);   // su reserva está gastada: espera a sus carriles
 
-        pool.Return(one);
+        // Otra lectura con su propia reserva no espera a la primera.
+        await Block.RentAsync(pool, new ReadBudget(1), Ct).AsTask().WaitAsync(Timeout, Ct);
+
+        one.SetReferences(1);
+        one.Release();
         await third.WaitAsync(Timeout, Ct);
-        Assert.Equal(2, pool.InUse);
-    }
-
-    [Fact]
-    public void The_ceiling_is_never_below_one_chunk()
-    {
-        Assert.Equal(1, new BlockPool(Chunk, 10).Capacity);
-        Assert.Equal(3, new BlockPool(Chunk, 3 * Chunk + 5).Capacity);
+        Assert.Equal(2, budget.InUse);
     }
 
     [Fact]
     public async Task A_native_buffer_holds_what_was_written_to_it()
     {
-        var pool = new BlockPool(Chunk, Chunk, BlockMemory.Native);
+        var pool = new BlockPool(Chunk, BlockMemory.Native);
         pool.ReadStarted();
-        var block = await Block.RentAsync(pool, Ct);
+        var block = await Block.RentAsync(pool, new ReadBudget(1), Ct);
         block.Space.Span.Fill(7);
         block.Filled(0, 100);
 
@@ -81,17 +78,20 @@ public sealed class BlockPoolTests
     [Fact]
     public async Task A_block_goes_back_to_the_pool_only_when_every_lane_released_it()
     {
-        var pool = new BlockPool(Chunk, 8 * Chunk);
+        var pool = new BlockPool(Chunk);
+        var budget = new ReadBudget(4);
         pool.ReadStarted();
-        var block = await Block.RentAsync(pool, Ct);
+        var block = await Block.RentAsync(pool, budget, Ct);
         block.SetReferences(3);
 
         block.Release();
         block.Release();
         Assert.Equal(1, pool.InUse);
+        Assert.Equal(1, budget.InUse);
 
         block.Release();
         Assert.Equal(0, pool.InUse);
+        Assert.Equal(0, budget.InUse);
         Assert.Throws<InvalidOperationException>(block.Release);   // soltar de más es un error del motor
         pool.ReadEnded();
     }

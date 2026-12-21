@@ -82,9 +82,11 @@ destinos aislados y la cadena de escritura de cada destino. Las decisiones está
 Hecho: `EngineOptions.Memory` (modos acotado y rendimiento, techo de RAM, RAM por destino y extra,
 reserva de RAM libre, «limitar RAM», búferes nativos) y los tres niveles (`MemoryPresets`), en
 `Contract/Memory.cs`. La feature `Features/Memory` es la dueña de los valores vigentes y los cambia en
-marcha (`ApplyMemory` → `MemoryChanged`). El techo lo impone `BlockPool` (nadie tiene más trozos en
-uso de los que caben); el tamaño de cada carril lo decide `SharedReadWorker.CapacityOf`; la reserva de
-RAM libre es la única espera por sondeo del motor. Lo de cada sistema (RAM libre, `fsync`, volúmenes)
+marcha (`ApplyMemory` → `MemoryChanged`) y mira cada segundo la RAM libre del sistema (`FreeRamChanged`).
+El techo se decide **antes** de leer: el reparto reserva la RAM de cada lectura (`ReadRamRules`) y una
+lectura que no cabe no empieza; si está sola, empieza con lo que haya. Durante la lectura, el lector
+solo gasta su reserva (`ReadBudget`) y solo espera a sus propios carriles. La reserva de RAM libre del
+sistema es la única espera por sondeo del motor. Lo de cada sistema (RAM libre, `fsync`, volúmenes)
 está en `Platforms/<Sistema>/`. El freno de diagnóstico es `EngineServices.Throttle`.
 
 | Test viejo | Dónde | Estado |
@@ -92,6 +94,7 @@ está en `Platforms/<Sistema>/`. El freno de diagnóstico es `EngineServices.Thr
 | `MemoryModeTests.Bounded_stops_the_reader_at_the_slow_targets_ram` | `MemoryScenarios.Bounded_stops_the_reader_at_the_slow_disks_ram` | portado (los dos motores) |
 | `MemoryModeTests.Throughput_lets_the_reader_run_past_the_targets_ram` | `MemoryScenarios.Throughput_lets_the_reader_run_past_the_disks_ram` | portado (los dos motores) |
 | «limitar RAM» (`SharedReader`, sin test propio) | `MemoryScenarios.Limiting_ram_bounds_the_disk_even_when_the_file_fits`, `DispatchTests.With_limited_ram_…` | nuevo |
+| la RAM de cada lectura, decidida antes (sin test viejo: el viejo no lo hace) | `ReadRamRulesTests`, `DispatchTests.A_read_that_does_not_fit_in_the_ram_waits_before_starting`, `A_disk_takes_reads_from_two_volumes_when_the_ram_allows` | nuevo |
 | la reserva de RAM libre (sin test propio) | `MemoryScenarios.Without_free_ram_the_reader_goes_one_chunk_at_a_time_and_finishes` | nuevo |
 | `MemoryModeTests` del pool por clases de tamaño y `Maintenance_…` | no aplica: el motor nuevo solo guarda trozos enteros y suelta los guardados al quedarse sin trabajo | descartado |
 | `MemoryPresetTests` (todos) | `Features/MemoryTests` | portado |
@@ -104,9 +107,11 @@ Diferencias con el motor viejo:
 - **El viejo se cuelga** con dos volúmenes de origen y el techo de RAM lleno, en los dos modos
   (`Two_source_volumes_with_a_tiny_ram_ceiling_never_hang`, siempre, 21-12-2026). Un lector llena el
   techo con trozos para un disco que aún escribe lo del otro volumen, y el otro lector ya no consigue
-  RAM para acabarlo. En la app pasaría con Básico (2 GB de techo, 512 MB por disco) copiando desde dos
-  orígenes a varios discos. El nuevo lo evita en el reparto: un disco solo encadena lecturas de un
-  mismo volumen. El viejo está congelado y no se ha tocado.
+  RAM para acabarlo: el viejo empieza la lectura sin saber si tendrá RAM para acabarla. En la app podría
+  pasar con Básico (2 GB de techo, 512 MB por disco) copiando desde dos orígenes a varios discos. El
+  nuevo decide antes: cada lectura reserva su RAM al empezar y, si no cabe, espera sin empezar. Dos
+  lectores pueden repartir al mismo disco cuando la RAM lo permite. El viejo está congelado y no se ha
+  tocado.
 - Con búferes nativos, el viejo guarda la memoria hasta el reposo; el nuevo la suelta en cuanto no hay
   lecturas ni trozos en uso. Con búferes gestionados no se fuerza el recolector (el viejo sí lo hacía
   en su mantenimiento): la RAM la recoge el recolector cuando quiere.

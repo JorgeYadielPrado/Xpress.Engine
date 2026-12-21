@@ -173,7 +173,8 @@ public sealed class MemoryScenarios
     }
 
     // Dos volúmenes de origen, tres discos y un techo de RAM de pocos trozos: nadie se queda esperando a
-    // nadie (un disco solo encadena lecturas de un volumen) y todo llega entero.
+    // nadie y todo llega entero. Cada lectura reserva su RAM antes de empezar, y no empieza si no cabe
+    // (ReadRamRules); luego solo espera a sus propios carriles.
     // Solo el motor nuevo: el viejo se cuelga siempre aquí, en los dos modos (21-12-2026). Un lector
     // llena el techo con trozos para un disco que aún escribe lo del otro volumen, y el otro lector ya no
     // consigue RAM para acabarlo. Ver docs/refactor-engine-copy/oraculo.md, «Diferencias conocidas».

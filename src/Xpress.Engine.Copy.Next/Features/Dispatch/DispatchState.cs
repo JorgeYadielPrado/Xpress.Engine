@@ -37,12 +37,14 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     /// <summary>Bytes de esos carriles: con su RAM llena (<see cref="MemoryProfile.CapOf"/>), no entra en más lecturas.</summary>
     public long LaneBytes { get; set; }
 
-    /// <summary>
-    /// El volumen de esos carriles. Un destino solo encadena lecturas de un mismo volumen: así lo que
-    /// espera en sus carriles ya está leído o lo está leyendo ese lector, y dos lectores nunca se esperan
-    /// el uno al otro a través de un destino cuando el techo de RAM se llena.
-    /// </summary>
-    public string? LaneVolume { get; set; }
+}
+
+/// <summary>Una lectura compartida con RAM reservada: la devuelve cuando el lector acabó y todos sus carriles también.</summary>
+internal sealed class ActiveRead(int budget, int lanes)
+{
+    public int Budget { get; } = budget;
+    public int OpenLanes { get; set; } = lanes;
+    public bool ReadDone { get; set; }
 }
 
 /// <summary>Un fichero de origen en espera y los destinos que lo esperan.</summary>
@@ -67,6 +69,9 @@ internal sealed class VolumeQueue
 
     /// <summary>Los destinos de la lectura en curso.</summary>
     public List<TargetId> ReadingFor { get; } = [];
+
+    /// <summary>La lectura en curso.</summary>
+    public ActiveRead? Current { get; set; }
 
     public int Count => _entries.Count;
 
@@ -98,6 +103,12 @@ internal sealed class DispatchState
 
     /// <summary>Las que ya empezaron a copiarse (las demás esperan en una cola).</summary>
     public HashSet<TransferId> Running { get; } = [];
+
+    /// <summary>Trozos del techo de RAM reservados por las lecturas que aún no la devolvieron.</summary>
+    public int Reserved { get; set; }
+
+    /// <summary>La lectura de cada carril aún abierto.</summary>
+    public Dictionary<TransferId, ActiveRead> LaneReads { get; } = [];
 
     /// <summary>Dónde espera cada transferencia compartida o directa (su volumen y su entrada).</summary>
     public Dictionary<TransferId, (VolumeQueue Volume, SourceEntry Entry)> Places { get; } = [];

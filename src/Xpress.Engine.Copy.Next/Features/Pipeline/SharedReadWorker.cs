@@ -7,10 +7,10 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// <summary>
 /// El lector compartido de un volumen (<see cref="ReadShared"/>): lee un fichero una sola vez y reparte
 /// cada trozo, por referencia, a un carril por destino. Cada carril lo escribe su destino en su turno.
-/// Cuánto cabe en un carril lo decide la memoria (<see cref="CapacityOf"/>): lleno, el lector espera a ese
-/// destino. Toda la RAM de trozos la acota el pool (<see cref="BlockPool"/>), y con poca RAM libre en el
-/// sistema el lector espera antes de pedir más. Si un carril falla, sigue vaciándose y el lector deja de
-/// darle trozos.
+/// Cuánta RAM usa y cuánto cabe en cada carril ya lo decidió el reparto antes de empezar
+/// (<c>ReadRamRules</c>): el lector solo gasta su reserva y solo espera a sus carriles. Con poca RAM libre
+/// en el sistema, espera además a que sus carriles suelten lo que tienen. Si un carril falla, sigue
+/// vaciándose y el lector deja de darle trozos.
 /// </summary>
 internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
 {
@@ -19,31 +19,16 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
 
     public void Register(Routes routes) => routes.Effect<ReadShared>(Start);
 
-    /// <summary>
-    /// Cuántos trozos caben en el carril de un destino para este fichero. Con «rendimiento», lo que quepa
-    /// en el techo. Acotado: el fichero entero si cabe en la RAM libre (menos la reserva) y no se limita
-    /// la RAM; si no, su RAM más la extra. Nunca más que el techo ni menos de uno.
-    /// </summary>
-    public static int CapacityOf(LaneSpec lane, long length, ReadMemory memory, long? freeRam, BlockPool pool)
-    {
-        if (memory.Mode == MemoryMode.Throughput) return pool.Capacity;
-        var fits = !memory.LimitRam && freeRam is long free && length <= free - memory.KeepFreeRam;
-        var bytes = fits ? length : lane.Cap;
-        var chunks = (bytes + pool.Chunk - 1) / pool.Chunk;
-        return (int)Math.Clamp(chunks, 1, pool.Capacity);
-    }
-
     private void Start(ReadShared read)
     {
-        var free = read.Memory.Mode == MemoryMode.Bounded && !read.Memory.LimitRam ? io.Memory.AvailableRam() : null;
-        var lanes = read.Lanes.Select(spec => new Lane(spec, CapacityOf(spec, read.Length, read.Memory, free, pool))).ToList();
+        var lanes = read.Lanes.Select(spec => new Lane(spec, spec.Capacity)).ToList();
         // Cada carril se encadena ya (en el hilo del coordinador), en el orden en que se repartió.
         foreach (var lane in lanes) io.Chains.Then(lane.Spec.Target, () => WriteLaneAsync(lane, read.Length));
         pool.ReadStarted();
-        io.Chains.Track(ReadAsync(read, lanes));
+        io.Chains.Track(ReadAsync(read, lanes, new ReadBudget(read.Budget)));
     }
 
-    private async Task ReadAsync(ReadShared read, List<Lane> lanes)
+    private async Task ReadAsync(ReadShared read, List<Lane> lanes, ReadBudget budget)
     {
         await Task.Yield();   // fuera del hilo del coordinador
         Exception? failure = null;
@@ -57,8 +42,8 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
                 var live = lanes.Where(l => l.Alive).ToList();
                 if (live.Count == 0) break;
                 var size = (int)Math.Min(pool.Chunk, read.Length - offset);
-                await WaitForFreeRamAsync(read.Memory.KeepFreeRam).ConfigureAwait(false);
-                var block = await Block.RentAsync(pool, io.Closing).ConfigureAwait(false);
+                await WaitForFreeRamAsync(budget, read.KeepFreeRam).ConfigureAwait(false);
+                var block = await Block.RentAsync(pool, budget, io.Closing).ConfigureAwait(false);
                 var got = await ReadBlockAsync(source, read.Source, block, offset, size).ConfigureAwait(false);
                 block.SetReferences(live.Count);
                 await PublishAsync(block, live).ConfigureAwait(false);
@@ -80,13 +65,13 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
     }
 
     /// <summary>
-    /// Con menos RAM libre en el sistema que la reserva, y algo ya en uso que volverá, espera a que se
-    /// libere. Sin nada en uso no espera: así siempre se avanza, aunque sea de trozo en trozo.
+    /// Con menos RAM libre en el sistema que la reserva y trozos suyos aún en carriles, espera a que los
+    /// suelten. Sin nada suyo en uso no espera: así siempre avanza, aunque sea de trozo en trozo.
     /// </summary>
-    private async Task WaitForFreeRamAsync(long keepFree)
+    private async Task WaitForFreeRamAsync(ReadBudget budget, long keepFree)
     {
         if (keepFree <= 0) return;
-        while (pool.InUse > 0 && io.Memory.AvailableRam() is long free && free < keepFree)
+        while (budget.InUse > 0 && io.Memory.AvailableRam() is long free && free < keepFree)
             await Task.Delay(FreeRamPoll, io.Time, io.Closing).ConfigureAwait(false);
     }
 

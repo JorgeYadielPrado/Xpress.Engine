@@ -53,11 +53,15 @@ internal sealed class Composition
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
         new InventoryFeature().Register(routes);
         var chains = new TargetChains(work);
-        var blocks = new BlockPool(options.SharedChunk, memory.SharedRam, options.Memory.Blocks);
+        var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
         var io = new PipelineContext(inbox, chains, services.Throttle, services.Memory ?? SystemMemory.Instance, time, closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
+        new MemoryWorker(inbox, io.Memory).Register(routes);
         new NotifyWorker(time, culture, events).Register(routes);
+
+        // La primera lectura de la RAM libre; luego la propia feature la repite cada segundo.
+        inbox.Post(new SampleFreeRam());
 
         return new Composition
         {

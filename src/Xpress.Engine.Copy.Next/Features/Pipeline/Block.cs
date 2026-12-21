@@ -7,18 +7,23 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 internal sealed class Block
 {
     private readonly BlockPool _pool;
+    private readonly ReadBudget _budget;
     private readonly BlockBuffer _buffer;
     private int _references;
 
-    private Block(BlockPool pool, BlockBuffer buffer)
+    private Block(BlockPool pool, ReadBudget budget, BlockBuffer buffer)
     {
         _pool = pool;
+        _budget = budget;
         _buffer = buffer;
     }
 
-    /// <summary>Un trozo vacío del pool; con el techo de RAM lleno, espera.</summary>
-    public static async ValueTask<Block> RentAsync(BlockPool pool, CancellationToken cancellationToken) =>
-        new(pool, await pool.RentAsync(cancellationToken).ConfigureAwait(false));
+    /// <summary>Un trozo vacío a cuenta de la RAM de su lectura; con ella gastada, espera a sus carriles.</summary>
+    public static async ValueTask<Block> RentAsync(BlockPool pool, ReadBudget budget, CancellationToken cancellationToken)
+    {
+        await budget.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return new Block(pool, budget, pool.Rent());
+    }
 
     public int Length { get; private set; }
 
@@ -41,7 +46,11 @@ internal sealed class Block
     public void Release()
     {
         var left = Interlocked.Decrement(ref _references);
-        if (left == 0) _pool.Return(_buffer);
+        if (left == 0)
+        {
+            _pool.Return(_buffer);
+            _budget.Give();
+        }
         else if (left < 0) throw new InvalidOperationException(nameof(Block));   // error de programación: soltado de más
     }
 }

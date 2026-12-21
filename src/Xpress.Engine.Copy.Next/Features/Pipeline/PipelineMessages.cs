@@ -11,15 +11,17 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, string Source, string Destination) : IEffect;
 
 /// <summary>Un destino de una lectura compartida: a dónde va lo leído.</summary>
-/// <param name="Cap">Lo que su carril puede tener leído y sin escribir en modo acotado (su RAM más la extra).</param>
-internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, long Cap);
-
-/// <summary>Cómo usa la RAM una lectura compartida (los valores vigentes al empezarla).</summary>
-internal sealed record ReadMemory(MemoryMode Mode, bool LimitRam, long KeepFreeRam);
+/// <param name="Capacity">Trozos que su carril puede tener leídos y sin escribir: lleno, el lector lo espera.</param>
+internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity);
 
 /// <summary>
 /// El lector del volumen lee un fichero una sola vez y reparte cada trozo a todos sus destinos (un
 /// carril por destino, que lo escribe en su turno). Al acabar de leer manda <c>SharedReadDone</c>; cada
 /// carril contesta por su cuenta con <c>WriteFinished</c> o <c>WriteFailed</c>.
 /// </summary>
-internal sealed record ReadShared(string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, ReadMemory Memory) : IEffect;
+/// <param name="Budget">
+/// Trozos de RAM reservados para esta lectura antes de empezarla: nunca tiene más en uso, y solo espera
+/// a que sus propios carriles los suelten (nunca a la RAM de otra lectura).
+/// </param>
+/// <param name="KeepFreeRam">RAM del sistema que no se ocupa: con menos libre, el lector espera a sus carriles.</param>
+internal sealed record ReadShared(string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam) : IEffect;

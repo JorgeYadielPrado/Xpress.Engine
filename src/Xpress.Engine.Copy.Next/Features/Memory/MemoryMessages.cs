@@ -14,3 +14,15 @@ internal sealed record GetMemory : IRequest<MemoryProfile>;
 
 /// <summary>La memoria cambió: quien la usa toma los valores nuevos para lo que empiece.</summary>
 internal sealed record MemoryChanged(MemoryProfile Profile) : IFact;
+
+/// <summary>Toca mirar la RAM libre del sistema (lo programa la propia feature cada segundo).</summary>
+internal sealed record SampleFreeRam : ICommand;
+
+/// <summary>Leer la RAM libre del sistema.</summary>
+internal sealed record ReadFreeRam : IEffect;
+
+/// <summary>La RAM libre leída (null si el sistema no la da).</summary>
+internal sealed record FreeRamRead(long? Bytes) : ICommand;
+
+/// <summary>La RAM libre del sistema ahora: el reparto la usa para decidir cuánto reserva una lectura.</summary>
+internal sealed record FreeRamChanged(long? Bytes) : IFact;

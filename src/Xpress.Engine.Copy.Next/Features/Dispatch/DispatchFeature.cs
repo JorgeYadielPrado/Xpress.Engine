@@ -15,7 +15,8 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// <item>un destino nunca está en dos lecturas a la vez ni copia dos ficheros suyos a la vez;</item>
 /// <item>un destino con su RAM llena no entra en la lectura siguiente: no frena a los demás, y ese
 /// fichero lo leerá después para él;</item>
-/// <item>un destino solo encadena lecturas del mismo volumen; con la RAM limitada, ni eso: una a una.</item>
+/// <item>una lectura reserva su RAM antes de empezar (<see cref="ReadRamRules"/>) y no empieza si no cabe;</item>
+/// <item>con la RAM limitada, un destino recibe un fichero cada vez por el lector compartido.</item>
 /// </list>
 /// </summary>
 internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
@@ -24,6 +25,7 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     internal const int Window = 64;
 
     private readonly DispatchState _state = new();
+    private long? _freeRam;
 
     public void Register(Routes routes)
     {
@@ -31,6 +33,7 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         routes.Fact<TransfersQueued>(OnQueued);
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>(OnReadDone);
+        routes.Fact<FreeRamChanged>((f, _) => _freeRam = f.Bytes);
         routes.Fact<MemoryChanged>((f, turn) =>
         {
             memory = f.Profile;
@@ -76,7 +79,11 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         {
             slot.Lanes--;
             slot.LaneBytes -= waiting.Info.Length;
-            if (slot.Lanes == 0) slot.LaneVolume = null;
+            if (_state.LaneReads.Remove(id, out var read))
+            {
+                read.OpenLanes--;
+                Return(read);
+            }
         }
         else
         {
@@ -91,7 +98,19 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         volume.Reading = false;
         foreach (var target in volume.ReadingFor) _state.Targets[target].InRead = false;
         volume.ReadingFor.Clear();
+        if (volume.Current is { } read)
+        {
+            read.ReadDone = true;
+            Return(read);
+            volume.Current = null;
+        }
         Dispatch(turn);
+    }
+
+    /// <summary>Acabó el lector y acabaron sus carriles: sus trozos ya volvieron y su RAM queda libre.</summary>
+    private void Return(ActiveRead read)
+    {
+        if (read.ReadDone && read.OpenLanes == 0) _state.Reserved -= read.Budget;
     }
 
     private void Dispatch(Turn turn)
@@ -113,6 +132,8 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     /// </summary>
     private void Pick(string name, VolumeQueue volume, Turn turn)
     {
+        // Con el lector ocupado solo se arrancan directas. Si la lectura elegida no cabe en la RAM, espera
+        // ella: ninguna de detrás la adelanta en este volumen.
         SourceEntry? best = null;
         var bestComplete = false;
         var seen = 0;
@@ -158,29 +179,39 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
     private bool CanJoinRead(TargetSlot slot, string volume) =>
         !slot.Busy && !slot.InRead
         && (slot.Lanes == 0
-            || (!memory.LimitRam && Paths.Comparer.Equals(slot.LaneVolume, volume) && slot.LaneBytes < memory.CapOf(slot.Config, chunk)));
+            || (!memory.LimitRam && slot.LaneBytes < memory.CapOf(slot.Config, chunk)));
 
     private void StartRead(string name, VolumeQueue volume, SourceEntry entry, Turn turn)
     {
+        var joining = entry.Members
+            .Select(id => _state.Transfers[id])
+            .Where(w => w.Route == Route.Shared && CanJoinRead(_state.Targets[w.Info.TargetId], name))
+            .ToList();
+        var caps = joining.Select(w => memory.CapOf(_state.Targets[w.Info.TargetId].Config, chunk)).ToList();
+        if (ReadRamRules.Plan(memory, chunk, _freeRam, _state.Reserved, entry.Length, caps) is not { } plan) return;
+
+        var read = new ActiveRead(plan.Budget, joining.Count);
+        _state.Reserved += plan.Budget;
         var lanes = new List<LaneSpec>();
-        foreach (var id in entry.Members.ToList())
+        for (var i = 0; i < joining.Count; i++)
         {
-            var waiting = _state.Transfers[id];
+            var waiting = joining[i];
+            var id = waiting.Info.Id;
             var slot = _state.Targets[waiting.Info.TargetId];
-            if (waiting.Route != Route.Shared || !CanJoinRead(slot, name)) continue;
             _state.Places.Remove(id);
             volume.RemoveMember(entry, id);
             slot.InRead = true;
             slot.Lanes++;
             slot.LaneBytes += waiting.Info.Length;
-            slot.LaneVolume = name;
             volume.ReadingFor.Add(waiting.Info.TargetId);
             _state.Running.Add(id);
-            lanes.Add(new LaneSpec(id, waiting.Info.TargetId, slot.Root, waiting.Info.DestinationPath, memory.CapOf(slot.Config, chunk)));
+            _state.LaneReads[id] = read;
+            lanes.Add(new LaneSpec(id, waiting.Info.TargetId, slot.Root, waiting.Info.DestinationPath, plan.Lanes[i]));
             turn.Publish(new TransferStarted(waiting.Info));
         }
         volume.Reading = true;
-        turn.Run(new ReadShared(name, entry.Path, entry.Length, lanes, new ReadMemory(memory.Mode, memory.LimitRam, memory.KeepFreeRam)));
+        volume.Current = read;
+        turn.Run(new ReadShared(name, entry.Path, entry.Length, lanes, plan.Budget, memory.KeepFreeRam));
     }
 
     private void Start(Waiting waiting, TargetSlot slot, Turn turn)

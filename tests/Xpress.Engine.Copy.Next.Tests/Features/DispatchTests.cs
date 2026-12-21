@@ -18,24 +18,44 @@ public sealed class DispatchTests
     private const int Chunk = 7 * 1024 * 1024;
 
     [Fact]
-    public async Task A_target_only_chains_reads_of_one_volume()
+    public async Task A_disk_takes_reads_from_two_volumes_when_the_ram_allows()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 1);
         await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
-        await rig.ReadDoneAsync("V");   // a.mkv leído; el destino aún lo escribe
+        await rig.ReadDoneAsync("V");   // a.mkv leído; el disco aún lo escribe
 
-        await rig.QueueAsync(("W", "/w/b.mkv", 20 * MB, [1]), ("V", "/v/c.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("W", "/w/b.mkv", 20 * MB, [1]));
 
-        // Del mismo volumen se encadena; del otro no, hasta que acabe lo de V: dos lectores nunca se
-        // esperan a través de un destino.
-        Assert.Equal(["/v/a.mkv", "/v/c.mkv"], rig.Reads.Select(r => r.Source));
+        // Hay RAM para los dos: el lector de W no espera a que el disco acabe lo de V.
+        Assert.Equal(["/v/a.mkv", "/w/b.mkv"], rig.Reads.Select(r => r.Source));
+    }
 
-        await rig.ReadDoneAsync("V");
-        await rig.EndAsync(rig.IdOf(1, "/v/a.mkv"));
-        Assert.Equal(2, rig.Reads.Count);
-        await rig.EndAsync(rig.IdOf(1, "/v/c.mkv"));
+    [Fact]
+    public async Task A_read_that_does_not_fit_in_the_ram_waits_before_starting()
+    {
+        // Techo de 4 trozos; cada lectura necesita 3 (su carril de 1 trozo, el que se escribe y el que se lee).
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: Chunk, sharedRam: 4L * Chunk);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("W", "/w/b.mkv", 20 * MB, [2]));
 
-        Assert.Equal("/w/b.mkv", rig.Reads[2].Source);
+        var first = Assert.Single(rig.Reads);   // la segunda no cabe: ni empieza
+        Assert.Equal(3, first.Budget);
+
+        await rig.ReadDoneAsync(first.Volume);
+        Assert.Single(rig.Reads);               // lo leído sigue en el carril: la RAM aún no ha vuelto
+        await rig.EndAsync(first.Lanes[0].Id);
+
+        Assert.Equal(2, rig.Reads.Count);       // devuelta la RAM, empieza la otra
+    }
+
+    [Fact]
+    public async Task A_read_alone_always_starts_even_with_a_tiny_ceiling()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 1, sharedRam: 1);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
+
+        var read = Assert.Single(rig.Reads);
+        Assert.Equal(1, read.Budget);
+        Assert.Equal(1, read.Lanes[0].Capacity);
     }
 
     [Fact]
@@ -56,9 +76,11 @@ public sealed class DispatchTests
     public async Task Each_lane_carries_the_ram_of_its_target()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 64 * MB, maxRam: (2, 300 * MB));
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 700 * MB, [1, 2]));
 
-        Assert.Equal([64 * MB, 300 * MB], rig.Reads[0].Lanes.Select(l => l.Cap));
+        // En trozos de 7 MB: 64 MB son 10 y 300 MB, 43; la lectura reserva el carril mayor más dos.
+        Assert.Equal([10, 43], rig.Reads[0].Lanes.Select(l => l.Capacity));
+        Assert.Equal(45, rig.Reads[0].Budget);
     }
 
     [Fact]
@@ -194,9 +216,10 @@ public sealed class DispatchTests
 
         public IReadOnlyList<WriteFile> Writes { get { lock (_writes) return [.. _writes]; } }
 
-        public static async Task<DispatchRig> StartAsync(int targets, long targetRam = 256 * MB, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null)
+        public static async Task<DispatchRig> StartAsync(
+            int targets, long targetRam = 256 * MB, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null, long sharedRam = 8L * 1024 * MB)
         {
-            var rig = new DispatchRig(new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, 8L * 1024 * MB, targetRam, 0, 0, limitRam));
+            var rig = new DispatchRig(new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, sharedRam, targetRam, 0, 0, limitRam));
             var facts = Enumerable.Range(1, targets).Select(i => (IFact)new TargetRegistered(new TargetId(i), $"/t{i}",
                 new TargetConfig
                 {
