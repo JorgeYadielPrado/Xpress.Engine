@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Pause;
+using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -110,6 +111,18 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     {
         ArgumentNullException.ThrowIfNull(transfers);
         return _inbox.AskAsync(new RemoveFromWork(Id, [.. transfers]));
+    }
+
+    /// <summary>
+    /// Vuelve a copiar lo que falló, también lo definitivo (se habrá arreglado), en una tirada nueva. Null si
+    /// no había nada. Lo que falló porque se desconectó vuelve solo cuando vuelve él.
+    /// </summary>
+    public async Task<CopyJob?> RetryFailedAsync()
+    {
+        var job = _jobs.Open();
+        if (await _inbox.AskAsync(new RetryFailed(Id, job.Id)).ConfigureAwait(false)) return job;
+        _jobs.Discard(job);
+        return null;
     }
 
     // ───────── lo que no cabe ─────────

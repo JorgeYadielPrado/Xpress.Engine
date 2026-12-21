@@ -52,4 +52,8 @@
   <data name="Reason_SourceChangedBeforeRemoval" xml:space="preserve"><value>The source changed after it was dropped: it stays.</value></data>
   <data name="Reason_RemoveFailed" xml:space="preserve"><value>Could not remove the source: {0}</value></data>
   <data name="MoveNeedsRecycleBin" xml:space="preserve"><value>Moving to the recycle bin needs EngineServices.RecycleBin.</value></data>
+  <data name="Reason_SourceMoved" xml:space="preserve"><value>The source was already moved.</value></data>
+  <data name="CloneSourceIsTarget" xml:space="preserve"><value>A target cannot be cloned onto itself.</value></data>
+  <data name="CloneOnlyCopies" xml:space="preserve"><value>Cloning only copies: it cannot move.</value></data>
+  <data name="CloneSourceEmpty" xml:space="preserve"><value>The target to clone has nothing in this session.</value></data>
 </root>

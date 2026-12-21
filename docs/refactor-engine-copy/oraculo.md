@@ -377,6 +377,26 @@ hacia donde ya va otra copia espera a que llegue; una carpeta con otra cosa se q
 Diferencia con el motor viejo: si el destino es la carpeta del origen vista por un enlace, el nuevo se queda
 con el fichero (el viejo no lo comprueba).
 
+## F8, primera parte (F8a): clonar y volver a copiar lo que falló
+
+Hecho: `CopyEngine.CloneAsync` da a otros destinos lo que uno tiene en la sesión (lo entregado, con el origen
+que guarda `Inventory`, y lo que va en camino), en sus mismas rutas y leyendo siempre del original. La feature
+`Retry` guarda lo fallido de cada destino: `CopyTarget.RetryFailedAsync` lo vuelve a planificar todo; al volver
+un disco desconectado, vuelve solo lo que no falló por un error definitivo. Los dos van en una tirada nueva de
+ficheros con su sitio ya decidido (`FixedToPlan`), como «No caben». Lo que no se puede ni recorrer cuenta como
+fallo de la tirada; si lo movió esta sesión, su razón es `SourceMoved`.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `PauseAllCloneTests` (los cuatro de clonar) | `CloneAndRetryScenarios` | portado (los dos motores) |
+| `MoveTests.Cloning_what_was_moved_fails_as_moved` | `CloneAndRetryScenarios.Clone_reads_only_…` | portado (los dos motores) |
+| `DisconnectTests.Failed_files_can_be_copied_again_by_hand`, `A_file_that_failed_…_when_the_device_comes_back` | `CloneAndRetryScenarios` | portado (los dos motores) |
+| `RecopyTests` (otro contenido, idéntico desde otro origen) | `CloneAndRetryScenarios.The_same_file_thrown_again_…` | portado (los dos motores) |
+| `RecopyTests` tras borrar, sus contadores y su progreso | — | con el explorador (F10) y la foto (F11) |
+
+Diferencia con el motor viejo: lo fallido vuelve en una tirada nueva con su aviso (`FailedRequeued`); en el
+viejo reaparecía dentro de la tirada de antes, aunque ya hubiera terminado.
+
 ## Pendiente de medir: 2 GB a 3 discos
 
 El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin

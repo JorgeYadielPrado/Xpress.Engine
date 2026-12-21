@@ -54,6 +54,9 @@ internal enum ReasonCode
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 
+    /// <summary>El origen ya no está: esta sesión lo movió.</summary>
+    SourceMoved,
+
     /// <summary>Mover: no todos los destinos lo tienen completo y asegurado. El origen se queda.</summary>
     MoveIncomplete,
 

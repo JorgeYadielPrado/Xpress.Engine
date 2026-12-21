@@ -249,6 +249,12 @@ public interface IEngineUnderTest : IAsyncDisposable
     /// <summary>Cuántos ficheros tiene la lista de un destino.</summary>
     Task<int> WorkCountAsync(TargetRef target);
 
+    /// <summary>Vuelve a copiar lo que falló hacia un destino.</summary>
+    Task RetryFailedAsync(TargetRef target);
+
+    /// <summary>Da a otros destinos lo mismo que tiene uno.</summary>
+    Task<IJobUnderTest> CloneAsync(TargetRef from, IReadOnlyList<TargetRef> to, CopySetup? setup = null);
+
     /// <summary>Lo que no cupo en un destino, en orden.</summary>
     Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target);
 

@@ -163,15 +163,15 @@ internal sealed class WorkListFeature
     {
         if (!_targets.TryGetValue(request.Target, out var work)) return 0;
         var removed = 0;
-        List<TransferId> live = [];
+        List<TransferId> gone = [];
         foreach (var id in request.Ids.Distinct())
         {
             if (id == default || !work.ById.TryGetValue(id, out var node)) continue;
-            if (node.Value.State != WorkState.Failed) live.Add(id);
+            gone.Add(id);
             work.Remove(node);
             removed++;
         }
-        if (live.Count > 0) turn.Publish(new WorkRemoved(live));
+        if (gone.Count > 0) turn.Publish(new WorkRemoved(gone));
         return removed;
     }
 

@@ -1,0 +1,72 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Failures;
+using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Targets;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.WorkList;
+
+namespace Xpress.Engine.Copy.Next.Features.Retry;
+
+/// <summary>
+/// Lo que falló y se puede volver a copiar, por destino: a mano, todo; solo, cuando el destino se fue y
+/// volvió, lo que no falló por un error definitivo (seguramente fue por la desconexión). Va en una tirada
+/// nueva, con sus mismas rutas. Sigue en la lista hasta que entra en cola o llega.
+/// </summary>
+internal sealed class RetryFeature(JobIds ids)
+{
+    private sealed record Failure(TransferId Id, FixedFile File, bool Permanent);
+
+    private readonly Dictionary<TargetId, Dictionary<string, Failure>> _failed = [];
+    private readonly Dictionary<TransferId, bool> _gaveUp = [];
+
+    public void Register(Routes routes)
+    {
+        routes.Fact<GaveUp>((f, _) => _gaveUp[f.Id] = f.Permanent);
+        routes.Fact<TransfersQueued>((f, _) =>
+        {
+            foreach (var queued in f.Transfers) Forget(queued.Transfer.TargetId, queued.Relative);
+        });
+        routes.Fact<TransferEnded>(OnEnded);
+        routes.Fact<WorkRemoved>((f, _) =>
+        {
+            foreach (var failed in _failed.Values)
+                foreach (var path in failed.Where(p => f.Ids.Contains(p.Value.Id)).Select(p => p.Key).ToList()) failed.Remove(path);
+        });
+        routes.Fact<SessionRenewed>((f, _) => _failed.Remove(f.Target));
+        routes.Fact<TargetCameBack>((f, turn) =>
+        {
+            if (_failed.TryGetValue(f.Target, out var failed) && failed.Values.Any(x => !x.Permanent)) Retry(f.Target, ids.Next(), auto: true, turn);
+        });
+        routes.Request<RetryFailed, bool>((r, turn) =>
+            _failed.TryGetValue(r.Target, out var failed) && failed.Count > 0 && Retry(r.Target, r.Job, auto: false, turn));
+    }
+
+    private void Forget(TargetId target, string relative)
+    {
+        if (_failed.TryGetValue(target, out var failed)) failed.Remove(relative);
+    }
+
+    private void OnEnded(TransferEnded ended, Turn turn)
+    {
+        var permanent = _gaveUp.Remove(ended.Transfer.Id, out var known) && known;
+        var target = ended.Transfer.TargetId;
+        if (ended.Ending != Ending.Failed)
+        {
+            // Ya está, o espera sitio en su propia lista: deja de ser un fallo.
+            if (ended.Ending is Ending.Completed or Ending.NoRoom || ended.Code == ReasonCode.AlreadyThere) Forget(target, ended.Relative);
+            return;
+        }
+        if (!_failed.TryGetValue(target, out var failed)) _failed[target] = failed = new(Paths.Comparer);
+        failed.Remove(ended.Relative);   // al final: el orden en que fallaron
+        failed[ended.Relative] = new Failure(ended.Transfer.Id, new FixedFile(ended.Transfer.SourcePath, ended.Relative), permanent);
+    }
+
+    private bool Retry(TargetId target, JobId job, bool auto, Turn turn)
+    {
+        List<FixedFile> files = [.. _failed[target].Values.Where(f => !auto || !f.Permanent).Select(f => f.File)];
+        turn.Publish(new FixedToPlan(job, [target], files, new CopyOptions()));
+        turn.Publish(new FailedBack(job, target, files.Count, auto));
+        return true;
+    }
+}

@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using Xpress.Engine.Copy.Next.Features.Memory;
+using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Pause;
+using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -28,7 +30,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         _time = services.Time ?? TimeProvider.System;
         _recycles = services.RecycleBin is not null;
         _parts = Composition.Build(options, services, Fault);
-        _jobs = new JobStarter(_parts.Inbox);
+        _jobs = new JobStarter(_parts.Inbox, _parts.Ids);
     }
 
     public static CopyEngine Create(EngineOptions? options = null, EngineServices? services = null) =>
@@ -74,8 +76,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(targets);
         if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
         if (targets.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.NoTargets);
-        // Los ids de dos motores se repiten: con uno ajeno se copiaría a otro disco.
-        if (!targets.All(t => t.BelongsTo(_parts.Inbox))) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.UnknownTarget);
+        Check(targets);
         options ??= new CopyOptions();
         if (options.Move is { Removal: SourceRemoval.Recycle } && !_recycles)
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
@@ -85,6 +86,40 @@ internal sealed class CopyEngine : IAsyncDisposable
         var job = _jobs.Open();
         _parts.Inbox.Post(new StartJob(job.Id, full, [.. targets.Select(t => t.Id)], options));
         return job;
+    }
+
+    /// <summary>
+    /// Da a otros destinos lo mismo que tiene <paramref name="from"/> en la sesión (lo entregado y lo que va
+    /// en camino), en las mismas rutas. Se lee siempre del origen original, nunca de <paramref name="from"/>:
+    /// lo que ya no esté allí cuenta como fallo. Lo cancelado y lo fallido no se clona. Clonar solo copia.
+    /// </summary>
+    public async Task<CopyJob> CloneAsync(CopyTarget from, IReadOnlyList<CopyTarget> to, CopyOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        Check([from, .. to]);
+        if (to.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.NoTargets);
+        if (to.Contains(from)) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.CloneSourceIsTarget);
+        options ??= new CopyOptions();
+        if (options.Move is not null) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.CloneOnlyCopies);
+
+        // Primero lo que va en camino: si algo llega entre las dos preguntas, sale en la segunda.
+        var open = await _parts.Inbox.AskAsync(new GetOpen(from.Id)).ConfigureAwait(false);
+        var files = new Dictionary<string, string>(Paths.Comparer);
+        foreach (var (relative, source) in await _parts.Inbox.AskAsync(new GetSources(from.Id)).ConfigureAwait(false)) files[relative] = source;
+        foreach (var (relative, source) in open) files[relative] = source;   // va a quedar esto
+        if (files.Count == 0) throw Texts.Error(m => new InvalidOperationException(m), TextKey.CloneSourceEmpty);
+
+        var job = _jobs.Open();
+        var ordered = files.OrderBy(f => f.Key, NaturalOrder.Instance).Select(f => new FixedFile(f.Value, f.Key)).ToList();
+        _parts.Inbox.Post(new StartFixedJob(job.Id, ordered, [.. to.Select(t => t.Id)], options));
+        return job;
+    }
+
+    /// <summary>Los ids de dos motores se repiten: con un destino ajeno se copiaría a otro disco.</summary>
+    private void Check(IReadOnlyList<CopyTarget> targets)
+    {
+        if (!targets.All(t => t.BelongsTo(_parts.Inbox))) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.UnknownTarget);
     }
 
     /// <summary>Pausa general: todo para en el acto. Al quitarla, cada destino vuelve a lo que tenía.</summary>

@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.Targets;
 
 namespace Xpress.Engine.Copy.Next.Features.Planning;
@@ -15,10 +16,14 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
     private readonly Dictionary<long, (IReadOnlyList<TargetId> Targets, CopyOptions Options)> _scanning = [];
     private long _lastScan;
 
+    // Orígenes que esta sesión movió: si alguien los pide, se le dice que se movieron, no que no existen.
+    private readonly HashSet<string> _moved = new(Paths.Comparer);
+
     public void Register(Routes routes)
     {
         routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
         routes.Fact<TargetCameBack>((f, _) => _roots[f.Target] = f.NewRoot);
+        routes.Fact<SourceGone>((f, _) => _moved.Add(f.Path));
         routes.Fact<PathsToPlan>(OnPathsToPlan);
         routes.Fact<FixedToPlan>(OnFixed);
         routes.Command<SourcesScanned>(OnScanned);
@@ -36,7 +41,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
 
     private void OnFixed(FixedToPlan job, Turn turn)
     {
-        List<TargetId> known = _roots.ContainsKey(job.Target) ? [job.Target] : [];
+        var known = job.Targets.Where(_roots.ContainsKey).Distinct().ToList();
         var scan = ++_lastScan;
         _scanning[scan] = (known, job.Options);
         turn.Run(new ScanSources(job.Id, scan, [], [.. known.Select(t => new ScanTarget(t, _roots[t], job.Options.StructureFor(t)))],
@@ -50,6 +55,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
             turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, job.Targets, job.Options, copyEmptyFiles), scan.Scan, scan.Last));
         if (!scan.Last) return;
         _scanning.Remove(scan.Scan);
-        turn.Publish(new PlanFinished(scan.Job, scan.Failures));
+        turn.Publish(new PlanFinished(scan.Job, [.. scan.Failures.Select(f =>
+            f.Code == ReasonCode.SourceMissing && _moved.Contains(f.Path) ? f with { Code = ReasonCode.SourceMoved } : f)]));
     }
 }

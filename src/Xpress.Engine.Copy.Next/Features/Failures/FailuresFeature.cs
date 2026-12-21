@@ -165,7 +165,7 @@ internal sealed class FailuresFeature(EngineTimings timings)
         var attempt = _attempts.GetValueOrDefault(info.Id) + 1;
         if (fact.Permanent || attempt > retries)
         {
-            turn.Publish(new GaveUp(info.Id, fact.Code, fact.Detail));
+            turn.Publish(new GaveUp(info.Id, fact.Code, fact.Detail, fact.Permanent));
             return;
         }
         _attempts[info.Id] = attempt;

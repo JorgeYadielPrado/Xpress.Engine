@@ -10,9 +10,9 @@ public sealed class InventoryStateTests
     {
         var inventory = new TargetInventory();
 
-        Assert.False(inventory.Deliver("a.bin", 100));
-        Assert.False(inventory.Deliver("b.bin", 50));
-        Assert.True(inventory.Deliver("a.bin", 120));
+        Assert.False(inventory.Deliver("a.bin", 100, "/s"));
+        Assert.False(inventory.Deliver("b.bin", 50, "/s"));
+        Assert.True(inventory.Deliver("a.bin", 120, "/s"));
 
         Assert.Equal(2, inventory.Files);
         Assert.Equal(170, inventory.Bytes);

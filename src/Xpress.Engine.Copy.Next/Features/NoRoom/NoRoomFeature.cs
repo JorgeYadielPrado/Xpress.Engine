@@ -15,7 +15,7 @@ namespace Xpress.Engine.Copy.Next.Features.NoRoom;
 /// cada destino: no es un fallo. Los lotes se admiten de uno en uno y en su orden, con lo anterior ya
 /// contado. Lo que espera vuelve a planificarse a mano o solo, cuando cabe el primero.
 /// </summary>
-internal sealed class NoRoomFeature(EngineTimings timings)
+internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 {
     private readonly Dictionary<TargetId, TargetSpace> _targets = [];
     private readonly Queue<HeldPlan> _held = [];
@@ -24,7 +24,6 @@ internal sealed class NoRoomFeature(EngineTimings timings)
     private long _cutScan = -1;
     private JobId? _admitting;
     private long _lastTicket;
-    private long _lastAutoJob;
     private bool _scheduled;
 
     public void Register(Routes routes)
@@ -182,7 +181,7 @@ internal sealed class NoRoomFeature(EngineTimings timings)
     {
         if (!target.Auto || !target.Online || _admitting is not null || _held.Count > 0) return;
         if (target.Listed.FirstOrDefault() is { } first && target.Available is { } room && first.Length <= room)
-            Requeue(id, target, new JobId(--_lastAutoJob), auto: true, turn);   // negativos: no chocan con los de la fachada
+            Requeue(id, target, ids.Next(), auto: true, turn);
     }
 
     private static bool Requeue(TargetId id, TargetSpace target, JobId job, bool auto, Turn turn)
@@ -190,7 +189,7 @@ internal sealed class NoRoomFeature(EngineTimings timings)
         List<NoRoomEntry> entries = [.. target.Listed];
         if (entries.Count == 0) return false;
         foreach (var entry in entries) entry.Requeuing = job;
-        turn.Publish(new FixedToPlan(job, id, [.. entries.Select(e => new FixedFile(e.Source, e.Relative))], new CopyOptions()));
+        turn.Publish(new FixedToPlan(job, [id], [.. entries.Select(e => new FixedFile(e.Source, e.Relative))], new CopyOptions()));
         turn.Publish(new Requeued(job, id, entries.Count, entries.Sum(e => e.Length), auto));
         return true;
     }

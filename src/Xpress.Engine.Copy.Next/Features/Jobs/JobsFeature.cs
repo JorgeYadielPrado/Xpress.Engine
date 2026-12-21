@@ -16,8 +16,9 @@ internal sealed class JobsFeature
     public void Register(Routes routes)
     {
         routes.Command<StartJob>(OnStart);
+        routes.Command<StartFixedJob>((c, turn) => turn.Publish(new FixedToPlan(c.Id, c.Targets, c.Files, c.Options)));
         routes.Request<AddToJob, bool>(OnAdd);
-        routes.Fact<FixedToPlan>((f, _) => _jobs[f.Id] = new JobState { Targets = [f.Target], Options = f.Options, Planning = 1 });
+        routes.Fact<FixedToPlan>((f, _) => _jobs[f.Id] = new JobState { Targets = f.Targets, Options = f.Options, Planning = 1 });
         routes.Request<CloseJobs, int>(OnClose);
         routes.Fact<FilesPlanned>(OnFilesPlanned);
         routes.Fact<TransferEnded>(OnEnded);
@@ -69,6 +70,7 @@ internal sealed class JobsFeature
     {
         if (!_jobs.TryGetValue(fact.JobId, out var job)) return;
         job.Planning--;
+        job.Failed += fact.Failures.Count;   // lo que no se pudo ni recorrer
         TryFinish(fact.JobId, job, turn);
     }
 

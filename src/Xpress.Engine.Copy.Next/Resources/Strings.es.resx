@@ -52,4 +52,8 @@
   <data name="Reason_SourceChangedBeforeRemoval" xml:space="preserve"><value>El origen cambió después de tirarlo: se queda.</value></data>
   <data name="Reason_RemoveFailed" xml:space="preserve"><value>No se pudo quitar el origen: {0}</value></data>
   <data name="MoveNeedsRecycleBin" xml:space="preserve"><value>Mover a la papelera necesita EngineServices.RecycleBin.</value></data>
+  <data name="Reason_SourceMoved" xml:space="preserve"><value>El origen ya se movió.</value></data>
+  <data name="CloneSourceIsTarget" xml:space="preserve"><value>Un destino no se puede clonar sobre sí mismo.</value></data>
+  <data name="CloneOnlyCopies" xml:space="preserve"><value>Clonar solo copia: no puede mover.</value></data>
+  <data name="CloneSourceEmpty" xml:space="preserve"><value>El destino que se quiere clonar no tiene nada en esta sesión.</value></data>
 </root>

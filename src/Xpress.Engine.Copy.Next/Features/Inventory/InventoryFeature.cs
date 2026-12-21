@@ -16,6 +16,7 @@ internal sealed class InventoryFeature
     {
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sesión nueva: lo entregado se olvida
+        routes.Request<GetSources, IReadOnlyList<(string, string)>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? [.. i.Sources()] : []);
         routes.Request<GetInventory, InventoryTotals>(OnGet);
         routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.Delivered() : []);
     }
@@ -24,7 +25,7 @@ internal sealed class InventoryFeature
     {
         var arrived = fact.Ending == Ending.Completed
             || (fact.Ending == Ending.Skipped && fact.Code == ReasonCode.AlreadyThere);
-        if (arrived) Of(fact.Transfer.TargetId).Deliver(fact.Relative, fact.Transfer.Length);
+        if (arrived) Of(fact.Transfer.TargetId).Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath);
     }
 
     private InventoryTotals OnGet(GetInventory request, Turn turn) =>

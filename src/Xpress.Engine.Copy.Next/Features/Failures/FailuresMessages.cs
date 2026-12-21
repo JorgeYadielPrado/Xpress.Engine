@@ -12,7 +12,7 @@ internal sealed record RetryDue(TransferId Id) : ICommand;
 internal sealed record RetryReady(TransferId Id) : IFact;
 
 /// <summary>No se reintenta más (error definitivo o sin intentos): falla con esta razón.</summary>
-internal sealed record GaveUp(TransferId Id, ReasonCode Code, string? Detail) : IFact;
+internal sealed record GaveUp(TransferId Id, ReasonCode Code, string? Detail, bool Permanent) : IFact;
 
 /// <summary>El origen de esta transferencia no responde: espera a que vuelva, sin gastar intentos.</summary>
 internal sealed record WaitingForSource(TransferInfo Transfer) : IFact;

@@ -6,6 +6,7 @@ using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -49,6 +50,7 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         });
         routes.Observe<SourceGone>(f => Send(f.Job, new SourceRemoved(Now, f.Job, f.Path, f.Recycled)));
         routes.Observe<SourceStays>(f => Send(f.Job, new SourceKept(Now, f.Job, f.Path, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
+        routes.Observe<FailedBack>(f => Send(f.Job, new FailedRequeued(Now, f.Job, f.Target, f.Files, f.Auto)));
         routes.Observe<NoRoomCut>(f => Send(f.Job, new FilesNoRoom(Now, f.Job, f.Target, f.Files, f.Bytes)));
         routes.Observe<Requeued>(f => Send(f.Job, new NoRoomRequeued(Now, f.Job, f.Target, f.Files, f.Bytes, f.Auto)));
         routes.Observe<SessionAdopted>(f => hub.Publish(new SessionFound(Now, f.Id, f.Session, f.MarkedAt)));

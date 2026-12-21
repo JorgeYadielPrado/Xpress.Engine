@@ -28,6 +28,9 @@ internal sealed record FilesNoRoom(DateTimeOffset At, JobId JobId, TargetId Targ
 /// <summary>Lo de «No caben» se volvió a planificar en una tirada nueva: a mano o, con <paramref name="Auto"/>, solo.</summary>
 internal sealed record NoRoomRequeued(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes, bool Auto) : CopyEvent(At);
 
+/// <summary>Lo que falló hacia un destino vuelve a copiarse en una tirada nueva: a mano o, con <paramref name="Auto"/>, porque volvió.</summary>
+internal sealed record FailedRequeued(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, bool Auto) : CopyEvent(At);
+
 /// <summary>Mover: el origen ya estaba en todos sus destinos y se quitó (del todo o a la papelera).</summary>
 internal sealed record SourceRemoved(DateTimeOffset At, JobId JobId, string Path, bool Recycled) : CopyEvent(At);
 

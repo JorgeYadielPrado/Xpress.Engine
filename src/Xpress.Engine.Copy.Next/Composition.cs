@@ -12,6 +12,7 @@ using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -27,6 +28,7 @@ namespace Xpress.Engine.Copy.Next;
 internal sealed class Composition
 {
     public required Inbox Inbox { get; init; }
+    public required JobIds Ids { get; init; }
     public required Coordinator Coordinator { get; init; }
     public required BackgroundWork Work { get; init; }
     public required EventHub<CopyEvent> Events { get; init; }
@@ -47,6 +49,7 @@ internal sealed class Composition
         var events = new EventHub<CopyEvent>();
         var closing = new CancellationTokenSource();
         var routes = new Routes();
+        var ids = new JobIds();
 
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
@@ -57,11 +60,12 @@ internal sealed class Composition
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, options.PlanBatch, closing.Token).Register(routes);
-        new NoRoomFeature(options.Timings).Register(routes);
+        new NoRoomFeature(options.Timings, ids).Register(routes);
         new TransfersFeature().Register(routes);
         new MoveFeature().Register(routes);
         new FailuresFeature(options.Timings).Register(routes);
         new TransfersWorker(inbox, work).Register(routes);
+        new RetryFeature(ids).Register(routes);
         new WorkListFeature().Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
         new InventoryFeature().Register(routes);
@@ -89,6 +93,7 @@ internal sealed class Composition
         return new Composition
         {
             Inbox = inbox,
+            Ids = ids,
             Coordinator = new Coordinator(inbox, routes, time, fault),
             Work = work,
             Events = events,

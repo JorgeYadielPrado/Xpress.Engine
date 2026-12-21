@@ -1,12 +1,12 @@
 namespace Xpress.Engine.Copy.Next.Features.Inventory;
 
 /// <summary>
-/// Lo que hay en un destino según la sesión: ruta relativa → bytes. Los totales son la definición del
+/// Lo que hay en un destino según la sesión: ruta relativa → bytes y de qué origen salió. Los totales son la definición del
 /// mapa, no sumas y restas repartidas: una ruta nunca cuenta dos veces.
 /// </summary>
 internal sealed class TargetInventory
 {
-    private readonly Dictionary<string, long> _delivered = new(Paths.Comparer);
+    private readonly Dictionary<string, (long Length, string Source)> _delivered = new(Paths.Comparer);
 
     public long Bytes { get; private set; }
 
@@ -14,12 +14,15 @@ internal sealed class TargetInventory
 
     public IReadOnlyList<string> Delivered() => [.. _delivered.Keys.Order(Paths.Comparer)];
 
+    /// <summary>Lo entregado, con el origen del que salió.</summary>
+    public IEnumerable<(string Relative, string Source)> Sources() => _delivered.Select(d => (d.Key, d.Value.Source));
+
     /// <summary>La ruta está en el destino con este tamaño. Devuelve si ya estaba (una recopia).</summary>
-    public bool Deliver(string relative, long length)
+    public bool Deliver(string relative, long length, string source)
     {
         var again = _delivered.Remove(relative, out var before);
-        if (again) Bytes -= before;
-        _delivered[relative] = length;
+        if (again) Bytes -= before.Length;
+        _delivered[relative] = (length, source);
         Bytes += length;
         return again;
     }

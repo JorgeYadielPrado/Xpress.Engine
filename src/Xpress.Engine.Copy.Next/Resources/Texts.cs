@@ -35,6 +35,9 @@ internal enum TextKey
     TargetPathInUse,
     UnknownTarget,
     MoveNeedsRecycleBin,
+    CloneSourceIsTarget,
+    CloneOnlyCopies,
+    CloneSourceEmpty,
 }
 
 /// <summary>

@@ -55,6 +55,9 @@ internal sealed record TransferRequeued(TransferInfo Transfer) : IFact;
 /// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen. Contesta si estaba vivo.</summary>
 internal sealed record CancelTransfer(TransferId Id) : IRequest<bool>;
 
+/// <summary>Lo que va en camino hacia un destino (en cola o copiándose), con su origen.</summary>
+internal sealed record GetOpen(TargetId Target) : IRequest<IReadOnlyList<(string Relative, string Source)>>;
+
 /// <summary>Cancela todo lo abierto de un destino.</summary>
 internal sealed record CancelTarget(TargetId Target) : ICommand;
 

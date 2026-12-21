@@ -23,11 +23,14 @@ internal sealed record PathsToPlan(JobId Id, IReadOnlyList<string> Paths, IReadO
 /// <summary>Un fichero que ya se sabe dónde va en su destino.</summary>
 internal sealed record FixedFile(string Source, string Relative);
 
+/// <summary>Como <see cref="StartJob"/>, con ficheros que ya tienen su sitio (clonar un destino).</summary>
+internal sealed record StartFixedJob(JobId Id, IReadOnlyList<FixedFile> Files, IReadOnlyList<TargetId> Targets, CopyOptions Options) : ICommand;
+
 /// <summary>
-/// Empieza una tirada de ficheros con su sitio ya decidido (lo de «No caben» que vuelve): se miran otra
+/// Empieza una tirada de ficheros con su sitio ya decidido (lo de «No caben» o fallido que vuelve, un clon): se miran otra
 /// vez en el origen y se planifican como cualquier otra, detrás de las tiradas de antes.
 /// </summary>
-internal sealed record FixedToPlan(JobId Id, TargetId Target, IReadOnlyList<FixedFile> Files, CopyOptions Options) : IFact;
+internal sealed record FixedToPlan(JobId Id, IReadOnlyList<TargetId> Targets, IReadOnlyList<FixedFile> Files, CopyOptions Options) : IFact;
 
 /// <summary>
 /// A una tirada que mueve no le queda nada por copiar: falta saber qué orígenes se quitaron. Termina con

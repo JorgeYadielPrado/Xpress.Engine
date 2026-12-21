@@ -39,6 +39,8 @@ internal sealed class TransfersFeature
             _state.CancelledJobs.Add(c.Job);
             _ = Cancel(_state.Open.Values.Where(t => t.Info.JobId == c.Job).Select(t => t.Info.Id).ToList(), turn);
         });
+        routes.Request<GetOpen, IReadOnlyList<(string, string)>>((r, _) => [.. _state.Open.Values
+            .Where(t => t.Info.TargetId == r.Target && !_state.Cancelling.Contains(t.Info.Id)).Select(t => (t.Relative, t.Info.SourcePath))]);
         routes.Request<CloseTransfers, int>(OnClose);
         routes.Fact<GaveUp>((f, turn) => End(f.Id, Ending.Failed, f.Code, f.Detail, turn));
         routes.Fact<RetryReady>((f, turn) =>

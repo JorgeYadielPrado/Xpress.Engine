@@ -148,6 +148,11 @@ internal sealed class NewEngine : IEngineUnderTest
     {
         setup ??= new CopySetup();
         var ids = targets.Select(t => (CopyTarget)t.Handle).ToList();
+        return new Job(_engine.Copy(paths, ids, OptionsOf(setup, ids)));
+    }
+
+    private static CopyOptions OptionsOf(CopySetup setup, List<CopyTarget> ids)
+    {
         var options = new CopyOptions { OnlyFiles = setup.OnlyFiles };
         if (setup.Move) options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
         if (setup.Retries is { } retries) options = options with { Retries = retries };
@@ -155,7 +160,15 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.Layout is { } layout) options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
         if (setup.PerTarget is { } per)
             options = options with { StructureOf = t => per.TryGetValue(ids.FindIndex(i => i.Id == t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
-        return new Job(_engine.Copy(paths, ids, options));
+        return options;
+    }
+
+    public Task RetryFailedAsync(TargetRef target) => ((CopyTarget)target.Handle).RetryFailedAsync();
+
+    public async Task<IJobUnderTest> CloneAsync(TargetRef from, IReadOnlyList<TargetRef> to, CopySetup? setup = null)
+    {
+        List<CopyTarget> ids = [.. to.Select(t => (CopyTarget)t.Handle)];
+        return new Job(await _engine.CloneAsync((CopyTarget)from.Handle, ids, OptionsOf(setup ?? new CopySetup(), ids)));
     }
 
     public async ValueTask DisposeAsync()
@@ -203,6 +216,7 @@ internal sealed class NewEngine : IEngineUnderTest
             FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
+            ItemFailed i => new Observed("ItemFailed", i.Code.ToString(), i.Path, i.Reason),
             SourceRemoved r => new Observed("SourceRemoved", r.Recycled ? "Recycled" : "Deleted", r.Path, null),
             SourceKept k => new Observed("SourceKept", k.Code.ToString(), k.Path, k.Reason),
             FilesNoRoom n => new Observed("FilesNoRoom", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
