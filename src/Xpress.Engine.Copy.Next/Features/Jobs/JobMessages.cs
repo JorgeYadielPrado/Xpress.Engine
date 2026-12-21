@@ -29,5 +29,12 @@ internal sealed record FixedFile(string Source, string Relative);
 /// </summary>
 internal sealed record FixedToPlan(JobId Id, TargetId Target, IReadOnlyList<FixedFile> Files, CopyOptions Options) : IFact;
 
+/// <summary>
+/// A una tirada que mueve no le queda nada por copiar: falta saber qué orígenes se quitaron. Termina con
+/// <c>MovesSettled</c>.
+/// </summary>
+/// <param name="Closing">El motor se cierra: no se espera a lo que aún se esté quitando.</param>
+internal sealed record JobRanOut(JobId Id, bool Closing) : IFact;
+
 /// <summary>La tirada terminó: todo lo suyo acabó de una forma u otra.</summary>
 internal sealed record JobEnded(JobId Id, JobResult Result) : IFact;

@@ -4,7 +4,8 @@ using Xpress.Engine.Copy.Next.Features.Jobs;
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 
 /// <summary>Un fichero de origen tal como estaba al mirarlo, y la raíz de su volumen (decide su lector).</summary>
-internal sealed record SourceFile(string FullPath, long Length, DateTime LastWriteUtc, string Volume);
+/// <param name="Drop">La carpeta tirada de la que viene (null: se tiró el fichero suelto).</param>
+internal sealed record SourceFile(string FullPath, long Length, DateTime LastWriteUtc, string Volume, string? Drop = null);
 
 /// <summary>Un fichero que ya hay en el destino: su tamaño y su fecha.</summary>
 internal readonly record struct Stamp(long Length, DateTime LastWriteUtc);

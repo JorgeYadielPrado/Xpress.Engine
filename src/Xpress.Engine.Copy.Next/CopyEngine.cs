@@ -23,12 +23,14 @@ internal sealed class CopyEngine : IAsyncDisposable
 
     private readonly Composition _parts;
     private readonly TimeProvider _time;
+    private readonly bool _recycles;
     private long _lastJob;
     private int _disposed;
 
     private CopyEngine(EngineOptions options, EngineServices services)
     {
         _time = services.Time ?? TimeProvider.System;
+        _recycles = services.RecycleBin is not null;
         _parts = Composition.Build(options, services, Fault);
     }
 
@@ -119,6 +121,8 @@ internal sealed class CopyEngine : IAsyncDisposable
         if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
         if (targets.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.NoTargets);
         options ??= new CopyOptions();
+        if (options.Move is { Removal: SourceRemoval.Recycle } && !_recycles)
+            throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
         var id = new JobId(Interlocked.Increment(ref _lastJob));

@@ -47,4 +47,9 @@
   <data name="TargetStillConnected" xml:space="preserve"><value>The target is connected: only a disconnected target can be reconnected by hand.</value></data>
   <data name="TargetPathInUse" xml:space="preserve"><value>Another target with work of its own uses '{0}'.</value></data>
   <data name="UnknownTarget" xml:space="preserve"><value>There is no such target.</value></data>
+  <data name="Reason_MoveIncomplete" xml:space="preserve"><value>Not every target has it complete: the source stays.</value></data>
+  <data name="Reason_MoveCancelled" xml:space="preserve"><value>Cancelled on some target: the source stays.</value></data>
+  <data name="Reason_SourceChangedBeforeRemoval" xml:space="preserve"><value>The source changed after it was dropped: it stays.</value></data>
+  <data name="Reason_RemoveFailed" xml:space="preserve"><value>Could not remove the source: {0}</value></data>
+  <data name="MoveNeedsRecycleBin" xml:space="preserve"><value>Moving to the recycle bin needs EngineServices.RecycleBin.</value></data>
 </root>

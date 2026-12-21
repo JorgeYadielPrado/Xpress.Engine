@@ -21,6 +21,12 @@ internal interface IPlatform
     /// <summary>Asegura en el dispositivo lo que el sistema tiene en caché de un fichero abierto.</summary>
     void Flush(SafeFileHandle handle);
 
+    /// <summary>
+    /// Asegura en el dispositivo un fichero ya cerrado y su carpeta (que el renombrado sobreviva a un
+    /// apagón): lo que se hace antes de quitar un origen.
+    /// </summary>
+    void Secure(string path);
+
     /// <summary>La raíz del volumen de una ruta completa.</summary>
     string VolumeRootOf(string fullPath);
 

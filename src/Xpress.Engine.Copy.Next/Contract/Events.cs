@@ -4,7 +4,7 @@ namespace Xpress.Engine.Copy.Next;
 internal sealed record TransferInfo(TransferId Id, JobId JobId, TargetId TargetId, string SourcePath, string DestinationPath, long Length);
 
 /// <summary>Cuántas transferencias de una tirada acabaron de cada forma.</summary>
-internal sealed record JobResult(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0);
+internal sealed record JobResult(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0, int SourcesRemoved = 0, int SourcesKept = 0);
 
 /// <summary>Algo que pasó en el motor y que la interfaz puede mostrar.</summary>
 internal abstract record CopyEvent(DateTimeOffset At);
@@ -27,6 +27,12 @@ internal sealed record FilesNoRoom(DateTimeOffset At, JobId JobId, TargetId Targ
 
 /// <summary>Lo de «No caben» se volvió a planificar en una tirada nueva: a mano o, con <paramref name="Auto"/>, solo.</summary>
 internal sealed record NoRoomRequeued(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes, bool Auto) : CopyEvent(At);
+
+/// <summary>Mover: el origen ya estaba en todos sus destinos y se quitó (del todo o a la papelera).</summary>
+internal sealed record SourceRemoved(DateTimeOffset At, JobId JobId, string Path, bool Recycled) : CopyEvent(At);
+
+/// <summary>Mover: el origen se queda (algún destino no lo tiene, se canceló, cambió o no se pudo quitar).</summary>
+internal sealed record SourceKept(DateTimeOffset At, JobId JobId, string Path, ReasonCode Code, string Reason) : CopyEvent(At);
 
 /// <summary>Un destino se desconectó: sus ficheros esperan a que vuelva, sin gastar intentos.</summary>
 internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, string Root) : CopyEvent(At);

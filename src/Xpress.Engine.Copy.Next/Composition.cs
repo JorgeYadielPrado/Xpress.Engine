@@ -6,6 +6,7 @@ using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Memory;
+using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pause;
@@ -58,6 +59,7 @@ internal sealed class Composition
         new PlanningWorker(inbox, work, services.Volumes ?? SystemVolumes.Instance, options.PlanBatch, closing.Token).Register(routes);
         new NoRoomFeature(options.Timings).Register(routes);
         new TransfersFeature().Register(routes);
+        new MoveFeature().Register(routes);
         new FailuresFeature(options.Timings).Register(routes);
         new TransfersWorker(inbox, work).Register(routes);
         new WorkListFeature().Register(routes);
@@ -74,6 +76,7 @@ internal sealed class Composition
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new ConnectionWorker(probes, devices).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
+        new MoveWorker(probes, services.RecycleBin, services.Throttle, options.StallTimeout, closing.Token).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, devices, closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);

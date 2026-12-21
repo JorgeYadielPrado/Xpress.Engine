@@ -12,6 +12,7 @@ internal sealed class NewEngine : IEngineUnderTest
         {
             Volumes = setup.VolumeOf is { } of ? new MappedVolume(of) : setup.VolumeRoot is { } root ? new FixedVolume(root) : null,
             Memory = setup.Memory?.FreeRam is { } free ? new FixedFreeRam(free) : null,
+            RecycleBin = setup.RecycleBin is { } bin ? new Bin(bin) : null,
             Throttle = setup.Tap is { } tap ? new Tapped(tap, id => _roots.GetValueOrDefault(id, "")) : null,
             Devices = setup.Unplugged is null && setup.FreeSpace is null ? null : new Simulated(setup.Unplugged ?? (_ => false), setup.FreeSpace ?? SystemDevices.Instance.FreeSpace),
         };
@@ -148,6 +149,7 @@ internal sealed class NewEngine : IEngineUnderTest
         setup ??= new CopySetup();
         var ids = targets.Select(t => (TargetId)t.Handle).ToList();
         var options = new CopyOptions { OnlyFiles = setup.OnlyFiles };
+        if (setup.Move) options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
         if (setup.Retries is { } retries) options = options with { Retries = retries };
         if (setup.RetryDelays is { } delays) options = options with { RetryDelays = delays };
         if (setup.Layout is { } layout) options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
@@ -191,7 +193,7 @@ internal sealed class NewEngine : IEngineUnderTest
         private static async Task<Outcome> Map(Task<JobResult> completion)
         {
             var r = await completion.ConfigureAwait(false);
-            return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled, r.NoRoom);
+            return new Outcome(r.Completed, r.Skipped, r.Failed, r.Cancelled, r.NoRoom, r.SourcesRemoved, r.SourcesKept);
         }
 
         public static Observed Observe(CopyEvent e) => e switch
@@ -201,6 +203,8 @@ internal sealed class NewEngine : IEngineUnderTest
             FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),
+            SourceRemoved r => new Observed("SourceRemoved", r.Recycled ? "Recycled" : "Deleted", r.Path, null),
+            SourceKept k => new Observed("SourceKept", k.Code.ToString(), k.Path, k.Reason),
             FilesNoRoom n => new Observed("FilesNoRoom", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             NoRoomRequeued n => new Observed("NoRoomRequeued", n.Auto ? "Auto" : "Manual", null, n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
@@ -226,11 +230,18 @@ internal sealed class NewEngine : IEngineUnderTest
         public long? AvailableRam() => free;
     }
 
+    private sealed class Bin(Action<string> recycle) : IRecycleBin
+    {
+        public void Recycle(string path) => recycle(path);
+    }
+
     private sealed class Tapped(IoTap tap, Func<TargetId, string> rootOf) : IIoThrottle
     {
         public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
 
         public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync(rootOf(target));
+
+        public void BeforeSecure(string destination) => tap.BeforeSecure?.Invoke(destination);
     }
 
     private sealed class Simulated(Func<string, bool> unplugged, Func<string, long?> freeSpace) : IDeviceProbe

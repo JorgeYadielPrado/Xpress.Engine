@@ -58,6 +58,9 @@ internal sealed record CancelTransfer(TransferId Id) : IRequest<bool>;
 /// <summary>Cancela todo lo abierto de un destino.</summary>
 internal sealed record CancelTarget(TargetId Target) : ICommand;
 
+/// <summary>Un destino se canceló entero (sus transferencias terminan después): deja de contar para lo que se mueve.</summary>
+internal sealed record TargetCancelled(TargetId Target) : IFact;
+
 /// <summary>Cancela todo lo de una tirada, también lo que aún se esté planificando.</summary>
 internal sealed record CancelJob(JobId Job) : ICommand;
 

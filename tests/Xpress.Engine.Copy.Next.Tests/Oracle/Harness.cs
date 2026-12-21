@@ -40,6 +40,9 @@ public sealed record EngineSetup
     /// <summary>Desenchufar a voluntad: con la raíz de un destino, true mientras su dispositivo «no está».</summary>
     public Func<string, bool>? Unplugged { get; init; }
 
+    /// <summary>La papelera: recibe cada ruta que se quita (si lanza, no se quitó). Null, el motor no tiene.</summary>
+    public Action<string>? RecycleBin { get; init; }
+
     /// <summary>El espacio libre de cada raíz (null: el del sistema); su respuesta null es «no se sabe».</summary>
     public Func<string, long?>? FreeSpace { get; init; }
 
@@ -79,6 +82,9 @@ public sealed class IoTap
 
     /// <summary>Antes de cada escritura, con la raíz del destino que escribe (después de <see cref="BeforeWrite"/>).</summary>
     public Func<string, Task>? BeforeWriteTo { get; init; }
+
+    /// <summary>Antes de asegurar en el disco un destino, al mover (solo el motor nuevo).</summary>
+    public Action<string>? BeforeSecure { get; init; }
 
     public int Reads => Volatile.Read(ref _reads);
     public int Writes => Volatile.Read(ref _writes);
@@ -140,12 +146,18 @@ public sealed record CopySetup
     /// <summary>Esperas antes de cada reintento; null deja las del motor.</summary>
     public IReadOnlyList<TimeSpan>? RetryDelays { get; init; }
 
+    /// <summary>Mover: quitar cada origen cuando todos sus destinos lo tengan.</summary>
+    public bool Move { get; init; }
+
+    /// <summary>Al mover, a la papelera.</summary>
+    public bool Recycle { get; init; }
+
     /// <summary>Estructura distinta por destino (por su posición en la tirada).</summary>
     public IReadOnlyDictionary<int, (Layout Layout, string? Custom)>? PerTarget { get; init; }
 }
 
 /// <summary>El resultado de una tirada: cuántas transferencias acabaron de cada forma.</summary>
-public sealed record Outcome(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0);
+public sealed record Outcome(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0, int Removed = 0, int Kept = 0);
 
 /// <summary>Una fila de la lista de trabajo vista desde fuera. <paramref name="Id"/> es el id del motor que la dio.</summary>
 public sealed record WorkRow(object Id, string Path, string State, bool First);

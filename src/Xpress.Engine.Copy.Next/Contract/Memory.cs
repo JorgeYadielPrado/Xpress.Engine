@@ -209,4 +209,9 @@ internal interface IIoThrottle
     Task BeforeReadAsync(string path, int size);
 
     Task BeforeWriteAsync(TargetId target, int size);
+
+    /// <summary>Antes de asegurar en el disco un destino, al mover. Si lanza un error de disco, el origen se queda.</summary>
+    void BeforeSecure(string destination)
+    {
+    }
 }

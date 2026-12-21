@@ -40,6 +40,8 @@ internal sealed class MacPlatform : IPlatform
         }
     }
 
+    public void Secure(string path) => UnixFiles.Secure(path, Flush);
+
     public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
 
     /// <summary>

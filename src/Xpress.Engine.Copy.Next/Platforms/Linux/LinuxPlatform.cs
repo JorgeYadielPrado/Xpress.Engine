@@ -18,6 +18,8 @@ internal sealed class LinuxPlatform : IPlatform
 
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
+    public void Secure(string path) => UnixFiles.Secure(path, Flush);
+
     public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
 
     /// <summary><c>MemAvailable</c>: lo que el núcleo calcula que puede dar sin tirar de swap.</summary>

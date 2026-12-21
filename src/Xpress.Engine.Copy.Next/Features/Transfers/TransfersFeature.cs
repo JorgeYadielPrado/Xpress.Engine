@@ -29,7 +29,11 @@ internal sealed class TransfersFeature
         routes.Fact<TransferStarted>((f, _) => _state.Running.Add(f.Transfer.Id));
         routes.Request<CancelTransfer, bool>((c, turn) => _state.Open.ContainsKey(c.Id) && !_state.Cancelling.Contains(c.Id) && Cancel([c.Id], turn) > 0);
         routes.Fact<WorkRemoved>((f, turn) => Cancel(f.Ids, turn));
-        routes.Command<CancelTarget>((c, turn) => _ = Cancel(_state.Open.Values.Where(t => t.Info.TargetId == c.Target).Select(t => t.Info.Id).ToList(), turn));
+        routes.Command<CancelTarget>((c, turn) =>
+        {
+            turn.Publish(new TargetCancelled(c.Target));
+            _ = Cancel(_state.Open.Values.Where(t => t.Info.TargetId == c.Target).Select(t => t.Info.Id).ToList(), turn);
+        });
         routes.Command<CancelJob>((c, turn) =>
         {
             _state.CancelledJobs.Add(c.Job);

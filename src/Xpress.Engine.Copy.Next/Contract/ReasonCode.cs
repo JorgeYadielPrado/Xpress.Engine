@@ -54,6 +54,18 @@ internal enum ReasonCode
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 
+    /// <summary>Mover: no todos los destinos lo tienen completo y asegurado. El origen se queda.</summary>
+    MoveIncomplete,
+
+    /// <summary>Mover: se canceló en algún destino. El origen se queda.</summary>
+    MoveCancelled,
+
+    /// <summary>Mover: el origen cambió después de tirarlo. Se queda.</summary>
+    SourceChangedBeforeRemoval,
+
+    /// <summary>Mover: no se pudo quitar el origen.</summary>
+    RemoveFailed,
+
     /// <summary>El motor se cerró antes de terminar.</summary>
     EngineClosed,
 }

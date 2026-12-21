@@ -104,10 +104,11 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
             .Where(f => !Paths.IsEngineFile(f.FullName))
             .Select(f => (Relative: Path.GetRelativePath(thrown, f.FullName), File: f))
             .OrderBy(f => f.Relative, NaturalOrder.Instance);
-        foreach (var (_, file) in found) yield return Look(file, volume);
+        foreach (var (_, file) in found) yield return Look(file, volume, thrown);
     }
 
-    private static SourceFile Look(FileInfo file, string volume) => new(file.FullName, file.Length, file.LastWriteTimeUtc, volume);
+    private static SourceFile Look(FileInfo file, string volume, string? drop = null) =>
+        new(file.FullName, file.Length, file.LastWriteTimeUtc, volume, drop);
 
     private static Placement Place(ScanTarget target, ScanSources scan, string volume, string thrown, bool isFolder, SourceFile source)
     {

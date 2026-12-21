@@ -34,6 +34,7 @@ internal enum TextKey
     TargetStillConnected,
     TargetPathInUse,
     UnknownTarget,
+    MoveNeedsRecycleBin,
 }
 
 /// <summary>

@@ -15,6 +15,17 @@ internal sealed class WindowsPlatform : IPlatform
 
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
+    /// <summary>
+    /// Windows pide abrirlo para escribir (no se escribe nada: la fecha no cambia). Uno de solo lectura no
+    /// se puede abrir así y se deja como está. La carpeta la registran solos NTFS y exFAT.
+    /// </summary>
+    public void Secure(string path)
+    {
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly)) return;
+        using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        Flush(handle);
+    }
+
     public string VolumeRootOf(string fullPath) => Path.GetPathRoot(fullPath) ?? fullPath;
 
     public long? AvailableRam()

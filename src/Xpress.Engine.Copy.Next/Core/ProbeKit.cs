@@ -7,15 +7,15 @@ namespace Xpress.Engine.Copy.Next.Core;
 internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWork Abandoned, EngineTimings Timings, TimeProvider Time)
 {
     /// <summary>
-    /// Corre una sonda con plazo (<see cref="EngineTimings.ProbeTimeout"/>). Si no contesta, se abandona y
+    /// Corre una sonda con plazo (<see cref="EngineTimings.ProbeTimeout"/>, o <paramref name="limit"/>). Si no contesta, se abandona y
     /// se sigue vigilando aparte. Un error de disco es una respuesta: el valor vacío.
     /// </summary>
-    public async Task<(bool Answered, T? Value)> TryAsync<T>(Func<T> probe)
+    public async Task<(bool Answered, T? Value)> TryAsync<T>(Func<T> probe, TimeSpan? limit = null)
     {
         var running = Task.Run(probe);
         try
         {
-            return (true, await running.WaitAsync(Timings.ProbeTimeout, Time).ConfigureAwait(false));
+            return (true, await running.WaitAsync(limit ?? Timings.ProbeTimeout, Time).ConfigureAwait(false));
         }
         catch (TimeoutException)
         {

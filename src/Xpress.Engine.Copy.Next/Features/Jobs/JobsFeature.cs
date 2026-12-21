@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -21,6 +22,11 @@ internal sealed class JobsFeature
         routes.Fact<FilesPlanned>(OnFilesPlanned);
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PlanFinished>(OnPlanned);
+        routes.Fact<MovesSettled>((f, turn) =>
+        {
+            // Si se le añadió algo mientras tanto, sigue viva: volverá a quedarse sin nada.
+            if (_jobs.TryGetValue(f.Job, out var job) && job.CanFinish) Finish(f.Job, job.Result with { SourcesRemoved = f.Removed, SourcesKept = f.Kept }, turn);
+        });
     }
 
     private void OnStart(StartJob command, Turn turn)
@@ -75,15 +81,21 @@ internal sealed class JobsFeature
             job.Planning = 0;
             job.Cancelled += job.Open;
             job.Open = 0;
-            TryFinish(id, job, turn);
+            TryFinish(id, job, turn, closing: true);
         }
         return open.Count;
     }
 
-    private void TryFinish(JobId id, JobState job, Turn turn)
+    private void TryFinish(JobId id, JobState job, Turn turn, bool closing = false)
     {
         if (!job.CanFinish) return;
+        if (job.Options.Move is null) Finish(id, job.Result, turn);
+        else turn.Publish(new JobRanOut(id, closing));
+    }
+
+    private void Finish(JobId id, JobResult result, Turn turn)
+    {
         _jobs.Remove(id);
-        turn.Publish(new JobEnded(id, job.Result));
+        turn.Publish(new JobEnded(id, result));
     }
 }

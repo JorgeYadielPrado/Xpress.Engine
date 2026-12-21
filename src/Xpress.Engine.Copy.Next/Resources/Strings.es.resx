@@ -47,4 +47,9 @@
   <data name="TargetStillConnected" xml:space="preserve"><value>El destino está conectado: solo uno desconectado se reconecta a mano.</value></data>
   <data name="TargetPathInUse" xml:space="preserve"><value>Otro destino con trabajo propio usa '{0}'.</value></data>
   <data name="UnknownTarget" xml:space="preserve"><value>No existe ese destino.</value></data>
+  <data name="Reason_MoveIncomplete" xml:space="preserve"><value>No todos los destinos lo tienen completo: el origen se queda.</value></data>
+  <data name="Reason_MoveCancelled" xml:space="preserve"><value>Se canceló en algún destino: el origen se queda.</value></data>
+  <data name="Reason_SourceChangedBeforeRemoval" xml:space="preserve"><value>El origen cambió después de tirarlo: se queda.</value></data>
+  <data name="Reason_RemoveFailed" xml:space="preserve"><value>No se pudo quitar el origen: {0}</value></data>
+  <data name="MoveNeedsRecycleBin" xml:space="preserve"><value>Mover a la papelera necesita EngineServices.RecycleBin.</value></data>
 </root>

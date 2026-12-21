@@ -343,6 +343,53 @@ Nuevos, en los dos motores: un disco lleno no corta a los demás; lo que esperab
 la lista. Arreglado de F5b: lo planificado para la raíz vieja de un disco que volvió en otra ocupaba la ruta
 equivocada y podía haber dos copias hacia el mismo fichero (`Features/TransfersTests`).
 
+## F7: mover
+
+Hecho: con `CopyOptions.Move`, la feature `Move` apunta a qué destinos va cada origen y lo quita cuando
+todos lo tienen y ninguna copia abierta lo va a leer (`MoveRules`, puro). Antes de quitarlo, su trabajador
+comprueba en el disco que el origen no cambió y que cada destino lo tiene (tamaño y fecha), que ningún
+destino es el propio origen por otro camino (un enlace, otro punto de montaje) y asegura cada destino y su
+carpeta en el dispositivo; justo antes de borrar se vuelve a decidir, por si alguien empezó a leerlo. Ante
+la duda se queda (`SourceKept`, con su razón). Un destino en pausa, desconectado o con el fichero fallido
+hace esperar al origen; uno cancelado entero deja de contar. Las carpetas vacías se quitan hasta la tirada.
+La papelera la enchufa el cliente (`EngineServices.RecycleBin`). La tirada termina (`JobRanOut` →
+`MovesSettled`) cuando no queda ningún origen quitándose.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `MoveTests` (mover a uno y a tres, pausa, desenchufar y volver o cancelar, cancelar un fichero, otra copia abierta, origen cambiado, ya idéntico, papelera y papelera rota) | `MoveScenarios` | portado (los dos motores) |
+| `NoRoomTests.Moving_keeps_the_source_that_did_not_fit` | `MoveScenarios.What_did_not_fit_…` | portado (los dos motores) |
+| `Every_destination_is_secured_…`, `A_destination_that_cannot_be_secured_…` | `MoveScenarios.Every_target_is_secured_…` | portado (solo el nuevo: el gancho del viejo es interno) |
+| `Moving_is_validated_when_calling_copy` | `MoveScenarios` (sin papelera) | portado; mover con espejo, en F8 |
+| `Cloning_what_was_moved_fails_as_moved` (razón `SourceMoved`) | — | con clonar (F8) |
+| `A_power_loss_never_removes_the_source_early_…` | — | con el diario (F9) |
+| `RemoveDroppedTests` (quitar tirando y su vista previa, flujo 5) | — | con el explorador (F10): borra del destino, no del origen, y ajusta sus contadores |
+
+Nuevos, en los dos motores: lo entregado que se borró o se estropeó antes de acabar deja el origen; mover
+hacia donde ya va otra copia espera a que llegue; una carpeta con otra cosa se queda; cerrar a mitad.
+
+Diferencia con el motor viejo: si el destino es la carpeta del origen vista por un enlace, el nuevo se queda
+con el fichero (el viejo no lo comprueba).
+
+## Pendiente de medir: 2 GB a 3 discos
+
+El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin
+cambiar, fue de 1,75 a 5,87 s en la misma prueba). A 3 discos el nuevo salió más lento en varias rondas: el
+empate de F2a **no está confirmado**.
+
+| 2 GB | Viejo (rondas) | Nuevo F5b | Nuevo F6 | Mejor viejo / F6 |
+|---|---|---|---|---|
+| A 3 discos | 3,93 · 5,87 · 1,92 · 2,23 · 2,15 · 1,75 s | 3,10 · 2,82 · 2,62 s | 11,98 · 1,97 · 2,34 s | 1,75 / 1,97 s |
+| A 1 disco | 2,66 · 2,61 · 3,14 · 2,44 · 1,75 s | 1,85 · 3,62 s | 3,65 · 2,53 · 1,46 s | 1,75 / 1,46 s |
+
+Para repetirla: equipo recién arrancado y sin otra carga, sin haber pasado antes la batería, al menos 5
+rondas con un minuto entre ellas. Si a 3 discos el nuevo sigue por detrás, se mira antes del corte (F13).
+
+```bash
+dotnet test tests/Xpress.Engine.Copy.Next.Tests --filter "FullyQualifiedName~A_big_file" \
+  --logger "console;verbosity=detailed" -- xUnit.Explicit=on
+```
+
 ## Salida de F2a: varios discos igual de rápido
 
 `Performance/SpeedComparisonTests` (explícitos; 20-12-2026, Mac con SSD al 89 %, Debug; tres rondas

@@ -99,6 +99,9 @@ internal sealed record EngineServices
     /// <summary>Freno de diagnóstico de lecturas y escrituras. Por defecto, ninguno.</summary>
     public IIoThrottle? Throttle { get; init; }
 
+    /// <summary>La papelera, para mover con <see cref="SourceRemoval.Recycle"/>. Por defecto, ninguna.</summary>
+    public IRecycleBin? RecycleBin { get; init; }
+
     /// <summary>Si el dispositivo de un destino está. Por defecto, el sistema de ficheros.</summary>
     public IDeviceProbe? Devices { get; init; }
 }
@@ -203,6 +206,9 @@ internal sealed record CopyOptions
             _retryDelays = [.. value];
         }
     }
+
+    /// <summary>Mover: quitar cada origen cuando todos sus destinos lo tengan. Null, solo copiar (por defecto).</summary>
+    public MoveOptions? Move { get; init; }
 
     private readonly int _retries = 2;
     private readonly IReadOnlyList<TimeSpan> _retryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];

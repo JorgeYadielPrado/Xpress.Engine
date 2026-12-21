@@ -1,0 +1,227 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.NoRoom;
+using Xpress.Engine.Copy.Next.Features.Targets;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next.Features.Move;
+
+/// <summary>
+/// Mover (plan §3.3, «Move»): lleva por cada origen a qué destinos va, y lo quita cuando todos lo tienen y
+/// nadie más lo va a leer (<see cref="MoveRules"/>). Primero se comprueba y se asegura en el disco; justo
+/// antes de quitarlo se vuelve a decidir, por si alguien empezó a leerlo. Ante la duda, se queda.
+/// </summary>
+internal sealed class MoveFeature
+{
+    private readonly Dictionary<JobId, MoveJob> _jobs = [];
+    private readonly Dictionary<long, MoveEntry> _entries = [];
+    private readonly Dictionary<string, MoveEntry> _bySource = new(Paths.Comparer);
+    private readonly Dictionary<TargetId, string> _roots = [];
+
+    // Quién lee cada origen y qué rutas de destino están ocupadas, de todas las copias abiertas.
+    private readonly Dictionary<string, int> _readers = new(Paths.Comparer);
+    private readonly HashSet<string> _openPaths = new(Paths.Comparer);
+
+    // Orígenes que esperan a que acabe otra copia hacia su misma ruta, por esa ruta.
+    private readonly Dictionary<string, List<MoveEntry>> _behind = new(Paths.Comparer);
+
+    // Lo del lote que se está admitiendo: no se decide hasta que esté todo atendido.
+    private readonly HashSet<MoveEntry> _admitting = [];
+    private long _lastEntry;
+
+    public void Register(Routes routes)
+    {
+        routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
+        routes.Fact<TargetCameBack>((f, _) => _roots[f.Target] = f.NewRoot);
+        routes.Fact<PathsToPlan>((f, _) =>
+        {
+            if (f.Options.Move is not { } move) return;
+            if (_jobs.TryGetValue(f.Id, out var job)) job.RanOut = false;   // se le añadió algo
+            else _jobs[f.Id] = new MoveJob(move);
+        });
+        routes.Fact<FilesAdmitted>(OnAdmitted);
+        routes.Fact<TransfersQueued>((f, _) =>
+        {
+            foreach (var queued in f.Transfers)
+            {
+                _readers[queued.Transfer.SourcePath] = _readers.GetValueOrDefault(queued.Transfer.SourcePath) + 1;
+                _openPaths.Add(Key(queued.Transfer.TargetId, queued.Relative));
+            }
+        });
+        routes.Fact<TransferEnded>(OnEnded);
+        routes.Fact<FilesTaken>(OnTaken);
+        routes.Fact<TargetCancelled>((f, turn) =>
+        {
+            foreach (var entry in _entries.Values.Where(e => e.Legs.Exists(l => l.Target == f.Target)).ToList())
+            {
+                entry.Legs.RemoveAll(l => l.Target == f.Target);   // deja de contar
+                Evaluate(entry, turn);
+            }
+        });
+        routes.Command<MovedVerified>(OnVerified);
+        routes.Command<SourceRemovalDone>(OnRemoved);
+        routes.Fact<JobRanOut>((f, turn) =>
+        {
+            if (!_jobs.TryGetValue(f.Id, out var job)) return;
+            job.RanOut = true;
+            Settle(f.Id, job, turn, f.Closing);
+        });
+        routes.Fact<JobEnded>((f, _) => _jobs.Remove(f.Id));
+    }
+
+    private static string Key(TargetId target, string relative) => $"{target.Value}|{relative}";
+
+    /// <summary>Apunta a dónde va cada origen, antes de que ninguna de sus copias empiece ni termine.</summary>
+    private void OnAdmitted(FilesAdmitted plan, Turn turn)
+    {
+        if (!_jobs.TryGetValue(plan.Job, out var job)) return;
+        foreach (var file in plan.Files)
+        {
+            var source = file.Source;
+            if (!_bySource.TryGetValue(source.FullPath, out var entry) || entry.Busy)
+            {
+                entry = new MoveEntry(++_lastEntry, source.FullPath, job.Options)
+                {
+                    Length = source.Length, LastWriteUtc = source.LastWriteUtc, Volume = source.Volume, Drop = source.Drop,
+                };
+                _entries[entry.Id] = _bySource[entry.Path] = entry;
+            }
+            if (!entry.Jobs.Contains(plan.Job)) entry.Jobs.Add(plan.Job);
+            job.Sources.Add(entry.Path);
+            entry.Legs.RemoveAll(l => l.Target == file.Target && Paths.Comparer.Equals(l.Relative, file.Relative));
+            entry.Legs.Add(new MoveLeg(file.Target, file.Relative));
+            _admitting.Add(entry);
+            entry.Settled = false;
+        }
+    }
+
+    private void OnTaken(FilesTaken taken, Turn turn)
+    {
+        if (_admitting.Count == 0) return;
+        List<MoveEntry> entries = [.. _admitting];
+        _admitting.Clear();
+        foreach (var entry in entries)
+        {
+            entry.Settled = true;
+            Evaluate(entry, turn);
+        }
+    }
+
+    private void OnEnded(TransferEnded ended, Turn turn)
+    {
+        var (info, path) = (ended.Transfer, Key(ended.Transfer.TargetId, ended.Relative));
+        if (ended.WasQueued)
+        {
+            _openPaths.Remove(path);
+            if (_readers.GetValueOrDefault(info.SourcePath) is var left && left > 1) _readers[info.SourcePath] = left - 1;
+            else _readers.Remove(info.SourcePath);
+        }
+        if (_bySource.TryGetValue(info.SourcePath, out var entry))
+        {
+            if (entry.Legs.Find(l => l.Target == info.TargetId && Paths.Comparer.Equals(l.Relative, ended.Relative)) is { } leg) Update(leg, ended, entry, path);
+            Evaluate(entry, turn);
+        }
+        if (ended.WasQueued && _behind.Remove(path, out var waiting))
+            foreach (var other in waiting) Evaluate(other, turn);
+    }
+
+    /// <summary>
+    /// Cualquier copia de este origen a esa ruta la deja entregada. Pero solo la tirada que mueve lo da por
+    /// perdido: que se cancele otra copia no decide nada.
+    /// </summary>
+    private void Update(MoveLeg leg, TransferEnded ended, MoveEntry entry, string path)
+    {
+        if (ended.Ending == Ending.Completed || (ended.Ending == Ending.Skipped && ended.Code == ReasonCode.AlreadyThere))
+        {
+            leg.State = LegState.Done;
+            return;
+        }
+        if (!entry.Jobs.Contains(ended.Transfer.JobId) || ended.Ending == Ending.Failed) return;   // fallido: se puede volver a copiar
+        if (ended.Ending == Ending.Skipped && ended.Code == ReasonCode.AlreadyQueued)
+        {
+            leg.State = LegState.Behind;
+            if (!_behind.TryGetValue(path, out var waiting)) _behind[path] = waiting = [];
+            waiting.Add(entry);
+            return;
+        }
+        leg.State = LegState.Lost;
+        leg.Why = ended.Ending != Ending.Cancelled ? ReasonCode.MoveIncomplete
+            : ended.Code == ReasonCode.EngineClosed ? ReasonCode.EngineClosed : ReasonCode.MoveCancelled;
+    }
+
+    private MoveDecision Decide(MoveEntry entry) =>
+        MoveRules.Decide(entry.Legs, _readers.GetValueOrDefault(entry.Path), (target, relative) => _openPaths.Contains(Key(target, relative)));
+
+    private void Evaluate(MoveEntry entry, Turn turn)
+    {
+        if (!entry.Settled || entry.Busy || !_entries.ContainsKey(entry.Id)) return;
+        var decision = Decide(entry);
+        if (decision.Keep is { } why) Keep(entry, why, null, turn);
+        else if (decision.Remove)
+        {
+            Busy(entry, true);   // las tiradas no terminan hasta saber si se quitó
+            turn.Run(new VerifyMoved(entry.Id, SourceOf(entry)));
+        }
+    }
+
+    private MovedSource SourceOf(MoveEntry entry) => new(entry.Path, entry.Length, entry.LastWriteUtc, entry.Volume, entry.Drop,
+        [.. entry.Legs.Select(l => Path.Combine(_roots[l.Target], l.Relative))]);
+
+    private void OnVerified(MovedVerified verified, Turn turn)
+    {
+        if (!_entries.TryGetValue(verified.Entry, out var entry)) return;
+        if (verified.Keep is null && Decide(entry).Remove)
+        {
+            turn.Run(new RemoveSource(entry.Id, SourceOf(entry), entry.Options));
+            return;
+        }
+        Busy(entry, false);
+        if (verified.Keep is { } why) Keep(entry, why, null, turn);
+        else Evaluate(entry, turn);   // alguien empezó a leerlo mientras se comprobaba: se espera
+        SettleAll(entry, turn);
+    }
+
+    private void OnRemoved(SourceRemovalDone done, Turn turn)
+    {
+        if (!_entries.TryGetValue(done.Entry, out var entry)) return;
+        Busy(entry, false);
+        if (done.Keep is { } why) Keep(entry, why, done.Detail, turn);
+        else
+        {
+            foreach (var id in entry.Jobs) if (_jobs.TryGetValue(id, out var job)) job.Removed++;
+            Forget(entry);
+            turn.Publish(new SourceGone(entry.Jobs[0], entry.Path, entry.Options.Removal == SourceRemoval.Recycle));
+        }
+        SettleAll(entry, turn);
+    }
+
+    private void Keep(MoveEntry entry, ReasonCode why, string? detail, Turn turn)
+    {
+        Forget(entry);
+        turn.Publish(new SourceStays(entry.Jobs[0], entry.Path, why, detail));
+    }
+
+    private void Forget(MoveEntry entry)
+    {
+        _entries.Remove(entry.Id);
+        if (_bySource.TryGetValue(entry.Path, out var latest) && latest == entry) _bySource.Remove(entry.Path);
+    }
+
+    private void Busy(MoveEntry entry, bool busy)
+    {
+        entry.Busy = busy;
+        foreach (var id in entry.Jobs) if (_jobs.TryGetValue(id, out var job)) job.Busy += busy ? 1 : -1;
+    }
+
+    private void SettleAll(MoveEntry entry, Turn turn)
+    {
+        foreach (var id in entry.Jobs) if (_jobs.TryGetValue(id, out var job)) Settle(id, job, turn, closing: false);
+    }
+
+    private static void Settle(JobId id, MoveJob job, Turn turn, bool closing)
+    {
+        if (!job.RanOut || (job.Busy > 0 && !closing)) return;
+        turn.Publish(new MovesSettled(id, job.Removed, job.Sources.Count - job.Removed));
+    }
+}
