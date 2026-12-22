@@ -94,7 +94,7 @@ internal static partial class SourceRules
 
             var lines = file.Text.Split('\n').Length;
             // Lo que ve quien usa el motor solo valida y pide: si crece, es que se le está metiendo lógica.
-            var max = file.Path is "CopyEngine.cs" or "CopyTarget.cs" or "CopyJob.cs" ? MaxFacadeLines : MaxLines;
+            var max = file.Path is "CopyEngine.cs" || file.Path.StartsWith("Api/", StringComparison.Ordinal) ? MaxFacadeLines : MaxLines;
             if (lines > max) yield return $"{file.Path}: {lines} líneas (máximo {max}).";
 
             if (code.Contains("lock (", StringComparison.Ordinal) && !LockAllowed.ContainsKey(file.Path))
@@ -109,6 +109,10 @@ internal static partial class SourceRules
             foreach (var (fact, owners) in Owners)
                 if (!owners.Contains(file.Feature) && Regex.IsMatch(Code(file.Text), $@"\b(Fact|Observe|On)<{fact}>"))
                     yield return $"{file.Path}: reacciona a '{fact}', que es cosa de {string.Join(", ", owners)}; ¿se repite una regla?";
+
+        // Junto a la entrada del motor, solo quien lo monta: lo demás va en la carpeta de lo que hace.
+        foreach (var file in files.Where(f => !f.Path.Contains('/') && f.Path is not ("CopyEngine.cs" or "Composition.cs")))
+            yield return $"{file.Path}: suelto en la raíz; va en su carpeta (Api/, Requests/, Features/<X>/…).";
 
         // Una feature solo ve de otra sus comandos y hechos (*Messages.cs), nunca su estado ni sus trabajadores.
         var privateTypes = files
