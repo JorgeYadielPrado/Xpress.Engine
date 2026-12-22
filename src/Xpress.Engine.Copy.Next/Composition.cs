@@ -16,6 +16,7 @@ using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Admission;
 using Xpress.Engine.Copy.Next.Features.AlreadyThere;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
@@ -72,6 +73,8 @@ internal sealed class Composition
         new TargetsFeature(options.SessionMarkerValidity).Register(routes);
         new ConnectionFeature(options.Timings).Register(routes);
         new ChangesFeature().Register(routes);
+        var meter = new WriteMeter();
+        new ProgressFeature(meter).Register(routes);
         new PauseFeature().Register(routes);
         new InventoryFeature().Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
@@ -107,7 +110,7 @@ internal sealed class Composition
         new MoveWorker(probes, new SourceRemover(platform, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
         var parts = new PartFiles(platform);
         var errors = new AttemptErrors(platform);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, time, guard, devices, parts, new PartFolders(parts), closing.Token);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, time, guard, devices, parts, new PartFolders(parts), meter, closing.Token);
         new PipelineWorker(io, errors).Register(routes);
         new SharedReadWorker(io, blocks, errors).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);

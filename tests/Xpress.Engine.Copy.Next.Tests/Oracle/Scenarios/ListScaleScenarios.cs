@@ -46,13 +46,16 @@ public sealed class ListScaleScenarios
         var isolated = await MeasureAsync(async () => (await engine.WorkAsync(tc)).Count);
         var count = await MeasureAsync(() => engine.WorkCountAsync(ta));
 
+        var photo = await MeasureAsync(async () => (await engine.ShowAsync(ta)).FilesTotal);
+
         clock.Restart();
         hold.SetResult();
         await job.Completion.WaitAsync(TimeSpan.FromMinutes(10), Ct);
         var copy = clock.Elapsed;
         TestContext.Current.TestOutputHelper?.WriteLine($"{engines.Name}: {Files} ficheros × 3: planificar {plan.TotalSeconds:0.00} s, "
             + $"copiar {copy.TotalSeconds:0.00} s, lista {work.TotalMilliseconds:0.0} ms (aislado {isolated.TotalMilliseconds:0.0} ms), "
-            + $"contar {count.TotalMilliseconds:0.00} ms");
+            + $"contar {count.TotalMilliseconds:0.00} ms, foto {photo.TotalMilliseconds:0.00} ms");
+        Assert.True(photo < TimeSpan.FromMilliseconds(50), $"Foto: {photo.TotalMilliseconds:0} ms");
 
         // Los mismos límites que el viejo: holgados para una máquina de CI lenta.
         Assert.True(plan < TimeSpan.FromSeconds(15), $"Planificar: {plan.TotalSeconds:0.0} s");

@@ -219,6 +219,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Attem
             block.Release();
             throw;
         }
+        io.Meter.Wrote(spec.Target, spec.Id, block.Length, block.Offset + block.Length);
         block.Release();
     }
 

@@ -31,3 +31,10 @@ internal sealed record StopTarget(TargetId Target) : IEffect;
 
 /// <summary>Cortar la escritura de una transferencia (cancelada mientras se copiaba).</summary>
 internal sealed record StopTransfer(TransferId Id) : IEffect;
+
+/// <summary>A quién se le dice lo que se va escribiendo. Lo llaman muchos hilos, tras cada trozo: vuelve al momento.</summary>
+internal interface IWriteMeter
+{
+    /// <param name="upTo">Lo escrito de ese fichero en este intento.</param>
+    void Wrote(TargetId target, TransferId transfer, int bytes, long upTo);
+}

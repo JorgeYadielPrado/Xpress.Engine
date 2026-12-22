@@ -195,6 +195,14 @@ internal sealed class OldEngine : IEngineUnderTest
         return options;
     }
 
+    public Task<Shown> ShowAsync(TargetRef target)
+    {
+        var t = _engine.GetSnapshot().Targets.Single(x => x.Id == ((Old.Target)target.Handle).Id);
+        return Task.FromResult(new Shown(t.FilesDone, t.BytesDone, t.FilesTotal, t.BytesTotal, t.FilesRecopying, t.FilesFailed, t.FilesCancelled, t.FilesRecopied,
+            t.ProgressDone, t.ProgressTotal, t.Percent, t.BytesRemaining, t.FreeBytes, t.FreeAfter, t.FilesNoRoom, t.IsPaused, t.IsConnected, t.Alias,
+            t.BytesPerSecond, t.CurrentBytesPerSecond, t.Elapsed, [.. t.Running.Select(r => (r.BytesWritten, r.Length))]));
+    }
+
     public void SetLabels(TargetRef target, IReadOnlyDictionary<string, string> labels) => ((Old.Target)target.Handle).Labels = new Dictionary<string, string>(labels);
 
     public IReadOnlyList<Noted> ReadHistory(string dir) => [.. Old.DayHistory.Read(dir, DateOnly.FromDateTime(DateTime.Now))

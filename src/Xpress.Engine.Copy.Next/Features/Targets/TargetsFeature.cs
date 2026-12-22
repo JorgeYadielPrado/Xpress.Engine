@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -42,6 +43,10 @@ internal sealed class TargetsFeature(TimeSpan markerValidity)
             }
         });
         routes.Command<SetLabels>((c, turn) => On(c.Target, _ => turn.Publish(new TargetLabeled(c.Target, c.Labels))));
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (id, t) in _targets) (f.Draft.Of(id).Root, f.Draft.Of(id).Alias) = (t.Root, t.Alias);
+        });
         routes.Command<SetPriority>((c, turn) =>
         {
             if (_targets.ContainsKey(c.Target)) turn.Publish(new TargetPriorityChanged(c.Target, c.Priority));

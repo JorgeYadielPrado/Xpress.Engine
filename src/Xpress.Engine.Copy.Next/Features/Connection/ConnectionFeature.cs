@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -61,6 +62,10 @@ internal sealed class ConnectionFeature(EngineTimings timings)
         routes.Fact<DeviceInDoubt>(OnDoubt);
         routes.Command<DeviceChecked>(OnChecked);
         routes.Command<MarkerWritten>(OnMarkerWritten);
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (id, device) in _devices) f.Draft.Of(id).IsConnected = device.Connected;
+        });
         routes.Request<GetPlace, string?>((r, _) => _devices.TryGetValue(r.Target, out var d) && d.Connected ? d.Root : null);
         routes.Request<GetConnected, bool>((r, _) => _devices.TryGetValue(r.Target, out var d) && d.Connected);
     }

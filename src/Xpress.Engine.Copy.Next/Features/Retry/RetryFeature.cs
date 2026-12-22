@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
@@ -48,6 +49,10 @@ internal sealed class RetryFeature(JobIds ids)
                 draft.Pending.AddRange(failed.Values.Where(x => !x.Permanent).Select(x => new SavedFile(x.Item.Source, x.Item.Relative, x.Length)));
                 draft.Failed = [.. failed.Values.Where(x => x.Permanent).Select(x => new SavedFile(x.Item.Source, x.Item.Relative, x.Length, Code: x.Code))];
             }
+        });
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (id, failed) in _failed) f.Draft.Of(id).FilesFailed = failed.Count;
         });
         routes.Request<RetryFailed, bool>((r, turn) =>
             _failed.TryGetValue(r.Target, out var failed) && failed.Count > 0 && Retry(r.Target, r.Job, auto: false, turn));

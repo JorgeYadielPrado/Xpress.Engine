@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -25,7 +26,15 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _targets[f.Id] = new TargetSpace(f.Root, f.Config.AutoRequeueNoRoom));
+        routes.Fact<TargetRegistered>((f, turn) =>
+        {
+            var target = _targets[f.Id] = new TargetSpace(f.Root, f.Config.AutoRequeueNoRoom);
+            if (f.Online) Look(f.Id, target, turn);
+        });
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (id, target) in _targets) f.Draft.Of(id).Room = target.ToInfo();
+        });
         routes.Fact<TargetRetired>((f, _) => _targets.Remove(f.Id));
         routes.Fact<TargetWentOffline>((f, _) => On(f.Target, t => t.Online = false));
         routes.Fact<TargetCameBack>((f, turn) => On(f.Target, t =>
@@ -142,16 +151,16 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 
     // ───────── volver a planificar ─────────
 
-    /// <summary>Hay algo esperando sitio que entra solo: se mira ya si lo hay.</summary>
+    /// <summary>Se mira el espacio ya: es lo que se enseña, y puede haber sitio para lo que espera.</summary>
     private static void Look(TargetId id, TargetSpace target, Turn turn)
     {
-        if (target is { Auto: true, Online: true, HasEntries: true })
+        if (target.Online)
             turn.Run(new MeasureFree(null, [new FreeLook(id, target.Root, target.Epoch)]));
     }
 
     private void Schedule(Turn turn)
     {
-        if (_scheduled || !_targets.Values.Any(t => t is { Auto: true, Online: true, HasEntries: true })) return;
+        if (_scheduled || !_targets.Values.Any(t => t.Watched)) return;
         _scheduled = true;
         turn.After(timings.FreeSpaceInterval, new MeasureDue());
     }
@@ -159,7 +168,8 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     private void OnDue(MeasureDue due, Turn turn)
     {
         _scheduled = false;
-        foreach (var (id, target) in _targets) Look(id, target, turn);
+        foreach (var (id, target) in _targets.Where(t => t.Value.Watched)) Look(id, target, turn);
+        Schedule(turn);
     }
 
     /// <summary>

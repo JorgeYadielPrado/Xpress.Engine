@@ -549,6 +549,34 @@ también tras seguir una sesión guardada, y sale en `FileCompleted.IsRecopy` y 
 **Diferencias:** si falla el disco del historial, las líneas esperan (el viejo perdía las de ese momento). Las etiquetas
 (`CopyTarget.SetLabels`) no se guardan en la sesión: el cliente las vuelve a dar.
 
+## F11, segunda parte (F11b): la foto y la velocidad
+
+`CopyEngine.SnapshotAsync()`: todo del mismo instante. **Progress** la pide y cada feature pone su parte (`PhotoTaken`,
+como ya hacía la sesión guardada); lo que se calcula (%, lo que queda, el libre al terminar) sale de esas partes en
+`TargetSnapshot`, así que no hay dos cuentas de lo mismo.
+
+| Parte | Dueño |
+|---|---|
+| Lo que hay y lo que falta (`FileCounts`) | **Inventory** |
+| Fallidos / libre y «no caben» | **Retry** / **NoRoom** |
+| Raíz y alias / conectado / en pausa | **Targets** / **Connection** / **Pause** |
+| Velocidad, tiempo trabajado, en curso, cancelados | **Progress** |
+
+Lo escrito se cuenta aparte del coordinador (`WriteMeter`): con discos rápidos serían miles de mensajes por segundo.
+Con 30.000 en cola, la foto cuesta 0,02 ms.
+
+| Test viejo | Aquí |
+|---|---|
+| `SpeedTests`, `TargetSpeedTests` | `SpeedTests`, `The_average_comes_from_the_time_it_worked` |
+| `ProgressAfterFailureTests` | `It_never_looks_finished_…`, `Unplugging_in_the_middle_…` (los dos motores) |
+| `RecopyTests`, progreso y contadores | `Replacing_a_file_…`, `Cancelling_does_not_…` |
+| `FreeSpaceSamplingTests` | `NoRoomScenarios` (ya medía así) y `The_free_space_and_what_does_not_fit` |
+
+**Diferencia con el motor viejo:** si alguien borra por fuera lo entregado y se vuelve a tirar sin avisar al motor
+(`RefreshAsync`), los hechos no bajan hasta que se copia otra vez; el % sí empieza de cero.
+
+**Pendiente:** el progreso de una tirada (`JobProgressTests`), las frases de los eventos (`Describe`) y el aviso de disco lento.
+
 ## Pendiente de medir: 2 GB a 3 discos
 
 El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin

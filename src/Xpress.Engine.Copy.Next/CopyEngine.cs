@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -159,6 +160,13 @@ internal sealed class CopyEngine : IAsyncDisposable
     {
         if (!targets.All(t => t.BelongsTo(_parts.Inbox))) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.UnknownTarget);
     }
+
+    /// <summary>
+    /// Cómo está todo ahora: cada destino con lo que hay, lo que falta, su velocidad, su espacio y lo que copia. Para
+    /// pintar una interfaz cada medio segundo o así.
+    /// </summary>
+    public async Task<EngineSnapshot> SnapshotAsync() =>
+        (await _parts.Inbox.AskAsync(new TakePhoto()).ConfigureAwait(false)).Build(RamInUse, _parts.Memory.SharedRam);
 
     /// <summary>Pausa general: todo para en el acto. Al quitarla, cada destino vuelve a lo que tenía.</summary>
     public void PauseAll() => _parts.Inbox.Post(new PauseAll());

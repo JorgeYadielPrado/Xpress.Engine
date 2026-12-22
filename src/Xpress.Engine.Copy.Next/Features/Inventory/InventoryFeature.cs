@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -16,7 +17,15 @@ internal sealed class InventoryFeature
 
     public void Register(Routes routes)
     {
+        routes.Fact<TransfersQueued>((f, _) =>
+        {
+            foreach (var queued in f.Transfers) Of(queued.Transfer.TargetId).Expect(queued.Relative, queued.Transfer.Id, queued.Transfer.Length);
+        });
         routes.Fact<TransferEnded>(OnEnded);
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (id, inventory) in _targets) f.Draft.Of(id).Files = inventory.Counts;
+        });
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sesión nueva: lo entregado se olvida
         routes.Fact<TargetSynced>((f, turn) =>
         {
@@ -50,9 +59,14 @@ internal sealed class InventoryFeature
 
     private void OnEnded(TransferEnded fact, Turn turn)
     {
-        if (!fact.IsOnTarget) return;
         var inventory = Of(fact.Transfer.TargetId);
+        if (!fact.IsOnTarget)
+        {
+            inventory.Settle(fact.Relative, fact.Transfer.Id);
+            return;
+        }
         inventory.Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath, fact.LastWriteUtc);
+        inventory.Settle(fact.Relative, fact.Transfer.Id);
         if (fact.Ending != Ending.Completed) return;
         var first = inventory.FirstCopy(fact.Relative);
         // Sin tirada, viene de una sesión guardada: ya se entregó entonces.

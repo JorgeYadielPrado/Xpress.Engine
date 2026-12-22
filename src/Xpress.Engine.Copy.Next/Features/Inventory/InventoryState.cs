@@ -1,8 +1,9 @@
 namespace Xpress.Engine.Copy.Next.Features.Inventory;
 
 /// <summary>
-/// Lo que hay en un destino según la sesión: ruta relativa → bytes y de qué origen salió. Los totales son la definición del
-/// mapa, no sumas y restas repartidas: una ruta nunca cuenta dos veces.
+/// Lo que hay y va a haber en un destino según la sesión, por ruta. Los totales salen de lo que cada ruta aporta
+/// (<see cref="Share"/>), que se resta antes de cambiarla y se suma después: una ruta nunca cuenta dos veces y una foto
+/// no recorre nada.
 /// </summary>
 internal sealed class TargetInventory
 {
@@ -11,11 +12,46 @@ internal sealed class TargetInventory
     // Las rutas que se copiaron alguna vez en la sesión, sigan ahí o no: una ruta no se entrega dos veces.
     private readonly HashSet<string> _copied = new(Paths.Comparer);
 
+    // Lo que va hacia cada ruta y aún no ha llegado.
+    private readonly Dictionary<string, (TransferId Id, long Length)> _pending = new(Paths.Comparer);
+
     private long _version;
 
-    public long Bytes { get; private set; }
+    /// <summary>Lo que hay y lo que habrá.</summary>
+    public FileCounts Counts { get; private set; } = FileCounts.None;
 
-    public int Files => _delivered.Count;
+    public long Bytes => Counts.BytesDone;
+
+    public int Files => Counts.FilesDone;
+
+    /// <summary>Lo que aporta una ruta: está, falta, o está y se va a reemplazar.</summary>
+    private FileCounts Share(string relative)
+    {
+        var here = _delivered.TryGetValue(relative, out var there);
+        var coming = _pending.TryGetValue(relative, out var next);
+        if (!here && !coming) return FileCounts.None;
+        return new FileCounts(here ? 1 : 0, there.Length, 1, coming ? next.Length : there.Length, here && coming ? 1 : 0, here && coming ? there.Length : 0);
+    }
+
+    private void Change(string relative, Action change)
+    {
+        var before = Share(relative);
+        change();
+        var after = Share(relative);
+        var now = Counts;
+        Counts = new FileCounts(now.FilesDone + after.FilesDone - before.FilesDone, now.BytesDone + after.BytesDone - before.BytesDone,
+            now.FilesTotal + after.FilesTotal - before.FilesTotal, now.BytesTotal + after.BytesTotal - before.BytesTotal,
+            now.FilesReplacing + after.FilesReplacing - before.FilesReplacing, now.BytesReplacing + after.BytesReplacing - before.BytesReplacing);
+    }
+
+    /// <summary>Un fichero va hacia esa ruta. Si su origen cambia de tamaño, se corrige al llegar.</summary>
+    public void Expect(string relative, TransferId id, long length) => Change(relative, () => _pending[relative] = (id, length));
+
+    /// <summary>Ya no va: llegó, falló o se canceló.</summary>
+    public void Settle(string relative, TransferId id)
+    {
+        if (_pending.TryGetValue(relative, out var next) && next.Id == id) Change(relative, () => _pending.Remove(relative));
+    }
 
     public IReadOnlyList<string> Delivered() => [.. _delivered.Keys.Order(Paths.Comparer)];
 
@@ -25,10 +61,7 @@ internal sealed class TargetInventory
     public IReadOnlyList<SavedFile> ToSave() => [.. _delivered.Select(d => new SavedFile(d.Value.Source, d.Key, d.Value.Length, d.Value.LastWriteUtc))];
 
     /// <summary>Ya no está en el destino: deja de contar.</summary>
-    private void Forget(string relative)
-    {
-        if (_delivered.Remove(relative, out var gone)) Bytes -= gone.Length;
-    }
+    private void Forget(string relative) => Change(relative, () => _delivered.Remove(relative));
 
     /// <summary>Se copió hacia esa ruta. Contesta si es la primera vez en la sesión.</summary>
     public bool FirstCopy(string relative) => _copied.Add(relative);
@@ -69,10 +102,12 @@ internal sealed class TargetInventory
     /// <summary>La ruta está en el destino con este tamaño. Devuelve si ya estaba (una recopia).</summary>
     public bool Deliver(string relative, long length, string source, DateTime? lastWriteUtc = null)
     {
-        var again = _delivered.Remove(relative, out var before);
-        if (again) Bytes -= before.Length;
-        _delivered[relative] = (length, source, lastWriteUtc, ++_version);
-        Bytes += length;
+        var again = _delivered.ContainsKey(relative);
+        Change(relative, () =>
+        {
+            _delivered.Remove(relative);   // con el nombre como se escribe ahora
+            _delivered[relative] = (length, source, lastWriteUtc, ++_version);
+        });
         return again;
     }
 }

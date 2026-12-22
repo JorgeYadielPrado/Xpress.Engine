@@ -42,7 +42,10 @@ internal sealed class PipelineWorker(PipelineContext io, AttemptErrors errors)
 
             // Un parcial abandonado lo quita su propia operación cuando por fin vuelva.
             if (WriteRules.StyleOf(expected) == WriteStyle.Direct)
+            {
                 await guard.RunAsync(CopyDirectAsync(write, part, expected), () => io.Parts.Discard(thisPart)).ConfigureAwait(false);
+                io.Meter.Wrote(write.Target, write.Id, (int)expected, expected);   // uno pequeño: de una vez
+            }
             else await CopyStreamedAsync(write, part, expected, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             await guard.RunAsync(() =>
@@ -124,6 +127,7 @@ internal sealed class PipelineWorker(PipelineContext io, AttemptErrors errors)
                 }
                 offset += read;
                 unflushed += read;
+                io.Meter.Wrote(write.Target, write.Id, read, offset);
                 if (unflushed >= io.Parts.FlushEvery)
                 {
                     unflushed = 0;

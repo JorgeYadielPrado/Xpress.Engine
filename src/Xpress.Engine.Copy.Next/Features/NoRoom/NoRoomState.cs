@@ -51,6 +51,14 @@ internal sealed class TargetSpace(string root, bool auto)
 
     public bool HasEntries => _entries.Count > 0;
 
+    /// <summary>Bytes de lo que espera sitio.</summary>
+    public long EntryBytes { get; private set; }
+
+    /// <summary>Hay que ir mirando su espacio: copia, o espera sitio para entrar solo.</summary>
+    public bool Watched => Online && (!Idle || (Auto && HasEntries));
+
+    public RoomInfo ToInfo() => new(Online ? Free : null, _entries.Count, EntryBytes);
+
     public bool IsOpen(string relative) => _openPaths.Contains(relative);
 
     /// <summary>
@@ -105,6 +113,7 @@ internal sealed class TargetSpace(string root, bool auto)
         var node = _entries.AddLast(entry);
         _byPath[entry.Relative] = node;
         _byId[entry.Id] = node;
+        EntryBytes += entry.Length;
     }
 
     public void RemovePath(string relative)
@@ -122,6 +131,7 @@ internal sealed class TargetSpace(string root, bool auto)
         _entries.Clear();
         _byPath.Clear();
         _byId.Clear();
+        EntryBytes = 0;
     }
 
     private void Remove(LinkedListNode<NoRoomEntry> node)
@@ -129,6 +139,7 @@ internal sealed class TargetSpace(string root, bool auto)
         _entries.Remove(node);
         _byPath.Remove(node.Value.Relative);
         _byId.Remove(node.Value.Id);
+        EntryBytes -= node.Value.Length;
     }
 
     /// <summary>Lo que quedó sin resolver de una tirada que lo volvía a planificar.</summary>

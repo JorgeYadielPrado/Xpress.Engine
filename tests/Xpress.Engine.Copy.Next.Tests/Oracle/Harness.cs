@@ -134,6 +134,11 @@ public sealed record TargetSetup
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
 public enum Layout { Preserve, KeepFolder, NoStructure, TopFolder, OnlyFiles, CustomFolder }
 
+/// <summary>Un destino en la foto del motor.</summary>
+public sealed record Shown(int FilesDone, long BytesDone, int FilesTotal, long BytesTotal, int FilesReplacing, int FilesFailed, int Cancelled, int Recopied,
+    long ProgressDone, long ProgressTotal, double Percent, long BytesRemaining, long? Free, long? FreeAfter, int NoRoomFiles, bool Paused, bool Connected, string? Alias,
+    double Average, double Current, TimeSpan Working, IReadOnlyList<(long Written, long Length)> Running);
+
 /// <summary>Una línea del historial.</summary>
 public sealed record Noted(string Event, string Path, long Size, bool IsRecopy, string? Reason, Guid Session, IReadOnlyDictionary<string, string> Device, IReadOnlyDictionary<string, string> Labels);
 
@@ -288,6 +293,9 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Lo que dice un diario escrito por este motor (null: no hay, o está dañado).</summary>
     Saved? ReadJournal(string path);
+
+    /// <summary>Cómo se ve ahora un destino.</summary>
+    Task<Shown> ShowAsync(TargetRef target);
 
     /// <summary>Lo que el cliente anota de un destino en el historial.</summary>
     void SetLabels(TargetRef target, IReadOnlyDictionary<string, string> labels);

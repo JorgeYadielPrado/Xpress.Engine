@@ -1,0 +1,90 @@
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>El motor en un instante, para pintar una interfaz.</summary>
+/// <param name="RamInUse">Bytes leídos que esperan a escribirse.</param>
+/// <param name="RamCapacity">El techo de esa memoria.</param>
+internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, bool IsPaused, long RamInUse, long RamCapacity);
+
+/// <summary>Lo que hay y habrá en un destino. Dice lo que hay en el dispositivo, no lo que se copió.</summary>
+/// <param name="FilesDone">Ficheros de la sesión que están en él.</param>
+/// <param name="FilesTotal">Esos y los que faltan. Una ruta cuenta una vez.</param>
+/// <param name="FilesReplacing">De los que faltan, los que van a reemplazar a uno que ya está.</param>
+/// <param name="BytesReplacing">Lo que ocupan los que se van a reemplazar: están, pero su trabajo falta.</param>
+internal sealed record FileCounts(int FilesDone, long BytesDone, int FilesTotal, long BytesTotal, int FilesReplacing, long BytesReplacing)
+{
+    public static FileCounts None { get; } = new(0, 0, 0, 0, 0, 0);
+
+    /// <summary>Lo que falta por copiar.</summary>
+    public long BytesPending => BytesTotal - BytesDone + BytesReplacing;
+}
+
+/// <summary>Cómo acabaron los ficheros de un destino en la sesión.</summary>
+/// <param name="CancelledNow">Bytes cancelados desde la última tirada: mientras los haya, su % no llega a 100.</param>
+/// <param name="Recopied">Copiados otra vez a una ruta que ya se había entregado.</param>
+internal sealed record EndingCounts(int Skipped, int Cancelled, int Recopied, long CancelledNow)
+{
+    public static EndingCounts None { get; } = new(0, 0, 0, 0);
+}
+
+/// <summary>El espacio de un destino.</summary>
+/// <param name="Free">Bytes libres ahora, si se sabe.</param>
+/// <param name="NoRoomFiles">Ficheros que esperan sitio.</param>
+internal sealed record RoomInfo(long? Free, int NoRoomFiles, long NoRoomBytes);
+
+/// <summary>La velocidad de un destino.</summary>
+/// <param name="Average">Bytes por segundo en la sesión, sin contar pausas ni ratos sin trabajo. 0 hasta tener un segundo.</param>
+/// <param name="Current">Lo de los últimos tres segundos. 0 si no escribe nada.</param>
+/// <param name="Working">El tiempo que lleva trabajando en la sesión.</param>
+internal sealed record SpeedInfo(double Average, double Current, TimeSpan Working)
+{
+    public static SpeedInfo None { get; } = new(0, 0, TimeSpan.Zero);
+}
+
+/// <summary>Un fichero que se está copiando.</summary>
+internal sealed record RunningFile(TransferId Id, string DestinationPath, long Written, long Length);
+
+/// <summary>Un destino en un instante. Lo que se calcula sale de sus partes: no hay dos cuentas de lo mismo.</summary>
+internal sealed record TargetSnapshot(
+    TargetId Id,
+    string Root,
+    string? Alias,
+    bool IsConnected,
+    bool IsPaused,
+    FileCounts Files,
+    int FilesFailed,
+    EndingCounts Endings,
+    RoomInfo Room,
+    SpeedInfo Speed,
+    IReadOnlyList<RunningFile> Running)
+{
+    private long Writing => Running.Sum(r => Math.Min(r.Written, r.Length));
+
+    /// <summary>Lo que se ve avanzar: lo que está (lo que se va a reemplazar cuenta como por copiar) y lo escrito de lo que está en curso.</summary>
+    public long ProgressDone => Files.BytesDone - Files.BytesReplacing + Writing;
+
+    public long ProgressTotal => Files.BytesTotal + Endings.CancelledNow;
+
+    /// <summary>
+    /// Para la barra. Con algo por terminar no llega a 100: el último fichero puede estar escrito entero y aún
+    /// asegurándose en el disco.
+    /// </summary>
+    public double Percent
+    {
+        get
+        {
+            var open = Files.FilesDone < Files.FilesTotal || Files.FilesReplacing > 0 || Running.Count > 0;
+            if (ProgressTotal <= 0) return open ? 0 : 100;
+            var percent = 100.0 * ProgressDone / ProgressTotal;
+            return open ? Math.Min(percent, 99.9) : percent;
+        }
+    }
+
+    /// <summary>Lo que falta por escribir en él.</summary>
+    public long BytesRemaining => Math.Max(0, Files.BytesPending - Writing);
+
+    /// <summary>Lo que le queda a la velocidad media, si se sabe.</summary>
+    public TimeSpan? Eta => BytesRemaining > 0 && Speed.Average > 0 ? TimeSpan.FromSeconds(BytesRemaining / Speed.Average) : null;
+
+    /// <summary>El libre que tendrá al terminar, si se sabe.</summary>
+    public long? FreeAfter => Room.Free - BytesRemaining;
+}
