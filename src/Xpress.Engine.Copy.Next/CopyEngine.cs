@@ -78,24 +78,28 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// dispositivo no está). La misma raíz es el mismo destino mientras siga conectado, o si vuelve con su
     /// marca de sesión; otro dispositivo en esa ruta es otro destino.
     /// </summary>
-    /// <param name="identity">Datos del dispositivo (opcional): sin marca, lo reconocen si vuelve en otra ruta.</param>
-    public async Task<CopyTarget> AddTargetAsync(string root, TargetConfig? config = null, DeviceIdentity? identity = null)
+    /// <param name="data">
+    /// Lo que se sabe del dispositivo (opcional): si es una memoria, copia aislada mientras no se diga otra cosa; y su
+    /// identidad lo reconoce sin marca si vuelve en otra ruta.
+    /// </param>
+    public async Task<CopyTarget> AddTargetAsync(string root, TargetConfig? config = null, DeviceData? data = null)
     {
-        config ??= new TargetConfig();
-        if (!config.CanWrite(config.WriteMode, _parts.Blocks.Chunk)) throw Texts.Error(m => new ArgumentException(m), TextKey.UnbufferedChunkAlignment);
         var full = _parts.Devices.Existing(root);
-        var device = _parts.Devices.At(full);
+        var device = _parts.Devices.Make(full, data ?? DeviceData.Unknown);
+        var identity = device.Data.Identity;
+        config = (config ?? new TargetConfig()).On(device);
+        if (!config.CanWrite(config.WriteMode, _parts.Blocks.Chunk)) throw Texts.Error(m => new ArgumentException(m), TextKey.UnbufferedChunkAlignment);
         var marker = device.Marker.Look(full).Session;
         var markedAt = marker is null ? null : device.Marker.WrittenAt(full);
         // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen
         // allí sus ficheros (el coordinador no hace E/S).
         IReadOnlyList<TargetId> evidenced = [];
-        if (marker is null && identity is { IsEmpty: false })
+        if (marker is null && !identity.IsEmpty)
         {
             var candidates = await _parts.Inbox.AskAsync(new FindByIdentity(identity)).ConfigureAwait(false);
             evidenced = [.. candidates.Where(c => device.HasAny(full, c.Sample)).Select(c => c.Target)];
         }
-        var request = new RegisterTarget(full, config, marker, markedAt, identity, evidenced);
+        var request = new RegisterTarget(device, config, marker, markedAt, evidenced);
         return Target(await _parts.Inbox.AskAsync(request).ConfigureAwait(false));
     }
 

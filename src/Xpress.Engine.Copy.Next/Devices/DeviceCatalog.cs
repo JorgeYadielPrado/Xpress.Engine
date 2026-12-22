@@ -27,7 +27,7 @@ internal sealed class DeviceCatalog(DiskParts disk) : IDevices
         return new DiskDevice(path, DeviceData.Unknown, disk);
     }
 
-    /// <summary>El aparato de una raíz, con lo que se sepa de él.</summary>
-    public IDevice Make(string root, DeviceIdentity? identity) => At(root) is var device && device is not DiskDevice ? device
-        : new DiskDevice(root, DeviceData.Unknown with { Identity = identity ?? DeviceIdentity.Empty }, disk);
+    /// <summary>El aparato de una raíz: el que dio el cliente, o el que digan sus datos.</summary>
+    public IDevice Make(string root, DeviceData data) => At(root) is var device && device is not DiskDevice ? device
+        : data.Kind == DeviceKind.Memory ? new MemoryDevice(root, data, disk) : new DiskDevice(root, data, disk);
 }

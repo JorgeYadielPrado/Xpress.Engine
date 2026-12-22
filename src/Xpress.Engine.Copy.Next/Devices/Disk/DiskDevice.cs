@@ -2,9 +2,11 @@ using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next;
 
-/// <summary>Un disco: un volumen que el sistema monta como una carpeta.</summary>
-internal sealed class DiskDevice(string root, DeviceData data, DiskParts parts) : IDevice
+/// <summary>Lo que el sistema monta como una carpeta. Se le habla siempre igual; cada uno dice cómo se copia en él.</summary>
+internal abstract class MountedDevice(string root, DeviceData data, DiskParts parts) : IDevice
 {
+    public abstract ReadMode Read { get; }
+
     public DeviceData Data { get; } = data;
     public string Root { get; private set; } = root;
     public IDeviceProbe Presence => parts.Presence;
@@ -16,6 +18,21 @@ internal sealed class DiskDevice(string root, DeviceData data, DiskParts parts) 
     public IDeviceErrors Errors => parts.Errors;
 
     public void IsNowAt(string root) => Root = root;
+}
+
+/// <summary>Un disco, interno o externo, o un recurso de red, que se comporta igual: comparte la lectura con los demás.</summary>
+internal sealed class DiskDevice(string root, DeviceData data, DiskParts parts) : MountedDevice(root, data, parts)
+{
+    public override ReadMode Read => ReadMode.Shared;
+}
+
+/// <summary>
+/// Una memoria USB o una tarjeta: copia por su cuenta, porque es lenta y así no frena a nadie. Su formato (FAT32, exFAT,
+/// NTFS…) es del volumen, no la hace ser memoria.
+/// </summary>
+internal sealed class MemoryDevice(string root, DeviceData data, DiskParts parts) : MountedDevice(root, data, parts)
+{
+    public override ReadMode Read => ReadMode.Isolated;
 }
 
 /// <summary>Las partes de lo que el sistema monta como una carpeta. No guardan nada de un disco: valen para todos.</summary>

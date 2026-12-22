@@ -61,7 +61,8 @@ internal sealed record TargetConfig
     private readonly long _smallFileLimit = 1024 * 1024;
     private readonly long? _maxRam;
 
-    public ReadMode Read { get; init; } = ReadMode.Shared;
+    /// <summary>Cómo lee. Null, como sea su dispositivo: un disco, compartido; una memoria, aislada.</summary>
+    public ReadMode? Read { get; init; }
 
     /// <summary>Su trozo y su RAM, si lee aislado.</summary>
     public IsolatedRead Isolated { get; init; } = new();
@@ -108,6 +109,9 @@ internal sealed record TargetConfig
         }
     }
 
+    /// <summary>La de un destino en ese dispositivo: lo que no se dijo, como es él.</summary>
+    public TargetConfig On(IDevice device) => Read is null ? this with { Read = device.Read } : this;
+
     /// <summary>Con ese modo, cómo se escribe un fichero de este tamaño: uno pequeño sin caché paga más de lo que gana.</summary>
     public WriteMode ModeFor(WriteMode mode, long length) => length <= SmallFileLimit ? WriteMode.Buffered : mode;
 
@@ -116,5 +120,5 @@ internal sealed record TargetConfig
         mode == WriteMode.Buffered || (Read == ReadMode.Isolated ? Isolated.Chunk : sharedChunk) % Platforms.IDiskFiles.Alignment == 0;
 
     /// <summary>Si un fichero de este tamaño lo copia el propio destino entero (sin el lector compartido).</summary>
-    public bool CopiesDirect(long length) => Read == ReadMode.Shared && SmallFiles == SmallFileCopy.Direct && length <= SmallFileLimit;
+    public bool CopiesDirect(long length) => Read != ReadMode.Isolated && SmallFiles == SmallFileCopy.Direct && length <= SmallFileLimit;
 }

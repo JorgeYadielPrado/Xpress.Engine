@@ -36,7 +36,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             foreach (var (id, t) in targets.All)
             {
                 var draft = f.Draft.Of(id);
-                (draft.Session, draft.Root, draft.Config, draft.Identity, draft.Alias) = (t.Session, t.Device.Root, t.Config with { WriteMode = t.WriteMode }, t.Device.Data.Identity, t.Alias);
+                (draft.Session, draft.Root, draft.Config, draft.Device, draft.Alias) = (t.Session, t.Device.Root, t.Config with { WriteMode = t.WriteMode }, t.Device.Data, t.Alias);
                 draft.HadMarker = t.OnlyByMark;
             }
         });
@@ -73,8 +73,8 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
 
     private TargetId OnRegister(RegisterTarget command, Turn turn)
     {
-        var root = DevicePath.Root(command.Root);
-        var identity = command.Identity ?? DeviceIdentity.Empty;
+        var root = command.Device.Root;
+        var identity = command.Device.Data.Identity;
         var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Now - at <= markerValidity);
         var decision = TargetDoor.Decide(targets.All, root, command.Marker, valid, identity, command.Evidenced ?? []);
         if (decision.Displaced is { } displaced) turn.Publish(new TargetDisplaced(displaced));
@@ -87,10 +87,10 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
                 return decision.Target.Value;
         }
 
-        var target = targets.Add(devices.Make(root, identity), command.Config, decision.Adopt ?? Guid.NewGuid());
+        var target = targets.Add(command.Device, command.Config, decision.Adopt ?? Guid.NewGuid());
         var id = target.Id;
         if (decision.Adopt is not null) target.Mark.Placed();
-        turn.Publish(new TargetRegistered(id, root, command.Config, target.Session, Adopted: decision.Adopt is not null, Identity: identity));
+        turn.Publish(new TargetRegistered(id, root, target.Config, target.Session, Adopted: decision.Adopt is not null, Identity: identity));
         if (decision.Adopt is { } adopted) turn.Publish(new SessionAdopted(id, adopted, command.MarkedAt));
         if (decision.Candidates is { } candidates) turn.Publish(new Ambiguous(id, candidates));
         if (decision.Twin is { } twin) turn.Publish(new Duplicated(id, twin));
@@ -111,11 +111,11 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             var there = found.Root is null ? [] : ConnectedAt(root).ToList();
             var online = found.Root is not null && there.All(t => !t.Used);
             if (online) foreach (var empty in there) Retire(empty.Id, turn);
-            target = targets.Add(devices.Make(root, DeviceIdentity.From(saved.Identity)), saved.Config, saved.Session, online);
+            target = targets.Add(devices.Make(root, new DeviceData { Kind = saved.Kind, Identity = DeviceIdentity.From(saved.Identity) }), saved.Config, saved.Session, online);
             target.Alias = saved.Alias;
             if (saved.HadMarker && online) target.Mark.Placed();
             else if (saved.HadMarker) target.Mark.WasThere();
-            turn.Publish(new TargetRegistered(target.Id, root, saved.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Data.Identity));
+            turn.Publish(new TargetRegistered(target.Id, root, target.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Data.Identity));
         }
         target.Used |= saved.Delivered.Count + saved.Pending.Count + saved.Failed.Count + saved.NoRoom.Count > 0;
         turn.Publish(new TargetRestored(target.Id, saved));

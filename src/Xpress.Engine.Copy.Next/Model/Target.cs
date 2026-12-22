@@ -9,7 +9,9 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
 {
     public TargetId Id { get; } = id;
     public IDevice Device { get; } = device;
-    public TargetConfig Config { get; } = config;
+
+    /// <summary>La que dio el cliente; lo que no dijo, como es el aparato.</summary>
+    public TargetConfig Config { get; } = config.On(device);
 
     /// <summary>La copia de ahora: la que dice su marca.</summary>
     public Guid Session { get; private set; } = session;

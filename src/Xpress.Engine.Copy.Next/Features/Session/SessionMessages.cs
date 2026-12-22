@@ -77,7 +77,7 @@ internal sealed class DraftTarget
     public Guid Session { get; set; }
     public string? Root { get; set; }
     public TargetConfig Config { get; set; } = new();
-    public DeviceIdentity Identity { get; set; } = DeviceIdentity.Empty;
+    public DeviceData Device { get; set; } = DeviceData.Unknown;
     public string? Alias { get; set; }
     public bool HadMarker { get; set; }
     public IReadOnlyList<SavedFile> Delivered { get; set; } = [];
@@ -88,5 +88,5 @@ internal sealed class DraftTarget
 
     public bool HasFiles => Delivered.Count + Pending.Count + Failed.Count + NoRoom.Count > 0;
 
-    public SavedTarget Build() => new(Session, Root!, Config, Identity.Values, Alias, HadMarker, Delivered, Pending, Failed, NoRoom, CopiedAndGone);
+    public SavedTarget Build() => new(Session, Root!, Config, Device.Identity.Values, Alias, HadMarker, Delivered, Pending, Failed, NoRoom, CopiedAndGone, Device.Kind);
 }

@@ -13,6 +13,9 @@ internal interface IDevice
     /// <summary>Dónde está (o dónde estaba, si no está).</summary>
     string Root { get; }
 
+    /// <summary>Cómo se copia en él mientras el cliente no diga otra cosa (<see cref="TargetConfig.Read"/>).</summary>
+    ReadMode Read { get; }
+
     /// <summary>Lo volvieron a conectar, quizá en otro sitio.</summary>
     void IsNowAt(string root);
 
@@ -36,10 +39,22 @@ internal interface IDevice
     IDeviceErrors Errors { get; }
 }
 
+/// <summary>Qué es un aparato que el sistema monta como una carpeta. Lo dice el cliente, que lo detecta: el motor no adivina.</summary>
+internal enum DeviceKind
+{
+    /// <summary>Un disco, interno o externo, o un recurso de red.</summary>
+    Disk,
+
+    /// <summary>Una memoria USB o una tarjeta: copia por su cuenta.</summary>
+    Memory,
+}
+
 /// <summary>Los datos de un aparato que no cambian mientras está. Lo que no se sabe queda vacío.</summary>
 internal sealed record DeviceData
 {
     public static DeviceData Unknown { get; } = new();
+
+    public DeviceKind Kind { get; init; } = DeviceKind.Disk;
 
     /// <summary>Lo que lo distingue de otro igual (número de serie…): con esto se le reconoce sin marca.</summary>
     public DeviceIdentity Identity { get; init; } = DeviceIdentity.Empty;

@@ -7,15 +7,15 @@ namespace Xpress.Engine.Copy.Next.Features.Targets;
 /// lee su marca y prueba en el disco qué candidatos por identidad tienen allí sus ficheros. Contesta con
 /// su id: el de un destino que vuelve, si es seguro que es él (<see cref="TargetDoor"/>), o uno nuevo.
 /// </summary>
+/// <param name="Device">El aparato que hay en esa raíz.</param>
 /// <param name="Marker">La sesión que dice la marca de su raíz (null: sin marca).</param>
 /// <param name="MarkedAt">Cuándo se escribió esa marca.</param>
 /// <param name="Evidenced">Candidatos por identidad (<see cref="FindByIdentity"/>) con ficheros suyos en esta raíz.</param>
 internal sealed record RegisterTarget(
-    string Root,
+    IDevice Device,
     TargetConfig Config,
     Guid? Marker = null,
     DateTimeOffset? MarkedAt = null,
-    DeviceIdentity? Identity = null,
     IReadOnlyList<TargetId>? Evidenced = null) : IRequest<TargetId>;
 
 /// <summary>Un destino desconectado que podría ser el dispositivo que llega, con lo que dejó en él (para probarlo).</summary>
