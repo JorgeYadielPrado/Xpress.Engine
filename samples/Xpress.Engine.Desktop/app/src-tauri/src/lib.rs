@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, RunEvent, WebviewWindow, WindowEvent};
 
@@ -11,6 +11,8 @@ use tauri::{Manager, RunEvent, WebviewWindow, WindowEvent};
 struct Processes {
     server: Mutex<Option<Child>>,
     telegram: Mutex<Option<Child>>,
+    /// La app se está cerrando: el servidor ya no se vuelve a arrancar.
+    closing: AtomicBool,
 }
 
 const SERVER_NAME: &str = "xpress-engine-server";
@@ -63,6 +65,47 @@ fn start_server() -> Option<Child> {
             eprintln!("No se pudo arrancar el servidor del engine ({}): {error}", path.display());
             None
         }
+    }
+}
+
+/// Cada cuánto se mira si el servidor sigue vivo.
+const WATCH_EVERY: Duration = Duration::from_secs(1);
+/// Lo más que se espera entre dos intentos de arrancarlo.
+const MAX_WAIT: Duration = Duration::from_secs(30);
+/// Si aguantó esto, la próxima caída empieza de nuevas: se arranca enseguida.
+const STEADY: Duration = Duration::from_secs(60);
+
+/// Si el servidor se cae con la app abierta, lo arranca otra vez; la copia sigue sola al reconocer los
+/// discos. Si vuelve a caerse enseguida, espera cada vez más, pero no deja de intentarlo. Acaba al cerrar la app.
+fn keep_server_alive(processes: &Processes, every: Duration, start: impl Fn() -> Option<Child>) {
+    let mut wait = every;
+    let mut started = Instant::now();
+    loop {
+        std::thread::sleep(every);
+        {
+            let mut server = processes.server.lock().unwrap();
+            if processes.closing.load(Ordering::SeqCst) {
+                return;
+            }
+            if let Some(child) = server.as_mut()
+                && !matches!(child.try_wait(), Ok(Some(_)))
+            {
+                continue;
+            }
+        }
+        if started.elapsed() > STEADY {
+            wait = every;
+        }
+        eprintln!("El servidor del engine se cerró: se arranca otra vez en {} s", wait.as_secs());
+        std::thread::sleep(wait);
+        wait = (wait * 2).min(MAX_WAIT);
+        // Se mira y se arranca con el candado cogido: al cerrar la app no queda ninguno suelto.
+        let mut server = processes.server.lock().unwrap();
+        if processes.closing.load(Ordering::SeqCst) {
+            return;
+        }
+        *server = start();
+        started = Instant::now();
     }
 }
 
@@ -368,7 +411,7 @@ fn modifiers() -> Modifiers {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        .manage(Processes { server: Mutex::new(None), telegram: Mutex::new(None) })
+        .manage(Processes { server: Mutex::new(None), telegram: Mutex::new(None), closing: AtomicBool::new(false) })
         .manage(WindowMemory { state: Mutex::new(None), changes: AtomicU64::new(0) })
         .invoke_handler(tauri::generate_handler![modifiers])
         .on_window_event(|window, event| {
@@ -392,6 +435,8 @@ pub fn run() {
                 let _ = std::fs::create_dir_all(dir);
             }
             *app.state::<Processes>().server.lock().unwrap() = start_server();
+            let handle = app.handle().clone();
+            std::thread::spawn(move || keep_server_alive(&handle.state::<Processes>(), WATCH_EVERY, start_server));
             *app.state::<Processes>().telegram.lock().unwrap() = start_telegram(data_dir.as_deref());
             if let Some(window) = app.get_webview_window("main") {
                 restore_window(&window);
@@ -410,6 +455,7 @@ pub fn run() {
         }
         if let RunEvent::Exit = event {
             let processes = handle.state::<Processes>();
+            processes.closing.store(true, Ordering::SeqCst);
             for slot in [&processes.server, &processes.telegram] {
                 if let Some(mut process) = slot.lock().unwrap().take() {
                     let _ = process.kill();
@@ -423,6 +469,36 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // El servidor se cae: se arranca otra vez. La app se cierra: ya no.
+    #[cfg(unix)]
+    #[test]
+    fn el_servidor_caido_vuelve_y_al_cerrar_no() {
+        let processes = Processes { server: Mutex::new(None), telegram: Mutex::new(None), closing: AtomicBool::new(false) };
+        let starts = AtomicU64::new(0);
+        // Los dos primeros se caen nada más empezar; el tercero aguanta.
+        let start = || {
+            let n = starts.fetch_add(1, Ordering::SeqCst);
+            Command::new("sleep").arg(if n < 2 { "0" } else { "60" }).spawn().ok()
+        };
+        *processes.server.lock().unwrap() = start();
+        std::thread::scope(|scope| {
+            let watch = scope.spawn(|| keep_server_alive(&processes, Duration::from_millis(20), start));
+            let limit = Instant::now() + Duration::from_secs(10);
+            while starts.load(Ordering::SeqCst) < 3 && Instant::now() < limit {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            assert_eq!(starts.load(Ordering::SeqCst), 3);
+
+            processes.closing.store(true, Ordering::SeqCst);
+            let mut last = processes.server.lock().unwrap().take().unwrap();
+            last.kill().unwrap();
+            last.wait().unwrap();
+            watch.join().unwrap();
+            assert_eq!(starts.load(Ordering::SeqCst), 3);
+        });
+    }
 
     // La geometría real de un Mac con Retina y una externa, ya en puntos:
     // integrada 1512x982 a 2x en (0,0) y externa 3440x1440 a 1x debajo a la izquierda.
