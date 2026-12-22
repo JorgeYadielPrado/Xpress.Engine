@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Copy.Next.Features.NoRoom;
+namespace Xpress.Engine.Copy.Next;
 
 /// <summary>Un fichero que espera sitio.</summary>
 internal sealed class NoRoomEntry(TransferId id, string relative, string source, long length)
@@ -12,17 +12,14 @@ internal sealed class NoRoomEntry(TransferId id, string relative, string source,
     public JobId? Requeuing { get; set; }
 }
 
-/// <summary>El espacio de un destino y lo que espera sitio en él.</summary>
-internal sealed class TargetSpace(bool auto)
+/// <summary>El sitio que queda en un destino y lo que espera a que lo haya.</summary>
+internal sealed class TargetRoom
 {
     private readonly LinkedList<NoRoomEntry> _entries = new();
     private readonly Dictionary<string, LinkedListNode<NoRoomEntry>> _byPath = new(Paths.Comparer);
     private readonly Dictionary<TransferId, LinkedListNode<NoRoomEntry>> _byId = [];
-    private readonly Dictionary<TransferId, (string Relative, long Length)> _open = [];
-    private readonly HashSet<string> _openPaths = new(Paths.Comparer);
     private readonly HashSet<TransferId> _running = [];
 
-    public bool Auto { get; } = auto;
 
     /// <summary>
     /// Bytes libres según la última medida que vale, menos lo escrito entero desde entonces. Null: no se
@@ -30,16 +27,8 @@ internal sealed class TargetSpace(bool auto)
     /// </summary>
     public long? Free { get; private set; }
 
-    /// <summary>Lo que falta por escribir de lo que está en cola o copiándose.</summary>
-    public long Pending { get; private set; }
-
-    /// <summary>Lo que queda para algo nuevo.</summary>
-    public long? Available => Free - Pending;
-
     /// <summary>Cambia cada vez que empieza o acaba una escritura.</summary>
     public long Epoch { get; private set; }
-
-    public bool Idle => _open.Count == 0;
 
     /// <summary>Lo que espera sitio, en orden (sin lo que ya se está volviendo a planificar).</summary>
     public IEnumerable<NoRoomEntry> Listed => _entries.Where(e => e.Requeuing is null);
@@ -54,12 +43,7 @@ internal sealed class TargetSpace(bool auto)
     /// <summary>Bytes de lo que espera sitio.</summary>
     public long EntryBytes { get; private set; }
 
-    /// <summary>Hay que ir mirando su espacio: copia, o espera sitio para entrar solo.</summary>
-    public bool NeedsWatching => !Idle || (Auto && HasEntries);
-
-    public RoomInfo ToInfo(bool connected) => new(connected ? Free : null, _entries.Count, EntryBytes);
-
-    public bool IsOpen(string relative) => _openPaths.Contains(relative);
+    public int EntryCount => _entries.Count;
 
     /// <summary>
     /// Una medida nueva. Si algo empezó o acabó mientras se medía, no vale. Con un parcial abierto el
@@ -69,21 +53,6 @@ internal sealed class TargetSpace(bool auto)
     {
         if (bytes is not { } free || epoch != Epoch) return;
         if (_running.Count == 0 || Free is null || free > Free) Free = free;
-    }
-
-    public void Queued(TransferId id, string relative, long length)
-    {
-        _open[id] = (relative, length);
-        _openPaths.Add(relative);
-        Pending += length;
-    }
-
-    /// <summary>Un reintento vuelve con el tamaño que tiene ahora su origen.</summary>
-    public void Resized(TransferId id, long length)
-    {
-        if (!_open.TryGetValue(id, out var open)) return;
-        Pending += length - open.Length;
-        _open[id] = open with { Length = length };
     }
 
     public void Started(TransferId id)
@@ -97,14 +66,8 @@ internal sealed class TargetSpace(bool auto)
         if (_running.Remove(id)) Epoch++;
     }
 
-    public void Closed(TransferId id, bool written)
-    {
-        Stopped(id);
-        if (!_open.Remove(id, out var open)) return;
-        _openPaths.Remove(open.Relative);
-        Pending -= open.Length;
-        if (written) Free -= open.Length;
-    }
+    /// <summary>Se escribió entero: eso ocupa, hasta la próxima medida.</summary>
+    public void Written(long bytes) => Free -= bytes;
 
     /// <summary>Espera sitio. Una ruta sale una vez: manda lo último que se tiró.</summary>
     public void Add(NoRoomEntry entry)

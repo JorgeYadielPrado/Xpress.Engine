@@ -36,34 +36,43 @@ public sealed class NoRoomRulesTests
     public void Unknown_free_space_cuts_nothing() =>
         Assert.Equal("", Cut(NoRoomRules.Admit([File(A, "a", long.MaxValue)], _ => null, (_, _) => false, [])));
 
+    private static Target Usb()
+    {
+        var target = new Target(A, new DiskDevice("/usb"), new TargetConfig(), Guid.NewGuid());
+        target.Room.Measured(1000, target.Room.Epoch);
+        return target;
+    }
+
+    private static KnownFile Coming(string path, long length, long id) => new(path, "/s/" + path, length, null, default, null, KnownState.Open, new TransferId(id));
+
     [Fact]
     public void A_low_reading_while_writing_is_ignored_and_a_higher_one_is_not()
     {
-        var space = new TargetSpace(auto: true);
-        space.Measured(1000, space.Epoch);
-        space.Queued(new(1), "a", 300);
-        Assert.Equal(700, space.Available);
-        space.Started(new(1));
-        space.Measured(1, space.Epoch);        // el parcial ya está reservado
-        Assert.Equal(700, space.Available);
-        space.Measured(5000, space.Epoch);     // alguien borró algo
-        Assert.Equal(4700, space.Available);
+        var usb = Usb();
+        usb.Contents.Expect(Coming("a", 300, 1));
+        Assert.Equal(700, usb.RoomLeft);
+        usb.Room.Started(new(1));
+        usb.Room.Measured(1, usb.Room.Epoch);        // el parcial ya está reservado
+        Assert.Equal(700, usb.RoomLeft);
+        usb.Room.Measured(5000, usb.Room.Epoch);     // alguien borró algo
+        Assert.Equal(4700, usb.RoomLeft);
     }
 
     [Fact]
     public void A_reading_from_before_a_write_ended_is_not_counted_and_what_is_written_leaves_the_free_space()
     {
-        var space = new TargetSpace(auto: true);
-        space.Measured(1000, space.Epoch);
-        space.Queued(new(1), "a", 300);
-        space.Queued(new(2), "b", 100);
-        space.Started(new(1));
-        var asked = space.Epoch;
-        space.Closed(new(1), written: true);
-        Assert.Equal((700L, 100L), (space.Free!.Value, space.Pending));
-        space.Measured(1000, asked);
-        Assert.Equal(600, space.Available);
-        space.Closed(new(2), written: false);  // cancelado: su sitio queda libre
-        Assert.Equal(700, space.Available);
+        var usb = Usb();
+        usb.Contents.Expect(Coming("a", 300, 1));
+        usb.Contents.Expect(Coming("b", 100, 2));
+        usb.Room.Started(new(1));
+        var asked = usb.Room.Epoch;
+        usb.Contents.Deliver(Coming("a", 300, 1));
+        usb.Room.Stopped(new(1));
+        usb.Room.Written(300);
+        Assert.Equal((700L, 600L), (usb.Room.Free!.Value, usb.RoomLeft!.Value));
+        usb.Room.Measured(1000, asked);
+        Assert.Equal(600, usb.RoomLeft);
+        usb.Contents.Drop("b", new(2));              // cancelado: su sitio queda libre
+        Assert.Equal(700, usb.RoomLeft);
     }
 }

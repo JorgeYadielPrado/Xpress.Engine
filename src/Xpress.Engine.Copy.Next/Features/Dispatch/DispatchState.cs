@@ -19,7 +19,7 @@ internal enum Route
 internal sealed record Waiting(TransferInfo Info, Route Route, string Volume, DateTime LastWriteUtc = default);
 
 /// <summary>Un destino, visto por el reparto.</summary>
-internal sealed class TargetSlot(TargetConfig config)
+internal sealed class TargetSlot(TargetConfig config, Func<bool> canStart)
 {
     public TargetConfig Config { get; } = config;
 
@@ -30,7 +30,7 @@ internal sealed class TargetSlot(TargetConfig config)
     public int Priority { get; set; }
 
     /// <summary>Puede empezar ficheros nuevos (no está en pausa).</summary>
-    public bool CanStart { get; set; } = true;
+    public bool CanStart => canStart();
 
     /// <summary>Copiando un fichero por su cuenta (directa o aislada): no empieza otro.</summary>
     public bool Busy { get; set; }

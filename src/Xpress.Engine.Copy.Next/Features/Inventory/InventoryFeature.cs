@@ -25,6 +25,11 @@ internal sealed class InventoryFeature(TargetRegistry targets)
             foreach (var q in f.Transfers)
                 Of(q.Transfer.TargetId)?.Expect(new KnownFile(q.Relative, q.Transfer.SourcePath, q.Transfer.Length, q.LastWriteUtc, q.Transfer.JobId, q.Drop, KnownState.Open, q.Transfer.Id));
         });
+        routes.Fact<TransferRequeued>((f, _) =>
+        {
+            // Un reintento vuelve con el tamaño que tiene ahora su origen.
+            if (targets.RootOf(f.Transfer.TargetId) is { } root) Of(f.Transfer.TargetId)?.Resize(Path.GetRelativePath(root, f.Transfer.DestinationPath), f.Transfer.Id, f.Transfer.Length);
+        });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PhotoTaken>((f, _) =>
         {

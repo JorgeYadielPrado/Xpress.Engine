@@ -275,13 +275,17 @@ public sealed class DispatchTests
         private sealed class Places : ITargetPlaces
         {
             public string? RootOf(TargetId id) => $"/t{id.Value}";
+            public HashSet<TargetId> Stopped { get; } = [];
             public bool IsConnected(TargetId id) => true;
+            public bool CanStart(TargetId id) => !Stopped.Contains(id);
         }
+
+        private readonly Places _places = new();
 
         private DispatchRig(MemoryProfile memory)
         {
             var routes = new Routes();
-            new DispatchFeature(new Places(), memory, Chunk).Register(routes);
+            new DispatchFeature(_places, memory, Chunk).Register(routes);
             routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) turn.Publish(fact); turn.Publish(new Barrier()); });
             routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
             routes.Effect<ReadShared>(r => { lock (_reads) _reads.Add(r); });
@@ -330,7 +334,11 @@ public sealed class DispatchTests
 
         public Task RequeueAsync(TransferId id) => SendAsync(new TransferRequeued(_infos[id]));
 
-        public Task StopAsync(int target) => SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: false, MustStop: true)]));
+        public Task StopAsync(int target)
+        {
+            _places.Stopped.Add(new TargetId(target));
+            return SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: false, MustStop: true)]));
+        }
 
         public TransferId IdOf(int target, string source) =>
             _infos.Values.Single(i => i.TargetId.Value == target && i.SourcePath == source).Id;

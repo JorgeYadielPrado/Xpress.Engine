@@ -1,12 +1,15 @@
 namespace Xpress.Engine.Copy.Next;
 
-/// <summary>Dónde está cada destino y si está: lo que casi todos necesitan preguntar.</summary>
+/// <summary>Dónde está cada destino y si se puede contar con él: lo que casi todos necesitan preguntar.</summary>
 internal interface ITargetPlaces
 {
     /// <summary>Su raíz, esté o no conectado. Null si ese destino no existe (o se retiró).</summary>
     string? RootOf(TargetId id);
 
     bool IsConnected(TargetId id);
+
+    /// <summary>Se le puede dar un fichero nuevo.</summary>
+    bool CanStart(TargetId id);
 }
 
 /// <summary>Qué va hacia cada destino.</summary>
@@ -49,6 +52,8 @@ internal sealed class TargetRegistry : ITargetPlaces, ITargetWork, ITargetConten
     public string? RootOf(TargetId id) => Find(id)?.Device.Root;
 
     public bool IsConnected(TargetId id) => Find(id) is { IsConnected: true };
+
+    public bool CanStart(TargetId id) => Find(id) is { Gate.CanStartFile: true };
 
     public IReadOnlyCollection<string> GoingTo(TargetId id) => Find(id)?.Work.GoingTo ?? [];
 

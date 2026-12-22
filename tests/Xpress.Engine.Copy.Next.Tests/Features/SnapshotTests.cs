@@ -1,5 +1,3 @@
-using Xpress.Engine.Copy.Next.Features.NoRoom;
-
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
 /// <summary>Lo que se calcula de la foto de un destino.</summary>
@@ -31,14 +29,14 @@ public sealed class SnapshotTests
     [Fact]
     public void What_waits_for_room_is_counted_until_it_leaves()
     {
-        var space = new TargetSpace(auto: true);
+        var space = new TargetRoom();
         space.Add(new NoRoomEntry(new TransferId(1), "a", "/s/a", 10));
         space.Add(new NoRoomEntry(new TransferId(2), "b", "/s/b", 20));
         space.Add(new NoRoomEntry(new TransferId(3), "a", "/s/a", 15));         // la misma ruta, otra vez
-        Assert.Equal((2, 35L), (space.ToInfo(connected: true).NoRoomFiles, space.ToInfo(connected: true).NoRoomBytes));
+        Assert.Equal((2, 35L), (space.EntryCount, space.EntryBytes));
         space.RemovePath("b");
-        Assert.Equal(15, space.ToInfo(connected: true).NoRoomBytes);
+        Assert.Equal(15, space.EntryBytes);
         space.Clear();
-        Assert.Equal(0, space.ToInfo(connected: true).NoRoomBytes);
+        Assert.Equal(0, space.EntryBytes);
     }
 }

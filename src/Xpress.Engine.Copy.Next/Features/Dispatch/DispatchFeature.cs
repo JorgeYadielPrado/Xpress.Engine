@@ -17,12 +17,14 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// </summary>
 internal sealed class DispatchFeature
 {
+    private readonly ITargetPlaces _places;
     private readonly DispatchState _state;
     private readonly TargetTurns _targets;
     private readonly ReaderTurns _readers;
 
     public DispatchFeature(ITargetPlaces places, MemoryProfile memory, int chunk)
     {
+        _places = places;
         _state = new DispatchState(places, memory);
         _targets = new TargetTurns(_state);
         _readers = new ReaderTurns(_state, chunk);
@@ -30,7 +32,7 @@ internal sealed class DispatchFeature
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _state.Targets[f.Id] = new TargetSlot(f.Config));
+        routes.Fact<TargetRegistered>((f, _) => _state.Targets[f.Id] = new TargetSlot(f.Config, () => _places.CanStart(f.Id)));
         routes.Fact<TransfersQueued>(OnQueued);
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>((c, turn) =>
@@ -64,14 +66,7 @@ internal sealed class DispatchFeature
         routes.Fact<FreeRamChanged>((f, _) => _state.FreeRam = f.Bytes);
         routes.Fact<TargetGatesChanged>((f, turn) =>
         {
-            var opened = false;
-            foreach (var gate in f.Gates)
-            {
-                if (!_state.Targets.TryGetValue(gate.Target, out var slot)) continue;
-                slot.CanStart = gate.CanStart;
-                opened |= gate.CanStart;
-            }
-            if (opened) Dispatch(turn);
+            if (f.Gates.Any(g => g.CanStart)) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
         routes.Fact<TargetCameBack>((f, _) =>

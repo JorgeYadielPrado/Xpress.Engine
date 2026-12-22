@@ -31,6 +31,18 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>Lo que hay y va a haber en él por esta copia.</summary>
     public TargetContents Contents { get; private set; } = new();
 
+    /// <summary>El sitio que queda en él y lo que espera a que lo haya.</summary>
+    public TargetRoom Room { get; } = new();
+
+    /// <summary>Bytes que quedan para algo nuevo: los libres menos lo que ya va hacia él. Null: no se sabe.</summary>
+    public long? RoomLeft => Room.Free - Contents.Counts.BytesPending;
+
+    /// <summary>Hay que ir mirando su espacio: copia, o algo espera sitio para entrar solo.</summary>
+    public bool NeedsRoomWatch => IsConnected && (!Work.IsEmpty || (Config.AutoRequeueNoRoom && Room.HasEntries));
+
+    /// <summary>Si se le puede dar un fichero nuevo: la pausa, la conexión, la marca y que nadie lo esté tocando.</summary>
+    public PauseRules Gate { get; set; } = new(false, false, false);
+
     /// <summary>Lo que otros tocan en él mientras se copia.</summary>
     public TouchedPaths Touched { get; } = new();
 

@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Copy.Next.Features.Pause;
+namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
 /// La pausa de un destino: la suya (en el acto o entre ficheros) más la general del motor. Puro: una
