@@ -59,6 +59,8 @@ internal sealed class MacPlatform : IPlatform
         }
     }
 
+    public IDisposable? Start(string reason) => MacKeepAwake.Start(reason);
+
     public void Secure(string path) => UnixFiles.Secure(path, Flush);
 
     public bool DeleteFile(string path) => MacDelete.File(path);

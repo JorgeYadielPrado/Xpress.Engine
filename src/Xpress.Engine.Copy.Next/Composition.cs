@@ -6,6 +6,7 @@ using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.History;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.KeepAwake;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
@@ -40,6 +41,8 @@ internal sealed class Composition
     public required JournalWorker Journal { get; init; }
     /// <summary>El historial de serie, si se pidió: se cierra con el motor.</summary>
     public required FileHistorySink? History { get; init; }
+    /// <summary>Null: no se pidió que el equipo no se duerma.</summary>
+    public required KeepAwakeWorker? Awake { get; init; }
     public required ProbeKit Probes { get; init; }
     public required Language Language { get; init; }
     /// <summary>Los aparatos que conoce el motor.</summary>
@@ -101,6 +104,13 @@ internal sealed class Composition
         new ReadersFeature(options.PauseLimit).Register(routes);
         new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);
         new WatchdogFeature(WatchdogFeature.LimitFor(options.StallTimeout)).Register(routes);
+        KeepAwakeWorker? awake = null;
+        if (options.KeepAwake)
+        {
+            new KeepAwakeFeature().Register(routes);
+            awake = new KeepAwakeWorker(work, services.Awake ?? platform, language);
+            awake.Register(routes);
+        }
         var chains = new TargetChains(work);
         chains.Register(routes);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
@@ -139,6 +149,7 @@ internal sealed class Composition
             Journal = journal,
             Probes = probes,
             History = history,
+            Awake = awake,
             Language = language,
             Devices = devices,
             Finder = finder,
@@ -173,6 +184,7 @@ internal sealed class Composition
         await Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
         await Inbox.AskAsync(new CloseJobs()).ConfigureAwait(false);
         await Coordinator.DisposeAsync().ConfigureAwait(false);
+        if (Awake is { } awake) await Task.WhenAny(awake.ReleaseAsync(), Task.Delay(CloseLimit, time)).ConfigureAwait(false);
         if (History is { } history)
         {
             // Todo lo que pasó ya está encolado. Con su disco colgado se cierra igual.

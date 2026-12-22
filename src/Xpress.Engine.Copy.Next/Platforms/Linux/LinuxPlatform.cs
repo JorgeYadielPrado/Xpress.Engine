@@ -25,6 +25,8 @@ internal sealed class LinuxPlatform : IPlatform
 
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
+    public IDisposable? Start(string reason) => LinuxKeepAwake.Start(reason);
+
     public void Secure(string path) => UnixFiles.Secure(path, Flush);
 
     public bool DeleteFile(string path)

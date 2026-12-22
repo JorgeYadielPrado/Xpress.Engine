@@ -89,6 +89,12 @@ internal sealed record EngineOptions
     /// </summary>
     public string? HistoryDir { get; init; }
 
+    /// <summary>
+    /// Que el equipo no se duerma solo mientras quede trabajo, también en pausa o si se espera a que vuelva un disco. La pantalla sí
+    /// puede apagarse. Por defecto, sí.
+    /// </summary>
+    public bool KeepAwake { get; init; } = true;
+
     private readonly TimeSpan? _pauseLimit;
 
     /// <summary>
@@ -127,6 +133,9 @@ internal sealed record EngineServices
 
     /// <summary>La RAM libre del sistema. Por defecto, la de cada sistema (<c>Platforms/</c>).</summary>
     public IMemoryProbe? Memory { get; init; }
+
+    /// <summary>Cómo se pide que el equipo no se duerma (<see cref="EngineOptions.KeepAwake"/>). Por defecto, a cada sistema.</summary>
+    public IKeepAwake? Awake { get; init; }
 
     /// <summary>Freno de diagnóstico de lecturas y escrituras. Por defecto, ninguno.</summary>
     public IIoThrottle? Throttle { get; init; }

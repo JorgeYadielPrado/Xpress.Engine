@@ -68,6 +68,8 @@ internal sealed class WindowsPlatform : IPlatform
 
     public string RootOf(string fullPath) => Path.GetPathRoot(fullPath) ?? fullPath;
 
+    public IDisposable? Start(string reason) => WindowsKeepAwake.Start(reason);
+
     public long? AvailableRam()
     {
         var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };

@@ -810,3 +810,10 @@ Está, pero no contesta. `HungDiskScenarios`:
 - `Features/Failures` se reparte: `LostSources`, `HungTargets` y `LastRound`; `FailuresFeature` solo decide de quién es la culpa.
 
 Pruebas: `LostSourceScenarios`.
+
+## Con trabajo, el equipo no se duerme (22-12-2026, pedido por el usuario; solo el nuevo)
+
+`EngineOptions.KeepAwake`, de serie sí. Mientras quede una tirada abierta, sin excepciones: también en pausa y esperando a que vuelva
+un disco. La pantalla sí puede apagarse. Se deja de pedir al terminar, al cerrar el motor y si el programa se cae. Windows:
+`PowerSetRequest`; macOS: `IOPMAssertionCreateWithName`; Linux: `systemd-inhibit`, si está. `KeepAwakeTests` (en macOS se le pregunta al
+sistema; en Windows y Linux, sin probar en un equipo real).
