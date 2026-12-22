@@ -55,6 +55,7 @@ public sealed class MemoryTests
     {
         var profile = new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, 4 * Gb, 512 * Mb, 256 * Mb, 0, false);
 
+        Assert.Equal(512 * Mb, profile.RamOf(new TargetConfig(), Chunk));
         Assert.Equal(768 * Mb, profile.CapOf(new TargetConfig(), Chunk));
         Assert.Equal(356 * Mb, profile.CapOf(new TargetConfig { MaxRam = 100 * Mb }, Chunk));
         Assert.Equal(Chunk + 256 * Mb, profile.CapOf(new TargetConfig { MaxRam = 1 }, Chunk));   // nunca menos de un trozo

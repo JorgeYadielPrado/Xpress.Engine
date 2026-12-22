@@ -215,6 +215,53 @@ public sealed class DispatchTests
         Assert.Equal(["/v/b"], rig.Reads.Select(r => r.Source).Concat(rig.Writes.Select(w => w.Source)));
     }
 
+    // Un disco en pausa no deja atrás el fichero que comparte: el otro lo recibe en su orden.
+    [Fact]
+    public async Task A_stopped_target_does_not_push_back_the_files_it_shares()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.StopAsync(2);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]), ("V", "/v/b.mkv", 20 * MB, [1]));
+        Assert.Equal("/v/a.mkv", Assert.Single(rig.Reads).Source);
+    }
+
+    // Con la RAM de proceso llena nadie empieza una lectura para él; con la extra solo se suma a la de otro.
+    [Fact]
+    public async Task The_extra_ram_joins_a_read_but_never_starts_one()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 20 * MB, extraRam: 20 * MB);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
+        await rig.ReadDoneAsync("V");                                   // el 1 tiene 20 MB: su RAM, llena
+        await rig.QueueAsync(("V", "/v/b.mkv", 20 * MB, [1]));
+        Assert.Single(rig.Reads);
+
+        await rig.QueueAsync(("V", "/v/c.mkv", 20 * MB, [1, 2]));       // el 2 está libre: se lee, y el 1 se suma
+        Assert.Equal("/v/c.mkv", rig.Reads[1].Source);
+        Assert.Equal([1, 2], rig.Reads[1].Lanes.Select(l => l.Target.Value));
+    }
+
+    // Copiar un pequeño no le quita la ayuda.
+    [Fact]
+    public async Task A_helper_reads_for_a_target_copying_a_small_file()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.HelpAsync("V", "G", "/v/b.mkv");
+        await rig.QueueAsync(("V", "/v/1.txt", 10, [2]), ("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        Assert.Equal(["/v/a.mkv", "/G/v/b.mkv"], rig.Reads.Select(r => r.Source));
+    }
+
+    // Uno que vuelve a la cola no gana puesto.
+    [Fact]
+    public void Going_back_to_the_queue_does_not_make_a_file_count_for_more_targets()
+    {
+        var entry = new SourceEntry("/v/a", 10, new TransferId(1));
+        entry.Join(new TransferId(1), new TargetId(1));
+        entry.Join(new TransferId(2), new TargetId(2));
+        entry.Members.RemoveAt(0);
+        entry.Join(new TransferId(1), new TargetId(1));
+        Assert.Equal(2, entry.Fanout);
+    }
+
     // El que ayuda lee para quien no tiene nada que escribir, solo lo que tiene, y deja la fecha del original.
     [Fact]
     public async Task A_helper_reads_what_it_has_for_a_target_with_nothing_to_write()
@@ -334,6 +381,7 @@ public sealed class DispatchTests
             routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
             routes.Effect<ReadShared>(r => { lock (_reads) _reads.Add(r); });
             routes.Effect<WriteFile>(w => { lock (_writes) _writes.Add(w); });
+            routes.Effect<CopyIsolated>(c => { lock (_writes) _writes.Add(new WriteFile(c.Id, c.Target, c.Root, c.Source, c.Destination, c.Length)); });
             _rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
         }
 
@@ -342,9 +390,9 @@ public sealed class DispatchTests
         public IReadOnlyList<WriteFile> Writes { get { lock (_writes) return [.. _writes]; } }
 
         public static async Task<DispatchRig> StartAsync(
-            int targets, long targetRam = 256 * MB, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null, long sharedRam = 8L * 1024 * MB)
+            int targets, long targetRam = 256 * MB, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null, long sharedRam = 8L * 1024 * MB, long extraRam = 0)
         {
-            var rig = new DispatchRig(new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, sharedRam, targetRam, 0, 0, limitRam));
+            var rig = new DispatchRig(new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, sharedRam, targetRam, extraRam, 0, limitRam));
             var facts = Enumerable.Range(1, targets).Select(i => (IFact)new TargetRegistered(new TargetId(i), $"/t{i}",
                 new TargetConfig
                 {
@@ -384,13 +432,13 @@ public sealed class DispatchTests
         public Task ReadyAsync(int target)
         {
             _places.AboutToStart.Remove(new TargetId(target));
-            return SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: true, MustStop: false)]));
+            return SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: true, Halted: false)]));
         }
 
         public Task StopAsync(int target)
         {
             _places.Stopped.Add(new TargetId(target));
-            return SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: false, MustStop: true)]));
+            return SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: false, Halted: true)]));
         }
 
         public TransferId IdOf(int target, string source) =>

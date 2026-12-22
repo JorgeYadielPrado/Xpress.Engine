@@ -54,8 +54,26 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
         await Compare([Path.Combine(src.Path, "Mix")], "2.000 x 20 KB + 20 x 40 MB a 3 discos", disks: 3);
     }
 
-    private async Task Compare(IReadOnlyList<string> paths, string label, int disks = 1)
+    // Aislado: su lector lee por delante y todo se asegura, también lo pequeño.
+    [Fact(Explicit = true)]
+    public async Task A_big_file_to_an_isolated_target_goes_as_fast_as_in_the_old_engine()
     {
+        using var src = new TempDir("src");
+        var big = src.File("big.bin", 2L * 1024 * 1024 * 1024, seed: 7);
+        await Compare([big], "1 x 2 GB aislado", isolated: true);
+    }
+
+    [Fact(Explicit = true)]
+    public async Task Many_small_files_to_an_isolated_target_go_as_fast_as_in_the_old_engine()
+    {
+        using var src = new TempDir("src");
+        for (var i = 0; i < 2_000; i++) src.File($"Small/{i:0000}.bin", 100 * 1024, seed: i);
+        await Compare([Path.Combine(src.Path, "Small")], "2.000 x 100 KB aislado", isolated: true);
+    }
+
+    private async Task Compare(IReadOnlyList<string> paths, string label, int disks = 1, bool isolated = false)
+    {
+        var all = new List<string>();
         var times = new Dictionary<string, TimeSpan>();
         // Tres rondas alternando quién va primero (el segundo paga que el disco aún vacía lo del primero),
         // y de cada motor, su mejor tiempo: así el ruido del disco no decide.
@@ -69,10 +87,11 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
                 {
                 await using var engine = factory.Create(new EngineSetup { CopyEmptyFiles = true });
                 var targets = new List<TargetRef>();
-                foreach (var dst in dsts) targets.Add(await engine.AddTargetAsync(dst.Path));
+                foreach (var dst in dsts) targets.Add(await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated }));
                 var clock = Stopwatch.StartNew();
                 var outcome = await engine.Copy(paths, targets).Completion.WaitAsync(TimeSpan.FromMinutes(10), Ct);
                 clock.Stop();
+                all.Add($"{factory.Name} {clock.Elapsed.TotalSeconds:0.00}");
                 Assert.Equal(0, outcome.Failed);
                 if (!times.TryGetValue(factory.Name, out var best) || clock.Elapsed < best) times[factory.Name] = clock.Elapsed;
                 }
@@ -82,6 +101,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
                 }
             }
         }
+        output.WriteLine($"{label} — rondas: {string.Join(" · ", all)}");
         foreach (var (name, time) in times) output.WriteLine($"{label} — {name}: {time.TotalSeconds:0.00} s");
         Assert.True(times["new"] <= times["old"] * 1.10, $"new {times["new"]} vs old {times["old"]}");
     }

@@ -63,6 +63,9 @@ internal sealed class TargetProgress
     /// <summary>Puede empezar ficheros (ni en pausa ni desconectado).</summary>
     public bool CanStart { get; set; }
 
+    /// <summary>Lo que copia está parado (en pausa en el acto, o desconectado).</summary>
+    public bool IsHalted { get; set; }
+
     /// <summary>Lleva demasiado sin contestar.</summary>
     public bool IsSlow { get; set; }
 
@@ -75,7 +78,7 @@ internal sealed class TargetProgress
     public EndingCounts Endings { get; set; } = EndingCounts.None;
 
     /// <summary>Tiene trabajo y lo hace: pausado entre ficheros, mientras acaba el que tiene.</summary>
-    public bool Works => Open > 0 && (CanStart || Running.Count > 0);
+    public bool Works => Open > 0 && !IsHalted && (CanStart || Running.Count > 0);
 
     /// <summary>Sesión nueva: se empieza a contar de cero.</summary>
     public void Restart() => (Speed, Endings) = (new TargetSpeed(), EndingCounts.None);

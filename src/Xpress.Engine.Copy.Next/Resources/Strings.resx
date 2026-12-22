@@ -30,6 +30,8 @@
   <data name="ExtraRamNegative" xml:space="preserve"><value>The extra RAM per target cannot be negative.</value></data>
   <data name="KeepFreeRamNegative" xml:space="preserve"><value>The RAM to keep free cannot be negative.</value></data>
   <data name="MaxRamPositive" xml:space="preserve"><value>The RAM of a target must be greater than 0.</value></data>
+  <data name="IsolatedChunkOutOfRange" xml:space="preserve"><value>Isolated read: the chunk is out of range.</value></data>
+  <data name="IsolatedChunkTooBig" xml:space="preserve"><value>Isolated read: the chunk does not fit in its RAM.</value></data>
   <data name="JobFinished" xml:space="preserve"><value>The job already finished: nothing more can be added to it.</value></data>
   <data name="Reason_DiskFull" xml:space="preserve"><value>No space left on the target.</value></data>
   <data name="Reason_FileTooLarge" xml:space="preserve"><value>The file is too large for the target's file system.</value></data>

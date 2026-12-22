@@ -43,9 +43,12 @@ internal sealed class TargetSlot(TargetConfig config, Func<bool> canStart)
 
     /// <summary>
     /// Lo que le queda por escribir de esos carriles: lo que ocupa en RAM. Mientras le quede sitio
-    /// (<see cref="MemoryProfile.CapOf"/>) sigue recibiendo ficheros, aunque esté escribiendo.
+    /// (<see cref="MemoryProfile.RamOf"/>) sigue recibiendo ficheros, aunque esté escribiendo.
     /// </summary>
     public long LaneBytes { get; set; }
+
+    /// <summary>Se le puede leer algo, si además le cabe: ni parado ni en otra lectura.</summary>
+    public bool CanReceive => CanStart && !InRead;
 
     /// <summary>No tiene nada entre manos ni leyéndose para él.</summary>
     public bool IsFree => CanStart && !Busy && !InRead && Lanes == 0;

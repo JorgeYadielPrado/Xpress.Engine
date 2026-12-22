@@ -13,6 +13,9 @@ internal sealed class JobState
 
     public void Admit(int files, long bytes) => (Open, Files, Bytes) = (Open + files, Files + files, Bytes + bytes);
 
+    /// <summary>Un origen mide más o menos que al planificarlo.</summary>
+    public void Resize(long more) => Bytes += more;
+
     public void Settle(long bytes) => (Open, BytesSettled) = (Open - 1, BytesSettled + bytes);
 
     /// <summary>Los destinos y opciones de la tirada (lo añadido va igual).</summary>

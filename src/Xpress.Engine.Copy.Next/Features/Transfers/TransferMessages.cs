@@ -46,6 +46,12 @@ internal sealed record TransferEnded(TransferInfo Transfer, string Relative, End
 /// <summary>El trabajador escribió el fichero entero, lo verificó y le dio su nombre final.</summary>
 internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;
 
+/// <summary>Al empezar a copiarla, su origen mide otra cosa que al planificarla: se copia como está ahora.</summary>
+internal sealed record SourceIsNow(TransferId Id, long Length) : ICommand;
+
+/// <summary>Una transferencia abierta tiene otro tamaño: su origen cambió. Lleva el nuevo.</summary>
+internal sealed record TransferResized(TransferInfo Transfer, long Before) : IFact;
+
 /// <summary>El intento de escritura falló (o se canceló); el parcial ya se quitó.</summary>
 /// <param name="Permanent">El error es definitivo: repetir fallaría igual.</param>
 /// <param name="Network">El camino al fichero se cortó (error de red, o desapareció de golpe): antes de gastar un intento se mira si se cayó el origen.</param>

@@ -101,6 +101,7 @@ internal sealed class Composition
         new ReadersFeature().Register(routes);
         new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);
         var chains = new TargetChains(work);
+        chains.Register(routes);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
         var tokens = new WriteTokens(work, closing.Token);
         tokens.Register(routes);
@@ -119,6 +120,7 @@ internal sealed class Composition
         new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
         new PipelineWorker(io).Register(routes);
+        new IsolatedWorker(io, options.Memory.Blocks).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
         new NotifyWorker(targets, time, language, events).Register(routes);

@@ -208,7 +208,7 @@ public sealed class SnapshotScenarios
 
     // La velocidad de verdad: con pausas de por medio, la media sale de lo escrito entre el tiempo trabajado.
     [Theory]
-    [InlineData(false, 8, MB)]          // por el lector compartido
+    [InlineData(false, 8, MB + 1)]      // por el lector compartido
     [InlineData(true, 40, MB)]           // aislado, por trozos
     [InlineData(false, 40, 200_000)]    // pequeños: cada uno de una vez
     public async Task The_average_comes_from_the_time_it_worked(bool isolated, int files, int size)

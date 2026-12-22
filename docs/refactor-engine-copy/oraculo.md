@@ -684,3 +684,24 @@ real antes del corte (F13).
 Conclusión: el coordinador único no es cuello de botella; no hace falta el plan B. Dato aparte: el
 motor viejo copia los pequeños bastante despacio (~490 ficheros/s por destino); es una marca a
 batir en F2, no un objetivo de diseño.
+
+## Repaso del reparto contra el motor viejo (22-12-2026)
+
+Comparado regla por regla. Lo que el nuevo hacía distinto sin que se hubiera decidido queda como en el viejo:
+
+| Regla | Prueba |
+|---|---|
+| Un aislado copia siempre por trozos y asegura cada fichero, también los pequeños | `IsolatedScenarios.It_copies_by_its_own_chunks`, `A_small_file_goes_by_chunks_too` |
+| Un aislado lee por delante con su trozo (2 MB) y su RAM (200 MB): `TargetConfig.Isolated` | `IsolatedScenarios.It_reads_ahead_until_its_ram_is_full` |
+| Un aislado en pausa se queda en el mismo byte | `IsolatedScenarios.Paused_it_stays_at_the_same_byte`, `Cancelled_or_closed_while_paused_…` |
+| «Limitar RAM» suma todos los ficheros del disco | `MemoryScenarios.Limited_ram_is_the_limit_of_all_the_files_of_a_disk_together` |
+| Lo que cambió en la cola se copia como está ahora, a la primera | `IsolatedScenarios.A_file_changed_while_it_waited_…` |
+| Un disco en pausa no deja atrás los ficheros que comparte | `DispatchTests.A_stopped_target_does_not_push_back_…` |
+| La RAM de proceso empieza una lectura; la extra solo se suma a la de otro | `DispatchTests.The_extra_ram_joins_a_read_…` |
+| Un ayudante lee para quien copia un pequeño | `DispatchTests.A_helper_reads_for_a_target_copying_a_small_file` |
+| Pequeño es hasta el límite, incluido | `OptionsTests.Defaults_match_the_design` |
+| Volver a la cola no gana puesto | `DispatchTests.Going_back_to_the_queue_…` |
+
+Diferencias que se quedan, porque ganan rendimiento: los pequeños de un disco no esperan a que el lector acabe un grande, y
+al elegir se miran los 64 primeros ficheros de cada destino. En compartido manda acabar antes, no el orden; el orden solo
+importa al escribir en un aislado.

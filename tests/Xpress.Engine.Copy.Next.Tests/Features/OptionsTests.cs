@@ -24,6 +24,19 @@ public sealed class OptionsTests
         Assert.True(copy.SkipIdentical);
         Assert.Equal(TimeSpan.FromSeconds(100), copy.IdenticalTolerance);
         Assert.Equal(TimeSpan.FromSeconds(2), copy.RepeatTolerance);
+
+        var target = new TargetConfig();
+        Assert.Equal((2 * 1024 * 1024, 200L * 1024 * 1024), (target.Isolated.Chunk, target.Isolated.MaxRam));
+        Assert.True(target.CopiesDirect(1024 * 1024));        // 1 MB justo es pequeño
+        Assert.False(target.CopiesDirect(1024 * 1024 + 1));
+        Assert.False(new TargetConfig { Read = ReadMode.Isolated }.CopiesDirect(1));
+    }
+
+    [Fact]
+    public void An_impossible_isolated_read_is_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new IsolatedRead(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new IsolatedRead(chunk: 100, maxRam: 99));
     }
 
     [Theory]

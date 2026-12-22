@@ -146,7 +146,7 @@ internal sealed class OldEngine : IEngineUnderTest
         setup ??= new TargetSetup();
         var config = new Old.TargetConfig
         {
-            Read = setup.Isolated ? Old.Read.Isolated() : Old.Read.Shared(),
+            Read = setup.Isolated ? Old.Read.Isolated(setup.IsolatedRead?.Chunk, setup.IsolatedRead?.Ram) : Old.Read.Shared(),
             SmallFiles = setup.SmallFilesShared ? Old.SmallFileCopy.Shared : Old.SmallFileCopy.Direct,
             SessionMarker = !setup.NoSessionMarker,
             AutoRequeueNoRoom = !setup.ManualNoRoom,

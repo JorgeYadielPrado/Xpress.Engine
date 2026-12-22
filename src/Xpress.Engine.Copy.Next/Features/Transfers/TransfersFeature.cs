@@ -58,6 +58,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath));
         });
         routes.Command<SourceLooked>(OnSourceLooked);
+        routes.Command<SourceIsNow>((c, turn) => Resize(c.Id, c.Length, turn));
     }
 
     private IEnumerable<OpenTransfer> ReadFrom(string volume) =>
@@ -224,9 +225,16 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             End(looked.Id, Ending.Failed, ReasonCode.SourceMissing, null, turn);
             return;
         }
+        Resize(looked.Id, length, turn);
+        turn.Publish(new TransferRequeued(_state.Open[looked.Id].Info));
+    }
+
+    private void Resize(TransferId id, long length, Turn turn)
+    {
+        if (!_state.Open.TryGetValue(id, out var open) || open.Info.Length == length) return;
         var info = open.Info with { Length = length };
-        _state.Open[looked.Id] = open with { Info = info };
-        turn.Publish(new TransferRequeued(info));
+        _state.Open[id] = open with { Info = info };
+        turn.Publish(new TransferResized(info, open.Info.Length));
     }
 
     private int OnClose(CloseTransfers command, Turn turn)

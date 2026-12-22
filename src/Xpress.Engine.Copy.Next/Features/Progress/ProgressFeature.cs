@@ -28,7 +28,7 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
         });
         routes.Fact<TargetGatesChanged>((f, turn) =>
         {
-            foreach (var gate in f.Gates) Change(gate.Target, turn, t => t.CanStart = gate.CanStart);
+            foreach (var gate in f.Gates) Change(gate.Target, turn, t => (t.CanStart, t.IsHalted) = (gate.CanStart, gate.Halted));
         });
         routes.Fact<TransfersQueued>((f, turn) =>
         {
@@ -43,6 +43,10 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
             turn.After(SampleEvery, new SampleSpeed());
         });
         routes.Fact<TransferStarted>((f, turn) => Change(f.Transfer.TargetId, turn, t => t.Running[f.Transfer.Id] = f.Transfer));
+        routes.Fact<TransferResized>((f, _) =>
+        {
+            if (_targets.TryGetValue(f.Transfer.TargetId, out var target) && target.Running.ContainsKey(f.Transfer.Id)) target.Running[f.Transfer.Id] = f.Transfer;
+        });
         routes.Fact<AttemptFailed>((f, turn) => Stop(f.Transfer, turn));
         routes.Fact<TransferRequeued>((f, turn) => Stop(f.Transfer, turn));
         routes.Fact<TransferEnded>(OnEnded);

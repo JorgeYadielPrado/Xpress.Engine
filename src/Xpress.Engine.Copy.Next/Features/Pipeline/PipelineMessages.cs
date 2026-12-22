@@ -3,17 +3,23 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
 /// <summary>
-/// Un destino copia él solo un fichero entero (copia directa de un pequeño, o destino aislado): lee el
-/// origen y lo escribe de forma segura, a un parcial verificado y renombrado al final. Contesta con
-/// <c>WriteFinished</c> o <c>WriteFailed</c>. Va después de lo que ese destino ya tenga pendiente.
+/// Un destino copia él solo, de una vez, uno pequeño: de forma segura, a un parcial verificado y renombrado al final. Contesta
+/// con <c>WriteFinished</c> o <c>WriteFailed</c>. Va después de lo que ese destino ya tenga pendiente.
 /// </summary>
 /// <param name="Root">La raíz del destino: si no existe, no se escribe (el motor nunca la crea).</param>
-/// <param name="SmallLimit">Por debajo de esto se copia de una vez.</param>
-internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, string Source, string Destination, long SmallLimit) : IEffect;
+/// <param name="Length">Lo que medía al planificarlo.</param>
+internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, string Source, string Destination, long Length) : IEffect;
 
-/// <summary>Un destino de una lectura compartida: a dónde va lo leído.</summary>
+/// <summary>Un destino aislado copia un fichero con su propio lector. Contesta y se encadena como <see cref="WriteFile"/>.</summary>
+/// <param name="How">Su trozo y su RAM.</param>
+internal sealed record CopyIsolated(TransferId Id, TargetId Target, string Root, string Source, string Destination, long Length, IsolatedRead How) : IEffect;
+
+/// <summary>Un destino de una lectura: a dónde va lo leído.</summary>
 /// <param name="Capacity">Trozos que su carril puede tener leídos y sin escribir: lleno, el lector lo espera.</param>
-internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity);
+/// <param name="MaxHeld">
+/// Con la RAM limitada, los bytes leídos y sin escribir que su destino puede tener sumando todos sus ficheros. Null: sin tope.
+/// </param>
+internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity, long? MaxHeld = null);
 
 /// <summary>
 /// El lector del volumen lee un fichero una sola vez y reparte cada trozo a todos sus destinos (un
@@ -34,6 +40,9 @@ internal sealed record ReadShared(long Id, string Volume, string Source, long Le
 
 /// <summary>Cortar ya todo lo que un destino escribe o tiene encadenado (pausa en el acto).</summary>
 internal sealed record StopTarget(TargetId Target) : IEffect;
+
+/// <summary>Parar lo que un destino copia sin perderlo, o que siga: se queda en el mismo byte.</summary>
+internal sealed record HoldTarget(TargetId Target, bool Held) : IEffect;
 
 /// <summary>Cortar la escritura de una transferencia (cancelada mientras se copiaba).</summary>
 internal sealed record StopTransfer(TransferId Id) : IEffect;

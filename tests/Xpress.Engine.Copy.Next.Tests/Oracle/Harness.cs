@@ -122,6 +122,9 @@ public sealed record TargetSetup
     /// <summary>Con su propio lector y escritor (por defecto, el lector compartido del volumen).</summary>
     public bool Isolated { get; init; }
 
+    /// <summary>El trozo y la RAM de uno aislado (null: 2 MB y 200 MB).</summary>
+    public (int Chunk, long Ram)? IsolatedRead { get; init; }
+
     /// <summary>Los pequeños por el lector compartido (por defecto, cada destino copia los suyos).</summary>
     public bool SmallFilesShared { get; init; }
 

@@ -75,6 +75,12 @@ internal sealed class DispatchFeature
             if (f.Gates.Any(g => g.CanStart)) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
+        routes.Fact<TransferResized>((f, _) =>
+        {
+            if (!_state.Transfers.TryGetValue(f.Transfer.Id, out var before)) return;
+            _state.Put(before with { Info = f.Transfer });
+            _readers.Resized(f, _state.Targets[f.Transfer.TargetId]);
+        });
         routes.Fact<TargetCameBack>((f, _) =>
         {
             // Volvió en otra raíz: lo suyo en espera se escribe en la nueva.
@@ -160,7 +166,6 @@ internal sealed class DispatchFeature
         if (!_state.Transfers.TryGetValue(fact.Transfer.Id, out var waiting)) return;
         Stop(waiting);
         _state.Dequeue(waiting);
-        // Un reintento vuelve con el tamaño que tiene ahora su origen.
         _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer }));
         Dispatch(turn);
     }

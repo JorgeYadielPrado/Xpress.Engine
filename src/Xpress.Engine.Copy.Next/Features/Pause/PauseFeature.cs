@@ -10,7 +10,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pause;
 /// <summary>
 /// La pausa de cada destino y la general, más las paradas forzadas (desconectado, sin marca aún). Publica <see cref="TargetGatesChanged"/> cuando cambia lo que un
 /// destino puede hacer; si tiene que parar ya, pide cortar lo que escribe (<see cref="StopTarget"/>), y lo
-/// cortado vuelve a la cola sin gastar nada. Un destino pausado nunca frena a los demás.
+/// cortado vuelve a la cola sin gastar nada. Uno aislado no se corta: se queda en el mismo byte (<see cref="HoldTarget"/>). Un destino pausado nunca frena a los demás.
 /// </summary>
 internal sealed class PauseFeature(TargetRegistry targets)
 {
@@ -18,7 +18,7 @@ internal sealed class PauseFeature(TargetRegistry targets)
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine, f.Config.SessionMarker), turn, force: true)], turn));
+        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine, f.Config.SessionMarker, f.Config.Read == ReadMode.Isolated), turn, force: true)], turn));
         routes.Fact<TargetReadiness>((f, turn) => Change(f.Target, p => p.WithReadiness(f.Online, f.Marked), turn));
         routes.Fact<ChangeStarted>((f, turn) => Change(f.Target, p => p.WithChange(1), turn));
         routes.Fact<ChangeEnded>((f, turn) => Change(f.Target, p => p.WithChange(-1), turn));
@@ -53,9 +53,10 @@ internal sealed class PauseFeature(TargetRegistry targets)
         if (targets.Find(id) is not { } target) return null;
         var before = target.Gate;
         target.Gate = after;
-        if (!force && before.CanStartFile == after.CanStartFile && before.MustStop == after.MustStop) return null;
+        if (!force && before.CanStartFile == after.CanStartFile && before.MustStop == after.MustStop && before.MustHold == after.MustHold) return null;
         if (after.MustStop && (force || !before.MustStop)) turn.Run(new StopTarget(id));
-        return new TargetGate(id, after.CanStartFile, after.MustStop);
+        if (after.MustHold != before.MustHold || (force && after.MustHold)) turn.Run(new HoldTarget(id, after.MustHold));
+        return new TargetGate(id, after.CanStartFile, after.MustStop || after.MustHold);
     }
 
     private static void Publish(IReadOnlyList<TargetGate?> gates, Turn turn)

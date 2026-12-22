@@ -18,7 +18,7 @@ internal sealed record ResumeAll : ICommand;
 internal sealed record GetPaused(TargetId? Target) : IRequest<bool>;
 
 /// <summary>Lo que un destino puede hacer ahora: empezar ficheros nuevos y si tiene que parar ya.</summary>
-internal sealed record TargetGate(TargetId Target, bool CanStart, bool MustStop);
+internal sealed record TargetGate(TargetId Target, bool CanStart, bool Halted);
 
 /// <summary>
 /// Cambió lo que pueden hacer unos destinos, todos a la vez (la pausa general los cambia juntos): quien

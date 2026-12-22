@@ -14,7 +14,8 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// <item>un destino con su RAM llena no entra en la lectura siguiente: no frena a los demás, y ese fichero lo
 /// leerá después para él;</item>
 /// <item>una lectura reserva su RAM antes de empezar (<see cref="ReadRamRules"/>) y no empieza si no cabe;</item>
-/// <item>mientras a un destino le quede sitio en su RAM, sigue recibiendo ficheros, aunque esté escribiendo.</item>
+/// <item>mientras a un destino le quede sitio en su RAM, sigue recibiendo ficheros, aunque esté escribiendo: se empieza a leer
+/// para quien tiene sitio en la suya, y se suman los que lo tienen contando la extra.</item>
 /// </list>
 /// </summary>
 internal sealed class ReaderTurns(DispatchState state, int chunk)
@@ -38,10 +39,10 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         var atOnce = state.Reader(from.Name).Parallel;
         while (state.Reads.Values.Count(r => Paths.Comparer.Equals(r.Disk, from.Disk)) is var busy && busy < atOnce)
         {
-            // Una lectura de más (un disco que ayuda, o la segunda del mismo) solo sirve a quien no tiene nada que
-            // escribir: para los demás, leer doble es gastar RAM y mover el cabezal.
-            Func<TargetSlot, bool> canJoin = busy > 0 || from.Has is not null ? slot => slot.IsFree : CanJoin;
-            if (!TryRead(from, canJoin, turn)) return;
+            // Una lectura de más (un disco que ayuda, o la segunda del mismo) solo sirve a quien no tiene nada en RAM
+            // que escribir: para los demás, leer doble es gastar RAM y mover el cabezal.
+            var extra = busy > 0 || from.Has is not null;
+            if (!TryRead(from, slot => slot.CanReceive && (!extra || slot.LaneBytes == 0), turn)) return;
         }
     }
 
@@ -49,52 +50,52 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// Elige entre lo primero que espera cada destino que puede recibir (<see cref="PickRules"/>). Si lo elegido no
     /// cabe en la RAM, espera: nada de detrás lo adelanta en este volumen.
     /// </summary>
-    private bool TryRead(ReadPath from, Func<TargetSlot, bool> canJoin, Turn turn)
+    private bool TryRead(ReadPath from, Func<TargetSlot, bool> isReady, Turn turn)
     {
         var seen = new HashSet<SourceEntry>();
         ReadOption? best = null;
         foreach (var (id, slot) in state.Targets)
         {
-            if (!canJoin(slot)) continue;
+            if (!isReady(slot) || !HasRoom(slot)) continue;   // quien solo cabe con la extra no la empieza
             foreach (var entry in from.Queue.FirstOf(id, from.Has is null ? PickRules.Window : PickRules.HelperWindow))
                 if (seen.Add(entry) && from.Has?.ContainsKey(entry.Path) != false
-                    && Option(entry, canJoin) is { Ready: > 0 } option && (best is not { } current || PickRules.Beats(option, current)))
+                    && Option(entry, isReady) is { Ready: > 0 } option && (best is not { } current || PickRules.Beats(option, current)))
                     best = option;
         }
-        return best is { } chosen && Start(from, chosen.Entry, canJoin, turn);
+        return best is { } chosen && Start(from, chosen.Entry, isReady, turn);
     }
 
-    private ReadOption Option(SourceEntry entry, Func<TargetSlot, bool> canJoin)
+    private ReadOption Option(SourceEntry entry, Func<TargetSlot, bool> isReady)
     {
         int ready = 0, total = 0, priority = int.MinValue;
         foreach (var member in entry.Members)
         {
             if (state.Transfers[member.Id].Route != Route.Shared) continue;
-            total++;
             // Los destinos se preparan a la vez y cada uno acaba cuando le toca: empezar con el primero sería leer el
             // fichero otra vez para los demás.
             if (state.IsAboutToStart(member.Target)) return default;
             var slot = state.Targets[member.Target];
-            if (!canJoin(slot)) continue;
+            if (!isReady(slot)) continue;   // parado o en otra lectura: no cuenta, ni para dejar el fichero atrás
+            total++;
+            if (!Fits(slot)) continue;
             ready++;
             priority = Math.Max(priority, slot.Priority);
         }
         return new ReadOption(entry, priority, ready == total, ready);
     }
 
-    /// <summary>
-    /// Que esté copiando un pequeño suyo no cuenta: acaba enseguida, y lo leído lo espera en RAM. Dejarlo fuera sería leer
-    /// el fichero otra vez solo para él.
-    /// </summary>
-    private bool CanJoin(TargetSlot slot) =>
-        slot.CanStart && !slot.InRead && (slot.Lanes == 0 || slot.LaneBytes < CapOf(slot));
+    /// <summary>Tiene sitio en su RAM: se empieza una lectura para él. Que esté copiando un pequeño suyo no cuenta.</summary>
+    private bool HasRoom(TargetSlot slot) => slot.LaneBytes < state.Memory.RamOf(slot.Config, chunk);
+
+    /// <summary>Le cabe contando la extra: se suma a la que se empieza para otro.</summary>
+    private bool Fits(TargetSlot slot) => slot.LaneBytes < CapOf(slot);
 
     private long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
 
-    private bool Start(ReadPath from, SourceEntry entry, Func<TargetSlot, bool> canJoin, Turn turn)
+    private bool Start(ReadPath from, SourceEntry entry, Func<TargetSlot, bool> isReady, Turn turn)
     {
         var joining = entry.Members
-            .Where(m => state.Transfers[m.Id].Route == Route.Shared && canJoin(state.Targets[m.Target]))
+            .Where(m => state.Transfers[m.Id].Route == Route.Shared && isReady(state.Targets[m.Target]) && Fits(state.Targets[m.Target]))
             // Un destino, un carril por lectura: el mismo origen a dos rutas suyas va en dos lecturas. Escribe
             // de una en una, así que el segundo carril se llenaría esperando al primero, el lector esperaría a
             // que se vaciara, y el primero al lector: colgados los tres.
@@ -118,7 +119,8 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             slot.InRead = true;
             slot.Lanes++;
             slot.LaneBytes += info.Length;
-            lanes.Add(new LaneSpec(info.Id, info.TargetId, state.RootOf(info.TargetId), info.DestinationPath, plan.Lanes[lanes.Count]));
+            lanes.Add(new LaneSpec(info.Id, info.TargetId, state.RootOf(info.TargetId), info.DestinationPath, plan.Lanes[lanes.Count],
+                state.Memory.LimitRam ? CapOf(slot) : null));
             turn.Publish(new TransferStarted(info));
         }
         // Parar a mitad por la RAM del sistema, solo si se pidió limitarla: si no, basta lo que se reservó al empezar.
@@ -151,6 +153,16 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         read.LanesLeft[id] -= left;
         slot.LaneBytes -= left;
         Return(read);
+    }
+
+    /// <summary>Lo que se está leyendo mide otra cosa que al planificarlo.</summary>
+    public void Resized(TransferResized fact, TargetSlot slot)
+    {
+        if (!state.LaneReads.TryGetValue(fact.Transfer.Id, out var read)) return;
+        var left = read.LanesLeft[fact.Transfer.Id];
+        var now = Math.Max(0, left + fact.Transfer.Length - fact.Before);
+        read.LanesLeft[fact.Transfer.Id] = now;
+        slot.LaneBytes += now - left;
     }
 
     /// <summary>Una transferencia dejó su carril.</summary>

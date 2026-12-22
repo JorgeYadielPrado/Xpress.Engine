@@ -13,6 +13,22 @@ internal enum ReadMode
     Isolated,
 }
 
+/// <summary>Con cuánto lee por delante un destino aislado.</summary>
+internal sealed record IsolatedRead
+{
+    /// <param name="chunk">Lo que lee de una vez. Por defecto 2 MB, como Xpress.</param>
+    /// <param name="maxRam">Lo leído y sin escribir que puede tener. Por defecto 200 MB, como Xpress.</param>
+    public IsolatedRead(int chunk = 2 * 1024 * 1024, long maxRam = 200L * 1024 * 1024)
+    {
+        if (chunk is <= 0 or > int.MaxValue / 2) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(chunk), m), TextKey.IsolatedChunkOutOfRange);
+        if (chunk > maxRam) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(maxRam), m), TextKey.IsolatedChunkTooBig);
+        (Chunk, MaxRam) = (chunk, maxRam);
+    }
+
+    public int Chunk { get; }
+    public long MaxRam { get; }
+}
+
 /// <summary>Cómo copia un destino compartido sus ficheros pequeños.</summary>
 internal enum SmallFileCopy
 {
@@ -34,6 +50,9 @@ internal sealed record TargetConfig
 
     public ReadMode Read { get; init; } = ReadMode.Shared;
 
+    /// <summary>Su trozo y su RAM, si lee aislado.</summary>
+    public IsolatedRead Isolated { get; init; } = new();
+
     public SmallFileCopy SmallFiles { get; init; } = SmallFileCopy.Direct;
 
     /// <summary>
@@ -48,7 +67,7 @@ internal sealed record TargetConfig
     /// </summary>
     public bool SessionMarker { get; init; } = true;
 
-    /// <summary>Por debajo de este tamaño un fichero es pequeño. Por defecto 1 MB.</summary>
+    /// <summary>Hasta este tamaño, incluido, un fichero es pequeño. Por defecto 1 MB.</summary>
     public long SmallFileLimit
     {
         get => _smallFileLimit;
@@ -74,5 +93,5 @@ internal sealed record TargetConfig
     }
 
     /// <summary>Si un fichero de este tamaño lo copia el propio destino entero (sin el lector compartido).</summary>
-    public bool CopiesDirect(long length) => Read == ReadMode.Shared && SmallFiles == SmallFileCopy.Direct && length < SmallFileLimit;
+    public bool CopiesDirect(long length) => Read == ReadMode.Shared && SmallFiles == SmallFileCopy.Direct && length <= SmallFileLimit;
 }

@@ -36,6 +36,19 @@ public sealed class PauseRulesTests
         Is(paused.Resume(), true, false, false, false);
     }
 
+    // Uno aislado no pierde lo que lleva: espera en el mismo byte. Si además se va, se corta.
+    [Fact]
+    public void An_isolated_one_holds_what_it_writes_instead_of_cutting_it()
+    {
+        var paused = PauseRules.Running(false, keeps: true).Pause(PauseAt.Now);
+        Is(paused, canStart: false, mustStop: false, byItself: true, shown: true);
+        Assert.True(paused.MustHold);
+        Assert.True(PauseRules.Running(false, keeps: true).WithEngine(true).MustHold);
+        Assert.False(paused.Resume().MustHold);
+        Assert.False(PauseRules.Running(false, keeps: true).Pause(PauseAt.NextFile).MustHold);
+        Assert.True(paused.WithReadiness(online: false, marked: true).MustStop);
+    }
+
     [Fact]
     public void Now_wins_over_next_file_in_either_order()
     {

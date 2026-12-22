@@ -31,6 +31,10 @@ internal sealed class JobsFeature
         });
         routes.Fact<FilesAdmitted>(OnAdmitted);
         routes.Fact<FilesTaken>(OnTaken);
+        routes.Fact<TransferResized>((f, _) =>
+        {
+            if (_jobs.TryGetValue(f.Transfer.JobId, out var job)) job.Resize(f.Transfer.Length - f.Before);
+        });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PlanFinished>((f, _) => Fail(f.JobId, f.Failures.Count));   // lo que no se pudo ni recorrer
         routes.Fact<TargetSynced>((f, _) => Fail(f.Job, f.Outcome.Failed.Count + (f.Outcome.Refused is null ? 0 : 1)));

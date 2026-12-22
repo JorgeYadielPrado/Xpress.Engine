@@ -114,8 +114,11 @@ internal sealed record MemoryProfile(
     long KeepFreeRam,
     bool LimitRam)
 {
-    /// <summary>Hasta dónde puede llenar un destino: su RAM (la suya o la de todos, nunca menos de un trozo) más la extra.</summary>
-    public long CapOf(TargetConfig config, int chunk) => Math.Max(chunk, config.MaxRam ?? ProcessRam) + ExtraRam;
+    /// <summary>La RAM de un destino: la suya o la de todos, nunca menos de un trozo. Con menos ocupada, se lee para él.</summary>
+    public long RamOf(TargetConfig config, int chunk) => Math.Max(chunk, config.MaxRam ?? ProcessRam);
+
+    /// <summary>Hasta dónde se puede llenar: su RAM más la extra. Con menos ocupada, se suma a lo que se lea para otro.</summary>
+    public long CapOf(TargetConfig config, int chunk) => RamOf(config, chunk) + ExtraRam;
 }
 
 /// <summary>Los tres niveles de memoria y sus valores, iguales para cualquier cliente.</summary>

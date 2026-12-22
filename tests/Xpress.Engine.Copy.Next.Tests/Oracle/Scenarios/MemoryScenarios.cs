@@ -205,6 +205,43 @@ public sealed class MemoryScenarios
         Assert.True(readByFirst >= 5, $"al acabar de escribir el primero solo había recibido {readByFirst}");
     }
 
+    // «Limitar RAM»: el tope es del disco, sumando lo que le queda de un fichero y lo que llega del siguiente.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Limited_ram_is_the_limit_of_all_the_files_of_a_disk_together(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        for (var i = 0; i < 6; i++) src.File($"Show/{i}.bin", 7L * Chunk, seed: i);
+        long worst = 0;
+        IEngineUnderTest? engine = null;
+        var tap = new IoTap
+        {
+            BeforeWrite = async () =>
+            {
+                InterlockedMax(ref worst, engine!.RamInUse);
+                await Task.Delay(5, Ct);
+                InterlockedMax(ref worst, engine.RamInUse);
+            },
+        };
+        await using (engine = engines.Create(new EngineSetup
+        {
+            SharedChunk = Chunk, Tap = tap,
+            Memory = new MemorySetup { ProcessRam = 8L * Chunk, ExtraRam = 2L * Chunk, KeepFreeRam = 0, LimitRam = true },
+        }))
+        {
+            var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { SmallFilesShared = true });
+            Assert.Equal(new Outcome(6, 0, 0, 0), await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct));
+        }
+        Assertions.SameTree(Path.Combine(src.Path, "Show"), Path.Combine(dst.Path, "Show"));
+        Assert.InRange(worst, 6L * Chunk, 10L * Chunk);
+    }
+
+    private static void InterlockedMax(ref long max, long value)
+    {
+        long seen;
+        while ((seen = Interlocked.Read(ref max)) < value && Interlocked.CompareExchange(ref max, value, seen) != seen) { }
+    }
+
     // Con poca RAM libre en el equipo no se duerme: el viejo espera 100 ms en cada trozo y tarda veinte veces más.
     [Theory]
     [InlineData(false)]

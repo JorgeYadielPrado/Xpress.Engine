@@ -14,8 +14,11 @@ internal sealed class SourceEntry(string path, long length, TransferId first, Da
     public TransferId First { get; } = first;
     public List<Member> Members { get; } = [];
 
-    /// <summary>A cuántos destinos va (los que llegaron a esperarlo, aunque ya hayan empezado).</summary>
-    public int Fanout { get; set; }
+    /// <summary>
+    /// Cuántos destinos llegaron a esperarlo a la vez. No baja cuando empiezan ni sube si uno vuelve a la cola: así el orden
+    /// no cambia.
+    /// </summary>
+    public int Fanout { get; private set; }
 
     /// <summary>En qué orden se pidió copiarlo primero; 0 si no se pidió.</summary>
     public long FirstOrder { get; set; }
@@ -23,7 +26,7 @@ internal sealed class SourceEntry(string path, long length, TransferId first, Da
     public void Join(TransferId id, TargetId target)
     {
         Members.Add(new Member(id, target));
-        Fanout++;
+        Fanout = Math.Max(Fanout, Members.Count);
     }
 }
 

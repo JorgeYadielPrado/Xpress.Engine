@@ -143,6 +143,7 @@ internal sealed class NewEngine : IEngineUnderTest
             SessionMarker = !setup.NoSessionMarker,
             AutoRequeueNoRoom = !setup.ManualNoRoom,
         };
+        if (setup.IsolatedRead is { } own) config = config with { Isolated = new IsolatedRead(own.Chunk, own.Ram) };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         var identity = setup.Identity is { } pairs ? DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;
         var id = await _engine.AddTargetAsync(root, config, identity);
