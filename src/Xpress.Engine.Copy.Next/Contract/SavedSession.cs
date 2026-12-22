@@ -25,8 +25,16 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
     [JsonIgnore]
     public bool Unfinished => Files > 0 || Moves.Count > 0;
 
-    /// <summary>Lee una sesión. Null si no existe o está dañada: nunca lanza por eso.</summary>
-    public static SavedSession? Read(string path)
+    /// <summary>
+    /// Lee una sesión. Null si no existe o está dañada: nunca lanza por eso. Si está dañada la que guardaba el motor mientras copiaba,
+    /// vale la de justo antes: lo copiado entre las dos se reconoce al seguir.
+    /// </summary>
+    public static SavedSession? Read(string path) => !File.Exists(path) ? null : ReadOne(path) ?? ReadOne(Previous(path));
+
+    /// <summary>Dónde queda la de antes al guardar otra encima.</summary>
+    private static string Previous(string path) => path + ".old";
+
+    private static SavedSession? ReadOne(string path)
     {
         try
         {
@@ -44,10 +52,41 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
     }
 
     /// <summary>La escribe entera o nada: a un temporal asegurado en el disco, y se renombra. Un apagón deja la anterior.</summary>
-    public void Write(string path) => Write(path, null);
+    public void Write(string path)
+    {
+        var temp = WriteAside(path, null);
+        File.Move(temp, path, overwrite: true);
+    }
+
+    /// <summary>Igual, y deja la de antes al lado por si esta se daña.</summary>
+    internal void WriteKeepingPrevious(string path, IDiskFiles disk)
+    {
+        var temp = WriteAside(path, disk);
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Replace(temp, path, Previous(path));
+                return;
+            }
+            File.Delete(Previous(path));   // sin la suya delante, es de otra vez
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            // Este disco no sabe dejar la de antes. Lo que importa es que quede la nueva.
+        }
+        File.Move(temp, path, overwrite: true);
+    }
+
+    /// <summary>Quita la sesión y la de antes.</summary>
+    internal static void Delete(string path)
+    {
+        File.Delete(path);   // primero esta: la de antes sola no vale
+        File.Delete(Previous(path));
+    }
 
     /// <param name="disk">Cómo se asegura en el disco; null, del modo más estricto.</param>
-    internal void Write(string path, IDiskFiles? disk)
+    private string WriteAside(string path, IDiskFiles? disk)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".tmp";
@@ -57,7 +96,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
             stream.Flush(flushToDisk: disk is null);
             disk?.Flush(stream.SafeFileHandle);
         }
-        File.Move(temp, path, overwrite: true);
+        return temp;
     }
 }
 
@@ -113,7 +152,7 @@ internal interface IJournalStore
 /// <summary>De serie: un fichero.</summary>
 internal sealed class FileJournalStore(string path, IDiskFiles disk) : IJournalStore
 {
-    public void Save(SavedSession session) => session.Write(path, disk);
+    public void Save(SavedSession session) => session.WriteKeepingPrevious(path, disk);
 
-    public void Clear() => File.Delete(path);
+    public void Clear() => SavedSession.Delete(path);
 }

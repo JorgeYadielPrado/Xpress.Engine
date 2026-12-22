@@ -817,3 +817,13 @@ Pruebas: `LostSourceScenarios`.
 un disco. La pantalla sí puede apagarse. Se deja de pedir al terminar, al cerrar el motor y si el programa se cae. Windows:
 `PowerSetRequest`; macOS: `IOPMAssertionCreateWithName`; Linux: `systemd-inhibit`, si está. `KeepAwakeTests` (en macOS se le pregunta al
 sistema; en Windows y Linux, sin probar en un equipo real).
+
+## Volver después de caerse (22-12-2026; solo el nuevo)
+
+- **El proceso se mata de verdad**, una y otra vez y en momentos al azar, copiando y moviendo (`CrashTests`): al final está todo e
+  idéntico, sin parciales, con la cuenta exacta, y al mover no se pierde ningún origen. Seis muertes en cada batería; a mano
+  (`Killed_for_a_long_while`), 150 copiando y 150 moviendo.
+- **Una sesión dañada no se lleva la copia:** al guardar, la de antes queda al lado (`.old`) y vale si la última no se puede leer. En el
+  viejo se pierde.
+- **Pendiente de decidir:** lo tirado que aún no se terminó de recorrer no está en la sesión (tampoco en el viejo). Si se cae ahí, eso
+  no vuelve.
