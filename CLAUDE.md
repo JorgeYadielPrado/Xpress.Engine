@@ -99,6 +99,13 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
    Solo un destino aislado tiene el suyo (`Read.Isolated(chunk)`).
 7. **Sin UI dentro del engine.** Ni toasts, ni sonidos, ni ViewModels, ni `Dispatcher`, ni
    estáticos globales ni service locator. El engine solo publica eventos y snapshots.
+8. **SOLID es inviolable.** Cada regla tiene un solo dueño: si pide entrar en una segunda pieza, se para y se le
+   busca dueño, no se copia. Un hecho se avisa de una sola forma. Lo que una pieza necesita entra por su
+   constructor. Se decide antes de escribir y se repasa fichero a fichero antes de enseñarlo; que las pruebas
+   pasen no basta. Lo que se pueda vigilar, a `ArchitectureTests`.
+9. **Una feature nueva no toca todo el motor.** Lo suyo va en su carpeta, más el contrato, los textos y su línea en
+   `Composition`. En otra feature solo se admite que reaccione a un aviso con su propia lógica. Si hay que meter
+   en ella lógica de la nueva, el diseño está mal: se para y se consulta con el usuario antes de seguir.
 
 ## Invariantes que nunca se rompen (los comprueba `StressTests`)
 

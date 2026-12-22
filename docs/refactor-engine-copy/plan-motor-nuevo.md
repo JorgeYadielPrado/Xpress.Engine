@@ -519,8 +519,8 @@ no sabe que existe. Aquí solo queda lo que afecta a la copia, venga de un explo
 3. *Soltar en una carpeta concreta* del destino: `Structure.Inside` y `Structure.Within`. Decide dónde cae lo
    copiado, así que es del motor.
 
-**Por decidir al empezar:** cómo se entera el motor de lo borrado desde fuera (Finder) cuando la app no usa la
-librería del explorador.
+**Decidido:** el motor no vigila el disco. Cuando algo cambió por fuera, la app (o la librería del explorador) se lo
+pide con `CopyTarget.RefreshAsync` y el motor lo mira él mismo.
 
 **Oráculo**: `DeleteWhileCopyingTests`, `DeleteCancelTests` y lo de contadores de `RecopyTests`.
 
@@ -585,6 +585,17 @@ Se planifica en detalle al llegar, igual que F14.
 | Orden de reacciones dentro de un turno | Orden fijo y documentado de suscripción; test que lo fija |
 | Explorador con mucha lectura concurrente | Fuera del motor, en su librería (F15): no pasa por el coordinador |
 | Fases largas sin valor visible | Cada fase deja flujos de usuario de punta a punta |
+
+## 6 bis. Antes de escribir cada fase
+
+1. Listar las reglas nuevas y poner **un solo dueño** a cada una. Si una regla pide entrar en una segunda feature, se
+   para y se le busca dueño; no se copia la comprobación.
+2. Un hecho se avisa de una sola forma, y lo publica quien lleva esa cuenta.
+3. Lo que una pieza necesita lo recibe por el constructor. Nada de estáticos globales.
+4. Al acabar, repasar la lista de ficheros tocados: cada uno tiene que tener su porqué. Lo que se pueda vigilar, a
+   `ArchitectureTests` (`SourceRules.Owners`: qué features pueden reaccionar a un hecho).
+
+Salió de F10: «alguien está tocando esta ruta» acabó en tres features, y «ya no está» se avisaba de dos formas.
 
 ## 7. Verificación (cada fase)
 
