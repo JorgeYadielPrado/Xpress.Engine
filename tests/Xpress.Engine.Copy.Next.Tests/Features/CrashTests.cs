@@ -117,12 +117,12 @@ public sealed class CrashTests
             new EngineServices { Throttle = slow ? new Slow() : null });
         var targets = new List<CopyTarget>();
         foreach (var root in Roots) targets.Add(await engine.AddTargetAsync(Path.Combine(dir, root)));
-        var job = saved is null
-            ? engine.Copy([Path.Combine(dir, "src", "Show")], targets, new CopyOptions { Move = File.Exists(Path.Combine(dir, "move")) ? new MoveOptions() : null })
+        IReadOnlyList<CopyJob> jobs = saved is null
+            ? [engine.Copy([Path.Combine(dir, "src", "Show")], targets, new CopyOptions { Move = File.Exists(Path.Combine(dir, "move")) ? new MoveOptions() : null })]
             : await engine.RestoreAsync(saved);
         await UntilAsync(() => SavedSession.Read(journal) is not null, "apunta la sesión");
         await File.WriteAllTextAsync(Path.Combine(dir, "ready"), "", Ct);
-        await job.Completion;
+        await Task.WhenAll(jobs.Select(j => j.Completion));
         var totals = new List<string>();
         foreach (var target in await engine.TargetsAsync())
         {
@@ -176,11 +176,110 @@ public sealed class CrashTests
         }
         await using (var again = CopyEngine.Create())
         {
-            await (await again.RestoreAsync(SavedSession.Read(path)!)).Completion.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            await Task.WhenAll((await again.RestoreAsync(SavedSession.Read(path)!)).Select(j => j.Completion)).WaitAsync(TimeSpan.FromSeconds(60), Ct);
             Assertions.SameTree(src.Path, dst.Path);
         }
         File.Delete(path);
         Assert.Null(SavedSession.Read(path));
+    }
+
+    // Se cae mientras aún recorre lo tirado: nada de eso está en la cola, y vuelve entero, con su estructura y sus opciones.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2)]   // por lotes: parte ya estaba en la cola
+    public async Task What_was_still_being_scanned_comes_back(int? batch)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        using var data = new TempDir("data");
+        var (path, cut) = (Path.Combine(data.Path, "session.json"), Path.Combine(data.Path, "corte.json"));
+        for (var i = 0; i < 6; i++) src.File($"One/{i}.bin", 50_000 + i, seed: i);
+        for (var i = 0; i < 6; i++) src.File($"One2/{i}.bin", 55_000 + i, seed: 30 + i);
+        for (var i = 0; i < 6; i++) src.File($"Two/{i}.bin", 60_000 + i, seed: 10 + i);
+        for (var i = 0; i < 3; i++) src.File($"Moved/{i}.bin", 70_000 + i, seed: 20 + i);
+        var stuck = new StuckAt("One2");
+        await using (var engine = CopyEngine.Create(new EngineOptions { JournalPath = path, PlanBatch = batch, Timings = new EngineTimings { JournalDelay = TimeSpan.FromMilliseconds(30) } },
+            new EngineServices { Filter = stuck, Throttle = new Slow() }))
+        {
+            var (one, two) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
+            engine.Copy([Path.Combine(src.Path, "One"), Path.Combine(src.Path, "One2")], [one, two]);
+            var later = engine.Copy([Path.Combine(src.Path, "Two")], [one, two], new CopyOptions
+            {
+                StructureOf = t => t == one.Id ? Structure.Custom("Cine").Within("Mías") : null, Retries = 7,
+            });
+            var moved = engine.Copy([Path.Combine(src.Path, "Moved")], [two], new CopyOptions { Move = new MoveOptions() });
+            await UntilAsync(() => SavedSession.Read(path) is { Drops.Count: 3 } now && (batch is null || now.Files > 0), "se apunta lo tirado");
+            File.Copy(path, cut);   // la caída: lo que hay en el disco en ese momento
+            later.Cancel();
+            moved.Cancel();
+            stuck.Go.Set();
+        }
+        foreach (var root in new[] { a.Path, b.Path })
+            foreach (var folder in Directory.GetDirectories(root)) Directory.Delete(folder, recursive: true);
+
+        var saved = SavedSession.Read(cut)!;
+        Assert.True(saved.Unfinished);
+        Assert.Equal(7, saved.Drops[1].Options.Retries);
+        await using var again = CopyEngine.Create(new EngineOptions { JournalPath = path });
+        var jobs = await again.RestoreAsync(saved);
+        Assert.Equal(4, jobs.Count);
+        await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        foreach (var root in new[] { a.Path, b.Path })
+            foreach (var folder in new[] { "One", "One2" }) Assertions.SameTree(Path.Combine(src.Path, folder), Path.Combine(root, folder));
+        Assertions.SameTree(Path.Combine(src.Path, "Two"), Path.Combine(a.Path, "Mías", "Cine", "Two"));
+        Assertions.SameTree(Path.Combine(src.Path, "Two"), Path.Combine(b.Path, "Two"));
+        Assert.Equal(3, Assertions.Files(Path.Combine(b.Path, "Moved")).Count);
+        Assert.False(Directory.Exists(Path.Combine(src.Path, "Moved")));
+        await UntilAsync(() => SavedSession.Read(path) is { Unfinished: false, Drops.Count: 0 }, "ya no queda nada apuntado");
+    }
+
+    // Se cae otra vez nada más volver, con lo que faltaba aún sin mirar: tampoco se pierde. Y lo cancelado no vuelve.
+    [Fact]
+    public async Task Falling_again_right_after_coming_back_loses_nothing()
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        for (var i = 0; i < 5; i++) src.File($"One/{i}.bin", 50_000 + i, seed: i);
+        src.File("Two/x.bin", 10);
+        SavedSession first, second;
+        await using (var engine = CopyEngine.Create())
+        {
+            var target = await engine.AddTargetAsync(a.Path);
+            target.Pause();
+            engine.Copy([Path.Combine(src.Path, "One")], [target]);
+            while (await target.WorkCountAsync() < 5) await Task.Delay(5, Ct);
+            first = (await engine.SessionAsync())!;
+        }
+        var stuck = new StuckAt("Two");
+        await using (var engine = CopyEngine.Create(null, new EngineServices { Filter = stuck }))
+        {
+            var cancelled = engine.Copy([Path.Combine(src.Path, "Two")], [await engine.AddTargetAsync(b.Path)]);
+            await engine.RestoreAsync(first);   // espera detrás de lo que se está recorriendo
+            Assert.Single((await engine.SessionAsync())!.Drops);
+            cancelled.Cancel();
+            second = (await engine.SessionAsync())!;
+            stuck.Go.Set();
+        }
+        Assert.Empty(second.Drops);
+        Assert.Equal(5, Assert.Single(second.Targets).Pending.Count);
+        await using var again = CopyEngine.Create();
+        await Task.WhenAll((await again.RestoreAsync(second)).Select(j => j.Completion)).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        Assertions.SameTree(Path.Combine(src.Path, "One"), Path.Combine(a.Path, "One"));
+        Assert.Empty(Assertions.Files(b.Path));
+    }
+
+    /// <summary>El recorrido se queda parado al entrar en esa carpeta.</summary>
+    private sealed class StuckAt(string folder) : IFileFilter
+    {
+        public ManualResetEventSlim Go { get; } = new();
+        public bool IncludeFolder(string fullPath, FileAttributes attributes) => true;
+        public bool IncludeFile(string fullPath, FileAttributes attributes, long length)
+        {
+            if (Path.GetFileName(Path.GetDirectoryName(fullPath)) == folder) Go.Wait(TimeSpan.FromSeconds(20));
+            return true;
+        }
     }
 
     private static async Task UntilAsync(Func<bool> condition, string what)

@@ -6,12 +6,13 @@ namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
 /// Sigue una sesión guardada. Mira en los discos dónde está ahora cada destino (su marca lo dice, en su ruta de
-/// antes o en otra ya registrada) y lo pide al coordinador: destinos, lo que tenían, lo que falta y lo que se
-/// movía. El que no esté espera desconectado, y sigue solo cuando aparezca.
+/// antes o en otra ya registrada) y lo pide al coordinador: destinos, lo que tenían, lo que falta, lo que se
+/// movía y lo que faltaba por recorrer. El que no esté espera desconectado, y sigue solo cuando aparezca.
 /// </summary>
 internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter jobs, bool recycles)
 {
-    public async Task<CopyJob> RestoreAsync(SavedSession session)
+    /// <summary>La tirada con lo que faltaba y, detrás, una por cada cosa tirada que no se llegó a recorrer.</summary>
+    public async Task<IReadOnlyList<CopyJob>> RestoreAsync(SavedSession session)
     {
         var found = await FindAsync(session).ConfigureAwait(false);
         var ids = await kit.Inbox.AskAsync(new RestoreTargets(found)).ConfigureAwait(false);
@@ -34,6 +35,19 @@ internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter
             }).ToList();
         var options = new CopyOptions { Move = session.Moves.Count > 0 ? new MoveOptions() : null };
         kit.Inbox.Post(new StartFixedJob(job.Id, pending, [.. ids.Distinct()], options));
+        return [job, .. session.Drops.Select(d => Again(d, bySession)).OfType<CopyJob>()];
+    }
+
+    /// <summary>Como si se tirara ahora, con lo que se pidió entonces: lo que ya esté o ya vaya en camino no se repite.</summary>
+    private CopyJob? Again(SavedDrop drop, Dictionary<Guid, TargetId> bySession)
+    {
+        var structures = drop.Targets.Where(t => bySession.ContainsKey(t.Session)).DistinctBy(t => t.Session).ToDictionary(t => bySession[t.Session], t => t.Structure);
+        if (structures.Count == 0 || drop.Paths.Count == 0) return null;
+        // Un origen solo se quita si todos sus destinos se pueden seguir y hay cómo quitarlo.
+        var canMove = structures.Count == drop.Targets.Count && (drop.Options.Move?.Removal != SourceRemoval.Recycle || recycles);
+        var job = jobs.Open();
+        kit.Inbox.Post(new StartJob(job.Id, drop.Paths, [.. structures.Keys],
+            drop.Options with { StructureOf = id => structures.GetValueOrDefault(id), Move = canMove ? drop.Options.Move : null }));
         return job;
     }
 

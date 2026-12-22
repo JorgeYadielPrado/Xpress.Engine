@@ -90,6 +90,7 @@ internal sealed class Composition
         new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
         new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
+        new UnplannedDrops().Register(routes);
         new AlreadyThereFeature(targets, targets).Register(routes);
         new AdmissionFeature().Register(routes);
         new NoRoomFeature(targets, options.Timings, ids).Register(routes);

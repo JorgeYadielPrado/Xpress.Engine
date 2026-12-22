@@ -5,15 +5,18 @@ using Xpress.Engine.Copy.Next.Platforms;
 namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
-/// Una sesión guardada: lo que cada destino tiene y lo que le falta, y lo que se estaba moviendo. El motor la
+/// Una sesión guardada: lo que cada destino tiene y lo que le falta, lo que se estaba moviendo y lo tirado sin recorrer aún. El motor la
 /// escribe solo mientras copia (<see cref="EngineOptions.JournalPath"/>) para seguir tras cerrar o tras un
 /// apagón (<see cref="CopyEngine.RestoreAsync"/>); también sirve para guardarla con nombre y cargarla otro día.
 /// </summary>
-internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedTarget> Targets, IReadOnlyList<SavedMove> Moves)
+internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedTarget> Targets, IReadOnlyList<SavedMove> Moves, IReadOnlyList<SavedDrop> Drops)
 {
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
 
-    /// <summary>Ficheros sin copiar (pendientes, fallidos y que no cabían) en todos los destinos.</summary>
+    /// <summary>
+    /// Ficheros sin copiar (pendientes, fallidos y que no cabían) en todos los destinos. De lo que aún no se recorrió
+    /// (<see cref="Drops"/>) no se sabe.
+    /// </summary>
     [JsonIgnore]
     public int Files => Targets.Sum(t => t.Pending.Count + t.Failed.Count + t.NoRoom.Count);
 
@@ -23,7 +26,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
 
     /// <summary>Queda algo por hacer. Si no, solo sirve para reconocer los discos con lo que se les copió.</summary>
     [JsonIgnore]
-    public bool Unfinished => Files > 0 || Moves.Count > 0;
+    public bool Unfinished => Files > 0 || Moves.Count > 0 || Drops.Count > 0;
 
     /// <summary>
     /// Lee una sesión. Null si no existe o está dañada: nunca lanza por eso. Si está dañada la que guardaba el motor mientras copiaba,
@@ -41,9 +44,10 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
             if (!File.Exists(path)) return null;
             using var stream = File.OpenRead(path);
             var session = JsonSerializer.Deserialize<SavedSession>(stream, Json);
-            return session is { Targets: not null, Moves: not null }
+            return session is { Targets: not null, Moves: not null, Drops: not null }
                 && session.Targets.All(t => t is { Root: not null, Config: not null, Identity: not null, Delivered: not null, Pending: not null, Failed: not null, NoRoom: not null })
-                && session.Moves.All(m => m is { Source: not null, Options: not null, Legs: not null }) ? session : null;
+                && session.Moves.All(m => m is { Source: not null, Options: not null, Legs: not null })
+                && session.Drops.All(d => d is { Paths: not null, Targets: not null, Options: not null }) ? session : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or ArgumentException)
         {
@@ -135,6 +139,12 @@ internal sealed record SavedMove(string Source, long Length, DateTime LastWriteU
 
 /// <summary>Un destino de un origen que se movía: el de esa sesión, y si ya lo tenía.</summary>
 internal sealed record SavedLeg(Guid Session, string Path, bool Done);
+
+/// <summary>Algo tirado que aún no estaba entero en la cola, tal como se tiró. Al seguir se recorre otra vez.</summary>
+internal sealed record SavedDrop(IReadOnlyList<string> Paths, IReadOnlyList<SavedDropTarget> Targets, CopyOptions Options);
+
+/// <summary>Un destino de algo tirado: el de esa sesión, y con qué estructura.</summary>
+internal sealed record SavedDropTarget(Guid Session, Structure Structure);
 
 /// <summary>
 /// Dónde guarda el motor su sesión mientras copia. Lo llama fuera de la copia, de uno en uno; si lanza un error

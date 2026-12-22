@@ -221,7 +221,7 @@ internal sealed class NewEngine : IEngineUnderTest
 
     public async Task<IJobUnderTest> RestoreAsync(string path)
     {
-        var job = await _engine.RestoreAsync(SavedSession.Read(path)!);
+        var job = (await _engine.RestoreAsync(SavedSession.Read(path)!))[0];   // sus escenarios no dejan nada sin recorrer
         await NoteRootsAsync();
         return new Job(job);
     }

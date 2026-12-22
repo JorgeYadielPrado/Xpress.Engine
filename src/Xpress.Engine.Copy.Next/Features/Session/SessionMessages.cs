@@ -48,6 +48,7 @@ internal sealed class SessionDraft
     private readonly Dictionary<TargetId, DraftTarget> _targets = [];
 
     public List<DraftMove> Moves { get; } = [];
+    public List<DraftDrop> Drops { get; } = [];
 
     public DraftTarget Of(TargetId id)
     {
@@ -60,16 +61,21 @@ internal sealed class SessionDraft
     {
         var moves = Moves.Select(m => new SavedMove(m.Source, m.Length, m.LastWriteUtc, m.Volume, m.Drop, m.Options,
             [.. m.Legs.Where(l => _targets.ContainsKey(l.Target)).Select(l => new SavedLeg(_targets[l.Target].Session, l.Path, l.Done))])).ToList();
-        var inMoves = Moves.SelectMany(m => m.Legs).Select(l => l.Target).ToHashSet();
+        var drops = Drops.Select(d => new SavedDrop(d.Paths,
+            [.. d.Targets.Where(t => _targets.ContainsKey(t.Target)).Select(t => new SavedDropTarget(_targets[t.Target].Session, t.Structure))], d.Options)).ToList();
+        var wanted = Moves.SelectMany(m => m.Legs).Select(l => l.Target).Concat(Drops.SelectMany(d => d.Targets).Select(t => t.Target)).ToHashSet();
         var targets = _targets.OrderBy(t => t.Key.Value)
-            .Where(t => t.Value is { Root: not null } d && (d.HasFiles || inMoves.Contains(t.Key)))
+            .Where(t => t.Value is { Root: not null } d && (d.HasFiles || wanted.Contains(t.Key)))
             .Select(t => t.Value.Build()).ToList();
-        return targets.Count == 0 ? null : new SavedSession(now, targets, moves);
+        return targets.Count == 0 ? null : new SavedSession(now, targets, moves, drops);
     }
 }
 
 /// <summary>Un origen que se mueve, mientras se recoge.</summary>
 internal sealed record DraftMove(string Source, long Length, DateTime LastWriteUtc, string Volume, string? Drop, MoveOptions Options, IReadOnlyList<(TargetId Target, string Path, bool Done)> Legs);
+
+/// <summary>Algo tirado que aún no está entero en la cola, mientras se recoge.</summary>
+internal sealed record DraftDrop(IReadOnlyList<string> Paths, IReadOnlyList<(TargetId Target, Structure Structure)> Targets, CopyOptions Options);
 
 /// <summary>Un destino, mientras se recoge.</summary>
 internal sealed class DraftTarget
@@ -88,5 +94,7 @@ internal sealed class DraftTarget
 
     public bool HasFiles => Delivered.Count + Pending.Count + Failed.Count + NoRoom.Count > 0;
 
-    public SavedTarget Build() => new(Session, Root!, Config, Device.Identity.Values, Alias, HadMarker, Delivered, Pending, Failed, NoRoom, CopiedAndGone, Device.Kind);
+    public SavedTarget Build() => new(Session, Root!, Config, Device.Identity.Values, Alias, HadMarker, Delivered,
+        [.. Pending.DistinctBy(f => f.Path, Paths.Comparer)],   // lo que vuelve a planificarse sale también de su lista de antes
+        Failed, NoRoom, CopiedAndGone, Device.Kind);
 }

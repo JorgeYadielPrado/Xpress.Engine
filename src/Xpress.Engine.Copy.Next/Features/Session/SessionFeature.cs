@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
+using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -46,6 +47,9 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
             if (_dirty) Changed(turn);
         });
 
+        On<PathsToPlan>(routes);
+        On<FixedToPlan>(routes);
+        On<FilesTaken>(routes);
         On<TransfersQueued>(routes);
         On<TransferEnded>(routes);
         On<SessionRenewed>(routes);

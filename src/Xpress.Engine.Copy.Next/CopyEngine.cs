@@ -127,10 +127,10 @@ internal sealed class CopyEngine : IAsyncDisposable
         (await _parts.Inbox.AskAsync(new CollectSession()).ConfigureAwait(false)).Build(_time.GetUtcNow());
 
     /// <summary>
-    /// Sigue una sesión guardada, en una tirada con lo que faltaba. Cada disco vuelve con lo que tenía; el que no
+    /// Sigue una sesión guardada: una tirada con lo que faltaba y otra por cada cosa que no se llegó a recorrer. Cada disco vuelve con lo que tenía; el que no
     /// esté espera desconectado y sigue solo cuando aparezca. Lo que ya está completo no se vuelve a copiar.
     /// </summary>
-    public Task<CopyJob> RestoreAsync(SavedSession session)
+    public Task<IReadOnlyList<CopyJob>> RestoreAsync(SavedSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);

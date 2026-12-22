@@ -825,5 +825,7 @@ sistema; en Windows y Linux, sin probar en un equipo real).
   (`Killed_for_a_long_while`), 150 copiando y 150 moviendo.
 - **Una sesión dañada no se lleva la copia:** al guardar, la de antes queda al lado (`.old`) y vale si la última no se puede leer. En el
   viejo se pierde.
-- **Pendiente de decidir:** lo tirado que aún no se terminó de recorrer no está en la sesión (tampoco en el viejo). Si se cae ahí, eso
-  no vuelve.
+- **Lo tirado sin recorrer también se apunta** (`SavedSession.Drops`, `UnplannedDrops`), con sus destinos, su estructura y sus opciones;
+  en el viejo se pierde sin decirlo. Al volver se recorre otra vez, y lo que ya estaba o iba en camino no se repite. Por eso
+  `RestoreAsync` da varias tiradas: la de lo que faltaba y una por cada cosa sin recorrer. Lo cancelado no vuelve.
+- **Límite:** si al volver no está el disco de algo sin recorrer, falla y se dice («no existe»). Lo que ya estaba en la cola sí lo espera.

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Globalization;
 
 namespace Xpress.Engine.Copy.Next;
@@ -198,6 +199,7 @@ internal sealed record Structure
     public static Structure NoStructure { get; } = new(StructureMode.NoStructure);
 
     /// <summary>La carpeta del destino en la que se suelta («»: su raíz): la estructura se aplica dentro de ella.</summary>
+    [JsonInclude]
     public string Base { get; private init; } = "";
 
     /// <summary>
@@ -232,6 +234,7 @@ internal sealed record CopyOptions
     public Structure Structure { get; init; } = Structure.NoStructure;
 
     /// <summary>Estructura propia de algún destino; null usa <see cref="Structure"/>.</summary>
+    [JsonIgnore]
     public Func<TargetId, Structure?>? StructureOf { get; init; }
 
     /// <summary>Clic derecho «solo ficheros»: aplana sea cual sea el modo, salvo la carpeta personalizada.</summary>
