@@ -12,9 +12,10 @@ namespace Xpress.Engine.Copy.Next.Features.Pause;
 /// destino puede hacer; si tiene que parar ya, pide cortar lo que escribe (<see cref="StopTarget"/>), y lo
 /// cortado vuelve a la cola sin gastar nada. Uno aislado no se corta: se queda en el mismo byte (<see cref="HoldTarget"/>). Un destino pausado nunca frena a los demás.
 /// </summary>
-internal sealed class PauseFeature(TargetRegistry targets)
+internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = null)
 {
     private bool _engine;
+    private TimeSpan? _limit = limit;
 
     public void Register(Routes routes)
     {
@@ -27,8 +28,26 @@ internal sealed class PauseFeature(TargetRegistry targets)
             f.Draft.IsPaused = _engine;
             foreach (var (id, target) in targets.All) f.Draft.Of(id).IsPaused = target.Gate.ShownPaused;
         });
-        routes.Command<PauseTarget>((c, turn) => Change(c.Target, p => p.Pause(c.At), turn));
-        routes.Command<ResumeTarget>((c, turn) => Change(c.Target, p => p.Resume(), turn));
+        routes.Command<PauseTarget>((c, turn) =>
+        {
+            Change(c.Target, p => p.Pause(c.At), turn);
+            Count(c.Target, turn);
+        });
+        routes.Command<ResumeTarget>((c, turn) => Resume(c.Target, turn));
+        routes.Command<SetPauseLimit>((c, turn) =>
+        {
+            _limit = c.Limit;
+            foreach (var (id, target) in targets.All) if (target.Gate.ByItself) Count(id, turn);
+            if (_engine) Count(null, turn);
+            turn.Publish(new PauseLimitChanged(c.Limit));
+        });
+        routes.Command<PauseDue>((c, turn) =>
+        {
+            // El reloj de esa pausa se quita al reanudar: si llega, sigue puesta.
+            if (c.Target is { } id) Resume(id, turn);
+            else SetEngine(false, turn);
+            turn.Publish(new PauseRanOut(c.Target));
+        });
         routes.Command<PauseAll>((_, turn) => SetEngine(true, turn));
         routes.Command<ResumeAll>((_, turn) => SetEngine(false, turn));
         routes.Request<GetPaused, bool>((r, _) =>
@@ -39,8 +58,26 @@ internal sealed class PauseFeature(TargetRegistry targets)
     {
         if (_engine == paused) return;
         _engine = paused;
+        if (paused) Count(null, turn);
+        else turn.CancelTimer(new Clock(null));
         Publish([.. targets.All.ToList().Select(t => Set(t.Key, t.Value.Gate.WithEngine(paused), turn, force: false))], turn);
     }
+
+    private void Resume(TargetId id, Turn turn)
+    {
+        turn.CancelTimer(new Clock(id));
+        Change(id, p => p.Resume(), turn);
+    }
+
+    /// <summary>Empieza a contar una pausa (la de un destino o, sin él, la general), si tiene límite.</summary>
+    private void Count(TargetId? target, Turn turn)
+    {
+        if (_limit is { } limit) turn.After(limit, new PauseDue(target), new Clock(target));
+        else turn.CancelTimer(new Clock(target));
+    }
+
+    /// <summary>La clave del reloj de una pausa en el temporizador central.</summary>
+    private readonly record struct Clock(TargetId? Target);
 
     private void Change(TargetId id, Func<PauseRules, PauseRules> change, Turn turn)
     {

@@ -32,6 +32,7 @@ internal enum TextKey
     RetryDelaysNegative,
     PlanBatchPositive,
     StallTimeoutPositive,
+    PauseLimitPositive,
     JobFinished,
     SessionMarkerValidityPositive,
     TargetHasWork,

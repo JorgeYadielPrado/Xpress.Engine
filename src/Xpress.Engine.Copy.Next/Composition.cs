@@ -83,7 +83,7 @@ internal sealed class Composition
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);
-        new PauseFeature(targets).Register(routes);
+        new PauseFeature(targets, options.PauseLimit).Register(routes);
         new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
         new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
@@ -99,7 +99,7 @@ internal sealed class Composition
         new RetryFeature(ids).Register(routes);
         new WorkListFeature().Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
-        new ReadersFeature().Register(routes);
+        new ReadersFeature(options.PauseLimit).Register(routes);
         new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);
         new WatchdogFeature(WatchdogFeature.LimitFor(options.StallTimeout)).Register(routes);
         var chains = new TargetChains(work);

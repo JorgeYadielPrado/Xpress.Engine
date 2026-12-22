@@ -14,6 +14,18 @@ internal sealed record PauseAll : ICommand;
 /// <summary>Quita la pausa general.</summary>
 internal sealed record ResumeAll : ICommand;
 
+/// <summary>Cuánto puede durar una pausa. Las que ya hay cuentan desde ahora. Null: sin límite.</summary>
+internal sealed record SetPauseLimit(TimeSpan? Limit) : ICommand;
+
+/// <summary>El límite cambió: quien lleve otra pausa la cuenta también.</summary>
+internal sealed record PauseLimitChanged(TimeSpan? Limit) : IFact;
+
+/// <summary>Le toca quitar esa pausa (lo entrega el temporizador central). Sin destino, la general.</summary>
+internal sealed record PauseDue(TargetId? Target) : ICommand;
+
+/// <summary>El motor quitó una pausa que duraba demasiado.</summary>
+internal sealed record PauseRanOut(TargetId? Target, string? Volume = null) : IFact;
+
 /// <summary>Si un destino (o, sin destino, el motor) se ve en pausa.</summary>
 internal sealed record GetPaused(TargetId? Target) : IRequest<bool>;
 

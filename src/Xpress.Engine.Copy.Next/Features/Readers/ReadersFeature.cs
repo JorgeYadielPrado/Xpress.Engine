@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
+using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -10,16 +11,28 @@ namespace Xpress.Engine.Copy.Next.Features.Readers;
 /// ayudan con otra copia de lo mismo. Solo lleva lo que se pidió; qué se lee y cuándo lo decide el reparto, que
 /// reacciona a <see cref="ReaderChanged"/> y <see cref="HelperHas"/>.
 /// </summary>
-internal sealed class ReadersFeature
+internal sealed class ReadersFeature(TimeSpan? pauseLimit = null)
 {
     /// <summary>Lecturas seguidas que falla un ayudante antes de dejarlo: seguramente ya no está.</summary>
     internal const int FailuresAllowed = 3;
 
     private readonly Dictionary<string, ReaderSettings> _readers = new(Paths.Comparer);
+    private TimeSpan? _pauseLimit = pauseLimit;
 
     public void Register(Routes routes)
     {
         routes.Command<PauseReader>((c, turn) => Change(c.Volume, r => r.Paused = c.Paused, turn));
+        routes.Command<ReaderPauseDue>((c, turn) =>
+        {
+            if (_readers.GetValueOrDefault(c.Volume) is not { Paused: true }) return;
+            Change(c.Volume, r => r.Paused = false, turn);
+            turn.Publish(new PauseRanOut(null, c.Volume));
+        });
+        routes.Fact<PauseLimitChanged>((f, turn) =>
+        {
+            _pauseLimit = f.Limit;
+            foreach (var (volume, reader) in _readers) if (reader.Paused) Count(volume, turn);
+        });
         routes.Command<SetParallel>((c, turn) => Change(c.Volume, r => r.Parallel = c.Parallel, turn));
         routes.Request<AddHelper, bool>((r, turn) =>
         {
@@ -100,9 +113,22 @@ internal sealed class ReadersFeature
     private void Change(string volume, Action<ReaderSettings> change, Turn turn)
     {
         var reader = Of(volume);
+        var paused = reader.Paused;
         change(reader);
+        if (reader.Paused && !paused) Count(volume, turn);
+        else if (paused && !reader.Paused) turn.CancelTimer(new PauseClock(volume));
         turn.Publish(new ReaderChanged(volume, reader.Paused, reader.Parallel, [.. reader.Helpers.Select(h => h.Disk)]));
     }
+
+    /// <summary>Empieza a contar su pausa, si tiene límite.</summary>
+    private void Count(string volume, Turn turn)
+    {
+        if (_pauseLimit is { } limit) turn.After(limit, new ReaderPauseDue(volume), new PauseClock(volume));
+        else turn.CancelTimer(new PauseClock(volume));
+    }
+
+    /// <summary>La clave del reloj de su pausa en el temporizador central.</summary>
+    private readonly record struct PauseClock(string Volume);
 
     private bool Drop(string volume, string disk, Turn turn)
     {

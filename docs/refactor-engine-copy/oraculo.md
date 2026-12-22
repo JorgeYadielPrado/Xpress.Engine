@@ -780,3 +780,9 @@ La red para lo que nadie previó (`Features/Watchdog`). Toda transferencia abier
 Primero corta; si ni así contestan, da por perdido a quien la copiaba. Sale `EngineRecovered`: no debería pasar nunca, y si sale
 hay algo que arreglar. `WatchdogTests` lo prueba rompiendo piezas: quien copia no contesta, el lector se pierde, una respuesta no
 llega. Y que ir lento, esperar a un disco, la pausa, la cola o suspender el equipo no cuentan como atasco.
+
+## Una pausa olvidada (22-12-2026, solo el nuevo, pedido por el usuario)
+
+`EngineOptions.PauseLimit`: pasado ese tiempo el motor quita la pausa, sigue copiando y avisa (`PauseExpired`). De serie, sin
+límite. Vale para la de un destino, la general y la de un disco de origen, cada una con su cuenta; se cambia en marcha con
+`SetPauseLimit`. `PauseLimitTests`.

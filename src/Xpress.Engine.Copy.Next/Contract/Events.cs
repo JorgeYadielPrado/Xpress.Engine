@@ -55,6 +55,12 @@ internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, 
 internal sealed record TargetSlow(DateTimeOffset At, TargetId TargetId, bool IsSlow) : CopyEvent(At);
 
 /// <summary>
+/// Una pausa duró más de lo que se dijo (<see cref="EngineOptions.PauseLimit"/>) y el motor la quitó: la de un destino, la de un
+/// disco de origen o, sin ninguno de los dos, la general.
+/// </summary>
+internal sealed record PauseExpired(DateTimeOffset At, TargetId? TargetId = null, string? Volume = null) : CopyEvent(At);
+
+/// <summary>
 /// Unos ficheros hacia un destino se quedaron parados sin razón, y el motor los volvió a poner en marcha. No se pierde nada ni
 /// gastan intentos. No debería pasar: si sale, hay algo que arreglar en el motor.
 /// </summary>

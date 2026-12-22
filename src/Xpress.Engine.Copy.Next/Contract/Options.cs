@@ -89,6 +89,23 @@ internal sealed record EngineOptions
     /// </summary>
     public string? HistoryDir { get; init; }
 
+    private readonly TimeSpan? _pauseLimit;
+
+    /// <summary>
+    /// Cuánto puede durar una pausa: pasado ese tiempo el motor la quita él solo y avisa (<see cref="PauseExpired"/>). Para quien
+    /// pausa, se pone con otra cosa y se le olvida. Vale para la de un destino, la general y la de un disco de origen; cada una
+    /// cuenta lo suyo. Null (por defecto): dura hasta que alguien la quite. Se puede cambiar
+    /// (<see cref="CopyEngine.SetPauseLimit"/>).
+    /// </summary>
+    public TimeSpan? PauseLimit
+    {
+        get => _pauseLimit;
+        init => _pauseLimit = CheckPauseLimit(value);
+    }
+
+    internal static TimeSpan? CheckPauseLimit(TimeSpan? limit) => limit <= TimeSpan.Zero
+        ? throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(PauseLimit), m), TextKey.PauseLimitPositive) : limit;
+
     /// <summary>Los tiempos de las sondas (<see cref="EngineTimings"/>).</summary>
     public EngineTimings Timings { get; init; } = new();
 

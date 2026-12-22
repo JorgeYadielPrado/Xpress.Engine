@@ -17,6 +17,9 @@ internal sealed record WantedFile(string Path, long Length, DateTime? LastWriteU
 /// <summary>Pausa o sigue la lectura de un disco de origen.</summary>
 internal sealed record PauseReader(string Volume, bool Paused) : ICommand;
 
+/// <summary>Le toca quitar la pausa de ese disco (lo entrega el temporizador central).</summary>
+internal sealed record ReaderPauseDue(string Volume) : ICommand;
+
 /// <summary>Cuántos ficheros se leen a la vez de un disco de origen, y de cada uno que le ayuda.</summary>
 internal sealed record SetParallel(string Volume, int Parallel) : ICommand;
 

@@ -161,6 +161,9 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>Quita la pausa general.</summary>
     public void ResumeAll() => _parts.Inbox.Post(new ResumeAll());
 
+    /// <summary>Cambia cuánto puede durar una pausa (<see cref="EngineOptions.PauseLimit"/>). Las que ya hay cuentan desde ahora.</summary>
+    public void SetPauseLimit(TimeSpan? limit) => _parts.Inbox.Post(new SetPauseLimit(EngineOptions.CheckPauseLimit(limit)));
+
     /// <summary>Si hay pausa general.</summary>
     public Task<bool> IsPausedAsync() => _parts.Inbox.AskAsync(new GetPaused(null));
 
