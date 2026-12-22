@@ -15,8 +15,9 @@ internal sealed class TransfersWorker(IInbox inbox, BackgroundWork work, IDevice
         {
             length = devices.At(look.Path).Files.Look(look.Path)?.Length;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
         {
+            if (e is not (IOException or UnauthorizedAccessException)) work.Track(Task.FromException(e));   // se deja constancia
             length = null;   // no se puede ni mirar: cuenta como que no está
         }
         inbox.Post(new SourceLooked(look.Id, length));

@@ -23,6 +23,13 @@ public sealed class TransfersTests
         return targets;
     }
 
+    /// <summary>Lo que se observa sale al cerrar el lote, y la respuesta a una pregunta sale antes: hay que esperarlo.</summary>
+    private static async Task SeenAsync<T>(ConcurrentQueue<T> seen, int count)
+    {
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (seen.Count < count && DateTime.UtcNow < limit) await Task.Delay(1, TestContext.Current.CancellationToken);
+    }
+
     private sealed record Emit(IReadOnlyList<IFact> Facts) : IRequest<bool>;
 
     // Se planificó con la raíz vieja y el disco volvió en otra: ocupa su ruta de ahora, y nunca hay dos
@@ -54,7 +61,7 @@ public sealed class TransfersTests
             Plan("/old"),
             Plan("/new"),
         ]));
-        await rig.AskAsync(new Emit([]));
+        await SeenAsync(ended, 1);
 
         Assert.Equal([Path.Combine("/new", "a")], queued);
         Assert.Equal(ReasonCode.AlreadyQueued, Assert.Single(ended).Code);
@@ -83,12 +90,12 @@ public sealed class TransfersTests
             [new PlannedFile(target, new Scanned(source, 1, default, "/d"), "a", "/t/a", null, Replace: replace)], 1, true);
 
         await rig.AskAsync(new Emit([new TargetRegistered(target, "/t", new TargetConfig()), Plan("/d/1/a", false)]));
-        await rig.AskAsync(new Emit([]));   // lo que se observa va detrás del turno
+        await SeenAsync(queued, 1);
         var first = Assert.Single(queued).Transfer;
         await rig.AskAsync(new Emit([new TransferStarted(first), Plan("/d/2/a", true)]));
         var (files, _) = await rig.AskAsync(new SwitchSource("/d", "/g", new("/d", "/g"), new Dictionary<string, Scanned> { ["/d/2/a"] = new("/g/2/a", 1, default, "/g") }));
         rig.Post(new WriteFailed(first.Id, ReasonCode.Other, null, Cancelled: true));
-        await rig.AskAsync(new Emit([]));
+        await SeenAsync(queued, 2);
 
         Assert.Equal(1, files);
         Assert.Empty(Assert.Single(switched).Open);

@@ -107,6 +107,11 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
    `Composition`. En otra feature solo se admite que reaccione a un aviso con su propia lógica. Si hay que meter
    en ella lógica de la nueva, el diseño está mal: se para y se consulta con el usuario antes de seguir.
 
+10. **El motor nunca te deja tirado.** Se usa para copiar durante horas sin nadie delante: nunca se cae, nunca se bloquea,
+   nunca queda a medias y se recupera de cualquier error, también de uno que nadie previó. Un error falla solo lo suyo; un disco
+   colgado no afecta a los demás; toda tirada termina y dice qué no se copió y por qué. En un trabajador, atrapar solo los errores
+   de disco no vale: quien pregunta siempre recibe respuesta, y lo inesperado se anota además (`NeverFallsScenarios`).
+
 ## Invariantes que nunca se rompen (los comprueba `StressTests`)
 
 - Nunca hay dos transferencias activas hacia el mismo fichero de destino.

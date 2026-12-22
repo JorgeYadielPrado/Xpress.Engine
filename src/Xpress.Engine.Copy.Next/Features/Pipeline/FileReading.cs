@@ -28,8 +28,9 @@ internal sealed class FileReading(PipelineContext io)
             await ReadAsync(order, stamp.Length).ConfigureAwait(false);
             if (await LookAsync(order.Source).ConfigureAwait(false) != stamp) throw new ReasonException(ReasonCode.SourceChanged);
         }
-        catch (Exception e) when (AttemptErrors.IsExpected(e))
+        catch (Exception e)
         {
+            io.Note(e);
             failure = order.Original is null || io.Closing.IsCancellationRequested ? e : new ReasonException(ReasonCode.HelperMismatch);
         }
         finally

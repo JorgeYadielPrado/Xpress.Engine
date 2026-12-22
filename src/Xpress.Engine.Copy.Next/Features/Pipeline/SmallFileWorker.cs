@@ -32,8 +32,9 @@ internal sealed class SmallFileWorker(PipelineContext io)
                 if (Look(write.Source) != source) throw new ReasonException(ReasonCode.SourceChanged);
             }).ConfigureAwait(false);
         }
-        catch (Exception e) when (AttemptErrors.IsExpected(e))
+        catch (Exception e)
         {
+            io.Note(e);
             await FileWriting.FailedAsync(io, to, writing, write.Source, e).ConfigureAwait(false);
         }
     }

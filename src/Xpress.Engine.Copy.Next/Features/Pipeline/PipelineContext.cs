@@ -19,6 +19,15 @@ internal sealed record PipelineContext(
     IWriteMeter Meter,
     CancellationToken Closing)
 {
+    /// <summary>
+    /// Un intento falló por algo que no es de disco: es un error del motor o de quien lo usa. El intento falla igual (el motor
+    /// nunca se queda esperando por él), y se deja constancia.
+    /// </summary>
+    public void Note(Exception e)
+    {
+        if (!AttemptErrors.IsExpected(e)) Chains.Track(Task.FromException(e));
+    }
+
     public Task BeforeReadAsync(string path, int size) => Throttle?.BeforeReadAsync(path, size) ?? Task.CompletedTask;
 
     public Task BeforeWriteAsync(TargetId target, int size) => Throttle?.BeforeWriteAsync(target, size) ?? Task.CompletedTask;

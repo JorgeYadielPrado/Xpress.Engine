@@ -22,8 +22,11 @@ internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWor
             Abandoned.Track(running);
             return (false, default);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
         {
+            // Uno que no es de disco es un error del motor o de quien lo usa: se deja constancia, y se contesta igual. Quien
+            // pregunta siempre recibe respuesta: sin ella, dejaría de vigilar o de copiar para siempre.
+            if (e is not (IOException or UnauthorizedAccessException)) Work.Track(running);
             return (true, default);
         }
     }

@@ -5,7 +5,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// <summary>Cómo se cuenta un fallo de E/S de un intento. Qué significa cada error lo dice su aparato (<see cref="IDeviceErrors"/>).</summary>
 internal sealed class AttemptErrors(IDevices devices)
 {
-    /// <summary>Lo que un intento puede encontrarse; lo demás es un error del motor y no se traga.</summary>
+    /// <summary>Lo que un intento puede encontrarse. Lo demás también lo hace fallar, y además se deja constancia.</summary>
     public static bool IsExpected(Exception e) =>
         e is OperationCanceledException or IOException or UnauthorizedAccessException or NotSupportedException;
 

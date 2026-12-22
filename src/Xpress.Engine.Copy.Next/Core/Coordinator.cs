@@ -64,15 +64,28 @@ internal sealed class Coordinator : IAsyncDisposable
         var reader = _inbox.Reader;
         while (await reader.WaitToReadAsync().ConfigureAwait(false))
         {
-            var count = 0;
-            while (count < BatchLimit && reader.TryRead(out var message))
+            // Pase lo que pase se sigue con lo siguiente: si este bucle acaba, el motor está muerto.
+            try
             {
-                Handle(message);
-                count++;
+                RunBatch(reader);
             }
-            Interlocked.Add(ref _processed, count);
-            CloseBatch();
+            catch (Exception e)
+            {
+                Report(e, this);
+            }
         }
+    }
+
+    private void RunBatch(System.Threading.Channels.ChannelReader<IMessage> reader)
+    {
+        var count = 0;
+        while (count < BatchLimit && reader.TryRead(out var message))
+        {
+            Handle(message);
+            count++;
+        }
+        Interlocked.Add(ref _processed, count);
+        CloseBatch();
     }
 
     private void Handle(IMessage message)
@@ -164,10 +177,9 @@ internal sealed class Coordinator : IAsyncDisposable
     private void Report(Exception error, object source)
     {
         try { _fault(error, source); }
-        catch (Exception e) when (e is not OutOfMemoryException)
+        catch (Exception)
         {
-            // Quien recibe los fallos falló a su vez: no hay a quién más avisar sin tumbar el motor.
-            System.Diagnostics.Debug.Fail(e.ToString());
+            return;   // quien recibe los fallos falló a su vez: no hay a quién más avisar, y el motor sigue
         }
     }
 }

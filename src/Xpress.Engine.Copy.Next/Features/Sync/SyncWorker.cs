@@ -61,8 +61,9 @@ internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, Ca
                 kit.Abandoned.Track(running);
                 return Outcome(ReasonCode.Stalled, limit.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e)
             {
+                if (e is not (IOException or UnauthorizedAccessException)) kit.Work.Track(running);   // se deja constancia
                 return Outcome(ReasonCode.TargetUnreadable, e.Message);   // no se pudo recorrer: no se sabe qué sobra
             }
         }

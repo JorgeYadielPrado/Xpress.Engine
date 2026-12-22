@@ -766,3 +766,9 @@ huecos, reproducidos en los dos motores y arreglados en los dos (`SameStickScena
 - recién conectada no deja leer su marca: el viejo lo tomaba por «sin marca». Ahora se rechaza y se vuelve a intentar;
 - vuelve con otra letra antes de que se note que se fue: se mira si en la de antes sigue su marca; si no, es ella;
 - la marca quedó estropeada por el tirón: ahora se asegura al escribirla, y una estropeada se reconoce por sus datos y sus ficheros.
+
+## Ningún error lo para (22-12-2026)
+
+Con un error que no fuera de disco, el nuevo se quedaba parado: el fichero no terminaba nunca, y la vigilancia de los discos no
+volvía a arrancar. Ahora falla solo ese fichero, se deja constancia y se sigue. `NeverFallsScenarios`: errores raros al leer y al
+escribir (los dos motores), al mirar los discos, y en todo lo que la app puede enchufar.

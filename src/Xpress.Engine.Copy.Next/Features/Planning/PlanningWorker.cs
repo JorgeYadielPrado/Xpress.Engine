@@ -40,7 +40,7 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, SourceSc
         {
             Scan(scan);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (!closing.IsCancellationRequested)
         {
             // Lo ya entregado en lotes se queda; lo tirado se da por no recorrido.
             inbox.Post(new SourcesScanned(scan.Job, scan.Scan, [], [.. scan.Paths.Concat((scan.Fixed ?? []).Select(f => f.Source)).Select(p => new ScanFailure(p, ReasonCode.Other, e.Message))]));

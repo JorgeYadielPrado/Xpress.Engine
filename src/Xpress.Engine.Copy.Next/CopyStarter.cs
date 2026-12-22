@@ -13,6 +13,7 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options)
     {
         var full = Check(paths, targets, options);
+        options = Settled(targets, options);
         var job = jobs.Open();
         inbox.Post(new StartJob(job.Id, full, [.. targets.Select(t => t.Id)], options));
         return job;
@@ -39,6 +40,17 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
         var ordered = files.OrderBy(f => f.Key, NaturalOrder.Instance).Select(f => new FixedFile(f.Value, f.Key)).ToList();
         inbox.Post(new StartFixedJob(job.Id, ordered, [.. to.Select(t => t.Id)], options));
         return job;
+    }
+
+    /// <summary>
+    /// La estructura de cada destino se le pregunta a la app ya, aquí: si su código falla, el error es suyo y lo ve ella. Dentro
+    /// del motor dejaría la tirada sin acabar.
+    /// </summary>
+    public static CopyOptions Settled(IReadOnlyList<CopyTarget> targets, CopyOptions options)
+    {
+        if (options.StructureOf is null) return options;
+        var each = targets.Select(t => t.Id).Distinct().ToDictionary(id => id, options.StructureFor);
+        return options with { StructureOf = id => each.GetValueOrDefault(id) };
     }
 
     /// <summary>Lo pedido tiene sentido; devuelve las rutas completas.</summary>

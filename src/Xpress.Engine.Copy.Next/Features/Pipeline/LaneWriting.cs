@@ -44,8 +44,9 @@ internal sealed class LaneWriting(PipelineContext io)
             await writing.FinishAsync().ConfigureAwait(false);
             await writing.SealAsync(lane.SourceStamp).ConfigureAwait(false);
         }
-        catch (Exception e) when (AttemptErrors.IsExpected(e))
+        catch (Exception e)
         {
+            io.Note(e);
             // El carril se sigue vaciando aparte hasta que el lector lo cierre: este destino no espera a
             // que el lector acabe el fichero para los demás (una pausa vuelve a la cola al momento).
             io.Chains.Track(lane.AbandonAsync());

@@ -121,23 +121,25 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
         {
             return await io.Guard.RunAsync(() => io.Devices.At(to.Destination).Presence.RootExists(to.Root)).ConfigureAwait(false);
         }
-        catch (AbandonedException)
+        catch (Exception e)
         {
-            return false;
+            io.Note(e);
+            return false;   // no se pudo ni mirar
         }
     }
 
     /// <summary>También con plazo: un disco colgado no deja ni borrar, y lo suyo no puede quedarse esperando.</summary>
     private static async Task<bool> QuitAsync(PipelineContext io, IPart part)
     {
-        if (io.Closing.IsCancellationRequested) return part.Discard();
         try
         {
+            if (io.Closing.IsCancellationRequested) return part.Discard();
             return await io.Guard.RunAsync(part.Discard).ConfigureAwait(false);
         }
-        catch (AbandonedException)
+        catch (Exception e)
         {
-            return false;
+            io.Note(e);
+            return false;   // se queda, y se quitará cuando se pueda: pase lo que pase, hay que contestar
         }
     }
 }
