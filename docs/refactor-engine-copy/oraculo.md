@@ -20,7 +20,8 @@ Si un test describe varias features, va a la fase de la última que necesita.
 | F7 Mover | `MoveTests` 16, `RemoveDroppedTests` 9 | 25 |
 | F8 Sincronizar y clonar | `SyncTests` 11, `RecopyTests` 13, `PauseAllCloneTests` 6 | 30 |
 | F9 Sesión | `JournalTests` 10, `PhoneSessionTests` 3 | 13 |
-| F10 Explorador | `ExplorerTests` 37, `DeleteWhileCopyingTests` 4, `BrowserDriverTests` 6 | 47 |
+| F10 Otro toca el disco mientras se copia | `DeleteWhileCopyingTests` 4 | 4 |
+| F15 Explorador, en su librería | `ExplorerTests` 37, `BrowserDriverTests` 6 | 43 |
 | F11 Progreso y lectores | `TargetSpeedTests` 1, `HistoryTests` 6, `ReaderControlTests` 4, `ReaderHelpTests` 4, `ReaderSwitchTests` 5, `LocalizationTests` 12 | 32 |
 | F12 MTP y drivers | `DriverContractTests` 3, `TargetDriverTests` 19, `MtpRootTests` 4, `ExtensibilityTests` 9, `UnbufferedTests` 4 | 39 |
 | F13 Corte | `FacadeTests` 4 | 4 |
@@ -58,7 +59,7 @@ Además, sin test viejo equivalente: `OptionsTests.The_same_root_twice_is_the_sa
 `InventoryStateTests` (una ruta nunca cuenta dos veces).
 
 Pendiente de asignar: `Structure.Inside` y `Structure.Within` (soltar en una carpeta del explorador)
-no están en la tabla del Copier; van con el explorador, en F10.
+no están en la tabla del Copier; van en F10 (deciden dónde cae lo copiado: son del motor).
 
 ## F2, primera parte (F2a): leer una vez para varios discos
 
@@ -167,7 +168,7 @@ antes de elegir. La fachada gana `WorkAsync`, `WorkCountAsync`, `CopyFirstAsync`
 | Test viejo | Dónde | Estado |
 |---|---|---|
 | `WorkListTests` (ver, cancelar, quitar, copiar primero, orden, movido a mano, volver a tirar, fallido que se copia) | `WorkListScenarios` (7 escenarios) | portado (los dos motores) |
-| `WorkListTests.Removing_a_delivered_file_that_is_no_longer_there_…`, `Forgetting_delivered_files_…` | — | con el explorador (F10) |
+| `WorkListTests.Removing_a_delivered_file_that_is_no_longer_there_…`, `Forgetting_delivered_files_…` | — | en F10 |
 | `PickOrderTests` (los tres) | `WorkListScenarios.Files_go_in_arrival_order_…`, `More_disks_and_a_higher_priority_…` (también con pequeños por el lector), `Copy_first_still_jumps_ahead_…`; `Features/PickRulesTests` | portado (los dos motores) |
 | `ListScaleTests` | `ListScaleScenarios` | portado (los dos motores) |
 
@@ -179,7 +180,7 @@ Diferencias con el motor viejo:
 - Escala (10.000 ficheros × 3 discos, 21-12-2026, Mac): planificar 0,36 / 0,15 s; la lista 8,3 / 0,8 ms;
   contarla 0,21 / 0,00 ms (viejo / nuevo).
 
-`DeleteCancelTests` va con el explorador (F10).
+`DeleteCancelTests` va en F10.
 
 Tiradas seguidas (`JobOrderScenarios`, los dos motores): las tiradas esperan en una cola (`Channel`) y un
 solo lector las recorre de una en una, en el orden en que se tiraron; tirar nunca bloquea y lo tirado
@@ -315,7 +316,7 @@ quitan cuando vuelve.
 | `SessionMarkerTests.Resetting_the_session_…` (los dos) | `ReconnectScenarios` | portado (los dos motores) |
 | `AliasTests.A_target_has_no_alias_by_default_…` | `ReconnectScenarios` | portado (los dos motores) |
 | `AliasTests.The_alias_survives_the_journal` | — | con el diario (F9) |
-| `DeviceNameTests` | — | con el explorador (F10): borrar por el nombre que lista el disco |
+| `DeviceNameTests` | — | con el explorador (F15); borrar por el nombre que lista el disco, hecho en `AccentedNamesScenarios` |
 | `RealDisconnectTests` | — | disco virtual real, solo a mano (`XPRESS_REAL_DISCONNECT=1`): se pasa en el corte (F13) |
 
 Nuevo, en los dos motores: un parcial que se fue con el disco se quita al volver. Pruebas puras:
@@ -342,7 +343,7 @@ quedar el destino sin trabajo y al volver.
 | `FreeSpaceSamplingTests.A_low_reading_while_writing_…`, `Deleting_outside_while_writing_…` | `Features/NoRoomRulesTests` | portado como cuenta pura |
 | `NoRoomTests.Moving_keeps_the_source_that_did_not_fit` | — | con mover (F7) |
 | `NoRoomTests.The_list_survives_the_journal` | — | con el diario (F9) |
-| Borrar desde la app (`Deleting_on_the_target_…`, `Deleting_from_the_app_…`) | — | con el explorador (F10) |
+| Borrar desde la app (`Deleting_on_the_target_…`, `Deleting_from_the_app_…`) | — | en F10 |
 | `The_snapshot_says_the_free_space_left_…`, `Without_known_free_space_there_is_no_free_after`, resto de `FreeSpaceSamplingTests` | — | con la foto y el libre que se ve (F11) |
 
 Nuevos, en los dos motores: un disco lleno no corta a los demás; lo que esperaba y perdió su origen sale de
@@ -369,7 +370,7 @@ La papelera la enchufa el cliente (`EngineServices.RecycleBin`). La tirada termi
 | `Moving_is_validated_when_calling_copy` | `MoveScenarios` (sin papelera) | portado; mover con espejo, en F8 |
 | `Cloning_what_was_moved_fails_as_moved` (razón `SourceMoved`) | — | con clonar (F8) |
 | `A_power_loss_never_removes_the_source_early_…` | — | con el diario (F9) |
-| `RemoveDroppedTests` (quitar tirando y su vista previa, flujo 5) | — | con el explorador (F10): borra del destino, no del origen, y ajusta sus contadores |
+| `RemoveDroppedTests` (quitar tirando y su vista previa, flujo 5) | — | con el explorador (F15): borra del destino, no del origen, y ajusta sus contadores |
 
 Nuevos, en los dos motores: lo entregado que se borró o se estropeó antes de acabar deja el origen; mover
 hacia donde ya va otra copia espera a que llegue; una carpeta con otra cosa se queda; cerrar a mitad.
@@ -392,7 +393,7 @@ fallo de la tirada; si lo movió esta sesión, su razón es `SourceMoved`.
 | `MoveTests.Cloning_what_was_moved_fails_as_moved` | `CloneAndRetryScenarios.Clone_reads_only_…` | portado (los dos motores) |
 | `DisconnectTests.Failed_files_can_be_copied_again_by_hand`, `A_file_that_failed_…_when_the_device_comes_back` | `CloneAndRetryScenarios` | portado (los dos motores) |
 | `RecopyTests` (otro contenido, idéntico desde otro origen) | `CloneAndRetryScenarios.The_same_file_thrown_again_…` | portado (los dos motores) |
-| `RecopyTests` tras borrar, sus contadores y su progreso | — | con el explorador (F10) y la foto (F11) |
+| `RecopyTests` tras borrar, sus contadores y su progreso | — | en F10 y la foto (F11) |
 
 Diferencia con el motor viejo: lo fallido vuelve en una tirada nueva con su aviso (`FailedRequeued`); en el
 viejo reaparecía dentro de la tirada de antes, aunque ya hubiera terminado.

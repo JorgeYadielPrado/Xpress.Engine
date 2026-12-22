@@ -238,7 +238,7 @@ planes de sync) acaba igual, se escribe de nuevo contra sus tests.
 | **Move** | ledger origen → destinos pendientes | — | `SourceRemoved`, `SourceKept` | `TransferEnded`, `TargetCancelled` | verificador + borrador (papelera) |
 | **Sync** | planes y borrados previos | `PlanSync` (consulta), `StartSync`, `Clone` | `PreDeleteDone` | — | lector del árbol del destino, borrador previo |
 | **Session** | sucio/limpio | `Restore`, `Shutdown` | `Restored` | todos los hechos (marca sucio) | guardado del diario (con espera agrupada) |
-| **Explorer** | índice por destino (fuera del coordinador, candado hoja) | `Rename`, `Delete`, `CreateFolder` | `DeleteStarted/Finished`, `FileRemovedOutside` | `TransferEnded` (actualiza índice) | vigilante de carpetas, borrador |
+| *Explorador* | — | — | — | — | fuera del motor, en su librería (F15). Lo que afecta a la copia, en F10 |
 | **Progress** | velocidad media, libre, salud, ETA | — | `FreeSpaceChanged`, `TargetSlow` | `TransferStarted/Ended` | muestreo de libre |
 | **Readers** | control de lectores | `PauseReader`, `CancelReader`, `SetParallel`, `AddHelper`, `SwitchSource` | `ReaderChanged` | — | (los del Pipeline) |
 | **History** | — | — | — | `TransferEnded`, `SourceRemoved` | escritor de `IHistorySink` |
@@ -255,7 +255,7 @@ Regla: una feature puede usar **comandos y hechos** de otra; nunca su estado ni 
 3. En el mismo turno reaccionan: **Inventory** (ruta entregada; recopia si ya estaba), **Jobs**
    (un abierto menos; si 0 → `JobFinished`), **WorkList**, **Move** (¿todos lo tienen? → pide
    verificar), **NoRoom** (¿destino sin trabajo? → pide mirar libre), **Pipeline** (siguiente fichero).
-4. Fuera: **Session** marca sucio, **History** escribe, **Explorer** actualiza su índice,
+4. Fuera: **Session** marca sucio, **History** escribe, (el explorador, fuera, actualiza su índice con los eventos),
    **EventHub** emite `FileCompleted` a la UI.
 
 Los seis caminos de cierre se vuelven **uno**: `TransferEnded(razón)` con
@@ -507,18 +507,22 @@ Formato de cada flujo: **Persona** hace → **ve** → **el motor** (features qu
 5. *Mover pendiente.* Lo que estaba por quitar del origen se vuelve a evaluar al restaurar.
 **Oráculo**: `JournalTests`, `PhoneSessionTests`, `StressTests` (cierre a mitad).
 
-### F10 — Mirar y ordenar el disco mientras copia
+### F10 — Que otro toque el disco mientras se copia
+**Decidido el 21-12-2026: el explorador no es del motor de copia.** Va en su propia librería (F15) y el motor
+no sabe que existe. Aquí solo queda lo que afecta a la copia, venga de un explorador, de la app o del Finder.
+
 **Flujos:**
-1. *Navegar.* Abre el disco 1 → navega y busca al instante (sale de la memoria del índice, no del
-   disco). → **Explorer**.
-2. *Renombrar o borrar.* Renombra una carpeta o borra fotos → no le deja tocar lo que se está
-   copiando; mientras borra, lo nuevo para esa zona espera.
-3. *Contadores honestos.* Borra un fichero ya copiado → el contador del disco baja. Si se vuelve a
-   copiar, sube otra vez y **no** se cobra dos veces. → **Explorer** publica `FileRemovedOutside`;
-   **Inventory** reacciona.
-4. *Cambios desde fuera* (Finder) → el índice se entera y los contadores cuadran.
-5. *Modo virtual* (no tocar el dispositivo): mirar sale solo de memoria.
-**Oráculo**: `ExplorerTests`, `DeleteWhileCopyingTests`, `BrowserDriverTests`.
+1. *Apartar una ruta.* La app avisa de que va a borrar, renombrar o mover algo de un destino → el motor dice
+   si puede (no, si se está copiando ahí) y lo nuevo para esa zona espera hasta que la app termina.
+2. *Contadores honestos.* La app dice qué se borró o cambió de sitio → el contador del disco baja. Si vuelve a
+   copiarse, sube otra vez y **no** se cobra dos veces. → **Inventory**.
+3. *Soltar en una carpeta concreta* del destino: `Structure.Inside` y `Structure.Within`. Decide dónde cae lo
+   copiado, así que es del motor.
+
+**Por decidir al empezar:** cómo se entera el motor de lo borrado desde fuera (Finder) cuando la app no usa la
+librería del explorador.
+
+**Oráculo**: `DeleteWhileCopyingTests`, `DeleteCancelTests` y lo de contadores de `RecopyTests`.
 
 ### F11 — Ver cómo va y controlar los lectores
 **Flujos:**
@@ -551,6 +555,24 @@ Formato de cada flujo: **Persona** hace → **ve** → **el motor** (features qu
 - API pequeña: destinos por id y fotos inmutables, sin ganchos de prueba; HTTP rediseñado; `api/`,
   `openapi.json`, docs y app en el mismo paso. Se planifica en detalle al acabar F13.
 
+### F15 — El explorador, en su propia librería
+`Xpress.Engine.Explorer` (nombre provisional): un explorador de archivos completo y sin interfaz. Usa el motor
+solo por su API pública, por eso va después de F14; el motor no la referencia nunca.
+
+**Para qué:** además de la muestra, una app aparte y con licencia, como la suite: un explorador al estilo del
+Finder o del de Windows, con varios paneles de distintos orígenes a la vez y paso de archivos de uno a otro, y
+con toda la copia hecha por nuestro motor (varios destinos, reintentos, verificar, seguir tras un apagón).
+
+**Flujos:**
+1. *Navegar y buscar* al instante, desde un índice en memoria; también sin tocar el dispositivo (modo virtual).
+2. *Varios paneles*, cada uno en su origen. Pasar algo de uno a otro es una copia o un movimiento del motor.
+3. *Crear, renombrar, mover y borrar*, avisando antes al motor (F10) si es un destino suyo.
+4. *Quitar tirando*: borra del destino lo que corresponde a lo tirado, con vista previa.
+5. *Cambios desde fuera*: la vista se pone al día sola.
+
+Se planifica en detalle al llegar, igual que F14.
+**Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeviceNameTests`.
+
 ---
 
 ## 6. Riesgos
@@ -561,7 +583,7 @@ Formato de cada flujo: **Persona** hace → **ve** → **el motor** (features qu
 | Diferencias sutiles de comportamiento | Arnés diferencial: mismo escenario en los dos motores |
 | Mensajes que crecen sin control (otro dios, ahora de mensajes) | Cada feature declara sus mensajes en su carpeta; test de arquitectura limita referencias |
 | Orden de reacciones dentro de un turno | Orden fijo y documentado de suscripción; test que lo fija |
-| Explorador con mucha lectura concurrente | Índice fuera del coordinador, candado hoja, como hoy |
+| Explorador con mucha lectura concurrente | Fuera del motor, en su librería (F15): no pasa por el coordinador |
 | Fases largas sin valor visible | Cada fase deja flujos de usuario de punta a punta |
 
 ## 7. Verificación (cada fase)
