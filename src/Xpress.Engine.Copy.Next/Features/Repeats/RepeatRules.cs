@@ -8,6 +8,18 @@ namespace Xpress.Engine.Copy.Next.Features.Repeats;
 /// </summary>
 internal static class RepeatRules
 {
+    /// <summary>Lo que al recorrer «ya estaba», pero en una ruta que otro tocó: hay que volver a mirarlo.</summary>
+    public static IEnumerable<ThereCheck> Doubtful(IReadOnlyList<PlannedFile> files, Func<TargetId, TargetFiles?> known, IReadOnlyDictionary<TargetId, string> online) =>
+        files.Where(f => IsDoubtful(f, known) && online.ContainsKey(f.Target))
+            .Select(f => new ThereCheck(f.Target, f.Relative, Path.Combine(online[f.Target], f.Relative), null));
+
+    /// <summary>De eso, lo que ya no está se copia.</summary>
+    public static IReadOnlyList<PlannedFile> Recheck(IReadOnlyList<PlannedFile> files, Func<TargetId, TargetFiles?> known, Func<TargetId, string, bool> isThere) =>
+        [.. files.Select(f => IsDoubtful(f, known) && !isThere(f.Target, f.Relative) ? f with { Skip = null } : f)];
+
+    private static bool IsDoubtful(PlannedFile file, Func<TargetId, TargetFiles?> known) =>
+        file.Skip == ReasonCode.AlreadyThere && known(file.Target)?.Touched.IsDoubtful(file.Relative) == true;
+
     /// <summary>
     /// Lo entregado de lo que depende alguna decisión. Solo eso se mira en el disco: si lo borraron, no cuenta.
     /// </summary>

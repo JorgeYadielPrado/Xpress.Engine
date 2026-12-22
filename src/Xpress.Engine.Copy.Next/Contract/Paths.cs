@@ -31,6 +31,13 @@ internal static class Paths
         return relative != "." && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
     }
 
+    /// <summary>Si <paramref name="path"/>, o alguna carpeta que la contiene, es de esas.</summary>
+    public static bool IsAt(Func<string, bool> has, string path)
+    {
+        for (var at = path; !string.IsNullOrEmpty(at); at = Path.GetDirectoryName(at)) if (has(at)) return true;
+        return false;
+    }
+
     /// <summary>La misma ruta, con <paramref name="from"/> cambiado por <paramref name="to"/> (un destino que volvió en otra raíz).</summary>
     public static string Rebase(string from, string to, string path) =>
         IsUnder(from, path) ? Path.Combine(to, Path.GetRelativePath(from, path)) : path;

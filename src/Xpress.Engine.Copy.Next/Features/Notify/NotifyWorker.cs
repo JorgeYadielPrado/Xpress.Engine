@@ -2,6 +2,7 @@ using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
+using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
@@ -53,6 +54,12 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         routes.Observe<SourceGone>(f => Send(f.Job, new SourceRemoved(Now, f.Job, f.Path, f.Recycled)));
         routes.Observe<SourceStays>(f => Send(f.Job, new SourceKept(Now, f.Job, f.Path, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
         routes.Observe<TargetSynced>(OnSynced);
+        routes.Observe<DeliveredChanged>(f =>
+        {
+            if (!f.Outside) return;   // lo de una tirada lo cuenta ella, con lo que no era de la sesión
+            foreach (var m in f.Moved) hub.Publish(new FileMoved(Now, default, f.Target, m.From, m.To, m.Length));
+            foreach (var d in f.Gone) hub.Publish(new FileDeleted(Now, default, f.Target, d.Path, d.Length));
+        });
         routes.Observe<FailedBack>(f => Send(f.Job, new FailedRequeued(Now, f.Job, f.Target, f.Files, f.Auto)));
         routes.Observe<NoRoomCut>(f => Send(f.Job, new FilesNoRoom(Now, f.Job, f.Target, f.Files, f.Bytes)));
         routes.Observe<Requeued>(f => Send(f.Job, new NoRoomRequeued(Now, f.Job, f.Target, f.Files, f.Bytes, f.Auto)));

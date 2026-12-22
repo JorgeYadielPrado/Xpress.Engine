@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
@@ -44,6 +45,7 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 
         routes.Fact<FilesPlanned>(OnPlanned);
         routes.Fact<PlanSynced>(OnSynced);
+        routes.Fact<ChangeEnded>((f, turn) => On(f.Target, t => Look(f.Target, t, turn)));        // pudo dejar sitio
         routes.Fact<PlanSifted>((f, turn) =>
         {
             if (!_held.TryPeek(out var held) || held.Plan.Scan != f.Scan || !held.Sifting) return;
@@ -147,12 +149,13 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
             held.Syncing = true;   // le toca: todo lo de antes ya está contado, y lo de después espera
             turn.Publish(new SyncDue(held.Plan, Views(sync.Scopes.Keys)));
         }
-        if (held is { Sifted: false, Sifting: false })
+        if (!held.Measured) return;
+        if (!held.Sifting)
         {
             held.Sifting = true;
             turn.Publish(new SiftDue(held.Plan, _targets.Where(t => t.Value.Online).ToDictionary(t => t.Key, t => t.Value.Root)));
         }
-        if (!held.Measured || !held.Sifted) return;
+        if (!held.Sifted) return;
         _held.Dequeue();
         var plan = held.Plan;
         _admitting = plan.Job;

@@ -39,6 +39,10 @@ internal enum TextKey
     CloneOnlyCopies,
     CloneSourceEmpty,
     MoveOnlyCopies,
+    TargetNotConnected,
+    BeingCopied,
+    PathOutsideTarget,
+    PathNotReserved,
 }
 
 /// <summary>

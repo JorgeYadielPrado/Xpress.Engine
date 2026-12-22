@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -19,6 +20,8 @@ internal sealed class PauseFeature
     {
         routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine, f.Config.SessionMarker), turn, force: true)], turn));
         routes.Fact<TargetReadiness>((f, turn) => Change(f.Target, p => p.WithReadiness(f.Online, f.Marked), turn));
+        routes.Fact<ChangeStarted>((f, turn) => Change(f.Target, p => p.WithChange(1), turn));
+        routes.Fact<ChangeEnded>((f, turn) => Change(f.Target, p => p.WithChange(-1), turn));
         routes.Command<PauseTarget>((c, turn) => Change(c.Target, p => p.Pause(c.At), turn));
         routes.Command<ResumeTarget>((c, turn) => Change(c.Target, p => p.Resume(), turn));
         routes.Command<PauseAll>((_, turn) => SetEngine(true, turn));

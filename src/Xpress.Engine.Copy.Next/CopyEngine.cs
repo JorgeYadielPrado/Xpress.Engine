@@ -71,7 +71,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         [.. (await _parts.Inbox.AskAsync(new ListTargets()).ConfigureAwait(false)).Select(Target)];
 
     /// <summary>El destino de un id (el que traen los eventos).</summary>
-    public CopyTarget Target(TargetId id) => new(id, _parts.Inbox, _jobs);
+    public CopyTarget Target(TargetId id) => new(id, _parts.Inbox, _jobs, _parts.Disk);
 
     /// <summary>Copia unas rutas (ficheros o carpetas) a unos destinos. Encola y vuelve al momento.</summary>
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions? options = null)

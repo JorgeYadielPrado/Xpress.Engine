@@ -500,7 +500,40 @@ y APFS no pasa. Mover, el Espejo y la limpieza de parciales decían que lo habí
 - Sincronizar reconoce por su nombre un fichero con acentos que cambió de carpeta: lo mueve, no lo copia otra vez.
 
 Pruebas: `Oracle/Scenarios/AccentedNamesScenarios` (disco exFAT real, solo macOS, solo el motor nuevo).
+**Pendiente de explicar (21-12-2026, 22:45):** tres pasadas seguidas de la batería fallaron en las tres pruebas que
+leen de la imagen exFAT; las nueve siguientes, con el mismo código, pasaron. El registro de macOS no dice nada claro.
+Si vuelve, el fallo ya enseña los eventos del motor.
+
 **El motor viejo sigue con el fallo**: no pierde nada, pero dice que quitó lo que sigue ahí.
+
+## F10: que otro toque el disco mientras se copia
+
+El motor no sabe quién lo toca (un explorador, la app, el Finder). Tres cosas, en `CopyTarget`:
+
+- `ChangeAsync(rutas)`: permiso para borrar, renombrar o mover algo del destino. Se niega si algo de ahí se copia o
+  espera turno (o espera, con `waitForOpen`). Mientras dura, ese destino termina el fichero que escribe y no empieza
+  otro; los demás siguen. Al cerrarlo, el motor mira el disco: lo que falta deja de contar y lo renombrado cuenta en
+  su ruta nueva. Quien lo pide no dice qué borró.
+- `RefreshAsync()`: lo mismo para lo que cambió otro programa. El motor no vigila el disco por su cuenta.
+- `Structure.Within(carpeta)`: soltar dentro de una carpeta del destino.
+
+| Regla | Dueño |
+|---|---|
+| Si se puede tocar una ruta | **Changes** |
+| No empezar ficheros mientras tanto | **Pause** |
+| Si algo «ya está», también cuando otro lo toca | **Repeats**, justo antes de que el lote entre |
+| Qué hay en el destino, y avisar de lo que ya no está (`DeliveredChanged`) | **Inventory** |
+
+Ante la duda (el disco no contesta o se fue), sigue contando.
+
+| Test viejo | Escenario |
+|---|---|
+| `DeleteWhileCopyingTests`, `DeleteDoesNotStallPlanningTests` | `ChangeScenarios` |
+| `DeleteCancelTests` (esperar a lo cancelado) | `What_is_being_copied_cannot_be_touched_until_it_ends` |
+| `RecopyTests` (borrar y volver a tirar) | `Dropped_again_while_…`, `What_another_program_deleted_…` |
+
+**Diferencia con el motor viejo:** allí el destino se paraba a mitad del fichero mientras se borraba; aquí termina el
+que escribe. **Pendiente:** el «no se cobra dos veces» de `RecopyTests` va con la foto y el historial (F11).
 
 ## Pendiente de medir: 2 GB a 3 discos
 

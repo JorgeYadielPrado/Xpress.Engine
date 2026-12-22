@@ -14,6 +14,13 @@ public sealed class AccentedNamesScenarios
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static IEngineUnderTest Create() => Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup());
+    /// <summary>Termina así; si no, el fallo dice todo lo que vio el motor (una vez falló a ratos y no se supo por qué).</summary>
+    private static async Task EndsAsync(IEngineUnderTest engine, IJobUnderTest job, Outcome expected)
+    {
+        var done = await Task.WhenAny(job.Completion, Task.Delay(Timeout, Ct)) == job.Completion ? await job.Completion : null;
+        Assert.True(done == expected, $"Esperado {expected}\nTerminó {done?.ToString() ?? "no"}\n{string.Join('\n', engine.Seen)}");
+    }
+
     private const string Untouchable = "\u0958.txt";   // ni compuesto ni descompuesto vuelve a ser el que se escribió
 
     [Fact]
@@ -78,7 +85,7 @@ public sealed class AccentedNamesScenarios
         await using var engine = Create();
         var job = engine.Copy([Path.Combine(disk.Root, "Show")], [await engine.AddTargetAsync(a.Path)], new CopySetup { Move = true });
 
-        Assert.Equal(new Outcome(2, 0, 0, 0, Removed: 2), await job.Completion.WaitAsync(Timeout, Ct));
+        await EndsAsync(engine, job, new Outcome(2, 0, 0, 0, Removed: 2));
         Assert.Empty(disk.Listed(""));
         Assert.Equal(2, Assertions.Files(a.Path).Count);
     }
@@ -93,7 +100,7 @@ public sealed class AccentedNamesScenarios
         await using var engine = Create();
         var job = engine.Copy([Path.Combine(disk.Root, "Show")], [await engine.AddTargetAsync(a.Path)], new CopySetup { Move = true });
 
-        Assert.Equal(new Outcome(1, 0, 0, 0, Kept: 1), await job.Completion.WaitAsync(Timeout, Ct));
+        await EndsAsync(engine, job, new Outcome(1, 0, 0, 0, Kept: 1));
         Assert.Single(disk.Listed("Show"));
     }
 
@@ -113,10 +120,12 @@ public sealed class AccentedNamesScenarios
         engine.Pause(target);
         var first = engine.Copy([here], [target]);
         var second = engine.Copy([samePath ? Assert.Single(disk.Listed("Show")) : Path.Combine(disk.Root, "Show")], [target]);
+        await second.Completion.WaitAsync(Timeout, Ct);                      // con el primero aún esperando
         engine.Resume(target);
 
-        Assert.Equal(new Outcome(1, 0, 0, 0), await first.Completion.WaitAsync(Timeout, Ct));
-        Assert.Equal(new Outcome(0, 1, 0, 0), await second.Completion.WaitAsync(Timeout, Ct));
+        await EndsAsync(engine, first, new Outcome(1, 0, 0, 0));
+        await EndsAsync(engine, second, new Outcome(0, 1, 0, 0));
+        Assert.Equal(samePath ? "AlreadyQueued" : "AlreadyOnTarget", Assert.Single(await second.EventsAsync(), e => e.Kind == "FileSkipped").Code);
         Assert.Equal(["Canción.txt"], Assertions.Files(a.Path).Select(f => f.Normalize()));
     }
 

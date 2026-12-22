@@ -23,11 +23,11 @@ internal sealed class HeldPlan(FilesPlanned plan)
     public bool Syncing { get; set; }
     public bool Measured { get; set; }
 
-    /// <summary>Se pidió ver qué está repetido (<see cref="FilesPlanned.Policy"/>).</summary>
+    /// <summary>Se pidió ver qué hace falta copiar de verdad: lo último antes de entrar.</summary>
     public bool Sifting { get; set; }
 
-    /// <summary>Ya se sabe qué está repetido (o no hay que mirarlo).</summary>
-    public bool Sifted { get; set; } = plan.Policy is null;
+    /// <summary>Ya se sabe.</summary>
+    public bool Sifted { get; set; }
 }
 
 /// <summary>El espacio de un destino y lo que espera sitio en él.</summary>

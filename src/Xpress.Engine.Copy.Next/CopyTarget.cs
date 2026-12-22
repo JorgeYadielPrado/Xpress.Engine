@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
@@ -19,12 +20,14 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
 {
     private readonly IInbox _inbox;
     private readonly JobStarter _jobs;
+    private readonly DiskCheck _disk;
 
-    internal CopyTarget(TargetId id, IInbox inbox, JobStarter jobs)
+    internal CopyTarget(TargetId id, IInbox inbox, JobStarter jobs, DiskCheck disk)
     {
         Id = id;
         _inbox = inbox;
         _jobs = jobs;
+        _disk = disk;
     }
 
     /// <summary>Su id: el que llevan los eventos.</summary>
@@ -152,6 +155,24 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
 
     /// <summary>Las rutas, relativas a su raíz, que la sesión dejó en él.</summary>
     public Task<IReadOnlyList<string>> DeliveredAsync() => _inbox.AskAsync(new GetDelivered(Id));
+
+    /// <summary>
+    /// Mira en el disco si sigue ahí todo lo que la sesión dejó, y contesta lo que hay: lo que otro programa borró
+    /// deja de contar. El motor no lo mira solo; se pide cuando algo cambió por fuera.
+    /// </summary>
+    public Task<InventoryTotals> RefreshAsync() => _disk.RunAsync(Id, null, []);
+
+    /// <summary>
+    /// Pide tocar unas rutas suyas (relativas) mientras el motor copia. Falla si algo de ahí se copia o espera turno;
+    /// con <paramref name="waitForOpen"/>, espera a que termine (tras cancelarlo, por ejemplo).
+    /// </summary>
+    public Task<TargetChange> ChangeAsync(IReadOnlyList<string> paths, bool waitForOpen = false, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.PathOutsideTarget, "");
+        List<string> items = [.. paths.Select(p => ChangeRules.Normalize(p) ?? throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.PathOutsideTarget, p))];
+        return TargetChange.StartAsync(new ChangeTicket(Id, items, waitForOpen), _inbox, _disk, cancel);
+    }
 
     // ───────── identidad ─────────
 

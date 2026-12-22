@@ -66,4 +66,8 @@
   <data name="Reason_AlreadyOnTarget" xml:space="preserve"><value>Ya está en este destino, en {0}.</value></data>
   <data name="Reason_PathTaken" xml:space="preserve"><value>Otro fichero de esta sesión ya está en esa ruta.</value></data>
   <data name="Reason_Replaced" xml:space="preserve"><value>Otro fichero tirado después ocupa su ruta.</value></data>
+  <data name="TargetNotConnected" xml:space="preserve"><value>El destino no está conectado.</value></data>
+  <data name="BeingCopied" xml:space="preserve"><value>'{0}' se está copiando o espera su turno.</value></data>
+  <data name="PathOutsideTarget" xml:space="preserve"><value>'{0}' no es una ruta de dentro del destino.</value></data>
+  <data name="PathNotReserved" xml:space="preserve"><value>'{0}' no está entre las rutas que se pidieron.</value></data>
 </root>

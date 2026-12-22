@@ -1,8 +1,8 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
-using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -53,7 +53,7 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
         On<TargetRestored>(routes);
         On<TargetCameBack>(routes);
         On<MarkerPlaced>(routes);
-        On<TargetSynced>(routes);
+        On<DeliveredChanged>(routes);
         On<WorkRemoved>(routes);
         On<NoRoomDropped>(routes);
         On<SourceGone>(routes);

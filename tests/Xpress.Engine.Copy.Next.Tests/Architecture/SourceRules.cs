@@ -35,6 +35,20 @@ internal static partial class SourceRules
     {
     };
 
+    /// <summary>
+    /// Hechos que traen una regla consigo: solo reaccionan a ellos sus dueños. Si otra feature los necesita, casi
+    /// siempre es que la regla se está repitiendo; si no, se apunta aquí con su porqué.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Owners = new Dictionary<string, string[]>
+    {
+        // Mientras otro toca un destino: Pause no lo deja empezar y Repeats no da nada por copiado.
+        ["ChangeStarted"] = ["Pause", "Repeats"],
+        // Y al acabar, además, NoRoom mira si quedó sitio.
+        ["ChangeEnded"] = ["Pause", "Repeats", "NoRoom"],
+        // Lo que borró o movió una tirada: la cuenta de lo entregado, la de la tirada y los avisos. Los demás escuchan DeliveredChanged.
+        ["TargetSynced"] = ["Inventory", "Jobs", "Notify"],
+    };
+
     private static readonly string[] ForbiddenInRules =
         ["await ", "async ", "lock (", "Task", "System.IO", "File.", "Directory.", "Thread", "TimeProvider", "GetUtcNow", "Channel"];
 
@@ -63,6 +77,11 @@ internal static partial class SourceRules
                 foreach (var token in ForbiddenInRules.Where(t => code.Contains(t, StringComparison.Ordinal)))
                     yield return $"{file.Path}: las reglas son puras y usan '{token.Trim()}'.";
         }
+
+        foreach (var file in files.Where(f => f.Feature is not null))
+            foreach (var (fact, owners) in Owners)
+                if (!owners.Contains(file.Feature) && Regex.IsMatch(Code(file.Text), $@"\b(Fact|Observe|On)<{fact}>"))
+                    yield return $"{file.Path}: reacciona a '{fact}', que es cosa de {string.Join(", ", owners)}; ¿se repite una regla?";
 
         // Una feature solo ve de otra sus comandos y hechos (*Messages.cs), nunca su estado ni sus trabajadores.
         var privateTypes = files

@@ -36,6 +36,9 @@ internal sealed record KnownFile(string Relative, string Source, long Length, Da
 /// </summary>
 internal sealed class TargetFiles
 {
+    /// <summary>Lo que otros tocan en ese destino.</summary>
+    public TouchedPaths Touched { get; init; } = new();
+
     private readonly Dictionary<string, KnownFile> _byPath = new(Paths.Comparer);
     private readonly Dictionary<(string Name, long Length), Dictionary<Throw, List<string>>> _byKind = [];
 
@@ -69,7 +72,24 @@ internal sealed class TargetFiles
         if (file.Before is { } before) Add(before);
     }
 
-    public void Forget(string relative) => Take(relative);
+    /// <summary>Lo entregado en esa ruta ya no está. Si otro va hacia ella, sigue yendo.</summary>
+    public void Forget(string relative)
+    {
+        if (At(relative) is not { } file) return;
+        if (file.State == KnownState.Delivered) Take(relative);
+        else _byPath[file.Relative] = file with { Before = null };
+    }
+
+    /// <summary>Lo entregado está en otras rutas. Primero salen todos: dos pueden haberse cambiado el nombre.</summary>
+    public void Move(IReadOnlyList<SyncMove> moves)
+    {
+        var moved = moves.Select(m => (m.To, File: Delivered(m.From))).ToList();
+        foreach (var move in moves) Forget(move.From);
+        foreach (var (to, file) in moved)
+            if (file is not null && At(to) is not { State: KnownState.Open }) Put(file with { Relative = to });
+    }
+
+    private KnownFile? Delivered(string relative) => At(relative) is not { } file ? null : file.State == KnownState.Delivered ? file : file.Before;
 
     private void Add(KnownFile file)
     {
@@ -95,4 +115,34 @@ internal sealed class TargetFiles
     public static string NameOf(string relative) => Paths.Fold(Path.GetFileName(relative)).ToUpperInvariant();
 
     private static (string, long) Kind(string relative, long length) => (NameOf(relative), length);
+}
+
+/// <summary>
+/// Las rutas que alguien toca por fuera en un destino. Mientras las toca, de lo que haya en ellas no se puede decir
+/// que ya está: se omitiría y se borraría justo después. Cuando acaba, se mira en el disco.
+/// </summary>
+internal sealed class TouchedPaths
+{
+    private readonly Dictionary<string, int> _now = new(Paths.Comparer);
+    private readonly HashSet<string> _ever = new(Paths.Comparer);
+
+    public void Begin(IEnumerable<string> items)
+    {
+        foreach (var item in items)
+        {
+            _now[item] = _now.GetValueOrDefault(item) + 1;
+            _ever.Add(item);
+        }
+    }
+
+    public void End(IEnumerable<string> items)
+    {
+        foreach (var item in items) if (--_now[item] == 0) _now.Remove(item);
+    }
+
+    /// <summary>Alguien la está tocando.</summary>
+    public bool IsNow(string relative) => _now.Count > 0 && Paths.IsAt(_now.ContainsKey, relative);
+
+    /// <summary>Alguien la tocó en la sesión: lo que se viera antes ahí hay que volver a mirarlo.</summary>
+    public bool IsDoubtful(string relative) => _ever.Count > 0 && Paths.IsAt(_ever.Contains, relative);
 }

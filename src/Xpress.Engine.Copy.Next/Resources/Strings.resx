@@ -66,4 +66,8 @@
   <data name="Reason_AlreadyOnTarget" xml:space="preserve"><value>It is already on this target, at {0}.</value></data>
   <data name="Reason_PathTaken" xml:space="preserve"><value>Another file of this session is already at that path.</value></data>
   <data name="Reason_Replaced" xml:space="preserve"><value>Another file dropped later takes its path.</value></data>
+  <data name="TargetNotConnected" xml:space="preserve"><value>The target is not connected.</value></data>
+  <data name="BeingCopied" xml:space="preserve"><value>'{0}' is being copied or waiting its turn.</value></data>
+  <data name="PathOutsideTarget" xml:space="preserve"><value>'{0}' is not a path inside the target.</value></data>
+  <data name="PathNotReserved" xml:space="preserve"><value>'{0}' was not among the paths that were asked for.</value></data>
 </root>

@@ -1,8 +1,9 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Changes;
+using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Session;
-using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -11,28 +12,37 @@ namespace Xpress.Engine.Copy.Next.Features.Repeats;
 
 /// <summary>
 /// Sabe qué ficheros de la sesión hay o van hacia cada destino, y decide con eso cada lote que va a entrar
-/// (<see cref="RepeatRules"/>). Lo que ya se entregó se vuelve a mirar en el disco solo si de ello depende algo.
+/// (<see cref="RepeatRules"/>). Lo que ya se entregó se vuelve a mirar en el disco solo si de ello depende algo. Es
+/// la única que decide si algo «ya está», también cuando otro toca el destino.
 /// </summary>
 internal sealed class RepeatsFeature
 {
     private readonly Dictionary<TargetId, TargetFiles> _targets = [];
-    private readonly Dictionary<long, FilesPlanned> _checking = [];
+    private readonly Dictionary<long, SiftDue> _checking = [];
+    private readonly HashSet<long> _stale = [];   // alguien empezó a tocar algo mientras se miraba
 
     public void Register(Routes routes)
     {
         routes.Fact<TargetRegistered>((f, _) => _targets[f.Id] = new TargetFiles());
         routes.Fact<TargetRetired>((f, _) => _targets.Remove(f.Id));
-        routes.Fact<SessionRenewed>((f, _) => _targets[f.Target] = new TargetFiles());
+        routes.Fact<SessionRenewed>((f, _) => _targets[f.Target] = new TargetFiles { Touched = _targets[f.Target].Touched });
         routes.Fact<TargetRestored>((f, _) =>
         {
             foreach (var file in f.Saved.Delivered.Where(d => d.LastWriteUtc is not null))
                 _targets[f.Target].Put(new KnownFile(file.Path, file.Source, file.Length, file.LastWriteUtc!.Value, default, null, KnownState.Delivered));
         });
-        routes.Fact<TargetSynced>((f, _) =>
+        routes.Fact<DeliveredChanged>((f, _) =>
         {
-            if (!_targets.TryGetValue(f.Outcome.Target, out var files)) return;
-            foreach (var gone in f.Outcome.Deleted.Select(d => d.Path).Concat(f.Outcome.Moved.Select(m => m.From))) files.Forget(gone);
+            if (!_targets.TryGetValue(f.Target, out var files)) return;
+            foreach (var gone in f.Gone) files.Forget(gone.Path);
+            files.Move(f.Moved);
         });
+        routes.Fact<ChangeStarted>((f, _) =>
+        {
+            Known(f.Target)?.Touched.Begin(f.Items);
+            _stale.UnionWith(_checking.Keys);
+        });
+        routes.Fact<ChangeEnded>((f, _) => Known(f.Target)?.Touched.End(f.Items));
         routes.Fact<FilesAdmitted>((f, _) =>
         {
             foreach (var file in f.Files.Where(x => x.Skip == ReasonCode.AlreadyThere))
@@ -49,7 +59,9 @@ internal sealed class RepeatsFeature
         routes.Fact<SiftDue>(OnDue);
         routes.Command<ThereChecked>((c, turn) =>
         {
-            if (_checking.Remove(c.Scan, out var plan)) Sift(plan, (target, relative) => c.There.Contains((target, relative)), turn);
+            if (!_checking.Remove(c.Scan, out var due)) return;
+            if (_stale.Remove(c.Scan)) OnDue(due, turn);
+            else Sift(due.Plan, (target, relative) => c.There.Contains((target, relative)), turn);
         });
         routes.Request<PreviewChecks, IReadOnlyList<ThereCheck>>((r, _) => RepeatRules.Checks(r.Files, default, r.Policy, Known, r.Online));
         routes.Request<PreviewSift, IReadOnlyList<PlannedFile>>((r, _) => RepeatRules.Sift(r.Files, default, r.Policy, Known, (t, p) => r.There.Contains((t, p)), []));
@@ -79,21 +91,29 @@ internal sealed class RepeatsFeature
     private void OnDue(SiftDue due, Turn turn)
     {
         var plan = due.Plan;
-        var checks = RepeatRules.Checks(plan.Files, plan.Job, plan.Policy!, Known, due.Online);
+        IReadOnlyList<ThereCheck> checks = [.. RepeatRules.Doubtful(plan.Files, Known, due.Online),
+            .. plan.Policy is { } policy ? RepeatRules.Checks(plan.Files, plan.Job, policy, Known, due.Online) : []];
         if (checks.Count == 0)
         {
             // Nada entregado de lo que dependa, o el disco no está: vale lo que dice la sesión.
             Sift(plan, (_, _) => true, turn);
             return;
         }
-        _checking[plan.Scan] = plan;
-        turn.Run(new CheckThere(plan.Scan, checks, plan.Policy!.Tolerance));
+        _checking[plan.Scan] = due;
+        turn.Run(new CheckThere(plan.Scan, checks, plan.Policy?.Tolerance ?? TimeSpan.Zero));
     }
 
-    private void Sift(FilesPlanned plan, Func<TargetId, string, bool> isThere, Turn turn)
+    private void Sift(FilesPlanned plan, Func<TargetId, string, bool> wasThere, Turn turn)
     {
+        bool IsThere(TargetId target, string relative) => wasThere(target, relative) && Known(target)?.Touched.IsNow(relative) != true;
+        var fresh = RepeatRules.Recheck(plan.Files, Known, IsThere);
+        if (plan.Policy is not { } policy)
+        {
+            turn.Publish(new PlanSifted(plan.Scan, fresh));   // va a rutas ya decididas: lo repetido no cuenta
+            return;
+        }
         var outdated = new List<(TargetId Target, TransferId Id)>();
-        var files = RepeatRules.Sift(plan.Files, plan.Job, plan.Policy!, Known, isThere, outdated);
+        var files = RepeatRules.Sift(fresh, plan.Job, policy, Known, IsThere, outdated);
         foreach (var group in outdated.GroupBy(o => o.Target))
         {
             List<TransferId> ids = [.. group.Select(o => o.Id).Distinct()];

@@ -9,12 +9,13 @@ namespace Xpress.Engine.Copy.Next.Features.Pause;
 /// <param name="Engine">Pausa general del motor.</param>
 /// <param name="Offline">Desconectado: una pausa forzada en el acto, que no se ve como pausa.</param>
 /// <param name="Unmarked">Aún sin su marca de sesión: no empieza nada hasta que quede.</param>
-internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Offline = false, bool Unmarked = false)
+/// <param name="Changing">Cuántos lo están tocando por fuera: no empieza nada, y lo que escribe termina.</param>
+internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Offline = false, bool Unmarked = false, int Changing = 0)
 {
     public static PauseRules Running(bool enginePaused, bool unmarked = false) => new(false, false, enginePaused, Unmarked: unmarked);
 
     /// <summary>Puede empezar un fichero nuevo.</summary>
-    public bool CanStartFile => !Engine && !Now && !NextFile && !Offline && !Unmarked;
+    public bool CanStartFile => !Engine && !Now && !NextFile && !Offline && !Unmarked && Changing == 0;
 
     /// <summary>Lo que está escribiendo tiene que parar ya.</summary>
     public bool MustStop => Engine || Now || Offline;
@@ -30,6 +31,8 @@ internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Off
     public PauseRules Resume() => this with { Now = false, NextFile = false };
 
     public PauseRules WithEngine(bool paused) => this with { Engine = paused };
+
+    public PauseRules WithChange(int more) => this with { Changing = Changing + more };
 
     public PauseRules WithReadiness(bool online, bool marked) => this with { Offline = !online, Unmarked = !marked };
 }

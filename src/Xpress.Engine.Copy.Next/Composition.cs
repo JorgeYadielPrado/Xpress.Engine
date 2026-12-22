@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
 using Xpress.Engine.Copy.Next.Features.Failures;
@@ -35,6 +36,7 @@ internal sealed class Composition
     public required JournalWorker Journal { get; init; }
     public required ProbeKit Probes { get; init; }
     public required SyncPreview Preview { get; init; }
+    public required DiskCheck Disk { get; init; }
     public required Coordinator Coordinator { get; init; }
     public required BackgroundWork Work { get; init; }
     public required EventHub<CopyEvent> Events { get; init; }
@@ -64,6 +66,7 @@ internal sealed class Composition
         new MemoryFeature(memory).Register(routes);
         new TargetsFeature(options.SessionMarkerValidity).Register(routes);
         new ConnectionFeature(options.Timings).Register(routes);
+        new ChangesFeature().Register(routes);
         new PauseFeature().Register(routes);
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
@@ -112,6 +115,7 @@ internal sealed class Composition
             Journal = journal,
             Probes = probes,
             Preview = new SyncPreview(inbox, volumes, options.CopyEmptyFiles, culture),
+            Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, fault),
             Work = work,
             Events = events,

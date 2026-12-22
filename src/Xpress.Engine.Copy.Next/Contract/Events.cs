@@ -31,10 +31,10 @@ internal sealed record NoRoomRequeued(DateTimeOffset At, JobId JobId, TargetId T
 /// <summary>Lo que falló hacia un destino vuelve a copiarse en una tirada nueva: a mano o, con <paramref name="Auto"/>, porque volvió.</summary>
 internal sealed record FailedRequeued(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, bool Auto) : CopyEvent(At);
 
-/// <summary>Un fichero que sobraba se borró del destino (espejo, sincronizar o diferencias).</summary>
+/// <summary>Un fichero ya no está en el destino: sobraba (espejo, sincronizar o diferencias) o lo quitó otro (tirada 0).</summary>
 internal sealed record FileDeleted(DateTimeOffset At, JobId JobId, TargetId TargetId, string Path, long Length) : CopyEvent(At);
 
-/// <summary>Un fichero que estaba en otro sitio del destino se movió al suyo.</summary>
+/// <summary>Un fichero está en otra ruta del destino: lo movió la tirada a su sitio, u otro lo cambió (tirada 0).</summary>
 internal sealed record FileMoved(DateTimeOffset At, JobId JobId, TargetId TargetId, string From, string To, long Length) : CopyEvent(At);
 
 /// <summary>Mover: el origen ya estaba en todos sus destinos y se quitó (del todo o a la papelera).</summary>

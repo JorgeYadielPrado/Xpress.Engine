@@ -18,19 +18,30 @@ internal sealed class InventoryFeature
     {
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sesión nueva: lo entregado se olvida
-        routes.Fact<TargetSynced>((f, _) =>
+        routes.Fact<TargetSynced>((f, turn) =>
         {
             if (!_targets.TryGetValue(f.Outcome.Target, out var inventory)) return;
-            foreach (var move in f.Outcome.Moved) inventory.Move(move.From, move.To);
-            foreach (var file in f.Outcome.Deleted) inventory.Forget(file.Path);
+            Tell(f.Outcome.Target, inventory.Report(f.Outcome.Deleted.Select(d => d.Path), f.Outcome.Moved), outside: false, turn);
         });
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var (id, inventory) in _targets) f.Draft.Of(id).Delivered = inventory.ToSave();
         });
         routes.Request<GetSources, IReadOnlyList<(string, string)>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? [.. i.Sources()] : []);
+        routes.Request<GetPresent, IReadOnlyList<Present>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.At(r.Items) : []);
+        routes.Request<ReportDisk, InventoryTotals>((r, turn) =>
+        {
+            if (!_targets.TryGetValue(r.Target, out var inventory)) return new(0, 0);
+            Tell(r.Target, inventory.Report(r.Gone, r.Moved), outside: true, turn);
+            return new(inventory.Files, inventory.Bytes);
+        });
         routes.Request<GetInventory, InventoryTotals>(OnGet);
         routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.Delivered() : []);
+    }
+
+    private static void Tell(TargetId target, (IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved) changed, bool outside, Turn turn)
+    {
+        if (changed.Gone.Count + changed.Moved.Count > 0) turn.Publish(new DeliveredChanged(target, changed.Gone, changed.Moved, outside));
     }
 
     private void OnEnded(TransferEnded fact, Turn turn)
