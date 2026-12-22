@@ -103,6 +103,18 @@ internal sealed record SourceSwitched(string From, string To, FolderPair Folders
 /// <summary>Una tirada se canceló (lo suyo abierto termina después).</summary>
 internal sealed record JobCancelled(JobId Job) : IFact;
 
+/// <summary>
+/// Un destino no contesta: se colgó en varios ficheros seguidos. Lo que le falta falla ya: uno a uno serían horas, y la tirada
+/// tiene que terminar y decirlo.
+/// </summary>
+internal sealed record TargetHung(TargetId Target) : IFact;
+
+/// <summary>Una operación que se había dado por colgada contestó por fin.</summary>
+internal sealed record LateAnswer(TargetId Target) : ICommand;
+
+/// <summary>Un destino que no contestaba vuelve a contestar: lo que falló por eso se puede copiar.</summary>
+internal sealed record TargetAnswers(TargetId Target) : IFact;
+
 /// <summary>Un destino se canceló entero (sus transferencias terminan después): deja de contar para lo que se mueve.</summary>
 internal sealed record TargetCancelled(TargetId Target) : IFact;
 

@@ -37,10 +37,8 @@ internal sealed class RetryFeature(JobIds ids)
                 foreach (var path in failed.Where(p => f.Ids.Contains(p.Value.Id)).Select(p => p.Key).ToList()) failed.Remove(path);
         });
         routes.Fact<SessionRenewed>((f, _) => _failed.Remove(f.Target));
-        routes.Fact<TargetCameBack>((f, turn) =>
-        {
-            if (_failed.TryGetValue(f.Target, out var failed) && failed.Values.Any(x => !x.Permanent)) Retry(f.Target, ids.Next(), auto: true, turn);
-        });
+        routes.Fact<TargetCameBack>((f, turn) => Again(f.Target, turn));
+        routes.Fact<TargetAnswers>((f, turn) => Again(f.Target, turn));
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var (id, failed) in _failed)
@@ -65,6 +63,12 @@ internal sealed class RetryFeature(JobIds ids)
         });
         routes.Request<RetryFailed, bool>((r, turn) =>
             _failed.TryGetValue(r.Target, out var failed) && failed.Count > 0 && Retry(r.Target, r.Job, auto: false, turn));
+    }
+
+    /// <summary>El destino vuelve a servir: lo que falló por él se copia solo.</summary>
+    private void Again(TargetId target, Turn turn)
+    {
+        if (_failed.TryGetValue(target, out var failed) && failed.Values.Any(x => !x.Permanent)) Retry(target, ids.Next(), auto: true, turn);
     }
 
     private void Forget(TargetId target, string relative)

@@ -30,7 +30,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
 
     private async Task<TargetSeen> LookAsync(TargetLook look)
     {
-        var (answered, seen) = await kit.TryAsync(() => See(look)).ConfigureAwait(false);
+        var (answered, seen) = await kit.AskAgainAsync((nameof(WatchTargets), look.Root), () => See(look)).ConfigureAwait(false);
         return answered && seen is not null ? seen : new TargetSeen(look.Target, RootAnswer.Unknown, false, null, false);
     }
 
@@ -49,8 +49,10 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
         var until = kit.Time.GetUtcNow() + kit.Timings.DeviceProbeWindow;
         while (true)
         {
-            var (answered, responds) = await kit.TryAsync(() => devices.At(check.Root).Presence.Responds(check.Root)).ConfigureAwait(false);
-            if (!answered || !responds)
+            var (answered, responds) = await kit.AskAgainAsync((nameof(CheckDevice), check.Root), () => devices.At(check.Root).Presence.Responds(check.Root)).ConfigureAwait(false);
+            // No contestar no es haberse ido: está colgado. Quien se va lo dice, o lo nota la vigilancia de cada segundo.
+            if (!answered) break;
+            if (!responds)
             {
                 kit.Inbox.Post(new DeviceChecked(check.Target, Responds: false));
                 return;

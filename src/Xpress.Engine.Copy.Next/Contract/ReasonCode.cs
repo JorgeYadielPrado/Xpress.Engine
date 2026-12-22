@@ -102,6 +102,9 @@ internal enum ReasonCode
     /// <summary>Un disco que ayuda no lo pudo leer: lo lee el original, sin gastar un intento.</summary>
     HelperMismatch,
 
+    /// <summary>Su destino no contesta: ya se colgó en varios ficheros seguidos, y este no se intentó.</summary>
+    TargetHung,
+
     /// <summary>El dispositivo no dejó leer su marca de sesión (ocupado): no se sabe si es uno que vuelve. Se vuelve a intentar.</summary>
     MarkerUnreadable,
 

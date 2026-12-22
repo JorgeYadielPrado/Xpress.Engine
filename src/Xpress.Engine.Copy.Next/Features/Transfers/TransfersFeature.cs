@@ -65,6 +65,14 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             foreach (var parked in _state.Parked.Values) f.Stock.Waits(parked.Transfer.Id);   // a que se corte el que ocupa su ruta
         });
         routes.Fact<StuckFound>(OnStuck);
+        routes.Fact<TargetHung>((f, turn) =>
+        {
+            foreach (var (id, _) in _state.Open.Where(o => o.Value.Info.TargetId == f.Target).ToList())
+            {
+                if (!_state.Running.Contains(id)) End(id, Ending.Failed, ReasonCode.TargetHung, null, turn);
+                else if (!_state.Cancelling.Contains(id) && _state.Hanging.Add(id)) turn.Run(new StopTransfer(id));
+            }
+        });
         routes.Command<SourceIsNow>((c, turn) => Resize(c.Id, c.Length, turn));
     }
 
@@ -197,6 +205,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             End(failed.Id, Ending.Skipped, ReasonCode.Replaced, null, turn);
             return;
         }
+        if (_state.Hanging.Contains(failed.Id))
+        {
+            End(failed.Id, Ending.Failed, ReasonCode.TargetHung, null, turn);
+            return;
+        }
         if (!_state.Open.TryGetValue(failed.Id, out var open)) return;
         _state.Running.Remove(failed.Id);
         turn.Publish(new TransferRequeued(open.Info));
@@ -276,6 +289,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         _state.Running.Remove(id);
         _state.Cancelling.Remove(id);
         _state.Replaced.Remove(id);
+        _state.Hanging.Remove(id);
         var parked = _state.Parked.Where(p => p.Value.Transfer.Id == id).Select(p => (TransferId?)p.Key).FirstOrDefault();
         if (parked is { } running) _state.Parked.Remove(running);
         turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: parked is null, transfer.LastWriteUtc));

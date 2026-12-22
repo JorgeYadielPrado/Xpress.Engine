@@ -6,6 +6,29 @@ namespace Xpress.Engine.Copy.Next.Core;
 /// </summary>
 internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWork Abandoned, EngineTimings Timings, TimeProvider Time)
 {
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<object, Task> _asked = new();
+
+    /// <summary>
+    /// Como <see cref="TryAsync"/>, a algo que se pregunta cada poco. Con la vez anterior aún sin contestar se espera
+    /// a esa; si tampoco contesta, no se pregunta otra. Cada pregunta colgada se queda con un hilo, y en una noche serían miles.
+    /// </summary>
+    /// <param name="about">Qué se pregunta, y a quién.</param>
+    public async Task<(bool Answered, T? Value)> AskAgainAsync<T>(object about, Func<T> probe)
+    {
+        if (_asked.TryGetValue(about, out var before) && !before.IsCompleted)
+        {
+            try { await before.WaitAsync(Timings.ProbeTimeout, Time).ConfigureAwait(false); }
+            catch (TimeoutException) { return (false, default); }
+        }
+        var asking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _asked[about] = asking.Task;
+        return await TryAsync(() =>
+        {
+            try { return probe(); }
+            finally { asking.TrySetResult(); }
+        }).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Corre una sonda con plazo (<see cref="EngineTimings.ProbeTimeout"/>, o <paramref name="limit"/>). Si no contesta, se abandona y
     /// se sigue vigilando aparte. Un error de disco es una respuesta: el valor vacío.

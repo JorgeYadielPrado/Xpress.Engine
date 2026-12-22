@@ -21,13 +21,24 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         CheckRoot();
         return _device.Writer.Start(to.Destination, expected, mode);
-    }, late => late.Discard()).ConfigureAwait(false);
+    }, late =>
+    {
+        late.Discard();
+        Answered();
+    }).ConfigureAwait(false);
+
+    /// <summary>Lo que se dio por colgado contestó: el destino vuelve a servir.</summary>
+    private void Answered() => io.Inbox.Post(new LateAnswer(to.Target));
 
     /// <summary>Uno pequeño: el aparato lo copia entero de una vez, y no se asegura.</summary>
     public async Task CopyWholeAsync(string source, CancellationToken token)
     {
         await io.Guard.RunAsync(CheckRoot).ConfigureAwait(false);
-        _part = await io.Guard.RunAsync(CopyAsync(), late => late.Discard(), expected).ConfigureAwait(false);
+        _part = await io.Guard.RunAsync(CopyAsync(), late =>
+        {
+            late.Discard();
+            Answered();
+        }, expected).ConfigureAwait(false);
         io.Meter.Wrote(to.Target, to.Id, (int)expected, expected);
 
         async Task<IPart> CopyAsync()
@@ -56,6 +67,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
             {
                 late?.Invoke();
                 _part!.Discard();
+                Answered();
             }, data.Length).ConfigureAwait(false);
         io.Meter.Wrote(to.Target, to.Id, data.Length, offset + data.Length);
         _unsecured += data.Length;
@@ -84,7 +96,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         var bytes = _unsecured;
         _unsecured = 0;
-        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure, bytes: bytes).ConfigureAwait(false);
+        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure, Answered, bytes).ConfigureAwait(false);
     }
 
     /// <summary>Le da su nombre.</summary>

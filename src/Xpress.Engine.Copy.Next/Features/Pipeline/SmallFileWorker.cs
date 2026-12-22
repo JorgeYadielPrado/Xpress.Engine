@@ -35,7 +35,26 @@ internal sealed class SmallFileWorker(PipelineContext io)
         catch (Exception e)
         {
             io.Note(e);
-            await FileWriting.FailedAsync(io, to, writing, write.Source, e).ConfigureAwait(false);
+            await FileWriting.FailedAsync(io, to, writing, write.Source, await WhoAsync(e, write.Source).ConfigureAwait(false)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Leer y escribir van juntos: si no contestó, se mira cuál de los dos fue. Sin eso, un origen colgado parecería el destino.</summary>
+    private async Task<Exception> WhoAsync(Exception e, string source)
+    {
+        if (e is not AbandonedException hung || io.Closing.IsCancellationRequested) return e;
+        try
+        {
+            await io.Guard.RunAsync(() => Look(source)).ConfigureAwait(false);
+            return e;
+        }
+        catch (AbandonedException)
+        {
+            return new SourceStalledException(hung.Detail);
+        }
+        catch (Exception)
+        {
+            return e;
         }
     }
 

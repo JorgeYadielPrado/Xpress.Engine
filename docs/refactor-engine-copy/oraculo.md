@@ -786,3 +786,16 @@ llega. Y que ir lento, esperar a un disco, la pausa, la cola o suspender el equi
 `EngineOptions.PauseLimit`: pasado ese tiempo el motor quita la pausa, sigue copiando y avisa (`PauseExpired`). De serie, sin
 límite. Vale para la de un destino, la general y la de un disco de origen, cada una con su cuenta; se cambia en marcha con
 `SetPauseLimit`. `PauseLimitTests`.
+
+## Un disco colgado no estorba ni acumula (22-12-2026, solo el nuevo)
+
+Está, pero no contesta. `HungDiskScenarios`:
+
+- **Tres ficheros distintos seguidos** en los que se cuelga, y se deja de intentar con él: lo que le falta falla ya (`TargetHung`) y la
+  tirada termina. Uno a uno serían horas. Un fichero que entre pone la cuenta a cero. Si algo de lo colgado contesta por fin
+  (`LateAnswer`), o el disco vuelve, lo que falló se copia solo.
+- **Un origen que no contesta** no se le achaca al destino: primero se mira el origen, como en un corte de red.
+- **No contestar no es haberse ido:** gasta intento. En el viejo cuenta como desconectado, y la tirada quedaría abierta sin fin.
+- **Las preguntas no se acumulan:** con la anterior sin contestar se espera a esa; si tampoco contesta, no se hace otra.
+- **Recorrer lo tirado tiene plazo:** si en `StallTimeout` no aparece nada más, lo de ese disco falla y se sigue con lo demás y con las
+  tiradas de detrás. Una carpeta enorme no se corta: avanza. Si quien no contesta es un destino, se sigue sin mirar qué tiene.

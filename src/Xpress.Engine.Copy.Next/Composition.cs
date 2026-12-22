@@ -87,7 +87,6 @@ internal sealed class Composition
         new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
         new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
-        new PlanningWorker(inbox, work, scanner, options.PlanBatch, closing.Token).Register(routes);
         new AlreadyThereFeature(targets, targets).Register(routes);
         new AdmissionFeature().Register(routes);
         new NoRoomFeature(targets, options.Timings, ids).Register(routes);
@@ -110,6 +109,7 @@ internal sealed class Composition
         var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
         var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
+        new PlanningWorker(probes, scanner, options.PlanBatch, options.StallTimeout, closing.Token).Register(routes);
         new FailuresWorker(probes, devices).Register(routes);
         new ConnectionWorker(probes, devices).Register(routes);
         var finder = new SourceFinder(probes, volumes, devices, options.StallTimeout);

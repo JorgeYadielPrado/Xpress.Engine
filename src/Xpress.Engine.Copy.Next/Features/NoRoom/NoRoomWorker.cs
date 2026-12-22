@@ -10,7 +10,7 @@ internal sealed class NoRoomWorker(ProbeKit kit, IDevices devices)
     private async Task MeasureAsync(MeasureFree measure)
     {
         var free = await Task.WhenAll(measure.Looks.Select(async look =>
-            (look, (await kit.TryAsync(() => devices.At(look.Root).Presence.FreeSpace(look.Root)).ConfigureAwait(false)).Value))).ConfigureAwait(false);
+            (look, (await kit.AskAgainAsync((nameof(MeasureFree), look.Root), () => devices.At(look.Root).Presence.FreeSpace(look.Root)).ConfigureAwait(false)).Value))).ConfigureAwait(false);
         kit.Inbox.Post(new FreeMeasured(measure.Ticket, free));
     }
 }

@@ -31,7 +31,9 @@ internal sealed class FileReading(PipelineContext io)
         catch (Exception e)
         {
             io.Note(e);
-            failure = order.Original is null || io.Closing.IsCancellationRequested ? e : new ReasonException(ReasonCode.HelperMismatch);
+            failure = io.Closing.IsCancellationRequested ? e
+                : order.Original is not null ? new ReasonException(ReasonCode.HelperMismatch)
+                : e is AbandonedException hung ? new SourceStalledException(hung.Detail) : e;
         }
         finally
         {

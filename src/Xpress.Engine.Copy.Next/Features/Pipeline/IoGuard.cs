@@ -9,6 +9,9 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// </summary>
 internal sealed class AbandonedException(ReasonCode code, string? detail) : ReasonException(code, detail);
 
+/// <summary>Lo que no contestó es el origen, no el destino.</summary>
+internal sealed class SourceStalledException(string? detail) : ReasonException(ReasonCode.Stalled, detail);
+
 /// <summary>
 /// El plazo de cada operación de disco (<see cref="EngineOptions.StallTimeout"/>). Lo que no responde se
 /// abandona: el intento falla con <see cref="ReasonCode.Stalled"/> y se reintenta, y la operación colgada

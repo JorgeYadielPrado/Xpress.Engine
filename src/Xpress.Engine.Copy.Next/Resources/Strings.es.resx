@@ -35,6 +35,7 @@
   <data name="UnbufferedChunkAlignment" xml:space="preserve"><value>Escribir sin caché: el trozo tiene que ser múltiplo de 4096 bytes.</value></data>
   <data name="Reason_UnbufferedNotSupported" xml:space="preserve"><value>El dispositivo no admite escribir sin caché: hay que escribir en él con caché.</value></data>
   <data name="Reason_MarkerUnreadable" xml:space="preserve"><value>No se pudo leer la marca de sesión de «{0}» (el dispositivo está ocupado): vuelve a intentarlo.</value></data>
+  <data name="Reason_TargetHung" xml:space="preserve"><value>El destino no contesta: este fichero no se intentó.</value></data>
   <data name="JobFinished" xml:space="preserve"><value>La tirada ya terminó: no se le puede añadir nada.</value></data>
   <data name="Reason_DiskFull" xml:space="preserve"><value>No hay espacio en el destino.</value></data>
   <data name="Reason_FileTooLarge" xml:space="preserve"><value>El fichero es demasiado grande para el sistema de ficheros del destino.</value></data>

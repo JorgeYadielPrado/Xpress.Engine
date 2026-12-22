@@ -26,6 +26,13 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     // Los que esperan su próximo intento.
     private readonly HashSet<TransferId> _retrying = [];
 
+    /// <summary>Ficheros seguidos en los que se cuelga un destino antes de dejar de intentarlo con él.</summary>
+    internal const int HangsAllowed = 3;
+
+    // En cuáles se colgó cada destino sin que entrara ninguno entre medias, y con qué destinos se dejó de intentar.
+    private readonly Dictionary<TargetId, HashSet<TransferId>> _hangs = [];
+    private readonly HashSet<TargetId> _hung = [];
+
     // Fallos que esperan a saber si su destino sigue ahí, por destino.
     private readonly Dictionary<TargetId, List<AttemptFailed>> _inDoubt = [];
 
@@ -56,6 +63,12 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
             if (_inDoubt.Remove(f.Target, out var held)) foreach (var fact in held) WaitForDevice(fact, turn);
         });
         routes.Command<SourceProbed>(OnProbed);
+        routes.Command<LateAnswer>((c, turn) =>
+        {
+            _hangs.Remove(c.Target);
+            if (_hung.Remove(c.Target)) turn.Publish(new TargetAnswers(c.Target));
+        });
+        routes.Fact<TargetCameBack>((f, _) => Works(f.Target));
         routes.Fact<TakingStock>((f, _) =>
         {
             foreach (var id in _retrying) f.Stock.Waits(id);
@@ -165,6 +178,7 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var id = fact.Transfer.Id;
+        if (fact.Ending == Ending.Completed) Works(fact.Transfer.TargetId);
         _retrying.Remove(id);
         if (_attempts.Remove(id)) turn.CancelTimer(new RetryKey(id));
         if (_inDoubt.TryGetValue(fact.Transfer.TargetId, out var doubted)) doubted.RemoveAll(f => f.Transfer.Id == id);
@@ -188,9 +202,12 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         var info = fact.Transfer;
         var (retries, delays) = _policies.GetValueOrDefault(info.JobId, (0, []));
         var attempt = _attempts.GetValueOrDefault(info.Id) + 1;
-        if (fact.Permanent || attempt > retries)
+        var hung = fact is { Code: ReasonCode.Stalled, Network: false };   // el destino; un origen que no contesta no es culpa suya
+        var last = hung && IsHung(info);
+        if (fact.Permanent || attempt > retries || last)
         {
             turn.Publish(new GaveUp(info.Id, fact.Code, fact.Detail, fact.Permanent));
+            if (last) turn.Publish(new TargetHung(info.TargetId));
             return;
         }
         _attempts[info.Id] = attempt;
@@ -202,6 +219,26 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
             _retrying.Add(info.Id);
             turn.After(delay, new RetryDue(info.Id), new RetryKey(info.Id));
         }
+    }
+
+    private void Works(TargetId target)
+    {
+        _hangs.Remove(target);
+        _hung.Remove(target);
+    }
+
+    /// <summary>
+    /// Se cuelga con este fichero. Contesta si ya son demasiados seguidos (distintos: el motor no insiste con el mismo, pasa al
+    /// siguiente). Lo que se le mande después tiene una oportunidad, y con uno más que se cuelgue se deja otra vez.
+    /// </summary>
+    private bool IsHung(TransferInfo info)
+    {
+        if (!_hangs.TryGetValue(info.TargetId, out var files)) _hangs[info.TargetId] = files = [];
+        files.Add(info.Id);
+        if (files.Count < HangsAllowed) return false;
+        files.Remove(info.Id);
+        _hung.Add(info.TargetId);
+        return true;
     }
 
     /// <summary>La clave de la espera de un reintento en el temporizador central.</summary>

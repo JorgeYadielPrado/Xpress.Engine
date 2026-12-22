@@ -24,6 +24,9 @@ internal sealed class TransfersState
     /// <summary>Canceladas mientras se copiaban: terminan como canceladas cuando su escritura conteste.</summary>
     public HashSet<TransferId> Cancelling { get; } = [];
 
+    /// <summary>Su destino no contesta: fallan en cuanto se corten.</summary>
+    public HashSet<TransferId> Hanging { get; } = [];
+
     /// <summary>Tiradas canceladas: lo que aún se planifique de ellas nace cancelado.</summary>
     public HashSet<JobId> CancelledJobs { get; } = [];
 

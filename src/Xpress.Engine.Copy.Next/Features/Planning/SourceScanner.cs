@@ -1,3 +1,5 @@
+using Xpress.Engine.Copy.Next.Features.Jobs;
+
 
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 
@@ -10,63 +12,99 @@ internal sealed record Scanned(IReadOnlyList<ScannedFile> Files, IReadOnlyList<S
 /// </summary>
 internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFilter filter)
 {
+    public string VolumeOf(string path) => volumes.RootOf(path);
+
     /// <param name="batch">Cada cuántos ficheros se entrega un lote a <paramref name="flush"/> (null: todo al final).</param>
-    public Scanned Scan(ScanSources scan, int? batch, Action<IReadOnlyList<ScannedFile>> flush, CancellationToken stop)
+    /// <param name="progress">Dónde se apunta lo visto; null, si nadie lo vigila.</param>
+    public Scanned Scan(ScanSources scan, int? batch, Action<IReadOnlyList<ScannedFile>> flush, CancellationToken stop, ScanProgress? progress = null)
     {
-        var files = new List<ScannedFile>();
-        var failures = new List<ScanFailure>();
-        var folders = new List<ScannedFolder>();
-        foreach (var file in scan.Fixed ?? [])
+        progress ??= new ScanProgress();
+        foreach (var file in scan.Fixed ?? []) ScanFixed(file, scan, progress, stop);
+        // Todo lo tirado, en un solo orden. Una carpeta, por lo que lleva dentro.
+        foreach (var thrown in scan.Paths.OrderBy(p => PlaceOf(p, progress), NaturalOrder.Instance))
+        {
+            ScanPath(thrown, scan, progress, stop, () =>
+            {
+                if (batch is { } size && progress.Files.Count >= size) flush(Take(progress));
+            });
+        }
+        progress.Path = null;
+        return new Scanned(Take(progress), [.. progress.Failures], [.. progress.Folders]);
+    }
+
+    /// <summary>Lo visto y aún sin entregar.</summary>
+    public static IReadOnlyList<ScannedFile> Take(ScanProgress progress)
+    {
+        var files = new List<ScannedFile>(progress.Files.Count);
+        while (progress.Files.TryDequeue(out var file)) files.Add(file);
+        return files;
+    }
+
+    private void ScanFixed(FixedFile file, ScanSources scan, ScanProgress progress, CancellationToken stop)
+    {
+        progress.Start(file.Source);
+        var seen = devices.At(file.Source).Files.Look(file.Source);
+        stop.ThrowIfCancellationRequested();
+        if (seen is null && file.Known is null)
+        {
+            progress.Failures.Enqueue(new ScanFailure(file.Source, ReasonCode.SourceMissing, null));
+            progress.Done[file.Source] = true;
+            return;
+        }
+        var source = seen is { } there
+            ? new SourceFile(file.Source, there.Length, there.LastWriteUtc ?? default, volumes.RootOf(file.Source))
+            : new SourceFile(file.Source, file.Known!.Length, file.Known.LastWriteUtc, file.Known.Volume ?? volumes.RootOf(file.Source));
+        var placed = scan.Targets.Where(t => file.Only?.Contains(t.Id) != false).Select(t => PlaceAt(t, file.Relative, scan.LookAtTargets, progress)).ToList();
+        stop.ThrowIfCancellationRequested();   // si se dejó por colgado, lo que diga ya no vale
+        progress.Files.Enqueue(new ScannedFile(source, placed));
+        progress.Done[file.Source] = true;
+    }
+
+    private void ScanPath(string thrown, ScanSources scan, ScanProgress progress, CancellationToken stop, Action added)
+    {
+        progress.Start(thrown);
+        var device = devices.At(thrown).Files;
+        var isFolder = device.FolderExists(thrown);
+        var isThere = isFolder || device.Look(thrown) is not null;
+        stop.ThrowIfCancellationRequested();
+        if (!isThere)
+        {
+            progress.Failures.Enqueue(new ScanFailure(thrown, ReasonCode.SourceMissing, null));
+            progress.Done[thrown] = true;
+            return;
+        }
+        var volume = volumes.RootOf(thrown);
+        try
+        {
+            foreach (var source in Expand(thrown, isFolder, volume, scan.Strict, progress))
+            {
+                if (progress.Before.Contains(source.FullPath)) continue;
+                var placed = scan.Targets.Select(t => Place(t, scan, volume, thrown, isFolder, source, progress)).ToList();
+                stop.ThrowIfCancellationRequested();
+                progress.Files.Enqueue(new ScannedFile(source, placed));
+                progress.SeenHere.Enqueue(source.FullPath);
+                added();
+            }
+        }
+        catch (Exception e) when (scan.Strict && e is IOException or UnauthorizedAccessException)
         {
             stop.ThrowIfCancellationRequested();
-            var seen = devices.At(file.Source).Files.Look(file.Source);
-            if (seen is null && file.Known is null)
-            {
-                failures.Add(new ScanFailure(file.Source, ReasonCode.SourceMissing, null));
-                continue;
-            }
-            var source = seen is { } there
-                ? new SourceFile(file.Source, there.Length, there.LastWriteUtc ?? default, volumes.RootOf(file.Source))
-                : new SourceFile(file.Source, file.Known!.Length, file.Known.LastWriteUtc, file.Known.Volume ?? volumes.RootOf(file.Source));
-            files.Add(new ScannedFile(source, [.. scan.Targets.Where(t => file.Only?.Contains(t.Id) != false)
-                .Select(t => PlaceAt(t, file.Relative, scan.LookAtTargets))]));
+            progress.Failures.Enqueue(new ScanFailure(thrown, ReasonCode.Other, e.Message));   // hay algo que no se pudo ver
         }
-        foreach (var thrown in scan.Paths.OrderBy(PlaceOf, NaturalOrder.Instance))   // todo lo tirado, en un solo orden
-        {
-            stop.ThrowIfCancellationRequested();
-            var device = devices.At(thrown).Files;
-            var isFolder = device.FolderExists(thrown);
-            if (!isFolder && device.Look(thrown) is null)
-            {
-                failures.Add(new ScanFailure(thrown, ReasonCode.SourceMissing, null));
-                continue;
-            }
-            var volume = volumes.RootOf(thrown);
-            if (isFolder) folders.Add(new ScannedFolder(thrown, volume));
-            try
-            {
-                foreach (var source in Expand(thrown, isFolder, volume, scan.Strict))
-                {
-                    stop.ThrowIfCancellationRequested();
-                    files.Add(new ScannedFile(source, [.. scan.Targets.Select(t => Place(t, scan, volume, thrown, isFolder, source))]));
-                    if (batch is not { } size || files.Count < size) continue;
-                    flush(files);
-                    files = [];
-                }
-            }
-            catch (Exception e) when (scan.Strict && e is IOException or UnauthorizedAccessException)
-            {
-                failures.Add(new ScanFailure(thrown, ReasonCode.Other, e.Message));   // hay algo que no se pudo ver
-            }
-        }
-        return new Scanned(files, failures, folders);
+        if (isFolder) progress.Folders.Enqueue(new ScannedFolder(thrown, volume));
+        progress.Done[thrown] = true;
     }
 
     /// <summary>Por dónde se ordena lo tirado: una carpeta, por lo que lleva dentro.</summary>
-    private string PlaceOf(string thrown) => devices.At(thrown).Files.FolderExists(thrown) ? DevicePath.Join(thrown, "") : thrown;
+    private string PlaceOf(string thrown, ScanProgress progress)
+    {
+        progress.Path = thrown;
+        progress.Beat();
+        return devices.At(thrown).Files.FolderExists(thrown) ? DevicePath.Join(thrown, "") : thrown;
+    }
 
     /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor. En una carpeta, los que deja el filtro.</summary>
-    private IEnumerable<SourceFile> Expand(string thrown, bool isFolder, string volume, bool strict)
+    private IEnumerable<SourceFile> Expand(string thrown, bool isFolder, string volume, bool strict, ScanProgress progress)
     {
         var device = devices.At(thrown);
         if (!isFolder)
@@ -75,19 +113,27 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             yield break;
         }
         var found = (device.Tree?.Files(thrown, strict ? TreeLook.EverythingOrFail : TreeLook.Everything, filter) ?? [])
-            .Where(f => !Paths.IsEngineFile(f.Path))
+            .Where(f =>
+            {
+                progress.Beat();   // una carpeta enorme tarda, pero avanza
+                return !Paths.IsEngineFile(f.Path);
+            })
             .OrderBy(f => DevicePath.Relative(thrown, f.Path), NaturalOrder.Instance);
         foreach (var file in found) yield return new SourceFile(file.Path, file.Length, file.LastWriteUtc ?? default, volume, thrown);
     }
 
-    private Placement Place(ScanTarget target, ScanSources scan, string volume, string thrown, bool isFolder, SourceFile source) =>
-        PlaceAt(target, StructureRules.Relative(target.Structure, scan.OnlyFiles, volume, thrown, isFolder, source.FullPath), scan.LookAtTargets);
+    private Placement Place(ScanTarget target, ScanSources scan, string volume, string thrown, bool isFolder, SourceFile source, ScanProgress progress) =>
+        PlaceAt(target, StructureRules.Relative(target.Structure, scan.OnlyFiles, volume, thrown, isFolder, source.FullPath), scan.LookAtTargets, progress);
 
-    private Placement PlaceAt(ScanTarget target, string relative, bool look)
+    private Placement PlaceAt(ScanTarget target, string relative, bool look, ScanProgress progress)
     {
         var destination = DevicePath.Join(target.Root, relative);
+        if (!look || !target.Online) return new Placement(target.Id, relative, destination, null);
+        progress.Asking = target;
+        progress.Beat();
+        var seen = devices.At(destination).Files.Look(destination);
+        progress.Asking = null;
         // Sin fecha no se sabe si es el mismo: se copia.
-        Stamp? existing = look && target.Online && devices.At(destination).Files.Look(destination) is { LastWriteUtc: { } date } there ? new Stamp(there.Length, date) : null;
-        return new Placement(target.Id, relative, destination, existing);
+        return new Placement(target.Id, relative, destination, seen is { LastWriteUtc: { } date } there ? new Stamp(there.Length, date) : null);
     }
 }
