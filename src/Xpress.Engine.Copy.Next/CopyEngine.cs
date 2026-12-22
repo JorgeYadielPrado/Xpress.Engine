@@ -29,6 +29,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly bool _recycles;
     private readonly JobStarter _jobs;
+    private readonly DeviceRegistrar _registrar;
     private int _disposed;
 
     private CopyEngine(EngineOptions options, EngineServices services)
@@ -37,6 +38,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         _recycles = services.RecycleBin is not null;
         _parts = Composition.Build(options, services, Fault);
         _jobs = new JobStarter(_parts.Inbox, _parts.Ids);
+        _registrar = new DeviceRegistrar(_parts.Probes, _parts.Devices, _parts.Blocks.Chunk);
     }
 
     public static CopyEngine Create(EngineOptions? options = null, EngineServices? services = null) =>
@@ -84,23 +86,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// </param>
     public async Task<CopyTarget> AddTargetAsync(string root, TargetConfig? config = null, DeviceData? data = null)
     {
-        var full = _parts.Devices.Existing(root);
-        var device = _parts.Devices.Make(full, data ?? DeviceData.Unknown);
-        var identity = device.Data.Identity;
-        config = (config ?? new TargetConfig()).On(device);
-        if (!config.CanWrite(config.WriteMode, _parts.Blocks.Chunk)) throw Texts.Error(m => new ArgumentException(m), TextKey.UnbufferedChunkAlignment);
-        var marker = device.Marker.Look(full).Session;
-        var markedAt = marker is null ? null : device.Marker.WrittenAt(full);
-        // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen
-        // allí sus ficheros (el coordinador no hace E/S).
-        IReadOnlyList<TargetId> evidenced = [];
-        if (marker is null && !identity.IsEmpty)
-        {
-            var candidates = await _parts.Inbox.AskAsync(new FindByIdentity(identity)).ConfigureAwait(false);
-            evidenced = [.. candidates.Where(c => device.HasAny(full, c.Sample)).Select(c => c.Target)];
-        }
-        var request = new RegisterTarget(device, config, marker, markedAt, evidenced);
-        return Target(await _parts.Inbox.AskAsync(request).ConfigureAwait(false));
+        return Target(await _registrar.AddAsync(root, config ?? new TargetConfig(), data ?? DeviceData.Unknown).ConfigureAwait(false));
     }
 
     /// <summary>Los destinos registrados, en orden de alta (sin los retirados).</summary>

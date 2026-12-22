@@ -15,6 +15,21 @@ internal enum Arrival
     New,
 }
 
+/// <summary>El aparato que llega.</summary>
+/// <param name="Marker">La sesión de su marca.</param>
+/// <param name="MarkerValid">Esa marca aún vale para seguir con una sesión que este motor no tiene.</param>
+internal sealed record Newcomer(string Root, Guid? Marker, bool MarkerValid, DeviceIdentity Identity)
+{
+    /// <summary>El destino de su marca figura en otra raíz, y ya no está allí.</summary>
+    public bool Moved { get; init; }
+
+    /// <summary>Trae una marca estropeada: es de una copia nuestra, no se sabe de cuál.</summary>
+    public bool Damaged { get; init; }
+
+    /// <summary>Los destinos con ficheros suyos en él.</summary>
+    public IReadOnlyCollection<TargetId> Evidenced { get; init; } = [];
+}
+
 /// <summary>La decisión de un registro.</summary>
 /// <param name="Target">El destino que es (con <see cref="Arrival.Same"/> o <see cref="Arrival.Back"/>).</param>
 /// <param name="Displaced">Un destino conectado en esa raíz que resulta ser otro dispositivo: se da por desconectado.</param>
@@ -53,17 +68,14 @@ internal enum Verdict
 /// </summary>
 internal static class TargetDoor
 {
-    public static Registration Decide(
-        IReadOnlyDictionary<TargetId, Target> targets,
-        string root,
-        Guid? marker,
-        bool markerValid,
-        DeviceIdentity identity,
-        IReadOnlyCollection<TargetId> evidenced)
+    public static Registration Decide(IReadOnlyDictionary<TargetId, Target> targets, Newcomer device)
     {
-        // 1. Su marca: es ese destino. Desconectado, vuelve (esté donde esté); conectado en esa raíz, es él.
+        var (root, marker, markerValid, identity) = device;
+        // 1. Su marca: es ese destino. Desconectado, vuelve (esté donde esté); conectado en esa raíz, es él. Si figura en
+        //    otra y ya no está allí, es que volvió antes de que nadie notara que se fue.
         var owner = marker is { } session ? targets.FirstOrDefault(t => t.Value.Session == session) : default;
         if (owner.Value is { IsConnected: false }) return new(Arrival.Back, owner.Key, ReconnectHow.Marker);
+        if (owner.Value is not null && device.Moved) return new(Arrival.Back, owner.Key, ReconnectHow.Marker, Displaced: owner.Key);
         if (owner.Value is { } found && Paths.Comparer.Equals(found.Device.Root, root)) return new(Arrival.Same, owner.Key);
 
         // 2. Un destino conectado en esa raíz: solo es él si el disco lo confirma; si no, es otro dispositivo.
@@ -78,9 +90,9 @@ internal static class TargetDoor
             }
         }
 
-        // 3. Sin marca: por identidad y ficheros presentes, solo desconectados que nunca tuvieron marca.
+        // 3. Sin marca: por identidad y ficheros presentes, solo desconectados que nunca la tuvieron, o que la traen estropeada.
         List<TargetId> candidates = marker is null && !identity.IsEmpty
-            ? [.. evidenced.Where(id => targets.TryGetValue(id, out var t) && IsCandidate(t, identity))]
+            ? [.. device.Evidenced.Where(id => targets.TryGetValue(id, out var t) && IsCandidate(t, identity, device.Damaged))]
             : [];
         if (candidates.Count == 1) return new(Arrival.Back, candidates[0], ReconnectHow.Identity, displaced);
 
@@ -96,8 +108,8 @@ internal static class TargetDoor
     }
 
     /// <summary>Puede ser el dispositivo que llega sin marca, por su identidad (luego hacen falta sus ficheros).</summary>
-    public static bool IsCandidate(Target target, DeviceIdentity identity) =>
-        !target.IsConnected && !target.OnlyByMark && target.Device.Data.Identity.Matches(identity);
+    public static bool IsCandidate(Target target, DeviceIdentity identity, bool damaged = false) =>
+        !target.IsConnected && (damaged || !target.OnlyByMark) && target.Device.Data.Identity.Matches(identity);
 
     /// <summary>
     /// El disco de esa raíz es el de <paramref name="existing"/>: si le dejó su marca, solo si la trae; si
@@ -131,7 +143,7 @@ internal static class TargetDoor
         }
         if (seen.Root == RootAnswer.Gone || !seen.MarkerRead) return Verdict.Keep;
         if (seen.Marker == target.Session) return Verdict.BackByMarker;
-        return seen.Marker is null && !target.Mark.WasEver && seen.Evidence ? Verdict.BackByPath : Verdict.Keep;
+        return seen.Marker is null && (!target.Mark.WasEver || seen.Damaged) && seen.Evidence ? Verdict.BackByPath : Verdict.Keep;
     }
 
     /// <summary>Cuenta las vueltas seguidas sin su marca (se mira solo si la dejó y se pudo leer).</summary>

@@ -112,7 +112,9 @@ internal sealed class ReconnectMonitor(IReconnectHost host, HealthMonitor health
         var same = marker == target.SessionId;
         if (!same)
         {
-            if (marker is not null || hadMarker) return;
+            if (marker is not null) return;
+            // La tuvo y no la trae: no es él, salvo que esté ahí estropeada (se sacó mientras se escribía).
+            if (hadMarker && driver is not FileSystemTargetDriver { HasDamagedMarker: true }) return;
             var (evidenceOk, evidence) = await ProbeValueAsync(() => HasEvidence(target, driver), ct).ConfigureAwait(false);
             same = evidenceOk && evidence;
         }

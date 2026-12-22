@@ -17,7 +17,8 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
     {
         routes.Request<RegisterTarget, TargetId>(OnRegister);
         routes.Request<FindByIdentity, IReadOnlyList<IdentityCandidate>>((r, _) =>
-            [.. targets.All.Where(t => TargetDoor.IsCandidate(t.Value, r.Identity)).Select(t => new IdentityCandidate(t.Key, t.Value.Proof.Files))]);
+            [.. targets.All.Where(t => TargetDoor.IsCandidate(t.Value, r.Identity, r.Damaged)).Select(t => new IdentityCandidate(t.Key, t.Value.Proof.Files))]);
+        routes.Request<WhereIsSession, string?>((r, _) => targets.All.Values.FirstOrDefault(t => t.IsConnected && t.Session == r.Session)?.Device.Root);
         routes.Request<ReconnectTarget, TextKey?>(OnReconnect);
         routes.Request<ResetSession, (Guid?, TextKey?)>(OnReset);
         routes.Request<GetSession, Guid?>((r, _) => targets.Find(r.Target)?.Session);
@@ -76,7 +77,10 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         var root = command.Device.Root;
         var identity = command.Device.Data.Identity;
         var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Now - at <= markerValidity);
-        var decision = TargetDoor.Decide(targets.All, root, command.Marker, valid, identity, command.Evidenced ?? []);
+        var decision = TargetDoor.Decide(targets.All, new Newcomer(root, command.Marker, valid, identity)
+        {
+            Moved = command.Moved, Damaged = command.Damaged, Evidenced = command.Evidenced ?? [],
+        });
         if (decision.Displaced is { } displaced) turn.Publish(new TargetDisplaced(displaced));
         switch (decision.Arrival)
         {

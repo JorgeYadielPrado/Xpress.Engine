@@ -41,12 +41,17 @@ public sealed partial class CopyEngine
         var markedUtc = marker is null ? null : driver.MarkerWrittenUtc();
         var markerValid = marker is not null && (markedUtc is not DateTime at || Clock.UtcNow - at <= Options.SessionMarkerValidity);
 
+        var damaged = driver is FileSystemTargetDriver { HasDamagedMarker: true };
+        var moved = marker is Guid session && HasMoved(session, full);
+
         Target? reattached = null;
         Target created;
         lock (Sync)
         {
             // 1. La marca de sesión manda: es ese dispositivo, con certeza (sea cual sea su edad).
             var owner = marker is Guid id ? _state.Targets.FirstOrDefault(t => t.SessionId == id) : null;
+            // Figuraba en otra ruta y ya no está allí: volvió antes de que nadie notara que se fue.
+            if (owner is { IsConnected: true } && moved && !Planner.PathComparer.Equals(owner.Root, full)) MarkDisconnected(owner);
             if (owner is { IsConnected: false })
             {
                 Reattach(owner, driver, ReconnectHow.Marker);
@@ -77,7 +82,7 @@ public sealed partial class CopyEngine
                 //    tuvieron marca, todas las claves comunes iguales y algún fichero ya completado
                 //    presente en la nueva ruta. Una sesión con marca solo se reconoce por ella.
                 var candidates = marker is null && !identity.IsEmpty
-                    ? _state.Targets.Where(t => !t.IsConnected && !HadMarker(t) && t.Identity.Matches(identity) && ReconnectMonitor.HasEvidence(t, driver)).ToList()
+                    ? _state.Targets.Where(t => !t.IsConnected && (damaged || !HadMarker(t)) && t.Identity.Matches(identity) && ReconnectMonitor.HasEvidence(t, driver)).ToList()
                     : [];
                 if (candidates.Count == 1)
                 {
@@ -111,6 +116,20 @@ public sealed partial class CopyEngine
         }
         AfterReattach(reattached!);
         return reattached!;
+    }
+
+    /// <summary>
+    /// La sesión de esa marca figura conectada en otra ruta: si allí ya no está, es que el dispositivo cambió de sitio antes de
+    /// que se notara. Si sigue, este es otro con la marca copiada. Si allí no deja leer, no se sabe: se rechaza y se reintenta.
+    /// </summary>
+    private bool HasMoved(Guid session, string full)
+    {
+        ITargetDriver? before;
+        lock (Sync) before = _state.Targets.FirstOrDefault(t => t.IsConnected && t.SessionId == session && !Planner.PathComparer.Equals(t.Root, full))?.Driver;
+        if (before is null) return false;
+        if (!before.RootExists()) return true;
+        if (!before.TryReadMarker(out var there)) throw EngineErrors.Reason(ReasonCode.MarkerUnreadable, before.Root);
+        return there != session;
     }
 
     /// <summary>

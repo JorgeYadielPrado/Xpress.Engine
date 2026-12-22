@@ -18,6 +18,7 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
         var path = PathIn(root);
         if (File.Exists(path)) File.SetAttributes(path, FileAttributes.Normal);
         File.WriteAllText(path, $"{Header}\n{session:D}\n");
+        system.Secure(path);
         system.Hide(path);
     }
 
@@ -34,18 +35,18 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
         }
     }
 
-    public (bool Read, Guid? Session) Look(string root)
+    public MarkerSeen Look(string root)
     {
         try
         {
             var path = PathIn(root);
-            if (!File.Exists(path)) return (true, null);
+            if (!File.Exists(path)) return new(true, null);
             var lines = File.ReadAllLines(path);
-            return (true, lines.Length >= 2 && lines[0] == Header && Guid.TryParse(lines[1], out var id) ? id : null);
+            return lines.Length >= 2 && lines[0] == Header && Guid.TryParse(lines[1], out var id) ? new(true, id) : new(true, null, Damaged: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return (false, null);
+            return new(false, null);
         }
     }
 }

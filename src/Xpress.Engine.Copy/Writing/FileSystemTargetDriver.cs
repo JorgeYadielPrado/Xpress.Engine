@@ -200,6 +200,11 @@ public sealed partial class FileSystemTargetDriver : ITargetDriver, ITargetBrows
     /// <inheritdoc/>
     public Guid? ReadMarker() => SessionMarker.Read(Root);
 
+    bool ITargetDriver.TryReadMarker(out Guid? marker) => SessionMarker.TryRead(Root, out marker, out _);
+
+    /// <summary>Su marca está, pero estropeada: es de una copia nuestra, no se sabe de cuál.</summary>
+    internal bool HasDamagedMarker => SessionMarker.TryRead(Root, out _, out var damaged) && damaged;
+
     /// <inheritdoc/>
     public void WriteMarker(Guid sessionId) => SessionMarker.Write(Root, sessionId);
 

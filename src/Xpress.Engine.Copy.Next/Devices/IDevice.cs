@@ -69,18 +69,22 @@ internal sealed record DeviceData
     public long? TotalBytes { get; init; }
 }
 
+/// <summary>Lo que se ve al buscar la marca de un aparato.</summary>
+/// <param name="Read">El aparato dejó leer. Si no (ocupado, desconectándose), no se sabe nada: no es lo mismo que no tenerla.</param>
+/// <param name="Session">La sesión que dice.</param>
+/// <param name="Damaged">Está, pero estropeada (se sacó mientras se escribía): es de una copia nuestra, no se sabe de cuál.</param>
+internal readonly record struct MarkerSeen(bool Read, Guid? Session, bool Damaged = false);
+
 /// <summary>La marca de sesión en la raíz de un aparato.</summary>
 internal interface IDeviceMarker
 {
-    /// <summary>
-    /// La lee. <c>Read</c> es false si el aparato no dejó leer (ocupado, desconectándose): no es lo mismo que no tener
-    /// marca. Nunca lanza.
-    /// </summary>
-    (bool Read, Guid? Session) Look(string root);
+    /// <summary>La lee. Nunca lanza.</summary>
+    MarkerSeen Look(string root);
 
     /// <summary>Cuándo se escribió, o null si no se sabe. Nunca lanza.</summary>
     DateTimeOffset? WrittenAt(string root);
 
+    /// <summary>La deja, ya asegurada en el aparato: si lo sacan un momento después, tiene que estar.</summary>
     void Write(string root, Guid session);
 }
 

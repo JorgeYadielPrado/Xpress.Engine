@@ -10,19 +10,27 @@ namespace Xpress.Engine.Copy.Next.Features.Targets;
 /// <param name="Device">El aparato que hay en esa raíz.</param>
 /// <param name="Marker">La sesión que dice la marca de su raíz (null: sin marca).</param>
 /// <param name="MarkedAt">Cuándo se escribió esa marca.</param>
+/// <param name="Moved">El destino de esa marca figura en otra raíz, y ya no está allí: es este.</param>
+/// <param name="Damaged">Su marca está estropeada.</param>
 /// <param name="Evidenced">Candidatos por identidad (<see cref="FindByIdentity"/>) con ficheros suyos en esta raíz.</param>
 internal sealed record RegisterTarget(
     IDevice Device,
     TargetConfig Config,
     Guid? Marker = null,
     DateTimeOffset? MarkedAt = null,
+    bool Moved = false,
+    bool Damaged = false,
     IReadOnlyList<TargetId>? Evidenced = null) : IRequest<TargetId>;
+
+/// <summary>Dónde está conectado el destino de esa sesión. Null: no lo hay, o no está conectado.</summary>
+internal sealed record WhereIsSession(Guid Session) : IRequest<string?>;
 
 /// <summary>Un destino desconectado que podría ser el dispositivo que llega, con lo que dejó en él (para probarlo).</summary>
 internal sealed record IdentityCandidate(TargetId Target, IReadOnlyList<(string Relative, long Length)> Sample);
 
 /// <summary>Los destinos desconectados que, sin marca, podrían ser este dispositivo por su identidad.</summary>
-internal sealed record FindByIdentity(DeviceIdentity Identity) : IRequest<IReadOnlyList<IdentityCandidate>>;
+/// <param name="Damaged">Trae una marca estropeada: también puede ser uno que la tenía.</param>
+internal sealed record FindByIdentity(DeviceIdentity Identity, bool Damaged = false) : IRequest<IReadOnlyList<IdentityCandidate>>;
 
 /// <summary>Hay un destino nuevo con esa raíz, esa configuración y esa sesión.</summary>
 /// <param name="Online">False: viene de una sesión guardada y su dispositivo no está; espera.</param>

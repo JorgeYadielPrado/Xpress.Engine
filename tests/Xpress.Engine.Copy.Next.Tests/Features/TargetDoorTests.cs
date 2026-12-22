@@ -21,7 +21,7 @@ public sealed class TargetDoorTests
 
     private static Registration Decide(Dictionary<TargetId, Target> targets, string root, Guid? marker = null,
         DeviceIdentity? identity = null, bool valid = false, params TargetId[] evidenced) =>
-        TargetDoor.Decide(targets, root, marker, valid, identity ?? DeviceIdentity.Empty, evidenced);
+        TargetDoor.Decide(targets, new Newcomer(root, marker, valid, identity ?? DeviceIdentity.Empty) { Evidenced = evidenced });
 
     [Fact]
     public void Its_marker_brings_a_disconnected_target_back_wherever_it_is()

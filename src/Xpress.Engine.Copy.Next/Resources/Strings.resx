@@ -34,6 +34,7 @@
   <data name="IsolatedChunkTooBig" xml:space="preserve"><value>Isolated read: the chunk does not fit in its RAM.</value></data>
   <data name="UnbufferedChunkAlignment" xml:space="preserve"><value>Unbuffered writing: the chunk must be a multiple of 4096 bytes.</value></data>
   <data name="Reason_UnbufferedNotSupported" xml:space="preserve"><value>The device does not support unbuffered writing: it has to be written with buffering.</value></data>
+  <data name="Reason_MarkerUnreadable" xml:space="preserve"><value>Could not read the session mark of '{0}' (the device is busy): try again.</value></data>
   <data name="JobFinished" xml:space="preserve"><value>The job already finished: nothing more can be added to it.</value></data>
   <data name="Reason_DiskFull" xml:space="preserve"><value>No space left on the target.</value></data>
   <data name="Reason_FileTooLarge" xml:space="preserve"><value>The file is too large for the target's file system.</value></data>

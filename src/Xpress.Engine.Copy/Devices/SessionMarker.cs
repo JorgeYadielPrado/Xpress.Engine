@@ -24,22 +24,33 @@ internal static class SessionMarker
         var path = PathIn(root);
         if (File.Exists(path)) File.SetAttributes(path, FileAttributes.Normal);
         File.WriteAllText(path, $"{Header}\n{sessionId:D}\n");
+        // Ya en el dispositivo: si lo sacan un momento después, la marca tiene que estar (es lo que lo reconoce).
+        Sync.FlushFile(path);
         if (OperatingSystem.IsWindows()) File.SetAttributes(path, FileAttributes.Hidden);
     }
 
     /// <summary>El id de sesión escrito en ese dispositivo, o null si no hay marca legible.</summary>
-    public static Guid? Read(string root)
+    public static Guid? Read(string root) => TryRead(root, out var session, out _) ? session : null;
+
+    /// <summary>
+    /// La lee. False si el dispositivo no dejó (ocupado, recién conectado): no se sabe si la tiene, y no es lo mismo que no
+    /// tenerla. <paramref name="damaged"/>: está, pero estropeada (se sacó mientras se escribía).
+    /// </summary>
+    public static bool TryRead(string root, out Guid? session, out bool damaged)
     {
+        (session, damaged) = (null, false);
         try
         {
             var path = PathIn(root);
-            if (!File.Exists(path)) return null;
+            if (!File.Exists(path)) return true;
             var lines = File.ReadAllLines(path);
-            return lines.Length >= 2 && lines[0] == Header && Guid.TryParse(lines[1], out var id) ? id : null;
+            if (lines.Length >= 2 && lines[0] == Header && Guid.TryParse(lines[1], out var id)) session = id;
+            else damaged = true;
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return false;
         }
     }
 

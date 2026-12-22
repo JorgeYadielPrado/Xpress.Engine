@@ -38,9 +38,9 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
     {
         var device = devices.At(look.Root);
         if (!device.Presence.RootExists(look.Root)) return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
-        var (read, marker) = look.ReadMarker ? device.Marker.Look(look.Root) : (false, null);
+        var (read, marker, damaged) = look.ReadMarker ? device.Marker.Look(look.Root) : new(false, null);
         var evidence = !look.Connected && marker is null && device.HasAny(look.Root, look.Sample);
-        return new TargetSeen(look.Target, RootAnswer.There, read, marker, evidence);
+        return new TargetSeen(look.Target, RootAnswer.There, read, marker, evidence, damaged);
     }
 
     /// <summary>Vigila el destino durante el plazo: en cuanto deja de responder, se desconectó.</summary>
