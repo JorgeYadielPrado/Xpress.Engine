@@ -74,6 +74,16 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>El destino de un id (el que traen los eventos).</summary>
     public CopyTarget Target(TargetId id) => new(id, _parts.Inbox, _jobs, _parts.Disk);
 
+    /// <summary>
+    /// La lectura de un disco de origen, para pausarla, cancelarla, darle ayuda o cambiarla a otro. El disco, como sale
+    /// en <see cref="EngineSnapshot.Readers"/>: su raíz (<c>D:\</c>, <c>/Volumes/Series</c>).
+    /// </summary>
+    public CopyReader Reader(string volume)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(volume);
+        return new CopyReader(volume, _parts.Inbox, _parts.Finder);
+    }
+
     /// <summary>Copia unas rutas (ficheros o carpetas) a unos destinos. Encola y vuelve al momento.</summary>
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions? options = null)
     {

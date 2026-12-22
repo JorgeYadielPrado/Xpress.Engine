@@ -96,6 +96,12 @@ internal enum ReasonCode
     /// <summary>Mover: no se pudo quitar el origen.</summary>
     RemoveFailed,
 
+    /// <summary>Mover: se cambió de disco de origen, y no todas sus copias salieron de este. Se queda.</summary>
+    SourceSwitched,
+
+    /// <summary>Un disco que ayuda no lo pudo leer: lo lee el original, sin gastar un intento.</summary>
+    HelperMismatch,
+
     /// <summary>El motor se cerró antes de terminar.</summary>
     EngineClosed,
 }

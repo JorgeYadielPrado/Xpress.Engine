@@ -70,4 +70,12 @@
   <data name="BeingCopied" xml:space="preserve"><value>'{0}' se está copiando o espera su turno.</value></data>
   <data name="PathOutsideTarget" xml:space="preserve"><value>'{0}' no es una ruta de dentro del destino.</value></data>
   <data name="PathNotReserved" xml:space="preserve"><value>'{0}' no está entre las rutas que se pidieron.</value></data>
+  <data name="ParallelOutOfRange" xml:space="preserve"><value>Entre 1 y {0} ficheros a la vez.</value></data>
+  <data name="ReaderFolderMissing" xml:space="preserve"><value>'{0}' no existe o no responde.</value></data>
+  <data name="ReaderSameDisk" xml:space="preserve"><value>Es el mismo disco.</value></data>
+  <data name="ReaderNothingPending" xml:space="preserve"><value>No queda nada por leer de este disco.</value></data>
+  <data name="HelperHasNothing" xml:space="preserve"><value>Ese disco no tiene ninguno de los ficheros que faltan.</value></data>
+  <data name="HelperAlreadyHelping" xml:space="preserve"><value>Ese disco ya ayuda.</value></data>
+  <data name="Reason_HelperMismatch" xml:space="preserve"><value>El disco que ayuda no lo pudo leer: lo lee el original.</value></data>
+  <data name="Reason_SourceSwitched" xml:space="preserve"><value>Se leyó de otro disco: el origen se queda.</value></data>
 </root>

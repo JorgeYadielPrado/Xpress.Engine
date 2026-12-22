@@ -62,13 +62,13 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Attem
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
-            failure = e;
+            failure = read.Original is null || io.Closing.IsCancellationRequested ? e : new ReasonException(ReasonCode.HelperMismatch);
         }
         finally
         {
-            foreach (var lane in lanes) lane.Close(stamp, failure);
+            foreach (var lane in lanes) lane.Close(read.Original ?? stamp, failure);
             pool.ReadEnded();
-            io.Inbox.Post(new SharedReadDone(read.Id));
+            io.Inbox.Post(new SharedReadDone(read.Id, Failed: failure is not null));
         }
     }
 

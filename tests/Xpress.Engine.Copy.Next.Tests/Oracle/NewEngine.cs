@@ -93,6 +93,37 @@ internal sealed class NewEngine : IEngineUnderTest
 
     public Task<bool> CancelFileAsync(TargetRef target, object id) => _engine.CancelFileAsync((TransferId)id);
 
+    public void PauseReader(string volume) => _engine.Reader(volume).Pause();
+
+    public void ResumeReader(string volume) => _engine.Reader(volume).Resume();
+
+    public Task<int> CancelReaderAsync(string volume) => _engine.Reader(volume).CancelAsync();
+
+    public void SetParallel(string volume, int parallel) => _engine.Reader(volume).SetParallel(parallel);
+
+    public async Task<(int Files, string Folder)?> AddHelperAsync(string volume, string folder)
+    {
+        try
+        {
+            var added = await _engine.Reader(volume).AddHelperAsync(folder);
+            return (added.Files, added.Helper.Folder);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or DirectoryNotFoundException) { return null; }
+    }
+
+    public async Task<Switching> SwitchAsync(string volume, string folder)
+    {
+        try
+        {
+            var done = await _engine.Reader(volume).SwitchToAsync(folder);
+            return new Switching(done.Switched, done.Files, done.FromFolder, done.ToFolder, done.Missing);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or DirectoryNotFoundException) { return new Switching(false, 0, null, null, []); }
+    }
+
+    /// <summary>La foto entera (solo el nuevo).</summary>
+    public Task<EngineSnapshot> SnapshotAsync() => _engine.SnapshotAsync();
+
     public void SetPriority(TargetRef target, int priority) => ((CopyTarget)target.Handle).SetPriority(priority);
 
     public long RamInUse => _engine.RamInUse;
@@ -304,7 +335,7 @@ internal sealed class NewEngine : IEngineUnderTest
 
     private sealed class Tapped(IoTap tap, Func<TargetId, string> rootOf) : IIoThrottle
     {
-        public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
+        public Task BeforeReadAsync(string path, int size) => tap.ReadAsync(path);
 
         public Task BeforeWriteAsync(TargetId target, int size) => tap.WriteAsync(rootOf(target));
 

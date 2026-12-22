@@ -84,6 +84,9 @@ public sealed class IoTap
     private int _reads, _writes;
 
     public Func<Task>? BeforeRead { get; init; }
+
+    /// <summary>Antes de leer un trozo, con el fichero del que se lee (después de <see cref="BeforeRead"/>).</summary>
+    public Func<string, Task>? BeforeReadOf { get; init; }
     public Func<Task>? BeforeWrite { get; init; }
 
     /// <summary>Antes de cada escritura, con la raíz del destino que escribe (después de <see cref="BeforeWrite"/>).</summary>
@@ -95,10 +98,11 @@ public sealed class IoTap
     public int Reads => Volatile.Read(ref _reads);
     public int Writes => Volatile.Read(ref _writes);
 
-    public Task ReadAsync()
+    public async Task ReadAsync(string path)
     {
         Interlocked.Increment(ref _reads);
-        return BeforeRead?.Invoke() ?? Task.CompletedTask;
+        if (BeforeRead is { } before) await before();
+        if (BeforeReadOf is { } of) await of(path);
     }
 
     public async Task WriteAsync(string root)
@@ -212,6 +216,9 @@ public sealed record Observed(string Kind, string? Code, string? Path, string? T
 
 /// <summary>Un destino registrado en el motor bajo prueba.</summary>
 public sealed record TargetRef(object Handle, string Root);
+
+/// <summary>Lo que dio cambiar de disco de origen.</summary>
+public sealed record Switching(bool Switched, int Files, string? From, string? To, IReadOnlyList<string> Missing);
 
 /// <summary>Una tirada en curso.</summary>
 public interface IJobUnderTest
@@ -338,6 +345,23 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Cancela un fichero de la lista; contesta si estaba vivo.</summary>
     Task<bool> CancelFileAsync(TargetRef target, object id);
+
+    /// <summary>Pausa o sigue la lectura de un disco de origen.</summary>
+    void PauseReader(string volume);
+
+    void ResumeReader(string volume);
+
+    /// <summary>Cancela lo que falta por leer de un disco. Contesta cuánto.</summary>
+    Task<int> CancelReaderAsync(string volume);
+
+    /// <summary>Cuántos ficheros se leen a la vez de un disco.</summary>
+    void SetParallel(string volume, int parallel);
+
+    /// <summary>Otro disco ayuda. Contesta cuántos ficheros tiene y dónde; null si no puede ayudar.</summary>
+    Task<(int Files, string Folder)?> AddHelperAsync(string volume, string folder);
+
+    /// <summary>Lo pendiente de un disco se lee de otro.</summary>
+    Task<Switching> SwitchAsync(string volume, string folder);
 
     /// <summary>Cambia la prioridad de un destino.</summary>
     void SetPriority(TargetRef target, int priority);

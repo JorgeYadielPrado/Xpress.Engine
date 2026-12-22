@@ -1,19 +1,35 @@
-# F11c — Los lectores: propuesta, sin escribir
+# F11c — Los lectores
 
-El plan junta cuatro cosas que cuestan muy distinto. Con la regla de que una feature nueva no toca todo el motor:
+Hecho el 22-12-2026. Se piden al motor con `engine.Reader(volumen)`; el volumen es el de `EngineSnapshot.Readers`.
 
-| Qué ve la persona | Dueño | Qué toca de lo que ya hay | ¿Cabe en la regla? |
-|---|---|---|---|
-| **Pausar un origen**: no empieza a leer más de ese disco; los demás siguen | **Readers** (nueva): qué orígenes están parados | Dispatch reacciona a un aviso y no elige de ese volumen, igual que ya hace con un destino en pausa | Sí |
-| **Cancelar un origen**: se cancela lo que falta de ese disco | **Readers** | Transfers cancela lo que se le pide; ya sabe hacerlo por fichero y por destino | Sí |
-| **Cambiar de origen**: lo pendiente de un disco se lee de otra carpeta con lo mismo | **Readers** comprueba que está todo y es lo mismo; **Transfers** es el dueño de la ruta de origen | Un aviso nuevo («su origen es otro») al que reaccionan Dispatch (cambia de cola) y Move (el origen que se quita es otro) | Sí, con cuidado: Move no puede borrar un origen que no se leyó |
-| **Ayudantes** y **varias lecturas a la vez** de un disco | **Dispatch** | Hoy todo descansa en «un volumen, una lectura»: la reserva de RAM, los carriles y el aviso de lectura terminada | **No.** Hay que rehacer cómo reparte Dispatch |
+| Qué ve la persona | Cómo se pide | Dueño |
+|---|---|---|
+| **Pausar un origen**: no empieza a leer más de ese disco; los demás siguen | `Pause`, `Resume` | Readers |
+| **Cancelar un origen**: se cancela lo que falta por leer de ese disco | `CancelAsync` | Transfers |
+| **Varios ficheros a la vez** del mismo disco, de 1 (por defecto) a 5 | `SetParallel` | Readers |
+| **Ayudar**: otro disco con lo mismo lee parte | `AddHelperAsync`, `RemoveHelperAsync` | Readers |
+| **Cambiar de origen**: lo pendiente se lee de otro disco con lo mismo | `SwitchToAsync` | Transfers |
 
-La última, además, está en la lista de CLAUDE.md de lo que no se implementa sin pedirlo (`MaxParallelReads`).
+## Quién decide qué
 
-**Propuesta:** F11c hace las tres primeras, en dos commits: pausar y cancelar; después, cambiar. Los ayudantes van
-aparte y solo si se piden. Si se piden, primero se parte `DispatchFeature` (333 líneas, la más grande del motor): el
-turno de cada lector en una pieza y el de cada destino en otra.
+- **Readers** guarda lo que se pidió de cada disco y qué tiene cada ayudante. No decide qué se lee.
+- **Dispatch** decide qué se lee y cuándo. Se partió en dos: `TargetTurns` (cada destino que copia por su cuenta) y
+  `ReaderTurns` (cada lector). Un disco que ayuda es otro lector de la misma cola.
+- **Transfers** es el dueño del origen de cada copia: al cambiarlo publica un solo aviso, `SourceSwitched`. Dispatch
+  cambia de cola; Failures suelta lo que esperaba al disco caído; Move, Retry y NoRoom cambian lo suyo.
 
-**Oráculo**: `ReaderControlTests` (los tres primeros casos) y `ReaderSwitchTests`. Con los ayudantes, `ReaderHelpTests`
-y el cuarto caso de `ReaderControlTests`.
+## Las reglas
+
+- Un disco nunca tiene más lecturas compartidas a la vez de las que se pidieron. Sin pedir nada, una.
+- Primero cada disco lo suyo; ayudar, con lo que le quede.
+- Una lectura de más (de un ayudante, o la segunda del mismo disco) solo es para destinos que no tienen nada que
+  escribir. Con un solo destino, o si todos reciben los mismos ficheros a la vez, ayudar no acelera nada.
+- Un ayudante solo lee lo que tiene igual: mismo nombre, tamaño y fecha (±2 s). Los pequeños que copia cada destino y
+  lo de un destino aislado no pasan por él.
+- Si un ayudante no puede leer un fichero, lo lee el original sin gastar un intento. A los tres fallos seguidos deja de
+  ayudar y se avisa (`HelperStopped`).
+- Cambiar de origen comprueba antes que está todo. Si falta algo, no cambia nada y dice qué falta. Con `ignoreDates`
+  vale una copia con otra fecha.
+- Si se estaba moviendo, no se borra ni el origen viejo ni el nuevo.
+
+Las diferencias con el motor viejo y las pruebas están en [oraculo.md](oraculo.md).

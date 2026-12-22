@@ -7,6 +7,7 @@ using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Move;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -71,6 +72,8 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         routes.Observe<Duplicated>(f => hub.Publish(new DuplicateIdentity(Now, f.NewTarget, f.Existing)));
         routes.Observe<Retrying>(f => Send(f.Transfer.JobId,
             new FileRetrying(Now, f.Transfer, f.Attempt, f.Code, Texts.Reason(f.Code, f.Detail, culture))));
+        routes.Observe<SourceSwitched>(f => hub.Publish(new ReaderSwitched(Now, f.From, f.To, f.Folders.From, f.Folders.To, f.Open.Count, f.Open.Sum(o => o.Transfer.Length))));
+        routes.Observe<HelperGaveUp>(f => hub.Publish(new HelperStopped(Now, f.Volume, f.Disk)));
         routes.Observe<PlanFinished>(OnPlanned);
         routes.Observe<JobEnded>(OnJobEnded);
     }

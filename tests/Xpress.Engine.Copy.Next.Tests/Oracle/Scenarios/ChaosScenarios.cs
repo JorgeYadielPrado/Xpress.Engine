@@ -2,7 +2,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Oracle.Scenarios;
 
 /// <summary>
 /// Intentar romper el motor (<c>StressTests</c> del viejo): pausas, cancelaciones, repetidos, tiradas nuevas,
-/// prioridades, discos que se van y vuelven y un cierre a mitad con continuación, todo al azar mientras
+/// prioridades, discos que se van y vuelven, otro disco de origen que ayuda o sustituye al primero y un cierre a mitad con continuación, todo al azar mientras
 /// copia con poca RAM. Con semilla, para repetir un fallo.
 /// </summary>
 public sealed class ChaosScenarios
@@ -36,10 +36,18 @@ public sealed class ChaosScenarios
     {
         var random = new Random(seed);
         using var src = new TempDir($"caos{seed}");
+        using var twin = new TempDir($"gemelo{seed}");   // otro disco con lo mismo: ayuda y sustituye
         using var data = new TempDir("data");
         for (var i = 0; i < 30; i++)
             src.File($"Show/T{i % 3}/f{i:00}.bin", random.Next(4) == 0 ? random.Next(1, 2_000) : random.Next(1, 1_500_000), seed: seed * 100 + i);
         var show = Path.Combine(src.Path, "Show");
+        foreach (var file in Directory.GetFiles(show, "*", SearchOption.AllDirectories))
+        {
+            var same = Path.Combine(twin.Path, Path.GetRelativePath(src.Path, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(same)!);
+            File.Copy(file, same);
+            File.SetLastWriteTimeUtc(same, File.GetLastWriteTimeUtc(file));
+        }
         var files = Directory.GetFiles(show, "*", SearchOption.AllDirectories);
         var dirs = Enumerable.Range(0, 5).Select(i => new TempDir($"caos{seed}-{i}")).ToList();
         var away = new int[dirs.Count];
@@ -50,6 +58,7 @@ public sealed class ChaosScenarios
             SharedChunk = 64 * 1024,
             Memory = new MemorySetup { SharedRam = 1024 * 1024, Native = seed % 2 == 0, KeepFreeRam = 0 },
             JournalPath = journal,
+            VolumeOf = path => path.StartsWith(twin.Path, StringComparison.Ordinal) ? twin.Path : src.Path,
             DeviceProbeWindow = TimeSpan.FromMilliseconds(50),
             Unplugged = root => dirs.FindIndex(d => d.Path == root) is >= 0 and var i && Volatile.Read(ref away[i]) == 1,
         };
@@ -67,7 +76,7 @@ public sealed class ChaosScenarios
                     await Task.Delay(random.Next(0, 4), Ct);
                     var n = random.Next(targets.Count);
                     var target = targets[n];
-                    switch (random.Next(11))
+                    switch (random.Next(engines.Name == "new" ? 15 : 11))
                     {
                         case 0: engine.Pause(target, atNextFile: random.Next(2) == 0); break;
                         case 1: engine.Resume(target); break;
@@ -89,12 +98,20 @@ public sealed class ChaosScenarios
                         case 10:
                             if (random.Next(2) == 0) engine.PauseAll(); else engine.ResumeAll();
                             break;
+                        case 11: engine.SetParallel(random.Next(2) == 0 ? src.Path : twin.Path, random.Next(1, 6)); break;
+                        case 12:
+                            if (random.Next(3) == 0) engine.PauseReader(random.Next(2) == 0 ? src.Path : twin.Path);
+                            else foreach (var disk in new[] { src, twin }) engine.ResumeReader(disk.Path);
+                            break;
+                        case 13: _ = random.Next(2) == 0 ? await engine.AddHelperAsync(src.Path, twin.Path) : await engine.AddHelperAsync(twin.Path, src.Path); break;
+                        case 14: _ = random.Next(2) == 0 ? await engine.SwitchAsync(src.Path, twin.Path) : await engine.SwitchAsync(twin.Path, src.Path); break;
                     }
                 }
                 Array.Clear(away);
                 if (!closeInTheMiddle)
                 {
                     engine.ResumeAll();
+                    foreach (var disk in new[] { src, twin }) engine.ResumeReader(disk.Path);
                     foreach (var t in targets) engine.Resume(t);
                     var all = Task.WhenAll(jobs.Select(j => j.Completion));
                     if (await Task.WhenAny(all, Task.Delay(Timeout, Ct)) != all) Assert.Fail(await StateAsync(engine, targets));

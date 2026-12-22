@@ -1,3 +1,5 @@
+using Xpress.Engine.Copy.Next.Features.Planning;
+
 namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 
 /// <summary>Cómo se copia una transferencia (lo decide la configuración de su destino).</summary>
@@ -14,7 +16,7 @@ internal enum Route
 }
 
 /// <summary>Una transferencia que espera a copiarse o se está copiando, con el volumen de su origen.</summary>
-internal sealed record Waiting(TransferInfo Info, Route Route, string Volume);
+internal sealed record Waiting(TransferInfo Info, Route Route, string Volume, DateTime LastWriteUtc = default);
 
 /// <summary>Un destino, visto por el reparto.</summary>
 internal sealed class TargetSlot(string root, TargetConfig config)
@@ -47,12 +49,28 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     public bool IsFree => CanStart && !Busy && !InRead && Lanes == 0;
 }
 
+/// <summary>Un disco de origen, visto por el reparto: cómo se quiere leer.</summary>
+internal sealed class ReaderSlot
+{
+    public bool Paused { get; set; }
+
+    /// <summary>Cuántos ficheros a la vez, de él y de cada uno que le ayuda.</summary>
+    public int Parallel { get; set; } = 1;
+
+    /// <summary>Los discos que le ayudan y lo que tiene cada uno, por la ruta del original.</summary>
+    public Dictionary<string, Dictionary<string, SourceFile>> Helpers { get; } = new(Paths.Comparer);
+}
+
 /// <summary>Una lectura compartida. Su RAM vuelve cuando el lector acabó y todos sus carriles también.</summary>
-/// <param name="disk">El disco del que lee.</param>
-internal sealed class ActiveRead(long id, string disk, int budget, IReadOnlyList<TargetId> targets)
+/// <param name="file">El fichero, por la ruta del original, y el volumen en cuya cola estaba.</param>
+/// <param name="disk">El disco del que se lee: el mismo, o uno que le ayuda.</param>
+internal sealed class ActiveRead(long id, (string Volume, string Path) file, string disk, int budget, IReadOnlyList<TargetId> targets)
 {
     public long Id { get; } = id;
+    public string Volume { get; } = file.Volume;
+    public string Path { get; } = file.Path;
     public string Disk { get; } = disk;
+    public bool Helped => !Paths.Comparer.Equals(Volume, Disk);
     public int Budget { get; } = budget;
     public IReadOnlyList<TargetId> Targets { get; } = targets;
     public int OpenLanes { get; set; } = targets.Count;
@@ -71,7 +89,13 @@ internal sealed class DispatchState(MemoryProfile memory)
     public Dictionary<string, VolumeQueue> Volumes { get; } = new(Paths.Comparer);
 
     /// <summary>Lo que espera o se está copiando: por id.</summary>
-    public Dictionary<TransferId, Waiting> Transfers { get; } = [];
+    public IReadOnlyDictionary<TransferId, Waiting> Transfers => _transfers;
+
+    /// <summary>Cuánto hay de cada volumen en <see cref="Transfers"/>.</summary>
+    public Dictionary<string, (int Files, long Bytes)> Load { get; } = new(Paths.Comparer);
+
+    private readonly Dictionary<TransferId, Waiting> _transfers = [];
+    private readonly Dictionary<string, ReaderSlot> _readers = new(Paths.Comparer);
 
     /// <summary>Las que ya empezaron a copiarse (las demás esperan en una cola).</summary>
     public HashSet<TransferId> Running { get; } = [];
@@ -91,6 +115,38 @@ internal sealed class DispatchState(MemoryProfile memory)
     // Dónde espera cada transferencia compartida o directa (su entrada en la cola de su volumen).
     private readonly Dictionary<TransferId, SourceEntry> _entries = [];
 
+    public ReaderSlot Reader(string volume)
+    {
+        if (!_readers.TryGetValue(volume, out var reader)) _readers[volume] = reader = new ReaderSlot();
+        return reader;
+    }
+
+    /// <summary>De un disco se puede empezar a leer.</summary>
+    public bool CanRead(string volume) => !_readers.TryGetValue(volume, out var reader) || !reader.Paused;
+
+    /// <summary>Una transferencia nueva, o como queda ahora una que ya estaba.</summary>
+    public Waiting Put(Waiting waiting)
+    {
+        Drop(waiting.Info.Id);
+        _transfers[waiting.Info.Id] = waiting;
+        Count(waiting, 1);
+        return waiting;
+    }
+
+    public Waiting? Drop(TransferId id)
+    {
+        if (!_transfers.Remove(id, out var waiting)) return null;
+        Count(waiting, -1);
+        return waiting;
+    }
+
+    private void Count(Waiting waiting, int sign)
+    {
+        var (files, bytes) = Load.GetValueOrDefault(waiting.Volume);
+        if (files + sign == 0) Load.Remove(waiting.Volume);
+        else Load[waiting.Volume] = (files + sign, bytes + sign * waiting.Info.Length);
+    }
+
     /// <summary>A la cola que le toca, en su sitio del orden de llegada.</summary>
     public void Enqueue(Waiting waiting)
     {
@@ -102,7 +158,7 @@ internal sealed class DispatchState(MemoryProfile memory)
             return;
         }
         if (!Volumes.TryGetValue(waiting.Volume, out var volume)) Volumes[waiting.Volume] = volume = new VolumeQueue();
-        var entry = _entries[id] = volume.Join(waiting.Info);
+        var entry = _entries[id] = volume.Join(waiting.Info, waiting.LastWriteUtc);
         if (first != 0) volume.MoveFirst(entry, first);
     }
 

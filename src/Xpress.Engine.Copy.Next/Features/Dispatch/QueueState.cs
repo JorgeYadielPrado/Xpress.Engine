@@ -4,10 +4,11 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 internal readonly record struct Member(TransferId Id, TargetId Target);
 
 /// <summary>Un fichero de origen en espera y los destinos que lo esperan.</summary>
-internal sealed class SourceEntry(string path, long length, TransferId first)
+internal sealed class SourceEntry(string path, long length, TransferId first, DateTime lastWriteUtc = default)
 {
     public string Path { get; } = path;
     public long Length { get; } = length;
+    public DateTime LastWriteUtc { get; } = lastWriteUtc;
 
     /// <summary>La primera transferencia que la trajo: su sitio en el orden de llegada.</summary>
     public TransferId First { get; } = first;
@@ -39,10 +40,10 @@ internal sealed class VolumeQueue
     private readonly Dictionary<TargetId, SortedSet<SourceEntry>> _byTarget = [];
 
     /// <summary>Entra en la cola, o vuelve a ella, en su sitio del orden de llegada.</summary>
-    public SourceEntry Join(TransferInfo info)
+    public SourceEntry Join(TransferInfo info, DateTime lastWriteUtc)
     {
         if (!_byPath.TryGetValue(info.SourcePath, out var entry))
-            _byPath[info.SourcePath] = entry = new SourceEntry(info.SourcePath, info.Length, info.Id);
+            _byPath[info.SourcePath] = entry = new SourceEntry(info.SourcePath, info.Length, info.Id, lastWriteUtc);
         entry.Join(info.Id, info.TargetId);
         if (!_byTarget.TryGetValue(info.TargetId, out var his)) _byTarget[info.TargetId] = his = new SortedSet<SourceEntry>(Order);
         his.Add(entry);

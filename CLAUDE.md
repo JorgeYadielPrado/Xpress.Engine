@@ -110,8 +110,8 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
 ## Invariantes que nunca se rompen (los comprueba `StressTests`)
 
 - Nunca hay dos transferencias activas hacia el mismo fichero de destino.
-- Un volumen de origen nunca tiene dos lectores vivos ni dos lecturas compartidas a la vez (las
-  copias directas de pequeños van aparte, una por destino).
+- Un volumen de origen nunca tiene dos lectores vivos ni más lecturas compartidas a la vez de las que se
+  pidieron: una, si no se pidió más (las copias directas de pequeños van aparte, una por destino).
 - `Copy` y `job.Add` nunca bloquean: encolan y vuelven.
 - Lectores y escritores aislados desaparecen al quedarse sin trabajo.
 - Un destino pausado nunca frena a los demás.
@@ -188,7 +188,6 @@ sin pedirlo**:
 - la política de deuda del destino lento (`SlowTargetPolicy.Debt`);
 - la reanudación por puntos de control (`Resume.Checkpoint`);
 - la escritura sin caché (`Unbuffered`, en un paquete `Xpress.Engine.Copy.Windows`);
-- las lecturas en paralelo por origen (`MaxParallelReads`);
 - la verificación por hash;
 - más allá de copiar al celular por MTP (M2, hecho): su explorador, leer de él y MTP en macOS o Linux
   (`docs/diseno-moviles.md`, M3 en adelante).

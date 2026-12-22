@@ -85,6 +85,12 @@ internal sealed record SessionReset(DateTimeOffset At, TargetId TargetId, Guid S
 /// <summary>Un destino nuevo tiene los mismos datos que otro conectado (o su marca, clonada): se acepta y se avisa.</summary>
 internal sealed record DuplicateIdentity(DateTimeOffset At, TargetId NewTarget, TargetId Existing) : CopyEvent(At);
 
+/// <summary>Un disco que ayudaba a leer falló varias veces seguidas y ya no ayuda: lo suyo lo lee el original.</summary>
+internal sealed record HelperStopped(DateTimeOffset At, string Volume, string HelperVolume) : CopyEvent(At);
+
+/// <summary>Lo que se leía de un disco de origen se lee ahora de otro con lo mismo.</summary>
+internal sealed record ReaderSwitched(DateTimeOffset At, string Volume, string NewVolume, string FromFolder, string ToFolder, int Files, long Bytes) : CopyEvent(At);
+
 internal sealed record FileCancelled(DateTimeOffset At, TransferInfo Transfer) : CopyEvent(At);
 
 /// <summary>Algo tirado que no se pudo ni planificar (no existe, no se puede leer).</summary>

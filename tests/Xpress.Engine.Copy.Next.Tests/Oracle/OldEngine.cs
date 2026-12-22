@@ -113,6 +113,26 @@ internal sealed class OldEngine : IEngineUnderTest
 
     public Task<bool> CancelFileAsync(TargetRef target, object id) => Task.FromResult(Work(target).Cancel((long)id));
 
+    public void PauseReader(string volume) => _engine.Readers[volume].Pause();
+
+    public void ResumeReader(string volume) => _engine.Readers[volume].Resume();
+
+    public Task<int> CancelReaderAsync(string volume) => Task.FromResult(_engine.Readers[volume].Cancel());
+
+    public void SetParallel(string volume, int parallel) => _engine.Readers[volume].SetParallel(parallel);
+
+    public Task<(int Files, string Folder)?> AddHelperAsync(string volume, string folder)
+    {
+        var added = _engine.Readers[volume].AddHelper(folder);
+        return Task.FromResult<(int, string)?>(added.Added ? (added.Files, added.Folder!) : null);
+    }
+
+    public Task<Switching> SwitchAsync(string volume, string folder)
+    {
+        var done = _engine.Readers[volume].SwitchTo(folder);
+        return Task.FromResult(new Switching(done.Switched, done.Files, done.FromFolder, done.ToFolder, done.Missing));
+    }
+
     public void SetPriority(TargetRef target, int priority) => ((Old.Target)target.Handle).Priority = priority;
 
     public long RamInUse => _engine.GetSnapshot().SharedRamInUse;
@@ -333,7 +353,7 @@ internal sealed class OldEngine : IEngineUnderTest
 
     private sealed class Tapped(IoTap tap) : Old.IIoThrottle
     {
-        public Task BeforeReadAsync(string path, int size) => tap.ReadAsync();
+        public Task BeforeReadAsync(string path, int size) => tap.ReadAsync(path);
 
         public Task BeforeWriteAsync(Old.Target target, int size) => tap.WriteAsync(target.Root);
     }

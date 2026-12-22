@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -34,6 +35,10 @@ internal sealed class TransfersFeature
             turn.Publish(new TargetCancelled(c.Target));
             _ = Cancel(_state.Open.Values.Where(t => t.Info.TargetId == c.Target).Select(t => t.Info.Id).ToList(), turn);
         });
+        routes.Request<CancelVolume, int>((r, turn) => Cancel([.. ReadFrom(r.Volume).Select(t => t.Info.Id)], turn));
+        routes.Request<SwitchSource, (int, long)>(OnSwitch);
+        routes.Fact<CollectingReads>((f, _) =>
+            f.Draft.Open.AddRange(ReadFrom(f.Draft.Volume).Select(t => new WantedFile(t.Info.SourcePath, t.Info.Length, t.LastWriteUtc))));
         routes.Command<CancelJob>((c, turn) =>
         {
             _state.CancelledJobs.Add(c.Job);
@@ -55,6 +60,27 @@ internal sealed class TransfersFeature
             if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath));
         });
         routes.Command<SourceLooked>(OnSourceLooked);
+    }
+
+    private IEnumerable<OpenTransfer> ReadFrom(string volume) =>
+        _state.Open.Values.Where(t => Paths.Comparer.Equals(t.Volume, volume) && !_state.Cancelling.Contains(t.Info.Id));
+
+    private (int, long) OnSwitch(SwitchSource request, Turn turn)
+    {
+        // Lo que aún espera a que se corte otro no ha entrado en cola: nadie más lo conoce.
+        var parked = _state.Parked.Values.Select(p => p.Transfer.Id).ToHashSet();
+        var open = new List<SwitchedTransfer>();
+        var (files, bytes) = (0, 0L);
+        foreach (var before in ReadFrom(request.From).ToList())
+        {
+            if (!request.Files.TryGetValue(before.Info.SourcePath, out var there)) continue;
+            var now = before with { Info = before.Info with { SourcePath = there.FullPath }, LastWriteUtc = there.LastWriteUtc, Volume = there.Volume };
+            _state.Open[now.Info.Id] = now;
+            (files, bytes) = (files + 1, bytes + now.Info.Length);
+            if (!parked.Contains(now.Info.Id)) open.Add(new SwitchedTransfer(now.Info, before.Info.SourcePath, now.LastWriteUtc));
+        }
+        turn.Publish(new SourceSwitched(request.From, request.To, request.Folders, request.Files, open));
+        return (files, bytes);
     }
 
     private void OnAdmitted(FilesAdmitted plan, Turn turn)
@@ -224,8 +250,8 @@ internal sealed class TransfersFeature
         var parked = _state.Parked.Where(p => p.Value.Transfer.Id == id).Select(p => (TransferId?)p.Key).FirstOrDefault();
         if (parked is { } running) _state.Parked.Remove(running);
         turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: parked is null, transfer.LastWriteUtc));
-        // Le toca a quien esperaba esta ruta, con la que tenga ahora.
+        // Le toca a quien esperaba esta ruta, con la que tenga ahora (y el origen que tenga ahora).
         if (_state.Parked.Remove(id, out var next) && _state.Open.TryGetValue(next.Transfer.Id, out var open))
-            turn.Publish(new TransfersQueued([next with { Transfer = open.Info }]));
+            turn.Publish(new TransfersQueued([next with { Transfer = open.Info, LastWriteUtc = open.LastWriteUtc, Volume = open.Volume ?? next.Volume }]));
     }
 }

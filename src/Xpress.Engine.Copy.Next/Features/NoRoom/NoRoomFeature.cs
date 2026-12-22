@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Progress;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -78,6 +79,13 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var (id, target) in _targets) f.Draft.Of(id).NoRoom = target.ToSave();
+        });
+        routes.Fact<CollectingReads>((f, _) =>
+            f.Draft.AddLater(_targets.Values.SelectMany(t => t.Entries).Select(e => new WantedFile(e.Source, e.Length, null))));
+        routes.Fact<SourceSwitched>((f, _) =>
+        {
+            foreach (var entry in _targets.Values.SelectMany(t => t.Entries))
+                if (f.Files.TryGetValue(entry.Source, out var there)) entry.Source = there.FullPath;
         });
         routes.Request<GetNoRoom, IReadOnlyList<NoRoomItem>>((r, _) => _targets.TryGetValue(r.Target, out var t)
             ? [.. t.Listed.Select(e => new NoRoomItem(e.Id, e.Relative, e.Source, e.Length))] : []);

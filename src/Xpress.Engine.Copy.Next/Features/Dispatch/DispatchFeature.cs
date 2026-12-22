@@ -2,6 +2,8 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Pause;
+using Xpress.Engine.Copy.Next.Features.Progress;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -33,8 +35,31 @@ internal sealed class DispatchFeature
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>((c, turn) =>
         {
-            _readers.Done(c.Read);
+            if (_readers.Done(c.Read, c.Failed) is { Helped: true } read) turn.Publish(new HelpedReadDone(read.Volume, read.Disk, Worked: !c.Failed));
             Dispatch(turn);
+        });
+        routes.Fact<ReaderChanged>(OnReaderChanged);
+        routes.Fact<SourceSwitched>((f, _) =>
+        {
+            // Aún no se lee del nuevo: detrás viene cómo hay que leerlo (ReaderChanged), que puede ser en pausa.
+            foreach (var switched in f.Open)
+            {
+                if (!_state.Transfers.TryGetValue(switched.Transfer.Id, out var before)) continue;
+                var waited = _state.Dequeue(before);
+                var now = _state.Put(before with { Info = before.Info with { SourcePath = switched.Transfer.SourcePath }, Volume = f.To, LastWriteUtc = switched.LastWriteUtc });
+                if (waited) _state.Enqueue(now);
+            }
+        });
+        routes.Fact<HelperHas>((f, turn) =>
+        {
+            if (!_state.Reader(f.Volume).Helpers.TryGetValue(f.Disk, out var has)) return;
+            foreach (var (path, file) in f.Files) has[path] = file;
+            Dispatch(turn);
+        });
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (volume, load) in _state.Load) (f.Draft.Reader(volume).Files, f.Draft.Reader(volume).Bytes) = load;
+            foreach (var read in _state.Reads.Values) f.Draft.Reader(read.Volume).Reading.Add(new ReadingFile(read.Disk, read.Path));
         });
         routes.Fact<FreeRamChanged>((f, _) => _state.FreeRam = f.Bytes);
         routes.Fact<TargetGatesChanged>((f, turn) =>
@@ -54,8 +79,8 @@ internal sealed class DispatchFeature
             // Volvió en otra raíz: lo suyo en espera se escribe en la nueva.
             if (!_state.Targets.TryGetValue(f.Target, out var slot) || Paths.Comparer.Equals(f.OldRoot, f.NewRoot)) return;
             slot.Root = f.NewRoot;
-            foreach (var (id, waiting) in _state.Transfers.Where(t => t.Value.Info.TargetId == f.Target).ToList())
-                _state.Transfers[id] = waiting with { Info = waiting.Info with { DestinationPath = Paths.Rebase(f.OldRoot, f.NewRoot, waiting.Info.DestinationPath) } };
+            foreach (var waiting in _state.Transfers.Values.Where(t => t.Info.TargetId == f.Target).ToList())
+                _state.Put(waiting with { Info = waiting.Info with { DestinationPath = Paths.Rebase(f.OldRoot, f.NewRoot, waiting.Info.DestinationPath) } });
         });
         routes.Fact<AttemptFailed>((f, turn) =>
         {
@@ -82,6 +107,15 @@ internal sealed class DispatchFeature
         _readers.Run(turn);
     }
 
+    private void OnReaderChanged(ReaderChanged fact, Turn turn)
+    {
+        var reader = _state.Reader(fact.Volume);
+        (reader.Paused, reader.Parallel) = (fact.Paused, fact.Parallel);
+        foreach (var gone in reader.Helpers.Keys.Except(fact.Helpers, Paths.Comparer).ToList()) reader.Helpers.Remove(gone);
+        foreach (var disk in fact.Helpers) reader.Helpers.TryAdd(disk, new(Paths.Comparer));
+        Dispatch(turn);
+    }
+
     private void OnQueued(TransfersQueued fact, Turn turn)
     {
         foreach (var queued in fact.Transfers)
@@ -90,7 +124,7 @@ internal sealed class DispatchFeature
             var config = _state.Targets[info.TargetId].Config;
             var route = config.Read == ReadMode.Isolated ? Route.Isolated
                 : config.CopiesDirect(info.Length) ? Route.Direct : Route.Shared;
-            _state.Enqueue(_state.Transfers[info.Id] = new Waiting(info, route, queued.Volume));
+            _state.Enqueue(_state.Put(new Waiting(info, route, queued.Volume, queued.LastWriteUtc)));
         }
         Dispatch(turn);
     }
@@ -109,7 +143,7 @@ internal sealed class DispatchFeature
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var id = fact.Transfer.Id;
-        if (_state.Transfers.Remove(id, out var waiting))
+        if (_state.Drop(id) is { } waiting)
         {
             _state.Dequeue(waiting);   // si terminó sin empezar (cancelada o al cerrar)
             if (Stop(waiting)) Dispatch(turn);
@@ -127,7 +161,7 @@ internal sealed class DispatchFeature
         Stop(waiting);
         _state.Dequeue(waiting);
         // Un reintento vuelve con el tamaño que tiene ahora su origen.
-        _state.Enqueue(_state.Transfers[fact.Transfer.Id] = waiting with { Info = fact.Transfer });
+        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer }));
         Dispatch(turn);
     }
 

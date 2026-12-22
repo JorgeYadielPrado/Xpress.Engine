@@ -15,6 +15,9 @@ internal static class PickRules
     /// <summary>Cuánto de lo que espera cada destino se mira al elegir: elegir no recorre la cola entera.</summary>
     public const int Window = 64;
 
+    /// <summary>Lo mismo para un disco que ayuda: puede tener solo lo de más atrás.</summary>
+    public const int HelperWindow = 1000;
+
     /// <summary>El orden en que los destinos libres toman sus copias directas (la prioridad no cuenta: cada uno copia lo suyo).</summary>
     public static int CompareDirect(SourceEntry a, SourceEntry b)
     {

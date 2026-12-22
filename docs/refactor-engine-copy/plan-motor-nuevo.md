@@ -539,8 +539,8 @@ pide con `CopyTarget.RefreshAsync` y el motor lo mira él mismo.
 **Oráculo**: `TargetSpeedTests`, `HistoryTests`, `ReaderControlTests`, `ReaderHelpTests`,
 `ReaderSwitchTests`, `LocalizationTests`.
 
-**Estado (22-12-2026):** hechos el historial (F11a) y la foto, la velocidad y el progreso de una tirada (F11b). Los
-lectores (F11c) están propuestos en [plan-lectores.md](plan-lectores.md), sin escribir. Faltan las frases de los
+**Estado (22-12-2026):** hechos el historial (F11a); la foto, la velocidad y el progreso de una tirada (F11b), y los
+lectores (F11c, [plan-lectores.md](plan-lectores.md)). Faltan las frases de los
 eventos (`Describe`) y el aviso de disco lento.
 
 ### F12 — Celulares (MTP) y drivers de terceros

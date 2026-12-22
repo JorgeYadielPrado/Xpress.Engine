@@ -17,6 +17,7 @@ using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Admission;
 using Xpress.Engine.Copy.Next.Features.AlreadyThere;
 using Xpress.Engine.Copy.Next.Features.Progress;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
@@ -40,6 +41,7 @@ internal sealed class Composition
     /// <summary>El historial de serie, si se pidió: se cierra con el motor.</summary>
     public required FileHistorySink? History { get; init; }
     public required ProbeKit Probes { get; init; }
+    public required SourceFinder Finder { get; init; }
     public required SyncPreview Preview { get; init; }
     public required DiskCheck Disk { get; init; }
     public required Coordinator Coordinator { get; init; }
@@ -91,6 +93,7 @@ internal sealed class Composition
         new RetryFeature(ids).Register(routes);
         new WorkListFeature().Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
+        new ReadersFeature().Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
         var chains = new TargetChains(work);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
@@ -102,6 +105,8 @@ internal sealed class Composition
         var devices = services.Devices ?? SystemDevices.Instance;
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new ConnectionWorker(probes, devices, platform).Register(routes);
+        var finder = new SourceFinder(probes, volumes, options.StallTimeout);
+        new ReadersWorker(probes, finder).Register(routes);
         new AlreadyThereWorker(probes, options.StallTimeout).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
         var journal = new JournalWorker(probes, store);
@@ -128,6 +133,7 @@ internal sealed class Composition
             Journal = journal,
             Probes = probes,
             History = history,
+            Finder = finder,
             Preview = new SyncPreview(inbox, volumes, options.CopyEmptyFiles, culture),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, fault),

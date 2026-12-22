@@ -1,9 +1,10 @@
 namespace Xpress.Engine.Copy.Next;
 
 /// <summary>El motor en un instante, para pintar una interfaz.</summary>
+/// <param name="Readers">Los discos de origen con algo por leer, o con algún ajuste.</param>
 /// <param name="RamInUse">Bytes leídos que esperan a escribirse.</param>
 /// <param name="RamCapacity">El techo de esa memoria.</param>
-internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, bool IsPaused, long RamInUse, long RamCapacity);
+internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, IReadOnlyList<ReaderSnapshot> Readers, bool IsPaused, long RamInUse, long RamCapacity);
 
 /// <summary>Lo que hay y habrá en un destino. Dice lo que hay en el dispositivo, no lo que se copió.</summary>
 /// <param name="FilesDone">Ficheros de la sesión que están en él.</param>

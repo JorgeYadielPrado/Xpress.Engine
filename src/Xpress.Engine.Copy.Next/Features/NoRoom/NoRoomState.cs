@@ -5,7 +5,7 @@ internal sealed class NoRoomEntry(TransferId id, string relative, string source,
 {
     public TransferId Id { get; } = id;
     public string Relative { get; } = relative;
-    public string Source { get; } = source;
+    public string Source { get; set; } = source;
     public long Length { get; } = length;
 
     /// <summary>La tirada que lo está volviendo a planificar (mientras, no sale en la lista).</summary>
@@ -45,6 +45,8 @@ internal sealed class TargetSpace(string root, bool auto)
 
     /// <summary>Lo que espera sitio, en orden (sin lo que ya se está volviendo a planificar).</summary>
     public IEnumerable<NoRoomEntry> Listed => _entries.Where(e => e.Requeuing is null);
+
+    public IEnumerable<NoRoomEntry> Entries => _entries;
 
     /// <summary>Todo lo que espera sitio, también lo que se está volviendo a planificar.</summary>
     public IReadOnlyList<SavedFile> ToSave() => [.. _entries.Select(e => new SavedFile(e.Source, e.Relative, e.Length))];

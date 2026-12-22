@@ -1,4 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Readers;
 
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -69,6 +71,28 @@ internal sealed record GetOpen(TargetId Target) : IRequest<IReadOnlyList<(string
 
 /// <summary>Cancela todo lo abierto de un destino.</summary>
 internal sealed record CancelTarget(TargetId Target) : ICommand;
+
+/// <summary>Cancela todo lo abierto que se lee de un disco de origen. Contesta cuánto.</summary>
+internal sealed record CancelVolume(string Volume) : IRequest<int>;
+
+/// <summary>
+/// Lo que se lee de un disco pasa a leerse de otro. Contesta cuánto de lo abierto cambió.
+/// </summary>
+/// <param name="Folders">La carpeta de antes y la nueva.</param>
+/// <param name="Files">Dónde está ahora cada fichero, por su ruta de antes. Ya se comprobó que es el mismo.</param>
+internal sealed record SwitchSource(string From, string To, FolderPair Folders, IReadOnlyDictionary<string, SourceFile> Files) : IRequest<(int Files, long Bytes)>;
+
+/// <summary>Una transferencia abierta que cambió de origen.</summary>
+/// <param name="Before">Su ruta de origen de antes.</param>
+internal sealed record SwitchedTransfer(TransferInfo Transfer, string Before, DateTime LastWriteUtc);
+
+/// <summary>
+/// Unos ficheros tienen otro origen. Lo que se esté leyendo del de antes termina de leerse de él; si falla, se
+/// reintenta del nuevo.
+/// </summary>
+/// <param name="Files">Por la ruta de antes: también lo que falló o no cupo.</param>
+/// <param name="Open">Lo abierto que cambió.</param>
+internal sealed record SourceSwitched(string From, string To, FolderPair Folders, IReadOnlyDictionary<string, SourceFile> Files, IReadOnlyList<SwitchedTransfer> Open) : IFact;
 
 /// <summary>Una tirada se canceló (lo suyo abierto termina después).</summary>
 internal sealed record JobCancelled(JobId Job) : IFact;

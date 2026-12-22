@@ -56,6 +56,7 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
         On<DeliveredChanged>(routes);
         On<WorkRemoved>(routes);
         On<NoRoomDropped>(routes);
+        On<SourceSwitched>(routes);
         On<SourceGone>(routes);
         On<SourceStays>(routes);
     }

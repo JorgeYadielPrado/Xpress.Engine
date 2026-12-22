@@ -15,7 +15,7 @@ internal sealed class TargetTurns(DispatchState state)
         foreach (var (id, slot) in state.Targets)
         {
             if (!slot.IsFree) continue;
-            var next = slot.Config.Read == ReadMode.Isolated ? slot.Own.Next(_ => true) : NextSmall(id);
+            var next = slot.Config.Read == ReadMode.Isolated ? slot.Own.Next(state.CanRead) : NextSmall(id);
             if (next is { } found) Start(state.Transfers[found], slot, turn);
         }
     }
@@ -24,7 +24,7 @@ internal sealed class TargetTurns(DispatchState state)
     private TransferId? NextSmall(TargetId target)
     {
         (SourceEntry Entry, TransferId Id)? best = null;
-        foreach (var volume in state.Volumes.Values)
+        foreach (var (_, volume) in state.Volumes.Where(v => state.CanRead(v.Key)))
             foreach (var entry in volume.FirstOf(target, PickRules.Window))
             {
                 if (best is { } current && PickRules.CompareDirect(entry, current.Entry) >= 0) continue;

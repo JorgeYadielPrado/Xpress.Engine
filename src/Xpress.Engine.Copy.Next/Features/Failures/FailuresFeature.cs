@@ -35,6 +35,16 @@ internal sealed class FailuresFeature(EngineTimings timings)
         {
             foreach (var queued in f.Transfers) _volumes[queued.Transfer.Id] = queued.Volume;
         });
+        routes.Fact<SourceSwitched>((f, turn) =>
+        {
+            foreach (var switched in f.Open)
+            {
+                var id = switched.Transfer.Id;
+                _volumes[id] = f.To;
+                // Esperaba a que volviera el de antes: ya no hace falta.
+                if (LeaveWatch(id, f.From, turn)) turn.Publish(new RetryReady(id));
+            }
+        });
         routes.Fact<AttemptFailed>(OnFailed);
         routes.Fact<DeviceCheckDone>(OnDeviceChecked);
         routes.Fact<TargetWentOffline>((f, turn) =>
@@ -150,11 +160,18 @@ internal sealed class FailuresFeature(EngineTimings timings)
         var id = fact.Transfer.Id;
         if (_attempts.Remove(id)) turn.CancelTimer(new RetryKey(id));
         if (_inDoubt.TryGetValue(fact.Transfer.TargetId, out var doubted)) doubted.RemoveAll(f => f.Transfer.Id == id);
-        if (!_volumes.Remove(id, out var volume) || !_sources.TryGetValue(volume, out var watch)) return;
-        watch.Held.RemoveAll(f => f.Transfer.Id == id);
-        if (watch.Held.Count > 0 || watch.Probing) return;
+        if (_volumes.Remove(id, out var volume)) LeaveWatch(id, volume, turn);
+    }
+
+    /// <summary>Deja de esperar a ese origen. Contesta si lo esperaba.</summary>
+    private bool LeaveWatch(TransferId id, string volume, Turn turn)
+    {
+        if (!_sources.TryGetValue(volume, out var watch)) return false;
+        var waited = watch.Held.RemoveAll(f => f.Transfer.Id == id) > 0;
+        if (watch.Held.Count > 0 || watch.Probing) return waited;
         _sources.Remove(volume);   // nadie espera ya a este origen
         turn.CancelTimer(new ProbeKey(volume));
+        return waited;
     }
 
     /// <summary>Un fallo que gasta un intento: falla si era definitivo o no quedan; si no, se reintenta tras su espera.</summary>

@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.Dispatch;
@@ -7,7 +8,8 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// <summary>
 /// El turno de cada lector compartido: qué fichero lee ahora y para quién. Reglas que nunca se rompen aquí:
 /// <list type="bullet">
-/// <item>un disco nunca tiene dos lecturas compartidas a la vez;</item>
+/// <item>un disco nunca tiene más lecturas compartidas a la vez de las que se pidieron: una, si no se pidió más;</item>
+/// <item>de un disco en pausa no empieza ninguna;</item>
 /// <item>un destino nunca está en dos lecturas a la vez;</item>
 /// <item>un destino con su RAM llena no entra en la lectura siguiente: no frena a los demás, y ese fichero lo
 /// leerá después para él;</item>
@@ -21,29 +23,48 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
 
     public void Run(Turn turn)
     {
+        // Primero cada disco lo suyo; luego, si le queda sitio, ayuda a otros.
+        foreach (var (name, volume) in state.Volumes) Serve(new ReadPath(name, volume, name, null), turn);
         foreach (var (name, volume) in state.Volumes)
-            while (state.Reads.Values.All(r => !Paths.Comparer.Equals(r.Disk, name)) && TryRead(name, volume, turn)) { }
+            foreach (var (disk, files) in state.Reader(name).Helpers) Serve(new ReadPath(name, volume, disk, files), turn);
+    }
+
+    /// <summary>De qué cola se lee y con qué disco. <paramref name="Has"/>: lo que tiene, si es uno que ayuda.</summary>
+    private readonly record struct ReadPath(string Name, VolumeQueue Queue, string Disk, IReadOnlyDictionary<string, SourceFile>? Has);
+
+    private void Serve(ReadPath from, Turn turn)
+    {
+        if (!state.CanRead(from.Name) || !state.CanRead(from.Disk)) return;
+        var atOnce = state.Reader(from.Name).Parallel;
+        while (state.Reads.Values.Count(r => Paths.Comparer.Equals(r.Disk, from.Disk)) is var busy && busy < atOnce)
+        {
+            // Una lectura de más (un disco que ayuda, o la segunda del mismo) solo sirve a quien no tiene nada que
+            // escribir: para los demás, leer doble es gastar RAM y mover el cabezal.
+            Func<TargetSlot, bool> canJoin = busy > 0 || from.Has is not null ? slot => slot.IsFree : CanJoin;
+            if (!TryRead(from, canJoin, turn)) return;
+        }
     }
 
     /// <summary>
     /// Elige entre lo primero que espera cada destino que puede recibir (<see cref="PickRules"/>). Si lo elegido no
     /// cabe en la RAM, espera: nada de detrás lo adelanta en este volumen.
     /// </summary>
-    private bool TryRead(string disk, VolumeQueue volume, Turn turn)
+    private bool TryRead(ReadPath from, Func<TargetSlot, bool> canJoin, Turn turn)
     {
         var seen = new HashSet<SourceEntry>();
         ReadOption? best = null;
         foreach (var (id, slot) in state.Targets)
         {
-            if (!CanJoin(slot)) continue;
-            foreach (var entry in volume.FirstOf(id, PickRules.Window))
-                if (seen.Add(entry) && Option(entry) is { Ready: > 0 } option && (best is not { } current || PickRules.Beats(option, current)))
+            if (!canJoin(slot)) continue;
+            foreach (var entry in from.Queue.FirstOf(id, from.Has is null ? PickRules.Window : PickRules.HelperWindow))
+                if (seen.Add(entry) && from.Has?.ContainsKey(entry.Path) != false
+                    && Option(entry, canJoin) is { Ready: > 0 } option && (best is not { } current || PickRules.Beats(option, current)))
                     best = option;
         }
-        return best is { } chosen && Start(disk, chosen.Entry, turn);
+        return best is { } chosen && Start(from, chosen.Entry, canJoin, turn);
     }
 
-    private ReadOption Option(SourceEntry entry)
+    private ReadOption Option(SourceEntry entry, Func<TargetSlot, bool> canJoin)
     {
         int ready = 0, total = 0, priority = int.MinValue;
         foreach (var member in entry.Members)
@@ -51,7 +72,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             if (state.Transfers[member.Id].Route != Route.Shared) continue;
             total++;
             var slot = state.Targets[member.Target];
-            if (!CanJoin(slot)) continue;
+            if (!canJoin(slot)) continue;
             ready++;
             priority = Math.Max(priority, slot.Priority);
         }
@@ -63,10 +84,10 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
 
     private long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
 
-    private bool Start(string disk, SourceEntry entry, Turn turn)
+    private bool Start(ReadPath from, SourceEntry entry, Func<TargetSlot, bool> canJoin, Turn turn)
     {
         var joining = entry.Members
-            .Where(m => state.Transfers[m.Id].Route == Route.Shared && CanJoin(state.Targets[m.Target]))
+            .Where(m => state.Transfers[m.Id].Route == Route.Shared && canJoin(state.Targets[m.Target]))
             // Un destino, un carril por lectura: el mismo origen a dos rutas suyas va en dos lecturas. Escribe
             // de una en una, así que el segundo carril se llenaría esperando al primero, el lector esperaría a
             // que se vaciara, y el primero al lector: colgados los tres.
@@ -76,7 +97,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         var caps = joining.Select(j => CapOf(j.Slot)).ToList();
         if (ReadRamRules.Plan(state.Memory, chunk, state.FreeRam, state.Reserved, entry.Length, caps) is not { } plan) return false;
 
-        var read = new ActiveRead(++_lastRead, disk, plan.Budget, [.. joining.Select(j => j.Waiting.Info.TargetId)]);
+        var read = new ActiveRead(++_lastRead, (from.Name, entry.Path), from.Disk, plan.Budget, [.. joining.Select(j => j.Waiting.Info.TargetId)]);
         state.Reads[read.Id] = read;
         state.Reserved += plan.Budget;
         var lanes = new List<LaneSpec>();
@@ -92,17 +113,24 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             lanes.Add(new LaneSpec(info.Id, info.TargetId, slot.Root, info.DestinationPath, plan.Lanes[lanes.Count]));
             turn.Publish(new TransferStarted(info));
         }
-        turn.Run(new ReadShared(read.Id, disk, entry.Path, entry.Length, lanes, plan.Budget, state.Memory.KeepFreeRam));
+        turn.Run(from.Has is { } has
+            ? new ReadShared(read.Id, from.Disk, has[entry.Path].FullPath, entry.Length, lanes, plan.Budget, state.Memory.KeepFreeRam, entry.LastWriteUtc)
+            : new ReadShared(read.Id, from.Disk, entry.Path, entry.Length, lanes, plan.Budget, state.Memory.KeepFreeRam));
         return true;
     }
 
-    /// <summary>El lector acabó su fichero: sus destinos pueden entrar en otra lectura.</summary>
-    public void Done(long id)
+    /// <summary>
+    /// El lector acabó su fichero: sus destinos pueden entrar en otra lectura. Lo que no pudo leer uno que ayuda no se
+    /// le vuelve a pedir.
+    /// </summary>
+    public ActiveRead? Done(long id, bool failed)
     {
-        if (!state.Reads.Remove(id, out var read)) return;
+        if (!state.Reads.Remove(id, out var read)) return null;
         foreach (var target in read.Targets) state.Targets[target].InRead = false;
         read.ReadDone = true;
         Return(read);
+        if (failed && read.Helped && state.Reader(read.Volume).Helpers.TryGetValue(read.Disk, out var has)) has.Remove(read.Path);
+        return read;
     }
 
     /// <summary>Una transferencia dejó su carril.</summary>

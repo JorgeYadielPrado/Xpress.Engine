@@ -8,6 +8,7 @@ using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Tests.Core;
 using Scanned = Xpress.Engine.Copy.Next.Features.Planning.SourceFile;
+using Switched = Xpress.Engine.Copy.Next.Features.Transfers.SourceSwitched;
 
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
@@ -49,5 +50,40 @@ public sealed class TransfersTests
 
         Assert.Equal([Path.Combine("/new", "a")], queued);
         Assert.Equal(ReasonCode.AlreadyQueued, Assert.Single(ended).Code);
+    }
+
+    // Uno sustituye a otro que se copia: espera a que se corte, y mientras, su origen cambia de disco. Nadie más lo
+    // conoce aún, y cuando entra en cola lo hace con el origen nuevo.
+    [Fact]
+    public async Task What_waits_to_replace_another_enters_with_its_new_source()
+    {
+        var target = new TargetId(1);
+        var queued = new ConcurrentQueue<QueuedTransfer>();
+        var switched = new ConcurrentQueue<Switched>();
+        var routes = new Routes();
+        new TransfersFeature().Register(routes);
+        routes.Request<Emit, bool>((e, turn) =>
+        {
+            foreach (var fact in e.Facts) turn.Publish(fact);
+            return true;
+        });
+        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) queued.Enqueue(q); });
+        routes.Observe<Switched>(switched.Enqueue);
+        routes.Effect<Xpress.Engine.Copy.Next.Features.Pipeline.StopTransfer>(_ => { });
+        await using var rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
+        FilesAdmitted Plan(string source, bool replace) => new(new JobId(1),
+            [new PlannedFile(target, new Scanned(source, 1, default, "/d"), "a", "/t/a", null, Replace: replace)], 1, true);
+
+        await rig.AskAsync(new Emit([new TargetRegistered(target, "/t", new TargetConfig()), Plan("/d/1/a", false)]));
+        await rig.AskAsync(new Emit([]));   // lo que se observa va detrás del turno
+        var first = Assert.Single(queued).Transfer;
+        await rig.AskAsync(new Emit([new TransferStarted(first), Plan("/d/2/a", true)]));
+        var (files, _) = await rig.AskAsync(new SwitchSource("/d", "/g", new("/d", "/g"), new Dictionary<string, Scanned> { ["/d/2/a"] = new("/g/2/a", 1, default, "/g") }));
+        rig.Post(new WriteFailed(first.Id, ReasonCode.Other, null, Cancelled: true));
+        await rig.AskAsync(new Emit([]));
+
+        Assert.Equal(1, files);
+        Assert.Empty(Assert.Single(switched).Open);
+        Assert.Equal(("/g/2/a", "/g"), (queued.Last().Transfer.SourcePath, queued.Last().Volume));
     }
 }

@@ -46,10 +46,11 @@ internal sealed class MoveFeature
         {
             foreach (var queued in f.Transfers)
             {
-                _readers[queued.Transfer.SourcePath] = _readers.GetValueOrDefault(queued.Transfer.SourcePath) + 1;
+                Reads(queued.Transfer.SourcePath, 1);
                 _openPaths.Add(Key(queued.Transfer.TargetId, queued.Relative));
             }
         });
+        routes.Fact<SourceSwitched>(OnSwitched);
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<FilesTaken>(OnTaken);
         routes.Fact<TargetCancelled>((f, turn) =>
@@ -146,8 +147,7 @@ internal sealed class MoveFeature
         if (ended.WasQueued)
         {
             _openPaths.Remove(path);
-            if (_readers.GetValueOrDefault(info.SourcePath) is var left && left > 1) _readers[info.SourcePath] = left - 1;
-            else _readers.Remove(info.SourcePath);
+            Reads(info.SourcePath, -1);
         }
         if (_bySource.TryGetValue(info.SourcePath, out var entry))
         {
@@ -156,6 +156,32 @@ internal sealed class MoveFeature
         }
         if (ended.WasQueued && _behind.Remove(path, out var waiting))
             foreach (var other in waiting) Evaluate(other, turn);
+    }
+
+    /// <summary>
+    /// Unos ficheros se leen ya de otro disco. El origen que se movía se queda si le faltaba alguna copia: saldrá de
+    /// otro. Y del nuevo no se quita nada: nadie pidió moverlo.
+    /// </summary>
+    private void OnSwitched(SourceSwitched switched, Turn turn)
+    {
+        foreach (var one in switched.Open)
+        {
+            Reads(one.Before, -1);
+            Reads(one.Transfer.SourcePath, 1);
+        }
+        foreach (var path in switched.Open.Select(s => s.Before).Distinct(Paths.Comparer))
+        {
+            if (!_bySource.TryGetValue(path, out var entry)) continue;
+            if (entry.Legs.Exists(l => l.State != LegState.Done)) Keep(entry, ReasonCode.SourceSwitched, null, turn);
+            else Evaluate(entry, turn);   // ya estaba en todos los suyos: solo esperaba a que nadie lo leyera
+        }
+    }
+
+    private void Reads(string path, int more)
+    {
+        var readers = _readers.GetValueOrDefault(path) + more;
+        if (readers > 0) _readers[path] = readers;
+        else _readers.Remove(path);
     }
 
     /// <summary>

@@ -43,6 +43,12 @@ internal enum TextKey
     BeingCopied,
     PathOutsideTarget,
     PathNotReserved,
+    ParallelOutOfRange,
+    ReaderFolderMissing,
+    ReaderSameDisk,
+    ReaderNothingPending,
+    HelperHasNothing,
+    HelperAlreadyHelping,
 }
 
 /// <summary>

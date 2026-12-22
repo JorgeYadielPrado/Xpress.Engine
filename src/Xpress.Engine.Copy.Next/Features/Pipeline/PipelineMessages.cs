@@ -25,7 +25,11 @@ internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, str
 /// a que sus propios carriles los suelten (nunca a la RAM de otra lectura).
 /// </param>
 /// <param name="KeepFreeRam">RAM del sistema que no se ocupa: con menos libre, el lector espera a sus carriles.</param>
-internal sealed record ReadShared(long Id, string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam) : IEffect;
+/// <param name="Original">
+/// Lo lee un disco que ayuda: la fecha del original, que es la que se deja en los destinos. Si no lo puede leer, no es
+/// un fallo de nadie: vuelve a la cola y lo lee el original.
+/// </param>
+internal sealed record ReadShared(long Id, string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam, DateTime? Original = null) : IEffect;
 
 /// <summary>Cortar ya todo lo que un destino escribe o tiene encadenado (pausa en el acto).</summary>
 internal sealed record StopTarget(TargetId Target) : IEffect;

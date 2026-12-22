@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -49,6 +50,14 @@ internal sealed class RetryFeature(JobIds ids)
                 draft.Pending.AddRange(failed.Values.Where(x => !x.Permanent).Select(x => new SavedFile(x.Item.Source, x.Item.Relative, x.Length)));
                 draft.Failed = [.. failed.Values.Where(x => x.Permanent).Select(x => new SavedFile(x.Item.Source, x.Item.Relative, x.Length, Code: x.Code))];
             }
+        });
+        routes.Fact<CollectingReads>((f, _) =>
+            f.Draft.AddLater(_failed.Values.SelectMany(t => t.Values).Select(x => new WantedFile(x.Item.Source, x.Length, null))));
+        routes.Fact<SourceSwitched>((f, _) =>
+        {
+            foreach (var failed in _failed.Values)
+                foreach (var (path, failure) in failed.ToList())
+                    if (f.Files.TryGetValue(failure.Item.Source, out var there)) failed[path] = failure with { Item = failure.Item with { Source = there.FullPath } };
         });
         routes.Fact<PhotoTaken>((f, _) =>
         {

@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Tests.Core;
@@ -205,6 +206,62 @@ public sealed class DispatchTests
         Assert.Equal(["/v/b"], rig.Reads.Select(r => r.Source).Concat(rig.Writes.Select(w => w.Source)));
     }
 
+    // El que ayuda lee para quien no tiene nada que escribir, solo lo que tiene, y deja la fecha del original.
+    [Fact]
+    public async Task A_helper_reads_what_it_has_for_a_target_with_nothing_to_write()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 3);
+        await rig.HelpAsync("V", "G", "/v/b.mkv", "/v/c.mkv");
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]), ("V", "/v/d.mkv", 20 * MB, [3]));
+        Assert.Equal([("V", "/v/a.mkv"), ("G", "/G/v/b.mkv")], rig.Reads.Select(r => (r.Volume, r.Source)));   // d no lo tiene
+        Assert.Equal([false, true], rig.Reads.Select(r => r.Original is not null));
+
+        await rig.QueueAsync(("V", "/v/c.mkv", 20 * MB, [1]));
+        await rig.ReadDoneAsync("V");       // V sigue con d.mkv para el 3; el 1 aún escribe a.mkv
+        await rig.ReadDoneAsync("G");
+        Assert.Equal("/v/d.mkv", rig.Reads[^1].Source);
+        Assert.Equal(3, rig.Reads.Count);   // G está libre y tiene c.mkv, pero el 1 ya tiene qué escribir
+    }
+
+    // De un disco en pausa no se lee nada, tampoco para ayudar a otro.
+    [Fact]
+    public async Task A_paused_disk_does_not_help_either()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.HelpAsync("V", "G", "/v/b.mkv");
+        await rig.PauseReaderAsync("G", true);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        Assert.Equal("/v/a.mkv", Assert.Single(rig.Reads).Source);
+        await rig.PauseReaderAsync("G", false);
+        Assert.Equal("/G/v/b.mkv", rig.Reads[^1].Source);
+    }
+
+    // Lo que no pudo leer lo lee el original.
+    [Fact]
+    public async Task What_a_helper_failed_to_read_is_never_asked_to_it_again()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.HelpAsync("V", "G", "/v/b.mkv");
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        await rig.RequeueAsync(rig.IdOf(2, "/v/b.mkv"));
+        await rig.ReadDoneAsync("G", failed: true);
+        Assert.Equal(2, rig.Reads.Count);
+        await rig.ReadDoneAsync("V");
+        Assert.Equal(("V", "/v/b.mkv"), (rig.Reads[2].Volume, rig.Reads[2].Source));
+    }
+
+    // Un disco que ayuda y además tiene lo suyo: primero lo suyo, y nunca dos a la vez.
+    [Fact]
+    public async Task A_helper_with_its_own_work_does_that_first()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 3);
+        await rig.HelpAsync("V", "W", "/v/b.mkv");
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]), ("W", "/w/c.mkv", 20 * MB, [3]));
+        Assert.Equal(["/v/a.mkv", "/w/c.mkv"], rig.Reads.Select(r => r.Source));
+        await rig.ReadDoneAsync("W");
+        Assert.Equal(("W", "/W/v/b.mkv"), (rig.Reads[2].Volume, rig.Reads[2].Source));
+    }
+
     /// <summary>El reparto solo, con los hechos que lo mueven y los efectos que pide.</summary>
     private sealed class DispatchRig : IAsyncDisposable
     {
@@ -259,12 +316,20 @@ public sealed class DispatchTests
             return SendAsync(new TransfersQueued(queued));
         }
 
+        /// <summary>El disco ayuda con esos ficheros: los tiene bajo su nombre.</summary>
+        public Task HelpAsync(string volume, string disk, params string[] files) => SendAsync(new ReaderChanged(volume, false, 1, [disk]),
+            new HelperHas(volume, disk, files.ToDictionary(f => f, f => new Next.Features.Planning.SourceFile($"/{disk}{f}", 20 * MB, default, disk))));
+
+        public Task PauseReaderAsync(string volume, bool paused) => SendAsync(new ReaderChanged(volume, paused, 1, []));
+
+        public Task RequeueAsync(TransferId id) => SendAsync(new TransferRequeued(_infos[id]));
+
         public Task StopAsync(int target) => SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: false, MustStop: true)]));
 
         public TransferId IdOf(int target, string source) =>
             _infos.Values.Single(i => i.TargetId.Value == target && i.SourcePath == source).Id;
 
-        public Task ReadDoneAsync(string volume) => SendAsync(new ReadDoneFact(Reads.Last(r => r.Volume == volume).Id));
+        public Task ReadDoneAsync(string volume, bool failed = false) => SendAsync(new ReadDoneFact(Reads.Last(r => r.Volume == volume).Id, failed));
 
         public Task EndAsync(TransferId id) => SendAsync(new TransferEnded(_infos[id], "", Ending.Completed, null, null, WasQueued: true));
 
@@ -272,7 +337,7 @@ public sealed class DispatchTests
         {
             _barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // SharedReadDone es un comando del reparto: se manda tal cual; lo demás son hechos.
-            if (facts is [ReadDoneFact done]) { _rig.Post(new SharedReadDone(done.Read)); _rig.Post(new Emit([])); }
+            if (facts is [ReadDoneFact done]) { _rig.Post(new SharedReadDone(done.Read, done.Failed)); _rig.Post(new Emit([])); }
             else _rig.Post(new Emit(facts));
             await _barrier.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -281,6 +346,6 @@ public sealed class DispatchTests
 
         private sealed record Emit(IReadOnlyList<IFact> Facts) : ICommand;
         private sealed record Barrier : IFact;
-        private sealed record ReadDoneFact(long Read) : IFact;
+        private sealed record ReadDoneFact(long Read, bool Failed) : IFact;
     }
 }

@@ -15,6 +15,7 @@ internal sealed record SampleSpeed : ICommand;
 internal sealed class PhotoDraft
 {
     private readonly Dictionary<TargetId, PhotoTarget> _targets = [];
+    private readonly Dictionary<string, PhotoReader> _readers = new(Paths.Comparer);
 
     public bool IsPaused { get; set; }
 
@@ -24,8 +25,15 @@ internal sealed class PhotoDraft
         return target;
     }
 
+    public PhotoReader Reader(string volume)
+    {
+        if (!_readers.TryGetValue(volume, out var reader)) _readers[volume] = reader = new PhotoReader();
+        return reader;
+    }
+
     public EngineSnapshot Build(long ramInUse, long ramCapacity) =>
-        new([.. _targets.Where(t => t.Value.Root is not null).OrderBy(t => t.Key.Value).Select(t => t.Value.Build(t.Key))], IsPaused, ramInUse, ramCapacity);
+        new([.. _targets.Where(t => t.Value.Root is not null).OrderBy(t => t.Key.Value).Select(t => t.Value.Build(t.Key))],
+            [.. _readers.OrderBy(r => r.Key, Paths.Comparer).Select(r => r.Value.Build(r.Key))], IsPaused, ramInUse, ramCapacity);
 }
 
 /// <summary>Un destino, mientras se toma la foto.</summary>
@@ -43,4 +51,17 @@ internal sealed class PhotoTarget
     public IReadOnlyList<RunningFile> Running { get; set; } = [];
 
     public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running);
+}
+
+/// <summary>Un disco de origen, mientras se toma la foto.</summary>
+internal sealed class PhotoReader
+{
+    public bool IsPaused { get; set; }
+    public int Parallel { get; set; } = 1;
+    public IReadOnlyList<ReaderHelper> Helpers { get; set; } = [];
+    public int Files { get; set; }
+    public long Bytes { get; set; }
+    public List<ReadingFile> Reading { get; } = [];
+
+    public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading);
 }

@@ -70,4 +70,12 @@
   <data name="BeingCopied" xml:space="preserve"><value>'{0}' is being copied or waiting its turn.</value></data>
   <data name="PathOutsideTarget" xml:space="preserve"><value>'{0}' is not a path inside the target.</value></data>
   <data name="PathNotReserved" xml:space="preserve"><value>'{0}' was not among the paths that were asked for.</value></data>
+  <data name="ParallelOutOfRange" xml:space="preserve"><value>Between 1 and {0} files at once.</value></data>
+  <data name="ReaderFolderMissing" xml:space="preserve"><value>'{0}' does not exist or does not respond.</value></data>
+  <data name="ReaderSameDisk" xml:space="preserve"><value>It is the same disk.</value></data>
+  <data name="ReaderNothingPending" xml:space="preserve"><value>There is nothing left to read from this disk.</value></data>
+  <data name="HelperHasNothing" xml:space="preserve"><value>That disk has none of the files left to read.</value></data>
+  <data name="HelperAlreadyHelping" xml:space="preserve"><value>That disk is already helping.</value></data>
+  <data name="Reason_HelperMismatch" xml:space="preserve"><value>The helper disk could not read it: the original disk will.</value></data>
+  <data name="Reason_SourceSwitched" xml:space="preserve"><value>It was read from another disk: the source stays.</value></data>
 </root>

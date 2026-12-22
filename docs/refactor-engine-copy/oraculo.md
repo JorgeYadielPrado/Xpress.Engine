@@ -580,6 +580,31 @@ El progreso de una tirada (`CopyJob.ProgressAsync`) es de **Jobs**, y lo escrito
 
 **Pendiente:** las frases de los eventos (`Describe`) y el aviso de disco lento.
 
+## F11, tercera parte (F11c): los lectores
+
+Qué hace y quién decide cada cosa: [plan-lectores.md](plan-lectores.md).
+
+| Motor viejo | Aquí (`ReaderScenarios`, `DispatchTests`, `MatchRulesTests`) |
+|---|---|
+| `ReaderControlTests` (4) | los dos motores; el nuevo comprueba además los pequeños y los aislados |
+| `ReaderHelpTests` (4) | los dos motores |
+| `ReaderSwitchTests` (5) | los dos motores, con destinos compartidos y aislados |
+
+**Diferencias a propósito con el viejo:**
+- Un ayudante, y el disco nuevo al cambiar, tienen que coincidir también en la fecha; el viejo solo mira el tamaño.
+- Al cambiar de origen mientras se mueve, el viejo borra después el fichero del disco nuevo, que nadie pidió mover.
+  Aquí se quedan los dos (`SourceSwitched`).
+- Un ayudante que falla no gasta intentos, y a los tres fallos seguidos se quita solo.
+- Pedir más de 5 lecturas a la vez es un error; el viejo lo recorta sin decirlo.
+- Pausar un origen para también lo que lee un destino aislado.
+
+`ChaosScenarios` pausa, ayuda y cambia de origen al azar en el motor nuevo.
+
+**Fallo encontrado al hacerlo (nuestro, no del viejo).** El reparto miraba solo las 64 primeras entradas de la cola de un
+disco de origen. Con 64 o más de un destino en pausa, lleno o desconectado, los demás no copiaban nada. Ahora cada
+destino tiene lo suyo en su orden (`VolumeQueue`):
+`DispatchTests.A_long_queue_of_a_stopped_target_never_hides_the_work_of_another`.
+
 ## 2 GB a 3 discos: medido
 
 22-12-2026, Mac con SSD, equipo en reposo, cuatro pasadas: **1,83 s el viejo y 1,77 s el nuevo** de media. Van igual;
