@@ -158,19 +158,15 @@ public sealed class DispatchTests
         Assert.Equal((2, "/v/a.mkv"), (write.Target.Value, write.Source));
     }
 
+    // El 1 copia un pequeño: el grande se lee una vez para los dos, y él lo escribe al acabar.
     [Fact]
-    public async Task A_target_copying_small_files_joins_reads_only_when_it_is_free()
+    public async Task A_target_copying_a_small_file_still_joins_the_read()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2);
         await rig.QueueAsync(("V", "/v/1.txt", 10, [1]), ("V", "/v/a.mkv", 20 * MB, [1, 2]));
 
-        // El 1 está copiando su pequeño: la lectura de a.mkv sale solo para el 2.
-        Assert.Equal([2], Assert.Single(rig.Reads).Lanes.Select(l => l.Target.Value));
-
-        await rig.EndAsync(rig.Writes[0].Id);
-        await rig.ReadDoneAsync("V");
-
-        Assert.Equal([1], rig.Reads[1].Lanes.Select(l => l.Target.Value));
+        Assert.Equal("/v/1.txt", Assert.Single(rig.Writes).Source);
+        Assert.Equal([1, 2], Assert.Single(rig.Reads).Lanes.Select(l => l.Target.Value));
     }
 
     [Fact]

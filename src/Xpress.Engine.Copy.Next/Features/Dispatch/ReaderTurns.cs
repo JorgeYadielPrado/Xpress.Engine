@@ -82,8 +82,12 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         return new ReadOption(entry, priority, ready == total, ready);
     }
 
+    /// <summary>
+    /// Que esté copiando un pequeño suyo no cuenta: acaba enseguida, y lo leído lo espera en RAM. Dejarlo fuera sería leer
+    /// el fichero otra vez solo para él.
+    /// </summary>
     private bool CanJoin(TargetSlot slot) =>
-        slot.IsFree || (slot.CanStart && !slot.Busy && !slot.InRead && !state.Memory.LimitRam && slot.LaneBytes < CapOf(slot));
+        slot.CanStart && !slot.InRead && (slot.Lanes == 0 || (!state.Memory.LimitRam && slot.LaneBytes < CapOf(slot)));
 
     private long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
 

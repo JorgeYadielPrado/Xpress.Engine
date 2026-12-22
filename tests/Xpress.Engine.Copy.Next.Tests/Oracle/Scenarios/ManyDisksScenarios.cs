@@ -187,4 +187,25 @@ public sealed class ManyDisksScenarios
             Assert.Equal(100, tap.Reads);
         }
     }
+
+    // Un disco tiene además pequeños suyos: el grande se sigue leyendo una sola vez para los dos.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Small_files_of_one_disk_do_not_make_the_big_one_be_read_again(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        const int Chunk = 64 * 1024;
+        var big = src.File("z.bin", 60L * Chunk);
+        List<string> small = [.. Enumerable.Range(0, 20).Select(i => src.File($"p{i:00}.bin", 1_000, seed: i))];
+        var tap = new IoTap();
+        await using var engine = engines.Create(new EngineSetup { SharedChunk = Chunk, Tap = tap });
+        var (one, two) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
+        engine.PauseAll();
+        List<IJobUnderTest> jobs = [engine.Copy(small, [one]), engine.Copy([big], [one, two])];
+        while (await engine.WorkCountAsync(one) < 21 || await engine.WorkCountAsync(two) < 1) await Task.Delay(10, TestContext.Current.CancellationToken);
+        engine.ResumeAll();
+        foreach (var job in jobs) Assert.Equal(0, (await job.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken)).Failed);
+        Assert.Equal(60 + small.Count, tap.Reads);
+    }
 }
