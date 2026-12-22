@@ -23,8 +23,8 @@ internal sealed class CopyEngine : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly bool _recycles;
     private readonly JobStarter _jobs;
-    private readonly DeviceRegistrar _registrar;
-    private readonly DropStarter _drops;
+    private readonly DeviceRecognizer _recognizer;
+    private readonly CopyStarter _starter;
     private int _disposed;
 
     private CopyEngine(EngineOptions options, EngineServices services)
@@ -33,8 +33,8 @@ internal sealed class CopyEngine : IAsyncDisposable
         _recycles = services.RecycleBin is not null;
         _parts = Composition.Build(options, services, Fault);
         _jobs = new JobStarter(_parts.Inbox, _parts.Ids);
-        _registrar = new DeviceRegistrar(_parts.Probes, _parts.Devices, _parts.Blocks.Chunk);
-        _drops = new DropStarter(_parts.Inbox, _jobs, _recycles);
+        _recognizer = new DeviceRecognizer(_parts.Probes, _parts.Devices, _parts.Blocks.Chunk);
+        _starter = new CopyStarter(_parts.Inbox, _jobs, _recycles);
     }
 
     public static CopyEngine Create(EngineOptions? options = null, EngineServices? services = null) =>
@@ -82,7 +82,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// </param>
     public async Task<CopyTarget> AddTargetAsync(string root, TargetConfig? config = null, DeviceData? data = null)
     {
-        return Target(await _registrar.AddAsync(root, config ?? new TargetConfig(), data ?? DeviceData.Unknown).ConfigureAwait(false));
+        return Target(await _recognizer.AddAsync(root, config ?? new TargetConfig(), data ?? DeviceData.Unknown).ConfigureAwait(false));
     }
 
     /// <summary>Los destinos registrados, en orden de alta (sin los retirados).</summary>
@@ -106,7 +106,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions? options = null)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        return _drops.Copy(paths, targets, options ?? new CopyOptions());
+        return _starter.Copy(paths, targets, options ?? new CopyOptions());
     }
 
     /// <summary>
@@ -116,7 +116,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     public Task<IReadOnlyList<SyncPlan>> PlanSyncAsync(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return _parts.Preview.PlanAsync(_drops.Check(paths, targets, options), [.. targets.Select(t => t.Id).Distinct()], options, cancel);
+        return _parts.Preview.PlanAsync(_starter.Check(paths, targets, options), [.. targets.Select(t => t.Id).Distinct()], options, cancel);
     }
 
     /// <summary>
@@ -145,7 +145,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     public Task<CopyJob> CloneAsync(CopyTarget from, IReadOnlyList<CopyTarget> to, CopyOptions? options = null)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        return _drops.CloneAsync(from, to, options ?? new CopyOptions());
+        return _starter.CloneAsync(from, to, options ?? new CopyOptions());
     }
 
     /// <summary>

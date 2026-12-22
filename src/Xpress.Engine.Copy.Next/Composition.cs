@@ -119,7 +119,7 @@ internal sealed class Composition
         new SyncWorker(probes, new SyncDisk(devices), options.StallTimeout, closing.Token).Register(routes);
         new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
-        new PipelineWorker(io).Register(routes);
+        new SmallFileWorker(io).Register(routes);
         new IsolatedWorker(io, options.Memory.Blocks).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);

@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// Un destino compartido copia él solo uno pequeño (<see cref="WriteFile"/>): de una vez, sin trozos ni RAM del motor. De
 /// escribir se encarga <see cref="FileWriting"/>.
 /// </summary>
-internal sealed class PipelineWorker(PipelineContext io)
+internal sealed class SmallFileWorker(PipelineContext io)
 {
     public void Register(Routes routes) => routes.Effect<WriteFile>(write =>
     {

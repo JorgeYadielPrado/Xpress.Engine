@@ -66,7 +66,7 @@ no están en la tabla del Copier; van en F10 (deciden dónde cae lo copiado: son
 Hecho: lector compartido por volumen de origen, un carril por destino, pequeños directos por destino,
 destinos aislados y la cadena de escritura de cada destino. Las decisiones están en
 `Features/Dispatch` (puras, en el coordinador) y la E/S en `Features/Pipeline` (`SharedReadWorker`,
-`PipelineWorker`, `Lane`, `Block`, `BlockPool`, `TargetChains`).
+`SmallFileWorker`, `Lane`, `Block`, `BlockPool`, `TargetChains`).
 
 | Test viejo | Dónde | Estado |
 |---|---|---|

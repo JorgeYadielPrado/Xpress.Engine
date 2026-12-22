@@ -19,12 +19,12 @@ internal sealed class AbandonedException(ReasonCode code, string? detail) : Reas
 internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWork abandoned, CancellationToken closing)
 {
     /// <summary>Espera <paramref name="operation"/> con plazo. Si se abandona, <paramref name="release"/> corre cuando vuelva.</summary>
-    /// <param name="bytes">Lo que mueve: con más, más plazo (<see cref="DevicePace"/>).</param>
+    /// <param name="bytes">Lo que mueve: con más, más plazo (<see cref="DeviceTimeLimit"/>).</param>
     public async Task RunAsync(Task operation, Action? release = null, long bytes = 0)
     {
         try
         {
-            await operation.WaitAsync(DevicePace.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
+            await operation.WaitAsync(DeviceTimeLimit.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
         }
         catch (Exception e) when (e is TimeoutException or OperationCanceledException && !operation.IsCompleted)
         {
@@ -45,7 +45,7 @@ internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWor
     {
         try
         {
-            return await operation.WaitAsync(DevicePace.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
+            return await operation.WaitAsync(DeviceTimeLimit.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
         }
         catch (Exception e) when (e is TimeoutException or OperationCanceledException && !operation.IsCompleted)
         {

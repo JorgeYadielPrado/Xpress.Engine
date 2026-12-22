@@ -8,7 +8,7 @@ namespace Xpress.Engine.Copy.Next;
 
 /// <summary>Empieza una tirada: comprueba que lo pedido tiene sentido y la pide al coordinador.</summary>
 /// <param name="recycles">Hay papelera a la que mover.</param>
-internal sealed class DropStarter(IInbox inbox, JobStarter jobs, bool recycles)
+internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
 {
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options)
     {

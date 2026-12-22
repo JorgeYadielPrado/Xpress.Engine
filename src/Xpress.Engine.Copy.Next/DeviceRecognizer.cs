@@ -8,7 +8,7 @@ namespace Xpress.Engine.Copy.Next;
 /// coordinador, que decide (<see cref="TargetDoor"/>). Una memoria que se fue y vuelve nunca entra como otra: si no se puede
 /// saber, no se da de alta y se vuelve a intentar.
 /// </summary>
-internal sealed class DeviceRegistrar(ProbeKit kit, DeviceCatalog devices, int sharedChunk)
+internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int sharedChunk)
 {
     public async Task<TargetId> AddAsync(string root, TargetConfig config, DeviceData data)
     {

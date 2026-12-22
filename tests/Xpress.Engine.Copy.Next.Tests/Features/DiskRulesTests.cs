@@ -12,9 +12,9 @@ public sealed class DiskRulesTests
     public void The_more_there_is_to_move_the_longer_it_gets()
     {
         var silence = TimeSpan.FromSeconds(30);
-        Assert.Equal(silence, DevicePace.LimitFor(silence, 0));
-        Assert.Equal(TimeSpan.FromSeconds(34), DevicePace.LimitFor(silence, 2L * 1024 * 1024));
-        Assert.True(DevicePace.LimitFor(silence, 2L * 1024 * 1024 * 1024) > TimeSpan.FromMinutes(60));
+        Assert.Equal(silence, DeviceTimeLimit.LimitFor(silence, 0));
+        Assert.Equal(TimeSpan.FromSeconds(34), DeviceTimeLimit.LimitFor(silence, 2L * 1024 * 1024));
+        Assert.True(DeviceTimeLimit.LimitFor(silence, 2L * 1024 * 1024 * 1024) > TimeSpan.FromMinutes(60));
     }
 
     // Alguien borra la carpeta mientras se copia en ella: se crea otra vez.

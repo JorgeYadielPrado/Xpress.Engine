@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Copy.Next;
 
 /// <summary>Cuánto se le da a un aparato para contestar.</summary>
-internal static class DevicePace
+internal static class DeviceTimeLimit
 {
     /// <summary>Lo más lento que se le supone a uno que funciona. Por debajo, está colgado.</summary>
     private const double SlowestBytesPerSecond = 512 * 1024;

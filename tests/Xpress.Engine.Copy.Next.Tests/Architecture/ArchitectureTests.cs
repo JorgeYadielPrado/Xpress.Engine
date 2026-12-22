@@ -45,7 +45,7 @@ public sealed class ArchitectureTests
             new("Features/Transfers/TransferMessages.cs", "internal sealed record TransferEnded(long Id) : IFact;"),
             new("Features/Jobs/JobRules.cs", "class JobRules { void On(TransferEnded e, TransferTable t) {} }"),
             new("Features/Planning/PlanningFeature.cs", "class PlanningFeature { void R(Routes r) => r.Fact<ChangeStarted>(x); }"),
-            new("Features/Pipeline/PipelineWorker.cs", "class PipelineWorker { bool W = OperatingSystem.IsWindows(); }"),
+            new("Features/Pipeline/SmallFileWorker.cs", "class SmallFileWorker { bool W = OperatingSystem.IsWindows(); }"),
             new("Features/Move/MoveWorker.cs", "class MoveWorker { void D() => Platform.Current.DeleteFile(\"a\"); }"),
             new("Features/Retry/RetryWorker.cs", "class RetryWorker { bool A(string p) => Directory.Exists(p); long B(string p) => new FileInfo(p).Length; }"),
             new("Devices/Disk/DiskFiles.cs", "class DiskFiles { bool A(string p) => Directory.Exists(p); }"),
@@ -69,7 +69,7 @@ public sealed class ArchitectureTests
         // Una regla con dueño no se reparte.
         Assert.Contains(found, v => v.Contains("PlanningFeature.cs", StringComparison.Ordinal) && v.Contains("'ChangeStarted'", StringComparison.Ordinal));
         // Lo de un sistema solo dentro de Platforms/.
-        Assert.Contains(found, v => v.Contains("PipelineWorker.cs", StringComparison.Ordinal) && v.Contains("'OperatingSystem.Is'", StringComparison.Ordinal));
+        Assert.Contains(found, v => v.Contains("SmallFileWorker.cs", StringComparison.Ordinal) && v.Contains("'OperatingSystem.Is'", StringComparison.Ordinal));
         Assert.DoesNotContain(found, v => v.StartsWith("Platforms/", StringComparison.Ordinal));
     }
 
