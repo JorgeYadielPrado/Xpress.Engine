@@ -142,6 +142,7 @@ internal sealed class NewEngine : IEngineUnderTest
             SmallFiles = setup.SmallFilesShared ? SmallFileCopy.Shared : SmallFileCopy.Direct,
             SessionMarker = !setup.NoSessionMarker,
             AutoRequeueNoRoom = !setup.ManualNoRoom,
+            WriteMode = setup.Unbuffered ? WriteMode.Unbuffered : WriteMode.Buffered,
         };
         if (setup.IsolatedRead is { } own) config = config with { Isolated = new IsolatedRead(own.Chunk, own.Ram) };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };

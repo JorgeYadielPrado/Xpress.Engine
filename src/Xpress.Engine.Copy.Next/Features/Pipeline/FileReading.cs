@@ -86,7 +86,7 @@ internal sealed class FileReading(PipelineContext io)
         {
             // Si la lectura se abandona, el trozo lo suelta ella al volver: aún escribe en él.
             var got = await io.Guard.RunAsync(ReadIntoAsync(source, path, block, offset, size), _ => Drop(block)).ConfigureAwait(false);
-            if (got == 0) throw new ReasonException(ReasonCode.SourceChanged);   // el origen encogió
+            if (got < size) throw new ReasonException(ReasonCode.SourceChanged);   // el origen encogió
             block.Filled(offset, got);
             return got;
         }
@@ -104,7 +104,10 @@ internal sealed class FileReading(PipelineContext io)
     private async Task<int> ReadIntoAsync(IOpenFile source, string path, Block block, long offset, int size)
     {
         await io.BeforeReadAsync(path, size).ConfigureAwait(false);
-        return await source.ReadAsync(block.Space[..size], offset, io.Closing).ConfigureAwait(false);
+        // Hasta llenar el trozo: uno a medias dejaría los siguientes sin alinear, y sin caché no se podrían escribir.
+        var got = 0;
+        while (got < size && await source.ReadAsync(block.Space[got..size], offset + got, io.Closing).ConfigureAwait(false) is > 0 and var more) got += more;
+        return got;
     }
 
     private static void Drop(Block block)

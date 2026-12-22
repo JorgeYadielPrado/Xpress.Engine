@@ -34,7 +34,7 @@ internal sealed class PipelineWorker(PipelineContext io)
         }
         catch (Exception e) when (AttemptErrors.IsExpected(e))
         {
-            FileWriting.Failed(io, to, writing, write.Source, e);
+            await FileWriting.FailedAsync(io, to, writing, write.Source, e).ConfigureAwait(false);
         }
     }
 

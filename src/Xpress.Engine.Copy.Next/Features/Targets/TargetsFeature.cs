@@ -11,7 +11,7 @@ namespace Xpress.Engine.Copy.Next.Features.Targets;
 /// que se registra (<see cref="TargetDoor"/>): uno que vuelve solo con certeza; si no, uno nuevo, y el de
 /// antes espera al suyo. También reengancha a mano y empieza sesiones nuevas.
 /// </summary>
-internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devices, TimeSpan markerValidity)
+internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devices, TimeSpan markerValidity, int sharedChunk)
 {
     public void Register(Routes routes)
     {
@@ -36,7 +36,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             foreach (var (id, t) in targets.All)
             {
                 var draft = f.Draft.Of(id);
-                (draft.Session, draft.Root, draft.Config, draft.Identity, draft.Alias) = (t.Session, t.Device.Root, t.Config, t.Device.Data.Identity, t.Alias);
+                (draft.Session, draft.Root, draft.Config, draft.Identity, draft.Alias) = (t.Session, t.Device.Root, t.Config with { WriteMode = t.WriteMode }, t.Device.Data.Identity, t.Alias);
                 draft.HadMarker = t.OnlyByMark;
             }
         });
@@ -44,6 +44,13 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         routes.Fact<PhotoTaken>((f, _) =>
         {
             foreach (var (id, t) in targets.All) (f.Draft.Of(id).Root, f.Draft.Of(id).Alias) = (t.Device.Root, t.Alias);
+        });
+        routes.Request<SetWriteMode, TextKey?>((r, _) =>
+        {
+            if (targets.Find(r.Target) is not { } target) return TextKey.UnknownTarget;
+            if (!target.Config.CanWrite(r.Mode, sharedChunk)) return TextKey.UnbufferedChunkAlignment;
+            target.WriteMode = r.Mode;
+            return null;
         });
         routes.Command<SetPriority>((c, turn) =>
         {

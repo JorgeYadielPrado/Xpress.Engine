@@ -13,6 +13,32 @@ internal sealed class WindowsPlatform : IPlatform
     /// <summary>Windows ya frena la escritura él solo: se vuelca solo al final.</summary>
     public long FlushEvery => long.MaxValue;
 
+    private const FileOptions NoBuffering = (FileOptions)0x20000000;   // FILE_FLAG_NO_BUFFERING
+
+    /// <summary>
+    /// Nace con su tamaño final (<c>SetLength</c>, como la suite). La preasignación de .NET reserva más allá del final del
+    /// fichero y, si se saca una memoria FAT32 o exFAT a mitad de copia, lo deja «dañado o ilegible» hasta pasar chkdsk.
+    /// </summary>
+    public SafeFileHandle Create(string path, long length, WriteMode mode)
+    {
+        var direct = mode == WriteMode.Unbuffered;
+        var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, direct ? FileOptions.Asynchronous | NoBuffering : FileOptions.Asynchronous);
+        try
+        {
+            RandomAccess.SetLength(handle, direct ? AlignedBuffer.RoundUp(length) : length);
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private const int ErrorInvalidParameter = 87;
+
+    public bool IsUnbufferedRejected(int hresult) => (uint)hresult >> 16 == 0x8007 && (hresult & 0xFFFF) == ErrorInvalidParameter;
+
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
     /// <summary>

@@ -14,4 +14,10 @@ internal interface IIoErrors
     /// desaparece): no es culpa del fichero, y no se gasta un intento por él sin mirar antes qué se cayó.
     /// </summary>
     bool IsNetworkError(int hresult);
+
+    /// <summary>
+    /// El dispositivo no admite escribir sin caché (un recurso SMB, un sistema de ficheros sin <c>O_DIRECT</c>). Solo tiene
+    /// sentido con un fichero creado así.
+    /// </summary>
+    bool IsUnbufferedRejected(int hresult);
 }

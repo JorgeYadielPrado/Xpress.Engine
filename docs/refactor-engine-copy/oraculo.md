@@ -705,3 +705,27 @@ Comparado regla por regla. Lo que el nuevo hacía distinto sin que se hubiera de
 Diferencias que se quedan, porque ganan rendimiento: los pequeños de un disco no esperan a que el lector acabe un grande, y
 al elegir se miran los 64 primeros ficheros de cada destino. En compartido manda acabar antes, no el orden; el orden solo
 importa al escribir en un aislado.
+
+## Escribir sin la caché del sistema (22-12-2026)
+
+`TargetConfig.WriteMode` (por defecto, con caché; el cliente elige sin ella en los discos internos y de red, como hoy) y
+`CopyTarget.SetWriteModeAsync`. Los pequeños van siempre con caché. El parcial de Windows nace con su tamaño final y uno
+descartado se vacía antes de cerrarlo, como en el viejo.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `UnbufferedTests` (4) | `UnbufferedScenarios`, los dos motores | portado |
+| `NetworkTests.Unbuffered_not_supported_…`, `Switching_to_unbuffered_…` | `WriteModeTests` | portado |
+
+**Fallo del viejo:** en los Mac con chip Apple no llega a apagar la caché. `fcntl` tiene argumentos variables, que ahí van por
+la pila, y se le pasan por registro: contesta que sí y el fichero queda entero en la caché (100 % medido con `mincore`; bien
+llamado, 0 %). El nuevo lo hace bien (`MacCache`) y `WriteModeTests.Without_cache_nothing_stays_in_the_system_cache` lo mira.
+
+Velocidad, 1 GB a un disco descansando 4 s entre copias (Mac con SSD, seis rondas, en segundos):
+
+| | Viejo | Nuevo |
+|---|---|---|
+| Con caché | 0,58 · 0,25 · 0,28 · 0,27 · 0,22 · 0,24 | 0,43 · 0,29 · 0,26 · 0,22 · 0,24 · 0,23 |
+| Sin caché | 0,29 · 0,28 · 0,30 · 0,24 · 0,22 · 0,21 | 0,24 · 0,24 · 0,25 · 0,23 · 0,21 · 0,23 |
+
+Pendiente: probarlo en Windows.

@@ -12,14 +12,14 @@ internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, st
 
 /// <summary>Un destino aislado copia un fichero con su propio lector. Contesta y se encadena como <see cref="WriteFile"/>.</summary>
 /// <param name="How">Su trozo y su RAM.</param>
-internal sealed record CopyIsolated(TransferId Id, TargetId Target, string Root, string Source, string Destination, long Length, IsolatedRead How) : IEffect;
+internal sealed record CopyIsolated(TransferId Id, TargetId Target, string Root, string Source, string Destination, long Length, IsolatedRead How, WriteMode Write) : IEffect;
 
 /// <summary>Un destino de una lectura: a dónde va lo leído.</summary>
 /// <param name="Capacity">Trozos que su carril puede tener leídos y sin escribir: lleno, el lector lo espera.</param>
 /// <param name="MaxHeld">
 /// Con la RAM limitada, los bytes leídos y sin escribir que su destino puede tener sumando todos sus ficheros. Null: sin tope.
 /// </param>
-internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity, long? MaxHeld = null);
+internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity, WriteMode Write = WriteMode.Buffered, long? MaxHeld = null);
 
 /// <summary>
 /// El lector del volumen lee un fichero una sola vez y reparte cada trozo a todos sus destinos (un

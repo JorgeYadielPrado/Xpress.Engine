@@ -18,7 +18,7 @@ internal sealed class LaneWriting(PipelineContext io)
             var length = await lane.Length.WaitAsync(token).ConfigureAwait(false);
             if (length != planned) io.Inbox.Post(new SourceIsNow(spec.Id, length));
             writing = new FileWriting(io, to, length);
-            await writing.StartAsync().ConfigureAwait(false);
+            await writing.StartAsync(spec.Write).ConfigureAwait(false);
             await foreach (var block in lane.ReadAllAsync(token).ConfigureAwait(false))
             {
                 var bytes = block.Length;
@@ -49,7 +49,7 @@ internal sealed class LaneWriting(PipelineContext io)
             // El carril se sigue vaciando aparte hasta que el lector lo cierre: este destino no espera a
             // que el lector acabe el fichero para los demás (una pausa vuelve a la cola al momento).
             io.Chains.Track(lane.AbandonAsync());
-            FileWriting.Failed(io, to, writing, source, e);
+            await FileWriting.FailedAsync(io, to, writing, source, e).ConfigureAwait(false);
         }
     }
 }

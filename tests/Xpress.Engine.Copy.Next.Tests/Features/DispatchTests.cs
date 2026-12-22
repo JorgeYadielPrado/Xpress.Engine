@@ -368,6 +368,7 @@ public sealed class DispatchTests
             public bool IsConnected(TargetId id) => true;
             public HashSet<TargetId> AboutToStart { get; } = [];
             public bool CanStart(TargetId id) => !Stopped.Contains(id) && !AboutToStart.Contains(id);
+            public WriteMode WriteModeOf(TargetId id) => WriteMode.Buffered;
             public bool IsAboutToStart(TargetId id) => AboutToStart.Contains(id);
         }
 

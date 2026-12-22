@@ -20,6 +20,25 @@ internal sealed class MacPlatform : IPlatform
     /// </summary>
     public long FlushEvery => 16L * 1024 * 1024;
 
+    public SafeFileHandle Create(string path, long length, WriteMode mode)
+    {
+        var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
+        if (mode == WriteMode.Buffered) return handle;
+        try
+        {
+            MacCache.TurnOff(handle);
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary><c>F_NOCACHE</c> no rechaza nada: donde no se puede, escribe con caché.</summary>
+    public bool IsUnbufferedRejected(int hresult) => false;
+
     /// <summary>
     /// <see cref="RandomAccess.FlushToDisk"/> es aquí <c>F_FULLFSYNC</c>: además obliga al dispositivo a
     /// vaciar su propia caché y espera; en un SSD deja la escritura un 20 % más lenta (medido en F1 con

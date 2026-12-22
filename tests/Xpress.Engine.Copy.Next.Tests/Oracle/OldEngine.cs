@@ -150,6 +150,7 @@ internal sealed class OldEngine : IEngineUnderTest
             SmallFiles = setup.SmallFilesShared ? Old.SmallFileCopy.Shared : Old.SmallFileCopy.Direct,
             SessionMarker = !setup.NoSessionMarker,
             AutoRequeueNoRoom = !setup.ManualNoRoom,
+            WriteMode = setup.Unbuffered ? Old.WriteMode.Unbuffered : Old.WriteMode.Buffered,
         };
         if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
         var identity = setup.Identity is { } pairs ? Old.DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : null;

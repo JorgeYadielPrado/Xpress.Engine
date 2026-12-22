@@ -164,12 +164,9 @@ internal interface IOpenFile : IDisposable
 /// </summary>
 internal interface IDeviceWriter
 {
-    /// <summary>Cada cuánto conviene asegurar lo escrito mientras se escribe (<see cref="long.MaxValue"/>: solo al final).</summary>
-    long SecureEvery { get; }
-
     /// <summary>Empieza un parcial para <paramref name="destination"/>, creando las carpetas que falten (nunca la raíz).</summary>
     /// <param name="length">Lo que va a medir.</param>
-    IPart Start(string destination, long length);
+    IPart Start(string destination, long length, WriteMode mode);
 
     /// <summary>Copia de una vez un fichero pequeño de este equipo a un parcial.</summary>
     Task<IPart> CopyAsync(string source, string destination, long length, CancellationToken cancel);
@@ -184,6 +181,9 @@ internal interface IPart
     string Path { get; }
 
     ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel);
+
+    /// <summary>Cada cuánto conviene asegurar lo escrito mientras se escribe (<see cref="long.MaxValue"/>: solo al final).</summary>
+    long SecureEvery { get; }
 
     /// <summary>Asegura en el aparato lo escrito hasta ahora.</summary>
     void Secure();

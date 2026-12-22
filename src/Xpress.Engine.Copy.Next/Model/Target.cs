@@ -14,6 +14,9 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>La copia de ahora: la que dice su marca.</summary>
     public Guid Session { get; private set; } = session;
 
+    /// <summary>Cómo se escribe en él lo próximo que se empiece.</summary>
+    public WriteMode WriteMode { get; set; } = config.WriteMode;
+
     public string? Alias { get; set; }
     public string Name => Alias ?? Device.Root;
 

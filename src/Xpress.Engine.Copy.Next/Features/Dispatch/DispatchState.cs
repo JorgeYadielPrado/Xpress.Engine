@@ -92,6 +92,9 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     /// <summary>Dónde escribe un destino ahora.</summary>
     public string RootOf(TargetId id) => places.RootOf(id)!;
 
+    /// <summary>Cómo escribe un destino ese fichero.</summary>
+    public WriteMode WriteOf(TransferInfo info) => Targets[info.TargetId].Config.ModeFor(places.WriteModeOf(info.TargetId), info.Length);
+
     /// <summary>En un momento podrá empezar.</summary>
     public bool IsAboutToStart(TargetId id) => places.IsAboutToStart(id);
 

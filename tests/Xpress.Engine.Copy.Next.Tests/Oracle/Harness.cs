@@ -122,6 +122,9 @@ public sealed record TargetSetup
     /// <summary>Con su propio lector y escritor (por defecto, el lector compartido del volumen).</summary>
     public bool Isolated { get; init; }
 
+    /// <summary>Escribe sin la caché del sistema.</summary>
+    public bool Unbuffered { get; init; }
+
     /// <summary>El trozo y la RAM de uno aislado (null: 2 MB y 200 MB).</summary>
     public (int Chunk, long Ram)? IsolatedRead { get; init; }
 

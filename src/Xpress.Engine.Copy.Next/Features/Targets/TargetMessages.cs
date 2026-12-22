@@ -84,6 +84,9 @@ internal sealed record SetLabels(TargetId Target, IReadOnlyDictionary<string, st
 /// <summary>Las etiquetas de un destino cambiaron.</summary>
 internal sealed record TargetLabeled(TargetId Target, IReadOnlyDictionary<string, string> Labels) : IFact;
 
+/// <summary>Cambia cómo se escribe en un destino lo próximo que se empiece. Contesta null, o por qué no.</summary>
+internal sealed record SetWriteMode(TargetId Target, WriteMode Mode) : IRequest<TextKey?>;
+
 /// <summary>Cambia la prioridad de un destino: con más, su lector lo atiende antes. Por defecto 0.</summary>
 internal sealed record SetPriority(TargetId Target, int Priority) : ICommand;
 

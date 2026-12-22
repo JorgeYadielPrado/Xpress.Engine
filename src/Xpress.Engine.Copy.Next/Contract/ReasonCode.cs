@@ -102,6 +102,9 @@ internal enum ReasonCode
     /// <summary>Un disco que ayuda no lo pudo leer: lo lee el original, sin gastar un intento.</summary>
     HelperMismatch,
 
+    /// <summary>El dispositivo no admite escribir sin caché (<see cref="WriteMode.Unbuffered"/>): el cliente decide si lo pasa a con caché.</summary>
+    UnbufferedNotSupported,
+
     /// <summary>El motor se cerró antes de terminar.</summary>
     EngineClosed,
 }

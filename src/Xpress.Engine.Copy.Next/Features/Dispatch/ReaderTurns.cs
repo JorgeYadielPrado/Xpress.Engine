@@ -120,7 +120,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             slot.Lanes++;
             slot.LaneBytes += info.Length;
             lanes.Add(new LaneSpec(info.Id, info.TargetId, state.RootOf(info.TargetId), info.DestinationPath, plan.Lanes[lanes.Count],
-                state.Memory.LimitRam ? CapOf(slot) : null));
+                state.WriteOf(info), state.Memory.LimitRam ? CapOf(slot) : null));
             turn.Publish(new TransferStarted(info));
         }
         // Parar a mitad por la RAM del sistema, solo si se pidió limitarla: si no, basta lo que se reservó al empezar.

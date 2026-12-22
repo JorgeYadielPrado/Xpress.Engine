@@ -17,9 +17,8 @@ internal abstract class BlockBuffer
 
 internal sealed class ManagedBlockBuffer(int size) : BlockBuffer
 {
-    private readonly byte[] _array = GC.AllocateUninitializedArray<byte>(size);
-
-    public override Memory<byte> Memory => _array;
+    /// <summary>Alineado: sin caché se escribe tal cual, sin copiarlo antes.</summary>
+    public override Memory<byte> Memory { get; } = AlignedBuffer.Allocate(size);
 
     public override void Free()
     {

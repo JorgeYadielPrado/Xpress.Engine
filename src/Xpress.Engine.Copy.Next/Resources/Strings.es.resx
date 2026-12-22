@@ -32,6 +32,8 @@
   <data name="MaxRamPositive" xml:space="preserve"><value>La RAM de un destino tiene que ser mayor que 0.</value></data>
   <data name="IsolatedChunkOutOfRange" xml:space="preserve"><value>Lectura aislada: el trozo está fuera de rango.</value></data>
   <data name="IsolatedChunkTooBig" xml:space="preserve"><value>Lectura aislada: el trozo no cabe en su RAM.</value></data>
+  <data name="UnbufferedChunkAlignment" xml:space="preserve"><value>Escribir sin caché: el trozo tiene que ser múltiplo de 4096 bytes.</value></data>
+  <data name="Reason_UnbufferedNotSupported" xml:space="preserve"><value>El dispositivo no admite escribir sin caché: hay que escribir en él con caché.</value></data>
   <data name="JobFinished" xml:space="preserve"><value>La tirada ya terminó: no se le puede añadir nada.</value></data>
   <data name="Reason_DiskFull" xml:space="preserve"><value>No hay espacio en el destino.</value></data>
   <data name="Reason_FileTooLarge" xml:space="preserve"><value>El fichero es demasiado grande para el sistema de ficheros del destino.</value></data>

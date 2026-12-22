@@ -97,6 +97,15 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// <summary>Cambia su prioridad (por defecto 0): con más, su lector lo atiende antes.</summary>
     public void SetPriority(int priority) => _inbox.Post(new SetPriority(Id, priority));
 
+    /// <summary>
+    /// Cambia cómo se escribe en él lo próximo que se empiece: por ejemplo, con caché si contesta
+    /// <see cref="ReasonCode.UnbufferedNotSupported"/>. Sin caché exige un trozo alineado; si no lo está, lanza.
+    /// </summary>
+    public async Task SetWriteModeAsync(WriteMode mode)
+    {
+        if (await _inbox.AskAsync(new SetWriteMode(Id, mode)).ConfigureAwait(false) is { } error) throw Texts.Error(m => new ArgumentException(m), error);
+    }
+
     // ───────── su lista de trabajo ─────────
 
     /// <summary>

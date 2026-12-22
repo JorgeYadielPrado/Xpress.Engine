@@ -43,7 +43,7 @@ internal sealed class TargetTurns(DispatchState state)
         turn.Publish(new TransferStarted(info));
         var root = state.RootOf(info.TargetId);
         turn.Run(waiting.Route == Route.Isolated
-            ? new CopyIsolated(info.Id, info.TargetId, root, info.SourcePath, info.DestinationPath, info.Length, slot.Config.Isolated)
+            ? new CopyIsolated(info.Id, info.TargetId, root, info.SourcePath, info.DestinationPath, info.Length, slot.Config.Isolated, state.WriteOf(info))
             : new WriteFile(info.Id, info.TargetId, root, info.SourcePath, info.DestinationPath, info.Length));
     }
 }

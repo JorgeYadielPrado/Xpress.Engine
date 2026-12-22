@@ -77,7 +77,7 @@ internal sealed class Composition
         var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? SystemDevices.Instance));
         var scanner = new SourceScanner(volumes, devices);
         var targets = new TargetRegistry();
-        new TargetsFeature(targets, devices, options.SessionMarkerValidity).Register(routes);
+        new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);

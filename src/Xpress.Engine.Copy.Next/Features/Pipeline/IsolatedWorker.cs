@@ -15,10 +15,10 @@ internal sealed class IsolatedWorker(PipelineContext io, BlockMemory memory)
     public void Register(Routes routes) => routes.Effect<CopyIsolated>(copy =>
     {
         var chunks = (int)Math.Min(int.MaxValue, copy.How.MaxRam / copy.How.Chunk);
-        var spec = new LaneSpec(copy.Id, copy.Target, copy.Root, copy.Destination, chunks);
+        var spec = new LaneSpec(copy.Id, copy.Target, copy.Root, copy.Destination, chunks, copy.Write);
         var lane = new Lane(spec, io.Chains.Of(copy.Target), io.Tokens.Open(copy.Id, copy.Target));
         // Su lector vive lo que dura el fichero, y sus búferes con él: de uno pequeño no se pide un trozo entero.
-        var chunk = (int)Math.Clamp(copy.Length, 1, copy.How.Chunk);
+        var chunk = (int)Math.Clamp(AlignedBuffer.RoundUp(copy.Length), 1, copy.How.Chunk);
         io.Chains.Then(copy.Target, () => Task.WhenAll(
             _reading.RunAsync(new ReadOrder(copy.Source, copy.Length, [lane], new BlockPool(chunk, memory), new ReadBudget(chunks))),
             _writing.RunAsync(lane, copy.Source, copy.Length)));

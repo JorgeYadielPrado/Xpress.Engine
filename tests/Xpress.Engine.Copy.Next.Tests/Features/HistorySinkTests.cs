@@ -14,6 +14,7 @@ public sealed class HistorySinkTests
         private int _flushes;
         public int Flushes => Volatile.Read(ref _flushes);
         public long FlushEvery => long.MaxValue;
+        public SafeFileHandle Create(string path, long length, WriteMode mode) => throw new NotSupportedException();
         public void Flush(SafeFileHandle handle) => Interlocked.Increment(ref _flushes);
         public void Secure(string path) => throw new NotSupportedException();
         public bool DeleteFile(string path) => throw new NotSupportedException();

@@ -11,6 +11,9 @@ internal interface ITargetPlaces
     /// <summary>Se le puede dar un fichero nuevo.</summary>
     bool CanStart(TargetId id);
 
+    /// <summary>Cómo se escribe en él.</summary>
+    WriteMode WriteModeOf(TargetId id);
+
     /// <summary>Solo le falta que se acabe de escribir su marca: en un momento podrá empezar.</summary>
     bool IsAboutToStart(TargetId id);
 }
@@ -57,6 +60,8 @@ internal sealed class TargetRegistry : ITargetPlaces, ITargetWork, ITargetConten
     public bool IsConnected(TargetId id) => Find(id) is { IsConnected: true };
 
     public bool CanStart(TargetId id) => Find(id) is { Gate.CanStartFile: true };
+
+    public WriteMode WriteModeOf(TargetId id) => Find(id)?.WriteMode ?? WriteMode.Buffered;
 
     public bool IsAboutToStart(TargetId id) => Find(id) is { Mark.IsWriting: true } target && (target.Gate with { Unmarked = false }).CanStartFile;
 

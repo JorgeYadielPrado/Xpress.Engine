@@ -39,6 +39,19 @@ internal enum SmallFileCopy
     Shared,
 }
 
+/// <summary>Cómo escribe un destino. Lo elige el cliente, que sabe qué es: la suite escribe sin caché en los discos internos.</summary>
+internal enum WriteMode
+{
+    /// <summary>Con la caché de disco del sistema. Vale en cualquier destino. Por defecto.</summary>
+    Buffered,
+
+    /// <summary>
+    /// Sin ella: lo escrito no la llena, que con muchos discos a la vez compite con todo lo demás. Los pequeños
+    /// (<see cref="TargetConfig.SmallFileLimit"/>) van igualmente con caché.
+    /// </summary>
+    Unbuffered,
+}
+
 /// <summary>
 /// La configuración de un destino. El motor no decide cómo tratar un destino: ejecuta lo configurado
 /// aquí; una configuración imposible se rechaza al crearla.
@@ -52,6 +65,9 @@ internal sealed record TargetConfig
 
     /// <summary>Su trozo y su RAM, si lee aislado.</summary>
     public IsolatedRead Isolated { get; init; } = new();
+
+    /// <summary>Cómo escribe. Se puede cambiar luego (<see cref="CopyTarget.SetWriteModeAsync"/>).</summary>
+    public WriteMode WriteMode { get; init; } = WriteMode.Buffered;
 
     public SmallFileCopy SmallFiles { get; init; } = SmallFileCopy.Direct;
 
@@ -91,6 +107,13 @@ internal sealed record TargetConfig
             _maxRam = value;
         }
     }
+
+    /// <summary>Con ese modo, cómo se escribe un fichero de este tamaño: uno pequeño sin caché paga más de lo que gana.</summary>
+    public WriteMode ModeFor(WriteMode mode, long length) => length <= SmallFileLimit ? WriteMode.Buffered : mode;
+
+    /// <summary>Si con ese modo se puede escribir lo que lee: sin caché, en trozos alineados.</summary>
+    public bool CanWrite(WriteMode mode, int sharedChunk) =>
+        mode == WriteMode.Buffered || (Read == ReadMode.Isolated ? Isolated.Chunk : sharedChunk) % Platforms.IDiskFiles.Alignment == 0;
 
     /// <summary>Si un fichero de este tamaño lo copia el propio destino entero (sin el lector compartido).</summary>
     public bool CopiesDirect(long length) => Read == ReadMode.Shared && SmallFiles == SmallFileCopy.Direct && length <= SmallFileLimit;

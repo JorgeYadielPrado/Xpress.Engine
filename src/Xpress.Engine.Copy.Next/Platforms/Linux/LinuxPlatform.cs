@@ -16,6 +16,13 @@ internal sealed class LinuxPlatform : IPlatform
     /// </summary>
     public long FlushEvery => 16L * 1024 * 1024;
 
+    public SafeFileHandle Create(string path, long length, WriteMode mode) => mode == WriteMode.Unbuffered ? LinuxDirect.Create(path)
+        : File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
+
+    private const int Einval = 22;
+
+    public bool IsUnbufferedRejected(int hresult) => hresult == Einval;
+
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
     public void Secure(string path) => UnixFiles.Secure(path, Flush);

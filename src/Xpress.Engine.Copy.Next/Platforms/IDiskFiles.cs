@@ -8,6 +8,17 @@ internal interface IDiskFiles
     /// <summary>Cada cuántos bytes escritos se vuelca al disco mientras se escribe (<see cref="long.MaxValue"/>: solo al final).</summary>
     long FlushEvery { get; }
 
+    /// <summary>
+    /// Crea un fichero nuevo para escribirlo entero, en exclusiva y asíncrono. Con <see cref="WriteMode.Unbuffered"/>, posición,
+    /// longitud y memoria de cada escritura van alineadas a <see cref="Alignment"/>; si el dispositivo no lo admite, lanza (al
+    /// crearlo o al escribir) un error que reconoce <see cref="IIoErrors.IsUnbufferedRejected"/>.
+    /// </summary>
+    /// <param name="length">Lo que va a medir.</param>
+    SafeFileHandle Create(string path, long length, WriteMode mode);
+
+    /// <summary>La alineación de una escritura sin caché: cubre los sectores de 512 B y de 4 KB.</summary>
+    const int Alignment = 4096;
+
     /// <summary>Asegura en el dispositivo lo que el sistema tiene en caché de un fichero abierto.</summary>
     void Flush(SafeFileHandle handle);
 

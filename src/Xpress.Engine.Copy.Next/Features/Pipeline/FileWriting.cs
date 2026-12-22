@@ -17,10 +17,10 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     private long _unsecured;
 
     /// <summary>Empieza su parcial. El motor nunca crea la raíz de un destino: si no está, el aparato no está.</summary>
-    public async Task StartAsync() => _part = await io.Guard.RunAsync(() =>
+    public async Task StartAsync(WriteMode mode) => _part = await io.Guard.RunAsync(() =>
     {
         CheckRoot();
-        return _device.Writer.Start(to.Destination, expected);
+        return _device.Writer.Start(to.Destination, expected, mode);
     }, late => late.Discard()).ConfigureAwait(false);
 
     /// <summary>Uno pequeño: el aparato lo copia entero de una vez, y no se asegura.</summary>
@@ -71,7 +71,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     /// Asegura lo escrito, si ya toca. Aparte de <see cref="WriteAsync"/>, para que quien da los trozos los suelte antes: el
     /// lector los necesita para seguir.
     /// </summary>
-    public Task SecureIfDueAsync() => _unsecured >= _device.Writer.SecureEvery ? SecureAsync() : Task.CompletedTask;
+    public Task SecureIfDueAsync() => _unsecured >= _part!.SecureEvery ? SecureAsync() : Task.CompletedTask;
 
     /// <summary>Se escribió todo: se asegura.</summary>
     public Task FinishAsync()
@@ -103,11 +103,25 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     /// No llegó: quita el parcial antes de contestar («cancelado» nunca deja nada a medias). Si el aparato se fue con él, se
     /// quitará cuando vuelva.
     /// </summary>
-    public static void Failed(PipelineContext io, FileAddress to, FileWriting? writing, string source, Exception why)
+    public static async Task FailedAsync(PipelineContext io, FileAddress to, FileWriting? writing, string source, Exception why)
     {
-        if (writing?._part is { } part && !part.Discard()) io.Inbox.Post(new PartLeft(to.Target, part.Path));
+        if (writing?._part is { } part && !await QuitAsync(io, part).ConfigureAwait(false)) io.Inbox.Post(new PartLeft(to.Target, part.Path));
         io.Tokens.Close(to.Id);
         io.Inbox.Post(io.Errors.Of(to.Id, why, [to.Destination, source], io.Closing));
+    }
+
+    /// <summary>También con plazo: un disco colgado no deja ni borrar, y lo suyo no puede quedarse esperando.</summary>
+    private static async Task<bool> QuitAsync(PipelineContext io, IPart part)
+    {
+        if (io.Closing.IsCancellationRequested) return part.Discard();
+        try
+        {
+            return await io.Guard.RunAsync(part.Discard).ConfigureAwait(false);
+        }
+        catch (AbandonedException)
+        {
+            return false;
+        }
     }
 }
 

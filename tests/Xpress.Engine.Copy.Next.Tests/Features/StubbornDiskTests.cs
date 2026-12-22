@@ -16,6 +16,7 @@ public sealed class StubbornDiskTests
     {
         public List<string> Secured { get; } = [];
         public long FlushEvery => long.MaxValue;
+        public SafeFileHandle Create(string path, long length, WriteMode mode) => throw new NotSupportedException();
         public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
         public void Secure(string path) => Secured.Add(path);
         public bool DeleteFile(string path) => silent ? false : throw new IOException("ocupado");
@@ -56,7 +57,7 @@ public sealed class StubbornDiskTests
     [InlineData(true)]
     [InlineData(false)]
     public void A_partial_that_stays_is_remembered(bool silent) =>
-        Assert.False(new DiskWriter(new Stubborn(silent)).Discard("/x/a.bin.0123abcd.xpart"));
+        Assert.False(new DiskWriter(new Stubborn(silent), Platform.Current).Discard("/x/a.bin.0123abcd.xpart"));
 
     // Antes de quitar el origen, todas sus copias tienen que estar aseguradas.
     [Fact]

@@ -27,6 +27,7 @@ internal enum TextKey
     MaxRamPositive,
     IsolatedChunkOutOfRange,
     IsolatedChunkTooBig,
+    UnbufferedChunkAlignment,
     RetriesNegative,
     RetryDelaysNegative,
     PlanBatchPositive,

@@ -25,7 +25,7 @@ internal sealed class DiskParts(IDiskFiles system, IIoErrors errors, IDeviceProb
     public DiskMarker Marker { get; } = new(system);
     public DiskFiles Files { get; } = new(system);
     public DiskReader Reader { get; } = new();
-    public DiskWriter Writer { get; } = new(system);
+    public DiskWriter Writer { get; } = new(system, errors);
     public DiskTree Tree { get; } = new(system);
     public DiskErrors Errors { get; } = new(errors);
 }

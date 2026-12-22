@@ -7,21 +7,27 @@ namespace Xpress.Engine.Copy.Next;
 /// <summary>
 /// Escribir ficheros en un disco. El parcial de cada intento es <c>nombre.&lt;intento&gt;.xpart</c>, junto al destino.
 /// </summary>
-internal sealed class DiskWriter(IDiskFiles system) : IDeviceWriter
+internal sealed class DiskWriter(IDiskFiles system, IIoErrors errors) : IDeviceWriter
 {
     private readonly PartFolders _folders = new(system);
-
-    public long SecureEvery => system.FlushEvery;
 
     /// <summary>
     /// Asíncrono, como el motor viejo: en macOS, con tres destinos a la vez, escribir con el manejador síncrono iba al
     /// doble de tiempo (medido en F2, <c>SpeedComparisonTests</c>).
     /// </summary>
-    public IPart Start(string destination, long length)
+    public IPart Start(string destination, long length, WriteMode mode)
     {
         _folders.Enter(destination);
         var path = PartNames.For(destination);
-        return new DiskPart(system, path, destination, length, File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous));
+        try
+        {
+            var file = new PartFile(path, destination, length, system.Create(path, length, mode));
+            return mode == WriteMode.Unbuffered ? new UnbufferedPart(system, errors, file) : new DiskPart(system, file);
+        }
+        catch (IOException e) when (mode == WriteMode.Unbuffered && errors.IsUnbufferedRejected(e.HResult))
+        {
+            throw new ReasonException(ReasonCode.UnbufferedNotSupported);
+        }
     }
 
     /// <summary>Lo copia el sistema entero, sin asegurarlo: asegurar cada pequeño multiplica el tiempo por ocho.</summary>
@@ -41,7 +47,7 @@ internal sealed class DiskWriter(IDiskFiles system) : IDeviceWriter
             Discard(path);
             throw;
         }
-        return new DiskPart(system, path, destination, length, null);
+        return new DiskPart(system, new PartFile(path, destination, length, null));
     }
 
     public bool Discard(string part) => Quit(system, part);
@@ -60,30 +66,97 @@ internal sealed class DiskWriter(IDiskFiles system) : IDeviceWriter
     }
 }
 
-/// <summary>Un fichero a medio escribir en un disco.</summary>
-internal sealed class DiskPart(IDiskFiles system, string path, string destination, long length, SafeFileHandle? handle) : IPart
-{
-    public string Path { get; } = path;
+/// <summary>El fichero de un parcial.</summary>
+/// <param name="Path">Dónde se escribe.</param>
+/// <param name="Destination">El nombre que tomará.</param>
+/// <param name="Length">Lo que va a medir.</param>
+/// <param name="Handle">Abierto para escribir; null si lo copió el sistema de una vez.</param>
+internal sealed record PartFile(string Path, string Destination, long Length, SafeFileHandle? Handle);
 
-    public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel) => RandomAccess.WriteAsync(handle!, data, offset, cancel);
+/// <summary>Un fichero a medio escribir en un disco.</summary>
+internal class DiskPart(IDiskFiles system, PartFile file) : IPart
+{
+    protected PartFile Part { get; } = file;
+
+    public string Path => Part.Path;
+
+    public virtual long SecureEvery => system.FlushEvery;
+
+    public virtual ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel) => RandomAccess.WriteAsync(Part.Handle!, data, offset, cancel);
 
     public void Secure()
     {
-        if (handle is not null) system.Flush(handle);
+        if (Part.Handle is { } handle) system.Flush(handle);
     }
 
     public void Seal(DateTime lastWriteUtc)
     {
-        handle?.Dispose();
-        if (new FileInfo(Path).Length != length) throw new ReasonException(ReasonCode.SourceChanged);
+        Part.Handle?.Dispose();
+        Finish();
+        if (new FileInfo(Path).Length != Part.Length) throw new ReasonException(ReasonCode.SourceChanged);
         File.SetLastWriteTimeUtc(Path, lastWriteUtc);
-        File.Move(Path, destination, overwrite: true);
+        File.Move(Path, Part.Destination, overwrite: true);
+    }
+
+    /// <summary>Ya cerrado, lo que falte para que sea el fichero.</summary>
+    protected virtual void Finish()
+    {
     }
 
     public bool Discard()
     {
-        handle?.Dispose();
+        Empty();
+        Part.Handle?.Dispose();
         return DiskWriter.Quit(system, Path);
+    }
+
+    /// <summary>
+    /// Vacío antes de cerrarlo: en Windows nace con su tamaño final, y cerrarlo a medias obliga al sistema a rellenar con
+    /// ceros lo que falta. En una memoria lenta, cancelar tardaba minutos.
+    /// </summary>
+    private void Empty()
+    {
+        if (Part.Handle is not { IsClosed: false } handle) return;
+        try
+        {
+            RandomAccess.SetLength(handle, 0);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            System.Diagnostics.Trace.TraceWarning(e.Message);   // el disco pudo irse: se cierra y se borra igual, ahora o cuando vuelva
+        }
+    }
+}
+
+/// <summary>
+/// Uno que se escribe sin la caché del sistema: lo escrito va al ritmo del disco y no llena la caché. Va alineado; el último
+/// trozo, rellenado, y al final se recorta.
+/// </summary>
+internal sealed class UnbufferedPart(IDiskFiles system, IIoErrors errors, PartFile file) : DiskPart(system, file)
+{
+    private readonly AlignedBuffer _aligned = new();
+
+    /// <summary>No hay caché que vaciar: basta al final.</summary>
+    public override long SecureEvery => long.MaxValue;
+
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel)
+    {
+        if (offset % IDiskFiles.Alignment != 0) throw new ReasonException(ReasonCode.IncompleteWrite);
+        try
+        {
+            await RandomAccess.WriteAsync(Part.Handle!, _aligned.Align(data), offset, cancel).ConfigureAwait(false);
+        }
+        catch (IOException e) when (errors.IsUnbufferedRejected(e.HResult))
+        {
+            throw new ReasonException(ReasonCode.UnbufferedNotSupported);   // hay quien lo acepta al abrir y no al escribir (SMB)
+        }
+    }
+
+    protected override void Finish()
+    {
+        if (Part.Length % IDiskFiles.Alignment == 0) return;   // el último no se rellenó
+        using var whole = File.OpenHandle(Path, FileMode.Open, FileAccess.Write, FileShare.None);
+        RandomAccess.SetLength(whole, Part.Length);
     }
 }
 

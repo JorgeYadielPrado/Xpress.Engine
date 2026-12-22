@@ -19,7 +19,7 @@ internal sealed class AttemptErrors(IDevices devices)
         if (closing.IsCancellationRequested) return new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true);
         if (e is OperationCanceledException) return new WriteFailed(id, ReasonCode.Other, null, Cancelled: true);
         if (e is ReasonException { Code: ReasonCode.HelperMismatch }) return new WriteFailed(id, ReasonCode.HelperMismatch, null, Cancelled: true);
-        if (e is ReasonException reason) return new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false);
+        if (e is ReasonException reason) return new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false, Permanent: reason.Code == ReasonCode.UnbufferedNotSupported);
         var fault = paths.Select(p => devices.At(p).Errors.Of(e)).FirstOrDefault(f => f.Kind != FaultKind.Other);
         return fault.Kind == FaultKind.Permanent ? new WriteFailed(id, fault.Code, null, Cancelled: false, Permanent: true)
             : new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: fault.Kind == FaultKind.Cut);
