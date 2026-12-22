@@ -65,7 +65,7 @@ internal sealed class RetryFeature(JobIds ids)
         if (ended.Ending != Ending.Failed)
         {
             // Ya está, o espera sitio en su propia lista: deja de ser un fallo.
-            if (ended.Ending is Ending.Completed or Ending.NoRoom || ended.Code == ReasonCode.AlreadyThere) Forget(target, ended.Relative);
+            if (ended.IsOnTarget || ended.Ending == Ending.NoRoom) Forget(target, ended.Relative);
             return;
         }
         if (!_failed.TryGetValue(target, out var failed)) _failed[target] = failed = new(Paths.Comparer);

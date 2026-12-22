@@ -164,7 +164,7 @@ internal sealed class MoveFeature
     /// </summary>
     private void Update(MoveLeg leg, TransferEnded ended, MoveEntry entry, string path)
     {
-        if (ended.Ending == Ending.Completed || (ended.Ending == Ending.Skipped && ended.Code == ReasonCode.AlreadyThere))
+        if (ended.IsOnTarget)
         {
             leg.State = LegState.Done;
             return;

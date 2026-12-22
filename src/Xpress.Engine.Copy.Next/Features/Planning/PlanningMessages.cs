@@ -7,13 +7,8 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 /// <param name="Drop">La carpeta tirada de la que viene (null: se tiró el fichero suelto).</param>
 internal sealed record SourceFile(string FullPath, long Length, DateTime LastWriteUtc, string Volume, string? Drop = null)
 {
-    /// <summary>El de ahí es este mismo: coinciden tamaño y fecha.</summary>
-    public bool IsIdentical(Stamp there, TimeSpan tolerance) =>
-        Length == there.Length && (LastWriteUtc - there.LastWriteUtc).Duration() <= tolerance;
+    public Stamp Stamp => new(Length, LastWriteUtc);
 }
-
-/// <summary>Un fichero que ya hay en el destino: su tamaño y su fecha.</summary>
-internal readonly record struct Stamp(long Length, DateTime LastWriteUtc);
 
 /// <summary>Dónde iría un fichero en un destino y qué hay ya allí.</summary>
 internal sealed record Placement(TargetId Target, string Relative, string Destination, Stamp? Existing);

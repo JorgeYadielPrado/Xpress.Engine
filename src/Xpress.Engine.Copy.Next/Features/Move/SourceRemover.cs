@@ -21,7 +21,7 @@ internal sealed class SourceRemover(IDiskFiles disk, IRecycleBin? recycleBin, II
         foreach (var destination in source.Destinations)
         {
             var there = new FileInfo(destination);
-            if (!there.Exists || there.Length != source.Length || (there.LastWriteTimeUtc - source.LastWriteUtc).Duration() > DateTolerance)
+            if (!there.Exists || !Stamp.Of(there).IsSame(new Stamp(source.Length, source.LastWriteUtc), DateTolerance))
                 return ReasonCode.MoveIncomplete;
             if (IsSameFile(source.Path, destination)) return ReasonCode.MoveIncomplete;
         }

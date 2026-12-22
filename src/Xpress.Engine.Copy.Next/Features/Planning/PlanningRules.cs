@@ -23,7 +23,7 @@ internal static class PlanningRules
     {
         if (source.Length == 0 && !copyEmptyFiles) return ReasonCode.EmptyFile;
         if (Paths.Comparer.Equals(source.FullPath, place.Destination)) return ReasonCode.SameFile;
-        if ((options.SkipIdentical || options.Mode != CopyMode.Copy) && place.Existing is { } there && source.IsIdentical(there, options.IdenticalTolerance))
+        if ((options.SkipIdentical || options.Mode != CopyMode.Copy) && place.Existing is { } there && source.Stamp.IsSame(there, options.IdenticalTolerance))
             return ReasonCode.AlreadyThere;
         return null;
     }

@@ -32,7 +32,14 @@ internal sealed record TransferStarted(TransferInfo Transfer) : IFact;
 /// <param name="WasQueued">Llegó a estar en cola (lo omitido al planificar, no).</param>
 /// <param name="Detail">El detalle de la razón, si lo hay (el mensaje del sistema; de lo repetido, dónde está).</param>
 /// <param name="LastWriteUtc">La fecha del origen, si se sabe.</param>
-internal sealed record TransferEnded(TransferInfo Transfer, string Relative, Ending Ending, ReasonCode? Code, string? Detail, bool WasQueued, DateTime? LastWriteUtc = null) : IFact;
+internal sealed record TransferEnded(TransferInfo Transfer, string Relative, Ending Ending, ReasonCode? Code, string? Detail, bool WasQueued, DateTime? LastWriteUtc = null) : IFact
+{
+    /// <summary>El fichero está en el destino: se copió, o ya estaba.</summary>
+    public bool IsOnTarget => Ending == Ending.Completed || IsAlreadyThere;
+
+    /// <summary>No hizo falta copiarlo: ya estaba, igual y en su ruta.</summary>
+    public bool IsAlreadyThere => Ending == Ending.Skipped && Code == ReasonCode.AlreadyThere;
+}
 
 /// <summary>El trabajador escribió el fichero entero, lo verificó y le dio su nombre final.</summary>
 internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;

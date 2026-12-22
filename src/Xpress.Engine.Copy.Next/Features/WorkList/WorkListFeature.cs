@@ -83,8 +83,7 @@ internal sealed class WorkListFeature
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var work = Of(fact.Transfer.TargetId);
-        var arrived = fact.Ending == Ending.Completed
-            || (fact.Ending == Ending.Skipped && fact.Code == ReasonCode.AlreadyThere);
+        var arrived = fact.IsOnTarget;
         if (!work.ById.TryGetValue(fact.Transfer.Id, out var node))
         {
             // Lo que ya estaba al planificar no llegó a la cola: entra en la lista como lo que hay.

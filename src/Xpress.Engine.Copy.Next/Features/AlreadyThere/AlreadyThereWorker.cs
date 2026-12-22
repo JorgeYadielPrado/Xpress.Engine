@@ -24,7 +24,7 @@ internal sealed class AlreadyThereWorker(ProbeKit kit, TimeSpan limit)
         try
         {
             var file = new FileInfo(check.Path);
-            return file.Exists && (check.Same is not { } same || same.IsIdentical(new Stamp(file.Length, file.LastWriteTimeUtc), tolerance));
+            return file.Exists && (check.Same is not { } same || same.Stamp.IsSame(Stamp.Of(file), tolerance));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }

@@ -26,7 +26,7 @@ internal sealed record KnownFile(string Relative, string Source, long Length, Da
     public Throw Thrown => new(Job, Drop ?? Source);
 
     public bool IsSame(string relative, long length, DateTime lastWriteUtc, TimeSpan tolerance) =>
-        Length == length && (LastWriteUtc - lastWriteUtc).Duration() <= tolerance
+        new Stamp(Length, LastWriteUtc).IsSame(new Stamp(length, lastWriteUtc), tolerance)
         && string.Equals(TargetFiles.NameOf(Relative), TargetFiles.NameOf(relative), StringComparison.Ordinal);
 }
 

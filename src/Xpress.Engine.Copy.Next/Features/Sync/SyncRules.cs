@@ -42,7 +42,7 @@ internal static class SyncRules
             foreach (var file in extra)
             {
                 var match = wanted[(Path.GetFileName(Paths.Fold(file.Relative)).ToUpperInvariant(), file.Length)]
-                    .Where(e => !placed.Contains(e.Relative) && (e.LastWriteUtc - file.LastWriteUtc).Duration() <= request.Tolerance)
+                    .Where(e => !placed.Contains(e.Relative) && new Stamp(e.Length, e.LastWriteUtc).IsSame(new Stamp(file.Length, file.LastWriteUtc), request.Tolerance))
                     .Select(e => e.Relative).FirstOrDefault();
                 if (match is null) continue;
                 placed.Add(match);

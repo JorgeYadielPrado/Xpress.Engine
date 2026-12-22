@@ -195,7 +195,7 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
         t.Closed(ended.Transfer.Id, written: ended.Ending == Ending.Completed);
         if (ended.Ending == Ending.NoRoom)
             t.Add(new NoRoomEntry(ended.Transfer.Id, ended.Relative, ended.Transfer.SourcePath, ended.Transfer.Length));
-        else if (ended.Ending == Ending.Skipped && ended.Code == ReasonCode.AlreadyThere) t.RemovePath(ended.Relative);
+        else if (ended.IsAlreadyThere) t.RemovePath(ended.Relative);
         else if (ended.WasQueued && t.Idle) Look(ended.Transfer.TargetId, t, turn);   // sin trabajo: lo que diga el disco es exacto
     });
 

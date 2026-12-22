@@ -41,7 +41,7 @@ internal static partial class SourceRules
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string[]> Owners = new Dictionary<string, string[]>
     {
-        // Mientras otro toca un destino: Pause no lo deja empezar y Repeats no da nada por copiado.
+        // Mientras otro toca un destino: Pause no lo deja empezar y AlreadyThere no da nada por copiado.
         ["ChangeStarted"] = ["Pause", "AlreadyThere"],
         // Y al acabar, además, NoRoom mira si quedó sitio.
         ["ChangeEnded"] = ["Pause", "AlreadyThere", "NoRoom"],
