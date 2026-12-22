@@ -1,4 +1,3 @@
-using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.AlreadyThere;
@@ -10,7 +9,7 @@ namespace Xpress.Engine.Copy.Next;
 /// La vista previa de una tirada: qué se borraría, movería y copiaría en cada destino, con las mismas reglas
 /// que la de verdad. Solo lee, y no espera a las tiradas en cola: dice cómo está todo ahora.
 /// </summary>
-internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmptyFiles, CultureInfo culture)
+internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmptyFiles, Language language)
 {
     public async Task<IReadOnlyList<SyncPlan>> PlanAsync(IReadOnlyList<string> paths, IReadOnlyList<TargetId> targets, CopyOptions options, CancellationToken cancel)
     {
@@ -58,6 +57,6 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
         IReadOnlyList<SyncFile> ToCopy(IEnumerable<PlannedFile> planned) =>
             [.. planned.Where(f => f.Skip is null && !view.Open.Contains(f.Relative)).Select(f => new SyncFile(f.Relative, f.Source.Length))];
 
-        SyncPlan Refused(ReasonCode code, string? detail) => new(view.Target, [], [], [], [], code, Texts.Reason(code, detail, culture));
+        SyncPlan Refused(ReasonCode code, string? detail) => new(view.Target, [], [], [], [], code, Texts.Reason(code, detail, language.Current));
     }
 }

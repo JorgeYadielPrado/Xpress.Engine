@@ -63,6 +63,9 @@ internal sealed class TargetProgress
     /// <summary>Puede empezar ficheros (ni en pausa ni desconectado).</summary>
     public bool CanStart { get; set; }
 
+    /// <summary>Lleva demasiado sin contestar.</summary>
+    public bool IsSlow { get; set; }
+
     /// <summary>En cola, en curso o esperando un reintento.</summary>
     public int Open { get; set; }
 

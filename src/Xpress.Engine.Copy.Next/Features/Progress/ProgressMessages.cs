@@ -11,6 +11,9 @@ internal sealed record PhotoTaken(PhotoDraft Draft) : IFact;
 /// <summary>Le toca tomar una muestra de la velocidad (lo entrega el temporizador central).</summary>
 internal sealed record SampleSpeed : ICommand;
 
+/// <summary>Un destino lleva demasiado sin contestar a una escritura, o volvió a contestar.</summary>
+internal sealed record TargetSlowed(TargetId Target, bool IsSlow) : IFact;
+
 /// <summary>La foto mientras se toma. Los destinos los pone su dueño (Targets); el orden es el de alta.</summary>
 internal sealed class PhotoDraft
 {
@@ -49,8 +52,9 @@ internal sealed class PhotoTarget
     public RoomInfo Room { get; set; } = new(null, 0, 0);
     public SpeedInfo Speed { get; set; } = SpeedInfo.None;
     public IReadOnlyList<RunningFile> Running { get; set; } = [];
+    public bool IsSlow { get; set; }
 
-    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running);
+    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, IsSlow);
 }
 
 /// <summary>Un disco de origen, mientras se toma la foto.</summary>

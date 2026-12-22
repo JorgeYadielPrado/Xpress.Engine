@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
 
 [assembly: NeutralResourcesLanguage("en")]
 
@@ -60,6 +61,9 @@ internal static class Texts
     /// <summary>La clave que una excepción del motor guarda en <see cref="Exception.Data"/>.</summary>
     internal const string KeyData = "Xpress.Engine.Copy.TextKey";
 
+    /// <summary>Y los datos de su texto.</summary>
+    internal const string ArgsData = "Xpress.Engine.Copy.TextArgs";
+
     private static readonly ResourceManager Strings = new("Xpress.Engine.Copy.Next.Resources.Strings", typeof(Texts).Assembly);
 
     /// <summary>El texto de una clave, con sus marcadores rellenos, en <paramref name="culture"/> (o el de la UI).</summary>
@@ -81,12 +85,35 @@ internal static class Texts
         return string.Format(culture, text, detail ?? "");
     }
 
+    /// <summary>La frase de un evento (<c>Event_&lt;nombre&gt;</c>).</summary>
+    public static string Event(string name, CultureInfo culture, params object?[] args) =>
+        string.Format(culture, Strings.GetString("Event_" + name, culture) ?? name, args);
+
+    /// <summary>Un tamaño legible: 512 B, 3,4 MB, 1,2 GB.</summary>
+    public static string Size(long bytes, CultureInfo culture)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = 0;
+        for (; Math.Abs(value) >= 1024 && unit < units.Length - 1; unit++) value /= 1024;
+        return string.Format(culture, "{0:0.#} {1}", value, units[unit]);
+    }
+
+    /// <summary>El mensaje de un error en ese idioma, si es del motor; si no, el suyo.</summary>
+    public static string Describe(Exception error, CultureInfo culture) => error switch
+    {
+        ReasonException reason => Reason(reason.Code, reason.Detail, culture),
+        _ when Enum.TryParse<TextKey>(error.Data[KeyData] as string, out var key) => Format(key, culture, error.Data[ArgsData] as object?[] ?? []),
+        _ => error.Message,
+    };
+
     /// <summary>Crea una excepción con el texto de una clave, en el idioma de la UI, y guarda la clave.</summary>
     public static TException Error<TException>(Func<string, TException> create, TextKey key, params object?[] args)
         where TException : Exception
     {
         var error = create(Format(key, null, args));
         error.Data[KeyData] = key.ToString();
+        error.Data[ArgsData] = args;
         return error;
     }
 }

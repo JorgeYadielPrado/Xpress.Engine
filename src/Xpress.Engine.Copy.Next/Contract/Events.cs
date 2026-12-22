@@ -48,6 +48,12 @@ internal sealed record SourceKept(DateTimeOffset At, JobId JobId, string Path, R
 /// <summary>Un destino se desconectó: sus ficheros esperan a que vuelva, sin gastar intentos.</summary>
 internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, string Root) : CopyEvent(At);
 
+/// <summary>
+/// Un destino lleva un rato sin contestar a una escritura (<see cref="EngineTimings.SlowAfter"/>), o volvió a contestar.
+/// Solo avisa: si no contesta nunca, el intento se abandona a su plazo (<see cref="EngineOptions.StallTimeout"/>).
+/// </summary>
+internal sealed record TargetSlow(DateTimeOffset At, TargetId TargetId, bool IsSlow) : CopyEvent(At);
+
 /// <summary>Cómo se reconoció un destino que volvió.</summary>
 internal enum ReconnectHow
 {

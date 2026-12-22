@@ -78,4 +78,32 @@
   <data name="HelperAlreadyHelping" xml:space="preserve"><value>Ese disco ya ayuda.</value></data>
   <data name="Reason_HelperMismatch" xml:space="preserve"><value>El disco que ayuda no lo pudo leer: lo lee el original.</value></data>
   <data name="Reason_SourceSwitched" xml:space="preserve"><value>Se leyó de otro disco: el origen se queda.</value></data>
+  <data name="Event_FileStarted" xml:space="preserve"><value>Copiando {0} a {1}.</value></data>
+  <data name="Event_FileCompleted" xml:space="preserve"><value>{0} copiado a {1}.</value></data>
+  <data name="Event_FileRecopied" xml:space="preserve"><value>{0} copiado otra vez a {1}.</value></data>
+  <data name="Event_FileSkipped" xml:space="preserve"><value>{0} omitido en {1}: {2}</value></data>
+  <data name="Event_FileFailed" xml:space="preserve"><value>{0} falló en {1}: {2}</value></data>
+  <data name="Event_FileRetrying" xml:space="preserve"><value>Reintento {2} de {0} en {1}: {3}</value></data>
+  <data name="Event_FileRequeued" xml:space="preserve"><value>{0} vuelve a la cola de {1}: {2}</value></data>
+  <data name="Event_FileCancelled" xml:space="preserve"><value>{0} cancelado en {1}.</value></data>
+  <data name="Event_FilesNoRoom" xml:space="preserve"><value>Ficheros que no caben en {0}: {1} ({2}).</value></data>
+  <data name="Event_NoRoomRequeued" xml:space="preserve"><value>Ficheros que no cabían y vuelven a la cola de {0}: {1}.</value></data>
+  <data name="Event_FailedRequeued" xml:space="preserve"><value>Ficheros fallidos que vuelven a la cola de {0}: {1}.</value></data>
+  <data name="Event_FileDeleted" xml:space="preserve"><value>{0} borrado de {1}.</value></data>
+  <data name="Event_FileMoved" xml:space="preserve"><value>{0} movido a {1} en {2}.</value></data>
+  <data name="Event_SourceRemoved" xml:space="preserve"><value>Origen {0} borrado.</value></data>
+  <data name="Event_SourceRecycled" xml:space="preserve"><value>Origen {0} enviado a la papelera.</value></data>
+  <data name="Event_SourceKept" xml:space="preserve"><value>Se conserva el origen {0}: {1}</value></data>
+  <data name="Event_TargetDisconnected" xml:space="preserve"><value>{0} se desconectó.</value></data>
+  <data name="Event_TargetReconnected" xml:space="preserve"><value>{0} se reconectó en {1}.</value></data>
+  <data name="Event_TargetSlow" xml:space="preserve"><value>{0} tarda mucho en contestar.</value></data>
+  <data name="Event_TargetResponds" xml:space="preserve"><value>{0} vuelve a contestar.</value></data>
+  <data name="Event_ReconnectAmbiguous" xml:space="preserve"><value>{0} podría ser cualquiera de {1} destinos anteriores: no se reengancha.</value></data>
+  <data name="Event_SessionFound" xml:space="preserve"><value>{0}: se retoma una sesión anterior.</value></data>
+  <data name="Event_SessionReset" xml:space="preserve"><value>{0}: empieza una sesión nueva.</value></data>
+  <data name="Event_DuplicateIdentity" xml:space="preserve"><value>{0} parece el mismo dispositivo que {1}.</value></data>
+  <data name="Event_ReaderSwitched" xml:space="preserve"><value>Lo que se leía de {0} se lee ahora de {1}. Copias: {2}.</value></data>
+  <data name="Event_HelperStopped" xml:space="preserve"><value>{0} deja de ayudar a {1}: falló varias veces seguidas.</value></data>
+  <data name="Event_ItemFailed" xml:space="preserve"><value>{0} falló: {1}</value></data>
+  <data name="Event_JobFinished" xml:space="preserve"><value>Tirada terminada: {0} copiados, {1} omitidos, {2} fallidos, {3} cancelados.</value></data>
 </root>

@@ -13,6 +13,9 @@ internal interface IWriteCounts
     /// <summary>De un fichero en curso.</summary>
     long Of(TransferId transfer);
 
+    /// <summary>Desde cuándo se espera a que un destino conteste. Null si no se le está pidiendo nada.</summary>
+    DateTimeOffset? AskedAt(TargetId target);
+
     /// <summary>Un fichero ya no está en curso.</summary>
     void Forget(TransferId transfer);
 }
@@ -21,7 +24,7 @@ internal interface IWriteCounts
 /// Cuenta lo que se escribe, trozo a trozo, sin pasar por el coordinador: con muchos discos rápidos serían miles de
 /// mensajes por segundo para una cifra que se mira dos veces. Pieza hoja segura entre hilos.
 /// </summary>
-internal sealed class WriteMeter : IWriteMeter, IWriteCounts
+internal sealed class WriteMeter(TimeProvider time) : IWriteMeter, IWriteCounts
 {
     private readonly ConcurrentDictionary<TargetId, StrongBox<long>> _targets = new();
     private readonly ConcurrentDictionary<TransferId, long> _files = new();
@@ -31,6 +34,20 @@ internal sealed class WriteMeter : IWriteMeter, IWriteCounts
         Interlocked.Add(ref _targets.GetOrAdd(target, _ => new StrongBox<long>()).Value, bytes);
         _files[transfer] = upTo;
     }
+
+    private readonly ConcurrentDictionary<TargetId, Ask> _asks = new();
+
+    private sealed class Ask(DateTimeOffset at, Action<Ask> done) : IDisposable
+    {
+        public DateTimeOffset At { get; } = at;
+
+        public void Dispose() => done(this);
+    }
+
+    public IDisposable Asks(TargetId target) =>
+        _asks[target] = new Ask(time.GetUtcNow(), ask => _asks.TryRemove(KeyValuePair.Create(target, ask)));
+
+    public DateTimeOffset? AskedAt(TargetId target) => _asks.TryGetValue(target, out var ask) ? ask.At : null;
 
     public long Of(TargetId target) => _targets.TryGetValue(target, out var written) ? Interlocked.Read(ref written.Value) : 0;
 

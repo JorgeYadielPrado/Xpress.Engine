@@ -26,6 +26,7 @@ internal sealed class TargetsFeature(TimeSpan markerValidity)
         routes.Request<GetSession, Guid?>((r, _) => _targets.TryGetValue(r.Target, out var t) ? t.Session : null);
         routes.Request<ListTargets, IReadOnlyList<TargetId>>((_, _) => [.. _targets.Keys.OrderBy(id => id.Value)]);
         routes.Request<GetAlias, string?>((r, _) => _targets.TryGetValue(r.Target, out var t) ? t.Alias : null);
+        routes.Request<GetNames, IReadOnlyDictionary<TargetId, string>>((_, _) => _targets.ToDictionary(t => t.Key, t => t.Value.Alias ?? t.Value.Root));
         routes.Command<SetAlias>((c, turn) => On(c.Target, t =>
         {
             t.Alias = string.IsNullOrWhiteSpace(c.Alias) ? null : c.Alias.Trim().ToUpperInvariant();

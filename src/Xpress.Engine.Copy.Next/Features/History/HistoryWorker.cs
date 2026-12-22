@@ -1,4 +1,3 @@
-using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
@@ -11,7 +10,7 @@ namespace Xpress.Engine.Copy.Next.Features.History;
 /// <summary>
 /// Anota lo que pasó con cada fichero (plan §3.3, «History»). Solo mira: no cambia nada ni nadie depende de él.
 /// </summary>
-internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, CultureInfo culture)
+internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Language language)
 {
     private sealed record Card(string Root, Guid Session, IReadOnlyDictionary<string, string> Identity, IReadOnlyDictionary<string, string> Labels);
 
@@ -37,7 +36,7 @@ internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Cultur
             if (f.Ending != Ending.Failed || f.Transfer.JobId == default) return;
             var code = f.Code ?? ReasonCode.Other;
             Note(f.Transfer.TargetId, HistoryEvent.Failed, f.Relative, f.Transfer.SourcePath, f.Transfer.Length,
-                e => e with { Reason = Texts.Reason(code, f.Detail, culture), Code = code });
+                e => e with { Reason = Texts.Reason(code, f.Detail, language.Current), Code = code });
         });
         routes.Observe<FileDelivered>(f =>
         {

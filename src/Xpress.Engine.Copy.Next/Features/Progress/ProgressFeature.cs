@@ -11,7 +11,7 @@ namespace Xpress.Engine.Copy.Next.Features.Progress;
 /// Lo que se ve avanzar (plan §3.3, «Progress»): la velocidad de cada destino, su tiempo de trabajo y lo que tiene en
 /// curso. Y pide la foto del motor, en la que cada feature pone lo suyo. Nadie depende de ella.
 /// </summary>
-internal sealed class ProgressFeature(IWriteCounts written)
+internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
 {
     internal static readonly TimeSpan SampleEvery = TimeSpan.FromMilliseconds(500);
 
@@ -52,8 +52,15 @@ internal sealed class ProgressFeature(IWriteCounts written)
         });
         routes.Command<SampleSpeed>((_, turn) =>
         {
-            foreach (var id in _targets.Keys) Pass(id, turn);
-            _sampling = _targets.Values.Any(t => t.Open > 0);
+            foreach (var (id, target) in _targets)
+            {
+                Pass(id, turn);
+                var slow = written.AskedAt(id) is { } asked && turn.Now - asked >= slowAfter;
+                if (slow == target.IsSlow) continue;
+                target.IsSlow = slow;
+                turn.Publish(new TargetSlowed(id, slow));
+            }
+            _sampling = _targets.Values.Any(t => t.Open > 0 || t.IsSlow);
             if (_sampling) turn.After(SampleEvery, new SampleSpeed());
         });
         routes.Request<TakePhoto, PhotoDraft>((_, turn) =>
@@ -70,7 +77,7 @@ internal sealed class ProgressFeature(IWriteCounts written)
             {
                 Pass(id, turn);
                 var photo = f.Draft.Of(id);
-                (photo.Speed, photo.Endings) = (target.Speed.ToInfo(), target.Endings);
+                (photo.Speed, photo.Endings, photo.IsSlow) = (target.Speed.ToInfo(), target.Endings, target.IsSlow);
                 photo.Running = [.. target.Running.Values.Select(r => new RunningFile(r.Id, r.DestinationPath, written.Of(r.Id), r.Length))];
             }
         });

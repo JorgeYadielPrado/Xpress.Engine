@@ -131,13 +131,13 @@ internal sealed class PipelineWorker(PipelineContext io, AttemptErrors errors)
                 if (unflushed >= io.Parts.FlushEvery)
                 {
                     unflushed = 0;
-                    await guard.RunAsync(() => io.Parts.Flush(output)).ConfigureAwait(false);
+                    await io.FlushAsync(write.Target, output).ConfigureAwait(false);
                 }
                 (current, next) = (next, current);
                 read = nextRead;
             }
             order.Complete();
-            await guard.RunAsync(() => io.Parts.Flush(output)).ConfigureAwait(false);
+            await io.FlushAsync(write.Target, output).ConfigureAwait(false);
         }
         finally
         {
@@ -170,6 +170,7 @@ internal sealed class PipelineWorker(PipelineContext io, AttemptErrors errors)
 
     private async Task WriteChunkAsync(TargetId target, SafeFileHandle output, byte[] buffer, int length, long offset, CancellationToken token)
     {
+        using var asks = io.Meter.Asks(target);
         await io.BeforeWriteAsync(target, length).ConfigureAwait(false);
         await RandomAccess.WriteAsync(output, buffer.AsMemory(0, length), offset, token).ConfigureAwait(false);
     }

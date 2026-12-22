@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
@@ -43,6 +44,34 @@ internal sealed class CopyEngine : IAsyncDisposable
 
     /// <summary>Todos los eventos del motor, desde que se empieza a leer.</summary>
     public IAsyncEnumerable<CopyEvent> Events => _parts.Events.ReadAllAsync();
+
+    /// <summary>
+    /// El idioma de los textos. Se puede cambiar mientras copia: lo que se diga después sale en el nuevo. Null, inglés.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.AllowNull]
+    public CultureInfo Culture
+    {
+        get => _parts.Language.Current;
+        set => _parts.Language.Current = value!;
+    }
+
+    /// <summary>
+    /// La frase de cada evento, en el idioma del motor, con el alias o la raíz de cada destino. Sin esto no hay que
+    /// traducir nada en la interfaz.
+    /// </summary>
+    public async Task<string> DescribeAsync(CopyEvent e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var names = await _parts.Inbox.AskAsync(new GetNames()).ConfigureAwait(false);
+        return EventTexts.Describe(e, Culture, id => names.GetValueOrDefault(id, $"#{id.Value}"));
+    }
+
+    /// <summary>El mensaje de un error del motor en su idioma; si no es suyo, el que traiga.</summary>
+    public string Describe(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return Texts.Describe(error, Culture);
+    }
 
     /// <summary>
     /// Registra un destino por su raíz. La raíz tiene que existir: el motor nunca la crea (si no está, el

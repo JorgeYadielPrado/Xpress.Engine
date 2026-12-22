@@ -578,7 +578,12 @@ Con 30.000 en cola, la foto cuesta 0,02 ms.
 El progreso de una tirada (`CopyJob.ProgressAsync`) es de **Jobs**, y lo escrito a medias lo pone **Progress**:
 `JobProgressScenarios`, del viejo `JobProgressTests`.
 
-**Pendiente:** las frases de los eventos (`Describe`) y el aviso de disco lento.
+**Frases e idioma** (`TextsTests`, de `LocalizationTests`): `CopyEngine.DescribeAsync(evento)`, `Describe(error)` y
+`Culture`, que se cambia mientras copia. Una prueba exige que cada evento tenga su frase en los dos idiomas.
+
+**Disco lento** (`StallScenarios`; el viejo no lo tiene): si un destino lleva 10 s (`EngineTimings.SlowAfter`) sin contestar
+a una escritura, `TargetSlow`; otro al volver a contestar. Se mide en la propia escritura, así que un origen lento no se
+le achaca. Solo avisa. Los pequeños que copia el sistema de una vez no se miran: no se sabe cuál de los dos tarda.
 
 ## F11, tercera parte (F11c): los lectores
 

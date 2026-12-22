@@ -26,5 +26,12 @@ internal sealed record PipelineContext(
 {
     public Task BeforeReadAsync(string path, int size) => Throttle?.BeforeReadAsync(path, size) ?? Task.CompletedTask;
 
+    /// <summary>Asegura en el disco lo escrito hasta ahora, con plazo.</summary>
+    public async Task FlushAsync(TargetId target, Microsoft.Win32.SafeHandles.SafeFileHandle output)
+    {
+        using var asks = Meter.Asks(target);
+        await Guard.RunAsync(() => Parts.Flush(output)).ConfigureAwait(false);
+    }
+
     public Task BeforeWriteAsync(TargetId target, int size) => Throttle?.BeforeWriteAsync(target, size) ?? Task.CompletedTask;
 }

@@ -21,6 +21,7 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.PlanBatch is { } batch) options = options with { PlanBatch = batch };
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.SourceProbeEvery is { } every) options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
+        if (setup.SlowAfter is { } slow) options = options with { Timings = options.Timings with { SlowAfter = slow } };
         if (setup.DeviceProbeWindow is { } window) options = options with { Timings = options.Timings with { DeviceProbeWindow = window } };
         if (setup.JournalPath is { } journal) options = options with { JournalPath = journal, Timings = options.Timings with { JournalDelay = TimeSpan.FromMilliseconds(1) } };
         if (setup.HistoryDir is { } history) options = options with { HistoryDir = history };
@@ -308,6 +309,7 @@ internal sealed class NewEngine : IEngineUnderTest
             TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
             ReconnectAmbiguous a => new Observed("ReconnectAmbiguous", a.Candidates.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null),
+            TargetSlow s => new Observed("TargetSlow", s.IsSlow ? "Slow" : "Responds", null, null),
             SessionFound s => new Observed("SessionFound", s.Session.ToString(), null, null),
             _ => new Observed(e.GetType().Name, null, null, null),
         };

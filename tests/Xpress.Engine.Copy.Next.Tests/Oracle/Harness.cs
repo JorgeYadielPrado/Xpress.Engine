@@ -31,6 +31,9 @@ public sealed record EngineSetup
     /// <summary>Plazo de cada operación de disco; null deja el del motor.</summary>
     public TimeSpan? StallTimeout { get; init; }
 
+    /// <summary>Cuánto puede tardar un destino en contestar antes de avisar (solo el nuevo).</summary>
+    public TimeSpan? SlowAfter { get; init; }
+
     /// <summary>Cada cuánto se mira un origen caído (en el viejo, su espera entre sondas y la ventana de red); null deja el del motor.</summary>
     public TimeSpan? SourceProbeEvery { get; init; }
 

@@ -165,10 +165,10 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Attem
                     unflushed += block.Length;
                     if (unflushed < io.Parts.FlushEvery) continue;
                     unflushed = 0;
-                    await guard.RunAsync(() => io.Parts.Flush(output)).ConfigureAwait(false);
+                    await io.FlushAsync(spec.Target, output).ConfigureAwait(false);
                 }
                 order.Complete();
-                await guard.RunAsync(() => io.Parts.Flush(output)).ConfigureAwait(false);
+                await io.FlushAsync(spec.Target, output).ConfigureAwait(false);
             }
             await guard.RunAsync(() => PartFiles.Seal(thisPart, spec.Destination, expected, lane.SourceStamp), () => io.Parts.Discard(thisPart)).ConfigureAwait(false);
             io.Tokens.Close(spec.Id);
@@ -191,6 +191,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Attem
     /// </summary>
     private async Task WriteBlockAsync(LaneSpec spec, Microsoft.Win32.SafeHandles.SafeFileHandle output, Block block, SequentialWrite order, string part, CancellationToken token)
     {
+        using var asks = io.Meter.Asks(spec.Target);
         Task writing;
         try
         {

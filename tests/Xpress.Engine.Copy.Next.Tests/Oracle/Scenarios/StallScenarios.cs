@@ -175,4 +175,59 @@ public sealed class StallScenarios
         await job.Completion.WaitAsync(Timeout, Ct);
         hang.SetResult();
     }
+
+    // Se avisa una vez cuando deja de contestar y otra cuando vuelve. El lento es él, no el otro ni el origen.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_disk_that_takes_long_to_answer_is_announced_and_also_when_it_answers(bool isolated)
+    {
+        using var src = new TempDir("src");
+        using var slow = new TempDir("slow");
+        using var fast = new TempDir("fast");
+        var file = src.File("Show/e.bin", 3_000_000);
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var engine = (NewEngine)Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup
+        {
+            SlowAfter = TimeSpan.FromMilliseconds(300),
+            SharedChunk = 1024 * 1024,
+            Tap = new IoTap { BeforeWriteTo = root => root == slow.Path ? answer.Task : Task.CompletedTask },
+        });
+        List<TargetRef> targets = [await engine.AddTargetAsync(slow.Path, new TargetSetup { Isolated = isolated }), await engine.AddTargetAsync(fast.Path)];
+        var job = engine.Copy([file], targets);
+
+        await WaitSeenAsync(engine, "Slow");
+        Assert.Equal([true, false], (await engine.SnapshotAsync()).Targets.Select(t => t.IsSlow));
+        answer.SetResult();
+        Assert.Equal(new Outcome(2, 0, 0, 0), await job.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+        await WaitSeenAsync(engine, "Responds");
+        Assert.Equal(["Slow", "Responds"], engine.Seen.Where(e => e.Kind == "TargetSlow").Select(e => e.Code));
+    }
+
+    // Lo lento es leer el origen: de los discos no se dice nada.
+    [Fact]
+    public async Task A_slow_source_is_not_blamed_on_the_disk()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var file = src.File("Show/e.bin", 3_000_000);
+        await using var engine = Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup
+        {
+            SlowAfter = TimeSpan.FromMilliseconds(200),
+            SharedChunk = 1024 * 1024,
+            Tap = new IoTap { BeforeRead = () => Task.Delay(700) },
+        });
+        await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(engine.Seen, e => e.Kind == "TargetSlow");
+    }
+
+    private static async Task WaitSeenAsync(IEngineUnderTest engine, string code)
+    {
+        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (!engine.Seen.Any(e => e.Kind == "TargetSlow" && e.Code == code))
+        {
+            Assert.True(DateTime.UtcNow < limit, $"No se avisó: {code}");
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+    }
 }

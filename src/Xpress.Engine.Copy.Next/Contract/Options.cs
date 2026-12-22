@@ -285,6 +285,9 @@ internal sealed record EngineTimings
     /// <summary>Durante esa vigilancia, cada cuánto se le pregunta. Por defecto 200 ms.</summary>
     public TimeSpan DeviceProbeEvery { get; init; } = TimeSpan.FromMilliseconds(200);
 
+    /// <summary>Cuánto puede tardar un destino en contestar a una escritura antes de avisar de que va lento. Por defecto 10 s.</summary>
+    public TimeSpan SlowAfter { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Lo mínimo entre dos guardados de la sesión: lo que se puede perder con un apagón. Por defecto 1 s.</summary>
     public TimeSpan JournalDelay { get; init; } = TimeSpan.FromSeconds(1);
 

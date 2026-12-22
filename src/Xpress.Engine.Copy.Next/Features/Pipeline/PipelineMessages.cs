@@ -42,4 +42,10 @@ internal interface IWriteMeter
 {
     /// <param name="upTo">Lo escrito de ese fichero en este intento.</param>
     void Wrote(TargetId target, TransferId transfer, int bytes, long upTo);
+
+    /// <summary>
+    /// Se le pide algo al dispositivo de un destino (un trozo, asegurar lo escrito): hasta que se suelta, se espera a que
+    /// conteste. Un destino hace una cosa cada vez.
+    /// </summary>
+    IDisposable Asks(TargetId target);
 }

@@ -45,6 +45,7 @@ internal sealed record SpeedInfo(double Average, double Current, TimeSpan Workin
 internal sealed record RunningFile(TransferId Id, string DestinationPath, long Written, long Length);
 
 /// <summary>Un destino en un instante. Lo que se calcula sale de sus partes: no hay dos cuentas de lo mismo.</summary>
+/// <param name="IsSlow">Lleva un rato sin contestar a una escritura (<see cref="TargetSlow"/>).</param>
 internal sealed record TargetSnapshot(
     TargetId Id,
     string Root,
@@ -56,7 +57,8 @@ internal sealed record TargetSnapshot(
     EndingCounts Endings,
     RoomInfo Room,
     SpeedInfo Speed,
-    IReadOnlyList<RunningFile> Running)
+    IReadOnlyList<RunningFile> Running,
+    bool IsSlow = false)
 {
     private long Writing => Running.Sum(r => Math.Min(r.Written, r.Length));
 
