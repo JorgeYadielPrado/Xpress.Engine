@@ -1,7 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Planning;
 
-namespace Xpress.Engine.Copy.Next.Features.Repeats;
+namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 /// <summary>Le toca entrar a un lote planificado: ver qué está repetido, con todo lo anterior ya contado.</summary>
 /// <param name="Online">Los destinos conectados, con su raíz: en ellos se comprueba en el disco.</param>

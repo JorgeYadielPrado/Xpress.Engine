@@ -1,10 +1,10 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Planning;
 
-namespace Xpress.Engine.Copy.Next.Features.Repeats;
+namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 /// <summary>Mira en el disco si lo entregado sigue ahí, con plazo. Lo que no se sabe no está: se copia.</summary>
-internal sealed class RepeatsWorker(ProbeKit kit, TimeSpan limit)
+internal sealed class AlreadyThereWorker(ProbeKit kit, TimeSpan limit)
 {
     public void Register(Routes routes) => routes.Effect<CheckThere>(check => kit.Work.Track(CheckAsync(check)));
 

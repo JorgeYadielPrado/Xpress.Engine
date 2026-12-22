@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Copy.Next.Features.Repeats;
+namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 /// <summary>Cómo está en un destino un fichero de la sesión.</summary>
 internal enum KnownState

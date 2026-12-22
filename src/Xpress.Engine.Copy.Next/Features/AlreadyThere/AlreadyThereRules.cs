@@ -1,12 +1,12 @@
 using Xpress.Engine.Copy.Next.Features.Planning;
 
-namespace Xpress.Engine.Copy.Next.Features.Repeats;
+namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 /// <summary>
 /// Qué se hace con lo repetido (<see cref="RepeatedFiles"/>) y con lo que cae donde ya hay otro
 /// (<see cref="PathConflicts"/>). Puro. Lo que manda es dónde cae cada fichero en el destino.
 /// </summary>
-internal static class RepeatRules
+internal static class AlreadyThereRules
 {
     /// <summary>Lo que al recorrer «ya estaba», pero en una ruta que otro tocó: hay que volver a mirarlo.</summary>
     public static IEnumerable<ThereCheck> Doubtful(IReadOnlyList<PlannedFile> files, Func<TargetId, TargetFiles?> known, IReadOnlyDictionary<TargetId, string> online) =>

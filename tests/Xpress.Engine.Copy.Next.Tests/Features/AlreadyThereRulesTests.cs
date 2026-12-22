@@ -1,11 +1,11 @@
 using Xpress.Engine.Copy.Next.Features.Planning;
-using Xpress.Engine.Copy.Next.Features.Repeats;
+using Xpress.Engine.Copy.Next.Features.AlreadyThere;
 using Scanned = Xpress.Engine.Copy.Next.Features.Planning.SourceFile;
 
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
-/// <summary>Lo repetido y los choques (<see cref="RepeatRules"/>), sin disco: cada valor de cada opción.</summary>
-public sealed class RepeatRulesTests
+/// <summary>Lo repetido y los choques (<see cref="AlreadyThereRules"/>), sin disco: cada valor de cada opción.</summary>
+public sealed class AlreadyThereRulesTests
 {
     private static readonly TargetId T = new(1);
     private static readonly JobId Before = new(1), Now = new(2);
@@ -21,7 +21,7 @@ public sealed class RepeatRulesTests
     {
         var target = new TargetFiles();
         foreach (var file in known) target.Put(file);
-        var sifted = RepeatRules.Sift(files, Now, new RepeatPolicy(repeats, conflicts, TimeSpan.FromSeconds(100)), _ => target, (_, _) => isThere, []);
+        var sifted = AlreadyThereRules.Sift(files, Now, new RepeatPolicy(repeats, conflicts, TimeSpan.FromSeconds(100)), _ => target, (_, _) => isThere, []);
         return string.Join(" ", sifted.Select(f => f.Skip is { } code ? $"{code}{(f.At is null ? "" : "@" + f.At)}" : f.Replace ? "replace" : "copy"));
     }
 
@@ -99,8 +99,8 @@ public sealed class RepeatRulesTests
         PlannedFile[] files = [.. Enumerable.Range(0, Count).Select(i => File($"/s/P/{i}/l", $"P/{i}/l", drop: "/s/P"))];
         var policy = new RepeatPolicy(repeats, PathConflicts.Replace, TimeSpan.FromSeconds(2));
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var checks = RepeatRules.Checks(files, Now, policy, _ => target, new Dictionary<TargetId, string> { [T] = "/usb" });
-        var sifted = RepeatRules.Sift(files, Now, policy, _ => target, (_, _) => isThere, []);
+        var checks = AlreadyThereRules.Checks(files, Now, policy, _ => target, new Dictionary<TargetId, string> { [T] = "/usb" });
+        var sifted = AlreadyThereRules.Sift(files, Now, policy, _ => target, (_, _) => isThere, []);
         for (var i = 0; i < Count; i++) target.Put(target.At($"Old/{i}/l")! with { State = KnownState.Open });
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Tardó {watch.Elapsed.TotalMilliseconds:F0} ms");
         Assert.Equal(Count, checks.Count);

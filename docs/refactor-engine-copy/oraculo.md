@@ -484,7 +484,7 @@ contenido. Lo que decide es dónde cae en el destino.
 **Diferencia con el motor viejo:** copia siempre en cada ruta y, si dos distintos chocan, el segundo se omite
 si el primero aún espera y lo pisa si ya terminó: depende del momento.
 
-Pruebas: `Features/RepeatRulesTests` (sin disco, con 30.000 iguales) y `Oracle/Scenarios/RepeatScenarios`;
+Pruebas: `Features/AlreadyThereRulesTests` (sin disco, con 30.000 iguales) y `Oracle/Scenarios/RepeatScenarios`;
 `ChaosScenarios` va rotando los valores según la semilla.
 
 ## Borrar nombres con acentos en exFAT desde macOS
@@ -521,7 +521,7 @@ El motor no sabe quién lo toca (un explorador, la app, el Finder). Tres cosas, 
 |---|---|
 | Si se puede tocar una ruta | **Changes** |
 | No empezar ficheros mientras tanto | **Pause** |
-| Si algo «ya está», también cuando otro lo toca | **Repeats**, justo antes de que el lote entre |
+| Si algo «ya está», también cuando otro lo toca | **AlreadyThere**, justo antes de que el lote entre |
 | Qué hay en el destino, y avisar de lo que ya no está (`DeliveredChanged`) | **Inventory** |
 
 Ante la duda (el disco no contesta o se fue), sigue contando.

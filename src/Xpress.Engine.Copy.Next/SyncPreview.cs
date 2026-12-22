@@ -1,7 +1,7 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Planning;
-using Xpress.Engine.Copy.Next.Features.Repeats;
+using Xpress.Engine.Copy.Next.Features.AlreadyThere;
 using Xpress.Engine.Copy.Next.Features.Sync;
 
 namespace Xpress.Engine.Copy.Next;
@@ -29,7 +29,7 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
             var policy = RepeatPolicy.Of(options);
             var online = views.Where(v => v.Online).ToDictionary(v => v.Target, v => v.Root);
             var checks = await inbox.AskAsync(new PreviewChecks(files, policy, online)).ConfigureAwait(false);
-            var there = await Task.Run(() => RepeatsWorker.Look(checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
+            var there = await Task.Run(() => AlreadyThereWorker.Look(checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
             files = await inbox.AskAsync(new PreviewSift(files, policy, there)).ConfigureAwait(false);
         }
         return await Task.Run<IReadOnlyList<SyncPlan>>(() =>
