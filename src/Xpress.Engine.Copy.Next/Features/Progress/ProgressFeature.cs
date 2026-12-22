@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Inventory;
+using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -61,6 +62,8 @@ internal sealed class ProgressFeature(IWriteCounts written)
             turn.Publish(new PhotoTaken(draft));
             return draft;
         });
+        routes.Fact<JobPhotoTaken>((f, _) =>
+            f.Draft.Writing = _targets.Values.SelectMany(t => t.Running.Values).Where(r => r.JobId == f.Id).Sum(r => Math.Min(written.Of(r.Id), r.Length)));
         routes.Fact<PhotoTaken>((f, turn) =>
         {
             foreach (var (id, target) in _targets)

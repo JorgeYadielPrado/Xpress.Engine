@@ -244,6 +244,12 @@ internal sealed class NewEngine : IEngineUnderTest
 
         public void Cancel() => _job.Cancel();
 
+        public async Task<JobShown> ProgressAsync()
+        {
+            var p = await _job.ProgressAsync();
+            return new JobShown(p.Files, p.Bytes, p.FilesSettled, p.BytesSettled, p.Writing, p.IsPlanned, p.IsFinished, p.Percent);
+        }
+
         public Task<Outcome> Completion { get; }
 
         public Task<IReadOnlyList<Observed>> EventsAsync() => _events;

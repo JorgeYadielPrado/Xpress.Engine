@@ -4,7 +4,8 @@ namespace Xpress.Engine.Copy.Next;
 internal sealed record TransferInfo(TransferId Id, JobId JobId, TargetId TargetId, string SourcePath, string DestinationPath, long Length);
 
 /// <summary>Cuántas transferencias de una tirada acabaron de cada forma.</summary>
-internal sealed record JobResult(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0, int SourcesRemoved = 0, int SourcesKept = 0);
+/// <param name="Bytes">Lo que ocupaban todas.</param>
+internal sealed record JobResult(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom = 0, int SourcesRemoved = 0, int SourcesKept = 0, long Bytes = 0);
 
 /// <summary>Algo que pasó en el motor y que la interfaz puede mostrar.</summary>
 internal abstract record CopyEvent(DateTimeOffset At);

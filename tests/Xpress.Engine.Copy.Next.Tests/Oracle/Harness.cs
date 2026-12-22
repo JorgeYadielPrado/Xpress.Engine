@@ -134,6 +134,9 @@ public sealed record TargetSetup
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
 public enum Layout { Preserve, KeepFolder, NoStructure, TopFolder, OnlyFiles, CustomFolder }
 
+/// <summary>Cómo va una tirada.</summary>
+public sealed record JobShown(int Files, long Bytes, int FilesSettled, long BytesSettled, long Writing, bool IsPlanned, bool IsFinished, double Percent);
+
 /// <summary>Un destino en la foto del motor.</summary>
 public sealed record Shown(int FilesDone, long BytesDone, int FilesTotal, long BytesTotal, int FilesReplacing, int FilesFailed, int Cancelled, int Recopied,
     long ProgressDone, long ProgressTotal, double Percent, long BytesRemaining, long? Free, long? FreeAfter, int NoRoomFiles, bool Paused, bool Connected, string? Alias,
@@ -213,6 +216,9 @@ public sealed record TargetRef(object Handle, string Root);
 /// <summary>Una tirada en curso.</summary>
 public interface IJobUnderTest
 {
+    /// <summary>Cómo va ahora, también cuando ya terminó.</summary>
+    Task<JobShown> ProgressAsync();
+
     /// <summary>Termina siempre, con el recuento final.</summary>
     Task<Outcome> Completion { get; }
 

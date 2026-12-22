@@ -6,6 +6,15 @@ internal sealed class JobState
     /// <summary>Ficheros planificados que aún no terminaron (en cola, en curso o por omitir).</summary>
     public int Open { get; set; }
 
+    /// <summary>Lo planificado hasta ahora, y de eso lo que ya acabó.</summary>
+    public int Files { get; private set; }
+    public long Bytes { get; private set; }
+    public long BytesSettled { get; private set; }
+
+    public void Admit(int files, long bytes) => (Open, Files, Bytes) = (Open + files, Files + files, Bytes + bytes);
+
+    public void Settle(long bytes) => (Open, BytesSettled) = (Open - 1, BytesSettled + bytes);
+
     /// <summary>Los destinos y opciones de la tirada (lo añadido va igual).</summary>
     public required IReadOnlyList<TargetId> Targets { get; init; }
     public required CopyOptions Options { get; init; }
@@ -21,5 +30,5 @@ internal sealed class JobState
 
     public bool CanFinish => Planning == 0 && Open == 0;
 
-    public JobResult Result => new(Completed, Skipped, Failed, Cancelled, NoRoom);
+    public JobResult Result => new(Completed, Skipped, Failed, Cancelled, NoRoom, Bytes: Bytes);
 }

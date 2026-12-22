@@ -23,6 +23,15 @@ internal sealed class CopyJob
     /// <summary>Termina cuando todo lo de la tirada acabó, con el recuento.</summary>
     public Task<JobResult> Completion => _sink.Completion;
 
+    /// <summary>Cómo va ahora, también cuando ya terminó.</summary>
+    public async Task<JobProgress> ProgressAsync()
+    {
+        if (!Completion.IsCompleted && await _inbox.AskAsync(new GetJobProgress(Id)).ConfigureAwait(false) is { } going) return going.Build();
+        var done = await Completion.ConfigureAwait(false);
+        var files = done.Completed + done.Skipped + done.Failed + done.Cancelled + done.NoRoom;
+        return new JobProgress(files, done.Bytes, files, done.Bytes, 0, IsPlanned: true, IsFinished: true);
+    }
+
     /// <summary>
     /// Añade rutas a la tirada mientras copia: se planifican y copian como las primeras, a los mismos
     /// destinos y con las mismas opciones. Una tirada terminada no se reabre: falla.

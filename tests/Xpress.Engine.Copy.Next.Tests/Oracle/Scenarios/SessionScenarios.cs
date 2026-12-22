@@ -26,17 +26,22 @@ public sealed class SessionScenarios
         }
     }
 
-    private static readonly IoTap Slow = new() { BeforeWrite = () => Task.Delay(100) };
-
     /// <summary>
-    /// Copia despacio hasta que el diario recoge <paramref name="done"/> entregados y se lo lleva tal como estaba:
+    /// Copia hasta que el diario recoge <paramref name="done"/> entregados, sin dejar que pase de ahí, y se lo lleva tal como estaba:
     /// lo que quedaría tras un apagón. Luego cierra. Devuelve la copia del diario.
     /// </summary>
     private static async Task<string> CutAsync(EngineFactory engines, string show, TempDir data, int done, CopySetup? setup, params string[] roots)
     {
         var journal = Path.Combine(data.Path, "session.json");
         var cut = Path.Combine(data.Path, "corte.json");
-        await using var engine = engines.Create(new EngineSetup { JournalPath = journal, Tap = Slow });
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writes = 0;
+        var tap = new IoTap { BeforeWrite = async () =>
+        {
+            if (Interlocked.Increment(ref writes) > done + 1) await hold.Task;   // no depende de lo rápido que vaya el equipo
+            await Task.Delay(100);
+        } };
+        await using var engine = engines.Create(new EngineSetup { JournalPath = journal, Tap = tap });
         var targets = new List<TargetRef>();
         foreach (var root in roots) targets.Add(await engine.AddTargetAsync(root));
         engine.Copy([show], targets, setup);
@@ -45,6 +50,7 @@ public sealed class SessionScenarios
             if (File.Exists(journal)) File.Copy(journal, cut, overwrite: true);
             return Task.FromResult(engine.ReadJournal(cut) is { } s && s.Delivered >= done);
         }, "el diario recoge lo entregado");
+        hold.SetResult();
         return cut;
     }
 

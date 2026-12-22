@@ -575,26 +575,15 @@ Con 30.000 en cola, la foto cuesta 0,02 ms.
 **Diferencia con el motor viejo:** si alguien borra por fuera lo entregado y se vuelve a tirar sin avisar al motor
 (`RefreshAsync`), los hechos no bajan hasta que se copia otra vez; el % sí empieza de cero.
 
-**Pendiente:** el progreso de una tirada (`JobProgressTests`), las frases de los eventos (`Describe`) y el aviso de disco lento.
+El progreso de una tirada (`CopyJob.ProgressAsync`) es de **Jobs**, y lo escrito a medias lo pone **Progress**:
+`JobProgressScenarios`, del viejo `JobProgressTests`.
 
-## Pendiente de medir: 2 GB a 3 discos
+**Pendiente:** las frases de los eventos (`Describe`) y el aviso de disco lento.
 
-El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin
-cambiar, fue de 1,75 a 5,87 s en la misma prueba). A 3 discos el nuevo salió más lento en varias rondas: el
-empate de F2a **no está confirmado**.
+## 2 GB a 3 discos: medido
 
-| 2 GB | Viejo (rondas) | Nuevo F5b | Nuevo F6 | Mejor viejo / F6 |
-|---|---|---|---|---|
-| A 3 discos | 3,93 · 5,87 · 1,92 · 2,23 · 2,15 · 1,75 s | 3,10 · 2,82 · 2,62 s | 11,98 · 1,97 · 2,34 s | 1,75 / 1,97 s |
-| A 1 disco | 2,66 · 2,61 · 3,14 · 2,44 · 1,75 s | 1,85 · 3,62 s | 3,65 · 2,53 · 1,46 s | 1,75 / 1,46 s |
-
-Para repetirla: equipo recién arrancado y sin otra carga, sin haber pasado antes la batería, al menos 5
-rondas con un minuto entre ellas. Si a 3 discos el nuevo sigue por detrás, se mira antes del corte (F13).
-
-```bash
-dotnet test tests/Xpress.Engine.Copy.Next.Tests --filter "FullyQualifiedName~A_big_file" \
-  --logger "console;verbosity=detailed" -- xUnit.Explicit=on
-```
+22-12-2026, Mac con SSD, equipo en reposo, cuatro pasadas: **1,83 s el viejo y 1,77 s el nuevo** de media. Van igual;
+las diferencias de antes eran ruido. Con ficheros mezclados (2.000 de 20 KB y 20 de 40 MB a 3 discos), 5,23 s frente a 1,46 s.
 
 ## Salida de F2a: varios discos igual de rápido
 

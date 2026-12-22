@@ -46,3 +46,17 @@ internal sealed record JobRanOut(JobId Id, bool Closing) : IFact;
 
 /// <summary>La tirada terminó: todo lo suyo acabó de una forma u otra.</summary>
 internal sealed record JobEnded(JobId Id, JobResult Result) : IFact;
+
+/// <summary>Cómo va una tirada; null si ya terminó (o no existe).</summary>
+internal sealed record GetJobProgress(JobId Id) : IRequest<JobDraft?>;
+
+/// <summary>Quien sepa algo de lo que esa tirada tiene en curso lo pone en <paramref name="Draft"/>.</summary>
+internal sealed record JobPhotoTaken(JobId Id, JobDraft Draft) : IFact;
+
+/// <summary>El progreso de una tirada, mientras se recoge.</summary>
+internal sealed class JobDraft(int files, long bytes, int filesSettled, long bytesSettled, bool isPlanned)
+{
+    public long Writing { get; set; }
+
+    public JobProgress Build() => new(files, bytes, filesSettled, bytesSettled, Writing, isPlanned, IsFinished: false);
+}

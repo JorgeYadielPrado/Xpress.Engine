@@ -88,3 +88,16 @@ internal sealed record TargetSnapshot(
     /// <summary>El libre que tendrá al terminar, si se sabe.</summary>
     public long? FreeAfter => Room.Free - BytesRemaining;
 }
+
+/// <summary>Cómo va una tirada, en todos sus destinos: cada fichero cuenta una vez por destino.</summary>
+/// <param name="Files">Los planificados hasta ahora: crece mientras no esté <paramref name="IsPlanned"/>.</param>
+/// <param name="Bytes">Lo que ocupan.</param>
+/// <param name="FilesSettled">Los que ya acabaron, de la forma que sea.</param>
+/// <param name="Writing">Lo escrito de los que están en curso.</param>
+/// <param name="IsPlanned">Ya se sabe todo lo que tiene.</param>
+internal sealed record JobProgress(int Files, long Bytes, int FilesSettled, long BytesSettled, long Writing, bool IsPlanned, bool IsFinished)
+{
+    /// <summary>Para la barra: lo resuelto y lo escrito a medias. Solo llega a 100 al terminar.</summary>
+    public double Percent => IsFinished ? 100
+        : Math.Min(99.9, Bytes > 0 ? 100.0 * (BytesSettled + Writing) / Bytes : Files > 0 ? 100.0 * FilesSettled / Files : 0);
+}

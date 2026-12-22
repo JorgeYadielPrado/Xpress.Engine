@@ -22,6 +22,13 @@ internal sealed class JobsFeature
         routes.Request<AddToJob, bool>(OnAdd);
         routes.Fact<FixedToPlan>((f, _) => _jobs[f.Id] = new JobState { Targets = f.Targets, Options = f.Options, Planning = 1 });
         routes.Request<CloseJobs, int>(OnClose);
+        routes.Request<GetJobProgress, JobDraft?>((r, turn) =>
+        {
+            if (!_jobs.TryGetValue(r.Id, out var job)) return null;
+            var draft = new JobDraft(job.Files, job.Bytes, job.Files - job.Open, job.BytesSettled, job.Planning == 0);
+            turn.Publish(new JobPhotoTaken(r.Id, draft));
+            return draft;
+        });
         routes.Fact<FilesAdmitted>(OnAdmitted);
         routes.Fact<FilesTaken>(OnTaken);
         routes.Fact<TransferEnded>(OnEnded);
@@ -52,7 +59,7 @@ internal sealed class JobsFeature
     // provoca (encolarse, omitirse) sale antes que FilesTaken, así la tirada nunca termina a medio encolar.
     private void OnAdmitted(FilesAdmitted fact, Turn turn)
     {
-        if (_jobs.TryGetValue(fact.Job, out var job)) job.Open += fact.Files.Count;
+        if (_jobs.TryGetValue(fact.Job, out var job)) job.Admit(fact.Files.Count, fact.Files.Sum(f => f.Source.Length));
     }
 
     private void OnTaken(FilesTaken fact, Turn turn)
@@ -70,7 +77,7 @@ internal sealed class JobsFeature
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         if (!_jobs.TryGetValue(fact.Transfer.JobId, out var job)) return;
-        job.Open--;
+        job.Settle(fact.Transfer.Length);
         switch (fact.Ending)
         {
             case Ending.Completed: job.Completed++; break;
