@@ -1,56 +1,71 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Admission;
 using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
-using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Next.Features.Inventory;
 
 /// <summary>
-/// Dueño único de «qué hay en cada destino». Escucha cómo terminan las transferencias; nadie más
-/// toca estos contadores.
+/// Apunta en cada destino lo que va hacia él, lo que llega y lo que deja de estar (<see cref="TargetContents"/>). Es la
+/// única que lo apunta, y la que avisa de una entrega y de que algo ya no está.
 /// </summary>
-internal sealed class InventoryFeature
+internal sealed class InventoryFeature(TargetRegistry targets)
 {
-    private readonly Dictionary<TargetId, TargetInventory> _targets = [];
-
     public void Register(Routes routes)
     {
+        routes.Fact<FilesAdmitted>((f, _) =>
+        {
+            foreach (var file in f.Files.Where(x => x.Skip == ReasonCode.AlreadyThere))
+                Of(file.Target)?.Deliver(new KnownFile(file.Relative, file.Source.FullPath, file.Source.Length, file.Source.LastWriteUtc, f.Job, file.Source.Drop, KnownState.Delivered));
+        });
         routes.Fact<TransfersQueued>((f, _) =>
         {
-            foreach (var queued in f.Transfers) Of(queued.Transfer.TargetId).Expect(queued.Relative, queued.Transfer.Id, queued.Transfer.Length);
+            foreach (var q in f.Transfers)
+                Of(q.Transfer.TargetId)?.Expect(new KnownFile(q.Relative, q.Transfer.SourcePath, q.Transfer.Length, q.LastWriteUtc, q.Transfer.JobId, q.Drop, KnownState.Open, q.Transfer.Id));
         });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var (id, inventory) in _targets) f.Draft.Of(id).Files = inventory.Counts;
+            foreach (var (id, target) in targets.All) f.Draft.Of(id).Files = target.Contents.Counts;
         });
-        routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sesión nueva: lo entregado se olvida
         routes.Fact<TargetSynced>((f, turn) =>
         {
-            if (!_targets.TryGetValue(f.Outcome.Target, out var inventory)) return;
-            Tell(f.Outcome.Target, inventory.Report(f.Outcome.Deleted.Select(d => d.Path), f.Outcome.Moved), outside: false, turn);
+            if (Of(f.Outcome.Target) is { } contents)
+                Tell(f.Outcome.Target, contents.Report(f.Outcome.Deleted.Select(d => d.Path), f.Outcome.Moved), outside: false, turn);
         });
         routes.Fact<TargetRestored>((f, _) =>
         {
-            foreach (var path in f.Saved.CopiedAndGone ?? []) Of(f.Target).FirstCopy(path);
+            foreach (var path in f.Saved.CopiedAndGone ?? []) Of(f.Target)?.FirstCopy(path);
         });
         routes.Fact<Collecting>((f, _) =>
         {
-            foreach (var (id, inventory) in _targets) (f.Draft.Of(id).Delivered, f.Draft.Of(id).CopiedAndGone) = (inventory.ToSave(), inventory.CopiedAndGone());
+            foreach (var (id, target) in targets.All)
+                (f.Draft.Of(id).Delivered, f.Draft.Of(id).CopiedAndGone) =
+                    ([.. target.Contents.Delivered.Select(d => new SavedFile(d.Source, d.Relative, d.Length, d.LastWriteUtc))], target.Contents.CopiedAndGone());
         });
-        routes.Request<GetSources, IReadOnlyList<(string, string)>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? [.. i.Sources()] : []);
-        routes.Request<GetPresent, IReadOnlyList<Present>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.At(r.Items) : []);
+        routes.Request<GetSources, IReadOnlyList<(string, string)>>((r, _) => [.. Delivered(r.Target).Select(d => (d.Relative, d.Source))]);
+        routes.Request<GetPresent, IReadOnlyList<Present>>((r, _) =>
+        {
+            var wanted = r.Items?.ToHashSet(Paths.Comparer);
+            return [.. Delivered(r.Target).Where(d => wanted is null || Paths.IsAt(wanted.Contains, d.Relative)).Select(d => new Present(d.Relative, d.Version))];
+        });
         routes.Request<ReportDisk, InventoryTotals>((r, turn) =>
         {
-            if (!_targets.TryGetValue(r.Target, out var inventory)) return new(0, 0);
-            Tell(r.Target, inventory.Report(r.Gone, r.Moved), outside: true, turn);
-            return new(inventory.Files, inventory.Bytes);
+            if (Of(r.Target) is { } contents)
+                Tell(r.Target, contents.Report([.. r.Gone.Select(g => (g.Relative, g.Version))], [.. r.Moved.Select(m => (m.What.Relative, m.What.Version, m.To))]), outside: true, turn);
+            return Totals(r.Target);
         });
-        routes.Request<GetInventory, InventoryTotals>(OnGet);
-        routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.Delivered() : []);
+        routes.Request<GetInventory, InventoryTotals>((r, _) => Totals(r.Target));
+        routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => [.. Delivered(r.Target).Select(d => d.Relative).Order(Paths.Comparer)]);
     }
+
+    private TargetContents? Of(TargetId id) => targets.Find(id)?.Contents;
+
+    private IEnumerable<KnownFile> Delivered(TargetId id) => Of(id)?.Delivered ?? [];
+
+    private InventoryTotals Totals(TargetId id) => Of(id)?.Counts is { } counts ? new(counts.FilesDone, counts.BytesDone) : new(0, 0);
 
     private static void Tell(TargetId target, (IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved) changed, bool outside, Turn turn)
     {
@@ -59,26 +74,19 @@ internal sealed class InventoryFeature
 
     private void OnEnded(TransferEnded fact, Turn turn)
     {
-        var inventory = Of(fact.Transfer.TargetId);
+        var info = fact.Transfer;
+        if (Of(info.TargetId) is not { } contents) return;
+        var file = new KnownFile(fact.Relative, info.SourcePath, info.Length, fact.LastWriteUtc, info.JobId, null, KnownState.Open, info.Id);
         if (!fact.IsOnTarget)
         {
-            inventory.Settle(fact.Relative, fact.Transfer.Id);
+            if (fact.Ending is Ending.Failed or Ending.NoRoom) contents.Outside(file);
+            else contents.Drop(fact.Relative, info.Id);
             return;
         }
-        inventory.Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath, fact.LastWriteUtc);
-        inventory.Settle(fact.Relative, fact.Transfer.Id);
+        contents.Deliver(file);
         if (fact.Ending != Ending.Completed) return;
-        var first = inventory.FirstCopy(fact.Relative);
+        var first = contents.FirstCopy(fact.Relative);
         // Sin tirada, viene de una sesión guardada: ya se entregó entonces.
-        if (fact.Transfer.JobId != default) turn.Publish(new FileDelivered(fact.Transfer, fact.Relative, IsRecopy: !first));
-    }
-
-    private InventoryTotals OnGet(GetInventory request, Turn turn) =>
-        _targets.TryGetValue(request.Target, out var inventory) ? new(inventory.Files, inventory.Bytes) : new(0, 0);
-
-    private TargetInventory Of(TargetId target)
-    {
-        if (!_targets.TryGetValue(target, out var inventory)) _targets[target] = inventory = new TargetInventory();
-        return inventory;
+        if (info.JobId != default) turn.Publish(new FileDelivered(info, fact.Relative, IsRecopy: !first));
     }
 }

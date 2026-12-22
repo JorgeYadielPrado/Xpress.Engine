@@ -75,15 +75,15 @@ internal sealed class Composition
         var targets = new TargetRegistry();
         new TargetsFeature(targets, options.SessionMarkerValidity).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
-        new ChangesFeature(targets, targets).Register(routes);
+        new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);
         new PauseFeature().Register(routes);
-        new InventoryFeature().Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
+        new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
         new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
-        new AlreadyThereFeature(targets).Register(routes);
+        new AlreadyThereFeature(targets, targets).Register(routes);
         new AdmissionFeature().Register(routes);
         new NoRoomFeature(targets, options.Timings, ids).Register(routes);
         new SyncFeature(targets, targets).Register(routes);

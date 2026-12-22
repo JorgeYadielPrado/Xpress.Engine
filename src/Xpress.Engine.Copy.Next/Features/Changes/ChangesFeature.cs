@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next.Features.Changes;
 /// Que otro toque un destino mientras se copia (plan F10): da permiso solo si nada va hacia esas rutas, y mientras
 /// dura ese destino no empieza ficheros (lo dice la pausa). No sabe quién es ni qué hace: un explorador, la app…
 /// </summary>
-internal sealed class ChangesFeature(ITargetPlaces places, ITargetWork work)
+internal sealed class ChangesFeature(TargetRegistry targets)
 {
     // Quien espera a que termine lo que va hacia sus rutas.
     private readonly List<ChangeTicket> _inLine = [];
@@ -22,16 +22,20 @@ internal sealed class ChangesFeature(ITargetPlaces places, ITargetWork work)
         routes.Command<StartChange>((c, turn) => Start(c.Ticket, turn));
         routes.Command<EndChange>((c, turn) =>
         {
-            if (_active.Remove(c.Ticket)) turn.Publish(new ChangeEnded(c.Ticket.Target, c.Ticket.Items));
+            if (_active.Remove(c.Ticket))
+            {
+                targets.TouchedOf(c.Ticket.Target)?.End(c.Ticket.Items);
+                turn.Publish(new ChangeEnded(c.Ticket.Target, c.Ticket.Items));
+            }
             else _inLine.Remove(c.Ticket);   // lo dejó antes de que le tocara
         });
     }
 
     private void Start(ChangeTicket ticket, Turn turn)
     {
-        if (places.RootOf(ticket.Target) is null) ticket.Reply(new ChangeRefusal(TextKey.UnknownTarget));
-        else if (!places.IsConnected(ticket.Target)) ticket.Reply(new ChangeRefusal(TextKey.TargetNotConnected));
-        else if (ChangeRules.BusyAt(ticket.Items, work.GoingTo(ticket.Target)) is { } busy)
+        if (targets.RootOf(ticket.Target) is null) ticket.Reply(new ChangeRefusal(TextKey.UnknownTarget));
+        else if (!targets.IsConnected(ticket.Target)) ticket.Reply(new ChangeRefusal(TextKey.TargetNotConnected));
+        else if (ChangeRules.BusyAt(ticket.Items, targets.GoingTo(ticket.Target)) is { } busy)
         {
             if (ticket.WaitForOpen) _inLine.Add(ticket);
             else ticket.Reply(new ChangeRefusal(TextKey.BeingCopied, busy));
@@ -39,6 +43,7 @@ internal sealed class ChangesFeature(ITargetPlaces places, ITargetWork work)
         else
         {
             _active.Add(ticket);
+            targets.TouchedOf(ticket.Target)?.Begin(ticket.Items);
             turn.Publish(new ChangeStarted(ticket.Target, ticket.Items));
             ticket.Reply(null);
         }

@@ -18,8 +18,17 @@ internal interface ITargetWork
     bool IsGoingTo(TargetId id, string relative);
 }
 
+/// <summary>Qué tiene cada destino por esta copia. Lo apunta <c>Inventory</c>; los demás solo preguntan.</summary>
+internal interface ITargetContents
+{
+    TargetContents? ContentsOf(TargetId id);
+
+    /// <summary>Lo que otros tocan en él.</summary>
+    TouchedPaths? TouchedOf(TargetId id);
+}
+
 /// <summary>Los destinos que hay en el motor. Un aparato es uno de ellos, y siempre el mismo.</summary>
-internal sealed class TargetRegistry : ITargetPlaces, ITargetWork
+internal sealed class TargetRegistry : ITargetPlaces, ITargetWork, ITargetContents
 {
     private readonly Dictionary<TargetId, Target> _targets = [];
     private int _lastId;
@@ -44,4 +53,8 @@ internal sealed class TargetRegistry : ITargetPlaces, ITargetWork
     public IReadOnlyCollection<string> GoingTo(TargetId id) => Find(id)?.Work.GoingTo ?? [];
 
     public bool IsGoingTo(TargetId id, string relative) => Find(id)?.Work.OwnerOf(relative) is not null;
+
+    public TargetContents? ContentsOf(TargetId id) => Find(id)?.Contents;
+
+    public TouchedPaths? TouchedOf(TargetId id) => Find(id)?.Touched;
 }

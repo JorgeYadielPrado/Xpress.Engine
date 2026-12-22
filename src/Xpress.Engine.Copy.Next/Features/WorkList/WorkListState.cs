@@ -20,7 +20,7 @@ internal sealed class WorkRow(TransferId id, string relative, long length)
 /// La lista de un destino en el orden en que se encoló (o en el que el usuario la movió). Busca por id y
 /// por ruta sin recorrerla: pedirla con decenas de miles en cola cuesta lo que copiarla, nada más.
 /// </summary>
-internal sealed class TargetWork
+internal sealed class TargetRows
 {
     public LinkedList<WorkRow> Rows { get; } = new();
 

@@ -13,7 +13,7 @@ namespace Xpress.Engine.Copy.Next.Features.WorkList;
 /// </summary>
 internal sealed class WorkListFeature
 {
-    private readonly Dictionary<TargetId, TargetWork> _targets = [];
+    private readonly Dictionary<TargetId, TargetRows> _targets = [];
     private long _firstOrder;
 
     public void Register(Routes routes)
@@ -114,7 +114,7 @@ internal sealed class WorkListFeature
     }
 
     /// <summary>No está en cola pero sale en la lista (no cabe, o ya venía fallido): una vez por ruta, manda lo último.</summary>
-    private static void Outside(TargetWork work, TransferEnded fact, WorkState state)
+    private static void Outside(TargetRows work, TransferEnded fact, WorkState state)
     {
         var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = state, Code = fact.Code };
         LinkedListNode<WorkRow> node;
@@ -130,7 +130,7 @@ internal sealed class WorkListFeature
     }
 
     /// <summary>Lo entregado en esa ruta ya no está en el destino. Contesta si salía en la lista.</summary>
-    private static bool Gone(TargetWork work, string relative)
+    private static bool Gone(TargetRows work, string relative)
     {
         if (!work.ByPath.TryGetValue(relative, out var node)) return false;
         if (node.Value.State != WorkState.Done) node = node.Value.Replaces;   // vuelve a copiarse: solo sale lo que había
@@ -139,7 +139,7 @@ internal sealed class WorkListFeature
         return true;
     }
 
-    private static void Arrive(TargetWork work, string relative, long length)
+    private static void Arrive(TargetRows work, string relative, long length)
     {
         if (work.ByPath.TryGetValue(relative, out var latest))
         {
@@ -192,9 +192,9 @@ internal sealed class WorkListFeature
         return removed;
     }
 
-    private TargetWork Of(TargetId target)
+    private TargetRows Of(TargetId target)
     {
-        if (!_targets.TryGetValue(target, out var work)) _targets[target] = work = new TargetWork();
+        if (!_targets.TryGetValue(target, out var work)) _targets[target] = work = new TargetRows();
         return work;
     }
 }

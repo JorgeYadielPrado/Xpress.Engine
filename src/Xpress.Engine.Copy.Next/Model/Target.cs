@@ -28,6 +28,12 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>La vigilancia de si sigue ahí.</summary>
     public TargetWatch Watch { get; } = new();
 
+    /// <summary>Lo que hay y va a haber en él por esta copia.</summary>
+    public TargetContents Contents { get; private set; } = new();
+
+    /// <summary>Lo que otros tocan en él mientras se copia.</summary>
+    public TouchedPaths Touched { get; } = new();
+
     /// <summary>Alguna vez tuvo trabajo: no se retira.</summary>
     public bool Used { get; set; }
 
@@ -57,6 +63,7 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     public void Renew(Guid session)
     {
         Session = session;
+        Contents = new TargetContents();
         Mark.Outdated();
         Proof.Clear();
     }

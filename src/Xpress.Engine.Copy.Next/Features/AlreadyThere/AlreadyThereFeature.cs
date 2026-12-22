@@ -1,63 +1,24 @@
 using Xpress.Engine.Copy.Next.Core;
-using Xpress.Engine.Copy.Next.Features.Admission;
 using Xpress.Engine.Copy.Next.Features.Changes;
-using Xpress.Engine.Copy.Next.Features.Connection;
-using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
-using Xpress.Engine.Copy.Next.Features.Session;
-using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 /// <summary>
-/// Sabe qué ficheros de la sesión hay o van hacia cada destino, y decide con eso cada lote que va a entrar
-/// (<see cref="AlreadyThereRules"/>). Lo que ya se entregó se vuelve a mirar en el disco solo si de ello depende algo. Es
+/// Decide cada lote que va a entrar con lo que cada destino dice que tiene o espera (<see cref="AlreadyThereRules"/>). Lo que ya se entregó se vuelve a mirar en el disco solo si de ello depende algo. Es
 /// la única que decide si algo «ya está», también cuando otro toca el destino.
 /// </summary>
-internal sealed class AlreadyThereFeature(ITargetPlaces places)
+internal sealed class AlreadyThereFeature(ITargetPlaces places, ITargetContents contents)
 {
-    private readonly Dictionary<TargetId, TargetFiles> _targets = [];
     private readonly Dictionary<long, FilesPlanned> _checking = [];
     private readonly HashSet<long> _stale = [];   // alguien empezó a tocar algo mientras se miraba
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _targets[f.Id] = new TargetFiles());
-        routes.Fact<TargetRetired>((f, _) => _targets.Remove(f.Id));
-        routes.Fact<SessionRenewed>((f, _) => _targets[f.Target] = new TargetFiles { Touched = _targets[f.Target].Touched });
-        routes.Fact<TargetRestored>((f, _) =>
-        {
-            foreach (var file in f.Saved.Delivered.Where(d => d.LastWriteUtc is not null))
-                _targets[f.Target].Put(new KnownFile(file.Path, file.Source, file.Length, file.LastWriteUtc!.Value, default, null, KnownState.Delivered));
-        });
-        routes.Fact<DeliveredChanged>((f, _) =>
-        {
-            if (!_targets.TryGetValue(f.Target, out var files)) return;
-            foreach (var gone in f.Gone) files.Forget(gone.Path);
-            files.Move(f.Moved);
-        });
-        routes.Fact<ChangeStarted>((f, _) =>
-        {
-            Known(f.Target)?.Touched.Begin(f.Items);
-            _stale.UnionWith(_checking.Keys);
-        });
-        routes.Fact<ChangeEnded>((f, _) => Known(f.Target)?.Touched.End(f.Items));
-        routes.Fact<FilesAdmitted>((f, _) =>
-        {
-            foreach (var file in f.Files.Where(x => x.Skip == ReasonCode.AlreadyThere))
-                if (_targets.TryGetValue(file.Target, out var files))
-                    files.Put(new KnownFile(file.Relative, file.Source.FullPath, file.Source.Length, file.Source.LastWriteUtc, f.Job, file.Source.Drop, KnownState.Delivered));
-        });
-        routes.Fact<TransfersQueued>((f, _) =>
-        {
-            foreach (var q in f.Transfers)
-                if (_targets.TryGetValue(q.Transfer.TargetId, out var files))
-                    files.Put(new KnownFile(q.Relative, q.Transfer.SourcePath, q.Transfer.Length, q.LastWriteUtc, q.Transfer.JobId, q.Drop, KnownState.Open, q.Transfer.Id));
-        });
-        routes.Fact<TransferEnded>(OnEnded);
+        routes.Fact<ChangeStarted>((_, _) => _stale.UnionWith(_checking.Keys));
         routes.Fact<SiftDue>((f, turn) => OnDue(f.Plan, turn));
         routes.Command<ThereChecked>((c, turn) =>
         {
@@ -72,30 +33,11 @@ internal sealed class AlreadyThereFeature(ITargetPlaces places)
     /// <summary>Dónde se puede mirar su disco: solo si está.</summary>
     private string? PlaceNow(TargetId target) => places.IsConnected(target) ? places.RootOf(target) : null;
 
-    private TargetFiles? Known(TargetId target) => _targets.GetValueOrDefault(target);
-
-    private void OnEnded(TransferEnded ended, Turn turn)
-    {
-        var info = ended.Transfer;
-        if (Known(info.TargetId) is not { } files) return;
-        var at = files.At(ended.Relative);
-        if (ended.Ending is Ending.Failed or Ending.NoRoom)
-        {
-            // Sigue en la lista sin ir en camino. Lo que hubiera entregado en su ruta sigue ahí y manda.
-            if (at?.Id == info.Id) files.Drop(ended.Relative, info.Id);
-            if (files.At(ended.Relative) is null)
-                files.Put(new KnownFile(ended.Relative, info.SourcePath, info.Length, ended.LastWriteUtc ?? default, info.JobId, null, KnownState.Outside, info.Id));
-            return;
-        }
-        if (at is null || at.Id != info.Id || !ended.WasQueued) return;
-        // El tamaño, el que se copió: un reintento pudo traer otra versión.
-        if (ended.Ending == Ending.Completed) files.Put(at with { State = KnownState.Delivered, Length = info.Length, Before = null });
-        else files.Drop(ended.Relative, info.Id);
-    }
+    private TargetContents? Known(TargetId target) => contents.ContentsOf(target);
 
     private void OnDue(FilesPlanned plan, Turn turn)
     {
-        IReadOnlyList<ThereCheck> checks = [.. AlreadyThereRules.Doubtful(plan.Files, Known, PlaceNow),
+        IReadOnlyList<ThereCheck> checks = [.. AlreadyThereRules.Doubtful(plan.Files, contents.TouchedOf, PlaceNow),
             .. plan.Policy is { } policy ? AlreadyThereRules.Checks(plan.Files, plan.Job, policy, Known, PlaceNow) : []];
         if (checks.Count == 0)
         {
@@ -109,8 +51,8 @@ internal sealed class AlreadyThereFeature(ITargetPlaces places)
 
     private void Sift(FilesPlanned plan, Func<TargetId, string, bool> wasThere, Turn turn)
     {
-        bool IsThere(TargetId target, string relative) => wasThere(target, relative) && Known(target)?.Touched.IsNow(relative) != true;
-        var fresh = AlreadyThereRules.Recheck(plan.Files, Known, IsThere);
+        bool IsThere(TargetId target, string relative) => wasThere(target, relative) && contents.TouchedOf(target)?.IsNow(relative) != true;
+        var fresh = AlreadyThereRules.Recheck(plan.Files, contents.TouchedOf, IsThere);
         if (plan.Policy is not { } policy)
         {
             turn.Publish(new PlanSifted(plan.Scan, fresh));   // va a rutas ya decididas: lo repetido no cuenta

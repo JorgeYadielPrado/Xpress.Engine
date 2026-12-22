@@ -17,10 +17,17 @@ public sealed class AlreadyThereRulesTests
     private static KnownFile Known(string relative, KnownState state, long length = 10, JobId? job = null, string source = "/a/x", string? drop = null) =>
         new(relative, source, length, Day, job ?? Before, drop, state, new TransferId(7));
 
+    private static void Put(TargetContents target, KnownFile file)
+    {
+        if (file.State == KnownState.Open) target.Expect(file);
+        else if (file.State == KnownState.Delivered) target.Deliver(file);
+        else target.Outside(file);
+    }
+
     private static string Sift(RepeatedFiles repeats, PathConflicts conflicts, KnownFile[] known, bool isThere, params PlannedFile[] files)
     {
-        var target = new TargetFiles();
-        foreach (var file in known) target.Put(file);
+        var target = new TargetContents();
+        foreach (var file in known) Put(target, file);
         var sifted = AlreadyThereRules.Sift(files, Now, new RepeatPolicy(repeats, conflicts, TimeSpan.FromSeconds(100)), _ => target, (_, _) => isThere, []);
         return string.Join(" ", sifted.Select(f => f.Skip is { } code ? $"{code}{(f.At is null ? "" : "@" + f.At)}" : f.Replace ? "replace" : "copy"));
     }
@@ -78,9 +85,9 @@ public sealed class AlreadyThereRulesTests
     [Fact]
     public void If_the_one_on_its_way_does_not_arrive_what_was_there_counts_again()
     {
-        var files = new TargetFiles();
-        files.Put(Known("x", KnownState.Delivered));
-        files.Put(Known("x", KnownState.Open, length: 99) with { Id = new TransferId(8) });
+        var files = new TargetContents();
+        Put(files, Known("x", KnownState.Delivered));
+        files.Expect(Known("x", KnownState.Open, length: 99) with { Id = new TransferId(8) });
         Assert.Equal(99, files.At("x")!.Length);
         files.Drop("x", new TransferId(8));
         Assert.Equal((10, KnownState.Delivered), (files.At("x")!.Length, files.At("x")!.State));
@@ -94,14 +101,14 @@ public sealed class AlreadyThereRulesTests
     internal void Thousands_of_equal_files_are_decided_at_once(RepeatedFiles repeats, bool isThere)
     {
         const int Count = 30_000;
-        var target = new TargetFiles();
-        for (var i = 0; i < Count; i++) target.Put(Known($"Old/{i}/l", KnownState.Delivered, drop: "/s/Old", source: $"/s/Old/{i}/l"));
+        var target = new TargetContents();
+        for (var i = 0; i < Count; i++) Put(target, Known($"Old/{i}/l", KnownState.Delivered, drop: "/s/Old", source: $"/s/Old/{i}/l"));
         PlannedFile[] files = [.. Enumerable.Range(0, Count).Select(i => File($"/s/P/{i}/l", $"P/{i}/l", drop: "/s/P"))];
         var policy = new RepeatPolicy(repeats, PathConflicts.Replace, TimeSpan.FromSeconds(2));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var checks = AlreadyThereRules.Checks(files, Now, policy, _ => target, _ => "/usb");
         var sifted = AlreadyThereRules.Sift(files, Now, policy, _ => target, (_, _) => isThere, []);
-        for (var i = 0; i < Count; i++) target.Put(target.At($"Old/{i}/l")! with { State = KnownState.Open });
+        for (var i = 0; i < Count; i++) target.Expect(target.At($"Old/{i}/l")!);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Tardó {watch.Elapsed.TotalMilliseconds:F0} ms");
         Assert.Equal(Count, checks.Count);
         Assert.Equal(isThere ? 0 : repeats == RepeatedFiles.SkipAlways ? 1 : Count, sifted.Count(f => f.Skip is null));

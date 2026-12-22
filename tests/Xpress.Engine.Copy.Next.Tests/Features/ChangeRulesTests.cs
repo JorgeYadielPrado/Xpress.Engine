@@ -1,6 +1,4 @@
 using Xpress.Engine.Copy.Next.Features.Changes;
-using Xpress.Engine.Copy.Next.Features.Inventory;
-using Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
@@ -40,31 +38,6 @@ public sealed class ChangeRulesTests
         Assert.Equal(("b", "a", "c"), (ChangeRules.After("a", swap), ChangeRules.After("b", swap), ChangeRules.After("c", swap)));
         Assert.Equal(P("Nueva/T1/e.mkv"), ChangeRules.After(P("Show/T1/e.mkv"), [("Show", "Nueva")]));
         Assert.Equal(P("Showy/e.mkv"), ChangeRules.After(P("Showy/e.mkv"), [("Show", "Nueva")]));
-    }
-
-    // Se miró el disco, pero mientras tanto llegó otra vez: no se borra de la cuenta lo que sí está.
-    [Fact]
-    public void What_was_delivered_again_while_looking_still_counts()
-    {
-        var inventory = new TargetInventory();
-        inventory.Deliver("a", 10, "/s/a");
-        inventory.Deliver("b", 10, "/s/b");
-        var seen = inventory.At(null);
-        inventory.Deliver("a", 25, "/s/a");
-        Assert.Equal(["b"], inventory.Report(seen, []).Gone.Select(g => g.Path));
-        Assert.Equal((1, 25), (inventory.Files, inventory.Bytes));
-    }
-
-    [Fact]
-    public void Two_files_that_swap_names_are_both_kept()
-    {
-        var inventory = new TargetInventory();
-        inventory.Deliver("a", 10, "/s/a");
-        inventory.Deliver("b", 20, "/s/b");
-        var seen = inventory.At(null).ToDictionary(p => p.Relative);
-        inventory.Report([], [(seen["a"], "b"), (seen["b"], "a")]);
-        Assert.Equal([("a", "/s/b"), ("b", "/s/a")], inventory.Sources().Order());
-        Assert.Equal((2, 30), (inventory.Files, inventory.Bytes));
     }
 
     [Fact]

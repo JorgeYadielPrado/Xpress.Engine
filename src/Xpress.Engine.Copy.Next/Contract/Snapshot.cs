@@ -15,6 +15,10 @@ internal sealed record FileCounts(int FilesDone, long BytesDone, int FilesTotal,
 {
     public static FileCounts None { get; } = new(0, 0, 0, 0, 0, 0);
 
+    public FileCounts Plus(FileCounts x) => new(FilesDone + x.FilesDone, BytesDone + x.BytesDone, FilesTotal + x.FilesTotal, BytesTotal + x.BytesTotal, FilesReplacing + x.FilesReplacing, BytesReplacing + x.BytesReplacing);
+
+    public FileCounts Minus(FileCounts x) => new(FilesDone - x.FilesDone, BytesDone - x.BytesDone, FilesTotal - x.FilesTotal, BytesTotal - x.BytesTotal, FilesReplacing - x.FilesReplacing, BytesReplacing - x.BytesReplacing);
+
     /// <summary>Lo que falta por copiar.</summary>
     public long BytesPending => BytesTotal - BytesDone + BytesReplacing;
 }
