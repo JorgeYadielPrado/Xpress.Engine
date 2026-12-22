@@ -194,6 +194,51 @@ public sealed class WatchdogTests
         Assert.Equal(2, engine.Copies());
     }
 
+    // En pausa no está atascado: ni un disco ni una memoria, ni él solo ni todo, ni a mitad de un fichero ni sin empezar. Y al
+    // seguir, los dos minutos empiezan de cero.
+    [Theory]
+    [CombinatorialPauses]
+    public async Task Paused_is_never_stuck(Way way, bool everything, bool copying)
+    {
+        await using var engine = new Engine(way);
+        var target = await engine.TargetAsync();
+        ICommand pause = everything ? new PauseAll() : new PauseTarget(target, PauseAt.Now);
+        if (!copying) engine.Post(pause);
+        await engine.CopyAsync(target, "a", SizeOf(way));
+        await engine.CopyAsync(target, "b", SizeOf(way));
+        await engine.SettleAsync();
+        if (copying)
+        {
+            engine.Post(pause);
+            // Uno compartido se corta y vuelve a la cola; el aislado se queda en el mismo byte.
+            if (way != Way.Isolated) engine.Post(new WriteFailed(FirstOf(engine), ReasonCode.Other, null, Cancelled: true));
+            if (way == Way.Shared) engine.Post(new SharedReadDone(1, Failed: false));
+        }
+        await engine.PassAsync(TimeSpan.FromMinutes(10));
+        Assert.Empty(engine.Stuck);
+
+        engine.Post(everything ? new ResumeAll() : new ResumeTarget(target));
+        await engine.PassAsync(Limit - TimeSpan.FromSeconds(20));
+        Assert.Empty(engine.Stuck);
+        Assert.True(engine.Copies() > 0);
+    }
+
+    private static TransferId FirstOf(Engine engine) => engine.Asked.Select(e => e switch
+    {
+        WriteFile w => w.Id,
+        CopyIsolated c => c.Id,
+        ReadShared r => r.Lanes[0].Id,
+        _ => default,
+    }).First(id => id != default);
+
+    private sealed class CombinatorialPausesAttribute : Xunit.v3.DataAttribute
+    {
+        public override ValueTask<IReadOnlyCollection<ITheoryDataRow>> GetData(System.Reflection.MethodInfo testMethod, Xunit.Sdk.DisposalTracker disposalTracker) =>
+            new([.. from way in Enum.GetValues<Way>() from all in new[] { false, true } from copying in new[] { false, true } select new TheoryDataRow(way, all, copying)]);
+
+        public override bool SupportsDiscoveryEnumeration() => true;
+    }
+
     // Lento, esperando a un disco, en pausa o suspendido el equipo no es estar atascado: no se toca nada en horas.
     [Theory]
     [InlineData("lento")]
