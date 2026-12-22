@@ -40,6 +40,12 @@ internal sealed class DispatchFeature
             if (_readers.Done(c.Read, c.Failed) is { Helped: true } read) turn.Publish(new HelpedReadDone(read.Volume, read.Disk, Worked: !c.Failed));
             Dispatch(turn);
         });
+        routes.Command<LaneWrote>((c, turn) =>
+        {
+            if (!_state.Transfers.TryGetValue(c.Id, out var waiting)) return;
+            _readers.Wrote(c.Id, _state.Targets[waiting.Info.TargetId], c.Bytes);
+            if (_state.Volumes.Count > 0) _readers.Run(turn);   // hay algo esperando a que hubiera sitio
+        });
         routes.Fact<ReaderChanged>(OnReaderChanged);
         routes.Fact<SourceSwitched>((f, _) =>
         {

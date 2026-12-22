@@ -41,7 +41,10 @@ internal sealed class TargetSlot(TargetConfig config, Func<bool> canStart)
     /// <summary>Carriles recibidos de lecturas compartidas que aún no terminó de escribir.</summary>
     public int Lanes { get; set; }
 
-    /// <summary>Bytes de esos carriles: con su RAM llena (<see cref="MemoryProfile.CapOf"/>), no entra en más lecturas.</summary>
+    /// <summary>
+    /// Lo que le queda por escribir de esos carriles: lo que ocupa en RAM. Mientras le quede sitio
+    /// (<see cref="MemoryProfile.CapOf"/>) sigue recibiendo ficheros, aunque esté escribiendo.
+    /// </summary>
     public long LaneBytes { get; set; }
 
     /// <summary>No tiene nada entre manos ni leyéndose para él.</summary>
@@ -70,9 +73,13 @@ internal sealed class ActiveRead(long id, (string Volume, string Path) file, str
     public string Path { get; } = file.Path;
     public string Disk { get; } = disk;
     public bool Helped => !Paths.Comparer.Equals(Volume, Disk);
-    public int Budget { get; } = budget;
+
+    /// <summary>Trozos de RAM que aún tiene reservados.</summary>
+    public int Budget { get; set; } = budget;
     public IReadOnlyList<TargetId> Targets { get; } = targets;
-    public int OpenLanes { get; set; } = targets.Count;
+
+    /// <summary>Lo que le falta por escribir a cada carril abierto.</summary>
+    public Dictionary<TransferId, long> LanesLeft { get; } = [];
     public bool ReadDone { get; set; }
 }
 

@@ -116,8 +116,8 @@ Diferencias con el motor viejo:
 - Con búferes nativos, el viejo guarda la memoria hasta el reposo; el nuevo la suelta en cuanto no hay
   lecturas ni trozos en uso. Con búferes gestionados no se fuerza el recolector (el viejo sí lo hacía
   en su mantenimiento): la RAM la recoge el recolector cuando quiere.
-- «Limitar RAM» es más estricto: un disco recibe un fichero cada vez por el lector compartido, así nunca
-  suma dos carriles.
+- «Limitar RAM» no cambia cuántos ficheros recibe un disco: mientras le quepan en su RAM, uno tras otro, como el viejo.
+  Hasta el 22-12-2026 aquí recibía uno cada vez: fue una decisión que nadie pidió. Cuenta lo leído y aún sin escribir.
 
 Pendiente, con su porqué:
 - `SpeedTests` y `PerformanceTests.The_snapshot_shows_what_each_reader_is_doing`: la foto y las

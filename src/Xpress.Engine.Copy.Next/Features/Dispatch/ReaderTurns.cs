@@ -14,7 +14,7 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// <item>un destino con su RAM llena no entra en la lectura siguiente: no frena a los demás, y ese fichero lo
 /// leerá después para él;</item>
 /// <item>una lectura reserva su RAM antes de empezar (<see cref="ReadRamRules"/>) y no empieza si no cabe;</item>
-/// <item>con la RAM limitada, un destino recibe un fichero cada vez.</item>
+/// <item>mientras a un destino le quede sitio en su RAM, sigue recibiendo ficheros, aunque esté escribiendo.</item>
 /// </list>
 /// </summary>
 internal sealed class ReaderTurns(DispatchState state, int chunk)
@@ -87,7 +87,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// el fichero otra vez solo para él.
     /// </summary>
     private bool CanJoin(TargetSlot slot) =>
-        slot.CanStart && !slot.InRead && (slot.Lanes == 0 || (!state.Memory.LimitRam && slot.LaneBytes < CapOf(slot)));
+        slot.CanStart && !slot.InRead && (slot.Lanes == 0 || slot.LaneBytes < CapOf(slot));
 
     private long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
 
@@ -114,6 +114,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             state.Dequeue(waiting);
             state.Running.Add(info.Id);
             state.LaneReads[info.Id] = read;
+            read.LanesLeft[info.Id] = info.Length;
             slot.InRead = true;
             slot.Lanes++;
             slot.LaneBytes += info.Length;
@@ -142,19 +143,34 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         return read;
     }
 
+    /// <summary>Un carril escribió un trozo: ese sitio ya vale para recibir más.</summary>
+    public void Wrote(TransferId id, TargetSlot slot, int bytes)
+    {
+        if (!state.LaneReads.TryGetValue(id, out var read)) return;
+        var left = Math.Min(bytes, read.LanesLeft[id]);
+        read.LanesLeft[id] -= left;
+        slot.LaneBytes -= left;
+        Return(read);
+    }
+
     /// <summary>Una transferencia dejó su carril.</summary>
     public void LaneClosed(TransferInfo info, TargetSlot slot)
     {
         slot.Lanes--;
-        slot.LaneBytes -= info.Length;
-        if (!state.LaneReads.Remove(info.Id, out var read)) return;
-        read.OpenLanes--;
+        if (!state.LaneReads.Remove(info.Id, out var read) || !read.LanesLeft.Remove(info.Id, out var left)) return;
+        slot.LaneBytes -= left;
         Return(read);
     }
 
-    /// <summary>Acabó el lector y acabaron sus carriles: sus trozos ya volvieron y su RAM queda libre.</summary>
+    /// <summary>
+    /// Con el fichero ya leído, solo ocupa lo que le falta al carril más atrasado (los trozos son los mismos para todos): lo
+    /// demás se devuelve.
+    /// </summary>
     private void Return(ActiveRead read)
     {
-        if (read.ReadDone && read.OpenLanes == 0) state.Reserved -= read.Budget;
+        if (!read.ReadDone) return;
+        var needed = (int)Math.Min(read.Budget, (read.LanesLeft.Values.DefaultIfEmpty(0).Max() + chunk - 1) / chunk);
+        state.Reserved -= read.Budget - needed;
+        read.Budget = needed;
     }
 }

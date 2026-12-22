@@ -157,7 +157,9 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
                     block.Release();
                     throw;
                 }
+                var bytes = block.Length;
                 block.Release();
+                io.Inbox.Post(new LaneWrote(spec.Id, bytes));
                 await writing.SecureIfDueAsync().ConfigureAwait(false);
             }
             await writing.FinishAsync().ConfigureAwait(false);

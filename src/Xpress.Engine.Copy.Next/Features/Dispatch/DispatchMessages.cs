@@ -9,5 +9,8 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// <param name="Failed">No se pudo leer entero.</param>
 internal sealed record SharedReadDone(long Read, bool Failed = false) : ICommand;
 
+/// <summary>Un destino escribió un trozo de lo que tenía leído: esa RAM ya está libre.</summary>
+internal sealed record LaneWrote(TransferId Id, int Bytes) : ICommand;
+
 /// <summary>Un disco que ayuda a otro (<paramref name="Volume"/>) acabó una lectura.</summary>
 internal sealed record HelpedReadDone(string Volume, string Disk, bool Worked) : IFact;

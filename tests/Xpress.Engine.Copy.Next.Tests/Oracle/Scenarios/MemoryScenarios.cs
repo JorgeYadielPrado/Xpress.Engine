@@ -172,6 +172,39 @@ public sealed class MemoryScenarios
         Assert.InRange(worst, 0, 2L * Chunk);
     }
 
+    // Mientras le quepa en su RAM, un disco recibe un fichero tras otro aunque siga escribiendo el primero.
+    [Theory]
+    [InlineData("old", false)]
+    [InlineData("old", true)]
+    [InlineData("new", false)]
+    [InlineData("new", true)]
+    public async Task A_disk_receives_file_after_file_while_it_has_ram(string name, bool limitRam)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        const int Each = 5;
+        for (var i = 0; i < 10; i++) src.File($"Show/{i}.bin", (long)Each * Chunk, seed: i);
+        var read = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        var (writes, readByFirst) = (0, 0);
+        var tap = new IoTap
+        {
+            BeforeReadOf = path => Task.FromResult(read[path] = true),
+            BeforeWrite = async () =>
+            {
+                if (Interlocked.Increment(ref writes) == Each) readByFirst = read.Count;   // acaba el primero
+                await Task.Delay(20, Ct);
+            },
+        };
+        await using var engine = Engines.Factories.Single(f => f.Name == name).Create(new EngineSetup
+        {
+            SharedChunk = Chunk, Tap = tap,
+            Memory = new MemorySetup { ProcessRam = 100L * Chunk, ExtraRam = 0, KeepFreeRam = 0, FreeRam = 0, LimitRam = limitRam },
+        });
+        var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { SmallFilesShared = true });
+        await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.True(readByFirst >= 5, $"al acabar de escribir el primero solo había recibido {readByFirst}");
+    }
+
     // Con poca RAM libre en el equipo no se duerme: el viejo espera 100 ms en cada trozo y tarda veinte veces más.
     [Theory]
     [InlineData(false)]

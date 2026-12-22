@@ -60,18 +60,31 @@ public sealed class DispatchTests
         Assert.Equal(1, read.Lanes[0].Capacity);
     }
 
-    [Fact]
-    public async Task With_limited_ram_a_target_takes_one_file_at_a_time()
+    // Mientras le quepa en su RAM, un disco sigue recibiendo, aunque esté escribiendo. También con la RAM limitada.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_target_keeps_receiving_while_it_has_room_in_its_ram(bool limitRam)
     {
-        await using var rig = await DispatchRig.StartAsync(targets: 1, limitRam: true);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [1]));
+        await using var rig = await DispatchRig.StartAsync(targets: 1, targetRam: 60 * MB, limitRam: limitRam);
+        await rig.QueueAsync([.. Enumerable.Range(0, 5).Select(i => ("V", $"/v/{i}.mkv", 20 * MB, new[] { 1 }))]);
+        for (var i = 0; i < 3; i++) await rig.ReadDoneAsync("V");
+        Assert.Equal(3, rig.Reads.Count);                            // 60 MB leídos y sin escribir: lleno
+
+        await rig.WroteAsync(rig.IdOf(1, "/v/0.mkv"), 7 * 1024 * 1024);   // un trozo escrito ya deja sitio
+        Assert.Equal("/v/3.mkv", rig.Reads[3].Source);
+    }
+
+    // La RAM de lo ya escrito vuelve al momento, sin esperar a que el fichero acabe: el techo de todos no se queda corto.
+    [Fact]
+    public async Task What_is_written_gives_its_ram_back_before_the_file_ends()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: Chunk, sharedRam: 4L * Chunk);
+        await rig.QueueAsync(("V", "/v/a.mkv", 21 * MB, [1]), ("W", "/w/b.mkv", 21 * MB, [2]));
         await rig.ReadDoneAsync("V");
-
-        Assert.Single(rig.Reads);   // sin «limitar», b.mkv ya se estaría leyendo
-
-        await rig.EndAsync(rig.IdOf(1, "/v/a.mkv"));
-
-        Assert.Equal("/v/b.mkv", rig.Reads[1].Source);
+        Assert.Single(rig.Reads);
+        await rig.WroteAsync(rig.IdOf(1, "/v/a.mkv"), 14 * 1024 * 1024);
+        Assert.Equal("/w/b.mkv", rig.Reads[1].Source);
     }
 
     [Fact]
@@ -384,6 +397,12 @@ public sealed class DispatchTests
             _infos.Values.Single(i => i.TargetId.Value == target && i.SourcePath == source).Id;
 
         public Task ReadDoneAsync(string volume, bool failed = false) => SendAsync(new ReadDoneFact(Reads.Last(r => r.Volume == volume).Id, failed));
+
+        public Task WroteAsync(TransferId id, int bytes)
+        {
+            _rig.Post(new LaneWrote(id, bytes));
+            return SendAsync([]);
+        }
 
         public Task EndAsync(TransferId id) => SendAsync(new TransferEnded(_infos[id], "", Ending.Completed, null, null, WasQueued: true));
 
