@@ -12,6 +12,7 @@ using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.Watchdog;
 
 namespace Xpress.Engine.Copy.Next.Features.Notify;
 
@@ -64,6 +65,7 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         routes.Observe<Retrying>(f => Send(f.Transfer.JobId,
             new FileRetrying(Now, f.Transfer, f.Attempt, f.Code, Texts.Reason(f.Code, f.Detail, language.Current))));
         routes.Observe<SourceSwitched>(f => hub.Publish(new ReaderSwitched(Now, f.From, f.To, f.Folders.From, f.Folders.To, f.Open.Count, f.Open.Sum(o => o.Transfer.Length))));
+        routes.Observe<StuckFound>(f => hub.Publish(new EngineRecovered(Now, f.Target, f.Transfers.Count)));
         routes.Observe<TargetSlowed>(f => hub.Publish(new TargetSlow(Now, f.Target, f.IsSlow)));
         routes.Observe<HelperGaveUp>(f => hub.Publish(new HelperStopped(Now, f.Volume, f.Disk)));
         routes.Observe<PlanFinished>(OnPlanned);

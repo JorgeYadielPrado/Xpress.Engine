@@ -22,6 +22,7 @@ using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.Watchdog;
 using Xpress.Engine.Copy.Next.Features.WorkList;
 using Xpress.Engine.Copy.Next.Platforms;
 
@@ -100,6 +101,7 @@ internal sealed class Composition
         new SessionFeature(options.Timings, store is not null).Register(routes);
         new ReadersFeature().Register(routes);
         new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);
+        new WatchdogFeature(WatchdogFeature.LimitFor(options.StallTimeout)).Register(routes);
         var chains = new TargetChains(work);
         chains.Register(routes);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);

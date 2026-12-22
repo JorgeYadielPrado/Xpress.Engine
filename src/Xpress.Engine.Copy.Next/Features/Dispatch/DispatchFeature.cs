@@ -6,6 +6,7 @@ using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.Watchdog;
 using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next.Features.Dispatch;
@@ -75,6 +76,13 @@ internal sealed class DispatchFeature
             if (f.Gates.Any(g => g.CanStart)) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
+        routes.Fact<TakingStock>((f, _) => new WaitReasons(_state).Tell(f.Stock));
+        routes.Fact<StuckFound>((f, _) =>
+        {
+            // El lector que los leía se perdió con ellos: su disco queda libre para leer otra vez.
+            if (!f.Lost) return;
+            foreach (var read in f.Transfers.Select(id => _state.LaneReads.GetValueOrDefault(id)).OfType<ActiveRead>().Distinct().ToList()) _readers.Done(read.Id, failed: false);
+        });
         routes.Fact<TransferResized>((f, _) =>
         {
             if (!_state.Transfers.TryGetValue(f.Transfer.Id, out var before)) return;

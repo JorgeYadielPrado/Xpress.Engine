@@ -91,6 +91,9 @@ internal sealed class OwnQueue
         waiting.Add((PickRules.FirstKey(first), id.Value));
     }
 
+    public bool Contains(string volume, TransferId id, long first) =>
+        _byVolume.TryGetValue(volume, out var waiting) && waiting.Contains((PickRules.FirstKey(first), id.Value));
+
     /// <summary>Contesta si estaba.</summary>
     public bool Remove(string volume, TransferId id, long first) =>
         _byVolume.TryGetValue(volume, out var waiting) && waiting.Remove((PickRules.FirstKey(first), id.Value));

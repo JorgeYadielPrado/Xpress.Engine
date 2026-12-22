@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Features.Watchdog;
 
 namespace Xpress.Engine.Copy.Next.Features.Failures;
 
@@ -21,6 +22,9 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
 
     private readonly Dictionary<JobId, (int Retries, IReadOnlyList<TimeSpan> Delays)> _policies = [];
     private readonly Dictionary<TransferId, int> _attempts = [];
+
+    // Los que esperan su próximo intento.
+    private readonly HashSet<TransferId> _retrying = [];
 
     // Fallos que esperan a saber si su destino sigue ahí, por destino.
     private readonly Dictionary<TargetId, List<AttemptFailed>> _inDoubt = [];
@@ -52,6 +56,11 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
             if (_inDoubt.Remove(f.Target, out var held)) foreach (var fact in held) WaitForDevice(fact, turn);
         });
         routes.Command<SourceProbed>(OnProbed);
+        routes.Fact<TakingStock>((f, _) =>
+        {
+            foreach (var id in _retrying) f.Stock.Waits(id);
+            foreach (var fact in _inDoubt.Values.Concat(_sources.Values.Select(s => s.Held)).SelectMany(h => h)) f.Stock.Waits(fact.Transfer.Id);
+        });
         routes.Command<ProbeSourceDue>((c, turn) =>
         {
             if (!_sources.TryGetValue(c.Volume, out var watch) || watch.Probing) return;
@@ -60,6 +69,7 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         });
         routes.Command<RetryDue>((c, turn) =>
         {
+            _retrying.Remove(c.Id);
             if (_attempts.ContainsKey(c.Id)) turn.Publish(new RetryReady(c.Id));
         });
         routes.Fact<TransferEnded>(OnEnded);
@@ -155,6 +165,7 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var id = fact.Transfer.Id;
+        _retrying.Remove(id);
         if (_attempts.Remove(id)) turn.CancelTimer(new RetryKey(id));
         if (_inDoubt.TryGetValue(fact.Transfer.TargetId, out var doubted)) doubted.RemoveAll(f => f.Transfer.Id == id);
         if (_volumes.Remove(id, out var volume)) LeaveWatch(id, volume, turn);
@@ -186,7 +197,11 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         turn.Publish(new Retrying(info, attempt, fact.Code, fact.Detail));
         var delay = delays.Count == 0 ? TimeSpan.Zero : delays[Math.Min(attempt, delays.Count) - 1];
         if (delay <= TimeSpan.Zero) turn.Publish(new RetryReady(info.Id));
-        else turn.After(delay, new RetryDue(info.Id), new RetryKey(info.Id));
+        else
+        {
+            _retrying.Add(info.Id);
+            turn.After(delay, new RetryDue(info.Id), new RetryKey(info.Id));
+        }
     }
 
     /// <summary>La clave de la espera de un reintento en el temporizador central.</summary>

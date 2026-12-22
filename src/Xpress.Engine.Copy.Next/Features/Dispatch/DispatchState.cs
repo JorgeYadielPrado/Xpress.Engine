@@ -194,6 +194,10 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
         Firsts[id] = order;
     }
 
+    /// <summary>Espera en su cola (no en un reintento, ni copiándose).</summary>
+    public bool IsQueued(Waiting waiting) => waiting.Route == Route.Isolated
+        ? Targets[waiting.Info.TargetId].Own.Contains(waiting.Volume, waiting.Info.Id, Firsts.GetValueOrDefault(waiting.Info.Id)) : _entries.ContainsKey(waiting.Info.Id);
+
     /// <summary>Fuera de su cola. Contesta si esperaba en ella.</summary>
     public bool Dequeue(Waiting waiting)
     {

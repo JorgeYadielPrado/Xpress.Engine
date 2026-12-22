@@ -54,6 +54,12 @@ internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, 
 /// </summary>
 internal sealed record TargetSlow(DateTimeOffset At, TargetId TargetId, bool IsSlow) : CopyEvent(At);
 
+/// <summary>
+/// Unos ficheros hacia un destino se quedaron parados sin razón, y el motor los volvió a poner en marcha. No se pierde nada ni
+/// gastan intentos. No debería pasar: si sale, hay algo que arreglar en el motor.
+/// </summary>
+internal sealed record EngineRecovered(DateTimeOffset At, TargetId TargetId, int Files) : CopyEvent(At);
+
 /// <summary>Cómo se reconoció un destino que volvió.</summary>
 internal enum ReconnectHow
 {

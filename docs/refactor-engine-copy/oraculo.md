@@ -772,3 +772,11 @@ huecos, reproducidos en los dos motores y arreglados en los dos (`SameStickScena
 Con un error que no fuera de disco, el nuevo se quedaba parado: el fichero no terminaba nunca, y la vigilancia de los discos no
 volvía a arrancar. Ahora falla solo ese fichero, se deja constancia y se sigue. `NeverFallsScenarios`: errores raros al leer y al
 escribir (los dos motores), al mirar los discos, y en todo lo que la app puede enchufar.
+
+## El vigilante (22-12-2026, solo el nuevo)
+
+La red para lo que nadie previó (`Features/Watchdog`). Toda transferencia abierta avanza o tiene una razón para esperar; si en
+2 minutos (o 4 veces `StallTimeout`, si es más) no pasa ninguna de las dos cosas, la suelta y vuelve a la cola sin gastar intentos.
+Primero corta; si ni así contestan, da por perdido a quien la copiaba. Sale `EngineRecovered`: no debería pasar nunca, y si sale
+hay algo que arreglar. `WatchdogTests` lo prueba rompiendo piezas: quien copia no contesta, el lector se pierde, una respuesta no
+llega. Y que ir lento, esperar a un disco, la pausa, la cola o suspender el equipo no cuentan como atasco.

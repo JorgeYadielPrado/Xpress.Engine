@@ -11,7 +11,11 @@ internal sealed class TargetChains(BackgroundWork work)
 {
     private readonly Dictionary<TargetId, TargetLine> _lines = [];
 
-    public void Register(Routes routes) => routes.Effect<HoldTarget>(hold => Of(hold.Target).Hold.Set(hold.Held));
+    public void Register(Routes routes)
+    {
+        routes.Effect<HoldTarget>(hold => Of(hold.Target).Hold.Set(hold.Held));
+        routes.Effect<ForgetTarget>(forget => _lines.Remove(forget.Target));
+    }
 
     /// <summary>Lo que lleva un destino.</summary>
     public TargetLine Of(TargetId target)

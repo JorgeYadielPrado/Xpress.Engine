@@ -101,6 +101,7 @@
   <data name="Event_SourceKept" xml:space="preserve"><value>Se conserva el origen {0}: {1}</value></data>
   <data name="Event_TargetDisconnected" xml:space="preserve"><value>{0} se desconectó.</value></data>
   <data name="Event_TargetReconnected" xml:space="preserve"><value>{0} se reconectó en {1}.</value></data>
+  <data name="Event_EngineRecovered" xml:space="preserve"><value>{0} se había quedado parado: {1} fichero(s) vuelven a copiarse.</value></data>
   <data name="Event_TargetSlow" xml:space="preserve"><value>{0} tarda mucho en contestar.</value></data>
   <data name="Event_TargetResponds" xml:space="preserve"><value>{0} vuelve a contestar.</value></data>
   <data name="Event_ReconnectAmbiguous" xml:space="preserve"><value>{0} podría ser cualquiera de {1} destinos anteriores: no se reengancha.</value></data>

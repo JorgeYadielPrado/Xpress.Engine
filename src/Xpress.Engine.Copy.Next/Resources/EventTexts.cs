@@ -28,6 +28,7 @@ internal static class EventTexts
             SourceKept x => Say("SourceKept", x.Path, x.Reason),
             TargetDisconnected x => Say("TargetDisconnected", name(x.TargetId)),
             TargetReconnected x => Say("TargetReconnected", name(x.TargetId), x.NewRoot),
+            EngineRecovered x => Say("EngineRecovered", name(x.TargetId), x.Files),
             TargetSlow x => Say(x.IsSlow ? "TargetSlow" : "TargetResponds", name(x.TargetId)),
             ReconnectAmbiguous x => Say("ReconnectAmbiguous", name(x.NewTarget), x.Candidates.Count),
             SessionFound x => Say("SessionFound", name(x.TargetId)),

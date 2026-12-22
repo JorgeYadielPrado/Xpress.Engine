@@ -44,6 +44,11 @@ internal sealed record StopTarget(TargetId Target) : IEffect;
 /// <summary>Parar lo que un destino copia sin perderlo, o que siga: se queda en el mismo byte.</summary>
 internal sealed record HoldTarget(TargetId Target, bool Held) : IEffect;
 
+/// <summary>
+/// Quien escribía en ese destino se perdió y no va a contestar: lo siguiente no espera por él. Su RAM vuelve si algún día vuelve.
+/// </summary>
+internal sealed record ForgetTarget(TargetId Target) : IEffect;
+
 /// <summary>Cortar la escritura de una transferencia (cancelada mientras se copiaba).</summary>
 internal sealed record StopTransfer(TransferId Id) : IEffect;
 

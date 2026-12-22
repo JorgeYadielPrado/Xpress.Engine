@@ -6,6 +6,7 @@ using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
+using Xpress.Engine.Copy.Next.Features.Watchdog;
 using Xpress.Engine.Copy.Next.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
@@ -58,6 +59,12 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath));
         });
         routes.Command<SourceLooked>(OnSourceLooked);
+        routes.Fact<TakingStock>((f, _) =>
+        {
+            foreach (var (id, open) in _state.Open) f.Stock.Open.Add(new StockItem(id, open.Info.TargetId, _state.Running.Contains(id)));
+            foreach (var parked in _state.Parked.Values) f.Stock.Waits(parked.Transfer.Id);   // a que se corte el que ocupa su ruta
+        });
+        routes.Fact<StuckFound>(OnStuck);
         routes.Command<SourceIsNow>((c, turn) => Resize(c.Id, c.Length, turn));
     }
 
@@ -193,6 +200,23 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         if (!_state.Open.TryGetValue(failed.Id, out var open)) return;
         _state.Running.Remove(failed.Id);
         turn.Publish(new TransferRequeued(open.Info));
+    }
+
+    /// <summary>Se corta y vuelve cuando conteste; si no hay quien conteste, vuelve ya (o termina, si es lo que esperaba).</summary>
+    private void OnStuck(StuckFound stuck, Turn turn)
+    {
+        foreach (var id in stuck.Transfers)
+        {
+            if (!_state.Open.TryGetValue(id, out var open)) continue;
+            if (!stuck.Lost) turn.Run(new StopTransfer(id));
+            else if (_state.Cancelling.Contains(id)) End(id, Ending.Cancelled, null, null, turn);
+            else if (_state.Replaced.Contains(id)) End(id, Ending.Skipped, ReasonCode.Replaced, null, turn);
+            else
+            {
+                _state.Running.Remove(id);
+                turn.Publish(new TransferRequeued(open.Info));
+            }
+        }
     }
 
     /// <summary>
