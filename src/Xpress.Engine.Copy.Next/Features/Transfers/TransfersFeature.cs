@@ -72,20 +72,43 @@ internal sealed class TransfersFeature
                 turn.Publish(new TransferEnded(info, file.Relative, Ending.Cancelled, null, null, WasQueued: false));
                 continue;
             }
-            var skip = file.Skip ?? (_state.BusyDestinations.Contains(destination) ? ReasonCode.AlreadyQueued : null);
+            var skip = file.Skip ?? (_state.BusyDestinations.ContainsKey(destination) && !file.Replace ? ReasonCode.AlreadyQueued : null);
             if (skip is { } code)
             {
-                if (code == ReasonCode.NoRoom) outside.Add(new TransferEnded(info, file.Relative, Ending.NoRoom, code, null, WasQueued: false));
-                else turn.Publish(new TransferEnded(info, file.Relative, Ending.Skipped, code, null, WasQueued: false));
+                var ended = new TransferEnded(info, file.Relative, code == ReasonCode.NoRoom ? Ending.NoRoom : Ending.Skipped, code, file.At, WasQueued: false, file.Source.LastWriteUtc);
+                if (code == ReasonCode.NoRoom) outside.Add(ended);
+                else turn.Publish(ended);
                 continue;
             }
+            var next = new QueuedTransfer(info, file.Relative, file.Source.Volume, file.Source.LastWriteUtc, file.Source.Drop);
+            var waits = _state.BusyDestinations.TryGetValue(destination, out var owner) && Displace(owner, next, turn);
             _state.Open[info.Id] = new OpenTransfer(info, file.Relative, file.Source.LastWriteUtc, file.Source.Volume);
-            _state.BusyDestinations.Add(destination);
-            queued.Add(new QueuedTransfer(info, file.Relative, file.Source.Volume));
+            _state.BusyDestinations[destination] = info.Id;
+            if (!waits) queued.Add(next);
         }
         if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
         foreach (var ended in outside) turn.Publish(ended);
         turn.Publish(new FilesTaken(plan.Job, plan.Scan, plan.Last));
+    }
+
+    /// <summary>
+    /// Otro fichero toma la ruta de <paramref name="owner"/>. Si solo esperaba, sale ya. Si se está copiando, se
+    /// corta, y el nuevo entra en cola cuando su parcial ya se quitó: nunca van dos hacia la misma ruta. Contesta
+    /// si el nuevo tiene que esperar.
+    /// </summary>
+    private bool Displace(TransferId owner, QueuedTransfer next, Turn turn)
+    {
+        if (_state.Running.Contains(owner))
+        {
+            if (!_state.Cancelling.Contains(owner) && _state.Replaced.Add(owner)) turn.Run(new StopTransfer(owner));
+            _state.Parked[owner] = next;
+            return true;
+        }
+        // Si él mismo esperaba a que se cortara otro, el nuevo hereda su sitio.
+        var behind = _state.Parked.Where(p => p.Value.Transfer.Id == owner).Select(p => (TransferId?)p.Key).FirstOrDefault();
+        End(owner, Ending.Skipped, ReasonCode.Replaced, null, turn);
+        if (behind is { } running) _state.Parked[running] = next;
+        return behind is not null;
     }
 
     /// <summary>Volvió en otra raíz: lo suyo abierto va a la nueva (nada de él se está copiando).</summary>
@@ -97,7 +120,7 @@ internal sealed class TransfersFeature
         {
             var moved = Paths.Rebase(back.OldRoot, back.NewRoot, open.Info.DestinationPath);
             _state.BusyDestinations.Remove(open.Info.DestinationPath);
-            _state.BusyDestinations.Add(moved);
+            _state.BusyDestinations[moved] = id;
             _state.Open[id] = open with { Info = open.Info with { DestinationPath = moved } };
         }
     }
@@ -115,7 +138,7 @@ internal sealed class TransfersFeature
             turn.Publish(new GaveUp(info.Id, file.Code ?? ReasonCode.Other, null, Permanent: true));
             turn.Publish(new TransferEnded(info, file.Path, Ending.Failed, file.Code ?? ReasonCode.Other, null, WasQueued: false));
         }
-        foreach (var file in saved.Delivered) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false));
+        foreach (var file in saved.Delivered) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false, file.LastWriteUtc));
         foreach (var file in saved.NoRoom) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.NoRoom, ReasonCode.NoRoom, null, WasQueued: false));
 
         TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, Path.Combine(_roots[restored.Target], file.Path), file.Length);
@@ -129,6 +152,7 @@ internal sealed class TransfersFeature
             _state.Running.Remove(failed.Id);
             // Cancelado mientras fallaba: termina como cancelado, sin reintentos.
             if (_state.Cancelling.Contains(failed.Id)) End(failed.Id, Ending.Cancelled, null, null, turn);
+            else if (_state.Replaced.Contains(failed.Id)) End(failed.Id, Ending.Skipped, ReasonCode.Replaced, null, turn);
             else turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network));
             return;
         }
@@ -136,6 +160,11 @@ internal sealed class TransfersFeature
         if (failed.Code == ReasonCode.EngineClosed || _state.Cancelling.Contains(failed.Id))
         {
             End(failed.Id, Ending.Cancelled, failed.Code == ReasonCode.EngineClosed ? failed.Code : null, null, turn);
+            return;
+        }
+        if (_state.Replaced.Contains(failed.Id))
+        {
+            End(failed.Id, Ending.Skipped, ReasonCode.Replaced, null, turn);
             return;
         }
         if (!_state.Open.TryGetValue(failed.Id, out var open)) return;
@@ -188,9 +217,16 @@ internal sealed class TransfersFeature
     private void End(TransferId id, Ending ending, ReasonCode? code, string? detail, Turn turn)
     {
         if (!_state.Open.Remove(id, out var transfer)) return;   // ya terminó (p. ej. cancelada al cerrar)
-        _state.BusyDestinations.Remove(transfer.Info.DestinationPath);
+        // Su ruta puede ser ya de quien lo sustituye.
+        if (_state.BusyDestinations.TryGetValue(transfer.Info.DestinationPath, out var owner) && owner == id) _state.BusyDestinations.Remove(transfer.Info.DestinationPath);
         _state.Running.Remove(id);
         _state.Cancelling.Remove(id);
-        turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: true));
+        _state.Replaced.Remove(id);
+        var parked = _state.Parked.Where(p => p.Value.Transfer.Id == id).Select(p => (TransferId?)p.Key).FirstOrDefault();
+        if (parked is { } running) _state.Parked.Remove(running);
+        turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: parked is null, transfer.LastWriteUtc));
+        // Le toca a quien esperaba esta ruta, con la que tenga ahora.
+        if (_state.Parked.Remove(id, out var next) && _state.Open.TryGetValue(next.Transfer.Id, out var open))
+            turn.Publish(new TransfersQueued([next with { Transfer = open.Info }]));
     }
 }

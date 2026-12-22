@@ -156,6 +156,7 @@ internal sealed class NewEngine : IEngineUnderTest
     {
         var options = new CopyOptions { OnlyFiles = setup.OnlyFiles };
         options = options with { Mode = (CopyMode)(int)setup.Mode };
+        options = options with { Repeats = (RepeatedFiles)(int)setup.Repeats, Conflicts = (PathConflicts)(int)setup.Conflicts };
         if (setup.SkipIdentical is { } skip) options = options with { SkipIdentical = skip };
         if (setup.Move) options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
         if (setup.Retries is { } retries) options = options with { Retries = retries };

@@ -22,6 +22,12 @@ internal sealed class HeldPlan(FilesPlanned plan)
     /// <summary>Antes de medir hay que borrar y mover en sus destinos (<see cref="FilesPlanned.Sync"/>), y ya se pidió.</summary>
     public bool Syncing { get; set; }
     public bool Measured { get; set; }
+
+    /// <summary>Se pidió ver qué está repetido (<see cref="FilesPlanned.Policy"/>).</summary>
+    public bool Sifting { get; set; }
+
+    /// <summary>Ya se sabe qué está repetido (o no hay que mirarlo).</summary>
+    public bool Sifted { get; set; } = plan.Policy is null;
 }
 
 /// <summary>El espacio de un destino y lo que espera sitio en él.</summary>

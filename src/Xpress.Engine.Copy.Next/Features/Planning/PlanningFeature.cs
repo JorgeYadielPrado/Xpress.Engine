@@ -13,7 +13,7 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 internal sealed class PlanningFeature(bool copyEmptyFiles)
 {
     private readonly Dictionary<TargetId, string> _roots = [];
-    private readonly Dictionary<long, (IReadOnlyList<ScanTarget> Targets, CopyOptions Options)> _scanning = [];
+    private readonly Dictionary<long, (IReadOnlyList<ScanTarget> Targets, CopyOptions Options, RepeatPolicy? Policy)> _scanning = [];
     private readonly HashSet<TargetId> _offline = [];
     private long _lastScan;
 
@@ -41,7 +41,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
         var targets = TargetsOf(job.Targets, job.Options);
         var scan = ++_lastScan;
         var sync = job.Options.Mode != CopyMode.Copy;
-        _scanning[scan] = (targets, job.Options);
+        _scanning[scan] = (targets, job.Options, sync ? null : RepeatPolicy.Of(job.Options));
         turn.Run(new ScanSources(job.Id, scan, job.Paths, targets, job.Options.OnlyFiles, job.Options.SkipIdentical || sync, Strict: sync));
     }
 
@@ -52,7 +52,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
     {
         var targets = TargetsOf(job.Targets, job.Options);
         var scan = ++_lastScan;
-        _scanning[scan] = (targets, job.Options);
+        _scanning[scan] = (targets, job.Options, null);
         turn.Run(new ScanSources(job.Id, scan, [], targets,
             OnlyFiles: false, job.Options.SkipIdentical, job.Files));
     }
@@ -62,7 +62,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
         if (!_scanning.TryGetValue(scan.Scan, out var job)) return;
         if (scan.Files.Count > 0 || scan.Last)
             turn.Publish(new FilesPlanned(scan.Job, PlanningRules.Decide(scan.Files, [.. job.Targets.Select(t => t.Id)], job.Options, copyEmptyFiles),
-                scan.Scan, scan.Last, PlanningRules.SyncOrderFor(scan.Folders ?? [], scan.Failures.Count > 0, job.Targets, job.Options)));
+                scan.Scan, scan.Last, PlanningRules.SyncOrderFor(scan.Folders ?? [], scan.Failures.Count > 0, job.Targets, job.Options), job.Policy));
         if (!scan.Last) return;
         _scanning.Remove(scan.Scan);
         turn.Publish(new PlanFinished(scan.Job, [.. scan.Failures.Select(f =>

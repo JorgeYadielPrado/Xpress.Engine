@@ -13,7 +13,14 @@ internal sealed class TransfersState
 
     public Dictionary<TransferId, OpenTransfer> Open { get; } = [];
 
-    public HashSet<string> BusyDestinations { get; } = new(Paths.Comparer);
+    /// <summary>Quién va hacia cada fichero de destino.</summary>
+    public Dictionary<string, TransferId> BusyDestinations { get; } = new(Paths.Comparer);
+
+    /// <summary>Sustituidos mientras se copiaban: terminan como tales cuando su escritura conteste.</summary>
+    public HashSet<TransferId> Replaced { get; } = [];
+
+    /// <summary>Lo que espera, sin estar en cola, a que se corte el que ocupa su ruta (por el id de ese).</summary>
+    public Dictionary<TransferId, QueuedTransfer> Parked { get; } = [];
 
     /// <summary>Las que se están copiando (las demás esperan en una cola).</summary>
     public HashSet<TransferId> Running { get; } = [];

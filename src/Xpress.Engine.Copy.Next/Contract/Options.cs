@@ -193,6 +193,15 @@ internal sealed record CopyOptions
     /// <summary>Omitir lo que ya está igual en el destino (mismo tamaño y fecha). Por defecto, sí.</summary>
     public bool SkipIdentical { get; init; } = true;
 
+    /// <summary>
+    /// El mismo fichero hacia otra ruta de un destino que ya lo tiene en la sesión. Por defecto, no se repite. Los
+    /// modos que dejan el destino como el origen no lo miran.
+    /// </summary>
+    public RepeatedFiles Repeats { get; init; } = RepeatedFiles.SkipAcrossDrops;
+
+    /// <summary>Otro fichero hacia una ruta que ya ocupa uno de la sesión. Por defecto, queda el último que se tira.</summary>
+    public PathConflicts Conflicts { get; init; } = PathConflicts.Replace;
+
     /// <summary>Diferencia de fecha que aún cuenta como igual. Por defecto ±100 s, como Xpress.</summary>
     public TimeSpan IdenticalTolerance { get; init; } = TimeSpan.FromSeconds(100);
 

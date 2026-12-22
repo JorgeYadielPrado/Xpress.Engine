@@ -6,7 +6,8 @@ namespace Xpress.Engine.Copy.Next.Features.Transfers;
 internal enum Ending { Completed, Skipped, Failed, Cancelled, NoRoom }
 
 /// <summary>Una transferencia en cola, con lo que hace falta para copiarla.</summary>
-internal sealed record QueuedTransfer(TransferInfo Transfer, string Relative, string Volume);
+/// <param name="Drop">La carpeta tirada de la que viene (null: suelto).</param>
+internal sealed record QueuedTransfer(TransferInfo Transfer, string Relative, string Volume, DateTime LastWriteUtc = default, string? Drop = null);
 
 /// <summary>
 /// Entraron transferencias en cola, todas las de una planificación a la vez y en su orden: quien las
@@ -29,8 +30,9 @@ internal sealed record TransferStarted(TransferInfo Transfer) : IFact;
 /// </summary>
 /// <param name="Relative">Su ruta dentro del destino.</param>
 /// <param name="WasQueued">Llegó a estar en cola (lo omitido al planificar, no).</param>
-/// <param name="Detail">El detalle de la razón, si lo hay (el mensaje del sistema).</param>
-internal sealed record TransferEnded(TransferInfo Transfer, string Relative, Ending Ending, ReasonCode? Code, string? Detail, bool WasQueued) : IFact;
+/// <param name="Detail">El detalle de la razón, si lo hay (el mensaje del sistema; de lo repetido, dónde está).</param>
+/// <param name="LastWriteUtc">La fecha del origen, si se sabe.</param>
+internal sealed record TransferEnded(TransferInfo Transfer, string Relative, Ending Ending, ReasonCode? Code, string? Detail, bool WasQueued, DateTime? LastWriteUtc = null) : IFact;
 
 /// <summary>El trabajador escribió el fichero entero, lo verificó y le dio su nombre final.</summary>
 internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;

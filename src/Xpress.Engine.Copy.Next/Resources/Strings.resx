@@ -63,4 +63,7 @@
   <data name="Reason_TargetUnreadable" xml:space="preserve"><value>The target cannot be read: {0}</value></data>
   <data name="Reason_MovedInPlace" xml:space="preserve"><value>Moved into place on the target.</value></data>
   <data name="MoveOnlyCopies" xml:space="preserve"><value>Moving only works when copying, not with the modes that delete on the target.</value></data>
+  <data name="Reason_AlreadyOnTarget" xml:space="preserve"><value>It is already on this target, at {0}.</value></data>
+  <data name="Reason_PathTaken" xml:space="preserve"><value>Another file of this session is already at that path.</value></data>
+  <data name="Reason_Replaced" xml:space="preserve"><value>Another file dropped later takes its path.</value></data>
 </root>

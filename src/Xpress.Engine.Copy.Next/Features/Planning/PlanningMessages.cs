@@ -5,7 +5,12 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 
 /// <summary>Un fichero de origen tal como estaba al mirarlo, y la raíz de su volumen (decide su lector).</summary>
 /// <param name="Drop">La carpeta tirada de la que viene (null: se tiró el fichero suelto).</param>
-internal sealed record SourceFile(string FullPath, long Length, DateTime LastWriteUtc, string Volume, string? Drop = null);
+internal sealed record SourceFile(string FullPath, long Length, DateTime LastWriteUtc, string Volume, string? Drop = null)
+{
+    /// <summary>El de ahí es este mismo: coinciden tamaño y fecha.</summary>
+    public bool IsIdentical(Stamp there, TimeSpan tolerance) =>
+        Length == there.Length && (LastWriteUtc - there.LastWriteUtc).Duration() <= tolerance;
+}
 
 /// <summary>Un fichero que ya hay en el destino: su tamaño y su fecha.</summary>
 internal readonly record struct Stamp(long Length, DateTime LastWriteUtc);
@@ -39,7 +44,15 @@ internal sealed record ScanSources(JobId Job, long Scan, IReadOnlyList<string> P
 internal sealed record SourcesScanned(JobId Job, long Scan, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures, bool Last = true, IReadOnlyList<ScannedFolder>? Folders = null) : ICommand;
 
 /// <summary>Lo decidido para un fichero en un destino: copiarlo (Skip null) u omitirlo con su razón.</summary>
-internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Relative, string Destination, ReasonCode? Skip);
+/// <param name="At">Omitido por repetido: dónde está ya en el destino.</param>
+/// <param name="Replace">Ocupa la ruta de otro que aún espera o se copia: ese sale.</param>
+internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Relative, string Destination, ReasonCode? Skip, string? At = null, bool Replace = false);
+
+/// <summary>Las opciones de la tirada para lo repetido.</summary>
+internal sealed record RepeatPolicy(RepeatedFiles Repeats, PathConflicts Conflicts, TimeSpan Tolerance)
+{
+    public static RepeatPolicy Of(CopyOptions options) => new(options.Repeats, options.Conflicts, options.IdenticalTolerance);
+}
 
 /// <summary>Dejar los destinos como el origen: qué se hace y dónde se puede borrar.</summary>
 /// <param name="Incomplete">El origen no se vio entero.</param>
@@ -52,7 +65,8 @@ internal sealed record SyncOrder(CopyMode Mode, TimeSpan Tolerance, bool Incompl
 /// encola sale de <c>FilesAdmitted</c>.
 /// </summary>
 /// <param name="Last">Con esto termina el recorrido (con lotes, el último).</param>
-internal sealed record FilesPlanned(JobId Job, IReadOnlyList<PlannedFile> Files, long Scan = 0, bool Last = true, SyncOrder? Sync = null) : IFact;
+/// <param name="Policy">Qué hacer con lo repetido; null, nada: son ficheros con su ruta ya decidida, o el destino tiene que quedar como el origen.</param>
+internal sealed record FilesPlanned(JobId Job, IReadOnlyList<PlannedFile> Files, long Scan = 0, bool Last = true, SyncOrder? Sync = null, RepeatPolicy? Policy = null) : IFact;
 
 /// <summary>Se planificó un recorrido de la tirada (lo que falló al recorrer va aparte).</summary>
 internal sealed record PlanFinished(JobId JobId, IReadOnlyList<ScanFailure> Failures) : IFact;

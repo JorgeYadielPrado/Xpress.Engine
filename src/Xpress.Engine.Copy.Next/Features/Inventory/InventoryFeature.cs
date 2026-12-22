@@ -37,7 +37,7 @@ internal sealed class InventoryFeature
     {
         var arrived = fact.Ending == Ending.Completed
             || (fact.Ending == Ending.Skipped && fact.Code == ReasonCode.AlreadyThere);
-        if (arrived) Of(fact.Transfer.TargetId).Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath);
+        if (arrived) Of(fact.Transfer.TargetId).Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath, fact.LastWriteUtc);
     }
 
     private InventoryTotals OnGet(GetInventory request, Turn turn) =>

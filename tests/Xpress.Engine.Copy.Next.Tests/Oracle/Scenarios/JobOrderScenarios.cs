@@ -19,7 +19,7 @@ public sealed class JobOrderScenarios
 
     private static string Small(TempDir src, string name)
     {
-        for (var i = 0; i < 3; i++) src.File($"{name}/s{i}.bin", 16, seed: i);
+        for (var i = 0; i < 3; i++) src.File($"{name}/{name}{i}.bin", 16, seed: i);
         return Path.Combine(src.Path, name);
     }
 

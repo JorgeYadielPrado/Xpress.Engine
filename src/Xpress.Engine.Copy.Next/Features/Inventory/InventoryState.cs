@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Next.Features.Inventory;
 /// </summary>
 internal sealed class TargetInventory
 {
-    private readonly Dictionary<string, (long Length, string Source)> _delivered = new(Paths.Comparer);
+    private readonly Dictionary<string, (long Length, string Source, DateTime? LastWriteUtc)> _delivered = new(Paths.Comparer);
 
     public long Bytes { get; private set; }
 
@@ -17,7 +17,7 @@ internal sealed class TargetInventory
     /// <summary>Lo entregado, con el origen del que salió.</summary>
     public IEnumerable<(string Relative, string Source)> Sources() => _delivered.Select(d => (d.Key, d.Value.Source));
 
-    public IReadOnlyList<SavedFile> ToSave() => [.. _delivered.Select(d => new SavedFile(d.Value.Source, d.Key, d.Value.Length))];
+    public IReadOnlyList<SavedFile> ToSave() => [.. _delivered.Select(d => new SavedFile(d.Value.Source, d.Key, d.Value.Length, d.Value.LastWriteUtc))];
 
     /// <summary>Ya no está en el destino: deja de contar.</summary>
     public void Forget(string relative)
@@ -30,15 +30,15 @@ internal sealed class TargetInventory
     {
         if (!_delivered.TryGetValue(from, out var file)) return;
         Forget(from);
-        Deliver(to, file.Length, file.Source);
+        Deliver(to, file.Length, file.Source, file.LastWriteUtc);
     }
 
     /// <summary>La ruta está en el destino con este tamaño. Devuelve si ya estaba (una recopia).</summary>
-    public bool Deliver(string relative, long length, string source)
+    public bool Deliver(string relative, long length, string source, DateTime? lastWriteUtc = null)
     {
         var again = _delivered.Remove(relative, out var before);
         if (again) Bytes -= before.Length;
-        _delivered[relative] = (length, source);
+        _delivered[relative] = (length, source, lastWriteUtc);
         Bytes += length;
         return again;
     }

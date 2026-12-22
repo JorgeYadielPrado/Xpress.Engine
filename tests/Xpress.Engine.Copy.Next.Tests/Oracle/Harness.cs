@@ -134,6 +134,10 @@ public enum Layout { Preserve, KeepFolder, NoStructure, TopFolder, OnlyFiles, Cu
 /// <summary>Cuánto hay de cada cosa en un diario, sumando sus destinos.</summary>
 public sealed record Saved(int Delivered, int Pending, int Failed, int NoRoom, int Moves, bool Unfinished);
 
+public enum Repeated { SkipAcrossDrops, CopyEveryPath, SkipAlways }
+
+public enum Clash { Replace, KeepFirst }
+
 /// <summary>Copiar o dejar el destino como el origen.</summary>
 public enum SyncMode { Copy, Differences, Mirror, Sync }
 
@@ -163,6 +167,12 @@ public sealed record CopySetup
 
     /// <summary>Omitir lo que ya está igual; null deja lo del motor.</summary>
     public bool? SkipIdentical { get; init; }
+
+    /// <summary>El mismo fichero hacia otra ruta del destino (solo el nuevo; el viejo copia siempre en cada ruta).</summary>
+    public Repeated Repeats { get; init; }
+
+    /// <summary>Otro fichero hacia una ruta ya ocupada en la sesión (solo el nuevo).</summary>
+    public Clash Conflicts { get; init; }
 
     /// <summary>Mover: quitar cada origen cuando todos sus destinos lo tengan.</summary>
     public bool Move { get; init; }

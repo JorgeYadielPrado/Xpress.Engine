@@ -457,6 +457,35 @@ Límites: lo tirado que aún no se terminó de recorrer al cortarse no está en 
 parcial huérfano en una carpeta en la que no se vuelve a copiar se queda. Un disco que no estaba al seguir vuelve
 a recibir lo que terminó justo antes del corte sin llegar a anotarse.
 
+## Ficheros repetidos y choques de ruta
+
+Dos opciones de cada tirada (`CopyOptions`), solo del motor nuevo. **El mismo fichero** es el que coincide en
+nombre, tamaño y fecha (con el margen de `IdenticalTolerance`), venga del origen que venga; no se compara el
+contenido. Lo que decide es dónde cae en el destino.
+
+| Opción | Valor | Qué hace |
+|---|---|---|
+| `Repeats` (el mismo fichero hacia otra ruta) | `SkipAcrossDrops` (por defecto) | Si está o va por algo tirado aparte, se omite: gana el primero. Una carpeta tirada llega entera |
+| | `CopyEveryPath` | Se copia en cada ruta (como el motor viejo) |
+| | `SkipAlways` | Una vez por destino, también dentro de una carpeta |
+| `Conflicts` (otro fichero hacia una ruta de la sesión) | `Replace` (por defecto) | Queda el último tirado, esté el anterior esperando, copiándose o ya copiado |
+| | `KeepFirst` | El nuevo se omite |
+
+- Se decide cuando le toca a la tirada, con todo lo anterior ya contado y antes de medir el espacio. Lo ya
+  entregado se vuelve a mirar en el disco solo si de ello depende algo: si lo borraron, no cuenta.
+- Una ruta de la sesión que perdió su fichero se repone, aunque haya otro igual en otra ruta.
+- Sustituir al que se está copiando lo corta, y el nuevo entra cuando su parcial ya se quitó.
+- Dos distintos hacia la misma ruta en una misma tirada: queda el primero en orden natural, siempre.
+- Mover: el origen de un repetido se quita solo si la copia de la otra ruta está completa; el de un
+  sustituido se queda.
+- Espejo, Sincronizar, Diferencias, clonar y los reintentos no miran estas opciones.
+
+**Diferencia con el motor viejo:** copia siempre en cada ruta y, si dos distintos chocan, el segundo se omite
+si el primero aún espera y lo pisa si ya terminó: depende del momento.
+
+Pruebas: `Features/RepeatRulesTests` (sin disco, con 30.000 iguales) y `Oracle/Scenarios/RepeatScenarios`;
+`ChaosScenarios` va rotando los valores según la semilla.
+
 ## Pendiente de medir: 2 GB a 3 discos
 
 El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin

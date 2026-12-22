@@ -54,6 +54,15 @@ internal enum ReasonCode
     /// <summary>La raíz del destino ya no está: el dispositivo no está conectado.</summary>
     TargetDisconnected,
 
+    /// <summary>El mismo fichero ya está en el destino en otra ruta (<see cref="RepeatedFiles"/>).</summary>
+    AlreadyOnTarget,
+
+    /// <summary>Otro fichero de la sesión ya está en esa ruta (<see cref="PathConflicts"/>).</summary>
+    PathTaken,
+
+    /// <summary>Otro fichero tirado después ocupa su ruta (<see cref="PathConflicts.Replace"/>).</summary>
+    Replaced,
+
     /// <summary>El alcance sería la raíz del destino: borraría lo que no es de la copia. No se toca.</summary>
     RootScope,
 

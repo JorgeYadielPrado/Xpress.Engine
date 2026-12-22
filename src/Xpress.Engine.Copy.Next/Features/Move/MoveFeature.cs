@@ -177,6 +177,17 @@ internal sealed class MoveFeature
             waiting.Add(entry);
             return;
         }
+        if (ended is { Ending: Ending.Skipped, Code: ReasonCode.AlreadyOnTarget, Detail: { } at })
+        {
+            // No se copia ahí porque ya está (o va) en otra ruta de ese destino: es esa la que tiene que estar completa.
+            entry.Legs.Remove(leg);
+            if (entry.Legs.Exists(l => l.Target == leg.Target && Paths.Comparer.Equals(l.Relative, at))) return;
+            entry.Legs.Add(new MoveLeg(leg.Target, at) { State = LegState.Behind });
+            var there = Key(leg.Target, at);
+            if (!_behind.TryGetValue(there, out var others)) _behind[there] = others = [];
+            others.Add(entry);
+            return;
+        }
         leg.State = LegState.Lost;
         leg.Why = ended.Ending != Ending.Cancelled ? ReasonCode.MoveIncomplete
             : ended.Code == ReasonCode.EngineClosed ? ReasonCode.EngineClosed : ReasonCode.MoveCancelled;

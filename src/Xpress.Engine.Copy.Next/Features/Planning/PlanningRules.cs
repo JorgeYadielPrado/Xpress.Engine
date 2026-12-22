@@ -23,7 +23,7 @@ internal static class PlanningRules
     {
         if (source.Length == 0 && !copyEmptyFiles) return ReasonCode.EmptyFile;
         if (Paths.Comparer.Equals(source.FullPath, place.Destination)) return ReasonCode.SameFile;
-        if ((options.SkipIdentical || options.Mode != CopyMode.Copy) && place.Existing is { } there && IsIdentical(source, there, options.IdenticalTolerance))
+        if ((options.SkipIdentical || options.Mode != CopyMode.Copy) && place.Existing is { } there && source.IsIdentical(there, options.IdenticalTolerance))
             return ReasonCode.AlreadyThere;
         return null;
     }
@@ -43,8 +43,4 @@ internal static class PlanningRules
         });
         return new SyncOrder(options.Mode, options.IdenticalTolerance, incomplete, scopes, [.. folders.Select(f => f.Path)]);
     }
-
-    /// <summary>Mismo tamaño y misma fecha, con margen (FAT guarda la hora de 2 en 2 segundos).</summary>
-    public static bool IsIdentical(SourceFile source, Stamp there, TimeSpan tolerance) =>
-        source.Length == there.Length && (source.LastWriteUtc - there.LastWriteUtc).Duration() <= tolerance;
 }

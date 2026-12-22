@@ -2,7 +2,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Oracle.Scenarios;
 
 /// <summary>
 /// Intentar romper el motor (<c>StressTests</c> del viejo): pausas, cancelaciones, repetidos, tiradas nuevas,
-/// prioridades, discos que se van y vuelven, clones y un cierre a mitad con continuación, todo al azar mientras
+/// prioridades, discos que se van y vuelven y un cierre a mitad con continuación, todo al azar mientras
 /// copia con poca RAM. Con semilla, para repetir un fallo.
 /// </summary>
 public sealed class ChaosScenarios
@@ -44,6 +44,7 @@ public sealed class ChaosScenarios
         var dirs = Enumerable.Range(0, 5).Select(i => new TempDir($"caos{seed}-{i}")).ToList();
         var away = new int[dirs.Count];
         var journal = Path.Combine(data.Path, "session.json");
+        var options = new CopySetup { Repeats = (Repeated)(seed % 3), Conflicts = (Clash)(seed % 2) };
         var setup = new EngineSetup
         {
             SharedChunk = 64 * 1024,
@@ -60,7 +61,7 @@ public sealed class ChaosScenarios
             {
                 for (var i = 0; i < dirs.Count; i++)
                     targets.Add(await engine.AddTargetAsync(dirs[i].Path, new TargetSetup { Isolated = i >= 3, SmallFilesShared = i == 1 }));
-                var jobs = new List<IJobUnderTest> { engine.Copy([show], targets) };
+                var jobs = new List<IJobUnderTest> { engine.Copy([show], targets, options) };
                 for (var step = 0; step < 120; step++)
                 {
                     await Task.Delay(random.Next(0, 4), Ct);
@@ -78,8 +79,8 @@ public sealed class ChaosScenarios
                             try { await jobs[0].AddAsync([files[random.Next(files.Length)]]); }
                             catch (InvalidOperationException) { /* ya terminó: vale */ }
                             break;
-                        case 5: jobs.Add(engine.Copy([files[random.Next(files.Length)]], [target, targets[(n + 1) % targets.Count]])); break;
-                        case 6: jobs.Add(engine.Copy([show], [target])); break;
+                        case 5: jobs.Add(engine.Copy([files[random.Next(files.Length)]], [target, targets[(n + 1) % targets.Count]], options)); break;
+                        case 6: jobs.Add(engine.Copy([show], [target], options)); break;
                         case 7: Volatile.Write(ref away[n], 1); break;
                         case 8: Volatile.Write(ref away[n], 0); break;
                         case 9:

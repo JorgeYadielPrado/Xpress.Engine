@@ -1,6 +1,7 @@
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Repeats;
 using Xpress.Engine.Copy.Next.Features.Sync;
 
 namespace Xpress.Engine.Copy.Next;
@@ -14,16 +15,25 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
     public async Task<IReadOnlyList<SyncPlan>> PlanAsync(IReadOnlyList<string> paths, IReadOnlyList<TargetId> targets, CopyOptions options, CancellationToken cancel)
     {
         var views = await inbox.AskAsync(new GetSyncViews(targets)).ConfigureAwait(false);
-        return await Task.Run<IReadOnlyList<SyncPlan>>(() =>
+        var sync = options.Mode != CopyMode.Copy;
+        var (files, order) = await Task.Run(() =>
         {
-            var sync = options.Mode != CopyMode.Copy;
             ScanTarget[] scanned = [.. views.Select(v => new ScanTarget(v.Target, v.Root, options.StructureFor(v.Target)))];
             var scan = new SourceScanner(volumes).Scan(
                 new ScanSources(default, 0, paths, scanned, options.OnlyFiles, options.SkipIdentical || sync, Strict: sync), null, _ => { }, cancel);
-            var files = PlanningRules.Decide(scan.Files, targets, options, copyEmptyFiles);
-            var order = PlanningRules.SyncOrderFor(scan.Folders, scan.Failures.Count > 0, scanned, options);
-            return [.. views.Select(v => PlanFor(v, [.. files.Where(f => f.Target == v.Target)], order, options.Mode))];
+            return ((IReadOnlyList<PlannedFile>)PlanningRules.Decide(scan.Files, targets, options, copyEmptyFiles),
+                PlanningRules.SyncOrderFor(scan.Folders, scan.Failures.Count > 0, scanned, options));
         }, cancel).ConfigureAwait(false);
+        if (!sync)
+        {
+            var policy = RepeatPolicy.Of(options);
+            var online = views.Where(v => v.Online).ToDictionary(v => v.Target, v => v.Root);
+            var checks = await inbox.AskAsync(new PreviewChecks(files, policy, online)).ConfigureAwait(false);
+            var there = await Task.Run(() => RepeatsWorker.Look(checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
+            files = await inbox.AskAsync(new PreviewSift(files, policy, there)).ConfigureAwait(false);
+        }
+        return await Task.Run<IReadOnlyList<SyncPlan>>(() =>
+            [.. views.Select(v => PlanFor(v, [.. files.Where(f => f.Target == v.Target)], order, options.Mode))], cancel).ConfigureAwait(false);
     }
 
     private SyncPlan PlanFor(SyncView view, IReadOnlyList<PlannedFile> files, SyncOrder? order, CopyMode mode)

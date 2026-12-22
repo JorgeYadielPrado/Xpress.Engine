@@ -12,6 +12,7 @@ using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Repeats;
 using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
@@ -67,6 +68,7 @@ internal sealed class Composition
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
+        new RepeatsFeature().Register(routes);
         new NoRoomFeature(options.Timings, ids).Register(routes);
         new SyncFeature().Register(routes);
         new TransfersFeature().Register(routes);
@@ -88,6 +90,7 @@ internal sealed class Composition
         var devices = services.Devices ?? SystemDevices.Instance;
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new ConnectionWorker(probes, devices).Register(routes);
+        new RepeatsWorker(probes, options.StallTimeout).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
         var journal = new JournalWorker(probes, store);
         journal.Register(routes);

@@ -128,8 +128,9 @@ public sealed class ManyDisksScenarios
         await using var engine = engines.Create(new EngineSetup { SharedChunk = 64 * 1024, Memory = new MemorySetup { SharedRam = 1024 * 1024, KeepFreeRam = 0 } });
         TargetRef[] targets = [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path)];
         engine.PauseAll();
-        var folder = engine.Copy([Path.GetDirectoryName(big)!], targets);
-        var loose = engine.Copy([big], targets);
+        var every = new CopySetup { Repeats = Repeated.CopyEveryPath };
+        var folder = engine.Copy([Path.GetDirectoryName(big)!], targets, every);
+        var loose = engine.Copy([big], targets, every);
         await Task.Delay(300, Ct);
         engine.ResumeAll();
 
