@@ -35,7 +35,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
 
     private void Serve(ReadPath from, Turn turn)
     {
-        if (!state.CanRead(from.Name) || !state.CanRead(from.Disk)) return;
+        if (!state.WantsReading(from.Name) || !state.CanRead(from.Disk)) return;
         var atOnce = state.Reader(from.Name).Parallel;
         while (state.Reads.Values.Count(r => Paths.Comparer.Equals(r.Disk, from.Disk)) is var busy && busy < atOnce)
         {

@@ -56,7 +56,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         routes.Fact<GaveUp>((f, turn) => End(f.Id, Ending.Failed, f.Code, f.Detail, turn));
         routes.Fact<RetryReady>((f, turn) =>
         {
-            if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath));
+            if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath, open.Volume));
         });
         routes.Command<SourceLooked>(OnSourceLooked);
         routes.Fact<TakingStock>((f, _) =>
@@ -257,6 +257,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     private void OnSourceLooked(SourceLooked looked, Turn turn)
     {
         if (!_state.Open.TryGetValue(looked.Id, out var open) || _state.Running.Contains(looked.Id)) return;
+        if (looked.IsAway)
+        {
+            turn.Publish(new AttemptFailed(open.Info, ReasonCode.SourceUnavailable, null, Permanent: false, Network: true));   // esperará a que vuelva
+            return;
+        }
         if (looked.Length is not { } length)
         {
             End(looked.Id, Ending.Failed, ReasonCode.SourceMissing, null, turn);

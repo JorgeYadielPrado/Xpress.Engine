@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Progress;
@@ -48,6 +49,11 @@ internal sealed class DispatchFeature
             if (_state.Volumes.Count > 0) _readers.Run(turn);   // hay algo esperando a que hubiera sitio
         });
         routes.Fact<ReaderChanged>(OnReaderChanged);
+        routes.Fact<SourceAway>((f, turn) =>
+        {
+            _state.Reader(f.Volume).Away = f.IsAway;
+            if (!f.IsAway) Dispatch(turn);
+        });
         routes.Fact<SourceSwitched>((f, _) =>
         {
             // Aún no se lee del nuevo: detrás viene cómo hay que leerlo (ReaderChanged), que puede ser en pausa.

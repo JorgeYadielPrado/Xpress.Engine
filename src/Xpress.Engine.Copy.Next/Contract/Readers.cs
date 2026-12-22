@@ -26,4 +26,5 @@ internal sealed record ReadingFile(string Volume, string Path);
 /// <param name="Parallel">Cuántos ficheros puede leer a la vez.</param>
 /// <param name="Files">Lo que le falta, contando cada fichero una vez por destino.</param>
 /// <param name="Reading">Lo que se lee ahora para él, de su disco y de los que le ayudan.</param>
-internal sealed record ReaderSnapshot(string Volume, bool IsPaused, int Parallel, IReadOnlyList<ReaderHelper> Helpers, int Files, long Bytes, IReadOnlyList<ReadingFile> Reading);
+/// <param name="IsAway">No está: lo suyo espera a que vuelva.</param>
+internal sealed record ReaderSnapshot(string Volume, bool IsPaused, int Parallel, IReadOnlyList<ReaderHelper> Helpers, int Files, long Bytes, IReadOnlyList<ReadingFile> Reading, bool IsAway = false);

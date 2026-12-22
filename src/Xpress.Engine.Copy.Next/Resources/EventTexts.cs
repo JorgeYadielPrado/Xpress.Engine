@@ -32,6 +32,7 @@ internal static class EventTexts
             PauseExpired { TargetId: { } id } => Say("PauseExpired", name(id)),
             PauseExpired { Volume: { } volume } => Say("PauseExpiredReader", volume),
             PauseExpired => Say("PauseExpiredAll"),
+            SourceAvailability x => Say(x.IsAway ? "SourceAway" : "SourceBack", x.Volume),
             TargetSlow x => Say(x.IsSlow ? "TargetSlow" : "TargetResponds", name(x.TargetId)),
             ReconnectAmbiguous x => Say("ReconnectAmbiguous", name(x.NewTarget), x.Candidates.Count),
             SessionFound x => Say("SessionFound", name(x.TargetId)),

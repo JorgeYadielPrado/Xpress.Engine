@@ -31,7 +31,7 @@ public sealed class TextsTests
         new FailedRequeued(At, new JobId(1), Usb, 3, true), new FileDeleted(At, default, Usb, "Show/e1.mkv", 1), new FileMoved(At, default, Usb, "a", "b", 1),
         new SourceRemoved(At, new JobId(1), "/v/a", false), new SourceRemoved(At, new JobId(1), "/v/a", true), new SourceKept(At, new JobId(1), "/v/a", ReasonCode.MoveCancelled, "why"),
         new TargetDisconnected(At, Usb, "/usb"), new TargetReconnected(At, Usb, "/usb", "/usb2", ReconnectHow.Marker),
-        new TargetSlow(At, Usb, true), new TargetSlow(At, Usb, false), new EngineRecovered(At, Usb, 3), new PauseExpired(At, Usb), new PauseExpired(At, Volume: "/v"), new PauseExpired(At), new ReconnectAmbiguous(At, Usb, [new TargetId(2), new TargetId(3)]),
+        new TargetSlow(At, Usb, true), new TargetSlow(At, Usb, false), new EngineRecovered(At, Usb, 3), new SourceAvailability(At, "/v", true), new SourceAvailability(At, "/v", false), new PauseExpired(At, Usb), new PauseExpired(At, Volume: "/v"), new PauseExpired(At), new ReconnectAmbiguous(At, Usb, [new TargetId(2), new TargetId(3)]),
         new SessionFound(At, Usb, Guid.Empty, null), new SessionReset(At, Usb, Guid.Empty), new DuplicateIdentity(At, Usb, new TargetId(2)),
         new ReaderSwitched(At, "/v", "/g", "/v/Show", "/g/Show", 4, 10), new HelperStopped(At, "/v", "/g"),
         new ItemFailed(At, new JobId(1), "/v/a", ReasonCode.SourceMissing, "why"), new JobFinished(At, new JobId(1), new JobResult(4, 3, 2, 1)),

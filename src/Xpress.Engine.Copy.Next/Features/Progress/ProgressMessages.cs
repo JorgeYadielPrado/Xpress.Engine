@@ -61,11 +61,12 @@ internal sealed class PhotoTarget
 internal sealed class PhotoReader
 {
     public bool IsPaused { get; set; }
+    public bool IsAway { get; set; }
     public int Parallel { get; set; } = 1;
     public IReadOnlyList<ReaderHelper> Helpers { get; set; } = [];
     public int Files { get; set; }
     public long Bytes { get; set; }
     public List<ReadingFile> Reading { get; } = [];
 
-    public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading);
+    public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading, IsAway);
 }

@@ -128,7 +128,8 @@ internal sealed record CloseTransfers : IRequest<int>;
 /// Antes de reintentar, mirar el origen otra vez: si cambió, el reintento copia la versión nueva entera
 /// (E/S: lo hace su trabajador).
 /// </summary>
-internal sealed record LookAtSource(TransferId Id, string Path) : IEffect;
+internal sealed record LookAtSource(TransferId Id, string Path, string? Volume) : IEffect;
 
 /// <summary>Lo que hay ahora en el origen: su tamaño, o null si ya no está.</summary>
-internal sealed record SourceLooked(TransferId Id, long? Length) : ICommand;
+/// <param name="IsAway">No está ni su disco: el fichero no falta, falta el origen entero.</param>
+internal sealed record SourceLooked(TransferId Id, long? Length, bool IsAway = false) : ICommand;

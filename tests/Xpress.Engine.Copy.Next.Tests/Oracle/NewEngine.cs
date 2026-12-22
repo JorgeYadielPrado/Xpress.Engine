@@ -26,7 +26,6 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.JournalPath is { } journal) options = options with { JournalPath = journal, Timings = options.Timings with { JournalDelay = TimeSpan.FromMilliseconds(1) } };
         if (setup.HistoryDir is { } history) options = options with { HistoryDir = history };
         if (setup.FreeSpaceInterval is { } interval) options = options with { Timings = options.Timings with { FreeSpaceInterval = interval } };
-        if (setup.SourceWaitLimit is { } limit) options = options with { Timings = options.Timings with { SourceWaitLimit = limit } };
         if (setup.Memory is { } m)
         {
             options = options with
@@ -311,6 +310,7 @@ internal sealed class NewEngine : IEngineUnderTest
             TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),
             ReconnectAmbiguous a => new Observed("ReconnectAmbiguous", a.Candidates.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null),
+            SourceAvailability s => new Observed("SourceAvailability", s.IsAway ? "Away" : "Back", s.Volume, null),
             TargetSlow s => new Observed("TargetSlow", s.IsSlow ? "Slow" : "Responds", null, null),
             SessionFound s => new Observed("SessionFound", s.Session.ToString(), null, null),
             _ => new Observed(e.GetType().Name, null, null, null),

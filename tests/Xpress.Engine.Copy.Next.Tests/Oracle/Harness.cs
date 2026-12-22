@@ -38,7 +38,7 @@ public sealed record EngineSetup
     public TimeSpan? SourceProbeEvery { get; init; }
 
     /// <summary>Cuánto esperan los ficheros a un origen caído antes de contar el intento; null deja el del motor.</summary>
-    public TimeSpan? SourceWaitLimit { get; init; }
+    public TimeSpan? SourceWaitLimit { get; init; }   // solo el viejo: el nuevo espera sin límite
 
     /// <summary>Desenchufar a voluntad: con la raíz de un destino, true mientras su dispositivo «no está».</summary>
     public Func<string, bool>? Unplugged { get; init; }

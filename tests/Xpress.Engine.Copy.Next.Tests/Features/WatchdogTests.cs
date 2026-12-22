@@ -60,6 +60,7 @@ public sealed class WatchdogTests
             routes.Effect<HoldTarget>(_ => { });
             routes.Effect<StopTarget>(_ => { });
             routes.Effect<LookAtSource>(_ => { });
+            routes.Effect<ProbeSource>(probe => _rig!.Post(new SourceProbed(probe.Volume, Responds: true)));
             routes.Effect<StopTransfer>(stop =>
             {
                 Note(stop);

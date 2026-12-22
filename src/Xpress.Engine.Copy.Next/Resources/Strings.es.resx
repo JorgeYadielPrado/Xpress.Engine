@@ -107,6 +107,8 @@
   <data name="Event_PauseExpired" xml:space="preserve"><value>La pausa de {0} duraba demasiado: sigue copiando.</value></data>
   <data name="Event_PauseExpiredAll" xml:space="preserve"><value>La pausa general duraba demasiado: se sigue copiando.</value></data>
   <data name="Event_PauseExpiredReader" xml:space="preserve"><value>La pausa del disco de origen {0} duraba demasiado: se sigue leyendo de él.</value></data>
+  <data name="Event_SourceAway" xml:space="preserve"><value>El disco de origen {0} no está: lo que falta de él espera a que vuelva.</value></data>
+  <data name="Event_SourceBack" xml:space="preserve"><value>El disco de origen {0} volvió: sigue la copia.</value></data>
   <data name="Event_TargetSlow" xml:space="preserve"><value>{0} tarda mucho en contestar.</value></data>
   <data name="Event_TargetResponds" xml:space="preserve"><value>{0} vuelve a contestar.</value></data>
   <data name="Event_ReconnectAmbiguous" xml:space="preserve"><value>{0} podría ser cualquiera de {1} destinos anteriores: no se reengancha.</value></data>

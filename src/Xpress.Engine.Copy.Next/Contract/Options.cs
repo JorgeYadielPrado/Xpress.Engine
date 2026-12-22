@@ -290,11 +290,8 @@ internal sealed record EngineTimings
     /// <summary>Plazo de una sonda (¿responde esta carpeta?): pasado, se da por que no. Por defecto 2 s.</summary>
     public TimeSpan ProbeTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>Con un origen que no responde, cada cuánto se vuelve a mirar. Por defecto 10 s.</summary>
+    /// <summary>Con un origen que no está, cada cuánto se mira si volvió. Se espera sin límite. Por defecto 10 s.</summary>
     public TimeSpan SourceProbeEvery { get; init; } = TimeSpan.FromSeconds(10);
-
-    /// <summary>Cuánto esperan los ficheros a que su origen vuelva antes de contar el intento. Por defecto 10 minutos.</summary>
-    public TimeSpan SourceWaitLimit { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>Cada cuánto se mira si los destinos siguen ahí (y si volvieron los desconectados). Por defecto 1 s.</summary>
     public TimeSpan TargetWatchEvery { get; init; } = TimeSpan.FromSeconds(1);

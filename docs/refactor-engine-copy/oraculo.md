@@ -799,3 +799,14 @@ Está, pero no contesta. `HungDiskScenarios`:
 - **Las preguntas no se acumulan:** con la anterior sin contestar se espera a esa; si tampoco contesta, no se hace otra.
 - **Recorrer lo tirado tiene plazo:** si en `StallTimeout` no aparece nada más, lo de ese disco falla y se sigue con lo demás y con las
   tiradas de detrás. Una carpeta enorme no se corta: avanza. Si quien no contesta es un destino, se sigue sin mirar qué tiene.
+
+## El origen que se va, y otra vuelta al final (22-12-2026, pedido por el usuario; solo el nuevo)
+
+- **Se espera sin límite** (en el viejo, 10 minutos y después fallaba todo). Con cualquier fallo se mira primero si el origen sigue ahí:
+  al sacar un disco puede dar cualquier error, no solo de red. Si no está, no se le pide nada más, lo de otros orígenes sigue, y al
+  volver continúa solo. Se avisa una vez (`SourceAvailability`) y se ve en la foto (`ReaderSnapshot.IsAway`).
+- **Última vuelta:** lo que gastó sus intentos por algo pasajero se intenta una vez más cuando a ese destino no le queda otra cosa de la
+  tirada. Con 0 intentos pedidos, no. Lo definitivo no se repite.
+- `Features/Failures` se reparte: `LostSources`, `HungTargets` y `LastRound`; `FailuresFeature` solo decide de quién es la culpa.
+
+Pruebas: `LostSourceScenarios`.

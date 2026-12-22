@@ -55,6 +55,12 @@ internal sealed record TargetDisconnected(DateTimeOffset At, TargetId TargetId, 
 internal sealed record TargetSlow(DateTimeOffset At, TargetId TargetId, bool IsSlow) : CopyEvent(At);
 
 /// <summary>
+/// Un disco de origen se fue: lo que se lee de él espera, sin gastar intentos y sin límite. O volvió, y sigue solo. Lo de otros
+/// orígenes no se para.
+/// </summary>
+internal sealed record SourceAvailability(DateTimeOffset At, string Volume, bool IsAway) : CopyEvent(At);
+
+/// <summary>
 /// Una pausa duró más de lo que se dijo (<see cref="EngineOptions.PauseLimit"/>) y el motor la quitó: la de un destino, la de un
 /// disco de origen o, sin ninguno de los dos, la general.
 /// </summary>

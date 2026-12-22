@@ -59,6 +59,9 @@ internal sealed class ReaderSlot
 {
     public bool Paused { get; set; }
 
+    /// <summary>No está: no se le pide nada hasta que vuelva.</summary>
+    public bool Away { get; set; }
+
     /// <summary>Cuántos ficheros a la vez, de él y de cada uno que le ayuda.</summary>
     public int Parallel { get; set; } = 1;
 
@@ -141,7 +144,10 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     }
 
     /// <summary>De un disco se puede empezar a leer.</summary>
-    public bool CanRead(string volume) => !_readers.TryGetValue(volume, out var reader) || !reader.Paused;
+    public bool CanRead(string volume) => !_readers.TryGetValue(volume, out var reader) || reader is { Paused: false, Away: false };
+
+    /// <summary>Se quiere leer de él, esté o no: otro disco con lo mismo puede ayudar.</summary>
+    public bool WantsReading(string volume) => !_readers.TryGetValue(volume, out var reader) || !reader.Paused;
 
     /// <summary>Una transferencia nueva, o como queda ahora una que ya estaba.</summary>
     public Waiting Put(Waiting waiting)

@@ -457,7 +457,7 @@ public sealed class ReaderScenarios
         await using var engine = New.Create(disks.Setup with { SourceProbeEvery = TimeSpan.FromMinutes(5) });
         var target = await engine.AddTargetAsync(disks.Targets[0].Path, ByReader);
         var job = engine.Copy([Path.Combine(disks.D.Path, "A")], [target], new CopySetup { Retries = 0 });
-        await WaitUntilAsync(() => Task.FromResult(engine.Seen.Count(e => e is { Kind: "FileRequeued", Code: "SourceUnavailable" }) == 4), "esperan al origen");
+        await WaitUntilAsync(() => Task.FromResult(engine.Seen.Any(e => e is { Kind: "SourceAvailability", Code: "Away" })), "sabe que se fue");
 
         Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
         Assert.Equal(new Outcome(4, 0, 0, 0), await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), Ct));

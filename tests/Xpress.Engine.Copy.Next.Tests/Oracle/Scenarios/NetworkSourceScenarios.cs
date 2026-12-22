@@ -64,10 +64,12 @@ public sealed class NetworkSourceScenarios
         Assertions.NoPartials(dst.Path);
     }
 
-    // No vuelve: pasado el límite, la espera cuenta como intento; sin intentos, falla con su razón.
-    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
-    public async Task A_network_source_that_does_not_return_fails_after_the_wait_limit(EngineFactory engines)
+    // No vuelve: en el viejo, pasado el límite, la espera cuenta como intento; sin intentos, falla con su razón. El nuevo espera
+    // sin límite (LostSourceScenarios).
+    [Fact]
+    public async Task A_network_source_that_does_not_return_fails_after_the_wait_limit()
     {
+        var engines = Engines.Factories.Single(f => f.Name == "old");
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         for (var i = 0; i < 3; i++) src.File($"Share/e{i}.bin", 150_000, seed: i);

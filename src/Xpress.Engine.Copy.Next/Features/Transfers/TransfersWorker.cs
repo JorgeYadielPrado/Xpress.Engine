@@ -20,6 +20,19 @@ internal sealed class TransfersWorker(IInbox inbox, BackgroundWork work, IDevice
             if (e is not (IOException or UnauthorizedAccessException)) work.Track(Task.FromException(e));   // se deja constancia
             length = null;   // no se puede ni mirar: cuenta como que no está
         }
-        inbox.Post(new SourceLooked(look.Id, length));
+        inbox.Post(new SourceLooked(look.Id, length, IsAway: length is null && look.Volume is { } volume && !IsThere(volume)));
+    }
+
+    private bool IsThere(string volume)
+    {
+        try
+        {
+            return devices.At(volume).Presence.RootExists(volume);
+        }
+        catch (Exception e)
+        {
+            work.Track(Task.FromException(e));
+            return false;
+        }
     }
 }

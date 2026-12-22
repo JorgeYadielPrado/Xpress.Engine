@@ -54,7 +54,8 @@ public sealed class FailureScenarios
 
         Assert.Equal(new Outcome(0, 0, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
         var events = await job.EventsAsync();
-        Assert.Equal(1, events.Count(e => e.Kind == "FileRetrying"));
+        // El nuevo tiene una vuelta más, al final (LostSourceScenarios).
+        Assert.Equal(engines.Name == "new" ? 2 : 1, events.Count(e => e.Kind == "FileRetrying"));
         Assert.Single(events, e => e.Kind == "FileFailed");
         Assertions.NoPartials(dst.Path);
     }
