@@ -39,7 +39,7 @@ public sealed class NoRoomRulesTests
     [Fact]
     public void A_low_reading_while_writing_is_ignored_and_a_higher_one_is_not()
     {
-        var space = new TargetSpace("/t", auto: true);
+        var space = new TargetSpace(auto: true);
         space.Measured(1000, space.Epoch);
         space.Queued(new(1), "a", 300);
         Assert.Equal(700, space.Available);
@@ -53,7 +53,7 @@ public sealed class NoRoomRulesTests
     [Fact]
     public void A_reading_from_before_a_write_ended_is_not_counted_and_what_is_written_leaves_the_free_space()
     {
-        var space = new TargetSpace("/t", auto: true);
+        var space = new TargetSpace(auto: true);
         space.Measured(1000, space.Epoch);
         space.Queued(new(1), "a", 300);
         space.Queued(new(2), "b", 100);

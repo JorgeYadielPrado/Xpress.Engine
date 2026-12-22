@@ -19,10 +19,9 @@ namespace Xpress.Engine.Copy.Next.Features.Notify;
 /// Traduce los hechos a eventos para quien mira (la tirada y el motor), con sus textos en el idioma del
 /// motor. Solo observa: corre al cerrar cada lote y no toca el estado de nadie.
 /// </summary>
-internal sealed class NotifyWorker(TimeProvider time, Language language, EventHub<CopyEvent> hub)
+internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Language language, EventHub<CopyEvent> hub)
 {
     private readonly Dictionary<JobId, JobSink> _sinks = [];
-    private readonly HashSet<TargetId> _offline = [];
 
     public void Register(Routes routes)
     {
@@ -42,18 +41,10 @@ internal sealed class NotifyWorker(TimeProvider time, Language language, EventHu
         // Lo cortado porque su destino se fue vuelve a la cola: se avisa por qué.
         routes.Observe<TransferRequeued>(f =>
         {
-            if (_offline.Contains(f.Transfer.TargetId)) Disconnected(f.Transfer);
+            if (!places.IsConnected(f.Transfer.TargetId)) Disconnected(f.Transfer);
         });
-        routes.Observe<TargetWentOffline>(f =>
-        {
-            _offline.Add(f.Target);
-            hub.Publish(new TargetDisconnected(Now, f.Target, f.Root));
-        });
-        routes.Observe<TargetCameBack>(f =>
-        {
-            _offline.Remove(f.Target);
-            hub.Publish(new TargetReconnected(Now, f.Target, f.OldRoot, f.NewRoot, f.How));
-        });
+        routes.Observe<TargetWentOffline>(f => hub.Publish(new TargetDisconnected(Now, f.Target, f.Root)));
+        routes.Observe<TargetCameBack>(f => hub.Publish(new TargetReconnected(Now, f.Target, f.OldRoot, f.NewRoot, f.How)));
         routes.Observe<SourceGone>(f => Send(f.Job, new SourceRemoved(Now, f.Job, f.Path, f.Recycled)));
         routes.Observe<SourceStays>(f => Send(f.Job, new SourceKept(Now, f.Job, f.Path, f.Code, Texts.Reason(f.Code, f.Detail, language.Current))));
         routes.Observe<TargetSynced>(OnSynced);

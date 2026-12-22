@@ -1,8 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
-using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Move;
-using Xpress.Engine.Copy.Next.Features.Targets;
 
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 
@@ -10,11 +8,9 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 /// Convierte lo tirado en ficheros por destino. El recorrido es E/S y lo hace su trabajador; aquí se
 /// decide, en el turno, con lo que trajo.
 /// </summary>
-internal sealed class PlanningFeature(bool copyEmptyFiles)
+internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
 {
-    private readonly Dictionary<TargetId, string> _roots = [];
     private readonly Dictionary<long, (IReadOnlyList<ScanTarget> Targets, CopyOptions Options, RepeatPolicy? Policy)> _scanning = [];
-    private readonly HashSet<TargetId> _offline = [];
     private long _lastScan;
 
     // Orígenes que esta sesión movió: si alguien los pide, se le dice que se movieron, no que no existen.
@@ -22,13 +18,6 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
-        routes.Fact<TargetWentOffline>((f, _) => _offline.Add(f.Target));
-        routes.Fact<TargetCameBack>((f, _) =>
-        {
-            _roots[f.Target] = f.NewRoot;
-            _offline.Remove(f.Target);
-        });
         routes.Fact<SourceGone>((f, _) => _moved.Add(f.Path));
         routes.Fact<PathsToPlan>(OnPathsToPlan);
         routes.Fact<FixedToPlan>(OnFixed);
@@ -46,7 +35,7 @@ internal sealed class PlanningFeature(bool copyEmptyFiles)
     }
 
     private List<ScanTarget> TargetsOf(IReadOnlyList<TargetId> targets, CopyOptions options) =>
-        [.. targets.Where(_roots.ContainsKey).Distinct().Select(t => new ScanTarget(t, _roots[t], options.StructureFor(t), !_offline.Contains(t)))];
+        [.. targets.Distinct().Where(t => places.RootOf(t) is not null).Select(t => new ScanTarget(t, places.RootOf(t)!, options.StructureFor(t), places.IsConnected(t)))];
 
     private void OnFixed(FixedToPlan job, Turn turn)
     {

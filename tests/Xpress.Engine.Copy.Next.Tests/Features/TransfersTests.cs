@@ -15,6 +15,14 @@ namespace Xpress.Engine.Copy.Next.Tests.Features;
 /// <summary>El ciclo de vida de las transferencias, solo con el coordinador (sin disco).</summary>
 public sealed class TransfersTests
 {
+    /// <summary>Un destino que está en esa raíz (el 1).</summary>
+    private static TargetRegistry At(string root)
+    {
+        var targets = new TargetRegistry();
+        targets.Add(new DiskDevice(root), new TargetConfig(), Guid.NewGuid());
+        return targets;
+    }
+
     private sealed record Emit(IReadOnlyList<IFact> Facts) : IRequest<bool>;
 
     // Se planificó con la raíz vieja y el disco volvió en otra: ocupa su ruta de ahora, y nunca hay dos
@@ -26,7 +34,7 @@ public sealed class TransfersTests
         var ended = new ConcurrentQueue<TransferEnded>();
         var queued = new ConcurrentQueue<string>();
         var routes = new Routes();
-        new TransfersFeature().Register(routes);
+        new TransfersFeature(At("/new")).Register(routes);
         routes.Request<Emit, bool>((e, turn) =>
         {
             foreach (var fact in e.Facts) turn.Publish(fact);
@@ -61,7 +69,7 @@ public sealed class TransfersTests
         var queued = new ConcurrentQueue<QueuedTransfer>();
         var switched = new ConcurrentQueue<Switched>();
         var routes = new Routes();
-        new TransfersFeature().Register(routes);
+        new TransfersFeature(At("/t")).Register(routes);
         routes.Request<Emit, bool>((e, turn) =>
         {
             foreach (var fact in e.Facts) turn.Publish(fact);

@@ -19,9 +19,8 @@ internal enum Route
 internal sealed record Waiting(TransferInfo Info, Route Route, string Volume, DateTime LastWriteUtc = default);
 
 /// <summary>Un destino, visto por el reparto.</summary>
-internal sealed class TargetSlot(string root, TargetConfig config)
+internal sealed class TargetSlot(TargetConfig config)
 {
-    public string Root { get; set; } = root;
     public TargetConfig Config { get; } = config;
 
     /// <summary>Lo suyo en espera (solo destinos aislados).</summary>
@@ -78,8 +77,11 @@ internal sealed class ActiveRead(long id, (string Volume, string Path) file, str
 }
 
 /// <summary>Todo lo del reparto.</summary>
-internal sealed class DispatchState(MemoryProfile memory)
+internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 {
+    /// <summary>Dónde escribe un destino ahora.</summary>
+    public string RootOf(TargetId id) => places.RootOf(id)!;
+
     public MemoryProfile Memory { get; set; } = memory;
 
     /// <summary>La RAM libre del sistema, si se sabe.</summary>

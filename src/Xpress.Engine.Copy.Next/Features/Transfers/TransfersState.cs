@@ -4,17 +4,13 @@ namespace Xpress.Engine.Copy.Next.Features.Transfers;
 internal sealed record OpenTransfer(TransferInfo Info, string Relative, DateTime LastWriteUtc = default, string? Volume = null);
 
 /// <summary>
-/// Las transferencias abiertas y las rutas de destino ocupadas: nunca hay dos transferencias abiertas
-/// hacia el mismo fichero.
+/// Las transferencias abiertas. Qué ruta de un destino es de cuál lo lleva el destino (<see cref="TargetWork"/>).
 /// </summary>
 internal sealed class TransfersState
 {
     private long _lastId;
 
     public Dictionary<TransferId, OpenTransfer> Open { get; } = [];
-
-    /// <summary>Quién va hacia cada fichero de destino.</summary>
-    public Dictionary<string, TransferId> BusyDestinations { get; } = new(Paths.Comparer);
 
     /// <summary>Sustituidos mientras se copiaban: terminan como tales cuando su escritura conteste.</summary>
     public HashSet<TransferId> Replaced { get; } = [];

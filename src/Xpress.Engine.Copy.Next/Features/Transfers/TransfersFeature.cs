@@ -15,15 +15,13 @@ namespace Xpress.Engine.Copy.Next.Features.Transfers;
 /// termina de una sola forma (<see cref="TransferEnded"/>). No decide quién copia ni cuándo: eso es de
 /// <c>Dispatch</c>, que reacciona a <see cref="TransfersQueued"/>.
 /// </summary>
-internal sealed class TransfersFeature
+internal sealed class TransfersFeature(TargetRegistry targets)
 {
     private readonly TransfersState _state = new();
-    private readonly Dictionary<TargetId, string> _roots = [];
 
     public void Register(Routes routes)
     {
         routes.Fact<FilesAdmitted>(OnAdmitted);
-        routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
         routes.Fact<TargetCameBack>(OnCameBack);
         routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
         routes.Command<WriteFailed>(OnWriteFailed);
@@ -90,14 +88,16 @@ internal sealed class TransfersFeature
         foreach (var file in plan.Files)
         {
             // A su raíz de ahora: si volvió en otra mientras se planificaba, lo planificado va a la nueva.
-            var destination = _roots.TryGetValue(file.Target, out var root) ? Path.Combine(root, file.Relative) : file.Destination;
+            var destination = targets.RootOf(file.Target) is { } root ? Path.Combine(root, file.Relative) : file.Destination;
             var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, destination, file.Source.Length);
             if (_state.CancelledJobs.Contains(plan.Job))
             {
                 turn.Publish(new TransferEnded(info, file.Relative, Ending.Cancelled, null, null, WasQueued: false));
                 continue;
             }
-            var skip = file.Skip ?? (_state.BusyDestinations.ContainsKey(destination) && !file.Replace ? ReasonCode.AlreadyQueued : null);
+            var work = targets.Find(file.Target)?.Work;
+            var owner = work?.OwnerOf(file.Relative);
+            var skip = file.Skip ?? (owner is not null && !file.Replace ? ReasonCode.AlreadyQueued : null);
             if (skip is { } code)
             {
                 var ended = new TransferEnded(info, file.Relative, code == ReasonCode.NoRoom ? Ending.NoRoom : Ending.Skipped, code, file.At, WasQueued: false, file.Source.LastWriteUtc);
@@ -106,9 +106,9 @@ internal sealed class TransfersFeature
                 continue;
             }
             var next = new QueuedTransfer(info, file.Relative, file.Source.Volume, file.Source.LastWriteUtc, file.Source.Drop);
-            var waits = _state.BusyDestinations.TryGetValue(destination, out var owner) && Displace(owner, next, turn);
+            var waits = owner is { } before && Displace(before, next, turn);
             _state.Open[info.Id] = new OpenTransfer(info, file.Relative, file.Source.LastWriteUtc, file.Source.Volume);
-            _state.BusyDestinations[destination] = info.Id;
+            work?.Takes(file.Relative, info.Id);
             if (!waits) queued.Add(next);
         }
         if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
@@ -139,13 +139,10 @@ internal sealed class TransfersFeature
     /// <summary>Volvió en otra raíz: lo suyo abierto va a la nueva (nada de él se está copiando).</summary>
     private void OnCameBack(TargetCameBack back, Turn turn)
     {
-        _roots[back.Target] = back.NewRoot;
         if (Paths.Comparer.Equals(back.OldRoot, back.NewRoot)) return;
         foreach (var (id, open) in _state.Open.Where(o => o.Value.Info.TargetId == back.Target).ToList())
         {
             var moved = Paths.Rebase(back.OldRoot, back.NewRoot, open.Info.DestinationPath);
-            _state.BusyDestinations.Remove(open.Info.DestinationPath);
-            _state.BusyDestinations[moved] = id;
             _state.Open[id] = open with { Info = open.Info with { DestinationPath = moved } };
         }
     }
@@ -166,7 +163,7 @@ internal sealed class TransfersFeature
         foreach (var file in saved.Delivered) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false, file.LastWriteUtc));
         foreach (var file in saved.NoRoom) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.NoRoom, ReasonCode.NoRoom, null, WasQueued: false));
 
-        TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, Path.Combine(_roots[restored.Target], file.Path), file.Length);
+        TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, Path.Combine(targets.RootOf(restored.Target)!, file.Path), file.Length);
     }
 
     private void OnWriteFailed(WriteFailed failed, Turn turn)
@@ -243,7 +240,7 @@ internal sealed class TransfersFeature
     {
         if (!_state.Open.Remove(id, out var transfer)) return;   // ya terminó (p. ej. cancelada al cerrar)
         // Su ruta puede ser ya de quien lo sustituye.
-        if (_state.BusyDestinations.TryGetValue(transfer.Info.DestinationPath, out var owner) && owner == id) _state.BusyDestinations.Remove(transfer.Info.DestinationPath);
+        targets.Find(transfer.Info.TargetId)?.Work.Leaves(transfer.Relative, id);
         _state.Running.Remove(id);
         _state.Cancelling.Remove(id);
         _state.Replaced.Remove(id);

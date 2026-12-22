@@ -99,7 +99,7 @@ public sealed class AlreadyThereRulesTests
         PlannedFile[] files = [.. Enumerable.Range(0, Count).Select(i => File($"/s/P/{i}/l", $"P/{i}/l", drop: "/s/P"))];
         var policy = new RepeatPolicy(repeats, PathConflicts.Replace, TimeSpan.FromSeconds(2));
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var checks = AlreadyThereRules.Checks(files, Now, policy, _ => target, new Dictionary<TargetId, string> { [T] = "/usb" });
+        var checks = AlreadyThereRules.Checks(files, Now, policy, _ => target, _ => "/usb");
         var sifted = AlreadyThereRules.Sift(files, Now, policy, _ => target, (_, _) => isThere, []);
         for (var i = 0; i < Count; i++) target.Put(target.At($"Old/{i}/l")! with { State = KnownState.Open });
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Tardó {watch.Elapsed.TotalMilliseconds:F0} ms");

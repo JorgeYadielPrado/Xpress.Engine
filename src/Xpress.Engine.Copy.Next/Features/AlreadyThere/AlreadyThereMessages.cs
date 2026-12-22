@@ -20,7 +20,7 @@ internal sealed record CheckThere(long Scan, IReadOnlyList<ThereCheck> Checks, T
 internal sealed record ThereChecked(long Scan, IReadOnlySet<(TargetId Target, string Relative)> There) : ICommand;
 
 /// <summary>Lo mismo que <see cref="SiftDue"/>, sin efecto, para una vista previa: lo que habría que mirar en el disco.</summary>
-internal sealed record PreviewChecks(IReadOnlyList<PlannedFile> Files, RepeatPolicy Policy, IReadOnlyDictionary<TargetId, string> Online) : IRequest<IReadOnlyList<ThereCheck>>;
+internal sealed record PreviewChecks(IReadOnlyList<PlannedFile> Files, RepeatPolicy Policy) : IRequest<IReadOnlyList<ThereCheck>>;
 
 /// <summary>Y con lo mirado, cómo quedaría.</summary>
 internal sealed record PreviewSift(IReadOnlyList<PlannedFile> Files, RepeatPolicy Policy, IReadOnlySet<(TargetId Target, string Relative)> There) : IRequest<IReadOnlyList<PlannedFile>>;

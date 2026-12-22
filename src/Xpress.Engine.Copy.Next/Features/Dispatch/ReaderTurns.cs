@@ -110,7 +110,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             slot.InRead = true;
             slot.Lanes++;
             slot.LaneBytes += info.Length;
-            lanes.Add(new LaneSpec(info.Id, info.TargetId, slot.Root, info.DestinationPath, plan.Lanes[lanes.Count]));
+            lanes.Add(new LaneSpec(info.Id, info.TargetId, state.RootOf(info.TargetId), info.DestinationPath, plan.Lanes[lanes.Count]));
             turn.Publish(new TransferStarted(info));
         }
         turn.Run(from.Has is { } has

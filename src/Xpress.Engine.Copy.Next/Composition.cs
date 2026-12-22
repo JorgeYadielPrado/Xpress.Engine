@@ -72,29 +72,30 @@ internal sealed class Composition
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
         new MemoryFeature(memory).Register(routes);
-        new TargetsFeature(options.SessionMarkerValidity).Register(routes);
-        new ConnectionFeature(options.Timings).Register(routes);
-        new ChangesFeature().Register(routes);
+        var targets = new TargetRegistry();
+        new TargetsFeature(targets, options.SessionMarkerValidity).Register(routes);
+        new ConnectionFeature(targets, options.Timings).Register(routes);
+        new ChangesFeature(targets, targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);
         new PauseFeature().Register(routes);
         new InventoryFeature().Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
-        new PlanningFeature(options.CopyEmptyFiles).Register(routes);
+        new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
-        new AlreadyThereFeature().Register(routes);
+        new AlreadyThereFeature(targets).Register(routes);
         new AdmissionFeature().Register(routes);
-        new NoRoomFeature(options.Timings, ids).Register(routes);
-        new SyncFeature().Register(routes);
-        new TransfersFeature().Register(routes);
-        new MoveFeature().Register(routes);
-        new FailuresFeature(options.Timings).Register(routes);
+        new NoRoomFeature(targets, options.Timings, ids).Register(routes);
+        new SyncFeature(targets, targets).Register(routes);
+        new TransfersFeature(targets).Register(routes);
+        new MoveFeature(targets, targets).Register(routes);
+        new FailuresFeature(targets, options.Timings).Register(routes);
         new TransfersWorker(inbox, work).Register(routes);
         new RetryFeature(ids).Register(routes);
         new WorkListFeature().Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
         new ReadersFeature().Register(routes);
-        new DispatchFeature(memory, options.SharedChunk).Register(routes);
+        new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);
         var chains = new TargetChains(work);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
         var tokens = new WriteTokens(work, closing.Token);
@@ -119,7 +120,7 @@ internal sealed class Composition
         new PipelineWorker(io, errors).Register(routes);
         new SharedReadWorker(io, blocks, errors).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
-        new NotifyWorker(time, language, events).Register(routes);
+        new NotifyWorker(targets, time, language, events).Register(routes);
         var history = services.History is null && options.HistoryDir is { } dir ? new FileHistorySink(dir, platform, time) : null;
         if ((services.History ?? history) is { } sink) new HistoryWorker(sink, time, language).Register(routes);
 

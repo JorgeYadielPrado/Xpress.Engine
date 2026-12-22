@@ -5,7 +5,7 @@ namespace Xpress.Engine.Copy.Next.Features.Targets;
 /// <summary>
 /// Da de alta un destino ya comprobado: la fachada mira antes que su raíz existe (el motor nunca la crea),
 /// lee su marca y prueba en el disco qué candidatos por identidad tienen allí sus ficheros. Contesta con
-/// su id: el de un destino que vuelve, si es seguro que es él (<see cref="TargetRules"/>), o uno nuevo.
+/// su id: el de un destino que vuelve, si es seguro que es él (<see cref="TargetDoor"/>), o uno nuevo.
 /// </summary>
 /// <param name="Marker">La sesión que dice la marca de su raíz (null: sin marca).</param>
 /// <param name="MarkedAt">Cuándo se escribió esa marca.</param>

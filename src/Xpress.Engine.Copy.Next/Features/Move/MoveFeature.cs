@@ -13,16 +13,14 @@ namespace Xpress.Engine.Copy.Next.Features.Move;
 /// nadie más lo va a leer (<see cref="MoveRules"/>). Primero se comprueba y se asegura en el disco; justo
 /// antes de quitarlo se vuelve a decidir, por si alguien empezó a leerlo. Ante la duda, se queda.
 /// </summary>
-internal sealed class MoveFeature
+internal sealed class MoveFeature(ITargetPlaces places, ITargetWork work)
 {
     private readonly Dictionary<JobId, MoveJob> _jobs = [];
     private readonly Dictionary<long, MoveEntry> _entries = [];
     private readonly Dictionary<string, MoveEntry> _bySource = new(Paths.Comparer);
-    private readonly Dictionary<TargetId, string> _roots = [];
 
-    // Quién lee cada origen y qué rutas de destino están ocupadas, de todas las copias abiertas.
+    // Cuántas copias abiertas leen cada origen.
     private readonly Dictionary<string, int> _readers = new(Paths.Comparer);
-    private readonly HashSet<string> _openPaths = new(Paths.Comparer);
 
     // Orígenes que esperan a que acabe otra copia hacia su misma ruta, por esa ruta.
     private readonly Dictionary<string, List<MoveEntry>> _behind = new(Paths.Comparer);
@@ -33,8 +31,6 @@ internal sealed class MoveFeature
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _roots[f.Id] = f.Root);
-        routes.Fact<TargetCameBack>((f, _) => _roots[f.Target] = f.NewRoot);
         routes.Fact<PathsToPlan>((f, _) =>
         {
             if (f.Options.Move is not { } move) return;
@@ -45,10 +41,7 @@ internal sealed class MoveFeature
         routes.Fact<TransfersQueued>((f, _) =>
         {
             foreach (var queued in f.Transfers)
-            {
                 Reads(queued.Transfer.SourcePath, 1);
-                _openPaths.Add(Key(queued.Transfer.TargetId, queued.Relative));
-            }
         });
         routes.Fact<SourceSwitched>(OnSwitched);
         routes.Fact<TransferEnded>(OnEnded);
@@ -144,17 +137,14 @@ internal sealed class MoveFeature
     private void OnEnded(TransferEnded ended, Turn turn)
     {
         var (info, path) = (ended.Transfer, Key(ended.Transfer.TargetId, ended.Relative));
-        if (ended.WasQueued)
-        {
-            _openPaths.Remove(path);
-            Reads(info.SourcePath, -1);
-        }
+        if (ended.WasQueued) Reads(info.SourcePath, -1);
         if (_bySource.TryGetValue(info.SourcePath, out var entry))
         {
             if (entry.Legs.Find(l => l.Target == info.TargetId && Paths.Comparer.Equals(l.Relative, ended.Relative)) is { } leg) Update(leg, ended, entry, path);
             Evaluate(entry, turn);
         }
-        if (ended.WasQueued && _behind.Remove(path, out var waiting))
+        // Si otra tomó ya esa ruta, se espera a esa.
+        if (ended.WasQueued && !work.IsGoingTo(info.TargetId, ended.Relative) && _behind.Remove(path, out var waiting))
             foreach (var other in waiting) Evaluate(other, turn);
     }
 
@@ -220,7 +210,7 @@ internal sealed class MoveFeature
     }
 
     private MoveDecision Decide(MoveEntry entry) =>
-        MoveRules.Decide(entry.Legs, _readers.GetValueOrDefault(entry.Path), (target, relative) => _openPaths.Contains(Key(target, relative)));
+        MoveRules.Decide(entry.Legs, _readers.GetValueOrDefault(entry.Path), work.IsGoingTo);
 
     private void Evaluate(MoveEntry entry, Turn turn)
     {
@@ -235,7 +225,7 @@ internal sealed class MoveFeature
     }
 
     private MovedSource SourceOf(MoveEntry entry) => new(entry.Path, entry.Length, entry.LastWriteUtc, entry.Volume, entry.Drop,
-        [.. entry.Legs.Select(l => Path.Combine(_roots[l.Target], l.Relative))]);
+        [.. entry.Legs.Select(l => Path.Combine(places.RootOf(l.Target)!, l.Relative))]);
 
     private void OnVerified(MovedVerified verified, Turn turn)
     {

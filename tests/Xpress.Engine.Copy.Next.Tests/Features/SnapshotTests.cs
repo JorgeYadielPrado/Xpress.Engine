@@ -31,14 +31,14 @@ public sealed class SnapshotTests
     [Fact]
     public void What_waits_for_room_is_counted_until_it_leaves()
     {
-        var space = new TargetSpace("/usb", auto: true);
+        var space = new TargetSpace(auto: true);
         space.Add(new NoRoomEntry(new TransferId(1), "a", "/s/a", 10));
         space.Add(new NoRoomEntry(new TransferId(2), "b", "/s/b", 20));
         space.Add(new NoRoomEntry(new TransferId(3), "a", "/s/a", 15));         // la misma ruta, otra vez
-        Assert.Equal((2, 35L), (space.ToInfo().NoRoomFiles, space.ToInfo().NoRoomBytes));
+        Assert.Equal((2, 35L), (space.ToInfo(connected: true).NoRoomFiles, space.ToInfo(connected: true).NoRoomBytes));
         space.RemovePath("b");
-        Assert.Equal(15, space.ToInfo().NoRoomBytes);
+        Assert.Equal(15, space.ToInfo(connected: true).NoRoomBytes);
         space.Clear();
-        Assert.Equal(0, space.ToInfo().NoRoomBytes);
+        Assert.Equal(0, space.ToInfo(connected: true).NoRoomBytes);
     }
 }

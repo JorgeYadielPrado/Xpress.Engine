@@ -1,0 +1,47 @@
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>Dónde está cada destino y si está: lo que casi todos necesitan preguntar.</summary>
+internal interface ITargetPlaces
+{
+    /// <summary>Su raíz, esté o no conectado. Null si ese destino no existe (o se retiró).</summary>
+    string? RootOf(TargetId id);
+
+    bool IsConnected(TargetId id);
+}
+
+/// <summary>Qué va hacia cada destino.</summary>
+internal interface ITargetWork
+{
+    /// <summary>Las rutas (relativas) hacia las que va algo, en cola o copiándose.</summary>
+    IReadOnlyCollection<string> GoingTo(TargetId id);
+
+    bool IsGoingTo(TargetId id, string relative);
+}
+
+/// <summary>Los destinos que hay en el motor. Un aparato es uno de ellos, y siempre el mismo.</summary>
+internal sealed class TargetRegistry : ITargetPlaces, ITargetWork
+{
+    private readonly Dictionary<TargetId, Target> _targets = [];
+    private int _lastId;
+
+    public IReadOnlyDictionary<TargetId, Target> All => _targets;
+
+    public Target? Find(TargetId id) => _targets.GetValueOrDefault(id);
+
+    public Target Add(IDevice device, TargetConfig config, Guid session, bool connected = true)
+    {
+        var target = new Target(new TargetId(++_lastId), device, config, session, connected);
+        _targets[target.Id] = target;
+        return target;
+    }
+
+    public void Remove(TargetId id) => _targets.Remove(id);
+
+    public string? RootOf(TargetId id) => Find(id)?.Device.Root;
+
+    public bool IsConnected(TargetId id) => Find(id) is { IsConnected: true };
+
+    public IReadOnlyCollection<string> GoingTo(TargetId id) => Find(id)?.Work.GoingTo ?? [];
+
+    public bool IsGoingTo(TargetId id, string relative) => Find(id)?.Work.OwnerOf(relative) is not null;
+}

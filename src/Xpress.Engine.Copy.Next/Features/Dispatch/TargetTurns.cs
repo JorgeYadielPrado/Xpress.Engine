@@ -41,6 +41,6 @@ internal sealed class TargetTurns(DispatchState state)
         state.Running.Add(info.Id);
         slot.Busy = true;
         turn.Publish(new TransferStarted(info));
-        turn.Run(new WriteFile(info.Id, info.TargetId, slot.Root, info.SourcePath, info.DestinationPath));
+        turn.Run(new WriteFile(info.Id, info.TargetId, state.RootOf(info.TargetId), info.SourcePath, info.DestinationPath));
     }
 }

@@ -21,16 +21,16 @@ internal sealed class DispatchFeature
     private readonly TargetTurns _targets;
     private readonly ReaderTurns _readers;
 
-    public DispatchFeature(MemoryProfile memory, int chunk)
+    public DispatchFeature(ITargetPlaces places, MemoryProfile memory, int chunk)
     {
-        _state = new DispatchState(memory);
+        _state = new DispatchState(places, memory);
         _targets = new TargetTurns(_state);
         _readers = new ReaderTurns(_state, chunk);
     }
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _state.Targets[f.Id] = new TargetSlot(f.Root, f.Config));
+        routes.Fact<TargetRegistered>((f, _) => _state.Targets[f.Id] = new TargetSlot(f.Config));
         routes.Fact<TransfersQueued>(OnQueued);
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>((c, turn) =>
@@ -77,8 +77,7 @@ internal sealed class DispatchFeature
         routes.Fact<TargetCameBack>((f, _) =>
         {
             // Volvió en otra raíz: lo suyo en espera se escribe en la nueva.
-            if (!_state.Targets.TryGetValue(f.Target, out var slot) || Paths.Comparer.Equals(f.OldRoot, f.NewRoot)) return;
-            slot.Root = f.NewRoot;
+            if (Paths.Comparer.Equals(f.OldRoot, f.NewRoot)) return;
             foreach (var waiting in _state.Transfers.Values.Where(t => t.Info.TargetId == f.Target).ToList())
                 _state.Put(waiting with { Info = waiting.Info with { DestinationPath = Paths.Rebase(f.OldRoot, f.NewRoot, waiting.Info.DestinationPath) } });
         });

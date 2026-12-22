@@ -26,8 +26,7 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
         if (!sync)
         {
             var policy = RepeatPolicy.Of(options);
-            var online = views.Where(v => v.Online).ToDictionary(v => v.Target, v => v.Root);
-            var checks = await inbox.AskAsync(new PreviewChecks(files, policy, online)).ConfigureAwait(false);
+            var checks = await inbox.AskAsync(new PreviewChecks(files, policy)).ConfigureAwait(false);
             var there = await Task.Run(() => AlreadyThereWorker.Look(checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
             files = await inbox.AskAsync(new PreviewSift(files, policy, there)).ConfigureAwait(false);
         }

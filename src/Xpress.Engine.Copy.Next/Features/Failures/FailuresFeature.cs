@@ -14,7 +14,7 @@ namespace Xpress.Engine.Copy.Next.Features.Failures;
 /// esperas van por el temporizador central, nunca una tarea por fichero; cancelar o cerrar mientras se
 /// espera termina al momento.
 /// </summary>
-internal sealed class FailuresFeature(EngineTimings timings)
+internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timings)
 {
     private readonly Dictionary<TransferId, string> _volumes = [];
     private readonly Dictionary<string, SourceWatch> _sources = new(Paths.Comparer);
@@ -22,9 +22,8 @@ internal sealed class FailuresFeature(EngineTimings timings)
     private readonly Dictionary<JobId, (int Retries, IReadOnlyList<TimeSpan> Delays)> _policies = [];
     private readonly Dictionary<TransferId, int> _attempts = [];
 
-    // Fallos que esperan a saber si su destino sigue ahí, por destino; y los destinos desconectados.
+    // Fallos que esperan a saber si su destino sigue ahí, por destino.
     private readonly Dictionary<TargetId, List<AttemptFailed>> _inDoubt = [];
-    private readonly HashSet<TargetId> _offline = [];
 
     public void Register(Routes routes)
     {
@@ -49,11 +48,9 @@ internal sealed class FailuresFeature(EngineTimings timings)
         routes.Fact<DeviceCheckDone>(OnDeviceChecked);
         routes.Fact<TargetWentOffline>((f, turn) =>
         {
-            _offline.Add(f.Target);
             // Lo que esperaba la vigilancia de ese destino ya lo sabe: espera a que vuelva.
             if (_inDoubt.Remove(f.Target, out var held)) foreach (var fact in held) WaitForDevice(fact, turn);
         });
-        routes.Fact<TargetCameBack>((f, _) => _offline.Remove(f.Target));
         routes.Command<SourceProbed>(OnProbed);
         routes.Command<ProbeSourceDue>((c, turn) =>
         {
@@ -75,7 +72,7 @@ internal sealed class FailuresFeature(EngineTimings timings)
             Count(fact, turn);   // definitivo: falla ya, esté o no su destino
             return;
         }
-        if (_offline.Contains(fact.Transfer.TargetId))
+        if (!places.IsConnected(fact.Transfer.TargetId))
         {
             WaitForDevice(fact, turn);
             return;

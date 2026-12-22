@@ -13,7 +13,7 @@ internal sealed class NoRoomEntry(TransferId id, string relative, string source,
 }
 
 /// <summary>El espacio de un destino y lo que espera sitio en él.</summary>
-internal sealed class TargetSpace(string root, bool auto)
+internal sealed class TargetSpace(bool auto)
 {
     private readonly LinkedList<NoRoomEntry> _entries = new();
     private readonly Dictionary<string, LinkedListNode<NoRoomEntry>> _byPath = new(Paths.Comparer);
@@ -22,9 +22,7 @@ internal sealed class TargetSpace(string root, bool auto)
     private readonly HashSet<string> _openPaths = new(Paths.Comparer);
     private readonly HashSet<TransferId> _running = [];
 
-    public string Root { get; set; } = root;
     public bool Auto { get; } = auto;
-    public bool Online { get; set; } = true;
 
     /// <summary>
     /// Bytes libres según la última medida que vale, menos lo escrito entero desde entonces. Null: no se
@@ -57,9 +55,9 @@ internal sealed class TargetSpace(string root, bool auto)
     public long EntryBytes { get; private set; }
 
     /// <summary>Hay que ir mirando su espacio: copia, o espera sitio para entrar solo.</summary>
-    public bool Watched => Online && (!Idle || (Auto && HasEntries));
+    public bool NeedsWatching => !Idle || (Auto && HasEntries);
 
-    public RoomInfo ToInfo() => new(Online ? Free : null, _entries.Count, EntryBytes);
+    public RoomInfo ToInfo(bool connected) => new(connected ? Free : null, _entries.Count, EntryBytes);
 
     public bool IsOpen(string relative) => _openPaths.Contains(relative);
 

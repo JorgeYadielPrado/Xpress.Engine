@@ -9,9 +9,9 @@ namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 internal static class AlreadyThereRules
 {
     /// <summary>Lo que al recorrer «ya estaba», pero en una ruta que otro tocó: hay que volver a mirarlo.</summary>
-    public static IEnumerable<ThereCheck> Doubtful(IReadOnlyList<PlannedFile> files, Func<TargetId, TargetFiles?> known, IReadOnlyDictionary<TargetId, string> online) =>
-        files.Where(f => IsDoubtful(f, known) && online.ContainsKey(f.Target))
-            .Select(f => new ThereCheck(f.Target, f.Relative, Path.Combine(online[f.Target], f.Relative), null));
+    public static IEnumerable<ThereCheck> Doubtful(IReadOnlyList<PlannedFile> files, Func<TargetId, TargetFiles?> known, Func<TargetId, string?> place) =>
+        files.Where(f => IsDoubtful(f, known) && place(f.Target) is not null)
+            .Select(f => new ThereCheck(f.Target, f.Relative, Path.Combine(place(f.Target)!, f.Relative), null));
 
     /// <summary>De eso, lo que ya no está se copia.</summary>
     public static IReadOnlyList<PlannedFile> Recheck(IReadOnlyList<PlannedFile> files, Func<TargetId, TargetFiles?> known, Func<TargetId, string, bool> isThere) =>
@@ -23,13 +23,13 @@ internal static class AlreadyThereRules
     /// <summary>
     /// Lo entregado de lo que depende alguna decisión. Solo eso se mira en el disco: si lo borraron, no cuenta.
     /// </summary>
-    public static IReadOnlyList<ThereCheck> Checks(IReadOnlyList<PlannedFile> files, JobId job, RepeatPolicy policy, Func<TargetId, TargetFiles?> known, IReadOnlyDictionary<TargetId, string> online)
+    public static IReadOnlyList<ThereCheck> Checks(IReadOnlyList<PlannedFile> files, JobId job, RepeatPolicy policy, Func<TargetId, TargetFiles?> known, Func<TargetId, string?> place)
     {
         var checks = new Dictionary<(TargetId, string), ThereCheck>();
         var asked = new HashSet<Question>();
         foreach (var file in files.Where(f => f.Skip is null))
         {
-            if (known(file.Target) is not { } target || !online.TryGetValue(file.Target, out var root)) continue;
+            if (known(file.Target) is not { } target || place(file.Target) is not { } root) continue;
             var at = target.At(file.Relative);
             if (IsHis(at, file, policy)) continue;
             if (asked.Add(Question.Of(file, job, policy)))

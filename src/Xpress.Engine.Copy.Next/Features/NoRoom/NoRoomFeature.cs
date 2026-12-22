@@ -17,7 +17,7 @@ namespace Xpress.Engine.Copy.Next.Features.NoRoom;
 /// (<see cref="NoRoomRules"/>). Lo cortado espera en la lista de su destino, que no es un fallo, y vuelve a
 /// planificarse a mano o solo, cuando cabe el primero.
 /// </summary>
-internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
+internal sealed class NoRoomFeature(ITargetPlaces places, EngineTimings timings, JobIds ids)
 {
     private readonly Dictionary<TargetId, TargetSpace> _targets = [];
     private readonly HashSet<TargetId> _cut = [];
@@ -29,21 +29,15 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     {
         routes.Fact<TargetRegistered>((f, turn) =>
         {
-            var target = _targets[f.Id] = new TargetSpace(f.Root, f.Config.AutoRequeueNoRoom);
+            var target = _targets[f.Id] = new TargetSpace(f.Config.AutoRequeueNoRoom);
             if (f.Online) Look(f.Id, target, turn);
         });
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var (id, target) in _targets) f.Draft.Of(id).Room = target.ToInfo();
+            foreach (var (id, target) in _targets) f.Draft.Of(id).Room = target.ToInfo(places.IsConnected(id));
         });
         routes.Fact<TargetRetired>((f, _) => _targets.Remove(f.Id));
-        routes.Fact<TargetWentOffline>((f, _) => On(f.Target, t => t.Online = false));
-        routes.Fact<TargetCameBack>((f, turn) => On(f.Target, t =>
-        {
-            t.Online = true;
-            t.Root = f.NewRoot;
-            Look(f.Target, t, turn);
-        }));
+        routes.Fact<TargetCameBack>((f, turn) => On(f.Target, t => Look(f.Target, t, turn)));
         routes.Fact<SessionRenewed>((f, _) => On(f.Target, t => t.Clear()));
 
         routes.Fact<FilesPlanned>((_, _) => _entering++);
@@ -102,8 +96,8 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 
     private void OnWanted(RoomWanted wanted, Turn turn)
     {
-        List<FreeLook> looks = [.. wanted.Targets.Where(id => _targets.TryGetValue(id, out var t) && t.Online)
-            .Select(id => new FreeLook(id, _targets[id].Root, _targets[id].Epoch))];
+        List<FreeLook> looks = [.. wanted.Targets.Where(id => _targets.ContainsKey(id) && places.IsConnected(id))
+            .Select(id => new FreeLook(id, places.RootOf(id)!, _targets[id].Epoch))];
         if (looks.Count == 0) turn.Publish(new RoomKnown(wanted.Ticket));
         else turn.Run(new MeasureFree(wanted.Ticket, looks));
     }
@@ -160,15 +154,17 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     // ───────── volver a planificar ─────────
 
     /// <summary>Se mira el espacio ya: es lo que se enseña, y puede haber sitio para lo que espera.</summary>
-    private static void Look(TargetId id, TargetSpace target, Turn turn)
+    private void Look(TargetId id, TargetSpace target, Turn turn)
     {
-        if (target.Online)
-            turn.Run(new MeasureFree(null, [new FreeLook(id, target.Root, target.Epoch)]));
+        if (places.IsConnected(id))
+            turn.Run(new MeasureFree(null, [new FreeLook(id, places.RootOf(id)!, target.Epoch)]));
     }
+
+    private bool IsWatched(KeyValuePair<TargetId, TargetSpace> t) => t.Value.NeedsWatching && places.IsConnected(t.Key);
 
     private void Schedule(Turn turn)
     {
-        if (_scheduled || !_targets.Values.Any(t => t.Watched)) return;
+        if (_scheduled || !_targets.Any(IsWatched)) return;
         _scheduled = true;
         turn.After(timings.FreeSpaceInterval, new MeasureDue());
     }
@@ -176,7 +172,7 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     private void OnDue(MeasureDue due, Turn turn)
     {
         _scheduled = false;
-        foreach (var (id, target) in _targets.Where(t => t.Value.Watched)) Look(id, target, turn);
+        foreach (var (id, target) in _targets.Where(IsWatched)) Look(id, target, turn);
         Schedule(turn);
     }
 
@@ -186,7 +182,7 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
     /// </summary>
     private void AutoRequeue(TargetId id, TargetSpace target, Turn turn)
     {
-        if (!target.Auto || !target.Online || _entering > 0) return;
+        if (!target.Auto || !places.IsConnected(id) || _entering > 0) return;
         if (target.Listed.FirstOrDefault() is { } first && target.Available is { } room && first.Length <= room)
             Requeue(id, target, ids.Next(), auto: true, turn);
     }

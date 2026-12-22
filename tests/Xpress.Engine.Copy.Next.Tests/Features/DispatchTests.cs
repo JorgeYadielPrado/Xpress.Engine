@@ -272,10 +272,16 @@ public sealed class DispatchTests
         private long _lastId;
         private TaskCompletionSource? _barrier;
 
+        private sealed class Places : ITargetPlaces
+        {
+            public string? RootOf(TargetId id) => $"/t{id.Value}";
+            public bool IsConnected(TargetId id) => true;
+        }
+
         private DispatchRig(MemoryProfile memory)
         {
             var routes = new Routes();
-            new DispatchFeature(memory, Chunk).Register(routes);
+            new DispatchFeature(new Places(), memory, Chunk).Register(routes);
             routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) turn.Publish(fact); turn.Publish(new Barrier()); });
             routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
             routes.Effect<ReadShared>(r => { lock (_reads) _reads.Add(r); });
