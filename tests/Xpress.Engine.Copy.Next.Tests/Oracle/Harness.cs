@@ -153,6 +153,9 @@ public sealed record CopySetup
     /// <summary>El nombre de la carpeta con <see cref="Layout.CustomFolder"/>.</summary>
     public string? CustomFolder { get; init; }
 
+    /// <summary>La carpeta del destino en la que se suelta (null: su raíz).</summary>
+    public string? Within { get; init; }
+
     /// <summary>Clic derecho «solo ficheros»: aplana sea cual sea el modo (salvo la carpeta personalizada).</summary>
     public bool OnlyFiles { get; init; }
 

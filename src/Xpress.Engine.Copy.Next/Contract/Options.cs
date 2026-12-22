@@ -159,6 +159,15 @@ internal sealed record Structure
 
     public static Structure NoStructure { get; } = new(StructureMode.NoStructure);
 
+    /// <summary>La carpeta del destino en la que se suelta («»: su raíz): la estructura se aplica dentro de ella.</summary>
+    public string Base { get; private init; } = "";
+
+    /// <summary>
+    /// La misma estructura, dentro de una carpeta del destino («» o null: en su raíz). Con <see cref="NoStructure"/>,
+    /// como soltar en una carpeta abierta: un fichero queda suelto en ella, y una carpeta, con lo suyo.
+    /// </summary>
+    public Structure Within(string? folder) => this with { Base = string.IsNullOrWhiteSpace(folder) ? "" : CheckFolder(folder) };
+
     public static Structure Custom(string folder) => new(StructureMode.CustomFolder, folder);
 
     /// <summary>Relativa, sin «..», «.» ni nombres que el sistema no admite.</summary>

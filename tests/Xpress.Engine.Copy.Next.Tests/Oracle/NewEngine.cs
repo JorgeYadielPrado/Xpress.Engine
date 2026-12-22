@@ -162,6 +162,7 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.Retries is { } retries) options = options with { Retries = retries };
         if (setup.RetryDelays is { } delays) options = options with { RetryDelays = delays };
         if (setup.Layout is { } layout) options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
+        if (setup.Within is { } within) options = options with { Structure = options.Structure.Within(within) };
         if (setup.PerTarget is { } per)
             options = options with { StructureOf = t => per.TryGetValue(ids.FindIndex(i => i.Id == t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
         return options;
