@@ -18,7 +18,7 @@ public sealed class BlockPoolTests
     [InlineData(true)]
     public void Buffers_are_reused_while_reading_and_released_when_idle(bool native)
     {
-        var pool = new BlockPool(Chunk, native ? BlockMemory.Native : BlockMemory.Managed);
+        var pool = new BlockPool(Chunk, native ? Next.Platforms.Platform.Current : null);
         pool.ReadStarted();
 
         var first = pool.Rent();
@@ -62,7 +62,7 @@ public sealed class BlockPoolTests
     [Fact]
     public async Task A_native_buffer_holds_what_was_written_to_it()
     {
-        var pool = new BlockPool(Chunk, BlockMemory.Native);
+        var pool = new BlockPool(Chunk, Next.Platforms.Platform.Current);
         pool.ReadStarted();
         var block = await Block.RentAsync(pool, new ReadBudget(1), Ct);
         block.Space.Span.Fill(7);

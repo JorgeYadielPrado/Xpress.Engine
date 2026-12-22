@@ -61,6 +61,10 @@ internal sealed class MacPlatform : IPlatform
 
     public IDisposable? Start(string reason) => MacKeepAwake.Start(reason);
 
+    public nint TakePages(int length) => UnixPages.Take(length, anonymous: 0x1000);
+
+    public void ReturnPages(nint pages, int length) => UnixPages.Return(pages, length);
+
     public void Secure(string path) => UnixFiles.Secure(path, Flush);
 
     public bool DeleteFile(string path) => MacDelete.File(path);

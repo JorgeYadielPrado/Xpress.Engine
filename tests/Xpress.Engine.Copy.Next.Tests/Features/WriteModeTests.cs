@@ -129,7 +129,7 @@ public sealed class WriteModeTests
     [InlineData(1)]
     public void The_chunks_of_the_engine_are_aligned(int kind)
     {
-        var buffer = Next.Features.Pipeline.BlockBuffer.Create((BlockMemory)kind, 7 * 1024 * 1024);
+        var buffer = Next.Features.Pipeline.BlockBuffer.Create((BlockMemory)kind == BlockMemory.Native ? Platform.Current : null, 7 * 1024 * 1024);
         ReadOnlyMemory<byte> chunk = buffer.Memory;
         Assert.True(new AlignedBuffer().Align(chunk).Equals(chunk));
         buffer.Free();

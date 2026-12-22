@@ -78,6 +78,7 @@ internal sealed class Composition
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
         new MemoryFeature(memory).Register(routes);
+        new IdleRam().Register(routes);
         var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? SystemDevices.Instance));
         var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter());
         var targets = new TargetRegistry();
@@ -114,7 +115,8 @@ internal sealed class Composition
         }
         var chains = new TargetChains(work);
         chains.Register(routes);
-        var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
+        IPages? pages = options.Memory.Blocks == BlockMemory.Native ? platform : null;
+        var blocks = new BlockPool(options.SharedChunk, pages);
         var tokens = new WriteTokens(work, closing.Token);
         tokens.Register(routes);
         var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
@@ -133,9 +135,10 @@ internal sealed class Composition
         new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
         new SmallFileWorker(io).Register(routes);
-        new IsolatedWorker(io, options.Memory.Blocks).Register(routes);
+        new IsolatedWorker(io, pages).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
+        new RamReturner(work, options.Memory.Blocks).Register(routes);
         new NotifyWorker(targets, time, language, events).Register(routes);
         var history = services.History is null && options.HistoryDir is { } dir ? new FileHistorySink(dir, platform, time) : null;
         if ((services.History ?? history) is { } sink) new HistoryWorker(sink, time, language).Register(routes);

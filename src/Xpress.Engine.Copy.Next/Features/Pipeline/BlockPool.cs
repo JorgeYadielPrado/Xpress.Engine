@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
@@ -15,22 +16,23 @@ internal sealed class BlockPool
     internal const int MaxIdle = 64;
 
     private readonly ConcurrentBag<BlockBuffer> _idle = [];
-    private readonly BlockMemory _kind;
+    private readonly IPages? _pages;
     private int _idleCount;
     private int _inUse;
     private int _reads;
     private long _liveBytes;
 
-    public BlockPool(int chunk, BlockMemory kind = BlockMemory.Managed)
+    /// <param name="pages">De dónde sale la memoria nativa; null, del runtime (<see cref="BlockMemory"/>).</param>
+    public BlockPool(int chunk, IPages? pages = null)
     {
         Chunk = chunk;
-        _kind = kind;
+        _pages = pages;
     }
 
     public int Chunk { get; }
 
     /// <summary>Los búferes son memoria nativa.</summary>
-    public bool Native => _kind == BlockMemory.Native;
+    public bool Native => _pages is not null;
 
     /// <summary>Búferes guardados ahora mismo (diagnóstico y tests).</summary>
     public int Idle => Volatile.Read(ref _idleCount);
@@ -51,7 +53,7 @@ internal sealed class BlockPool
             return buffer;
         }
         Interlocked.Add(ref _liveBytes, Chunk);
-        return BlockBuffer.Create(_kind, Chunk);
+        return BlockBuffer.Create(_pages, Chunk);
     }
 
     public void Return(BlockBuffer buffer)

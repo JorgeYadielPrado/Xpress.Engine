@@ -27,6 +27,10 @@ internal sealed class LinuxPlatform : IPlatform
 
     public IDisposable? Start(string reason) => LinuxKeepAwake.Start(reason);
 
+    public nint TakePages(int length) => UnixPages.Take(length, anonymous: 0x20);
+
+    public void ReturnPages(nint pages, int length) => UnixPages.Return(pages, length);
+
     public void Secure(string path) => UnixFiles.Secure(path, Flush);
 
     public bool DeleteFile(string path)

@@ -70,6 +70,10 @@ internal sealed class WindowsPlatform : IPlatform
 
     public IDisposable? Start(string reason) => WindowsKeepAwake.Start(reason);
 
+    public nint TakePages(int length) => WindowsPages.Take(length);
+
+    public void ReturnPages(nint pages, int length) => WindowsPages.Return(pages);
+
     public long? AvailableRam()
     {
         var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };

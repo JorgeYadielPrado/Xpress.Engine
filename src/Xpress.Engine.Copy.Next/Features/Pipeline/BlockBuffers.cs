@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
@@ -11,8 +11,8 @@ internal abstract class BlockBuffer
     /// <summary>Se devuelve al sistema (nativo) o se suelta al recolector (gestionado). Una sola vez.</summary>
     public abstract void Free();
 
-    public static BlockBuffer Create(BlockMemory kind, int size) =>
-        kind == BlockMemory.Native ? new NativeBlockBuffer(size) : new ManagedBlockBuffer(size);
+    /// <param name="pages">De dónde sale la nativa; null, del runtime.</param>
+    public static BlockBuffer Create(IPages? pages, int size) => pages is null ? new ManagedBlockBuffer(size) : new NativeBlockBuffer(pages, size);
 }
 
 internal sealed class ManagedBlockBuffer(int size) : BlockBuffer
@@ -26,31 +26,21 @@ internal sealed class ManagedBlockBuffer(int size) : BlockBuffer
     }
 }
 
-/// <summary>Memoria nativa alineada a 4 KB, fuera del recolector: al soltarla vuelve al sistema en el acto.</summary>
-internal sealed unsafe class NativeBlockBuffer : BlockBuffer
+/// <summary>Memoria del sistema (<see cref="IPages"/>), fuera del recolector: al soltarla vuelve al sistema en el acto.</summary>
+internal sealed class NativeBlockBuffer(IPages pages, int size) : BlockBuffer
 {
-    private const int Alignment = 4096;
-    private readonly Manager _manager;
+    private readonly Pages _pages = new(pages, size);
 
-    public NativeBlockBuffer(int size) => _manager = new Manager(size);
+    public override Memory<byte> Memory => _pages.Memory;
 
-    public override Memory<byte> Memory => _manager.Memory;
+    public override void Free() => ((IDisposable)_pages).Dispose();
 
-    public override void Free() => ((IDisposable)_manager).Dispose();
-
-    private sealed class Manager : MemoryManager<byte>
+    private sealed unsafe class Pages(IPages system, int size) : MemoryManager<byte>
     {
-        private readonly int _size;
-        private void* _pointer;
-
-        public Manager(int size)
-        {
-            _size = size;
-            _pointer = NativeMemory.AlignedAlloc((nuint)size, Alignment);
-        }
+        private nint _pointer = system.TakePages(size);
 
         public override Span<byte> GetSpan() =>
-            _pointer is null ? throw new ObjectDisposedException(nameof(NativeBlockBuffer)) : new Span<byte>(_pointer, _size);
+            _pointer == 0 ? throw new ObjectDisposedException(nameof(NativeBlockBuffer)) : new Span<byte>((void*)_pointer, size);
 
         public override MemoryHandle Pin(int elementIndex = 0) => new((byte*)_pointer + elementIndex);
 
@@ -61,9 +51,7 @@ internal sealed unsafe class NativeBlockBuffer : BlockBuffer
 
         protected override void Dispose(bool disposing)
         {
-            if (_pointer is null) return;
-            NativeMemory.AlignedFree(_pointer);
-            _pointer = null;
+            if (Interlocked.Exchange(ref _pointer, 0) is not 0 and var pages) system.ReturnPages(pages, size);
         }
     }
 }

@@ -26,3 +26,9 @@ internal sealed record FreeRamRead(long? Bytes) : ICommand;
 
 /// <summary>La RAM libre del sistema ahora: el reparto la usa para decidir cuánto reserva una lectura.</summary>
 internal sealed record FreeRamChanged(long? Bytes) : IFact;
+
+/// <summary>Lleva un rato sin copiarse nada.</summary>
+internal sealed record IdleDue : ICommand;
+
+/// <summary>Devolver al sistema la RAM que ya no se usa.</summary>
+internal sealed record ReturnRam : IEffect;

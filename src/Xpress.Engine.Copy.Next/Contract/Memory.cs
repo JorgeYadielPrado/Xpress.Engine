@@ -20,7 +20,7 @@ internal enum MemoryMode
 /// <summary>Dónde viven los búferes de los trozos compartidos.</summary>
 internal enum BlockMemory
 {
-    /// <summary>Arrays del runtime. Al quedarse sin trabajo se pide al recolector que devuelva la RAM. Por defecto.</summary>
+    /// <summary>Arrays del runtime. A los dos segundos de no copiar nada se pide al recolector que devuelva la RAM. Por defecto.</summary>
     Managed,
 
     /// <summary>Memoria nativa alineada a 4 KB, fuera del recolector: se devuelve al sistema en el acto.</summary>

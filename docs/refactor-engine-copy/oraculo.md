@@ -838,3 +838,12 @@ usuario, 22-12-2026).
 
 Encontró una fuga: una lectura abandonada que volvía **con un error** no soltaba su trozo (hasta 7 MB cada vez). Arreglado en
 `FileReading`; `HungDiskScenarios.A_read_that_hangs_and_then_fails_gives_its_ram_back`.
+
+## Repaso del motor viejo: lo que faltaba (22-12-2026)
+
+- **Lo que la app anota de un disco** (`SetLabels`) se guarda en la sesión: tras cerrar, el historial sigue con su nombre.
+- **La RAM vuelve al sistema** a los 2 s de no copiar nada (`IdleRam`), como en el viejo; nunca mientras se copia. Medido con un fichero de
+  300 MB en un disco lento: 384 → 89 MB. La nativa se pide al sistema (`IPages`: `mmap`, `VirtualAlloc`), también como el viejo: la de
+  `malloc` se quedaba en 393 MB en macOS. El viejo además la devuelve cada 5 s con trabajo en curso; aquí no: para el programa un momento, y
+  lo guardado tiene tope (64 trozos). `IdleRamTests`.
+- **Reintentar solo algunos de «No caben»** (`RequeueNoRoomAsync(only)`): `Only_the_chosen_one_is_requeued`, en los dos motores.

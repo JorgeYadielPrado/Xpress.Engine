@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
@@ -7,7 +8,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// mientras escribe, sin frenar a nadie. Todo va por trozos y se asegura, también lo pequeño. En pausa se queda en el mismo
 /// byte.
 /// </summary>
-internal sealed class IsolatedWorker(PipelineContext io, BlockMemory memory)
+internal sealed class IsolatedWorker(PipelineContext io, IPages? pages)
 {
     private readonly FileReading _reading = new(io);
     private readonly LaneWriting _writing = new(io);
@@ -20,7 +21,7 @@ internal sealed class IsolatedWorker(PipelineContext io, BlockMemory memory)
         // Su lector vive lo que dura el fichero, y sus búferes con él: de uno pequeño no se pide un trozo entero.
         var chunk = (int)Math.Clamp(AlignedBuffer.RoundUp(copy.Length), 1, copy.How.Chunk);
         io.Chains.Then(copy.Target, () => Task.WhenAll(
-            _reading.RunAsync(new ReadOrder(copy.Source, copy.Length, [lane], new BlockPool(chunk, memory), new ReadBudget(chunks))),
+            _reading.RunAsync(new ReadOrder(copy.Source, copy.Length, [lane], new BlockPool(chunk, pages), new ReadBudget(chunks))),
             _writing.RunAsync(lane, copy.Source, copy.Length)));
     });
 }
