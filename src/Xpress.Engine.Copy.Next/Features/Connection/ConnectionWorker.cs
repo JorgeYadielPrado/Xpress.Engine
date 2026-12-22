@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Connection;
 
@@ -18,7 +19,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
         {
             foreach (var part in clean.Parts)
             {
-                try { File.Delete(Path.Combine(clean.Root, part)); }
+                try { Platform.Current.DeleteFile(Path.Combine(clean.Root, part)); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     System.Diagnostics.Trace.TraceWarning(e.Message);   // se queda: nunca engaña (no tiene su nombre final)

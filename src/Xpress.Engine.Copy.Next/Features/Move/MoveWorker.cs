@@ -112,8 +112,7 @@ internal sealed class MoveWorker(ProbeKit kit, IRecycleBin? recycleBin, IIoThrot
         try
         {
             if (recycle) recycleBin!.Recycle(path);
-            else if (Directory.Exists(path)) Directory.Delete(path, recursive: false);
-            else File.Delete(path);
+            else if (!(Directory.Exists(path) ? Platform.Current.DeleteEmptyFolder(path) : Platform.Current.DeleteFile(path))) return path;
             return null;
         }
         catch (Exception e) when (recycle || e is IOException or UnauthorizedAccessException)

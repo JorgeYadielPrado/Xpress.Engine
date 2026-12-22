@@ -38,4 +38,14 @@ public sealed class PlatformTests
             File.Delete(file);
         }
     }
+
+    // Un disco que se fue no es un fichero borrado.
+    [Fact]
+    public void Deleting_where_the_folder_is_gone_is_an_error_and_not_a_success()
+    {
+        using var dir = new TempDir();
+        Assert.True(Platform.Current.DeleteFile(Path.Combine(dir.Path, "no.txt")));
+        Assert.ThrowsAny<IOException>(() => Platform.Current.DeleteFile(Path.Combine(dir.Path, "ya no", "a.txt")));
+        Assert.ThrowsAny<IOException>(() => Platform.Current.DeleteEmptyFolder(Path.Combine(dir.Path, "ya no", "b")));
+    }
 }

@@ -53,8 +53,7 @@ internal static class PartFile
         if (part is null) return false;
         try
         {
-            File.Delete(part);
-            return false;
+            return !Platform.Current.DeleteFile(part);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

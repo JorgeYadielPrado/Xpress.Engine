@@ -26,6 +26,18 @@ internal sealed class WindowsPlatform : IPlatform
         Flush(handle);
     }
 
+    public bool DeleteFile(string path)
+    {
+        File.Delete(path);
+        return true;
+    }
+
+    public bool DeleteEmptyFolder(string path)
+    {
+        Directory.Delete(path, recursive: false);
+        return true;
+    }
+
     public string VolumeRootOf(string fullPath) => Path.GetPathRoot(fullPath) ?? fullPath;
 
     public long? AvailableRam()

@@ -36,11 +36,11 @@ internal static class SyncRules
             var wanted = request.Expected
                 .Where(e => e.CanMove && !there.Contains(Name(e.Relative)) && !request.Open.Contains(e.Relative)
                     && request.Scopes.Any(s => Paths.IsUnder(s, e.Relative)))
-                .ToLookup(e => (Path.GetFileName(e.Relative).ToUpperInvariant(), e.Length));
+                .ToLookup(e => (Path.GetFileName(Name(e.Relative)).ToUpperInvariant(), e.Length));
             var placed = new HashSet<string>(Paths.Comparer);
             foreach (var file in extra)
             {
-                var match = wanted[(Path.GetFileName(file.Relative).ToUpperInvariant(), file.Length)]
+                var match = wanted[(Path.GetFileName(Name(file.Relative)).ToUpperInvariant(), file.Length)]
                     .Where(e => !placed.Contains(e.Relative) && (e.LastWriteUtc - file.LastWriteUtc).Duration() <= request.Tolerance)
                     .Select(e => e.Relative).FirstOrDefault();
                 if (match is null) continue;

@@ -486,6 +486,21 @@ si el primero aún espera y lo pisa si ya terminó: depende del momento.
 Pruebas: `Features/RepeatRulesTests` (sin disco, con 30.000 iguales) y `Oracle/Scenarios/RepeatScenarios`;
 `ChaosScenarios` va rotando los valores según la semilla.
 
+## Borrar nombres con acentos en exFAT desde macOS
+
+Medido con una imagen exFAT: macOS lista «ó» como «o» + «´» y encuentra el fichero por ese nombre, pero al
+borrarlo contesta que no existe, y `File.Delete` se lo calla. Solo vale el nombre con que se escribió. En FAT32
+y APFS no pasa. Mover, el Espejo y la limpieza de parciales decían que lo habían quitado y seguía ahí.
+
+- Se borra con `Platform.DeleteFile` y `DeleteEmptyFolder`: por el nombre dado y, si no borró nada y sigue ahí,
+  por el compuesto. Nunca por los dos si el primero ya borró: podría haber otro que se llama igual.
+- Hay nombres (`U+0958`) que no se borran por ninguno: el origen se queda y se dice (`RemoveFailed`).
+- Si falta la carpeta es un error, no «ya no está»: se pudo ir el disco.
+- Sincronizar reconoce por su nombre un fichero con acentos que cambió de carpeta: lo mueve, no lo copia otra vez.
+
+Pruebas: `Oracle/Scenarios/AccentedNamesScenarios` (disco exFAT real, solo macOS, solo el motor nuevo).
+**El motor viejo sigue con el fallo**: no pierde nada, pero dice que quitó lo que sigue ahí.
+
 ## Pendiente de medir: 2 GB a 3 discos
 
 El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin

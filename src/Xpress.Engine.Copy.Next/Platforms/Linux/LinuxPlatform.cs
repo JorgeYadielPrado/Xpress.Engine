@@ -20,6 +20,18 @@ internal sealed class LinuxPlatform : IPlatform
 
     public void Secure(string path) => UnixFiles.Secure(path, Flush);
 
+    public bool DeleteFile(string path)
+    {
+        File.Delete(path);
+        return true;
+    }
+
+    public bool DeleteEmptyFolder(string path)
+    {
+        Directory.Delete(path, recursive: false);
+        return true;
+    }
+
     public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
 
     /// <summary><c>MemAvailable</c>: lo que el núcleo calcula que puede dar sin tirar de swap.</summary>

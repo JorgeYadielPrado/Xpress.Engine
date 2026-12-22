@@ -42,6 +42,10 @@ internal sealed class MacPlatform : IPlatform
 
     public void Secure(string path) => UnixFiles.Secure(path, Flush);
 
+    public bool DeleteFile(string path) => MacDelete.File(path);
+
+    public bool DeleteEmptyFolder(string path) => MacDelete.EmptyFolder(path);
+
     public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Sync;
 
@@ -54,7 +55,7 @@ internal static class SyncDisk
             {
                 var file = new FileInfo(Path.Combine(request.Root, d.Path));
                 if (file is { Exists: true, IsReadOnly: true }) file.IsReadOnly = false;
-                file.Delete();
+                if (!Platform.Current.DeleteFile(file.FullName)) throw new IOException(file.FullName);
             })) done.Deleted.Enqueue(d);
         }
         foreach (var scope in request.Scopes) RemoveEmptyFolders(Path.Combine(request.Root, scope), beat, stop);
@@ -91,7 +92,7 @@ internal static class SyncDisk
                 beat();
                 try
                 {
-                    if (!folder.EnumerateFileSystemInfos().Any()) folder.Delete();
+                    if (!folder.EnumerateFileSystemInfos().Any()) Platform.Current.DeleteEmptyFolder(folder.FullName);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
