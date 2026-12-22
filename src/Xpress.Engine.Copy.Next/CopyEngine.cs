@@ -19,17 +19,12 @@ namespace Xpress.Engine.Copy.Next;
 /// </summary>
 internal sealed class CopyEngine : IAsyncDisposable
 {
-    /// <summary>Cuánto se espera, al cerrar, a que los trabajadores suelten lo que tienen entre manos.</summary>
-    private static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(10);
-
-    /// <summary>Margen para que lo abandonado suelte sus parciales. Con un disco colgado se cierra igual.</summary>
-    private static readonly TimeSpan AbandonedLimit = TimeSpan.FromSeconds(1);
-
     private readonly Composition _parts;
     private readonly TimeProvider _time;
     private readonly bool _recycles;
     private readonly JobStarter _jobs;
     private readonly DeviceRegistrar _registrar;
+    private readonly DropStarter _drops;
     private int _disposed;
 
     private CopyEngine(EngineOptions options, EngineServices services)
@@ -39,6 +34,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         _parts = Composition.Build(options, services, Fault);
         _jobs = new JobStarter(_parts.Inbox, _parts.Ids);
         _registrar = new DeviceRegistrar(_parts.Probes, _parts.Devices, _parts.Blocks.Chunk);
+        _drops = new DropStarter(_parts.Inbox, _jobs, _recycles);
     }
 
     public static CopyEngine Create(EngineOptions? options = null, EngineServices? services = null) =>
@@ -109,12 +105,8 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>Copia unas rutas (ficheros o carpetas) a unos destinos. Encola y vuelve al momento.</summary>
     public CopyJob Copy(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions? options = null)
     {
-        options ??= new CopyOptions();
-        var full = Check(paths, targets, options);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        var job = _jobs.Open();
-        _parts.Inbox.Post(new StartJob(job.Id, full, [.. targets.Select(t => t.Id)], options));
-        return job;
+        return _drops.Copy(paths, targets, options ?? new CopyOptions());
     }
 
     /// <summary>
@@ -124,21 +116,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     public Task<IReadOnlyList<SyncPlan>> PlanSyncAsync(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return _parts.Preview.PlanAsync(Check(paths, targets, options), [.. targets.Select(t => t.Id).Distinct()], options, cancel);
-    }
-
-    /// <summary>Lo pedido tiene sentido; devuelve las rutas completas.</summary>
-    private List<string> Check(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(paths);
-        ArgumentNullException.ThrowIfNull(targets);
-        if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
-        if (targets.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.NoTargets);
-        Check(targets);
-        if (options.Move is not null && options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveOnlyCopies);
-        if (options.Move is { Removal: SourceRemoval.Recycle } && !_recycles)
-            throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
-        return paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
+        return _parts.Preview.PlanAsync(_drops.Check(paths, targets, options), [.. targets.Select(t => t.Id).Distinct()], options, cancel);
     }
 
     /// <summary>
@@ -164,33 +142,10 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// en camino), en las mismas rutas. Se lee siempre del origen original, nunca de <paramref name="from"/>:
     /// lo que ya no esté allí cuenta como fallo. Lo cancelado y lo fallido no se clona. Clonar solo copia.
     /// </summary>
-    public async Task<CopyJob> CloneAsync(CopyTarget from, IReadOnlyList<CopyTarget> to, CopyOptions? options = null)
+    public Task<CopyJob> CloneAsync(CopyTarget from, IReadOnlyList<CopyTarget> to, CopyOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(from);
-        ArgumentNullException.ThrowIfNull(to);
-        Check([from, .. to]);
-        if (to.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.NoTargets);
-        if (to.Contains(from)) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.CloneSourceIsTarget);
-        options ??= new CopyOptions();
-        if (options.Move is not null || options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.CloneOnlyCopies);
-
-        // Primero lo que va en camino: si algo llega entre las dos preguntas, sale en la segunda.
-        var open = await _parts.Inbox.AskAsync(new GetOpen(from.Id)).ConfigureAwait(false);
-        var files = new Dictionary<string, string>(Paths.Comparer);
-        foreach (var (relative, source) in await _parts.Inbox.AskAsync(new GetSources(from.Id)).ConfigureAwait(false)) files[relative] = source;
-        foreach (var (relative, source) in open) files[relative] = source;   // va a quedar esto
-        if (files.Count == 0) throw Texts.Error(m => new InvalidOperationException(m), TextKey.CloneSourceEmpty);
-
-        var job = _jobs.Open();
-        var ordered = files.OrderBy(f => f.Key, NaturalOrder.Instance).Select(f => new FixedFile(f.Value, f.Key)).ToList();
-        _parts.Inbox.Post(new StartFixedJob(job.Id, ordered, [.. to.Select(t => t.Id)], options));
-        return job;
-    }
-
-    /// <summary>Los ids de dos motores se repiten: con un destino ajeno se copiaría a otro disco.</summary>
-    private void Check(IReadOnlyList<CopyTarget> targets)
-    {
-        if (!targets.All(t => t.BelongsTo(_parts.Inbox))) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.UnknownTarget);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return _drops.CloneAsync(from, to, options ?? new CopyOptions());
     }
 
     /// <summary>
@@ -229,16 +184,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     public Task<bool> ApplyMemoryAsync(MemoryProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        var resolved = MemoryPresets.For(profile.Preset, MemoryPresets.MachineRam(), _parts.Blocks.Chunk) ?? profile;
-        // Los mismos límites que al crear el motor.
-        _ = new MemoryOptions
-        {
-            SharedRam = resolved.SharedRam,
-            ProcessRam = resolved.ProcessRam,
-            ExtraRam = resolved.ExtraRam,
-            KeepFreeRam = resolved.KeepFreeRam,
-        };
-        return _parts.Inbox.AskAsync(new ApplyMemory(resolved));
+        return _parts.Inbox.AskAsync(new ApplyMemory(MemoryPresets.Checked(profile, _parts.Blocks.Chunk)));
     }
 
     /// <summary>RAM de trozos compartidos en uso: leída y aún sin escribir (sin trabajo, 0).</summary>
@@ -256,24 +202,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        await _parts.Journal.SaveLastAsync().ConfigureAwait(false);   // lo que falta, antes de cortar nada
-        await _parts.Closing.CancelAsync().ConfigureAwait(false);
-        await _parts.Work.DrainAsync(CloseLimit, _time).ConfigureAwait(false);
-        // Lo que se cortó a mitad de una operación quita su parcial al volver: casi siempre, al momento.
-        await _parts.Probes.Abandoned.DrainAsync(AbandonedLimit, _time).ConfigureAwait(false);
-        await _parts.Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
-        await _parts.Inbox.AskAsync(new CloseJobs()).ConfigureAwait(false);
-        await _parts.Coordinator.DisposeAsync().ConfigureAwait(false);
-        if (_parts.History is { } history)
-        {
-            // Todo lo que pasó ya está encolado. Con su disco colgado se cierra igual.
-            await Task.WhenAny(history.DisposeAsync().AsTask(), Task.Delay(CloseLimit, _time)).ConfigureAwait(false);
-        }
-        _parts.Events.Complete();
-        _parts.Blocks.Clear();
-        _parts.Closing.Dispose();
-        _parts.Journal.Dispose();
+        if (Interlocked.Exchange(ref _disposed, 1) == 0) await _parts.CloseAsync(_time).ConfigureAwait(false);
     }
 
     /// <summary>Un fallo del propio motor (un error de programación, no de un fichero): se deja constancia.</summary>

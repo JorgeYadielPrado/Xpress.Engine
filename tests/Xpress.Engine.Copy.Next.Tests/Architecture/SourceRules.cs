@@ -29,7 +29,12 @@ internal sealed record SourceFile(string Path, string Text)
 internal static partial class SourceRules
 {
     public const int MaxLines = 400;
-    public const int MaxFacadeLines = 300;
+
+    /// <summary>
+    /// Justo: la entrada del motor creció de 96 a 296 líneas sin que saltara nada. Si no cabe, lo nuevo va en su pieza; esto no
+    /// se sube.
+    /// </summary>
+    public const int MaxFacadeLines = 220;
 
     /// <summary>Ficheros que pueden usar <c>lock</c>, con su porqué. Todo lo demás es del coordinador.</summary>
     public static readonly IReadOnlyDictionary<string, string> LockAllowed = new Dictionary<string, string>

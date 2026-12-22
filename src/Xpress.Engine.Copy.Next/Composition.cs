@@ -150,4 +150,35 @@ internal sealed class Composition
             Memory = memory,
         };
     }
+
+    /// <summary>Cuánto se espera, al cerrar, a que los trabajadores suelten lo que tienen entre manos.</summary>
+    private static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>Margen para que lo abandonado suelte sus parciales. Con un disco colgado se cierra igual.</summary>
+    private static readonly TimeSpan AbandonedLimit = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Cierra las piezas en orden: guarda lo que falta, corta lo que está en marcha, da por cancelado lo que no acabó y suelta
+    /// lo demás. Una sola vez.
+    /// </summary>
+    public async Task CloseAsync(TimeProvider time)
+    {
+        await Journal.SaveLastAsync().ConfigureAwait(false);   // lo que falta, antes de cortar nada
+        await Closing.CancelAsync().ConfigureAwait(false);
+        await Work.DrainAsync(CloseLimit, time).ConfigureAwait(false);
+        // Lo que se cortó a mitad de una operación quita su parcial al volver: casi siempre, al momento.
+        await Probes.Abandoned.DrainAsync(AbandonedLimit, time).ConfigureAwait(false);
+        await Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
+        await Inbox.AskAsync(new CloseJobs()).ConfigureAwait(false);
+        await Coordinator.DisposeAsync().ConfigureAwait(false);
+        if (History is { } history)
+        {
+            // Todo lo que pasó ya está encolado. Con su disco colgado se cierra igual.
+            await Task.WhenAny(history.DisposeAsync().AsTask(), Task.Delay(CloseLimit, time)).ConfigureAwait(false);
+        }
+        Events.Complete();
+        Blocks.Clear();
+        Closing.Dispose();
+        Journal.Dispose();
+    }
 }

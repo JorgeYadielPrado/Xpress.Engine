@@ -150,6 +150,23 @@ internal static class MemoryPresets
     }
 
     /// <summary>
+    /// Una memoria pedida en marcha, lista para usarse: un preset se resuelve otra vez para este equipo, y los valores sueltos
+    /// tienen los mismos límites que al crear el motor. Si no valen, lanza.
+    /// </summary>
+    public static MemoryProfile Checked(MemoryProfile asked, int chunk)
+    {
+        var profile = For(asked.Preset, MachineRam(), chunk) ?? asked;
+        _ = new MemoryOptions
+        {
+            SharedRam = profile.SharedRam,
+            ProcessRam = profile.ProcessRam,
+            ExtraRam = profile.ExtraRam,
+            KeepFreeRam = profile.KeepFreeRam,
+        };
+        return profile;
+    }
+
+    /// <summary>
     /// Los valores de un preset para un equipo de <paramref name="machineRam"/> bytes. El techo se recorta
     /// a RAM − reserva y nunca baja del trozo. Avanzado no impone nada: null.
     /// </summary>
