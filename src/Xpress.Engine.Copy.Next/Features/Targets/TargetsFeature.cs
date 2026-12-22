@@ -41,6 +41,7 @@ internal sealed class TargetsFeature(TimeSpan markerValidity)
                 draft.HadMarker = TargetRules.HadMarker(t);
             }
         });
+        routes.Command<SetLabels>((c, turn) => On(c.Target, _ => turn.Publish(new TargetLabeled(c.Target, c.Labels))));
         routes.Command<SetPriority>((c, turn) =>
         {
             if (_targets.ContainsKey(c.Target)) turn.Publish(new TargetPriorityChanged(c.Target, c.Priority));
@@ -94,7 +95,7 @@ internal sealed class TargetsFeature(TimeSpan markerValidity)
             MarkerOnDisk = decision.Adopt is not null,
             MarkerEver = decision.Adopt is not null,
         };
-        turn.Publish(new TargetRegistered(id, root, command.Config, session, Adopted: decision.Adopt is not null));
+        turn.Publish(new TargetRegistered(id, root, command.Config, session, Adopted: decision.Adopt is not null, Identity: identity));
         if (decision.Adopt is { } adopted) turn.Publish(new SessionAdopted(id, adopted, command.MarkedAt));
         if (decision.Candidates is { } candidates) turn.Publish(new Ambiguous(id, candidates));
         if (decision.Twin is { } twin) turn.Publish(new Duplicated(id, twin));
@@ -120,7 +121,7 @@ internal sealed class TargetsFeature(TimeSpan markerValidity)
             {
                 Connected = online, Alias = saved.Alias, MarkerEver = saved.HadMarker, MarkerOnDisk = online && saved.HadMarker,
             };
-            turn.Publish(new TargetRegistered(id, root, saved.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker));
+            turn.Publish(new TargetRegistered(id, root, saved.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, _targets[id].Identity));
         }
         _targets[id].Used |= saved.Delivered.Count + saved.Pending.Count + saved.Failed.Count + saved.NoRoom.Count > 0;
         turn.Publish(new TargetRestored(id, saved));

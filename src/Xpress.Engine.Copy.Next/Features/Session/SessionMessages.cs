@@ -84,8 +84,9 @@ internal sealed class DraftTarget
     public List<SavedFile> Pending { get; } = [];
     public IReadOnlyList<SavedFile> Failed { get; set; } = [];
     public IReadOnlyList<SavedFile> NoRoom { get; set; } = [];
+    public IReadOnlyList<string> CopiedAndGone { get; set; } = [];
 
     public bool HasFiles => Delivered.Count + Pending.Count + Failed.Count + NoRoom.Count > 0;
 
-    public SavedTarget Build() => new(Session, Root!, Config, Identity.Values, Alias, HadMarker, Delivered, Pending, Failed, NoRoom);
+    public SavedTarget Build() => new(Session, Root!, Config, Identity.Values, Alias, HadMarker, Delivered, Pending, Failed, NoRoom, CopiedAndGone);
 }

@@ -14,6 +14,10 @@ internal sealed record GetDelivered(TargetId Target) : IRequest<IReadOnlyList<st
 /// <summary>Lo que la sesión dejó en un destino, con el origen del que salió cada fichero.</summary>
 internal sealed record GetSources(TargetId Target) : IRequest<IReadOnlyList<(string Relative, string Source)>>;
 
+/// <summary>Un fichero llegó entero a un destino, copiado por una tirada.</summary>
+/// <param name="IsRecopy">Esa ruta ya se había copiado en la sesión (lo borraron o cambió): no es una entrega nueva.</param>
+internal sealed record FileDelivered(TransferInfo Transfer, string Relative, bool IsRecopy) : IFact;
+
 /// <summary>Un fichero que la sesión dejó en un destino. <paramref name="Version"/> cambia si vuelve a entregarse.</summary>
 internal readonly record struct Present(string Relative, long Version);
 

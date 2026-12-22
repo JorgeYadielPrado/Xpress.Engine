@@ -32,8 +32,10 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         {
             // Lo que no cabe se avisa junto (FilesNoRoom): pueden ser miles. Lo de una sesión guardada (sin
             // tirada) ya se avisó cuando pasó.
-            if (f.Ending != Ending.NoRoom && f.Transfer.JobId != default) Send(f.Transfer.JobId, Map(f));
+            // Lo copiado lo dice FileDelivered, que sabe si es una recopia.
+            if (f.Ending is not (Ending.NoRoom or Ending.Completed) && f.Transfer.JobId != default) Send(f.Transfer.JobId, Map(f));
         });
+        routes.Observe<FileDelivered>(f => Send(f.Transfer.JobId, new FileCompleted(Now, f.Transfer, f.IsRecopy)));
         routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
             new FileRequeued(Now, f.Transfer, ReasonCode.SourceUnavailable, Texts.Reason(ReasonCode.SourceUnavailable, null, culture))));
         // Lo cortado porque su destino se fue vuelve a la cola: se avisa por qué.
@@ -80,7 +82,6 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
 
     private CopyEvent Map(TransferEnded f) => f.Ending switch
     {
-        Ending.Completed => new FileCompleted(Now, f.Transfer),
         Ending.Skipped => new FileSkipped(Now, f.Transfer, f.Code ?? ReasonCode.Other, Texts.Reason(f.Code ?? ReasonCode.Other, f.Detail, culture)),
         Ending.Failed => new FileFailed(Now, f.Transfer, f.Code ?? ReasonCode.Other, Texts.Reason(f.Code ?? ReasonCode.Other, f.Detail, culture)),
         _ => new FileCancelled(Now, f.Transfer),

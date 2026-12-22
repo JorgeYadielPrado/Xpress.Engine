@@ -69,6 +69,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
 /// <param name="Pending">Lo que falta, en orden.</param>
 /// <param name="Failed">Lo que falló por un error definitivo: vuelve como fallido, y se reintenta a mano.</param>
 /// <param name="NoRoom">Lo que no cabía, en orden.</param>
+/// <param name="CopiedAndGone">Rutas que la sesión copió y ya no están: volver a copiarlas no es una entrega nueva.</param>
 internal sealed record SavedTarget(
     Guid Session,
     string Root,
@@ -79,7 +80,8 @@ internal sealed record SavedTarget(
     IReadOnlyList<SavedFile> Delivered,
     IReadOnlyList<SavedFile> Pending,
     IReadOnlyList<SavedFile> Failed,
-    IReadOnlyList<SavedFile> NoRoom);
+    IReadOnlyList<SavedFile> NoRoom,
+    IReadOnlyList<string>? CopiedAndGone = null);
 
 /// <summary>Un fichero de una sesión guardada: de dónde sale y su ruta dentro del destino.</summary>
 /// <param name="LastWriteUtc">La fecha del origen cuando se tiró, si se sabe.</param>

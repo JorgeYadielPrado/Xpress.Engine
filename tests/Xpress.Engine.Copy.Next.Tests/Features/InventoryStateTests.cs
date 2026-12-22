@@ -18,4 +18,17 @@ public sealed class InventoryStateTests
         Assert.Equal(170, inventory.Bytes);
         Assert.Equal(["a.bin", "b.bin"], inventory.Delivered());
     }
+
+    // Lo que se copió y luego cambió de nombre ya está entregado en las dos rutas; lo que ya estaba, no.
+    [Fact]
+    public void A_renamed_file_is_already_delivered_in_its_new_path()
+    {
+        var inventory = new TargetInventory();
+        inventory.Deliver("copiado", 10, "/s/a");
+        Assert.True(inventory.FirstCopy("copiado"));
+        inventory.Deliver("estaba", 10, "/s/b");
+        inventory.Report([], [new SyncMove("copiado", "copiado2", 10), new SyncMove("estaba", "estaba2", 10)]);
+        Assert.Equal((false, false, true), (inventory.FirstCopy("copiado"), inventory.FirstCopy("copiado2"), inventory.FirstCopy("estaba2")));
+        Assert.Equal(["copiado"], inventory.CopiedAndGone());
+    }
 }

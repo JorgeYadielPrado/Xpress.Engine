@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
 using Xpress.Engine.Copy.Next.Features.Failures;
+using Xpress.Engine.Copy.Next.Features.History;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Memory;
@@ -35,6 +36,8 @@ internal sealed class Composition
     public required Inbox Inbox { get; init; }
     public required JobIds Ids { get; init; }
     public required JournalWorker Journal { get; init; }
+    /// <summary>El historial de serie, si se pidió: se cierra con el motor.</summary>
+    public required FileHistorySink? History { get; init; }
     public required ProbeKit Probes { get; init; }
     public required SyncPreview Preview { get; init; }
     public required DiskCheck Disk { get; init; }
@@ -70,6 +73,7 @@ internal sealed class Composition
         new ConnectionFeature(options.Timings).Register(routes);
         new ChangesFeature().Register(routes);
         new PauseFeature().Register(routes);
+        new InventoryFeature().Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
@@ -85,7 +89,6 @@ internal sealed class Composition
         new WorkListFeature().Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
-        new InventoryFeature().Register(routes);
         var chains = new TargetChains(work);
         var blocks = new BlockPool(options.SharedChunk, options.Memory.Blocks);
         var tokens = new WriteTokens(work, closing.Token);
@@ -109,6 +112,8 @@ internal sealed class Composition
         new SharedReadWorker(io, blocks, errors).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
         new NotifyWorker(time, culture, events).Register(routes);
+        var history = services.History is null && options.HistoryDir is { } dir ? new FileHistorySink(dir, platform, time) : null;
+        if ((services.History ?? history) is { } sink) new HistoryWorker(sink, time, culture).Register(routes);
 
         // La primera lectura de la RAM libre; luego la propia feature la repite cada segundo.
         inbox.Post(new SampleFreeRam());
@@ -119,6 +124,7 @@ internal sealed class Composition
             Ids = ids,
             Journal = journal,
             Probes = probes,
+            History = history,
             Preview = new SyncPreview(inbox, volumes, options.CopyEmptyFiles, culture),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, fault),

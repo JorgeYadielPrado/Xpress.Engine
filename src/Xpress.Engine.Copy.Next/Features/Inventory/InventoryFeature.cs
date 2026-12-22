@@ -23,9 +23,13 @@ internal sealed class InventoryFeature
             if (!_targets.TryGetValue(f.Outcome.Target, out var inventory)) return;
             Tell(f.Outcome.Target, inventory.Report(f.Outcome.Deleted.Select(d => d.Path), f.Outcome.Moved), outside: false, turn);
         });
+        routes.Fact<TargetRestored>((f, _) =>
+        {
+            foreach (var path in f.Saved.CopiedAndGone ?? []) Of(f.Target).FirstCopy(path);
+        });
         routes.Fact<Collecting>((f, _) =>
         {
-            foreach (var (id, inventory) in _targets) f.Draft.Of(id).Delivered = inventory.ToSave();
+            foreach (var (id, inventory) in _targets) (f.Draft.Of(id).Delivered, f.Draft.Of(id).CopiedAndGone) = (inventory.ToSave(), inventory.CopiedAndGone());
         });
         routes.Request<GetSources, IReadOnlyList<(string, string)>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? [.. i.Sources()] : []);
         routes.Request<GetPresent, IReadOnlyList<Present>>((r, _) => _targets.TryGetValue(r.Target, out var i) ? i.At(r.Items) : []);
@@ -46,7 +50,13 @@ internal sealed class InventoryFeature
 
     private void OnEnded(TransferEnded fact, Turn turn)
     {
-        if (fact.IsOnTarget) Of(fact.Transfer.TargetId).Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath, fact.LastWriteUtc);
+        if (!fact.IsOnTarget) return;
+        var inventory = Of(fact.Transfer.TargetId);
+        inventory.Deliver(fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath, fact.LastWriteUtc);
+        if (fact.Ending != Ending.Completed) return;
+        var first = inventory.FirstCopy(fact.Relative);
+        // Sin tirada, viene de una sesión guardada: ya se entregó entonces.
+        if (fact.Transfer.JobId != default) turn.Publish(new FileDelivered(fact.Transfer, fact.Relative, IsRecopy: !first));
     }
 
     private InventoryTotals OnGet(GetInventory request, Turn turn) =>

@@ -28,7 +28,7 @@ internal sealed record FindByIdentity(DeviceIdentity Identity) : IRequest<IReadO
 /// <param name="Online">False: viene de una sesión guardada y su dispositivo no está; espera.</param>
 /// <param name="HadMarker">Tuvo su marca (sesión guardada): solo se le reconoce por ella.</param>
 /// <param name="Adopted">Su sesión es la de la marca que ya tenía (de otro arranque): la marca ya está.</param>
-internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false, bool Online = true, bool HadMarker = false) : IFact;
+internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false, bool Online = true, bool HadMarker = false, DeviceIdentity? Identity = null) : IFact;
 
 /// <summary>Un destino desconectado es el dispositivo que llega a esa raíz: lo reengancha quien lleva la conexión.</summary>
 internal sealed record TargetReclaimed(TargetId Id, string Root, ReconnectHow How) : IFact;
@@ -77,6 +77,12 @@ internal sealed record AliasChanged(TargetId Target) : IFact;
 
 /// <summary>El alias de un destino (null: sin alias).</summary>
 internal sealed record GetAlias(TargetId Target) : IRequest<string?>;
+
+/// <summary>Lo que el cliente quiere anotar de un destino (nombre, tipo…). El motor no lo mira: va al historial.</summary>
+internal sealed record SetLabels(TargetId Target, IReadOnlyDictionary<string, string> Labels) : ICommand;
+
+/// <summary>Las etiquetas de un destino cambiaron.</summary>
+internal sealed record TargetLabeled(TargetId Target, IReadOnlyDictionary<string, string> Labels) : IFact;
 
 /// <summary>Cambia la prioridad de un destino: con más, su lector lo atiende antes. Por defecto 0.</summary>
 internal sealed record SetPriority(TargetId Target, int Priority) : ICommand;

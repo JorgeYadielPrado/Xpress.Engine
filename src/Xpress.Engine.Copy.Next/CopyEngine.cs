@@ -225,6 +225,11 @@ internal sealed class CopyEngine : IAsyncDisposable
         await _parts.Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
         await _parts.Inbox.AskAsync(new CloseJobs()).ConfigureAwait(false);
         await _parts.Coordinator.DisposeAsync().ConfigureAwait(false);
+        if (_parts.History is { } history)
+        {
+            // Todo lo que pasó ya está encolado. Con su disco colgado se cierra igual.
+            await Task.WhenAny(history.DisposeAsync().AsTask(), Task.Delay(CloseLimit, _time)).ConfigureAwait(false);
+        }
         _parts.Events.Complete();
         _parts.Blocks.Clear();
         _parts.Closing.Dispose();

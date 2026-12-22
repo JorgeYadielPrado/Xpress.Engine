@@ -18,7 +18,7 @@ internal sealed class OldEngine : IEngineUnderTest
             DeviceProbe = setup.Unplugged is { } unplugged ? new Unpluggable(unplugged) : null,
         };
         var options = new Old.EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
-        if (setup.JournalPath is { } journal) options = options with { Storage = new() { JournalPath = journal } };
+        if (setup.JournalPath is not null || setup.HistoryDir is not null) options = options with { Storage = new() { JournalPath = setup.JournalPath, HistoryDir = setup.HistoryDir } };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.Memory is { } m)
@@ -195,6 +195,11 @@ internal sealed class OldEngine : IEngineUnderTest
         return options;
     }
 
+    public void SetLabels(TargetRef target, IReadOnlyDictionary<string, string> labels) => ((Old.Target)target.Handle).Labels = new Dictionary<string, string>(labels);
+
+    public IReadOnlyList<Noted> ReadHistory(string dir) => [.. Old.DayHistory.Read(dir, DateOnly.FromDateTime(DateTime.Now))
+        .Select(e => new Noted(e.Event.ToString(), e.Path, e.Size, e.IsRecopy, e.Reason, e.Session, e.Device, e.Labels))];
+
     public Saved? ReadJournal(string path) => Old.JournalSession.Read(path) is { } s
         ? new Saved(s.Targets.Sum(t => t.Delivered.Count), s.Targets.Sum(t => t.Pending.Count), s.Targets.Sum(t => t.Failed.Count),
             s.Targets.Sum(t => t.NoRoom?.Count ?? 0), s.Moves?.Count ?? 0, s.Unfinished) : null;
@@ -273,7 +278,7 @@ internal sealed class OldEngine : IEngineUnderTest
         public static Observed Observe(Old.CopyEvent e) => e switch
         {
             Old.FileSkipped s => new Observed("FileSkipped", s.Code.ToString(), s.Transfer.SourcePath, s.Reason),
-            Old.FileCompleted c => new Observed("FileCompleted", null, c.Transfer.SourcePath, null),
+            Old.FileCompleted c => new Observed("FileCompleted", c.IsRecopy ? "Recopy" : null, c.Transfer.SourcePath, null),
             Old.FileFailed f => new Observed("FileFailed", f.Code.ToString(), f.Transfer.SourcePath, f.Reason),
             Old.FileRetrying r => new Observed("FileRetrying", r.Code.ToString(), r.Transfer.SourcePath, r.Reason),
             Old.FileRequeued q => new Observed("FileRequeued", q.Code.ToString(), q.Transfer.SourcePath, q.Reason),

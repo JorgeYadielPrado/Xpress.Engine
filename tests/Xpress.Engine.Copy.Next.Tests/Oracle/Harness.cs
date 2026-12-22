@@ -43,6 +43,9 @@ public sealed record EngineSetup
     /// <summary>Dónde guarda el motor su sesión mientras copia (null: no la guarda).</summary>
     public string? JournalPath { get; init; }
 
+    /// <summary>Carpeta del historial (null: no se guarda).</summary>
+    public string? HistoryDir { get; init; }
+
     /// <summary>La papelera: recibe cada ruta que se quita (si lanza, no se quitó). Null, el motor no tiene.</summary>
     public Action<string>? RecycleBin { get; init; }
 
@@ -130,6 +133,9 @@ public sealed record TargetSetup
 
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
 public enum Layout { Preserve, KeepFolder, NoStructure, TopFolder, OnlyFiles, CustomFolder }
+
+/// <summary>Una línea del historial.</summary>
+public sealed record Noted(string Event, string Path, long Size, bool IsRecopy, string? Reason, Guid Session, IReadOnlyDictionary<string, string> Device, IReadOnlyDictionary<string, string> Labels);
 
 /// <summary>Cuánto hay de cada cosa en un diario, sumando sus destinos.</summary>
 public sealed record Saved(int Delivered, int Pending, int Failed, int NoRoom, int Moves, bool Unfinished);
@@ -282,6 +288,12 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Lo que dice un diario escrito por este motor (null: no hay, o está dañado).</summary>
     Saved? ReadJournal(string path);
+
+    /// <summary>Lo que el cliente anota de un destino en el historial.</summary>
+    void SetLabels(TargetRef target, IReadOnlyDictionary<string, string> labels);
+
+    /// <summary>El historial de hoy de una carpeta.</summary>
+    IReadOnlyList<Noted> ReadHistory(string dir);
 
     /// <summary>Sigue la sesión de un diario escrito por este motor.</summary>
     Task<IJobUnderTest> RestoreAsync(string path);

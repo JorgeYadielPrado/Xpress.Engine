@@ -68,6 +68,13 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// <summary>Su alias (null: sin alias).</summary>
     public Task<string?> AliasAsync() => _inbox.AskAsync(new GetAlias(Id));
 
+    /// <summary>Lo que quieras anotar de él en el historial (nombre, tipo…). El motor no lo mira.</summary>
+    public void SetLabels(IReadOnlyDictionary<string, string> labels)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        _inbox.Post(new SetLabels(Id, new Dictionary<string, string>(labels)));
+    }
+
     // ───────── parar y seguir ─────────
 
     /// <summary>

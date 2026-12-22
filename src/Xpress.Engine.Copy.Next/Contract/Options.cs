@@ -83,6 +83,12 @@ internal sealed record EngineOptions
     /// </summary>
     public string? JournalPath { get; init; }
 
+    /// <summary>
+    /// Carpeta del historial: un fichero por día (<see cref="DayHistory"/>) con lo copiado, fallido, borrado y movido.
+    /// Null, no se guarda (por defecto).
+    /// </summary>
+    public string? HistoryDir { get; init; }
+
     /// <summary>Los tiempos de las sondas (<see cref="EngineTimings"/>).</summary>
     public EngineTimings Timings { get; init; } = new();
 
@@ -107,6 +113,9 @@ internal sealed record EngineServices
 
     /// <summary>Dónde se guarda la sesión mientras copia (manda sobre <see cref="EngineOptions.JournalPath"/>).</summary>
     public IJournalStore? Journal { get; init; }
+
+    /// <summary>Dónde va el historial (manda sobre <see cref="EngineOptions.HistoryDir"/>). Quien lo da, lo cierra.</summary>
+    public IHistorySink? History { get; init; }
 
     /// <summary>La papelera, para mover con <see cref="SourceRemoval.Recycle"/>. Por defecto, ninguna.</summary>
     public IRecycleBin? RecycleBin { get; init; }

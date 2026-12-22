@@ -533,7 +533,21 @@ Ante la duda (el disco no contesta o se fue), sigue contando.
 | `RecopyTests` (borrar y volver a tirar) | `Dropped_again_while_…`, `What_another_program_deleted_…` |
 
 **Diferencia con el motor viejo:** allí el destino se paraba a mitad del fichero mientras se borraba; aquí termina el
-que escribe. **Pendiente:** el «no se cobra dos veces» de `RecopyTests` va con la foto y el historial (F11).
+que escribe. **Pendiente:** el «no se cobra dos veces» de `RecopyTests` hecho en F11a.
+
+## F11, primera parte (F11a): el historial («Hoy»)
+
+`EngineOptions.HistoryDir`: un fichero por día, con las mismas líneas que el motor viejo. **History** solo mira hechos;
+nadie depende de él. Que una ruta no se entregue (ni se cobre) dos veces lo sabe **Inventory** (`FileDelivered.IsRecopy`),
+también tras seguir una sesión guardada, y sale en `FileCompleted.IsRecopy` y en el historial.
+
+| Test viejo | Aquí |
+|---|---|
+| `HistoryTests` | `HistoryScenarios` (los dos motores) y `HistorySinkTests` |
+| `RecopyTests`, lo de cobrar una vez | `A_path_is_delivered_once_…`, `It_is_still_delivered_once_after_a_saved_session` |
+
+**Diferencias:** si falla el disco del historial, las líneas esperan (el viejo perdía las de ese momento). Las etiquetas
+(`CopyTarget.SetLabels`) no se guardan en la sesión: el cliente las vuelve a dar.
 
 ## Pendiente de medir: 2 GB a 3 discos
 

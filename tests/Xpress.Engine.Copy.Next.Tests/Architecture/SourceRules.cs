@@ -45,8 +45,9 @@ internal static partial class SourceRules
         ["ChangeStarted"] = ["Pause", "AlreadyThere"],
         // Y al acabar, además, NoRoom mira si quedó sitio.
         ["ChangeEnded"] = ["Pause", "AlreadyThere", "NoRoom"],
-        // Lo que borró o movió una tirada: la cuenta de lo entregado, la de la tirada y los avisos. Los demás escuchan DeliveredChanged.
-        ["TargetSynced"] = ["Inventory", "Jobs", "Notify"],
+        // Lo que borró o movió una tirada: la cuenta de lo entregado, la de la tirada, los avisos y el historial (que
+        // anotan también lo que no era de la sesión). Los demás escuchan DeliveredChanged.
+        ["TargetSynced"] = ["Inventory", "Jobs", "Notify", "History"],
     };
 
     /// <summary>

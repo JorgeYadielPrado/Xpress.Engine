@@ -8,6 +8,9 @@ internal sealed class TargetInventory
 {
     private readonly Dictionary<string, (long Length, string Source, DateTime? LastWriteUtc, long Version)> _delivered = new(Paths.Comparer);
 
+    // Las rutas que se copiaron alguna vez en la sesión, sigan ahí o no: una ruta no se entrega dos veces.
+    private readonly HashSet<string> _copied = new(Paths.Comparer);
+
     private long _version;
 
     public long Bytes { get; private set; }
@@ -27,6 +30,12 @@ internal sealed class TargetInventory
         if (_delivered.Remove(relative, out var gone)) Bytes -= gone.Length;
     }
 
+    /// <summary>Se copió hacia esa ruta. Contesta si es la primera vez en la sesión.</summary>
+    public bool FirstCopy(string relative) => _copied.Add(relative);
+
+    /// <summary>Lo que se copió y ya no está: al seguir la sesión, volver a copiarlo no es una entrega nueva.</summary>
+    public IReadOnlyList<string> CopiedAndGone() => [.. _copied.Where(c => !_delivered.ContainsKey(c))];
+
     /// <summary>Lo entregado en esas rutas o dentro de ellas (null: todo).</summary>
     public IReadOnlyList<Present> At(IReadOnlyList<string>? items)
     {
@@ -44,6 +53,7 @@ internal sealed class TargetInventory
         var renamed = moved.Where(m => IsStill(m.What)).Select(m => (m.What.Relative, m.To, Entry: _delivered[m.What.Relative])).ToList();
         foreach (var file in left) Forget(file.Path);
         foreach (var move in renamed) Forget(move.Relative);
+        foreach (var move in renamed.Where(m => _copied.Contains(m.Relative))) _copied.Add(move.To);   // es el mismo, en otra ruta
         foreach (var move in renamed) Deliver(move.To, move.Entry.Length, move.Entry.Source, move.Entry.LastWriteUtc);
         return (left, [.. renamed.Select(m => new SyncMove(m.Relative, m.To, m.Entry.Length))]);
     }

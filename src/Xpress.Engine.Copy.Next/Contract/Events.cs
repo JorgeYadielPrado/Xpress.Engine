@@ -11,7 +11,8 @@ internal abstract record CopyEvent(DateTimeOffset At);
 
 internal sealed record FileStarted(DateTimeOffset At, TransferInfo Transfer) : CopyEvent(At);
 
-internal sealed record FileCompleted(DateTimeOffset At, TransferInfo Transfer) : CopyEvent(At);
+/// <param name="IsRecopy">Esa ruta ya se había copiado a ese destino en la sesión: no es una entrega nueva (no se cobra otra vez).</param>
+internal sealed record FileCompleted(DateTimeOffset At, TransferInfo Transfer, bool IsRecopy = false) : CopyEvent(At);
 
 /// <param name="Reason">El texto, en el idioma del motor.</param>
 internal sealed record FileSkipped(DateTimeOffset At, TransferInfo Transfer, ReasonCode Code, string Reason) : CopyEvent(At);
