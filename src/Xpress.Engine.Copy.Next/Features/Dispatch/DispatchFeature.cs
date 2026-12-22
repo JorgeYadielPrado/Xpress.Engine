@@ -291,6 +291,10 @@ internal sealed class DispatchFeature(MemoryProfile memory, int chunk)
         var joining = entry.Members
             .Select(id => _state.Transfers[id])
             .Where(w => w.Route == Route.Shared && CanJoinRead(_state.Targets[w.Info.TargetId], name))
+            // Un destino, un carril por lectura: el mismo origen a dos rutas suyas va en dos lecturas. Escribe
+            // de una en una, así que el segundo carril se llenaría esperando al primero, el lector esperaría a
+            // que se vaciara, y el primero al lector: colgados los tres.
+            .DistinctBy(w => w.Info.TargetId)
             .ToList();
         var caps = joining.Select(w => memory.CapOf(_state.Targets[w.Info.TargetId].Config, chunk)).ToList();
         if (ReadRamRules.Plan(memory, chunk, _freeRam, _state.Reserved, entry.Length, caps) is not { } plan) return;

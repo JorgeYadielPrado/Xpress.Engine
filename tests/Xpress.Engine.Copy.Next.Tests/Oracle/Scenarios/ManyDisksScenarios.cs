@@ -115,4 +115,29 @@ public sealed class ManyDisksScenarios
             Assertions.NoPartials(dst.Path);
         }
     }
+
+    // El mismo fichero a dos sitios del mismo disco (la carpeta y, suelto, uno de los suyos). El nuevo se
+    // colgaba: los dos carriles iban en la misma lectura y se esperaban entre ellos (lo encontró el caos).
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task The_same_file_to_two_places_of_the_same_disk_never_hangs(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        var big = src.File("Show/grande.bin", 20 * 1024 * 1024, seed: 1);
+        await using var engine = engines.Create(new EngineSetup { SharedChunk = 64 * 1024, Memory = new MemorySetup { SharedRam = 1024 * 1024, KeepFreeRam = 0 } });
+        TargetRef[] targets = [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path)];
+        engine.PauseAll();
+        var folder = engine.Copy([Path.GetDirectoryName(big)!], targets);
+        var loose = engine.Copy([big], targets);
+        await Task.Delay(300, Ct);
+        engine.ResumeAll();
+
+        await Task.WhenAll(folder.Completion, loose.Completion).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        foreach (var root in new[] { a.Path, b.Path })
+        {
+            Assertions.SameFile(big, Path.Combine(root, "Show", "grande.bin"));
+            Assertions.SameFile(big, Path.Combine(root, "grande.bin"));
+        }
+    }
 }
