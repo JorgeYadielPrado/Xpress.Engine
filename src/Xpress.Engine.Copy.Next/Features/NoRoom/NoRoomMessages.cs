@@ -42,7 +42,7 @@ internal sealed record MeasureDue : ICommand;
 internal sealed record GetNoRoom(TargetId Target) : IRequest<IReadOnlyList<NoRoomItem>>;
 
 /// <summary>Vuelve a planificar lo que no cupo, en la tirada <paramref name="Job"/>. Contesta false si no había nada.</summary>
-internal sealed record RequeueNoRoom(TargetId Target, JobId Job) : IRequest<bool>;
+internal sealed record RequeueNoRoom(TargetId Target, JobId Job, IReadOnlyCollection<TransferId>? Only = null) : IRequest<bool>;
 
 /// <summary>Vacía la lista de un destino. Contesta cuántos había.</summary>
 internal sealed record ClearNoRoom(TargetId Target) : IRequest<int>;

@@ -155,10 +155,11 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// Vuelve a planificar lo que no cupo, en una tirada nueva: lo que siga sin caber vuelve a la lista. Null
     /// si no había nada.
     /// </summary>
-    public async Task<CopyJob?> RequeueNoRoomAsync()
+    /// <param name="only">Solo estos (<see cref="NoRoomItem.Id"/>); null, todos. Entran en el orden de la lista.</param>
+    public async Task<CopyJob?> RequeueNoRoomAsync(IEnumerable<TransferId>? only = null)
     {
         var job = _jobs.Open();
-        if (await _inbox.AskAsync(new RequeueNoRoom(Id, job.Id)).ConfigureAwait(false)) return job;
+        if (await _inbox.AskAsync(new RequeueNoRoom(Id, job.Id, only?.ToHashSet())).ConfigureAwait(false)) return job;
         _jobs.Discard(job);
         return null;
     }

@@ -101,8 +101,8 @@ internal sealed class OldEngine : IEngineUnderTest
     public Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target) =>
         Task.FromResult<IReadOnlyList<WorkRow>>([.. Work(target).GetNoRoom().Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))]);
 
-    public Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target) =>
-        Task.FromResult<IJobUnderTest?>(Work(target).RequeueNoRoom() is { } job ? new Job(job) : null);
+    public Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target, string? onlyPath = null) =>
+        Task.FromResult<IJobUnderTest?>(Work(target).RequeueNoRoom(onlyPath is null ? null : Work(target).GetNoRoom().Where(i => i.Path == onlyPath).Select(i => i.Id)) is { } job ? new Job(job) : null);
 
     public Task<int> ClearNoRoomAsync(TargetRef target) => Task.FromResult(Work(target).ClearNoRoom());
 

@@ -127,6 +127,25 @@ public sealed class NoRoomScenarios
         Assert.Empty(await engine.NoRoomAsync(b));
     }
 
+    // Se elige cuál: ese entra aunque vaya detrás, y los demás siguen esperando.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Only_the_chosen_one_is_requeued(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, 100_000, 500_000, 200_000);
+        var disk = new Disk(450_000);
+        await using var engine = engines.Create(new EngineSetup { FreeSpace = disk.Free });
+        var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { ManualNoRoom = true });
+        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal([Rel(1), Rel(2)], await Waiting(engine, target));
+
+        var job = await engine.RequeueNoRoomAsync(target, Rel(2));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await job!.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal([Rel(1)], await Waiting(engine, target));
+        Assert.Null(await engine.RequeueNoRoomAsync(target, "no está"));
+    }
+
     // Flujo 2, a mano: entra lo que ahora cabe y el resto vuelve a la lista.
     [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
     public async Task Requeue_by_hand_copies_what_now_fits(EngineFactory engines)

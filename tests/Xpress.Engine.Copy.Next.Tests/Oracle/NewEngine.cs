@@ -81,8 +81,12 @@ internal sealed class NewEngine : IEngineUnderTest
     public async Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target) =>
         [.. (await ((CopyTarget)target.Handle).NoRoomAsync()).Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))];
 
-    public async Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target) =>
-        await ((CopyTarget)target.Handle).RequeueNoRoomAsync() is { } job ? new Job(job) : null;
+    public async Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target, string? onlyPath = null)
+    {
+        var handle = (CopyTarget)target.Handle;
+        var only = onlyPath is null ? null : (await handle.NoRoomAsync()).Where(i => i.Path == onlyPath).Select(i => i.Id);
+        return await handle.RequeueNoRoomAsync(only) is { } job ? new Job(job) : null;
+    }
 
     public Task<int> ClearNoRoomAsync(TargetRef target) => ((CopyTarget)target.Handle).ClearNoRoomAsync();
 

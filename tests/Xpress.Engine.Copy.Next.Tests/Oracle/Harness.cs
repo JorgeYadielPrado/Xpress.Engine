@@ -341,7 +341,7 @@ public interface IEngineUnderTest : IAsyncDisposable
     Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target);
 
     /// <summary>Vuelve a planificar lo que no cupo; null si no había nada.</summary>
-    Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target);
+    Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target, string? onlyPath = null);
 
     /// <summary>Vacía la lista de lo que no cupo. Contesta cuántos había.</summary>
     Task<int> ClearNoRoomAsync(TargetRef target);

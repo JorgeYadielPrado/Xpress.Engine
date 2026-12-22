@@ -72,7 +72,7 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
         });
         routes.Request<GetNoRoom, IReadOnlyList<NoRoomItem>>((r, _) => targets.Find(r.Target) is { } t
             ? [.. t.Room.Listed.Select(e => new NoRoomItem(e.Id, e.Relative, e.Source, e.Length))] : []);
-        routes.Request<RequeueNoRoom, bool>((r, turn) => targets.Find(r.Target) is { } t && Requeue(t, r.Job, auto: false, turn));
+        routes.Request<RequeueNoRoom, bool>((r, turn) => targets.Find(r.Target) is { } t && Requeue(t, r.Job, auto: false, turn, r.Only));
         routes.Request<ClearNoRoom, int>(OnClear);
     }
 
@@ -173,9 +173,10 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
             Requeue(target, ids.Next(), auto: true, turn);
     }
 
-    private static bool Requeue(Target target, JobId job, bool auto, Turn turn)
+    /// <param name="only">Solo estos, en el orden de la lista (null: todos).</param>
+    private static bool Requeue(Target target, JobId job, bool auto, Turn turn, IReadOnlyCollection<TransferId>? only = null)
     {
-        List<NoRoomEntry> entries = [.. target.Room.Listed];
+        List<NoRoomEntry> entries = [.. target.Room.Listed.Where(e => only?.Contains(e.Id) != false)];
         if (entries.Count == 0) return false;
         foreach (var entry in entries) entry.Requeuing = job;
         turn.Publish(new FixedToPlan(job, [target.Id], [.. entries.Select(e => new FixedFile(e.Source, e.Relative))], new CopyOptions()));
