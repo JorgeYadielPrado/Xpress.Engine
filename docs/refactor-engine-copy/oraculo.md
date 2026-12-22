@@ -610,6 +610,14 @@ disco de origen. Con 64 o más de un destino en pausa, lleno o desconectado, los
 destino tiene lo suyo en su orden (`VolumeQueue`):
 `DispatchTests.A_long_queue_of_a_stopped_target_never_hides_the_work_of_another`.
 
+## Un fichero se leía dos veces al empezar (corregido el 22-12-2026)
+
+Antes del primer fichero se deja la marca en cada disco, y cada uno acaba cuando le toca. El primero en acabar arrancaba la
+lectura solo, y los demás obligaban a leer el fichero otra vez: 586 trozos en vez de 293 y más de 3 GB en RAM con un fichero
+de 2 GB a 3 discos. El viejo lo lee una vez. Las medidas de velocidad anteriores del nuevo a varios discos llevaban ese
+trabajo doble, tapado por la caché del sistema: no valen. Ahora el lector espera a los que solo les falta su marca.
+`ManyDisksScenarios.A_file_for_three_new_disks_is_read_once` cuenta los trozos en los dos motores.
+
 ## Poca RAM libre en el equipo
 
 Con menos de 1 GB libre, los dos motores se paraban 100 ms en cada trozo: 700 MB a 3 discos tardaban 25 s en el viejo y

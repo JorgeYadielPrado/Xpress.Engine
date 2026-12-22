@@ -71,6 +71,9 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         {
             if (state.Transfers[member.Id].Route != Route.Shared) continue;
             total++;
+            // Los destinos se preparan a la vez y cada uno acaba cuando le toca: empezar con el primero sería leer el
+            // fichero otra vez para los demás.
+            if (state.IsAboutToStart(member.Target)) return default;
             var slot = state.Targets[member.Target];
             if (!canJoin(slot)) continue;
             ready++;

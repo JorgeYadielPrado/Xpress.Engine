@@ -262,6 +262,20 @@ public sealed class DispatchTests
         Assert.Equal(("W", "/W/v/b.mkv"), (rig.Reads[2].Volume, rig.Reads[2].Source));
     }
 
+    // Cada disco acaba de prepararse cuando le toca. El lector los espera: si no, leería el fichero una vez por cada uno.
+    [Fact]
+    public async Task A_file_waits_for_the_targets_that_are_about_to_be_ready()
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 3);
+        rig.Prepare(1, 2, 3);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2, 3]));
+        await rig.ReadyAsync(1);
+        await rig.ReadyAsync(3);
+        Assert.Empty(rig.Reads);
+        await rig.ReadyAsync(2);
+        Assert.Equal([1, 2, 3], Assert.Single(rig.Reads).Lanes.Select(l => l.Target.Value));
+    }
+
     // Un lector vive mientras tiene qué leer: con el último fichero desaparece, y con otro nace de nuevo.
     [Fact]
     public void A_reader_exists_only_while_it_has_something_to_read()
@@ -296,7 +310,9 @@ public sealed class DispatchTests
             public string? RootOf(TargetId id) => $"/t{id.Value}";
             public HashSet<TargetId> Stopped { get; } = [];
             public bool IsConnected(TargetId id) => true;
-            public bool CanStart(TargetId id) => !Stopped.Contains(id);
+            public HashSet<TargetId> AboutToStart { get; } = [];
+            public bool CanStart(TargetId id) => !Stopped.Contains(id) && !AboutToStart.Contains(id);
+            public bool IsAboutToStart(TargetId id) => AboutToStart.Contains(id);
         }
 
         private readonly Places _places = new();
@@ -352,6 +368,15 @@ public sealed class DispatchTests
         public Task PauseReaderAsync(string volume, bool paused) => SendAsync(new ReaderChanged(volume, paused, 1, []));
 
         public Task RequeueAsync(TransferId id) => SendAsync(new TransferRequeued(_infos[id]));
+
+        /// <summary>A esos solo les falta su marca.</summary>
+        public void Prepare(params int[] targets) => _places.AboutToStart.UnionWith(targets.Select(t => new TargetId(t)));
+
+        public Task ReadyAsync(int target)
+        {
+            _places.AboutToStart.Remove(new TargetId(target));
+            return SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: true, MustStop: false)]));
+        }
 
         public Task StopAsync(int target)
         {

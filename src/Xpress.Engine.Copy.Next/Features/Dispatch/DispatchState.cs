@@ -82,6 +82,9 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     /// <summary>Dónde escribe un destino ahora.</summary>
     public string RootOf(TargetId id) => places.RootOf(id)!;
 
+    /// <summary>En un momento podrá empezar.</summary>
+    public bool IsAboutToStart(TargetId id) => places.IsAboutToStart(id);
+
     public MemoryProfile Memory { get; set; } = memory;
 
     /// <summary>La RAM libre del sistema, si se sabe.</summary>

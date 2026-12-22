@@ -10,6 +10,9 @@ internal interface ITargetPlaces
 
     /// <summary>Se le puede dar un fichero nuevo.</summary>
     bool CanStart(TargetId id);
+
+    /// <summary>Solo le falta que se acabe de escribir su marca: en un momento podrá empezar.</summary>
+    bool IsAboutToStart(TargetId id);
 }
 
 /// <summary>Qué va hacia cada destino.</summary>
@@ -54,6 +57,8 @@ internal sealed class TargetRegistry : ITargetPlaces, ITargetWork, ITargetConten
     public bool IsConnected(TargetId id) => Find(id) is { IsConnected: true };
 
     public bool CanStart(TargetId id) => Find(id) is { Gate.CanStartFile: true };
+
+    public bool IsAboutToStart(TargetId id) => Find(id) is { Mark.IsWriting: true } target && (target.Gate with { Unmarked = false }).CanStartFile;
 
     public IReadOnlyCollection<string> GoingTo(TargetId id) => Find(id)?.Work.GoingTo ?? [];
 

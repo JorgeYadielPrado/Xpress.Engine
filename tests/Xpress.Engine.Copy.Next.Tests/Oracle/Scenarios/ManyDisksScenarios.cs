@@ -164,4 +164,27 @@ public sealed class ManyDisksScenarios
         Assert.Equal(1, await WritesAsync(20_000_000, "entero"));
         Assert.True(await WritesAsync(1_000_000, "trozos") > 1);
     }
+
+    // Un fichero para varios discos se lee una sola vez, también al empezar, cuando a cada uno se le deja su marca.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task A_file_for_three_new_disks_is_read_once(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        using var c = new TempDir("c");
+        const int Chunk = 64 * 1024;
+        var file = src.File("grande.bin", 100L * Chunk);
+        for (var round = 0; round < 5; round++)
+        {
+            var tap = new IoTap();
+            await using var engine = engines.Create(new EngineSetup { SharedChunk = Chunk, Tap = tap });
+            List<TargetRef> targets = [];
+            foreach (var disk in new[] { a, b, c })
+                targets.Add(await engine.AddTargetAsync(Directory.CreateDirectory(Path.Combine(disk.Path, $"{round}")).FullName, new TargetSetup { SmallFilesShared = true }));
+            var outcome = await engine.Copy([file], targets).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            Assert.Equal(new Outcome(3, 0, 0, 0), outcome);
+            Assert.Equal(100, tap.Reads);
+        }
+    }
 }
