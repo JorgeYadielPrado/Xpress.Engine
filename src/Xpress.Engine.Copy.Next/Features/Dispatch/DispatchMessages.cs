@@ -3,7 +3,7 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 
 /// <summary>
-/// El lector de un volumen terminó de leer su fichero (lo leído puede seguir escribiéndose): puede
-/// empezar otro.
+/// Una lectura compartida (<c>ReadShared</c>) terminó de leer su fichero: lo leído puede seguir escribiéndose, pero su
+/// lector puede empezar otro.
 /// </summary>
-internal sealed record SharedReadDone(string Volume) : ICommand;
+internal sealed record SharedReadDone(long Read) : ICommand;

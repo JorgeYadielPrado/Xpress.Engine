@@ -18,6 +18,7 @@ internal sealed record SourceFile(string Path, string Text)
     /// </summary>
     public bool IsRules => Path.EndsWith("Rules.cs", StringComparison.Ordinal)
         || Path.EndsWith("State.cs", StringComparison.Ordinal)
+        || Path.EndsWith("Turns.cs", StringComparison.Ordinal)
         || Path.EndsWith("Feature.cs", StringComparison.Ordinal);
 }
 

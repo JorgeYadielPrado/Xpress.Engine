@@ -68,7 +68,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Attem
         {
             foreach (var lane in lanes) lane.Close(stamp, failure);
             pool.ReadEnded();
-            io.Inbox.Post(new SharedReadDone(read.Volume));
+            io.Inbox.Post(new SharedReadDone(read.Id));
         }
     }
 

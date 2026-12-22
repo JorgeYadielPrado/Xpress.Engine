@@ -1,0 +1,46 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next.Features.Dispatch;
+
+/// <summary>
+/// El turno de cada destino que copia por su cuenta: los pequeños de cada uno (copia directa) y todo lo de un destino
+/// aislado. De uno en uno, y nunca mientras escribe algo de una lectura compartida.
+/// </summary>
+internal sealed class TargetTurns(DispatchState state)
+{
+    public void Run(Turn turn)
+    {
+        foreach (var (id, slot) in state.Targets)
+        {
+            if (!slot.IsFree) continue;
+            var next = slot.Config.Read == ReadMode.Isolated ? slot.Own.Next(_ => true) : NextSmall(id);
+            if (next is { } found) Start(state.Transfers[found], slot, turn);
+        }
+    }
+
+    /// <summary>De lo primero que espera en cada volumen, el pequeño que va antes.</summary>
+    private TransferId? NextSmall(TargetId target)
+    {
+        (SourceEntry Entry, TransferId Id)? best = null;
+        foreach (var volume in state.Volumes.Values)
+            foreach (var entry in volume.FirstOf(target, PickRules.Window))
+            {
+                if (best is { } current && PickRules.CompareDirect(entry, current.Entry) >= 0) continue;
+                var mine = entry.Members.Find(m => m.Target == target && state.Transfers[m.Id].Route == Route.Direct);
+                if (mine != default) best = (entry, mine.Id);
+            }
+        return best?.Id;
+    }
+
+    private void Start(Waiting waiting, TargetSlot slot, Turn turn)
+    {
+        var info = waiting.Info;
+        state.Dequeue(waiting);
+        state.Running.Add(info.Id);
+        slot.Busy = true;
+        turn.Publish(new TransferStarted(info));
+        turn.Run(new WriteFile(info.Id, info.TargetId, slot.Root, info.SourcePath, info.DestinationPath));
+    }
+}

@@ -12,10 +12,13 @@ internal readonly record struct ReadOption(SourceEntry Entry, int Priority, bool
 /// </summary>
 internal static class PickRules
 {
+    /// <summary>Cuánto de lo que espera cada destino se mira al elegir: elegir no recorre la cola entera.</summary>
+    public const int Window = 64;
+
     /// <summary>El orden en que los destinos libres toman sus copias directas (la prioridad no cuenta: cada uno copia lo suyo).</summary>
     public static int CompareDirect(SourceEntry a, SourceEntry b)
     {
-        var first = FirstKey(a).CompareTo(FirstKey(b));
+        var first = FirstKey(a.FirstOrder).CompareTo(FirstKey(b.FirstOrder));
         if (first != 0) return first;
         var fanout = b.Fanout.CompareTo(a.Fanout);
         return fanout != 0 ? fanout : a.First.Value.CompareTo(b.First.Value);
@@ -24,7 +27,7 @@ internal static class PickRules
     /// <summary>Si <paramref name="a"/> se lee antes que <paramref name="b"/>.</summary>
     public static bool Beats(ReadOption a, ReadOption b)
     {
-        var first = FirstKey(a.Entry).CompareTo(FirstKey(b.Entry));
+        var first = FirstKey(a.Entry.FirstOrder).CompareTo(FirstKey(b.Entry.FirstOrder));
         if (first != 0) return first < 0;
         if (a.Priority != b.Priority) return a.Priority > b.Priority;
         if (a.AllReady != b.AllReady) return a.AllReady;
@@ -32,5 +35,6 @@ internal static class PickRules
         return a.Entry.First.Value < b.Entry.First.Value;
     }
 
-    private static long FirstKey(SourceEntry entry) => entry.FirstOrder == 0 ? long.MaxValue : entry.FirstOrder;
+    /// <summary>Lo no pedido va detrás de todo lo pedido.</summary>
+    public static long FirstKey(long firstOrder) => firstOrder == 0 ? long.MaxValue : firstOrder;
 }

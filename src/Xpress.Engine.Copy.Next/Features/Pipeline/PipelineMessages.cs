@@ -19,12 +19,13 @@ internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, str
 /// carril por destino, que lo escribe en su turno). Al acabar de leer manda <c>SharedReadDone</c>; cada
 /// carril contesta por su cuenta con <c>WriteFinished</c> o <c>WriteFailed</c>.
 /// </summary>
+/// <param name="Volume">El disco del que se lee.</param>
 /// <param name="Budget">
 /// Trozos de RAM reservados para esta lectura antes de empezarla: nunca tiene más en uso, y solo espera
 /// a que sus propios carriles los suelten (nunca a la RAM de otra lectura).
 /// </param>
 /// <param name="KeepFreeRam">RAM del sistema que no se ocupa: con menos libre, el lector espera a sus carriles.</param>
-internal sealed record ReadShared(string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam) : IEffect;
+internal sealed record ReadShared(long Id, string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam) : IEffect;
 
 /// <summary>Cortar ya todo lo que un destino escribe o tiene encadenado (pausa en el acto).</summary>
 internal sealed record StopTarget(TargetId Target) : IEffect;

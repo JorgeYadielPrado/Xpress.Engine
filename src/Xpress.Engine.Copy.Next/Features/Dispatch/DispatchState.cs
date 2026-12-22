@@ -22,8 +22,8 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     public string Root { get; set; } = root;
     public TargetConfig Config { get; } = config;
 
-    /// <summary>Lo suyo propio en espera (solo destinos aislados), en orden de llegada.</summary>
-    public LinkedList<TransferId> Own { get; } = new();
+    /// <summary>Lo suyo en espera (solo destinos aislados).</summary>
+    public OwnQueue Own { get; } = new();
 
     /// <summary>Su prioridad: con más, el lector lo atiende antes.</summary>
     public int Priority { get; set; }
@@ -34,7 +34,7 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     /// <summary>Copiando un fichero por su cuenta (directa o aislada): no empieza otro.</summary>
     public bool Busy { get; set; }
 
-    /// <summary>Está en la lectura en curso de algún lector: no entra en otra hasta que acabe.</summary>
+    /// <summary>Está en una lectura en curso: no entra en otra hasta que acabe.</summary>
     public bool InRead { get; set; }
 
     /// <summary>Carriles recibidos de lecturas compartidas que aún no terminó de escribir.</summary>
@@ -43,106 +43,30 @@ internal sealed class TargetSlot(string root, TargetConfig config)
     /// <summary>Bytes de esos carriles: con su RAM llena (<see cref="MemoryProfile.CapOf"/>), no entra en más lecturas.</summary>
     public long LaneBytes { get; set; }
 
+    /// <summary>No tiene nada entre manos ni leyéndose para él.</summary>
+    public bool IsFree => CanStart && !Busy && !InRead && Lanes == 0;
 }
 
-/// <summary>Una lectura compartida con RAM reservada: la devuelve cuando el lector acabó y todos sus carriles también.</summary>
-internal sealed class ActiveRead(int budget, int lanes)
+/// <summary>Una lectura compartida. Su RAM vuelve cuando el lector acabó y todos sus carriles también.</summary>
+/// <param name="disk">El disco del que lee.</param>
+internal sealed class ActiveRead(long id, string disk, int budget, IReadOnlyList<TargetId> targets)
 {
+    public long Id { get; } = id;
+    public string Disk { get; } = disk;
     public int Budget { get; } = budget;
-    public int OpenLanes { get; set; } = lanes;
+    public IReadOnlyList<TargetId> Targets { get; } = targets;
+    public int OpenLanes { get; set; } = targets.Count;
     public bool ReadDone { get; set; }
 }
 
-/// <summary>Un fichero de origen en espera y los destinos que lo esperan.</summary>
-internal sealed class SourceEntry(string path, long length, TransferId first)
-{
-    public string Path { get; } = path;
-    public long Length { get; } = length;
-
-    /// <summary>La primera transferencia que la trajo: su sitio en el orden de llegada.</summary>
-    public TransferId First { get; } = first;
-    public List<TransferId> Members { get; } = [];
-
-    /// <summary>A cuántos destinos va (los que llegaron a esperarlo, aunque ya hayan empezado).</summary>
-    public int Fanout { get; set; }
-
-    /// <summary>En qué orden se pidió copiarlo primero; 0 si no se pidió.</summary>
-    public long FirstOrder { get; set; }
-
-    public void Join(TransferId id)
-    {
-        Members.Add(id);
-        Fanout++;
-    }
-}
-
-/// <summary>
-/// La cola de un volumen de origen, agrupada por fichero y en orden de llegada: elegir el siguiente no
-/// recorre cada transferencia, solo las primeras entradas.
-/// </summary>
-internal sealed class VolumeQueue
-{
-    private readonly LinkedList<SourceEntry> _entries = new();
-    private readonly Dictionary<string, LinkedListNode<SourceEntry>> _byPath = new(Paths.Comparer);
-
-    /// <summary>El lector de este volumen está leyendo (nunca hay dos lecturas a la vez del mismo volumen).</summary>
-    public bool Reading { get; set; }
-
-    /// <summary>Los destinos de la lectura en curso.</summary>
-    public List<TargetId> ReadingFor { get; } = [];
-
-    /// <summary>La lectura en curso.</summary>
-    public ActiveRead? Current { get; set; }
-
-    public int Count => _entries.Count;
-
-    public LinkedListNode<SourceEntry>? First => _entries.First;
-
-    public SourceEntry Add(string path, long length, TransferId id)
-    {
-        if (_byPath.TryGetValue(path, out var node)) return node.Value;
-        var entry = new SourceEntry(path, length, id);
-        _byPath[path] = _entries.AddLast(entry);
-        return entry;
-    }
-
-    /// <summary>
-    /// Vuelve a la cola lo cortado por una pausa, en su sitio del orden de llegada: delante de la primera
-    /// entrada que llegó después (mirando solo las primeras: lo cortado estaba al frente).
-    /// </summary>
-    public SourceEntry Return(string path, long length, TransferId id, int window)
-    {
-        if (_byPath.TryGetValue(path, out var known)) return known.Value;
-        var entry = new SourceEntry(path, length, id);
-        var node = _entries.First;
-        for (var seen = 0; node is not null && seen < window && (node.Value.FirstOrder != 0 || node.Value.First.Value < id.Value); seen++)
-            node = node.Next;
-        _byPath[path] = node is null ? _entries.AddLast(entry) : _entries.AddBefore(node, entry);
-        return entry;
-    }
-
-    /// <summary>Pasa la entrada delante de todo, detrás de lo pedido primero antes que ella.</summary>
-    public void MoveFirst(SourceEntry entry, long order)
-    {
-        if (!_byPath.TryGetValue(entry.Path, out var node) || (entry.FirstOrder != 0 && entry.FirstOrder <= order)) return;
-        entry.FirstOrder = order;
-        _entries.Remove(node);
-        var at = _entries.First;
-        while (at is not null && at.Value.FirstOrder != 0 && at.Value.FirstOrder < order) at = at.Next;
-        if (at is null) _entries.AddLast(node);
-        else _entries.AddBefore(at, node);
-    }
-
-    public void RemoveMember(SourceEntry entry, TransferId id)
-    {
-        entry.Members.Remove(id);
-        if (entry.Members.Count == 0 && _byPath.Remove(entry.Path, out var node)) _entries.Remove(node);
-    }
-}
-
 /// <summary>Todo lo del reparto.</summary>
-internal sealed class DispatchState
+internal sealed class DispatchState(MemoryProfile memory)
 {
+    public MemoryProfile Memory { get; set; } = memory;
+
+    /// <summary>La RAM libre del sistema, si se sabe.</summary>
+    public long? FreeRam { get; set; }
+
     public Dictionary<TargetId, TargetSlot> Targets { get; } = [];
     public Dictionary<string, VolumeQueue> Volumes { get; } = new(Paths.Comparer);
 
@@ -152,21 +76,56 @@ internal sealed class DispatchState
     /// <summary>Las que ya empezaron a copiarse (las demás esperan en una cola).</summary>
     public HashSet<TransferId> Running { get; } = [];
 
-    /// <summary>Lo pedido copiar primero que aún espera, con el orden en que se pidió.</summary>
+    /// <summary>Lo pedido copiar primero, con el orden en que se pidió.</summary>
     public Dictionary<TransferId, long> Firsts { get; } = [];
 
-    /// <summary>Trozos del techo de RAM reservados por las lecturas que aún no la devolvieron.</summary>
-    public int Reserved { get; set; }
+    /// <summary>Las lecturas en curso, por su id.</summary>
+    public Dictionary<long, ActiveRead> Reads { get; } = [];
 
     /// <summary>La lectura de cada carril aún abierto.</summary>
     public Dictionary<TransferId, ActiveRead> LaneReads { get; } = [];
 
-    /// <summary>Dónde espera cada transferencia compartida o directa (su volumen y su entrada).</summary>
-    public Dictionary<TransferId, (VolumeQueue Volume, SourceEntry Entry)> Places { get; } = [];
+    /// <summary>Trozos del techo de RAM reservados por las lecturas que aún no la devolvieron.</summary>
+    public int Reserved { get; set; }
 
-    public VolumeQueue VolumeOf(string volume)
+    // Dónde espera cada transferencia compartida o directa (su entrada en la cola de su volumen).
+    private readonly Dictionary<TransferId, SourceEntry> _entries = [];
+
+    /// <summary>A la cola que le toca, en su sitio del orden de llegada.</summary>
+    public void Enqueue(Waiting waiting)
     {
-        if (!Volumes.TryGetValue(volume, out var queue)) Volumes[volume] = queue = new VolumeQueue();
-        return queue;
+        var id = waiting.Info.Id;
+        var first = Firsts.GetValueOrDefault(id);
+        if (waiting.Route == Route.Isolated)
+        {
+            Targets[waiting.Info.TargetId].Own.Add(waiting.Volume, id, first);
+            return;
+        }
+        if (!Volumes.TryGetValue(waiting.Volume, out var volume)) Volumes[waiting.Volume] = volume = new VolumeQueue();
+        var entry = _entries[id] = volume.Join(waiting.Info);
+        if (first != 0) volume.MoveFirst(entry, first);
+    }
+
+    /// <summary>Delante de lo suyo. Si espera un reintento, lo estará cuando vuelva a su cola.</summary>
+    public void MoveFirst(Waiting waiting, long order)
+    {
+        var id = waiting.Info.Id;
+        if (waiting.Route == Route.Isolated)
+        {
+            var own = Targets[waiting.Info.TargetId].Own;
+            if (own.Remove(waiting.Volume, id, Firsts.GetValueOrDefault(id))) own.Add(waiting.Volume, id, order);
+        }
+        else if (_entries.TryGetValue(id, out var entry)) Volumes[waiting.Volume].MoveFirst(entry, order);
+        Firsts[id] = order;
+    }
+
+    /// <summary>Fuera de su cola. Contesta si esperaba en ella.</summary>
+    public bool Dequeue(Waiting waiting)
+    {
+        var id = waiting.Info.Id;
+        if (waiting.Route == Route.Isolated) return Targets[waiting.Info.TargetId].Own.Remove(waiting.Volume, id, Firsts.GetValueOrDefault(id));
+        if (!_entries.Remove(id, out var entry)) return false;
+        Volumes[waiting.Volume].Leave(entry, id);
+        return true;
     }
 }

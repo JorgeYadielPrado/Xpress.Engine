@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
+using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -191,6 +192,19 @@ public sealed class DispatchTests
         Assert.Equal("/v/c.mkv", rig.Writes[1].Source);                // b.mkv salió de la cola: va c.mkv
     }
 
+    // Cien ficheros de un disco lleno o parado delante no tapan lo de los demás, grandes o pequeños.
+    [Theory]
+    [InlineData(20 * MB)]
+    [InlineData(10)]
+    public async Task A_long_queue_of_a_stopped_target_never_hides_the_work_of_another(long length)
+    {
+        await using var rig = await DispatchRig.StartAsync(targets: 2);
+        await rig.StopAsync(1);
+        await rig.QueueAsync([.. Enumerable.Range(0, 200).Select(i => ("V", $"/v/a{i}", length, new[] { 1 })), ("V", "/v/b", length, [2])]);
+
+        Assert.Equal(["/v/b"], rig.Reads.Select(r => r.Source).Concat(rig.Writes.Select(w => w.Source)));
+    }
+
     /// <summary>El reparto solo, con los hechos que lo mueven y los efectos que pide.</summary>
     private sealed class DispatchRig : IAsyncDisposable
     {
@@ -245,10 +259,12 @@ public sealed class DispatchTests
             return SendAsync(new TransfersQueued(queued));
         }
 
+        public Task StopAsync(int target) => SendAsync(new TargetGatesChanged([new TargetGate(new TargetId(target), CanStart: false, MustStop: true)]));
+
         public TransferId IdOf(int target, string source) =>
             _infos.Values.Single(i => i.TargetId.Value == target && i.SourcePath == source).Id;
 
-        public Task ReadDoneAsync(string volume) => SendAsync(new ReadDoneFact(volume));
+        public Task ReadDoneAsync(string volume) => SendAsync(new ReadDoneFact(Reads.Last(r => r.Volume == volume).Id));
 
         public Task EndAsync(TransferId id) => SendAsync(new TransferEnded(_infos[id], "", Ending.Completed, null, null, WasQueued: true));
 
@@ -256,7 +272,7 @@ public sealed class DispatchTests
         {
             _barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // SharedReadDone es un comando del reparto: se manda tal cual; lo demás son hechos.
-            if (facts is [ReadDoneFact done]) { _rig.Post(new SharedReadDone(done.Volume)); _rig.Post(new Emit([])); }
+            if (facts is [ReadDoneFact done]) { _rig.Post(new SharedReadDone(done.Read)); _rig.Post(new Emit([])); }
             else _rig.Post(new Emit(facts));
             await _barrier.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -265,6 +281,6 @@ public sealed class DispatchTests
 
         private sealed record Emit(IReadOnlyList<IFact> Facts) : ICommand;
         private sealed record Barrier : IFact;
-        private sealed record ReadDoneFact(string Volume) : IFact;
+        private sealed record ReadDoneFact(long Read) : IFact;
     }
 }
