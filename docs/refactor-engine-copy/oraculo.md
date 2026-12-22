@@ -461,7 +461,7 @@ a recibir lo que terminó justo antes del corte sin llegar a anotarse.
 ## Ficheros repetidos y choques de ruta
 
 Dos opciones de cada tirada (`CopyOptions`), solo del motor nuevo. **El mismo fichero** es el que coincide en
-nombre, tamaño y fecha (con el margen de `IdenticalTolerance`), venga del origen que venga; no se compara el
+nombre, tamaño y fecha (con el margen de `RepeatTolerance`, 2 s; el de 100 s de `IdenticalTolerance` es solo para lo que ya está en el destino), venga del origen que venga; no se compara el
 contenido. Lo que decide es dónde cae en el destino.
 
 | Opción | Valor | Qué hace |

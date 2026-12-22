@@ -47,7 +47,7 @@ internal sealed record PlannedFile(TargetId Target, SourceFile Source, string Re
 /// <summary>Las opciones de la tirada para lo repetido.</summary>
 internal sealed record RepeatPolicy(RepeatedFiles Repeats, PathConflicts Conflicts, TimeSpan Tolerance)
 {
-    public static RepeatPolicy Of(CopyOptions options) => new(options.Repeats, options.Conflicts, options.IdenticalTolerance);
+    public static RepeatPolicy Of(CopyOptions options) => new(options.Repeats, options.Conflicts, options.RepeatTolerance);
 }
 
 /// <summary>Dejar los destinos como el origen: qué se hace y dónde se puede borrar.</summary>

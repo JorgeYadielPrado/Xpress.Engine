@@ -2,7 +2,7 @@ namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
 /// Qué se hace con un fichero que ya está en el destino, en la sesión, en otra ruta. El mismo fichero es el que
-/// coincide en nombre, tamaño y fecha (<see cref="CopyOptions.IdenticalTolerance"/>), venga de donde venga.
+/// coincide en nombre, tamaño y fecha (<see cref="CopyOptions.RepeatTolerance"/>), venga de donde venga.
 /// </summary>
 internal enum RepeatedFiles
 {

@@ -220,8 +220,14 @@ internal sealed record CopyOptions
     /// <summary>Otro fichero hacia una ruta que ya ocupa uno de la sesión. Por defecto, queda el último que se tira.</summary>
     public PathConflicts Conflicts { get; init; } = PathConflicts.Replace;
 
-    /// <summary>Diferencia de fecha que aún cuenta como igual. Por defecto ±100 s, como Xpress.</summary>
+    /// <summary>Con <see cref="SkipIdentical"/>, diferencia de fecha que aún cuenta como igual. Por defecto ±100 s, como Xpress.</summary>
     public TimeSpan IdenticalTolerance { get; init; } = TimeSpan.FromSeconds(100);
+
+    /// <summary>
+    /// Lo mismo para <see cref="Repeats"/> y <see cref="Conflicts"/>. Por defecto ±2 s, lo que redondea la hora una
+    /// memoria FAT: con más, dos ficheros distintos creados casi a la vez contarían como uno.
+    /// </summary>
+    public TimeSpan RepeatTolerance { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Reintentos por fichero tras un error que no es definitivo. Por defecto 2.</summary>
     public int Retries

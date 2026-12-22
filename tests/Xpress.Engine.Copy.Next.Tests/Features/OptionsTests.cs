@@ -23,6 +23,7 @@ public sealed class OptionsTests
         Assert.False(copy.OnlyFiles);
         Assert.True(copy.SkipIdentical);
         Assert.Equal(TimeSpan.FromSeconds(100), copy.IdenticalTolerance);
+        Assert.Equal(TimeSpan.FromSeconds(2), copy.RepeatTolerance);
     }
 
     [Theory]

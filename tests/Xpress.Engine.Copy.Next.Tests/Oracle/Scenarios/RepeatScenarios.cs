@@ -332,4 +332,25 @@ public sealed class RepeatScenarios
         Assert.Equal(new Outcome(1, 1, 0, 0), await again.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
         Assert.Equal(["Show/otro.mkv", "video.mkv"], Assertions.Files(a.Path));
     }
+
+    // Mismo nombre y tamaño: con un minuto de diferencia son dos; con lo que redondea una FAT, uno.
+    [Theory]
+    [InlineData(60, true)]
+    [InlineData(2, false)]
+    public async Task Files_made_almost_at_once_are_two_unless_the_clock_rounded(int seconds, bool copied)
+    {
+        using var d = new TempDir("D");
+        using var e = new TempDir("E");
+        using var a = new TempDir("a");
+        var first = Write(d, "Uno/video.mkv", seed: 1);
+        var second = Write(e, "Dos/video.mkv", seed: 2);
+        File.SetLastWriteTimeUtc(second, Day.AddSeconds(seconds));
+        await using var engine = Create();
+        var target = await engine.AddTargetAsync(a.Path);
+        await engine.Copy([Path.GetDirectoryName(first)!], [target], new CopySetup { Layout = Layout.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
+
+        var result = await engine.Copy([Path.GetDirectoryName(second)!], [target], new CopySetup { Layout = Layout.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
+
+        Assert.Equal(copied ? new Outcome(1, 0, 0, 0) : new Outcome(0, 1, 0, 0), result);
+    }
 }
