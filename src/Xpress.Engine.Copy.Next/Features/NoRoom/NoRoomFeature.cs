@@ -1,12 +1,9 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
-using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Session;
-using Xpress.Engine.Copy.Next.Features.AlreadyThere;
-using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -14,20 +11,16 @@ using Xpress.Engine.Copy.Next.Features.WorkList;
 namespace Xpress.Engine.Copy.Next.Features.NoRoom;
 
 /// <summary>
-/// «No caben» (plan §3.3): cada lote planificado pasa por aquí antes de encolarse. Se mide el espacio de
-/// sus destinos y se corta en orden lo que no cabe (<see cref="NoRoomRules"/>), que espera en la lista de
-/// cada destino: no es un fallo. Los lotes se admiten de uno en uno y en su orden, con lo anterior ya
-/// contado. Lo que espera vuelve a planificarse a mano o solo, cuando cabe el primero.
+/// «No caben» (plan §3.3): sabe el espacio de cada destino y corta en orden lo que no cabe de cada lote que entra
+/// (<see cref="NoRoomRules"/>). Lo cortado espera en la lista de su destino, que no es un fallo, y vuelve a
+/// planificarse a mano o solo, cuando cabe el primero.
 /// </summary>
 internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 {
     private readonly Dictionary<TargetId, TargetSpace> _targets = [];
-    private readonly Queue<HeldPlan> _held = [];
-    private readonly Dictionary<long, HeldPlan> _measuring = [];
     private readonly HashSet<TargetId> _cut = [];
     private long _cutScan = -1;
-    private JobId? _admitting;
-    private long _lastTicket;
+    private int _entering;   // lotes planificados que aún no han entrado
     private bool _scheduled;
 
     public void Register(Routes routes)
@@ -43,17 +36,10 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
         }));
         routes.Fact<SessionRenewed>((f, _) => On(f.Target, t => t.Clear()));
 
-        routes.Fact<FilesPlanned>(OnPlanned);
-        routes.Fact<PlanSynced>(OnSynced);
+        routes.Fact<FilesPlanned>((_, _) => _entering++);
+        routes.Fact<RoomWanted>(OnWanted);
+        routes.Fact<CutDue>(OnCut);
         routes.Fact<ChangeEnded>((f, turn) => On(f.Target, t => Look(f.Target, t, turn)));        // pudo dejar sitio
-        routes.Fact<PlanSifted>((f, turn) =>
-        {
-            if (!_held.TryPeek(out var held) || held.Plan.Scan != f.Scan || !held.Sifting) return;
-            held.Plan = held.Plan with { Files = f.Files };
-            held.Sifted = true;
-            AdmitNext(turn);
-        });
-        routes.Request<GetSyncViews, IReadOnlyList<SyncView>>((r, _) => Views(r.Targets));
         routes.Command<FreeMeasured>(OnMeasured);
         routes.Fact<FilesTaken>(OnTaken);
         routes.Command<MeasureDue>(OnDue);
@@ -95,70 +81,27 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
         if (_targets.TryGetValue(id, out var target)) change(target);
     }
 
-    // ───────── admitir lo planificado ─────────
+    // ───────── lo que va a entrar ─────────
 
-    private void OnPlanned(FilesPlanned plan, Turn turn)
+    private void OnWanted(RoomWanted wanted, Turn turn)
     {
-        var held = new HeldPlan(plan);
-        _held.Enqueue(held);
-        if (plan.Sync is null) Measure(held, turn);   // si no, se mide después de borrar
-        AdmitNext(turn);
-    }
-
-    private void Measure(HeldPlan held, Turn turn)
-    {
-        List<FreeLook> looks = [.. held.Plan.Files.Where(f => f.Skip is null).Select(f => f.Target).Distinct()
-            .Where(id => _targets.TryGetValue(id, out var t) && t.Online)
+        List<FreeLook> looks = [.. wanted.Targets.Where(id => _targets.TryGetValue(id, out var t) && t.Online)
             .Select(id => new FreeLook(id, _targets[id].Root, _targets[id].Epoch))];
-        if (looks.Count == 0)
-        {
-            held.Measured = true;
-            return;
-        }
-        _measuring[++_lastTicket] = held;
-        turn.Run(new MeasureFree(_lastTicket, looks));
+        if (looks.Count == 0) turn.Publish(new RoomKnown(wanted.Ticket));
+        else turn.Run(new MeasureFree(wanted.Ticket, looks));
     }
-
-    /// <summary>En los destinos de una tirada ya se borró y se movió: queda lo que falta por copiar.</summary>
-    private void OnSynced(PlanSynced synced, Turn turn)
-    {
-        if (!_held.TryPeek(out var held) || held.Plan.Scan != synced.Scan) return;
-        held.Plan = held.Plan with { Files = synced.Files };
-        Measure(held, turn);
-        AdmitNext(turn);
-    }
-
-    private IReadOnlyList<SyncView> Views(IEnumerable<TargetId> targets) => [.. targets.Where(_targets.ContainsKey)
-        .Select(id => new SyncView(id, _targets[id].Root, _targets[id].Online, _targets[id].OpenPaths()))];
 
     private void OnMeasured(FreeMeasured measured, Turn turn)
     {
         foreach (var (look, bytes) in measured.Free) On(look.Target, t => t.Measured(bytes, look.Epoch));
-        if (measured.Ticket is { } ticket && _measuring.Remove(ticket, out var held)) held.Measured = true;
-        AdmitNext(turn);
+        if (measured.Ticket is { } ticket) turn.Publish(new RoomKnown(ticket));
         foreach (var (look, _) in measured.Free) On(look.Target, t => AutoRequeue(look.Target, t, turn));
         Schedule(turn);
     }
 
-    /// <summary>El siguiente lote, si ya se midió y el anterior ya está contado.</summary>
-    private void AdmitNext(Turn turn)
+    private void OnCut(CutDue due, Turn turn)
     {
-        if (_admitting is not null || !_held.TryPeek(out var held)) return;
-        if (held is { Plan.Sync: { } sync, Syncing: false })
-        {
-            held.Syncing = true;   // le toca: todo lo de antes ya está contado, y lo de después espera
-            turn.Publish(new SyncDue(held.Plan, Views(sync.Scopes.Keys)));
-        }
-        if (!held.Measured) return;
-        if (!held.Sifting)
-        {
-            held.Sifting = true;
-            turn.Publish(new SiftDue(held.Plan, _targets.Where(t => t.Value.Online).ToDictionary(t => t.Key, t => t.Value.Root)));
-        }
-        if (!held.Sifted) return;
-        _held.Dequeue();
-        var plan = held.Plan;
-        _admitting = plan.Job;
+        var plan = due.Plan;
         if (_cutScan != plan.Scan)
         {
             _cutScan = plan.Scan;
@@ -166,27 +109,25 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
         }
         var files = NoRoomRules.Admit(plan.Files, id => _targets.GetValueOrDefault(id)?.Available,
             (id, relative) => _targets.TryGetValue(id, out var t) && t.IsOpen(relative), _cut);
-        turn.Publish(new FilesAdmitted(plan.Job, files, plan.Scan, plan.Last));
+        turn.Publish(new PlanCut(plan with { Files = files }));
         foreach (var group in files.Where(f => f.Skip == ReasonCode.NoRoom).GroupBy(f => f.Target))
             turn.Publish(new NoRoomCut(plan.Job, group.Key, group.Count(), group.Sum(f => f.Source.Length)));
     }
 
     private void OnTaken(FilesTaken taken, Turn turn)
     {
-        var job = _admitting;
-        _admitting = null;
+        _entering--;
         // Lo que se volvía a planificar y ni se encoló ni sigue sin caber (su origen ya no está): sale.
-        if (taken.Last && job is { } done)
+        if (taken.Last)
         {
             foreach (var (id, target) in _targets)
             {
-                var left = target.HasEntries ? target.LeftBy(done) : [];
+                var left = target.HasEntries ? target.LeftBy(taken.Job) : [];
                 if (left.Count == 0) continue;
                 foreach (var entry in left) target.Remove(entry.Id);
                 turn.Publish(new NoRoomDropped(id, [.. left.Select(e => e.Id)]));
             }
         }
-        AdmitNext(turn);
         Schedule(turn);
     }
 
@@ -223,11 +164,11 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
 
     /// <summary>
     /// Si ya cabe el primero, vuelve toda la lista: el plan la corta otra vez en orden. Si no, no se toca.
-    /// Con algo aún por admitir, se espera: puede llevarse ese sitio.
+    /// Con algo aún por entrar, se espera: puede llevarse ese sitio.
     /// </summary>
     private void AutoRequeue(TargetId id, TargetSpace target, Turn turn)
     {
-        if (!target.Auto || !target.Online || _admitting is not null || _held.Count > 0) return;
+        if (!target.Auto || !target.Online || _entering > 0) return;
         if (target.Listed.FirstOrDefault() is { } first && target.Available is { } room && first.Length <= room)
             Requeue(id, target, ids.Next(), auto: true, turn);
     }

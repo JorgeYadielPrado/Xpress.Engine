@@ -234,6 +234,9 @@ planes de sync) acaba igual, se escribe de nuevo contra sus tests.
 | **Inventory** | por destino: ruta → pendiente/entregado/borrado + agregados | `ForgetDelivered` | `InventoryChanged` | `TransferQueued/Ended`, `FileRemovedOutside` | — |
 | **Jobs** | abiertos por tirada, `Completion` | `CancelJob`, `AddPaths` | `JobFinished` | `TransferQueued/Ended`, `PlanFinished` | — |
 | **WorkList** | orden del usuario, «copiar primero» | `CopyFirst`, `RemoveFromWork`, `MoveInWork` | `WorkOrderChanged` | `TransferQueued/Ended` | — |
+| **Admission** | la cola de lotes planificados | — | `SyncDue`, `RoomWanted`, `SiftDue`, `CutDue`, `FilesAdmitted` | `FilesPlanned`, `PlanSynced`, `RoomKnown`, `PlanSifted`, `PlanCut`, `FilesTaken` | — |
+| **AlreadyThere** | lo de la sesión por destino; qué se está tocando por fuera | — | `PlanSifted` | `SiftDue`, `TransferEnded`, `DeliveredChanged` | mira en el disco lo dudoso |
+| **Changes** | quién toca cada destino por fuera | `StartChange`, `EndChange` | `ChangeStarted/Ended` | `TransfersQueued/Ended` | — |
 | **NoRoom** | lista por destino | `RequeueNoRoom`, `ClearNoRoom` | `NoRoomChanged` | `FilesPlanned` (lo que no cabe), `FreeSpaceChanged`, destino sin trabajo | — |
 | **Move** | ledger origen → destinos pendientes | — | `SourceRemoved`, `SourceKept` | `TransferEnded`, `TargetCancelled` | verificador + borrador (papelera) |
 | **Sync** | planes y borrados previos | `PlanSync` (consulta), `StartSync`, `Clone` | `PreDeleteDone` | — | lector del árbol del destino, borrador previo |

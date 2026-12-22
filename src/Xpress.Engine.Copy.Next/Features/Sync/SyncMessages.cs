@@ -11,7 +11,7 @@ internal sealed record SyncView(TargetId Target, string Root, bool Online, IRead
 internal sealed record GetSyncViews(IReadOnlyList<TargetId> Targets) : IRequest<IReadOnlyList<SyncView>>;
 
 /// <summary>Le toca a una tirada que deja los destinos como el origen: todo lo de antes ya está en cola o terminó.</summary>
-internal sealed record SyncDue(FilesPlanned Plan, IReadOnlyList<SyncView> Targets) : IFact;
+internal sealed record SyncDue(FilesPlanned Plan) : IFact;
 
 /// <summary>Un fichero que tiene que quedar en el destino.</summary>
 /// <param name="CanMove">Se puede traer de otro sitio del destino (no es un vacío que se omite).</param>

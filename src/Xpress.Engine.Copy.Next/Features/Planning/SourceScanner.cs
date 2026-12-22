@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy.Next.Features.Jobs;
 
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 

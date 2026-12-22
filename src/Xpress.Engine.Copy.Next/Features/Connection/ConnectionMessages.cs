@@ -72,5 +72,8 @@ internal sealed record CleanParts(string Root, IReadOnlyList<string> Parts) : IE
 /// <summary>La marca de sesión de un destino quedó en su dispositivo.</summary>
 internal sealed record MarkerPlaced(TargetId Target) : IFact;
 
+/// <summary>Dónde está un destino ahora; null si no está (desconectado o retirado).</summary>
+internal sealed record GetPlace(TargetId Target) : IRequest<string?>;
+
 /// <summary>Si un destino está conectado.</summary>
 internal sealed record GetConnected(TargetId Target) : IRequest<bool>;

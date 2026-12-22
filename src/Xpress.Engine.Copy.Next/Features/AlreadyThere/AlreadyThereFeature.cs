@@ -1,5 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Admission;
 using Xpress.Engine.Copy.Next.Features.Changes;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Planning;
@@ -18,13 +20,24 @@ namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 internal sealed class AlreadyThereFeature
 {
     private readonly Dictionary<TargetId, TargetFiles> _targets = [];
-    private readonly Dictionary<long, SiftDue> _checking = [];
+    private readonly Dictionary<TargetId, string> _online = [];   // los conectados, con su raíz: en ellos se mira el disco
+    private readonly Dictionary<long, FilesPlanned> _checking = [];
     private readonly HashSet<long> _stale = [];   // alguien empezó a tocar algo mientras se miraba
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _targets[f.Id] = new TargetFiles());
-        routes.Fact<TargetRetired>((f, _) => _targets.Remove(f.Id));
+        routes.Fact<TargetRegistered>((f, _) =>
+        {
+            _targets[f.Id] = new TargetFiles();
+            if (f.Online) _online[f.Id] = f.Root;
+        });
+        routes.Fact<TargetRetired>((f, _) =>
+        {
+            _targets.Remove(f.Id);
+            _online.Remove(f.Id);
+        });
+        routes.Fact<TargetWentOffline>((f, _) => _online.Remove(f.Target));
+        routes.Fact<TargetCameBack>((f, _) => _online[f.Target] = f.NewRoot);
         routes.Fact<SessionRenewed>((f, _) => _targets[f.Target] = new TargetFiles { Touched = _targets[f.Target].Touched });
         routes.Fact<TargetRestored>((f, _) =>
         {
@@ -56,12 +69,12 @@ internal sealed class AlreadyThereFeature
                     files.Put(new KnownFile(q.Relative, q.Transfer.SourcePath, q.Transfer.Length, q.LastWriteUtc, q.Transfer.JobId, q.Drop, KnownState.Open, q.Transfer.Id));
         });
         routes.Fact<TransferEnded>(OnEnded);
-        routes.Fact<SiftDue>(OnDue);
+        routes.Fact<SiftDue>((f, turn) => OnDue(f.Plan, turn));
         routes.Command<ThereChecked>((c, turn) =>
         {
-            if (!_checking.Remove(c.Scan, out var due)) return;
-            if (_stale.Remove(c.Scan)) OnDue(due, turn);
-            else Sift(due.Plan, (target, relative) => c.There.Contains((target, relative)), turn);
+            if (!_checking.Remove(c.Scan, out var plan)) return;
+            if (_stale.Remove(c.Scan)) OnDue(plan, turn);
+            else Sift(plan, (target, relative) => c.There.Contains((target, relative)), turn);
         });
         routes.Request<PreviewChecks, IReadOnlyList<ThereCheck>>((r, _) => AlreadyThereRules.Checks(r.Files, default, r.Policy, Known, r.Online));
         routes.Request<PreviewSift, IReadOnlyList<PlannedFile>>((r, _) => AlreadyThereRules.Sift(r.Files, default, r.Policy, Known, (t, p) => r.There.Contains((t, p)), []));
@@ -88,18 +101,17 @@ internal sealed class AlreadyThereFeature
         else files.Drop(ended.Relative, info.Id);
     }
 
-    private void OnDue(SiftDue due, Turn turn)
+    private void OnDue(FilesPlanned plan, Turn turn)
     {
-        var plan = due.Plan;
-        IReadOnlyList<ThereCheck> checks = [.. AlreadyThereRules.Doubtful(plan.Files, Known, due.Online),
-            .. plan.Policy is { } policy ? AlreadyThereRules.Checks(plan.Files, plan.Job, policy, Known, due.Online) : []];
+        IReadOnlyList<ThereCheck> checks = [.. AlreadyThereRules.Doubtful(plan.Files, Known, _online),
+            .. plan.Policy is { } policy ? AlreadyThereRules.Checks(plan.Files, plan.Job, policy, Known, _online) : []];
         if (checks.Count == 0)
         {
             // Nada entregado de lo que dependa, o el disco no está: vale lo que dice la sesión.
             Sift(plan, (_, _) => true, turn);
             return;
         }
-        _checking[plan.Scan] = due;
+        _checking[plan.Scan] = plan;
         turn.Run(new CheckThere(plan.Scan, checks, plan.Policy?.Tolerance ?? TimeSpan.Zero));
     }
 

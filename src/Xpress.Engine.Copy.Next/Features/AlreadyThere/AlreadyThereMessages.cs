@@ -4,8 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Planning;
 namespace Xpress.Engine.Copy.Next.Features.AlreadyThere;
 
 /// <summary>Le toca entrar a un lote planificado: ver qué está repetido, con todo lo anterior ya contado.</summary>
-/// <param name="Online">Los destinos conectados, con su raíz: en ellos se comprueba en el disco.</param>
-internal sealed record SiftDue(FilesPlanned Plan, IReadOnlyDictionary<TargetId, string> Online) : IFact;
+internal sealed record SiftDue(FilesPlanned Plan) : IFact;
 
 /// <summary>El lote, con lo repetido ya omitido y lo que sustituye a otro, marcado.</summary>
 internal sealed record PlanSifted(long Scan, IReadOnlyList<PlannedFile> Files) : IFact;

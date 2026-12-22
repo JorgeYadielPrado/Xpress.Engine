@@ -13,6 +13,7 @@ using Xpress.Engine.Copy.Next.Features.Notify;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Admission;
 using Xpress.Engine.Copy.Next.Features.AlreadyThere;
 using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Session;
@@ -73,6 +74,7 @@ internal sealed class Composition
         new PlanningFeature(options.CopyEmptyFiles).Register(routes);
         new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
         new AlreadyThereFeature().Register(routes);
+        new AdmissionFeature().Register(routes);
         new NoRoomFeature(options.Timings, ids).Register(routes);
         new SyncFeature().Register(routes);
         new TransfersFeature().Register(routes);

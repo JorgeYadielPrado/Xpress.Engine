@@ -1,5 +1,4 @@
 using Xpress.Engine.Copy.Next.Core;
-using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Notify;
 
 namespace Xpress.Engine.Copy.Next;

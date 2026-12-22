@@ -1,7 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Changes;
+using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
-using Xpress.Engine.Copy.Next.Features.Sync;
 
 namespace Xpress.Engine.Copy.Next;
 
@@ -19,13 +19,12 @@ internal sealed class DiskCheck(ProbeKit probes, IDeviceProbe devices, TimeSpan 
     {
         var gone = new List<Present>();
         var moved = new List<(Present, string)>();
-        var view = (await probes.Inbox.AskAsync(new GetSyncViews([target])).ConfigureAwait(false)).FirstOrDefault();
-        if (view is { Online: true })
+        if (await probes.Inbox.AskAsync(new GetPlace(target)).ConfigureAwait(false) is { } root)
         {
             var present = await probes.Inbox.AskAsync(new GetPresent(target, items)).ConfigureAwait(false);
             foreach (var some in present.Chunk(AtOnce))
             {
-                var (_, seen) = await probes.TryAsync(() => Look(view.Root, some, renames), limit).ConfigureAwait(false);
+                var (_, seen) = await probes.TryAsync(() => Look(root, some, renames), limit).ConfigureAwait(false);
                 if (seen is null) break;
                 gone.AddRange(seen.Gone);
                 moved.AddRange(seen.Moved);

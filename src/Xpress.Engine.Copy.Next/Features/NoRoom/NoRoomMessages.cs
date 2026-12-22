@@ -3,11 +3,17 @@ using Xpress.Engine.Copy.Next.Features.Planning;
 
 namespace Xpress.Engine.Copy.Next.Features.NoRoom;
 
-/// <summary>
-/// Lo planificado, ya mirado contra el espacio libre: lo que no cabe va con <see cref="ReasonCode.NoRoom"/>
-/// y no se encola. Lo admitido sale en el orden en que se planificó.
-/// </summary>
-internal sealed record FilesAdmitted(JobId Job, IReadOnlyList<PlannedFile> Files, long Scan, bool Last) : IFact;
+/// <summary>Va a entrar un lote hacia estos destinos: medir su espacio. Contesta <see cref="RoomKnown"/>.</summary>
+internal sealed record RoomWanted(long Ticket, IReadOnlyList<TargetId> Targets) : IFact;
+
+/// <summary>Ya se sabe el espacio de los destinos de ese lote (o que no se puede saber).</summary>
+internal sealed record RoomKnown(long Ticket) : IFact;
+
+/// <summary>Le toca entrar: cortar lo que no cabe. Contesta <see cref="PlanCut"/> en el mismo turno.</summary>
+internal sealed record CutDue(FilesPlanned Plan) : IFact;
+
+/// <summary>El lote, con lo que no cabe ya marcado (<see cref="ReasonCode.NoRoom"/>).</summary>
+internal sealed record PlanCut(FilesPlanned Plan) : IFact;
 
 /// <summary>De una tirada, estos ficheros no caben en un destino.</summary>
 internal sealed record NoRoomCut(JobId Job, TargetId Target, int Files, long Bytes) : IFact;

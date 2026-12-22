@@ -1,5 +1,3 @@
-using Xpress.Engine.Copy.Next.Features.Planning;
-
 namespace Xpress.Engine.Copy.Next.Features.NoRoom;
 
 /// <summary>Un fichero que espera sitio.</summary>
@@ -12,22 +10,6 @@ internal sealed class NoRoomEntry(TransferId id, string relative, string source,
 
     /// <summary>La tirada que lo está volviendo a planificar (mientras, no sale en la lista).</summary>
     public JobId? Requeuing { get; set; }
-}
-
-/// <summary>Un lote planificado que espera a que se mida el espacio de sus destinos.</summary>
-internal sealed class HeldPlan(FilesPlanned plan)
-{
-    public FilesPlanned Plan { get; set; } = plan;
-
-    /// <summary>Antes de medir hay que borrar y mover en sus destinos (<see cref="FilesPlanned.Sync"/>), y ya se pidió.</summary>
-    public bool Syncing { get; set; }
-    public bool Measured { get; set; }
-
-    /// <summary>Se pidió ver qué hace falta copiar de verdad: lo último antes de entrar.</summary>
-    public bool Sifting { get; set; }
-
-    /// <summary>Ya se sabe.</summary>
-    public bool Sifted { get; set; }
 }
 
 /// <summary>El espacio de un destino y lo que espera sitio en él.</summary>
@@ -68,9 +50,6 @@ internal sealed class TargetSpace(string root, bool auto)
     public IReadOnlyList<SavedFile> ToSave() => [.. _entries.Select(e => new SavedFile(e.Source, e.Relative, e.Length))];
 
     public bool HasEntries => _entries.Count > 0;
-
-    /// <summary>Hacia dónde va algo en cola o copiándose, ahora (una copia).</summary>
-    public IReadOnlySet<string> OpenPaths() => new HashSet<string>(_openPaths, Paths.Comparer);
 
     public bool IsOpen(string relative) => _openPaths.Contains(relative);
 

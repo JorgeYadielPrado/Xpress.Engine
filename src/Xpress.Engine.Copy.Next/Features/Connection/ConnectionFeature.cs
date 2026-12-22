@@ -61,6 +61,7 @@ internal sealed class ConnectionFeature(EngineTimings timings)
         routes.Fact<DeviceInDoubt>(OnDoubt);
         routes.Command<DeviceChecked>(OnChecked);
         routes.Command<MarkerWritten>(OnMarkerWritten);
+        routes.Request<GetPlace, string?>((r, _) => _devices.TryGetValue(r.Target, out var d) && d.Connected ? d.Root : null);
         routes.Request<GetConnected, bool>((r, _) => _devices.TryGetValue(r.Target, out var d) && d.Connected);
     }
 
