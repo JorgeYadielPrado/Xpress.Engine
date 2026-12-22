@@ -10,7 +10,7 @@ internal sealed class MacPlatform : IPlatform
     private const int HostVmInfo64 = 4;
     private const int HostVmInfo64Count = 38;   // sizeof(vm_statistics64) / sizeof(int)
 
-    public StringComparer PathComparer => StringComparer.OrdinalIgnoreCase;
+    public StringComparer PathComparer { get; } = new MacPathComparer();
 
     public StringComparison PathComparison => StringComparison.OrdinalIgnoreCase;
 

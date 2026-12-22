@@ -90,7 +90,7 @@ internal static class RepeatRules
     /// <summary>Lo que decide si un fichero está repetido: dos con la misma pregunta tienen la misma respuesta.</summary>
     private readonly record struct Question(TargetId Target, string Name, long Length, DateTime LastWriteUtc, Throw? Except)
     {
-        public static Question Of(PlannedFile file, JobId job, RepeatPolicy policy) => new(file.Target, Path.GetFileName(file.Relative).ToUpperInvariant(),
+        public static Question Of(PlannedFile file, JobId job, RepeatPolicy policy) => new(file.Target, TargetFiles.NameOf(file.Relative),
             file.Source.Length, file.Source.LastWriteUtc, ThrownWith(file, job, policy));
 
         /// <summary>Lo tirado con él no cuenta como repetido, salvo con <see cref="RepeatedFiles.SkipAlways"/>.</summary>

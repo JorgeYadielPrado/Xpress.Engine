@@ -7,6 +7,17 @@ internal static class Paths
 
     public static StringComparison Comparison { get; } = Platforms.Platform.Current.PathComparison;
 
+    /// <summary>
+    /// La forma común de un nombre, para reconocer el mismo escrito de dos maneras: los acentos compuestos («ó»), y
+    /// sin el BOM inicial que macOS quita al listar en exFAT. Lo que es ASCII (casi todo) vuelve tal cual.
+    /// </summary>
+    public static string Fold(string path)
+    {
+        if (System.Text.Ascii.IsValid(path)) return path;
+        try { return path.Replace("\uFEFF", "", StringComparison.Ordinal).Normalize(System.Text.NormalizationForm.FormC); }
+        catch (ArgumentException) { return path; }   // no es Unicode válido: tal cual
+    }
+
     /// <summary>La marca de sesión del motor en la raíz de un destino: nunca se copia ni se pisa.</summary>
     public const string SessionMarker = ".xpress-session";
 

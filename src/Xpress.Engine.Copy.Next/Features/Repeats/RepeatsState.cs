@@ -27,7 +27,7 @@ internal sealed record KnownFile(string Relative, string Source, long Length, Da
 
     public bool IsSame(string relative, long length, DateTime lastWriteUtc, TimeSpan tolerance) =>
         Length == length && (LastWriteUtc - lastWriteUtc).Duration() <= tolerance
-        && string.Equals(Path.GetFileName(Relative), Path.GetFileName(relative), StringComparison.OrdinalIgnoreCase);
+        && string.Equals(TargetFiles.NameOf(Relative), TargetFiles.NameOf(relative), StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -91,5 +91,8 @@ internal sealed class TargetFiles
         if (groups.Count == 0) _byKind.Remove(kind);
     }
 
-    private static (string, long) Kind(string relative, long length) => (Path.GetFileName(relative).ToUpperInvariant(), length);
+    /// <summary>El nombre para comparar: ni mayúsculas ni la forma de escribir los acentos lo cambian.</summary>
+    public static string NameOf(string relative) => Paths.Fold(Path.GetFileName(relative)).ToUpperInvariant();
+
+    private static (string, long) Kind(string relative, long length) => (NameOf(relative), length);
 }

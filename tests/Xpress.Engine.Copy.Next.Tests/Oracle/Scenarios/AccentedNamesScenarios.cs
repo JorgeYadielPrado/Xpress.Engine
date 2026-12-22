@@ -97,6 +97,29 @@ public sealed class AccentedNamesScenarios
         Assert.Single(disk.Listed("Show"));
     }
 
+    // El mismo fichero desde el exFAT (que lo lista descompuesto) y desde el disco del Mac: es uno.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_same_file_from_two_disks_that_write_accents_differently_goes_once(bool samePath)
+    {
+        await using var disk = await ExFatDisk.CreateAsync();
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        var here = src.File("Show/Canción.txt", 5_000);
+        File.SetLastWriteTimeUtc(disk.File("Show/Canción.txt", File.ReadAllBytes(here)), File.GetLastWriteTimeUtc(here));
+        await using var engine = Create();
+        var target = await engine.AddTargetAsync(a.Path);
+        engine.Pause(target);
+        var first = engine.Copy([here], [target]);
+        var second = engine.Copy([samePath ? Assert.Single(disk.Listed("Show")) : Path.Combine(disk.Root, "Show")], [target]);
+        engine.Resume(target);
+
+        Assert.Equal(new Outcome(1, 0, 0, 0), await first.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 1, 0, 0), await second.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(["Canción.txt"], Assertions.Files(a.Path).Select(f => f.Normalize()));
+    }
+
     // Lo que dejó a medias un apagón se limpia al volver a entrar en la carpeta.
     [Fact]
     public async Task An_orphan_partial_is_cleaned()
