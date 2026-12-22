@@ -50,7 +50,7 @@ internal sealed class SystemDevices : IDeviceProbe
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return e is UnauthorizedAccessException;   // sin permiso para mirar dentro, pero está
         }
     }
 }

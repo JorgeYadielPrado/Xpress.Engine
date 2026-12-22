@@ -31,7 +31,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             files.Add(new ScannedFile(source, [.. scan.Targets.Where(t => file.Only?.Contains(t.Id) != false)
                 .Select(t => PlaceAt(t, file.Relative, scan.LookAtTargets))]));
         }
-        foreach (var thrown in scan.Paths)
+        foreach (var thrown in scan.Paths.OrderBy(PlaceOf, NaturalOrder.Instance))   // todo lo tirado, en un solo orden
         {
             stop.ThrowIfCancellationRequested();
             var device = devices.At(thrown).Files;
@@ -61,6 +61,9 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         }
         return new Scanned(files, failures, folders);
     }
+
+    /// <summary>Por dónde se ordena lo tirado: una carpeta, por lo que lleva dentro.</summary>
+    private string PlaceOf(string thrown) => devices.At(thrown).Files.FolderExists(thrown) ? DevicePath.Join(thrown, "") : thrown;
 
     /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor. En una carpeta, los que deja el filtro.</summary>
     private IEnumerable<SourceFile> Expand(string thrown, bool isFolder, string volume, bool strict)

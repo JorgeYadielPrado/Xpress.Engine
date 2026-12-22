@@ -19,11 +19,12 @@ internal sealed class AbandonedException(ReasonCode code, string? detail) : Reas
 internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWork abandoned, CancellationToken closing)
 {
     /// <summary>Espera <paramref name="operation"/> con plazo. Si se abandona, <paramref name="release"/> corre cuando vuelva.</summary>
-    public async Task RunAsync(Task operation, Action? release = null)
+    /// <param name="bytes">Lo que mueve: con más, más plazo (<see cref="DevicePace"/>).</param>
+    public async Task RunAsync(Task operation, Action? release = null, long bytes = 0)
     {
         try
         {
-            await operation.WaitAsync(timeout, time, closing).ConfigureAwait(false);
+            await operation.WaitAsync(DevicePace.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
         }
         catch (Exception e) when (e is TimeoutException or OperationCanceledException && !operation.IsCompleted)
         {
@@ -37,14 +38,14 @@ internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWor
     }
 
     /// <summary>
-    /// Como <see cref="RunAsync(Task, Action?)"/>, con resultado. Si se abandona, <paramref name="release"/>
+    /// Como <see cref="RunAsync(Task, Action?, long)"/>, con resultado. Si se abandona, <paramref name="release"/>
     /// recibe el resultado que traiga al volver (un manejador que cerrar, por ejemplo).
     /// </summary>
-    public async Task<T> RunAsync<T>(Task<T> operation, Action<T>? release = null)
+    public async Task<T> RunAsync<T>(Task<T> operation, Action<T>? release = null, long bytes = 0)
     {
         try
         {
-            return await operation.WaitAsync(timeout, time, closing).ConfigureAwait(false);
+            return await operation.WaitAsync(DevicePace.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
         }
         catch (Exception e) when (e is TimeoutException or OperationCanceledException && !operation.IsCompleted)
         {
@@ -58,7 +59,7 @@ internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWor
     }
 
     /// <summary>Una operación síncrona de disco, fuera del hilo de quien la pide, con plazo.</summary>
-    public Task RunAsync(Action operation, Action? release = null) => RunAsync(Task.Run(operation, CancellationToken.None), release);
+    public Task RunAsync(Action operation, Action? release = null, long bytes = 0) => RunAsync(Task.Run(operation, CancellationToken.None), release, bytes);
 
     /// <summary>Una operación síncrona de disco con resultado, fuera del hilo de quien la pide, con plazo.</summary>
     public Task<T> RunAsync<T>(Func<T> operation, Action<T>? release = null) => RunAsync(Task.Run(operation, CancellationToken.None), release);

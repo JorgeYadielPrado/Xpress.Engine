@@ -35,7 +35,8 @@ internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, TimeSpan l
 
     private async Task VerifyAsync(VerifyMoved verify)
     {
-        var (answered, keep) = await kit.TryAsync(() => new Answer(sources.Check(verify.Source)), limit).ConfigureAwait(false);
+        var (answered, keep) = await kit.TryAsync(() => new Answer(sources.Check(verify.Source)),
+            DevicePace.LimitFor(limit, verify.Source.Length * verify.Source.Destinations.Count)).ConfigureAwait(false);
         // Sin respuesta, o con un error de disco: no se sabe, se queda.
         kit.Inbox.Post(new MovedVerified(verify.Entry, answered && keep is not null ? keep.Keep : ReasonCode.MoveIncomplete));
     }

@@ -17,11 +17,10 @@ internal sealed class DiskWriter(IDiskFiles system, IIoErrors errors) : IDeviceW
     /// </summary>
     public IPart Start(string destination, long length, WriteMode mode)
     {
-        _folders.Enter(destination);
         var path = PartNames.For(destination);
         try
         {
-            var file = new PartFile(path, destination, length, system.Create(path, length, mode));
+            var file = new PartFile(path, destination, length, _folders.In(destination, () => system.Create(path, length, mode)));
             return mode == WriteMode.Unbuffered ? new UnbufferedPart(system, errors, file) : new DiskPart(system, file);
         }
         catch (IOException e) when (mode == WriteMode.Unbuffered && errors.IsUnbufferedRejected(e.HResult))
@@ -36,11 +35,11 @@ internal sealed class DiskWriter(IDiskFiles system, IIoErrors errors) : IDeviceW
         var path = PartNames.For(destination);
         try
         {
-            await Task.Run(() =>
+            await Task.Run(() => _folders.In(destination, () =>
             {
-                _folders.Enter(destination);
                 File.Copy(source, path, overwrite: false);
-            }, CancellationToken.None).ConfigureAwait(false);
+                return true;
+            }), CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {
@@ -94,7 +93,7 @@ internal class DiskPart(IDiskFiles system, PartFile file) : IPart
         Part.Handle?.Dispose();
         Finish();
         if (new FileInfo(Path).Length != Part.Length) throw new ReasonException(ReasonCode.SourceChanged);
-        File.SetLastWriteTimeUtc(Path, lastWriteUtc);
+        if (Part.Handle is not null || !system.CopyKeepsDate) File.SetLastWriteTimeUtc(Path, lastWriteUtc);
         File.Move(Path, Part.Destination, overwrite: true);
     }
 
@@ -185,11 +184,29 @@ internal sealed class PartFolders(IDiskFiles system)
 {
     private readonly ConcurrentDictionary<string, bool> _seen = new(Paths.Comparer);
 
-    /// <summary>Deja lista la carpeta de <paramref name="destination"/>. Aún no hay nada de este motor escribiéndose en ella.</summary>
-    public void Enter(string destination)
+    /// <summary>
+    /// Hace algo en la carpeta de <paramref name="destination"/>, creándola si falta. Una ya vista no se vuelve a mirar: con miles
+    /// de pequeños, sería otra operación de disco por cada uno. Si alguien la borró mientras tanto, se crea otra vez.
+    /// </summary>
+    public T In<T>(string destination, Func<T> work)
     {
         var folder = Path.GetDirectoryName(destination)!;
-        if (!_seen.TryAdd(folder, true) || !Directory.Exists(folder))
+        if (_seen.TryAdd(folder, true)) Prepare(folder);
+        try
+        {
+            return work();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Directory.CreateDirectory(folder);
+            return work();
+        }
+    }
+
+    /// <summary>La primera vez. Aún no hay nada de este motor escribiéndose en ella.</summary>
+    private void Prepare(string folder)
+    {
+        if (!Directory.Exists(folder))
         {
             Directory.CreateDirectory(folder);
             return;

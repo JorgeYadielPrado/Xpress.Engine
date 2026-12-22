@@ -739,3 +739,30 @@ no: `IFileFilter` (`EngineServices.Filter`), con `HiddenAndSystemFilter` de seri
 |---|---|---|
 | `ExtensibilityTests.The_default_filter_skips_hidden_files_and_folders` | `HiddenFilesScenarios`, los dos motores | portado |
 | `ExtensibilityTests` (filtro del cliente) | `HiddenFilesScenarios.The_app_can_use_its_own_filter` | portado |
+
+## Reglas del viejo que faltaban (22-12-2026)
+
+Salieron de leer su código (planificar, escribir, vigilar, mover y errores), no de sus pruebas:
+
+| Regla | Prueba |
+|---|---|
+| El plazo de una operación crece con lo que mueve: asegurar 2 GB en una memoria lenta no es estar colgada | `DiskRulesTests.The_more_there_is_to_move_…` |
+| Una carpeta se crea una vez, no con cada fichero; si alguien la borra, se crea otra vez | `DiskRulesTests.A_folder_deleted_meanwhile_…` |
+| Una raíz que no deja listar está: no es un disco que se fue | `DiskRulesTests.A_root_that_cannot_be_listed_is_there` |
+| Un error «definitivo» de un disco que se fue no es del fichero | `OldRulesScenarios.A_final_error_from_a_disk_that_left_…` |
+| Un pequeño de solo lectura se copia (en Windows, sin volver a poner la fecha) | `OldRulesScenarios.A_small_read_only_file_is_copied` |
+| Todo lo tirado va en un solo orden, con los acentos en su sitio | `OldRulesScenarios.Everything_thrown_…` |
+
+**Diferencia pedida por el usuario:** sin contestar, un disco se da por colgado a los 30 s (en el viejo, 2 minutos).
+
+**No traído:** el viejo vigila el destino 10 s tras un error de red; el nuevo, 2 s. Lo que falle por eso vuelve a copiarse solo
+cuando el destino vuelve.
+
+## Una memoria que vuelve es la misma (22-12-2026)
+
+Le pasó a quien probaba la app con el motor viejo: se desconectó una memoria y al volver entró como otro destino. Había tres
+huecos, reproducidos en los dos motores y arreglados en los dos (`SameStickScenarios`):
+
+- recién conectada no deja leer su marca: el viejo lo tomaba por «sin marca». Ahora se rechaza y se vuelve a intentar;
+- vuelve con otra letra antes de que se note que se fue: se mira si en la de antes sigue su marca; si no, es ella;
+- la marca quedó estropeada por el tirón: ahora se asegura al escribirla, y una estropeada se reconoce por sus datos y sus ficheros.

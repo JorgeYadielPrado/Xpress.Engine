@@ -39,6 +39,8 @@ internal sealed class WindowsPlatform : IPlatform
 
     public bool IsUnbufferedRejected(int hresult) => (uint)hresult >> 16 == 0x8007 && (hresult & 0xFFFF) == ErrorInvalidParameter;
 
+    public bool CopyKeepsDate => true;
+
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
     /// <summary>

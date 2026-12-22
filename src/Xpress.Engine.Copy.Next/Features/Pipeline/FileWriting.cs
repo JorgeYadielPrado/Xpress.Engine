@@ -27,7 +27,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     public async Task CopyWholeAsync(string source, CancellationToken token)
     {
         await io.Guard.RunAsync(CheckRoot).ConfigureAwait(false);
-        _part = await io.Guard.RunAsync(CopyAsync(), late => late.Discard()).ConfigureAwait(false);
+        _part = await io.Guard.RunAsync(CopyAsync(), late => late.Discard(), expected).ConfigureAwait(false);
         io.Meter.Wrote(to.Target, to.Id, (int)expected, expected);
 
         async Task<IPart> CopyAsync()
@@ -56,7 +56,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
             {
                 late?.Invoke();
                 _part!.Discard();
-            }).ConfigureAwait(false);
+            }, data.Length).ConfigureAwait(false);
         io.Meter.Wrote(to.Target, to.Id, data.Length, offset + data.Length);
         _unsecured += data.Length;
 
@@ -82,8 +82,9 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
 
     private async Task SecureAsync()
     {
+        var bytes = _unsecured;
         _unsecured = 0;
-        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure).ConfigureAwait(false);
+        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure, bytes: bytes).ConfigureAwait(false);
     }
 
     /// <summary>Le da su nombre.</summary>
@@ -107,7 +108,23 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         if (writing?._part is { } part && !await QuitAsync(io, part).ConfigureAwait(false)) io.Inbox.Post(new PartLeft(to.Target, part.Path));
         io.Tokens.Close(to.Id);
-        io.Inbox.Post(io.Errors.Of(to.Id, why, [to.Destination, source], io.Closing));
+        var failed = io.Errors.Of(to.Id, why, [to.Destination, source], io.Closing);
+        // Un aparato que se va puede dar cualquier error, también uno que parece definitivo: entonces no es del fichero.
+        if (failed.Permanent && !await IsThereAsync(io, to).ConfigureAwait(false))
+            failed = new WriteFailed(to.Id, ReasonCode.TargetDisconnected, null, Cancelled: false);
+        io.Inbox.Post(failed);
+    }
+
+    private static async Task<bool> IsThereAsync(PipelineContext io, FileAddress to)
+    {
+        try
+        {
+            return await io.Guard.RunAsync(() => io.Devices.At(to.Destination).Presence.RootExists(to.Root)).ConfigureAwait(false);
+        }
+        catch (AbandonedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>También con plazo: un disco colgado no deja ni borrar, y lo suyo no puede quedarse esperando.</summary>

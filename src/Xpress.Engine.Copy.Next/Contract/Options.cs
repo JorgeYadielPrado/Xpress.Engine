@@ -25,12 +25,12 @@ internal sealed record EngineOptions
         }
     }
 
-    private readonly TimeSpan _stallTimeout = TimeSpan.FromMinutes(2);
+    private readonly TimeSpan _stallTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Plazo de cada operación de disco (abrir, leer, escribir, volcar, sellar, renombrar). Lo que no
-    /// responde en este tiempo se abandona y el intento se reintenta: el motor nunca se queda atascado
-    /// esperando a un disco. Las esperas legítimas (pausa, RAM, turno) no cuentan. Por defecto 2 minutos.
+    /// Cuánto puede estar un disco sin contestar a una operación (abrir, leer o escribir un trozo, volcar, renombrar), además
+    /// de lo que tardaría uno muy lento en mover sus bytes. Lo que no responde en ese tiempo se abandona y el intento se reintenta: el motor nunca se queda atascado
+    /// esperando a un disco. Las esperas legítimas (pausa, RAM, turno) no cuentan. Por defecto 30 segundos.
     /// </summary>
     public TimeSpan StallTimeout
     {

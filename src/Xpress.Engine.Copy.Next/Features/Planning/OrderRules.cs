@@ -26,8 +26,10 @@ internal sealed class NaturalOrder : IComparer<string>
                 j = nextJ;
                 continue;
             }
-            var byChar = char.ToUpperInvariant(x[i]).CompareTo(char.ToUpperInvariant(y[j]));
-            if (byChar != 0) return byChar;
+            // Iguales, o la misma letra sin tildes ni mayúsculas de por medio (lo normal en rutas con el mismo principio): no hace
+            // falta la comparación del idioma, que es lenta. Con ella, «Álbum» va con la A y no al final.
+            var same = x[i] == y[j] || (char.IsAscii(x[i]) && char.IsAscii(y[j]) && char.ToUpperInvariant(x[i]) == char.ToUpperInvariant(y[j]));
+            if (!same && string.Compare(x, i, y, j, 1, StringComparison.CurrentCultureIgnoreCase) is not 0 and var byChar) return byChar;
             i++;
             j++;
         }

@@ -67,14 +67,14 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
 
     private void OnFailed(AttemptFailed fact, Turn turn)
     {
-        if (fact.Permanent)
-        {
-            Count(fact, turn);   // definitivo: falla ya, esté o no su destino
-            return;
-        }
         if (!places.IsConnected(fact.Transfer.TargetId))
         {
-            WaitForDevice(fact, turn);
+            WaitForDevice(fact, turn);   // se fue: su error, sea el que sea, no es del fichero
+            return;
+        }
+        if (fact.Permanent)
+        {
+            Count(fact, turn);
             return;
         }
         // Un error de red: primero el origen (una sonda rápida); si responde, se mira el destino.

@@ -19,6 +19,12 @@ internal interface IDiskFiles
     /// <summary>La alineación de una escritura sin caché: cubre los sectores de 512 B y de 4 KB.</summary>
     const int Alignment = 4096;
 
+    /// <summary>
+    /// Copiar un fichero entero ya deja la fecha del origen (Windows). Ponerla otra vez fallaría en uno de solo lectura, que
+    /// se copia de solo lectura.
+    /// </summary>
+    bool CopyKeepsDate => false;
+
     /// <summary>Asegura en el dispositivo lo que el sistema tiene en caché de un fichero abierto.</summary>
     void Flush(SafeFileHandle handle);
 
