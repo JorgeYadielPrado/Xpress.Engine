@@ -22,6 +22,7 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.SourceProbeEvery is { } every) options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
         if (setup.DeviceProbeWindow is { } window) options = options with { Timings = options.Timings with { DeviceProbeWindow = window } };
+        if (setup.JournalPath is { } journal) options = options with { JournalPath = journal, Timings = options.Timings with { JournalDelay = TimeSpan.FromMilliseconds(1) } };
         if (setup.FreeSpaceInterval is { } interval) options = options with { Timings = options.Timings with { FreeSpaceInterval = interval } };
         if (setup.SourceWaitLimit is { } limit) options = options with { Timings = options.Timings with { SourceWaitLimit = limit } };
         if (setup.Memory is { } m)
@@ -163,6 +164,24 @@ internal sealed class NewEngine : IEngineUnderTest
         if (setup.PerTarget is { } per)
             options = options with { StructureOf = t => per.TryGetValue(ids.FindIndex(i => i.Id == t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
         return options;
+    }
+
+    public Saved? ReadJournal(string path) => SavedSession.Read(path) is { } s
+        ? new Saved(s.Targets.Sum(t => t.Delivered.Count), s.Targets.Sum(t => t.Pending.Count), s.Targets.Sum(t => t.Failed.Count),
+            s.Targets.Sum(t => t.NoRoom.Count), s.Moves.Count, s.Unfinished) : null;
+
+    public async Task<IJobUnderTest> RestoreAsync(string path)
+    {
+        var job = await _engine.RestoreAsync(SavedSession.Read(path)!);
+        await NoteRootsAsync();
+        return new Job(job);
+    }
+
+    private async Task NoteRootsAsync()
+    {
+        foreach (var target in (await _engine.SessionAsync())?.Targets ?? [])
+            foreach (var t in await _engine.TargetsAsync())
+                if (await t.SessionAsync() == target.Session) _roots[t.Id] = target.Root;
     }
 
     public async Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup)

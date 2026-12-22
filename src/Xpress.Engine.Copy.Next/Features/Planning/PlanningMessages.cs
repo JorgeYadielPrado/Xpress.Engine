@@ -23,7 +23,8 @@ internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail)
 internal sealed record ScannedFolder(string Path, string Volume);
 
 /// <summary>Un destino de la tirada, con lo que el expansor necesita saber de él.</summary>
-internal sealed record ScanTarget(TargetId Id, string Root, Structure Structure);
+/// <param name="Online">Sin él, no se mira lo que hay en su raíz: podría ser de otro dispositivo.</param>
+internal sealed record ScanTarget(TargetId Id, string Root, Structure Structure, bool Online = true);
 
 /// <summary>Recorrer lo tirado y mirar los destinos (E/S: lo hace el trabajador de planificación).</summary>
 /// <param name="Strict">Lo que no se pueda ver cuenta como fallo, y sin lotes: si se va a borrar lo que sobra, hay que verlo todo.</param>

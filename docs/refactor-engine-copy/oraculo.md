@@ -426,6 +426,37 @@ Sincronizar o Diferencias borraba ficheros buenos:
 
 Sin probar: el abandono de un disco colgado a mitad de borrar (el arnés no tiene cómo colgar un borrado).
 
+## F9: cerrar, apagón y seguir
+
+Hecho: con `EngineOptions.JournalPath` (o `EngineServices.Journal`) el motor guarda su sesión cuando algo
+cambia, como mucho una vez por segundo y sin pasar de una décima parte del tiempo; y una última vez al cerrar,
+antes de cortar nada. La recoge en un solo turno: cada feature apunta lo suyo (`Collecting`). Se escribe entera
+o nada. `CopyEngine.RestoreAsync` la sigue: busca cada disco por su marca (en su ruta o en otra registrada),
+devuelve lo entregado, lo fallido, lo que no cabía, el alias y lo que se movía, y encola lo que faltaba leyendo
+una vez para todos. El disco que no está espera; si no está el origen, sus ficheros esperan también. Al seguir
+solo se mueve lo que se movía. `CopyEngine.SessionAsync` da la sesión para guardarla con nombre.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `JournalTests` (los diez) | `SessionScenarios` | portado (los dos motores, cada uno con su formato) |
+| `MoveTests.A_power_loss_never_removes_…` | `SessionScenarios.A_move_cut_in_the_middle_…` | portado (los dos motores) |
+| `NoRoomTests.The_list_survives_the_journal`, `AliasTests.The_alias_survives_the_journal` | `SessionScenarios.Failures_no_room_and_the_alias_…` | portado (los dos motores) |
+| `StressTests` | `ChaosScenarios` (12 semillas, con discos que se van y cierres a mitad) | portado (los dos motores), sin teléfonos |
+| `PhoneSessionTests` | — | con los celulares (F12) |
+
+Comprobado a mano el 21-12-2026: 20 ficheros de 60 MB a dos carpetas, el proceso muerto a mitad
+(`Environment.FailFast`) y seguido desde su diario: 10 omitidos, 30 copiados, ningún parcial y todo idéntico.
+
+**Fallos encontrados y arreglados aquí:**
+- De F2, por el caos: el mismo origen a dos rutas del mismo disco colgaba la copia para siempre (dos carriles de
+  un destino en la misma lectura). Regresión: `ManyDisksScenarios.The_same_file_to_two_places_…`.
+- De F4b: los parciales de un apagón se quedaban en el disco para siempre (cada intento usa un nombre propio).
+  Ahora se quitan la primera vez que se vuelve a escribir en su carpeta, salvo que otro los esté escribiendo.
+
+Límites: lo tirado que aún no se terminó de recorrer al cortarse no está en el diario (igual en el viejo). Un
+parcial huérfano en una carpeta en la que no se vuelve a copiar se queda. Un disco que no estaba al seguir vuelve
+a recibir lo que terminó justo antes del corte sin llegar a anotarse.
+
 ## Pendiente de medir: 2 GB a 3 discos
 
 El 21-12-2026, tras F6, las medidas de ficheros grandes salieron con mucho ruido (el motor viejo, sin

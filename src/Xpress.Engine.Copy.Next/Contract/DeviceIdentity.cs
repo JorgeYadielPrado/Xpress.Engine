@@ -18,6 +18,9 @@ internal sealed class DeviceIdentity
         .Where(v => !string.IsNullOrWhiteSpace(v.Key) && !string.IsNullOrWhiteSpace(v.Value))
         .ToDictionary(v => v.Key, v => v.Value!, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>La identidad de una sesión guardada.</summary>
+    public static DeviceIdentity From(IReadOnlyDictionary<string, string> values) => Of([.. values.Select(v => (v.Key, (string?)v.Value))]);
+
     /// <summary>Los datos, sin distinguir mayúsculas en las claves.</summary>
     public IReadOnlyDictionary<string, string> Values { get; }
 

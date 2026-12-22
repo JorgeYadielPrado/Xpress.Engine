@@ -29,8 +29,9 @@ internal sealed class NotifyWorker(TimeProvider time, CultureInfo culture, Event
         routes.Observe<TransferStarted>(f => Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer)));
         routes.Observe<TransferEnded>(f =>
         {
-            // Lo que no cabe se avisa junto (FilesNoRoom): pueden ser miles.
-            if (f.Ending != Ending.NoRoom) Send(f.Transfer.JobId, Map(f));
+            // Lo que no cabe se avisa junto (FilesNoRoom): pueden ser miles. Lo de una sesión guardada (sin
+            // tirada) ya se avisó cuando pasó.
+            if (f.Ending != Ending.NoRoom && f.Transfer.JobId != default) Send(f.Transfer.JobId, Map(f));
         });
         routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
             new FileRequeued(Now, f.Transfer, ReasonCode.SourceUnavailable, Texts.Reason(ReasonCode.SourceUnavailable, null, culture))));

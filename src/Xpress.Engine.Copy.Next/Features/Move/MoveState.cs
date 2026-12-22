@@ -51,6 +51,12 @@ internal sealed class MoveEntry(long id, string path, MoveOptions options)
 internal sealed class MoveJob(MoveOptions options)
 {
     public MoveOptions Options { get; } = options;
+    /// <summary>
+    /// Sigue una sesión guardada: solo se mueve lo que se movía, no todo lo que copia. Lo demás de esa tirada
+    /// se copiaba y su origen no se toca.
+    /// </summary>
+    public bool Restored { get; init; }
+
     public HashSet<string> Sources { get; } = new(Paths.Comparer);
     public int Removed { get; set; }
 

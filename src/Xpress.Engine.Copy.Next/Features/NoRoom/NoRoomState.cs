@@ -58,6 +58,9 @@ internal sealed class TargetSpace(string root, bool auto)
     /// <summary>Lo que espera sitio, en orden (sin lo que ya se está volviendo a planificar).</summary>
     public IEnumerable<NoRoomEntry> Listed => _entries.Where(e => e.Requeuing is null);
 
+    /// <summary>Todo lo que espera sitio, también lo que se está volviendo a planificar.</summary>
+    public IReadOnlyList<SavedFile> ToSave() => [.. _entries.Select(e => new SavedFile(e.Source, e.Relative, e.Length))];
+
     public bool HasEntries => _entries.Count > 0;
 
     /// <summary>Hacia dónde va algo en cola o copiándose, ahora (una copia).</summary>

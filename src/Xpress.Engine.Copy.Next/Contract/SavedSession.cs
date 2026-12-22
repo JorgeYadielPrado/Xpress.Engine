@@ -1,0 +1,112 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Xpress.Engine.Copy.Next.Platforms;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>
+/// Una sesión guardada: lo que cada destino tiene y lo que le falta, y lo que se estaba moviendo. El motor la
+/// escribe solo mientras copia (<see cref="EngineOptions.JournalPath"/>) para seguir tras cerrar o tras un
+/// apagón (<see cref="CopyEngine.RestoreAsync"/>); también sirve para guardarla con nombre y cargarla otro día.
+/// </summary>
+internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedTarget> Targets, IReadOnlyList<SavedMove> Moves)
+{
+    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
+
+    /// <summary>Ficheros sin copiar (pendientes, fallidos y que no cabían) en todos los destinos.</summary>
+    [JsonIgnore]
+    public int Files => Targets.Sum(t => t.Pending.Count + t.Failed.Count + t.NoRoom.Count);
+
+    /// <summary>Bytes sin copiar en todos los destinos.</summary>
+    [JsonIgnore]
+    public long Bytes => Targets.Sum(t => t.Pending.Sum(f => f.Length) + t.Failed.Sum(f => f.Length) + t.NoRoom.Sum(f => f.Length));
+
+    /// <summary>Queda algo por hacer. Si no, solo sirve para reconocer los discos con lo que se les copió.</summary>
+    [JsonIgnore]
+    public bool Unfinished => Files > 0 || Moves.Count > 0;
+
+    /// <summary>Lee una sesión. Null si no existe o está dañada: nunca lanza por eso.</summary>
+    public static SavedSession? Read(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var stream = File.OpenRead(path);
+            var session = JsonSerializer.Deserialize<SavedSession>(stream, Json);
+            return session is { Targets: not null, Moves: not null }
+                && session.Targets.All(t => t is { Root: not null, Config: not null, Identity: not null, Delivered: not null, Pending: not null, Failed: not null, NoRoom: not null })
+                && session.Moves.All(m => m is { Source: not null, Options: not null, Legs: not null }) ? session : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>La escribe entera o nada: a un temporal asegurado en el disco, y se renombra. Un apagón deja la anterior.</summary>
+    public void Write(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var temp = path + ".tmp";
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(stream, this, Json);
+            stream.Flush();
+            Platform.Current.Flush(stream.SafeFileHandle);
+        }
+        File.Move(temp, path, overwrite: true);
+    }
+}
+
+/// <summary>Un destino de una sesión guardada.</summary>
+/// <param name="Session">La de su marca: con ella se le reconoce al volver.</param>
+/// <param name="Root">Dónde estaba.</param>
+/// <param name="HadMarker">Llegó a tener su marca: solo se le reconoce por ella.</param>
+/// <param name="Delivered">Lo que la sesión dejó en él.</param>
+/// <param name="Pending">Lo que falta, en orden.</param>
+/// <param name="Failed">Lo que falló por un error definitivo: vuelve como fallido, y se reintenta a mano.</param>
+/// <param name="NoRoom">Lo que no cabía, en orden.</param>
+internal sealed record SavedTarget(
+    Guid Session,
+    string Root,
+    TargetConfig Config,
+    IReadOnlyDictionary<string, string> Identity,
+    string? Alias,
+    bool HadMarker,
+    IReadOnlyList<SavedFile> Delivered,
+    IReadOnlyList<SavedFile> Pending,
+    IReadOnlyList<SavedFile> Failed,
+    IReadOnlyList<SavedFile> NoRoom);
+
+/// <summary>Un fichero de una sesión guardada: de dónde sale y su ruta dentro del destino.</summary>
+/// <param name="LastWriteUtc">La fecha del origen cuando se tiró, si se sabe.</param>
+/// <param name="Volume">La raíz del volumen del origen, si se sabe: si no está, el fichero espera a que vuelva.</param>
+/// <param name="Code">Por qué falló, si falló.</param>
+internal sealed record SavedFile(string Source, string Path, long Length, DateTime? LastWriteUtc = null, string? Volume = null, ReasonCode? Code = null);
+
+/// <summary>Un origen que se estaba moviendo, tal como era al tirarlo.</summary>
+internal sealed record SavedMove(string Source, long Length, DateTime LastWriteUtc, string Volume, string? Drop, MoveOptions Options, IReadOnlyList<SavedLeg> Legs);
+
+/// <summary>Un destino de un origen que se movía: el de esa sesión, y si ya lo tenía.</summary>
+internal sealed record SavedLeg(Guid Session, string Path, bool Done);
+
+/// <summary>
+/// Dónde guarda el motor su sesión mientras copia. Lo llama fuera de la copia, de uno en uno; si lanza un error
+/// de disco, lo vuelve a intentar más tarde.
+/// </summary>
+internal interface IJournalStore
+{
+    /// <summary>La guarda en lugar de la anterior. Tiene que ser atómico: o la nueva, o la anterior entera.</summary>
+    void Save(SavedSession session);
+
+    /// <summary>No hay nada que recordar.</summary>
+    void Clear();
+}
+
+/// <summary>De serie: un fichero.</summary>
+internal sealed class FileJournalStore(string path) : IJournalStore
+{
+    public void Save(SavedSession session) => session.Write(path);
+
+    public void Clear() => File.Delete(path);
+}

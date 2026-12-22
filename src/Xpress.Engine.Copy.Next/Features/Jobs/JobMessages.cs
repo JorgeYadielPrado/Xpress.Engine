@@ -21,7 +21,12 @@ internal sealed record AddToJob(JobId Id, IReadOnlyList<string> Paths) : IReques
 internal sealed record PathsToPlan(JobId Id, IReadOnlyList<string> Paths, IReadOnlyList<TargetId> Targets, CopyOptions Options) : IFact;
 
 /// <summary>Un fichero que ya se sabe dónde va en su destino.</summary>
-internal sealed record FixedFile(string Source, string Relative);
+/// <param name="Only">Solo hacia estos destinos de la tirada (null: a todos).</param>
+/// <param name="Known">Cómo era el origen: si ahora no se llega a él, se encola igual y espera a que vuelva.</param>
+internal sealed record FixedFile(string Source, string Relative, IReadOnlyList<TargetId>? Only = null, KnownSource? Known = null);
+
+/// <summary>Lo que se sabía de un origen al guardarlo.</summary>
+internal sealed record KnownSource(long Length, DateTime LastWriteUtc, string? Volume);
 
 /// <summary>Como <see cref="StartJob"/>, con ficheros que ya tienen su sitio (clonar un destino).</summary>
 internal sealed record StartFixedJob(JobId Id, IReadOnlyList<FixedFile> Files, IReadOnlyList<TargetId> Targets, CopyOptions Options) : ICommand;

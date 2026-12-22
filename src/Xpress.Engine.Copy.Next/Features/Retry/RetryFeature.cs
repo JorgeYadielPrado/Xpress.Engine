@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.WorkList;
@@ -15,7 +16,7 @@ namespace Xpress.Engine.Copy.Next.Features.Retry;
 /// </summary>
 internal sealed class RetryFeature(JobIds ids)
 {
-    private sealed record Failure(TransferId Id, FixedFile File, bool Permanent);
+    private sealed record Failure(TransferId Id, FixedFile Item, bool Permanent, long Length, ReasonCode? Code);
 
     private readonly Dictionary<TargetId, Dictionary<string, Failure>> _failed = [];
     private readonly Dictionary<TransferId, bool> _gaveUp = [];
@@ -38,6 +39,16 @@ internal sealed class RetryFeature(JobIds ids)
         {
             if (_failed.TryGetValue(f.Target, out var failed) && failed.Values.Any(x => !x.Permanent)) Retry(f.Target, ids.Next(), auto: true, turn);
         });
+        routes.Fact<Collecting>((f, _) =>
+        {
+            foreach (var (id, failed) in _failed)
+            {
+                // Lo que no falló por un error definitivo se guarda como pendiente: al seguir, se copia.
+                var draft = f.Draft.Of(id);
+                draft.Pending.AddRange(failed.Values.Where(x => !x.Permanent).Select(x => new SavedFile(x.Item.Source, x.Item.Relative, x.Length)));
+                draft.Failed = [.. failed.Values.Where(x => x.Permanent).Select(x => new SavedFile(x.Item.Source, x.Item.Relative, x.Length, Code: x.Code))];
+            }
+        });
         routes.Request<RetryFailed, bool>((r, turn) =>
             _failed.TryGetValue(r.Target, out var failed) && failed.Count > 0 && Retry(r.Target, r.Job, auto: false, turn));
     }
@@ -59,12 +70,12 @@ internal sealed class RetryFeature(JobIds ids)
         }
         if (!_failed.TryGetValue(target, out var failed)) _failed[target] = failed = new(Paths.Comparer);
         failed.Remove(ended.Relative);   // al final: el orden en que fallaron
-        failed[ended.Relative] = new Failure(ended.Transfer.Id, new FixedFile(ended.Transfer.SourcePath, ended.Relative), permanent);
+        failed[ended.Relative] = new Failure(ended.Transfer.Id, new FixedFile(ended.Transfer.SourcePath, ended.Relative), permanent, ended.Transfer.Length, ended.Code);
     }
 
     private bool Retry(TargetId target, JobId job, bool auto, Turn turn)
     {
-        List<FixedFile> files = [.. _failed[target].Values.Where(f => !auto || !f.Permanent).Select(f => f.File)];
+        List<FixedFile> files = [.. _failed[target].Values.Where(f => !auto || !f.Permanent).Select(f => f.Item)];
         turn.Publish(new FixedToPlan(job, [target], files, new CopyOptions()));
         turn.Publish(new FailedBack(job, target, files.Count, auto));
         return true;

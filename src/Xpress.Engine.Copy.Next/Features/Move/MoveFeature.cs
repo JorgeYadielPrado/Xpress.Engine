@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -67,6 +68,13 @@ internal sealed class MoveFeature
             job.RanOut = true;
             Settle(f.Id, job, turn, f.Closing);
         });
+        routes.Command<RestoreMoves>(OnRestore);
+        routes.Fact<Collecting>((f, _) =>
+        {
+            foreach (var e in _entries.Values)
+                f.Draft.Moves.Add(new DraftMove(e.Path, e.Length, e.LastWriteUtc, e.Volume, e.Drop, e.Options,
+                    [.. e.Legs.Select(l => (l.Target, l.Relative, l.State == LegState.Done))]));
+        });
         routes.Fact<JobEnded>((f, _) => _jobs.Remove(f.Id));
     }
 
@@ -75,7 +83,7 @@ internal sealed class MoveFeature
     /// <summary>Apunta a dónde va cada origen, antes de que ninguna de sus copias empiece ni termine.</summary>
     private void OnAdmitted(FilesAdmitted plan, Turn turn)
     {
-        if (!_jobs.TryGetValue(plan.Job, out var job)) return;
+        if (!_jobs.TryGetValue(plan.Job, out var job) || job.Restored) return;
         foreach (var file in plan.Files)
         {
             var source = file.Source;
@@ -93,6 +101,30 @@ internal sealed class MoveFeature
             entry.Legs.Add(new MoveLeg(file.Target, file.Relative));
             _admitting.Add(entry);
             entry.Settled = false;
+        }
+    }
+
+    /// <summary>
+    /// Lo que se movía en una sesión guardada. Se decide cuando la tirada ya encoló lo que falta: hasta entonces
+    /// un destino sin su copia solo se sabe pendiente, y así espera.
+    /// </summary>
+    private void OnRestore(RestoreMoves restore, Turn turn)
+    {
+        if (restore.Moves.Count == 0) return;
+        var job = _jobs[restore.Job] = new MoveJob(new MoveOptions()) { Restored = true };
+        foreach (var (saved, legs, lost) in restore.Moves)
+        {
+            job.Sources.Add(saved.Source);
+            if (_bySource.ContainsKey(saved.Source)) continue;   // ya se está moviendo (se cargó dos veces)
+            var entry = new MoveEntry(++_lastEntry, saved.Source, saved.Options)
+            {
+                Length = saved.Length, LastWriteUtc = saved.LastWriteUtc, Volume = saved.Volume, Drop = saved.Drop, Settled = true,
+            };
+            entry.Jobs.Add(restore.Job);
+            entry.Legs.AddRange(legs.Select(l => new MoveLeg(l.Target, l.Path) { State = l.Done ? LegState.Done : LegState.Pending }));
+            _entries[entry.Id] = _bySource[entry.Path] = entry;
+            if (lost) Keep(entry, ReasonCode.MoveIncomplete, null, turn);
+            else Evaluate(entry, turn);
         }
     }
 

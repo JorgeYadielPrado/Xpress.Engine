@@ -89,7 +89,8 @@ internal sealed class WorkListFeature
         {
             // Lo que ya estaba al planificar no llegó a la cola: entra en la lista como lo que hay.
             if (arrived) Arrive(work, fact.Relative, fact.Transfer.Length);
-            else if (fact.Ending == Ending.NoRoom) Wait(work, fact);
+            else if (fact.Ending == Ending.NoRoom) Outside(work, fact, WorkState.NoRoom);
+            else if (fact.Ending == Ending.Failed) Outside(work, fact, WorkState.Failed);   // de una sesión guardada
             return;
         }
         var row = node.Value;
@@ -113,10 +114,10 @@ internal sealed class WorkListFeature
         }
     }
 
-    /// <summary>No cabe: sale en la lista como tal, una sola vez por ruta (manda lo último que se tiró).</summary>
-    private static void Wait(TargetWork work, TransferEnded fact)
+    /// <summary>No está en cola pero sale en la lista (no cabe, o ya venía fallido): una vez por ruta, manda lo último.</summary>
+    private static void Outside(TargetWork work, TransferEnded fact, WorkState state)
     {
-        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = WorkState.NoRoom, Code = ReasonCode.NoRoom };
+        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = state, Code = fact.Code };
         LinkedListNode<WorkRow> node;
         if (work.ByPath.TryGetValue(fact.Relative, out var latest))
         {

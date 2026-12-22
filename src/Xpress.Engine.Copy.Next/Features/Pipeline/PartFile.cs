@@ -13,6 +13,14 @@ internal static class PartFile
     public static string For(string destination) =>
         $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{Paths.PartExtension}";
 
+    /// <summary>Si es un parcial con el nombre que les da el motor (nunca un <c>.xpart</c> cualquiera del usuario).</summary>
+    public static bool IsOurs(string path)
+    {
+        if (!path.EndsWith(Paths.PartExtension, StringComparison.Ordinal)) return false;
+        var tag = Path.GetExtension(path.AsSpan(0, path.Length - Paths.PartExtension.Length));
+        return tag.Length == 9 && tag[1..].IndexOfAnyExcept("0123456789abcdef") < 0;
+    }
+
     /// <summary>
     /// Abre el parcial para escribirlo. Asíncrono, como el motor viejo: en macOS, con tres destinos a la
     /// vez, escribir con el manejador síncrono iba al doble de tiempo (medido en F2,

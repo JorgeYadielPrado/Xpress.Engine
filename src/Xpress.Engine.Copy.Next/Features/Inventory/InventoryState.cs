@@ -17,6 +17,8 @@ internal sealed class TargetInventory
     /// <summary>Lo entregado, con el origen del que salió.</summary>
     public IEnumerable<(string Relative, string Source)> Sources() => _delivered.Select(d => (d.Key, d.Value.Source));
 
+    public IReadOnlyList<SavedFile> ToSave() => [.. _delivered.Select(d => new SavedFile(d.Value.Source, d.Key, d.Value.Length))];
+
     /// <summary>Ya no está en el destino: deja de contar.</summary>
     public void Forget(string relative)
     {

@@ -77,6 +77,12 @@ internal sealed record EngineOptions
 
     private readonly TimeSpan _markerValidity = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// Fichero donde el motor guarda la sesión mientras copia, para seguir tras cerrar o tras un apagón
+    /// (<see cref="SavedSession"/>). Null, no guarda nada (por defecto).
+    /// </summary>
+    public string? JournalPath { get; init; }
+
     /// <summary>Los tiempos de las sondas (<see cref="EngineTimings"/>).</summary>
     public EngineTimings Timings { get; init; } = new();
 
@@ -98,6 +104,9 @@ internal sealed record EngineServices
 
     /// <summary>Freno de diagnóstico de lecturas y escrituras. Por defecto, ninguno.</summary>
     public IIoThrottle? Throttle { get; init; }
+
+    /// <summary>Dónde se guarda la sesión mientras copia (manda sobre <see cref="EngineOptions.JournalPath"/>).</summary>
+    public IJournalStore? Journal { get; init; }
 
     /// <summary>La papelera, para mover con <see cref="SourceRemoval.Recycle"/>. Por defecto, ninguna.</summary>
     public IRecycleBin? RecycleBin { get; init; }
@@ -242,6 +251,9 @@ internal sealed record EngineTimings
 
     /// <summary>Durante esa vigilancia, cada cuánto se le pregunta. Por defecto 200 ms.</summary>
     public TimeSpan DeviceProbeEvery { get; init; } = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Lo mínimo entre dos guardados de la sesión: lo que se puede perder con un apagón. Por defecto 1 s.</summary>
+    public TimeSpan JournalDelay { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>Con algo en «No caben» que entra solo, cada cuánto se mira el espacio libre. Por defecto 5 s.</summary>
     public TimeSpan FreeSpaceInterval { get; init; } = TimeSpan.FromSeconds(5);

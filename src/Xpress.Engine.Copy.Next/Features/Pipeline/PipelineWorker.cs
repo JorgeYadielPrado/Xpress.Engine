@@ -35,7 +35,7 @@ internal sealed class PipelineWorker(PipelineContext io)
                 // El motor nunca crea la raíz de un destino: si no está, el dispositivo no está.
                 if (!io.Devices.RootExists(write.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
                 var source = new FileInfo(write.Source);
-                Directory.CreateDirectory(Path.GetDirectoryName(write.Destination)!);
+                io.Folders.Enter(write.Destination);
                 return (source.Length, source.LastWriteTimeUtc);
             }).ConfigureAwait(false);
             part = PartFile.For(write.Destination);

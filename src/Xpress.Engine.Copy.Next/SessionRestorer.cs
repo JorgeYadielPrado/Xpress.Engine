@@ -1,0 +1,61 @@
+using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Session;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>
+/// Sigue una sesión guardada. Mira en los discos dónde está ahora cada destino (su marca lo dice, en su ruta de
+/// antes o en otra ya registrada) y lo pide al coordinador: destinos, lo que tenían, lo que falta y lo que se
+/// movía. El que no esté espera desconectado, y sigue solo cuando aparezca.
+/// </summary>
+internal sealed class SessionRestorer(ProbeKit kit, JobStarter jobs, bool recycles)
+{
+    public async Task<CopyJob> RestoreAsync(SavedSession session)
+    {
+        var found = await FindAsync(session).ConfigureAwait(false);
+        var ids = await kit.Inbox.AskAsync(new RestoreTargets(found)).ConfigureAwait(false);
+        var bySession = new Dictionary<Guid, TargetId>();
+        for (var i = 0; i < ids.Count; i++) bySession[session.Targets[i].Session] = ids[i];
+
+        var job = jobs.Open();
+        kit.Inbox.Post(new RestoreMoves(job.Id, [.. session.Moves.Select(m => new RestoredMove(m,
+            [.. m.Legs.Where(l => bySession.ContainsKey(l.Session)).Select(l => (bySession[l.Session], l.Path, l.Done))],
+            Lost: !m.Legs.All(l => bySession.ContainsKey(l.Session)) || (m.Options.Removal == SourceRemoval.Recycle && !recycles)))]));
+
+        // Un mismo fichero para varios destinos va junto: se lee una vez para todos.
+        var pending = session.Targets.SelectMany((t, i) => t.Pending.Select(f => (Target: ids[i], File: f)))
+            .GroupBy(p => (p.File.Source, p.File.Path))
+            .Select(g =>
+            {
+                var file = g.First().File;
+                return new FixedFile(file.Source, file.Path, [.. g.Select(p => p.Target).Distinct()],
+                    new KnownSource(file.Length, file.LastWriteUtc ?? default, file.Volume));
+            }).ToList();
+        var options = new CopyOptions { Move = session.Moves.Count > 0 ? new MoveOptions() : null };
+        kit.Inbox.Post(new StartFixedJob(job.Id, pending, [.. ids.Distinct()], options));
+        return job;
+    }
+
+    /// <summary>Dónde está cada destino. Lo que no contesta a tiempo no está.</summary>
+    private async Task<IReadOnlyList<FoundTarget>> FindAsync(SavedSession session)
+    {
+        var empty = await kit.Inbox.AskAsync(new GetEmptyRoots()).ConfigureAwait(false);
+        var looked = await Task.WhenAll(session.Targets.Select(t => t.Root).Concat(empty).Distinct(Paths.Comparer).Select(async root =>
+            (Root: root, Seen: (await kit.TryAsync(() => Directory.Exists(root) ? SessionMarker.Look(root) : (Read: false, Session: null)).ConfigureAwait(false)).Value)))
+            .ConfigureAwait(false);
+        var found = new List<FoundTarget>();
+        foreach (var target in session.Targets)
+        {
+            var root = looked.FirstOrDefault(l => l.Seen.Session == target.Session).Root;
+            // Sin marca nunca: en su ruta, sin la de otro y con ficheros suyos.
+            if (root is null && !target.HadMarker && looked.Any(l => Paths.Comparer.Equals(l.Root, target.Root) && l.Seen is { Read: true, Session: null }))
+            {
+                var there = await kit.TryAsync(() => TargetRoots.HasAny(target.Root, [.. target.Delivered.Select(d => (d.Path, d.Length))])).ConfigureAwait(false);
+                if (there.Value) root = target.Root;
+            }
+            found.Add(new FoundTarget(target, root));
+        }
+        return found;
+    }
+}

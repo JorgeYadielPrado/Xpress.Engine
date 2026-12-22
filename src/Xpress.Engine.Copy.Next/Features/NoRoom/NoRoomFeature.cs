@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -69,6 +70,10 @@ internal sealed class NoRoomFeature(EngineTimings timings, JobIds ids)
                 foreach (var id in f.Ids) target.Remove(id);
         });
 
+        routes.Fact<Collecting>((f, _) =>
+        {
+            foreach (var (id, target) in _targets) f.Draft.Of(id).NoRoom = target.ToSave();
+        });
         routes.Request<GetNoRoom, IReadOnlyList<NoRoomItem>>((r, _) => _targets.TryGetValue(r.Target, out var t)
             ? [.. t.Listed.Select(e => new NoRoomItem(e.Id, e.Relative, e.Source, e.Length))] : []);
         routes.Request<RequeueNoRoom, bool>((r, turn) => _targets.TryGetValue(r.Target, out var t) && Requeue(r.Target, t, r.Job, auto: false, turn));

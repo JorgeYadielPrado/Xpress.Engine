@@ -22,8 +22,9 @@ internal sealed class ConnectionFeature(EngineTimings timings)
     {
         routes.Fact<TargetRegistered>((f, turn) =>
         {
-            _devices[f.Id] = new DeviceState(f.Root, f.Config, f.Session) { MarkerOnDisk = f.Adopted, MarkerEver = f.Adopted };
-            if (f.Adopted) Ready(f.Id, _devices[f.Id], turn);
+            _devices[f.Id] = new DeviceState(f.Root, f.Config, f.Session) { MarkerOnDisk = f.Adopted, MarkerEver = f.Adopted || f.HadMarker };
+            if (!f.Online) Offline(f.Id, _devices[f.Id], turn);   // de una sesión guardada, y no está
+            else if (f.Adopted) Ready(f.Id, _devices[f.Id], turn);
             Schedule(turn);
         });
         routes.Fact<TargetDisplaced>((f, turn) =>

@@ -25,8 +25,10 @@ internal sealed record IdentityCandidate(TargetId Target, IReadOnlyList<(string 
 internal sealed record FindByIdentity(DeviceIdentity Identity) : IRequest<IReadOnlyList<IdentityCandidate>>;
 
 /// <summary>Hay un destino nuevo con esa raíz, esa configuración y esa sesión.</summary>
+/// <param name="Online">False: viene de una sesión guardada y su dispositivo no está; espera.</param>
+/// <param name="HadMarker">Tuvo su marca (sesión guardada): solo se le reconoce por ella.</param>
 /// <param name="Adopted">Su sesión es la de la marca que ya tenía (de otro arranque): la marca ya está.</param>
-internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false) : IFact;
+internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false, bool Online = true, bool HadMarker = false) : IFact;
 
 /// <summary>Un destino desconectado es el dispositivo que llega a esa raíz: lo reengancha quien lleva la conexión.</summary>
 internal sealed record TargetReclaimed(TargetId Id, string Root, ReconnectHow How) : IFact;
@@ -69,6 +71,9 @@ internal sealed record ListTargets : IRequest<IReadOnlyList<TargetId>>;
 
 /// <summary>Le pone (o quita, vacío) un alias a un destino. Siempre en mayúsculas.</summary>
 internal sealed record SetAlias(TargetId Target, string? Alias) : ICommand;
+
+/// <summary>El alias de un destino cambió.</summary>
+internal sealed record AliasChanged(TargetId Target) : IFact;
 
 /// <summary>El alias de un destino (null: sin alias).</summary>
 internal sealed record GetAlias(TargetId Target) : IRequest<string?>;

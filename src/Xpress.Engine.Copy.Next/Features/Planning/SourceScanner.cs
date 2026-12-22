@@ -24,16 +24,20 @@ internal sealed class SourceScanner(IVolumes volumes)
         var files = new List<ScannedFile>();
         var failures = new List<ScanFailure>();
         var folders = new List<ScannedFolder>();
-        foreach (var (path, relative) in scan.Fixed ?? [])
+        foreach (var file in scan.Fixed ?? [])
         {
             stop.ThrowIfCancellationRequested();
-            var info = new FileInfo(path);
-            if (!info.Exists)
+            var info = new FileInfo(file.Source);
+            if (!info.Exists && file.Known is null)
             {
-                failures.Add(new ScanFailure(path, ReasonCode.SourceMissing, null));
+                failures.Add(new ScanFailure(file.Source, ReasonCode.SourceMissing, null));
                 continue;
             }
-            files.Add(new ScannedFile(Look(info, volumes.RootOf(path)), [.. scan.Targets.Select(t => PlaceAt(t, relative, scan.LookAtTargets))]));
+            var source = info.Exists
+                ? Look(info, volumes.RootOf(file.Source))
+                : new SourceFile(file.Source, file.Known!.Length, file.Known.LastWriteUtc, file.Known.Volume ?? volumes.RootOf(file.Source));
+            files.Add(new ScannedFile(source, [.. scan.Targets.Where(t => file.Only?.Contains(t.Id) != false)
+                .Select(t => PlaceAt(t, file.Relative, scan.LookAtTargets))]));
         }
         foreach (var thrown in scan.Paths)
         {
@@ -90,7 +94,7 @@ internal sealed class SourceScanner(IVolumes volumes)
     {
         var destination = Path.Combine(target.Root, relative);
         Stamp? existing = null;
-        if (look)
+        if (look && target.Online)
         {
             var there = new FileInfo(destination);
             if (there.Exists) existing = new Stamp(there.Length, there.LastWriteTimeUtc);

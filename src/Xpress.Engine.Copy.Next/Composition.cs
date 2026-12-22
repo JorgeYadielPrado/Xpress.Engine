@@ -13,6 +13,7 @@ using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Retry;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Sync;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -30,6 +31,8 @@ internal sealed class Composition
 {
     public required Inbox Inbox { get; init; }
     public required JobIds Ids { get; init; }
+    public required JournalWorker Journal { get; init; }
+    public required ProbeKit Probes { get; init; }
     public required SyncPreview Preview { get; init; }
     public required Coordinator Coordinator { get; init; }
     public required BackgroundWork Work { get; init; }
@@ -52,6 +55,7 @@ internal sealed class Composition
         var closing = new CancellationTokenSource();
         var routes = new Routes();
         var ids = new JobIds();
+        var store = services.Journal ?? (options.JournalPath is { } path ? new FileJournalStore(path) : null);
         var volumes = services.Volumes ?? SystemVolumes.Instance;
 
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
@@ -71,6 +75,7 @@ internal sealed class Composition
         new TransfersWorker(inbox, work).Register(routes);
         new RetryFeature(ids).Register(routes);
         new WorkListFeature().Register(routes);
+        new SessionFeature(options.Timings, store is not null).Register(routes);
         new DispatchFeature(memory, options.SharedChunk).Register(routes);
         new InventoryFeature().Register(routes);
         var chains = new TargetChains(work);
@@ -84,9 +89,11 @@ internal sealed class Composition
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new ConnectionWorker(probes, devices).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
+        var journal = new JournalWorker(probes, store);
+        journal.Register(routes);
         new SyncWorker(probes, options.StallTimeout, closing.Token).Register(routes);
         new MoveWorker(probes, services.RecycleBin, services.Throttle, options.StallTimeout, closing.Token).Register(routes);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, devices, closing.Token);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, devices, new PartFolders(), closing.Token);
         new PipelineWorker(io).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
@@ -99,6 +106,8 @@ internal sealed class Composition
         {
             Inbox = inbox,
             Ids = ids,
+            Journal = journal,
+            Probes = probes,
             Preview = new SyncPreview(inbox, volumes, options.CopyEmptyFiles, culture),
             Coordinator = new Coordinator(inbox, routes, time, fault),
             Work = work,

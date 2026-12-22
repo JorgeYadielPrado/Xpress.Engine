@@ -18,6 +18,7 @@ internal sealed class OldEngine : IEngineUnderTest
             DeviceProbe = setup.Unplugged is { } unplugged ? new Unpluggable(unplugged) : null,
         };
         var options = new Old.EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
+        if (setup.JournalPath is { } journal) options = options with { Storage = new() { JournalPath = journal } };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
         if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
         if (setup.Memory is { } m)
@@ -40,6 +41,7 @@ internal sealed class OldEngine : IEngineUnderTest
         _engine = Old.CopyEngine.Create(options, services);
         if (setup.SourceProbeEvery is { } every) SetTiming(_engine, every, "ProbeBackoff", "NetworkProbeWindow");
         if (setup.DeviceProbeWindow is { } window) SetTiming(_engine, window, "DeviceProbeWindow");
+        if (setup.JournalPath is not null) SetTiming(_engine, TimeSpan.Zero, "JournalDelay");
         if (setup.FreeSpaceInterval is { } interval) SetTiming(_engine, interval, "FreeSpaceInterval");
         _freeSpace = setup.FreeSpace;
         if (setup.SourceWaitLimit is { } limit) SetTiming(_engine, limit, "SourceWaitLimit");
@@ -190,6 +192,16 @@ internal sealed class OldEngine : IEngineUnderTest
         if (setup.PerTarget is { } per)
             options = options with { StructureOf = t => per.TryGetValue(olds.IndexOf(t), out var s) ? StructureOf(s.Layout, s.Custom) : options.Structure };
         return options;
+    }
+
+    public Saved? ReadJournal(string path) => Old.JournalSession.Read(path) is { } s
+        ? new Saved(s.Targets.Sum(t => t.Delivered.Count), s.Targets.Sum(t => t.Pending.Count), s.Targets.Sum(t => t.Failed.Count),
+            s.Targets.Sum(t => t.NoRoom?.Count ?? 0), s.Moves?.Count ?? 0, s.Unfinished) : null;
+
+    public async Task<IJobUnderTest> RestoreAsync(string path)
+    {
+        await Task.Yield();
+        return new Job(_engine.Restore(Old.JournalSession.Read(path)!)!);
     }
 
     public async Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup)

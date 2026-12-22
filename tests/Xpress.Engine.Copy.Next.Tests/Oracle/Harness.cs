@@ -40,6 +40,9 @@ public sealed record EngineSetup
     /// <summary>Desenchufar a voluntad: con la raíz de un destino, true mientras su dispositivo «no está».</summary>
     public Func<string, bool>? Unplugged { get; init; }
 
+    /// <summary>Dónde guarda el motor su sesión mientras copia (null: no la guarda).</summary>
+    public string? JournalPath { get; init; }
+
     /// <summary>La papelera: recibe cada ruta que se quita (si lanza, no se quitó). Null, el motor no tiene.</summary>
     public Action<string>? RecycleBin { get; init; }
 
@@ -127,6 +130,9 @@ public sealed record TargetSetup
 
 /// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
 public enum Layout { Preserve, KeepFolder, NoStructure, TopFolder, OnlyFiles, CustomFolder }
+
+/// <summary>Cuánto hay de cada cosa en un diario, sumando sus destinos.</summary>
+public sealed record Saved(int Delivered, int Pending, int Failed, int NoRoom, int Moves, bool Unfinished);
 
 /// <summary>Copiar o dejar el destino como el origen.</summary>
 public enum SyncMode { Copy, Differences, Mirror, Sync }
@@ -260,6 +266,12 @@ public interface IEngineUnderTest : IAsyncDisposable
 
     /// <summary>Cuántos ficheros tiene la lista de un destino.</summary>
     Task<int> WorkCountAsync(TargetRef target);
+
+    /// <summary>Lo que dice un diario escrito por este motor (null: no hay, o está dañado).</summary>
+    Saved? ReadJournal(string path);
+
+    /// <summary>Sigue la sesión de un diario escrito por este motor.</summary>
+    Task<IJobUnderTest> RestoreAsync(string path);
 
     /// <summary>Lo que haría una tirada en un destino, sin tocar nada.</summary>
     Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup);

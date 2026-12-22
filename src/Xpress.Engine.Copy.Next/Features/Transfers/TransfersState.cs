@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
 
 /// <summary>Una transferencia abierta (en cola o en curso). Las terminadas no se guardan.</summary>
-internal sealed record OpenTransfer(TransferInfo Info, string Relative);
+internal sealed record OpenTransfer(TransferInfo Info, string Relative, DateTime LastWriteUtc = default, string? Volume = null);
 
 /// <summary>
 /// Las transferencias abiertas y las rutas de destino ocupadas: nunca hay dos transferencias abiertas

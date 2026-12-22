@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -18,6 +19,9 @@ internal sealed class CopyEngine : IAsyncDisposable
 {
     /// <summary>Cuánto se espera, al cerrar, a que los trabajadores suelten lo que tienen entre manos.</summary>
     private static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>Margen para que lo abandonado suelte sus parciales. Con un disco colgado se cierra igual.</summary>
+    private static readonly TimeSpan AbandonedLimit = TimeSpan.FromSeconds(1);
 
     private readonly Composition _parts;
     private readonly TimeProvider _time;
@@ -102,6 +106,24 @@ internal sealed class CopyEngine : IAsyncDisposable
         if (options.Move is { Removal: SourceRemoval.Recycle } && !_recycles)
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
         return paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
+    }
+
+    /// <summary>
+    /// La sesión tal como está, para guardarla con nombre (<see cref="SavedSession.Write"/>). Null si no hay nada
+    /// que recordar.
+    /// </summary>
+    public async Task<SavedSession?> SessionAsync() =>
+        (await _parts.Inbox.AskAsync(new CollectSession()).ConfigureAwait(false)).Build(_time.GetUtcNow());
+
+    /// <summary>
+    /// Sigue una sesión guardada, en una tirada con lo que faltaba. Cada disco vuelve con lo que tenía; el que no
+    /// esté espera desconectado y sigue solo cuando aparezca. Lo que ya está completo no se vuelve a copiar.
+    /// </summary>
+    public Task<CopyJob> RestoreAsync(SavedSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return new SessionRestorer(_parts.Probes, _jobs, _recycles).RestoreAsync(session);
     }
 
     /// <summary>
@@ -195,14 +217,18 @@ internal sealed class CopyEngine : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        await _parts.Journal.SaveLastAsync().ConfigureAwait(false);   // lo que falta, antes de cortar nada
         await _parts.Closing.CancelAsync().ConfigureAwait(false);
         await _parts.Work.DrainAsync(CloseLimit, _time).ConfigureAwait(false);
+        // Lo que se cortó a mitad de una operación quita su parcial al volver: casi siempre, al momento.
+        await _parts.Probes.Abandoned.DrainAsync(AbandonedLimit, _time).ConfigureAwait(false);
         await _parts.Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
         await _parts.Inbox.AskAsync(new CloseJobs()).ConfigureAwait(false);
         await _parts.Coordinator.DisposeAsync().ConfigureAwait(false);
         _parts.Events.Complete();
         _parts.Blocks.Clear();
         _parts.Closing.Dispose();
+        _parts.Journal.Dispose();
     }
 
     /// <summary>Un fallo del propio motor (un error de programación, no de un fichero): se deja constancia.</summary>

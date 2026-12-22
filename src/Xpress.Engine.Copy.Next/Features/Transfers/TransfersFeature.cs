@@ -4,6 +4,7 @@ using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Planning;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.WorkList;
 
@@ -43,6 +44,12 @@ internal sealed class TransfersFeature
         routes.Request<GetOpen, IReadOnlyList<(string, string)>>((r, _) => [.. _state.Open.Values
             .Where(t => t.Info.TargetId == r.Target && !_state.Cancelling.Contains(t.Info.Id)).Select(t => (t.Relative, t.Info.SourcePath))]);
         routes.Request<CloseTransfers, int>(OnClose);
+        routes.Fact<TargetRestored>(OnRestored);
+        routes.Fact<Collecting>((f, _) =>
+        {
+            foreach (var t in _state.Open.Values.Where(t => !_state.Cancelling.Contains(t.Info.Id)).OrderBy(t => t.Info.Id.Value))
+                f.Draft.Of(t.Info.TargetId).Pending.Add(new SavedFile(t.Info.SourcePath, t.Relative, t.Info.Length, t.LastWriteUtc, t.Volume));
+        });
         routes.Fact<GaveUp>((f, turn) => End(f.Id, Ending.Failed, f.Code, f.Detail, turn));
         routes.Fact<RetryReady>((f, turn) =>
         {
@@ -72,7 +79,7 @@ internal sealed class TransfersFeature
                 else turn.Publish(new TransferEnded(info, file.Relative, Ending.Skipped, code, null, WasQueued: false));
                 continue;
             }
-            _state.Open[info.Id] = new OpenTransfer(info, file.Relative);
+            _state.Open[info.Id] = new OpenTransfer(info, file.Relative, file.Source.LastWriteUtc, file.Source.Volume);
             _state.BusyDestinations.Add(destination);
             queued.Add(new QueuedTransfer(info, file.Relative, file.Source.Volume));
         }
@@ -93,6 +100,25 @@ internal sealed class TransfersFeature
             _state.BusyDestinations.Add(moved);
             _state.Open[id] = open with { Info = open.Info with { DestinationPath = moved } };
         }
+    }
+
+    /// <summary>
+    /// Lo que un destino de una sesión guardada tenía: se cuenta como cuando pasó, y cada feature se queda con
+    /// lo suyo. Va sin tirada (0): nadie lo espera ni se avisa otra vez.
+    /// </summary>
+    private void OnRestored(TargetRestored restored, Turn turn)
+    {
+        var saved = restored.Saved;
+        foreach (var file in saved.Failed)
+        {
+            var info = InfoOf(file);
+            turn.Publish(new GaveUp(info.Id, file.Code ?? ReasonCode.Other, null, Permanent: true));
+            turn.Publish(new TransferEnded(info, file.Path, Ending.Failed, file.Code ?? ReasonCode.Other, null, WasQueued: false));
+        }
+        foreach (var file in saved.Delivered) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false));
+        foreach (var file in saved.NoRoom) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.NoRoom, ReasonCode.NoRoom, null, WasQueued: false));
+
+        TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, Path.Combine(_roots[restored.Target], file.Path), file.Length);
     }
 
     private void OnWriteFailed(WriteFailed failed, Turn turn)
