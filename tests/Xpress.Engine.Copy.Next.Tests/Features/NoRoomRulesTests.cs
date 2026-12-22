@@ -38,7 +38,7 @@ public sealed class NoRoomRulesTests
 
     private static Target Usb()
     {
-        var target = new Target(A, new DiskDevice("/usb"), new TargetConfig(), Guid.NewGuid());
+        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Guid.NewGuid());
         target.Room.Measured(1000, target.Room.Epoch);
         return target;
     }

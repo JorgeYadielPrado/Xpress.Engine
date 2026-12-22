@@ -13,6 +13,11 @@ internal sealed class ReadBudget(int chunks)
     /// <summary>Trozos de esta lectura aún sin soltar.</summary>
     public int InUse => Volatile.Read(ref _inUse);
 
+    private TaskCompletionSource _given = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Se completa cuando se suelte el próximo trozo.</summary>
+    public Task NextReturn => Volatile.Read(ref _given).Task;
+
     public async ValueTask TakeAsync(CancellationToken cancellationToken)
     {
         await _room.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -23,5 +28,6 @@ internal sealed class ReadBudget(int chunks)
     {
         Interlocked.Decrement(ref _inUse);
         _room.Release();
+        Interlocked.Exchange(ref _given, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
     }
 }

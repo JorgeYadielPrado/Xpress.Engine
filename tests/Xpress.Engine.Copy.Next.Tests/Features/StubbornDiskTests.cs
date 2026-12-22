@@ -33,7 +33,7 @@ public sealed class StubbornDiskTests
     {
         using var dir = new TempDir();
         var source = dir.File("a/x.bin", 100);
-        Assert.Equal(ReasonCode.RemoveFailed, new SourceRemover(new Stubborn(silent), null, null).Remove(Moved(source, dir.File("b/x.bin", 100)), recycle: false, emptyFolders: true).Keep);
+        Assert.Equal(ReasonCode.RemoveFailed, new SourceRemover(Disks.Everywhere(new Stubborn(silent)), null, null).Remove(Moved(source, dir.File("b/x.bin", 100)), recycle: false, emptyFolders: true).Keep);
         Assert.True(File.Exists(source));
     }
 
@@ -47,7 +47,7 @@ public sealed class StubbornDiskTests
         var done = new SyncProgress();
         var file = Path.Combine("Show", "x.bin");
         var request = new SyncRequest(new TargetId(1), dir.Path, CopyMode.Mirror, TimeSpan.Zero, ["Show"], [], new HashSet<string>(), []);
-        new SyncDisk(new Stubborn(silent)).Apply(request, [new SyncFile(file, 100)], [], done, () => { }, CancellationToken.None);
+        new SyncDisk(Disks.Everywhere(new Stubborn(silent))).Apply(request, [new SyncFile(file, 100)], [], done, () => { }, CancellationToken.None);
         Assert.Empty(done.Deleted);
         Assert.Equal(ReasonCode.DeleteFailed, Assert.Single(done.Failed).Code);
     }
@@ -56,7 +56,7 @@ public sealed class StubbornDiskTests
     [InlineData(true)]
     [InlineData(false)]
     public void A_partial_that_stays_is_remembered(bool silent) =>
-        Assert.True(new PartFiles(new Stubborn(silent)).Discard("/x/a.bin.0123abcd.xpart"));
+        Assert.False(new DiskWriter(new Stubborn(silent)).Discard("/x/a.bin.0123abcd.xpart"));
 
     // Antes de quitar el origen, todas sus copias tienen que estar aseguradas.
     [Fact]
@@ -66,7 +66,7 @@ public sealed class StubbornDiskTests
         var (source, copy) = (dir.File("a/x.bin", 100), dir.File("b/x.bin", 100));
         File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(source));
         var disk = new Stubborn(silent: true);
-        Assert.Null(new SourceRemover(disk, null, null).Check(Moved(source, copy)));
+        Assert.Null(new SourceRemover(Disks.Everywhere(disk), null, null).Check(Moved(source, copy)));
         Assert.Equal([copy], disk.Secured);
     }
 }

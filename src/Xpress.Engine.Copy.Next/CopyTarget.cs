@@ -21,13 +21,15 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     private readonly IInbox _inbox;
     private readonly JobStarter _jobs;
     private readonly DiskCheck _disk;
+    private readonly IDevices _devices;
 
-    internal CopyTarget(TargetId id, IInbox inbox, JobStarter jobs, DiskCheck disk)
+    internal CopyTarget(TargetId id, IInbox inbox, JobStarter jobs, DiskCheck disk, IDevices devices)
     {
         Id = id;
         _inbox = inbox;
         _jobs = jobs;
         _disk = disk;
+        _devices = devices;
     }
 
     /// <summary>Su id: el que llevan los eventos.</summary>
@@ -44,7 +46,7 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// </summary>
     public async Task ReconnectAsync(string root)
     {
-        var full = TargetRoots.Existing(root);
+        var full = _devices.Existing(root);
         if (await _inbox.AskAsync(new ReconnectTarget(Id, full)).ConfigureAwait(false) is { } refused)
             throw Texts.Error(m => new InvalidOperationException(m), refused, full);
     }

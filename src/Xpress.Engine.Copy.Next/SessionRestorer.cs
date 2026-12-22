@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next;
 /// antes o en otra ya registrada) y lo pide al coordinador: destinos, lo que tenían, lo que falta y lo que se
 /// movía. El que no esté espera desconectado, y sigue solo cuando aparezca.
 /// </summary>
-internal sealed class SessionRestorer(ProbeKit kit, JobStarter jobs, bool recycles)
+internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter jobs, bool recycles)
 {
     public async Task<CopyJob> RestoreAsync(SavedSession session)
     {
@@ -42,7 +42,7 @@ internal sealed class SessionRestorer(ProbeKit kit, JobStarter jobs, bool recycl
     {
         var empty = await kit.Inbox.AskAsync(new GetEmptyRoots()).ConfigureAwait(false);
         var looked = await Task.WhenAll(session.Targets.Select(t => t.Root).Concat(empty).Distinct(Paths.Comparer).Select(async root =>
-            (Root: root, Seen: (await kit.TryAsync(() => Directory.Exists(root) ? SessionMarker.Look(root) : (Read: false, Session: null)).ConfigureAwait(false)).Value)))
+            (Root: root, Seen: (await kit.TryAsync(() => devices.At(root).Presence.RootExists(root) ? devices.At(root).Marker.Look(root) : (Read: false, Session: null)).ConfigureAwait(false)).Value)))
             .ConfigureAwait(false);
         var found = new List<FoundTarget>();
         foreach (var target in session.Targets)
@@ -51,7 +51,7 @@ internal sealed class SessionRestorer(ProbeKit kit, JobStarter jobs, bool recycl
             // Sin marca nunca: en su ruta, sin la de otro y con ficheros suyos.
             if (root is null && !target.HadMarker && looked.Any(l => Paths.Comparer.Equals(l.Root, target.Root) && l.Seen is { Read: true, Session: null }))
             {
-                var there = await kit.TryAsync(() => TargetRoots.HasAny(target.Root, [.. target.Delivered.Select(d => (d.Path, d.Length))])).ConfigureAwait(false);
+                var there = await kit.TryAsync(() => devices.At(target.Root).HasAny(target.Root, [.. target.Delivered.Select(d => (d.Path, d.Length))])).ConfigureAwait(false);
                 if (there.Value) root = target.Root;
             }
             found.Add(new FoundTarget(target, root));

@@ -1,10 +1,9 @@
 using Xpress.Engine.Copy.Next.Features.Transfers;
-using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
-/// <summary>Cómo se cuenta un fallo de E/S de un intento.</summary>
-internal sealed class AttemptErrors(IIoErrors system)
+/// <summary>Cómo se cuenta un fallo de E/S de un intento. Qué significa cada error lo dice su aparato (<see cref="IDeviceErrors"/>).</summary>
+internal sealed class AttemptErrors(IDevices devices)
 {
     /// <summary>Lo que un intento puede encontrarse; lo demás es un error del motor y no se traga.</summary>
     public static bool IsExpected(Exception e) =>
@@ -13,19 +12,16 @@ internal sealed class AttemptErrors(IIoErrors system)
     /// <summary>
     /// El fallo de un intento. Cortado al cerrar el motor: cancelado con <see cref="ReasonCode.EngineClosed"/>.
     /// Cortado por otra cosa (pausa, cancelar): cancelado sin razón; quien lo cortó decide qué sigue.
-    /// Un error definitivo (disco lleno, nombre no válido, ruta larga…) lo dice su código: no se reintenta.
     /// </summary>
-    public WriteFailed Of(TransferId id, Exception e, CancellationToken closing) => e switch
+    /// <param name="paths">Las rutas que tocaba: el error es de uno de esos aparatos.</param>
+    public WriteFailed Of(TransferId id, Exception e, IReadOnlyList<string> paths, CancellationToken closing)
     {
-        _ when closing.IsCancellationRequested => new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true),
-        OperationCanceledException => new WriteFailed(id, ReasonCode.Other, null, Cancelled: true),
-        ReasonException { Code: ReasonCode.HelperMismatch } => new WriteFailed(id, ReasonCode.HelperMismatch, null, Cancelled: true),
-        ReasonException reason => new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false),
-        PathTooLongException => new WriteFailed(id, ReasonCode.PathTooLong, null, Cancelled: false, Permanent: true),
-        IOException io when system.PermanentError(io.HResult) is { } code => new WriteFailed(id, code, null, Cancelled: false, Permanent: true),
-        IOException io when system.IsNetworkError(io.HResult) => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: true),
-        // Lo que desaparece de golpe puede ser un recurso de red que se cayó (sin su raíz): se mira antes de gastar.
-        FileNotFoundException or DirectoryNotFoundException => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: true),
-        _ => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false),
-    };
+        if (closing.IsCancellationRequested) return new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true);
+        if (e is OperationCanceledException) return new WriteFailed(id, ReasonCode.Other, null, Cancelled: true);
+        if (e is ReasonException { Code: ReasonCode.HelperMismatch }) return new WriteFailed(id, ReasonCode.HelperMismatch, null, Cancelled: true);
+        if (e is ReasonException reason) return new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false);
+        var fault = paths.Select(p => devices.At(p).Errors.Of(e)).FirstOrDefault(f => f.Kind != FaultKind.Other);
+        return fault.Kind == FaultKind.Permanent ? new WriteFailed(id, fault.Code, null, Cancelled: false, Permanent: true)
+            : new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: fault.Kind == FaultKind.Cut);
+    }
 }

@@ -41,6 +41,8 @@ internal sealed class Composition
     public required FileHistorySink? History { get; init; }
     public required ProbeKit Probes { get; init; }
     public required Language Language { get; init; }
+    /// <summary>Los aparatos que conoce el motor.</summary>
+    public required DeviceCatalog Devices { get; init; }
     public required SourceFinder Finder { get; init; }
     public required SyncPreview Preview { get; init; }
     public required DiskCheck Disk { get; init; }
@@ -72,8 +74,10 @@ internal sealed class Composition
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
         new MemoryFeature(memory).Register(routes);
+        var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? SystemDevices.Instance));
+        var scanner = new SourceScanner(volumes, devices);
         var targets = new TargetRegistry();
-        new TargetsFeature(targets, options.SessionMarkerValidity).Register(routes);
+        new TargetsFeature(targets, devices, options.SessionMarkerValidity).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
@@ -82,7 +86,7 @@ internal sealed class Composition
         new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
         new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
-        new PlanningWorker(inbox, work, volumes, options.PlanBatch, closing.Token).Register(routes);
+        new PlanningWorker(inbox, work, scanner, options.PlanBatch, closing.Token).Register(routes);
         new AlreadyThereFeature(targets, targets).Register(routes);
         new AdmissionFeature().Register(routes);
         new NoRoomFeature(targets, options.Timings, ids).Register(routes);
@@ -90,7 +94,7 @@ internal sealed class Composition
         new TransfersFeature(targets).Register(routes);
         new MoveFeature(targets, targets).Register(routes);
         new FailuresFeature(targets, options.Timings).Register(routes);
-        new TransfersWorker(inbox, work).Register(routes);
+        new TransfersWorker(inbox, work, devices).Register(routes);
         new RetryFeature(ids).Register(routes);
         new WorkListFeature().Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
@@ -102,23 +106,20 @@ internal sealed class Composition
         tokens.Register(routes);
         var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
         var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
-        new FailuresWorker(inbox, work, abandoned, options.Timings, time).Register(routes);
-        var devices = services.Devices ?? SystemDevices.Instance;
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
-        new ConnectionWorker(probes, devices, platform).Register(routes);
-        var finder = new SourceFinder(probes, volumes, options.StallTimeout);
+        new FailuresWorker(probes, devices).Register(routes);
+        new ConnectionWorker(probes, devices).Register(routes);
+        var finder = new SourceFinder(probes, volumes, devices, options.StallTimeout);
         new ReadersWorker(probes, finder).Register(routes);
-        new AlreadyThereWorker(probes, options.StallTimeout).Register(routes);
+        new AlreadyThereWorker(probes, devices, options.StallTimeout).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
         var journal = new JournalWorker(probes, store);
         journal.Register(routes);
-        new SyncWorker(probes, new SyncDisk(platform), options.StallTimeout, closing.Token).Register(routes);
-        new MoveWorker(probes, new SourceRemover(platform, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
-        var parts = new PartFiles(platform);
-        var errors = new AttemptErrors(platform);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, time, guard, devices, parts, new PartFolders(parts), meter, closing.Token);
-        new PipelineWorker(io, errors).Register(routes);
-        new SharedReadWorker(io, blocks, errors).Register(routes);
+        new SyncWorker(probes, new SyncDisk(devices), options.StallTimeout, closing.Token).Register(routes);
+        new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
+        new PipelineWorker(io).Register(routes);
+        new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
         new NotifyWorker(targets, time, language, events).Register(routes);
         var history = services.History is null && options.HistoryDir is { } dir ? new FileHistorySink(dir, platform, time) : null;
@@ -135,8 +136,9 @@ internal sealed class Composition
             Probes = probes,
             History = history,
             Language = language,
+            Devices = devices,
             Finder = finder,
-            Preview = new SyncPreview(inbox, volumes, options.CopyEmptyFiles, language),
+            Preview = new SyncPreview(inbox, scanner, devices, options.CopyEmptyFiles, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, fault),
             Work = work,

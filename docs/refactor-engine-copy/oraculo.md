@@ -610,6 +610,13 @@ disco de origen. Con 64 o más de un destino en pausa, lleno o desconectado, los
 destino tiene lo suyo en su orden (`VolumeQueue`):
 `DispatchTests.A_long_queue_of_a_stopped_target_never_hides_the_work_of_another`.
 
+## Poca RAM libre en el equipo
+
+Con menos de 1 GB libre, los dos motores se paraban 100 ms en cada trozo: 700 MB a 3 discos tardaban 25 s en el viejo y
+20,6 s en el nuevo. Ahora el nuevo tarda 0,6 s (22-12-2026, Mac con SSD). La reserva (`KeepFreeRam`) solo decide cuánta RAM
+toma una lectura al empezar; parar a mitad queda para quien pide limitar la RAM (`LimitRam`), y sigue en cuanto se suelta
+un trozo, sin dormirse. El viejo está congelado y no se ha tocado.
+
 ## 2 GB a 3 discos: medido
 
 22-12-2026, Mac con SSD, equipo en reposo, cuatro pasadas: **1,83 s el viejo y 1,77 s el nuevo** de media. Van igual;

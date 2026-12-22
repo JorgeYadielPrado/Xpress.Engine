@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next;
 /// Mira en el disco si lo que la sesión dejó en un destino sigue ahí, y lo cuenta. Quien tocó el disco no dice qué
 /// borró: lo dice el disco. Ante la duda (no contesta, no se deja mirar, el dispositivo se fue) sigue contando.
 /// </summary>
-internal sealed class DiskCheck(ProbeKit probes, IDeviceProbe devices, TimeSpan limit)
+internal sealed class DiskCheck(ProbeKit probes, IDevices devices, TimeSpan limit)
 {
     private const int AtOnce = 500;   // cada tanda tiene su plazo: miles en un disco lento no son un disco colgado
 
@@ -42,16 +42,11 @@ internal sealed class DiskCheck(ProbeKit probes, IDeviceProbe devices, TimeSpan 
         foreach (var file in files)
         {
             var now = ChangeRules.After(file.Relative, renames);
-            if (now != file.Relative && IsThere(Path.Combine(root, now))) seen.Moved.Add((file, now));
-            else if (!IsThere(Path.Combine(root, file.Relative))) seen.Gone.Add(file);
+            if (now != file.Relative && IsThere(DevicePath.Join(root, now))) seen.Moved.Add((file, now));
+            else if (!IsThere(DevicePath.Join(root, file.Relative))) seen.Gone.Add(file);
         }
-        return seen.Gone.Count == 0 || devices.Responds(root) ? seen : null;
+        return seen.Gone.Count == 0 || devices.At(root).Presence.Responds(root) ? seen : null;
     }
 
-    private static bool IsThere(string path)
-    {
-        try { return !File.GetAttributes(path).HasFlag(FileAttributes.Directory); }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }   // no se deja mirar: no se sabe
-    }
+    private bool IsThere(string path) => devices.At(path).Files.MayBeThere(path);
 }

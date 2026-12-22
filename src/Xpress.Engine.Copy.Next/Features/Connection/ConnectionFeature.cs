@@ -38,8 +38,8 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         routes.Fact<SessionRenewed>(OnRenewed);
         routes.Command<PartLeft>((c, _) =>
         {
-            if (targets.Find(c.Target) is { } target && Paths.IsUnder(target.Device.Root, c.Part))
-                target.Watch.Leftovers.Add(Path.GetRelativePath(target.Device.Root, c.Part));
+            if (targets.Find(c.Target) is { } target && DevicePath.IsInside(target.Device.Root, c.Part))
+                target.Watch.Leftovers.Add(DevicePath.Relative(target.Device.Root, c.Part));
         });
         routes.Fact<TransfersQueued>((f, turn) =>
         {

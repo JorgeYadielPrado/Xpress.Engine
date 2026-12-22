@@ -10,9 +10,8 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 /// <see cref="SourcesScanned"/> (por lotes si <paramref name="batch"/> lo pide); pase lo que pase contesta,
 /// para que la tirada pueda terminar.
 /// </summary>
-internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes volumes, int? batch, CancellationToken closing)
+internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, SourceScanner scanner, int? batch, CancellationToken closing)
 {
-    private readonly SourceScanner _scanner = new(volumes);
     private readonly Channel<ScanSources> _queue = Channel.CreateUnbounded<ScanSources>(new UnboundedChannelOptions { SingleReader = true });
 
     public void Register(Routes routes)
@@ -50,7 +49,7 @@ internal sealed class PlanningWorker(IInbox inbox, BackgroundWork work, IVolumes
 
     private void Scan(ScanSources scan)
     {
-        var found = _scanner.Scan(scan, scan.Strict ? null : batch,
+        var found = scanner.Scan(scan, scan.Strict ? null : batch,
             files => inbox.Post(new SourcesScanned(scan.Job, scan.Scan, files, [], Last: false)), closing);
         inbox.Post(new SourcesScanned(scan.Job, scan.Scan, found.Files, found.Failures, Folders: found.Folders));
     }

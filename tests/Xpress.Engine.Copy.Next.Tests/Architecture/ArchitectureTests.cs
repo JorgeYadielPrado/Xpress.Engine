@@ -47,6 +47,8 @@ public sealed class ArchitectureTests
             new("Features/Planning/PlanningFeature.cs", "class PlanningFeature { void R(Routes r) => r.Fact<ChangeStarted>(x); }"),
             new("Features/Pipeline/PipelineWorker.cs", "class PipelineWorker { bool W = OperatingSystem.IsWindows(); }"),
             new("Features/Move/MoveWorker.cs", "class MoveWorker { void D() => Platform.Current.DeleteFile(\"a\"); }"),
+            new("Features/Retry/RetryWorker.cs", "class RetryWorker { bool A(string p) => Directory.Exists(p); long B(string p) => new FileInfo(p).Length; }"),
+            new("Devices/Disk/DiskFiles.cs", "class DiskFiles { bool A(string p) => Directory.Exists(p); }"),
             new("Platforms/MacOS/MacPlatform.cs", "class MacPlatform { [DllImport(\"libc\")] static extern int fsync(int fd); }"),
         };
         var found = SourceRules.Check(bad).ToList();
@@ -61,6 +63,9 @@ public sealed class ArchitectureTests
         Assert.DoesNotContain(found, v => v.Contains("'TransferEnded'", StringComparison.Ordinal));
         // Lo del sistema se recibe, no se coge de un global.
         Assert.Contains(found, v => v.Contains("MoveWorker.cs", StringComparison.Ordinal) && v.Contains("'Platform.Current'", StringComparison.Ordinal));
+        // Un disco solo se toca por su interfaz.
+        Assert.Contains(found, v => v.Contains("RetryWorker.cs", StringComparison.Ordinal) && v.Contains("IDevice", StringComparison.Ordinal));
+        Assert.DoesNotContain(found, v => v.StartsWith("Devices/", StringComparison.Ordinal));
         // Una regla con dueño no se reparte.
         Assert.Contains(found, v => v.Contains("PlanningFeature.cs", StringComparison.Ordinal) && v.Contains("'ChangeStarted'", StringComparison.Ordinal));
         // Lo de un sistema solo dentro de Platforms/.

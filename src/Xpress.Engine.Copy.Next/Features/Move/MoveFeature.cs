@@ -225,7 +225,7 @@ internal sealed class MoveFeature(ITargetPlaces places, ITargetWork work)
     }
 
     private MovedSource SourceOf(MoveEntry entry) => new(entry.Path, entry.Length, entry.LastWriteUtc, entry.Volume, entry.Drop,
-        [.. entry.Legs.Select(l => Path.Combine(places.RootOf(l.Target)!, l.Relative))]);
+        [.. entry.Legs.Select(l => DevicePath.Join(places.RootOf(l.Target)!, l.Relative))]);
 
     private void OnVerified(MovedVerified verified, Turn turn)
     {

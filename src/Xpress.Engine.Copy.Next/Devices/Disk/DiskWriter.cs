@@ -1,0 +1,148 @@
+using System.Collections.Concurrent;
+using Microsoft.Win32.SafeHandles;
+using Xpress.Engine.Copy.Next.Platforms;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>
+/// Escribir ficheros en un disco. El parcial de cada intento es <c>nombre.&lt;intento&gt;.xpart</c>, junto al destino.
+/// </summary>
+internal sealed class DiskWriter(IDiskFiles system) : IDeviceWriter
+{
+    private readonly PartFolders _folders = new(system);
+
+    public long SecureEvery => system.FlushEvery;
+
+    /// <summary>
+    /// Asíncrono, como el motor viejo: en macOS, con tres destinos a la vez, escribir con el manejador síncrono iba al
+    /// doble de tiempo (medido en F2, <c>SpeedComparisonTests</c>).
+    /// </summary>
+    public IPart Start(string destination, long length)
+    {
+        _folders.Enter(destination);
+        var path = PartNames.For(destination);
+        return new DiskPart(system, path, destination, length, File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous));
+    }
+
+    /// <summary>Lo copia el sistema entero, sin asegurarlo: asegurar cada pequeño multiplica el tiempo por ocho.</summary>
+    public async Task<IPart> CopyAsync(string source, string destination, long length, CancellationToken cancel)
+    {
+        var path = PartNames.For(destination);
+        try
+        {
+            await Task.Run(() =>
+            {
+                _folders.Enter(destination);
+                File.Copy(source, path, overwrite: false);
+            }, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            Discard(path);
+            throw;
+        }
+        return new DiskPart(system, path, destination, length, null);
+    }
+
+    public bool Discard(string part) => Quit(system, part);
+
+    internal static bool Quit(IDiskFiles system, string part)
+    {
+        try
+        {
+            return system.DeleteFile(part);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning(e.Message);   // se queda: nunca engaña a nadie, no tiene su nombre final
+            return false;
+        }
+    }
+}
+
+/// <summary>Un fichero a medio escribir en un disco.</summary>
+internal sealed class DiskPart(IDiskFiles system, string path, string destination, long length, SafeFileHandle? handle) : IPart
+{
+    public string Path { get; } = path;
+
+    public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel) => RandomAccess.WriteAsync(handle!, data, offset, cancel);
+
+    public void Secure()
+    {
+        if (handle is not null) system.Flush(handle);
+    }
+
+    public void Seal(DateTime lastWriteUtc)
+    {
+        handle?.Dispose();
+        if (new FileInfo(Path).Length != length) throw new ReasonException(ReasonCode.SourceChanged);
+        File.SetLastWriteTimeUtc(Path, lastWriteUtc);
+        File.Move(Path, destination, overwrite: true);
+    }
+
+    public bool Discard()
+    {
+        handle?.Dispose();
+        return DiskWriter.Quit(system, Path);
+    }
+}
+
+/// <summary>Cómo se llaman los parciales.</summary>
+internal static class PartNames
+{
+    /// <summary>Un parcial nuevo para <paramref name="destination"/>, propio de este intento.</summary>
+    public static string For(string destination) =>
+        $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{Paths.PartExtension}";
+
+    /// <summary>Si es un parcial con el nombre que les da el motor (nunca un <c>.xpart</c> cualquiera del usuario).</summary>
+    public static bool IsOurs(string path)
+    {
+        if (!path.EndsWith(Paths.PartExtension, StringComparison.Ordinal)) return false;
+        var tag = Path.GetExtension(path.AsSpan(0, path.Length - Paths.PartExtension.Length));
+        return tag.Length == 9 && tag[1..].IndexOfAnyExcept("0123456789abcdef") < 0;
+    }
+}
+
+/// <summary>
+/// Las carpetas de destino en las que ya se escribió. La primera vez que se entra en una que ya existía se
+/// quitan los parciales huérfanos: los que dejó un apagón o un cierre a la fuerza. Cada intento usa un nombre
+/// distinto, así que nadie los pisaría nunca. Pieza hoja segura entre hilos.
+/// </summary>
+internal sealed class PartFolders(IDiskFiles system)
+{
+    private readonly ConcurrentDictionary<string, bool> _seen = new(Paths.Comparer);
+
+    /// <summary>Deja lista la carpeta de <paramref name="destination"/>. Aún no hay nada de este motor escribiéndose en ella.</summary>
+    public void Enter(string destination)
+    {
+        var folder = Path.GetDirectoryName(destination)!;
+        if (!_seen.TryAdd(folder, true) || !Directory.Exists(folder))
+        {
+            Directory.CreateDirectory(folder);
+            return;
+        }
+        try
+        {
+            foreach (var part in Directory.EnumerateFiles(folder, "*" + Paths.PartExtension))
+                if (PartNames.IsOurs(part) && !InUse(part)) DiskWriter.Quit(system, part);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Trace.TraceWarning(e.Message);   // limpiar nunca impide copiar
+        }
+    }
+
+    /// <summary>Otro motor (otra app) lo está escribiendo ahora: los parciales se abren en exclusiva.</summary>
+    private static bool InUse(string part)
+    {
+        try
+        {
+            using var only = File.OpenHandle(part, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+}

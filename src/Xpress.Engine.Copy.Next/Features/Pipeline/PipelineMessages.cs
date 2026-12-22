@@ -8,7 +8,8 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// <c>WriteFinished</c> o <c>WriteFailed</c>. Va después de lo que ese destino ya tenga pendiente.
 /// </summary>
 /// <param name="Root">La raíz del destino: si no existe, no se escribe (el motor nunca la crea).</param>
-internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, string Source, string Destination) : IEffect;
+/// <param name="SmallLimit">Por debajo de esto se copia de una vez.</param>
+internal sealed record WriteFile(TransferId Id, TargetId Target, string Root, string Source, string Destination, long SmallLimit) : IEffect;
 
 /// <summary>Un destino de una lectura compartida: a dónde va lo leído.</summary>
 /// <param name="Capacity">Trozos que su carril puede tener leídos y sin escribir: lleno, el lector lo espera.</param>

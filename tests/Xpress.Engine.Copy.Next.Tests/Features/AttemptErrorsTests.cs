@@ -13,7 +13,7 @@ public sealed class AttemptErrorsTests
     private static readonly TransferId Id = new(1);
     private const int Win = unchecked((int)0x80070000);
 
-    private static WriteFailed Of(IIoErrors system, Exception e) => new AttemptErrors(system).Of(Id, e, CancellationToken.None);
+    private static WriteFailed Of(IIoErrors system, Exception e) => new AttemptErrors(Disks.Everywhere(errors: system)).Of(Id, e, ["/usb/a", "/src/a"], CancellationToken.None);
 
     private static IIoErrors System(string name) => name switch { "Windows" => new WindowsPlatform(), "Mac" => new MacPlatform(), _ => new LinuxPlatform() };
 

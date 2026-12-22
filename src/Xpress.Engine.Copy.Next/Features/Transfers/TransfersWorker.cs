@@ -3,7 +3,7 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Features.Transfers;
 
 /// <summary>Mira el origen antes de un reintento (<see cref="LookAtSource"/>), fuera del coordinador.</summary>
-internal sealed class TransfersWorker(IInbox inbox, BackgroundWork work)
+internal sealed class TransfersWorker(IInbox inbox, BackgroundWork work, IDevices devices)
 {
     public void Register(Routes routes) => routes.Effect<LookAtSource>(look => work.Track(LookAsync(look)));
 
@@ -13,8 +13,7 @@ internal sealed class TransfersWorker(IInbox inbox, BackgroundWork work)
         long? length;
         try
         {
-            var file = new FileInfo(look.Path);
-            length = file.Exists ? file.Length : null;
+            length = devices.At(look.Path).Files.Look(look.Path)?.Length;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

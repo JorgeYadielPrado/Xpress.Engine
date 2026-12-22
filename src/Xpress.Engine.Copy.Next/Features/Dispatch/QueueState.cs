@@ -39,6 +39,8 @@ internal sealed class VolumeQueue
     private readonly Dictionary<string, SourceEntry> _byPath = new(Paths.Comparer);
     private readonly Dictionary<TargetId, SortedSet<SourceEntry>> _byTarget = [];
 
+    public bool IsEmpty => _byPath.Count == 0;
+
     /// <summary>Entra en la cola, o vuelve a ella, en su sitio del orden de llegada.</summary>
     public SourceEntry Join(TransferInfo info, DateTime lastWriteUtc)
     {

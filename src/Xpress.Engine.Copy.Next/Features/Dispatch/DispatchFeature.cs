@@ -74,7 +74,7 @@ internal sealed class DispatchFeature
             // Volvió en otra raíz: lo suyo en espera se escribe en la nueva.
             if (Paths.Comparer.Equals(f.OldRoot, f.NewRoot)) return;
             foreach (var waiting in _state.Transfers.Values.Where(t => t.Info.TargetId == f.Target).ToList())
-                _state.Put(waiting with { Info = waiting.Info with { DestinationPath = Paths.Rebase(f.OldRoot, f.NewRoot, waiting.Info.DestinationPath) } });
+                _state.Put(waiting with { Info = waiting.Info with { DestinationPath = DevicePath.Moved(f.OldRoot, f.NewRoot, waiting.Info.DestinationPath) } });
         });
         routes.Fact<AttemptFailed>((f, turn) =>
         {

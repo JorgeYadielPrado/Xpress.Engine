@@ -1,0 +1,33 @@
+using System.Collections.Concurrent;
+
+namespace Xpress.Engine.Copy.Next;
+
+/// <summary>Qué aparato hay en una ruta. Es el único que lo decide.</summary>
+internal interface IDevices
+{
+    IDevice At(string path);
+}
+
+/// <summary>
+/// Los aparatos que conoce el motor: los que le dio el cliente y, donde no le dijeron nada, un disco. Lo usan los
+/// trabajadores desde varios hilos.
+/// </summary>
+internal sealed class DeviceCatalog(DiskParts disk) : IDevices
+{
+    private readonly ConcurrentDictionary<string, IDevice> _known = new(Paths.Comparer);
+
+    /// <summary>El cliente dice qué hay ahí.</summary>
+    public void Add(IDevice device) => _known[device.Root] = device;
+
+    public IDevice At(string path)
+    {
+        if (!_known.IsEmpty)
+            foreach (var (root, device) in _known)
+                if (Paths.Comparer.Equals(root, path) || DevicePath.IsInside(root, path)) return device;
+        return new DiskDevice(path, DeviceData.Unknown, disk);
+    }
+
+    /// <summary>El aparato de una raíz, con lo que se sepa de él.</summary>
+    public IDevice Make(string root, DeviceIdentity? identity) => At(root) is var device && device is not DiskDevice ? device
+        : new DiskDevice(root, DeviceData.Unknown with { Identity = identity ?? DeviceIdentity.Empty }, disk);
+}

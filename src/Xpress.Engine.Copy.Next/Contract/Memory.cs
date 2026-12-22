@@ -87,7 +87,7 @@ internal sealed record MemoryOptions
         init => _extraRam = value < 0 ? throw Invalid(nameof(ExtraRam), TextKey.ExtraRamNegative) : value;
     }
 
-    /// <summary>RAM del sistema que nunca se ocupa: con menos libre, el lector espera. Por defecto 1 GB.</summary>
+    /// <summary>RAM del sistema que se deja libre al decidir cuánta toma una lectura. Con <see cref="LimitRam"/>, además, el lector no sigue mientras haya menos. Por defecto 1 GB.</summary>
     public long KeepFreeRam
     {
         get => _keepFreeRam;

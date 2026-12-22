@@ -1,5 +1,4 @@
 using Xpress.Engine.Copy.Next.Core;
-using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next.Features.Connection;
 
@@ -8,7 +7,7 @@ namespace Xpress.Engine.Copy.Next.Features.Connection;
 /// (<see cref="EngineTimings.ProbeTimeout"/>): lo colgado cuenta como «no se sabe» (o «no responde») y
 /// se sigue vigilando aparte (<see cref="ProbeKit.Abandoned"/>), que cerrar el motor no espera.
 /// </summary>
-internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices, IDiskFiles disk)
+internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
 {
     public void Register(Routes routes)
     {
@@ -18,13 +17,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices, IDisk
         routes.Effect<CleanParts>(clean => kit.Work.Track(kit.TryAsync(() =>
         {
             foreach (var part in clean.Parts)
-            {
-                try { disk.DeleteFile(Path.Combine(clean.Root, part)); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    System.Diagnostics.Trace.TraceWarning(e.Message);   // se queda: nunca engaña (no tiene su nombre final)
-                }
-            }
+                devices.At(clean.Root).Writer.Discard(DevicePath.Join(clean.Root, part));
             return true;
         })));
     }
@@ -43,9 +36,10 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices, IDisk
 
     private TargetSeen See(TargetLook look)
     {
-        if (!devices.RootExists(look.Root)) return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
-        var (read, marker) = look.ReadMarker ? SessionMarker.Look(look.Root) : (false, null);
-        var evidence = !look.Connected && marker is null && TargetRoots.HasAny(look.Root, look.Sample);
+        var device = devices.At(look.Root);
+        if (!device.Presence.RootExists(look.Root)) return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
+        var (read, marker) = look.ReadMarker ? device.Marker.Look(look.Root) : (false, null);
+        var evidence = !look.Connected && marker is null && device.HasAny(look.Root, look.Sample);
         return new TargetSeen(look.Target, RootAnswer.There, read, marker, evidence);
     }
 
@@ -55,7 +49,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices, IDisk
         var until = kit.Time.GetUtcNow() + kit.Timings.DeviceProbeWindow;
         while (true)
         {
-            var (answered, responds) = await kit.TryAsync(() => devices.Responds(check.Root)).ConfigureAwait(false);
+            var (answered, responds) = await kit.TryAsync(() => devices.At(check.Root).Presence.Responds(check.Root)).ConfigureAwait(false);
             if (!answered || !responds)
             {
                 kit.Inbox.Post(new DeviceChecked(check.Target, Responds: false));
@@ -73,7 +67,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices, IDisk
         {
             try
             {
-                SessionMarker.Write(write.Root, write.Session, disk);
+                devices.At(write.Root).Marker.Write(write.Root, write.Session);
                 return true;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

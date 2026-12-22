@@ -88,6 +88,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     public long? FreeRam { get; set; }
 
     public Dictionary<TargetId, TargetSlot> Targets { get; } = [];
+    /// <summary>Lo que espera a leerse de cada disco. Uno existe mientras le queda algo.</summary>
     public Dictionary<string, VolumeQueue> Volumes { get; } = new(Paths.Comparer);
 
     /// <summary>Lo que espera o se está copiando: por id.</summary>
@@ -183,7 +184,9 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
         var id = waiting.Info.Id;
         if (waiting.Route == Route.Isolated) return Targets[waiting.Info.TargetId].Own.Remove(waiting.Volume, id, Firsts.GetValueOrDefault(id));
         if (!_entries.Remove(id, out var entry)) return false;
-        Volumes[waiting.Volume].Leave(entry, id);
+        var volume = Volumes[waiting.Volume];
+        volume.Leave(entry, id);
+        if (volume.IsEmpty) Volumes.Remove(waiting.Volume);   // sin nada que leer, ya no hay lector
         return true;
     }
 }

@@ -57,6 +57,15 @@ internal static partial class SourceRules
     /// </summary>
     private static readonly string[] PlatformReaders = ["Composition.cs", "Contract/Paths.cs"];
 
+    /// <summary>
+    /// Los únicos que abren ficheros fuera de <c>Devices/</c> y <c>Platforms/</c>: los que guardan lo del propio motor. Un
+    /// aparato, como origen o como destino, solo se toca por <c>IDevice</c>.
+    /// </summary>
+    private static readonly string[] OwnFiles = ["Features/History/FileHistorySink.cs", "Contract/History.cs", "Contract/SavedSession.cs"];
+
+    [GeneratedRegex(@"(?<![\w.])(File|Directory)\.|\bnew (FileInfo|DirectoryInfo)\(")]
+    private static partial Regex TouchesADisk();
+
     private static readonly string[] ForbiddenInRules =
         ["await ", "async ", "lock (", "Task", "System.IO", "File.", "Directory.", "Thread", "TimeProvider", "GetUtcNow", "Channel"];
 
@@ -73,6 +82,9 @@ internal static partial class SourceRules
                     yield return $"{file.Path}: usa '{token}'; lo de un sistema va en Platforms/<Sistema>/.";
             if (code.Contains("Platform.Current", StringComparison.Ordinal) && !PlatformReaders.Contains(file.Path))
                 yield return $"{file.Path}: coge 'Platform.Current'; lo del sistema se recibe por el constructor.";
+            if (!file.Path.StartsWith("Devices/", StringComparison.Ordinal) && !file.Path.StartsWith("Platforms/", StringComparison.Ordinal)
+                && !OwnFiles.Contains(file.Path) && TouchesADisk().Match(code) is { Success: true } touch)
+                yield return $"{file.Path}: usa '{touch.Value}'; un aparato solo se toca por IDevice.";
             if (Partial().IsMatch(code)) yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
 
             var lines = file.Text.Split('\n').Length;

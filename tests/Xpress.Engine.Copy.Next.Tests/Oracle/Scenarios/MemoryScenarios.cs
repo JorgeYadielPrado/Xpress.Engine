@@ -167,9 +167,29 @@ public sealed class MemoryScenarios
     [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
     public async Task Without_free_ram_the_reader_goes_one_chunk_at_a_time_and_finishes(EngineFactory engines)
     {
-        var worst = await WorstRamAsync(engines, new MemorySetup { SharedRam = 16L * Chunk, KeepFreeRam = 1024L * 1024 * 1024, FreeRam = 0 }, slowMs: 1);
+        var worst = await WorstRamAsync(engines, new MemorySetup { SharedRam = 16L * Chunk, KeepFreeRam = 1024L * 1024 * 1024, FreeRam = 0, LimitRam = true }, slowMs: 1);
 
         Assert.InRange(worst, 0, 2L * Chunk);
+    }
+
+    // Con poca RAM libre en el equipo no se duerme: el viejo espera 100 ms en cada trozo y tarda veinte veces más.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Little_free_ram_does_not_put_the_reader_to_sleep(bool limitRam)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var file = src.File("a.bin", 100L * Chunk);
+        await using var engine = Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup
+        {
+            SharedChunk = Chunk,
+            Memory = new MemorySetup { KeepFreeRam = 1024L * 1024 * 1024, FreeRam = 0, LimitRam = limitRam },
+        });
+        var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { SmallFilesShared = true });
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(new Outcome(1, 0, 0, 0), await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"Tardó {watch.Elapsed.TotalSeconds:F1} s");   // durmiéndose serían 10
     }
 
     // Dos volúmenes de origen, tres discos y un techo de RAM de pocos trozos: nadie se queda esperando a

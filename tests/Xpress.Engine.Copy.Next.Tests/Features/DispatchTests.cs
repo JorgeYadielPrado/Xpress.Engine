@@ -262,6 +262,25 @@ public sealed class DispatchTests
         Assert.Equal(("W", "/W/v/b.mkv"), (rig.Reads[2].Volume, rig.Reads[2].Source));
     }
 
+    // Un lector vive mientras tiene qué leer: con el último fichero desaparece, y con otro nace de nuevo.
+    [Fact]
+    public void A_reader_exists_only_while_it_has_something_to_read()
+    {
+        var state = new DispatchState(new TargetRegistry(), MemoryProfileOf());
+        Waiting File(long id) => new(new TransferInfo(new TransferId(id), new JobId(1), new TargetId(1), $"/v/{id}", $"/t/{id}", 10), Route.Shared, "V");
+        var (a, b) = (File(1), File(2));
+        state.Enqueue(a);
+        state.Enqueue(b);
+        state.Dequeue(a);
+        Assert.Single(state.Volumes);
+        state.Dequeue(b);
+        Assert.Empty(state.Volumes);
+        state.Enqueue(a);
+        Assert.Single(state.Volumes);
+    }
+
+    private static MemoryProfile MemoryProfileOf() => new(MemoryPreset.Advanced, MemoryMode.Bounded, 8L * 1024 * MB, 256 * MB, 0, 0, false);
+
     /// <summary>El reparto solo, con los hechos que lo mueven y los efectos que pide.</summary>
     private sealed class DispatchRig : IAsyncDisposable
     {

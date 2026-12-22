@@ -87,7 +87,7 @@ internal static class TargetDoor
         // 4. Nuevo. Con la marca válida de una sesión que este motor no tiene, sigue con ella.
         var twin = owner.Value is not null ? owner.Key
             : identity.IsEmpty ? (TargetId?)null
-            : targets.Where(t => t.Value.IsConnected && t.Key != displaced && t.Value.Device.Identity.Matches(identity)).Select(t => (TargetId?)t.Key).FirstOrDefault();
+            : targets.Where(t => t.Value.IsConnected && t.Key != displaced && t.Value.Device.Data.Identity.Matches(identity)).Select(t => (TargetId?)t.Key).FirstOrDefault();
         return new(Arrival.New,
             Displaced: displaced,
             Adopt: markerValid && owner.Value is null ? marker : null,
@@ -97,7 +97,7 @@ internal static class TargetDoor
 
     /// <summary>Puede ser el dispositivo que llega sin marca, por su identidad (luego hacen falta sus ficheros).</summary>
     public static bool IsCandidate(Target target, DeviceIdentity identity) =>
-        !target.IsConnected && !target.OnlyByMark && target.Device.Identity.Matches(identity);
+        !target.IsConnected && !target.OnlyByMark && target.Device.Data.Identity.Matches(identity);
 
     /// <summary>
     /// El disco de esa raíz es el de <paramref name="existing"/>: si le dejó su marca, solo si la trae; si
@@ -106,7 +106,7 @@ internal static class TargetDoor
     private static bool IsSameDevice(Target existing, Guid? marker, DeviceIdentity identity)
     {
         if (existing.Mark.IsOnDevice || (marker is not null && existing.Mark.WasEver)) return marker == existing.Session;
-        return identity.IsEmpty || existing.Device.Identity.IsEmpty || existing.Device.Identity.Matches(identity);
+        return identity.IsEmpty || existing.Device.Data.Identity.IsEmpty || existing.Device.Data.Identity.Matches(identity);
     }
 
     // ───────── los que ya están ─────────

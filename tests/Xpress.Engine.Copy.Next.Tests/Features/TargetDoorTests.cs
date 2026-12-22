@@ -13,7 +13,7 @@ public sealed class TargetDoorTests
 
     private static Target Entry(string root, bool connected, bool markerEver = false, bool marker = true, DeviceIdentity? identity = null)
     {
-        var target = new Target(A, new DiskDevice(root, identity), new TargetConfig { SessionMarker = marker }, Guid.NewGuid(), connected);
+        var target = new Target(A, Disks.At(root, identity), new TargetConfig { SessionMarker = marker }, Guid.NewGuid(), connected);
         if (markerEver && connected) target.Mark.Placed();
         else if (markerEver) target.Mark.WasThere();
         return target;
@@ -109,7 +109,7 @@ public sealed class TargetDoorTests
 
     private static Verdict Connected(TargetSeen seen, bool markerOnDisk = true, int missing = 0)
     {
-        var target = new Target(A, new DiskDevice("/usb"), new TargetConfig(), Session);
+        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Session);
         if (markerOnDisk) target.Mark.Placed();
         target.Mark.Missing = missing;
         return TargetDoor.Judge(target, seen);
@@ -117,7 +117,7 @@ public sealed class TargetDoorTests
 
     private static Verdict Away(TargetSeen seen, bool markerEver = true)
     {
-        var target = new Target(A, new DiskDevice("/usb"), new TargetConfig(), Session, connected: false);
+        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Session, connected: false);
         if (markerEver) target.Mark.WasThere();
         return TargetDoor.Judge(target, seen);
     }
@@ -146,7 +146,7 @@ public sealed class TargetDoorTests
     public void A_busy_device_that_does_not_let_read_its_marker_is_kept()
     {
         Assert.Equal(Verdict.Keep, Connected(There(null, read: false), missing: 5));
-        var target = new Target(A, new DiskDevice("/usb"), new TargetConfig(), Session);
+        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Session);
         target.Mark.Placed();
         Assert.Equal(0, TargetDoor.Missing(target, There(null, read: false)));
         Assert.Equal(1, TargetDoor.Missing(target, There(null)));
@@ -179,7 +179,7 @@ public sealed class TargetDoorTests
     public void A_device_that_leaves_and_comes_back_elsewhere_is_the_same_target()
     {
         var targets = new TargetRegistry();
-        var usb = targets.Add(new DiskDevice("/usb", Usb), new TargetConfig(), Session);
+        var usb = targets.Add(Disks.At("/usb", Usb), new TargetConfig(), Session);
         usb.Mark.Placed();
         usb.Proof.Add("Show/e1.mkv", 10);
         usb.Leave();

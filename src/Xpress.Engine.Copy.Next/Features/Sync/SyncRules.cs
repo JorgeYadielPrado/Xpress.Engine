@@ -28,7 +28,7 @@ internal static class SyncRules
         var keep = request.Expected.Select(e => Paths.Fold(e.Relative)).Concat(request.Open.Select(Paths.Fold)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var there = present.Select(p => Paths.Fold(p.Relative)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var extra = present.Where(p => !keep.Contains(Paths.Fold(p.Relative))
-            && !request.Protected.Any(folder => Paths.IsUnder(folder, Path.Combine(request.Root, p.Relative)))).ToList();
+            && !request.Protected.Any(folder => Paths.IsUnder(folder, DevicePath.Join(request.Root, p.Relative)))).ToList();
         var moves = new List<SyncMove>();
         if (request.Mode == CopyMode.Sync)
         {

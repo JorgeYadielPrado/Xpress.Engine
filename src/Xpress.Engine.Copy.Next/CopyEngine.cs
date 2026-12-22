@@ -81,16 +81,17 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <param name="identity">Datos del dispositivo (opcional): sin marca, lo reconocen si vuelve en otra ruta.</param>
     public async Task<CopyTarget> AddTargetAsync(string root, TargetConfig? config = null, DeviceIdentity? identity = null)
     {
-        var full = TargetRoots.Existing(root);
-        var marker = SessionMarker.Look(full).Session;
-        var markedAt = marker is null ? null : SessionMarker.WrittenAt(full);
+        var full = _parts.Devices.Existing(root);
+        var device = _parts.Devices.At(full);
+        var marker = device.Marker.Look(full).Session;
+        var markedAt = marker is null ? null : device.Marker.WrittenAt(full);
         // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen
         // allí sus ficheros (el coordinador no hace E/S).
         IReadOnlyList<TargetId> evidenced = [];
         if (marker is null && identity is { IsEmpty: false })
         {
             var candidates = await _parts.Inbox.AskAsync(new FindByIdentity(identity)).ConfigureAwait(false);
-            evidenced = [.. candidates.Where(c => TargetRoots.HasAny(full, c.Sample)).Select(c => c.Target)];
+            evidenced = [.. candidates.Where(c => device.HasAny(full, c.Sample)).Select(c => c.Target)];
         }
         var request = new RegisterTarget(full, config ?? new TargetConfig(), marker, markedAt, identity, evidenced);
         return Target(await _parts.Inbox.AskAsync(request).ConfigureAwait(false));
@@ -101,7 +102,7 @@ internal sealed class CopyEngine : IAsyncDisposable
         [.. (await _parts.Inbox.AskAsync(new ListTargets()).ConfigureAwait(false)).Select(Target)];
 
     /// <summary>El destino de un id (el que traen los eventos).</summary>
-    public CopyTarget Target(TargetId id) => new(id, _parts.Inbox, _jobs, _parts.Disk);
+    public CopyTarget Target(TargetId id) => new(id, _parts.Inbox, _jobs, _parts.Disk, _parts.Devices);
 
     /// <summary>
     /// La lectura de un disco de origen, para pausarla, cancelarla, darle ayuda o cambiarla a otro. El disco, como sale
@@ -163,7 +164,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        return new SessionRestorer(_parts.Probes, _jobs, _recycles).RestoreAsync(session);
+        return new SessionRestorer(_parts.Probes, _parts.Devices, _jobs, _recycles).RestoreAsync(session);
     }
 
     /// <summary>

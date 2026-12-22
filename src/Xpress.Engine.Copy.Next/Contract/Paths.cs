@@ -38,10 +38,6 @@ internal static class Paths
         return false;
     }
 
-    /// <summary>La misma ruta, con <paramref name="from"/> cambiado por <paramref name="to"/> (un destino que volvió en otra raíz).</summary>
-    public static string Rebase(string from, string to, string path) =>
-        IsUnder(from, path) ? Path.Combine(to, Path.GetRelativePath(from, path)) : path;
-
     /// <summary>¿Es algo que el motor nunca copia (parciales y marcas)?</summary>
     public static bool IsEngineFile(string path)
     {

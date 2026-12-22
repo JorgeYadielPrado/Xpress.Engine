@@ -141,4 +141,27 @@ public sealed class ManyDisksScenarios
             Assertions.SameFile(big, Path.Combine(root, "grande.bin"));
         }
     }
+
+    // Lo que el usuario dice que es pequeño lo es también para quien escribe: se copia de una vez. En el viejo, y antes
+    // aquí, el límite de la copia era siempre 1 MB.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_small_file_limit_reaches_the_one_who_writes(bool isolated)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var file = src.File("grande.bin", 9_000_000);
+        async Task<int> WritesAsync(long limit, string name)
+        {
+            var tap = new IoTap();
+            await using var engine = Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup { Tap = tap });
+            var target = await engine.AddTargetAsync(Directory.CreateDirectory(Path.Combine(dst.Path, name)).FullName, new TargetSetup { Isolated = isolated, SmallFileLimit = limit });
+            await engine.Copy([file], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            Assertions.SameFile(file, Path.Combine(dst.Path, name, "grande.bin"));
+            return tap.Writes;
+        }
+        Assert.Equal(1, await WritesAsync(20_000_000, "entero"));
+        Assert.True(await WritesAsync(1_000_000, "trozos") > 1);
+    }
 }

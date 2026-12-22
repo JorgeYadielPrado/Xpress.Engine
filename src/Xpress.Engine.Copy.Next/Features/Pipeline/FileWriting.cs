@@ -1,0 +1,116 @@
+using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+
+namespace Xpress.Engine.Copy.Next.Features.Pipeline;
+
+/// <summary>
+/// Escribir un fichero en un destino, venga de una lectura compartida o de la suya: llega entero o no queda nada. Cada
+/// operación tiene su plazo (<see cref="IoGuard"/>) y se cuenta (<see cref="IWriteMeter"/>); se escribe en orden, y se
+/// asegura en el aparato cada poco y al final.
+/// </summary>
+/// <param name="expected">Lo que va a medir.</param>
+internal sealed class FileWriting(PipelineContext io, FileAddress to, long expected)
+{
+    private readonly IDevice _device = io.Devices.At(to.Destination);
+    private readonly SequentialWrite _order = new(expected);
+    private IPart? _part;
+    private long _unsecured;
+
+    /// <summary>Empieza su parcial. El motor nunca crea la raíz de un destino: si no está, el aparato no está.</summary>
+    public async Task StartAsync() => _part = await io.Guard.RunAsync(() =>
+    {
+        CheckRoot();
+        return _device.Writer.Start(to.Destination, expected);
+    }, late => late.Discard()).ConfigureAwait(false);
+
+    /// <summary>Uno pequeño: el aparato lo copia entero de una vez, y no se asegura.</summary>
+    public async Task CopyWholeAsync(string source, CancellationToken token)
+    {
+        await io.Guard.RunAsync(CheckRoot).ConfigureAwait(false);
+        _part = await io.Guard.RunAsync(CopyAsync(), late => late.Discard()).ConfigureAwait(false);
+        io.Meter.Wrote(to.Target, to.Id, (int)expected, expected);
+
+        async Task<IPart> CopyAsync()
+        {
+            var size = (int)Math.Min(expected, int.MaxValue);
+            await io.BeforeReadAsync(source, size).ConfigureAwait(false);
+            await io.BeforeWriteAsync(to.Target, size).ConfigureAwait(false);
+            return await _device.Writer.CopyAsync(source, to.Destination, expected, token).ConfigureAwait(false);
+        }
+    }
+
+    private void CheckRoot()
+    {
+        if (!_device.Presence.RootExists(to.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
+    }
+
+    /// <summary>
+    /// El trozo siguiente. Al volver, sus bytes ya no se usan, salvo que se abandone (<see cref="AbandonedException"/>): entonces
+    /// se usan hasta que se llame a <paramref name="late"/>.
+    /// </summary>
+    public async Task WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken token, Action? late = null)
+    {
+        _order.Next(offset, data.Length);
+        using (io.Meter.Asks(to.Target))
+            await io.Guard.RunAsync(PutAsync(), () =>
+            {
+                late?.Invoke();
+                _part!.Discard();
+            }).ConfigureAwait(false);
+        io.Meter.Wrote(to.Target, to.Id, data.Length, offset + data.Length);
+        _unsecured += data.Length;
+
+        async Task PutAsync()
+        {
+            await io.BeforeWriteAsync(to.Target, data.Length).ConfigureAwait(false);
+            await _part!.WriteAsync(data, offset, token).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Asegura lo escrito, si ya toca. Aparte de <see cref="WriteAsync"/>, para que quien da los trozos los suelte antes: el
+    /// lector los necesita para seguir.
+    /// </summary>
+    public Task SecureIfDueAsync() => _unsecured >= _device.Writer.SecureEvery ? SecureAsync() : Task.CompletedTask;
+
+    /// <summary>Se escribió todo: se asegura.</summary>
+    public Task FinishAsync()
+    {
+        _order.Complete();
+        return SecureAsync();
+    }
+
+    private async Task SecureAsync()
+    {
+        _unsecured = 0;
+        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure).ConfigureAwait(false);
+    }
+
+    /// <summary>Le da su nombre.</summary>
+    /// <param name="stillGood">Lo último que se comprueba antes; si lanza, no se sella.</param>
+    public async Task SealAsync(DateTime lastWriteUtc, Action? stillGood = null)
+    {
+        await io.Guard.RunAsync(() =>
+        {
+            stillGood?.Invoke();
+            _part!.Seal(lastWriteUtc);
+        }, () => _part!.Discard()).ConfigureAwait(false);
+        io.Tokens.Close(to.Id);
+        io.Inbox.Post(new WriteFinished(to.Id, expected));
+    }
+
+    /// <summary>
+    /// No llegó: quita el parcial antes de contestar («cancelado» nunca deja nada a medias). Si el aparato se fue con él, se
+    /// quitará cuando vuelva.
+    /// </summary>
+    public static void Failed(PipelineContext io, FileAddress to, FileWriting? writing, string source, Exception why)
+    {
+        if (writing?._part is { } part && !part.Discard()) io.Inbox.Post(new PartLeft(to.Target, part.Path));
+        io.Tokens.Close(to.Id);
+        io.Inbox.Post(io.Errors.Of(to.Id, why, [to.Destination, source], io.Closing));
+    }
+}
+
+/// <summary>A dónde va una copia.</summary>
+/// <param name="Root">La raíz del destino.</param>
+internal readonly record struct FileAddress(TransferId Id, TargetId Target, string Root, string Destination);

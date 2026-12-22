@@ -11,7 +11,7 @@ internal static class AlreadyThereRules
     /// <summary>Lo que al recorrer «ya estaba», pero en una ruta que otro tocó: hay que volver a mirarlo.</summary>
     public static IEnumerable<ThereCheck> Doubtful(IReadOnlyList<PlannedFile> files, Func<TargetId, TouchedPaths?> touched, Func<TargetId, string?> place) =>
         files.Where(f => IsDoubtful(f, touched) && place(f.Target) is not null)
-            .Select(f => new ThereCheck(f.Target, f.Relative, Path.Combine(place(f.Target)!, f.Relative), null));
+            .Select(f => new ThereCheck(f.Target, f.Relative, DevicePath.Join(place(f.Target)!, f.Relative), null));
 
     /// <summary>De eso, lo que ya no está se copia.</summary>
     public static IReadOnlyList<PlannedFile> Recheck(IReadOnlyList<PlannedFile> files, Func<TargetId, TouchedPaths?> touched, Func<TargetId, string, bool> isThere) =>
@@ -37,7 +37,7 @@ internal static class AlreadyThereRules
             if (at is { State: KnownState.Delivered }) Add(at.Relative, null);
 
             void Add(string relative, SourceFile? source) =>
-                checks.TryAdd((file.Target, relative), new ThereCheck(file.Target, relative, Path.Combine(root, relative), source));
+                checks.TryAdd((file.Target, relative), new ThereCheck(file.Target, relative, DevicePath.Join(root, relative), source));
         }
         return [.. checks.Values];
     }

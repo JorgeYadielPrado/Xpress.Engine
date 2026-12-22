@@ -88,7 +88,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         foreach (var file in plan.Files)
         {
             // A su raíz de ahora: si volvió en otra mientras se planificaba, lo planificado va a la nueva.
-            var destination = targets.RootOf(file.Target) is { } root ? Path.Combine(root, file.Relative) : file.Destination;
+            var destination = targets.RootOf(file.Target) is { } root ? DevicePath.Join(root, file.Relative) : file.Destination;
             var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, destination, file.Source.Length);
             if (_state.CancelledJobs.Contains(plan.Job))
             {
@@ -142,7 +142,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         if (Paths.Comparer.Equals(back.OldRoot, back.NewRoot)) return;
         foreach (var (id, open) in _state.Open.Where(o => o.Value.Info.TargetId == back.Target).ToList())
         {
-            var moved = Paths.Rebase(back.OldRoot, back.NewRoot, open.Info.DestinationPath);
+            var moved = DevicePath.Moved(back.OldRoot, back.NewRoot, open.Info.DestinationPath);
             _state.Open[id] = open with { Info = open.Info with { DestinationPath = moved } };
         }
     }
@@ -163,7 +163,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         foreach (var file in saved.Delivered) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false, file.LastWriteUtc));
         foreach (var file in saved.NoRoom) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.NoRoom, ReasonCode.NoRoom, null, WasQueued: false));
 
-        TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, Path.Combine(targets.RootOf(restored.Target)!, file.Path), file.Length);
+        TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, DevicePath.Join(targets.RootOf(restored.Target)!, file.Path), file.Length);
     }
 
     private void OnWriteFailed(WriteFailed failed, Turn turn)

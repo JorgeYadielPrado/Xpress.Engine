@@ -28,7 +28,7 @@ internal sealed class InventoryFeature(TargetRegistry targets)
         routes.Fact<TransferRequeued>((f, _) =>
         {
             // Un reintento vuelve con el tamaño que tiene ahora su origen.
-            if (targets.RootOf(f.Transfer.TargetId) is { } root) Of(f.Transfer.TargetId)?.Resize(Path.GetRelativePath(root, f.Transfer.DestinationPath), f.Transfer.Id, f.Transfer.Length);
+            if (targets.RootOf(f.Transfer.TargetId) is { } root) Of(f.Transfer.TargetId)?.Resize(DevicePath.Relative(root, f.Transfer.DestinationPath), f.Transfer.Id, f.Transfer.Length);
         });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PhotoTaken>((f, _) =>

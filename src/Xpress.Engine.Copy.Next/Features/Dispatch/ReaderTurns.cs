@@ -113,9 +113,11 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             lanes.Add(new LaneSpec(info.Id, info.TargetId, state.RootOf(info.TargetId), info.DestinationPath, plan.Lanes[lanes.Count]));
             turn.Publish(new TransferStarted(info));
         }
+        // Parar a mitad por la RAM del sistema, solo si se pidió limitarla: si no, basta lo que se reservó al empezar.
+        var keepFree = state.Memory.LimitRam ? state.Memory.KeepFreeRam : 0;
         turn.Run(from.Has is { } has
-            ? new ReadShared(read.Id, from.Disk, has[entry.Path].FullPath, entry.Length, lanes, plan.Budget, state.Memory.KeepFreeRam, entry.LastWriteUtc)
-            : new ReadShared(read.Id, from.Disk, entry.Path, entry.Length, lanes, plan.Budget, state.Memory.KeepFreeRam));
+            ? new ReadShared(read.Id, from.Disk, has[entry.Path].FullPath, entry.Length, lanes, plan.Budget, keepFree, entry.LastWriteUtc)
+            : new ReadShared(read.Id, from.Disk, entry.Path, entry.Length, lanes, plan.Budget, keepFree));
         return true;
     }
 

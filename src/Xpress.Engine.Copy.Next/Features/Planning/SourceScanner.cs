@@ -8,15 +8,8 @@ internal sealed record Scanned(IReadOnlyList<ScannedFile> Files, IReadOnlyList<S
 /// Recorre lo tirado y mira qué hay ya en los destinos. Solo lee. Lo usan la planificación (en su cola) y la
 /// vista previa.
 /// </summary>
-internal sealed class SourceScanner(IVolumes volumes)
+internal sealed class SourceScanner(IVolumes volumes, IDevices devices)
 {
-    private static EnumerationOptions AllFiles(bool strict) => new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = !strict,
-        AttributesToSkip = 0,
-    };
-
     /// <param name="batch">Cada cuántos ficheros se entrega un lote a <paramref name="flush"/> (null: todo al final).</param>
     public Scanned Scan(ScanSources scan, int? batch, Action<IReadOnlyList<ScannedFile>> flush, CancellationToken stop)
     {
@@ -26,14 +19,14 @@ internal sealed class SourceScanner(IVolumes volumes)
         foreach (var file in scan.Fixed ?? [])
         {
             stop.ThrowIfCancellationRequested();
-            var info = new FileInfo(file.Source);
-            if (!info.Exists && file.Known is null)
+            var seen = devices.At(file.Source).Files.Look(file.Source);
+            if (seen is null && file.Known is null)
             {
                 failures.Add(new ScanFailure(file.Source, ReasonCode.SourceMissing, null));
                 continue;
             }
-            var source = info.Exists
-                ? Look(info, volumes.RootOf(file.Source))
+            var source = seen is { } there
+                ? new SourceFile(file.Source, there.Length, there.LastWriteUtc ?? default, volumes.RootOf(file.Source))
                 : new SourceFile(file.Source, file.Known!.Length, file.Known.LastWriteUtc, file.Known.Volume ?? volumes.RootOf(file.Source));
             files.Add(new ScannedFile(source, [.. scan.Targets.Where(t => file.Only?.Contains(t.Id) != false)
                 .Select(t => PlaceAt(t, file.Relative, scan.LookAtTargets))]));
@@ -41,8 +34,9 @@ internal sealed class SourceScanner(IVolumes volumes)
         foreach (var thrown in scan.Paths)
         {
             stop.ThrowIfCancellationRequested();
-            var isFolder = Directory.Exists(thrown);
-            if (!isFolder && !File.Exists(thrown))
+            var device = devices.At(thrown).Files;
+            var isFolder = device.FolderExists(thrown);
+            if (!isFolder && device.Look(thrown) is null)
             {
                 failures.Add(new ScanFailure(thrown, ReasonCode.SourceMissing, null));
                 continue;
@@ -69,35 +63,28 @@ internal sealed class SourceScanner(IVolumes volumes)
     }
 
     /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor.</summary>
-    private static IEnumerable<SourceFile> Expand(string thrown, bool isFolder, string volume, bool strict)
+    private IEnumerable<SourceFile> Expand(string thrown, bool isFolder, string volume, bool strict)
     {
+        var device = devices.At(thrown);
         if (!isFolder)
         {
-            if (!Paths.IsEngineFile(thrown)) yield return Look(new FileInfo(thrown), volume);
+            if (!Paths.IsEngineFile(thrown) && device.Files.Look(thrown) is { } seen) yield return new SourceFile(thrown, seen.Length, seen.LastWriteUtc ?? default, volume);
             yield break;
         }
-        var found = new DirectoryInfo(thrown).EnumerateFiles("*", AllFiles(strict))
-            .Where(f => !Paths.IsEngineFile(f.FullName))
-            .Select(f => (Relative: Path.GetRelativePath(thrown, f.FullName), File: f))
-            .OrderBy(f => f.Relative, NaturalOrder.Instance);
-        foreach (var (_, file) in found) yield return Look(file, volume, thrown);
+        var found = (device.Tree?.Files(thrown, strict ? TreeLook.EverythingOrFail : TreeLook.Everything) ?? [])
+            .Where(f => !Paths.IsEngineFile(f.Path))
+            .OrderBy(f => DevicePath.Relative(thrown, f.Path), NaturalOrder.Instance);
+        foreach (var file in found) yield return new SourceFile(file.Path, file.Length, file.LastWriteUtc ?? default, volume, thrown);
     }
 
-    private static SourceFile Look(FileInfo file, string volume, string? drop = null) =>
-        new(file.FullName, file.Length, file.LastWriteTimeUtc, volume, drop);
-
-    private static Placement Place(ScanTarget target, ScanSources scan, string volume, string thrown, bool isFolder, SourceFile source) =>
+    private Placement Place(ScanTarget target, ScanSources scan, string volume, string thrown, bool isFolder, SourceFile source) =>
         PlaceAt(target, StructureRules.Relative(target.Structure, scan.OnlyFiles, volume, thrown, isFolder, source.FullPath), scan.LookAtTargets);
 
-    private static Placement PlaceAt(ScanTarget target, string relative, bool look)
+    private Placement PlaceAt(ScanTarget target, string relative, bool look)
     {
-        var destination = Path.Combine(target.Root, relative);
-        Stamp? existing = null;
-        if (look && target.Online)
-        {
-            var there = new FileInfo(destination);
-            if (there.Exists) existing = new Stamp(there.Length, there.LastWriteTimeUtc);
-        }
+        var destination = DevicePath.Join(target.Root, relative);
+        // Sin fecha no se sabe si es el mismo: se copia.
+        Stamp? existing = look && target.Online && devices.At(destination).Files.Look(destination) is { LastWriteUtc: { } date } there ? new Stamp(there.Length, date) : null;
         return new Placement(target.Id, relative, destination, existing);
     }
 }

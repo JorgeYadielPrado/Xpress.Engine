@@ -19,7 +19,7 @@ public sealed class TransfersTests
     private static TargetRegistry At(string root)
     {
         var targets = new TargetRegistry();
-        targets.Add(new DiskDevice(root), new TargetConfig(), Guid.NewGuid());
+        targets.Add(Disks.At(root), new TargetConfig(), Guid.NewGuid());
         return targets;
     }
 

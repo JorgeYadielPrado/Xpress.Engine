@@ -1,12 +1,10 @@
-using Xpress.Engine.Copy.Next.Platforms;
-
 namespace Xpress.Engine.Copy.Next.Features.Move;
 
 /// <summary>
 /// Quitar el origen de algo que se movió. Es lo único del motor que borra un fichero del usuario que no sobra:
-/// ante la duda, se queda.
+/// ante la duda, se queda. Mirar y borrar lo hace cada aparato; aquí se decide.
 /// </summary>
-internal sealed class SourceRemover(IDiskFiles disk, IRecycleBin? recycleBin, IIoThrottle? throttle)
+internal sealed class SourceRemover(IDevices devices, IRecycleBin? recycleBin, IIoThrottle? throttle)
 {
     private static readonly TimeSpan DateTolerance = TimeSpan.FromSeconds(2);   // FAT guarda la hora de 2 en 2 segundos
 
@@ -15,61 +13,45 @@ internal sealed class SourceRemover(IDiskFiles disk, IRecycleBin? recycleBin, II
     /// </summary>
     public ReasonCode? Check(MovedSource source)
     {
-        var now = new FileInfo(source.Path);
-        if (!now.Exists) return ReasonCode.SourceMissing;
-        if (now.Length != source.Length || now.LastWriteTimeUtc != source.LastWriteUtc) return ReasonCode.SourceChangedBeforeRemoval;
+        var origin = devices.At(source.Path).Files;
+        if (origin.Look(source.Path) is not { } now) return ReasonCode.SourceMissing;
+        if (!IsUntouched(source, now)) return ReasonCode.SourceChangedBeforeRemoval;
         foreach (var destination in source.Destinations)
         {
-            var there = new FileInfo(destination);
-            if (!there.Exists || !Stamp.Of(there).IsSame(new Stamp(source.Length, source.LastWriteUtc), DateTolerance))
+            if (devices.At(destination).Files.Look(destination) is not { } there || !there.CanBe(new Stamp(source.Length, source.LastWriteUtc), DateTolerance))
                 return ReasonCode.MoveIncomplete;
-            if (IsSameFile(source.Path, destination)) return ReasonCode.MoveIncomplete;
+            // El «destino» es el propio origen visto por otro camino: quitarlo sería perder el único.
+            if (origin.IsAlso(source.Path, destination)) return ReasonCode.MoveIncomplete;
         }
         // Los pequeños no se aseguran al copiarlos: un apagón tras quitar el origen lo dejaría sin copia.
         foreach (var destination in source.Destinations)
         {
             throttle?.BeforeSecure(destination);
-            disk.Secure(destination);
+            devices.At(destination).Files.Secure(destination);
         }
         return null;
     }
 
-    /// <summary>
-    /// El «destino» es el propio origen visto por otro camino (un enlace, otro punto de montaje): quitarlo
-    /// sería perder el único. Con el origen abierto en exclusiva, abrir el mismo fichero otra vez falla.
-    /// </summary>
-    private static bool IsSameFile(string source, string destination)
-    {
-        using var only = File.OpenHandle(source, FileMode.Open, FileAccess.Read, FileShare.None);
-        try
-        {
-            using var other = File.OpenHandle(destination, FileMode.Open, FileAccess.Read, FileShare.Read);
-            return false;
-        }
-        catch (IOException)
-        {
-            return true;   // es el mismo, o no se puede ni leer: se queda
-        }
-    }
+    private static bool IsUntouched(MovedSource source, FileSeen? now) => now is { } seen && seen.Length == source.Length && seen.LastWriteUtc == source.LastWriteUtc;
 
     /// <summary>Lo quita, y las carpetas que deje vacías. Si se queda, por qué y el mensaje del sistema.</summary>
     public (ReasonCode? Keep, string? Detail) Remove(MovedSource source, bool recycle, bool emptyFolders)
     {
+        var device = devices.At(source.Path);
         // Lo último antes de quitarlo: que siga siendo el que se comprobó.
-        var now = new FileInfo(source.Path);
-        if (!now.Exists || now.Length != source.Length || now.LastWriteTimeUtc != source.LastWriteUtc) return (ReasonCode.SourceChangedBeforeRemoval, null);
-        if (Delete(source.Path, recycle) is { } error) return (ReasonCode.RemoveFailed, error);
-        if (emptyFolders) RemoveEmptyFolders(source, recycle);
+        if (!IsUntouched(source, device.Files.Look(source.Path))) return (ReasonCode.SourceChangedBeforeRemoval, null);
+        if (Quit(source.Path, recycle, () => device.Tree?.DeleteFile(source.Path) == true) is { } error) return (ReasonCode.RemoveFailed, error);
+        if (emptyFolders) RemoveEmptyFolders(source, recycle, device);
         return (null, null);
     }
 
-    /// <summary>Quita un fichero o una carpeta vacía. Null si se pudo; si no, el mensaje del error.</summary>
-    private string? Delete(string path, bool recycle)
+    /// <summary>Null si se pudo; si no, el mensaje del error.</summary>
+    private string? Quit(string path, bool recycle, Func<bool> delete)
     {
         try
         {
             if (recycle) recycleBin!.Recycle(path);
-            else if (!(Directory.Exists(path) ? disk.DeleteEmptyFolder(path) : disk.DeleteFile(path))) return path;
+            else if (!delete()) return path;
             return null;
         }
         catch (Exception e) when (recycle || e is IOException or UnauthorizedAccessException)
@@ -79,24 +61,16 @@ internal sealed class SourceRemover(IDiskFiles disk, IRecycleBin? recycleBin, II
     }
 
     /// <summary>De abajo arriba hasta la carpeta tirada, incluida. Nunca una con algo dentro ni la raíz de un volumen.</summary>
-    private void RemoveEmptyFolders(MovedSource source, bool recycle)
+    private void RemoveEmptyFolders(MovedSource source, bool recycle, IDevice device)
     {
-        if (source.Drop is not { } drop) return;   // se tiró un fichero suelto: su carpeta no es nuestra
+        if (source.Drop is not { } drop || device.Tree is not { } tree) return;   // se tiró un fichero suelto: su carpeta no es nuestra
         var top = Path.TrimEndingDirectorySeparator(drop);
         for (var folder = Path.GetDirectoryName(source.Path);
              folder is not null && (Paths.Comparer.Equals(folder, top) || Paths.IsUnder(top, folder));
              folder = Path.GetDirectoryName(folder))
         {
             if (Path.GetDirectoryName(folder) is null || Paths.Comparer.Equals(folder, Path.TrimEndingDirectorySeparator(source.Volume))) return;
-            try
-            {
-                if (!Directory.Exists(folder) || Directory.EnumerateFileSystemEntries(folder).Any()) return;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return;   // no se puede mirar: se queda
-            }
-            if (Delete(folder, recycle) is not null) return;
+            if (!tree.IsEmpty(folder) || Quit(folder, recycle, () => tree.DeleteIfEmpty(folder)) is not null) return;
         }
     }
 }

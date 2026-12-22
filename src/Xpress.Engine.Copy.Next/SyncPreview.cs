@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next;
 /// La vista previa de una tirada: qué se borraría, movería y copiaría en cada destino, con las mismas reglas
 /// que la de verdad. Solo lee, y no espera a las tiradas en cola: dice cómo está todo ahora.
 /// </summary>
-internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmptyFiles, Language language)
+internal sealed class SyncPreview(IInbox inbox, SourceScanner scanner, IDevices devices, bool copyEmptyFiles, Language language)
 {
     public async Task<IReadOnlyList<SyncPlan>> PlanAsync(IReadOnlyList<string> paths, IReadOnlyList<TargetId> targets, CopyOptions options, CancellationToken cancel)
     {
@@ -18,7 +18,7 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
         var (files, order) = await Task.Run(() =>
         {
             ScanTarget[] scanned = [.. views.Select(v => new ScanTarget(v.Target, v.Root, options.StructureFor(v.Target)))];
-            var scan = new SourceScanner(volumes).Scan(
+            var scan = scanner.Scan(
                 new ScanSources(default, 0, paths, scanned, options.OnlyFiles, options.SkipIdentical || sync, Strict: sync), null, _ => { }, cancel);
             return ((IReadOnlyList<PlannedFile>)PlanningRules.Decide(scan.Files, targets, options, copyEmptyFiles),
                 PlanningRules.SyncOrderFor(scan.Folders, scan.Failures.Count > 0, scanned, options));
@@ -27,7 +27,7 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
         {
             var policy = RepeatPolicy.Of(options);
             var checks = await inbox.AskAsync(new PreviewChecks(files, policy)).ConfigureAwait(false);
-            var there = await Task.Run(() => AlreadyThereWorker.Look(checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
+            var there = await Task.Run(() => AlreadyThereWorker.Look(devices, checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
             files = await inbox.AskAsync(new PreviewSift(files, policy, there)).ConfigureAwait(false);
         }
         return await Task.Run<IReadOnlyList<SyncPlan>>(() =>
@@ -45,7 +45,7 @@ internal sealed class SyncPreview(IInbox inbox, IVolumes volumes, bool copyEmpty
         var request = SyncRules.RequestFor(order, view, files);
         try
         {
-            var (delete, move) = SyncRules.Compute(request, SyncDisk.List(request, () => { }));
+            var (delete, move) = SyncRules.Compute(request, new SyncDisk(devices).List(request, () => { }));
             return new SyncPlan(view.Target, request.Scopes, delete, move, ToCopy(SyncRules.Remaining(mode, files, refused: false, move)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

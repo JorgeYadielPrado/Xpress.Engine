@@ -10,7 +10,7 @@ internal sealed record SourceMatch(FolderPair Folders, IReadOnlyDictionary<strin
 /// Busca en otro disco los mismos ficheros: mismo nombre, tamaño y fecha, en las mismas subcarpetas. Cada mirada al
 /// disco tiene su plazo (<paramref name="limit"/>); lo que no contesta no está.
 /// </summary>
-internal sealed class SourceFinder(ProbeKit probes, IVolumes volumes, TimeSpan limit)
+internal sealed class SourceFinder(ProbeKit probes, IVolumes volumes, IDevices devices, TimeSpan limit)
 {
     /// <summary>Lo que una memoria FAT redondea la hora.</summary>
     private static readonly TimeSpan DateMargin = TimeSpan.FromSeconds(2);
@@ -22,7 +22,7 @@ internal sealed class SourceFinder(ProbeKit probes, IVolumes volumes, TimeSpan l
 
     /// <summary>El disco de una carpeta. Null si no está o no contesta.</summary>
     public async Task<string?> DiskOfAsync(string folder) =>
-        (await probes.TryAsync(() => Directory.Exists(folder) ? volumes.RootOf(folder) : null, limit).ConfigureAwait(false)).Value;
+        (await probes.TryAsync(() => devices.At(folder).Files.FolderExists(folder) ? volumes.RootOf(folder) : null, limit).ConfigureAwait(false)).Value;
 
     /// <summary>
     /// Busca en <paramref name="folder"/>, o dentro de ella, la carpeta con lo mismo. Contesta la primera que lo tiene
@@ -61,15 +61,14 @@ internal sealed class SourceFinder(ProbeKit probes, IVolumes volumes, TimeSpan l
         return found;
     }
 
-    private static SourceFile? Look(FolderPair folders, string disk, WantedFile file, bool ignoreDates)
+    private SourceFile? Look(FolderPair folders, string disk, WantedFile file, bool ignoreDates)
     {
         if (folders.Map(file.Path) is not { } path) return null;
         try
         {
-            var there = new FileInfo(path);
-            if (!there.Exists || there.Length != file.Length) return null;
-            if (!ignoreDates && file.LastWriteUtc is { } date && !Stamp.Of(there).IsSame(new Stamp(file.Length, date), DateMargin)) return null;
-            return new SourceFile(there.FullName, there.Length, there.LastWriteTimeUtc, disk);
+            if (devices.At(path).Files.Look(path) is not { } there || there.Length != file.Length) return null;
+            if (!ignoreDates && file.LastWriteUtc is { } date && !there.Is(new Stamp(file.Length, date), DateMargin)) return null;
+            return new SourceFile(path, there.Length, there.LastWriteUtc ?? default, disk);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -89,9 +88,5 @@ internal sealed class SourceFinder(ProbeKit probes, IVolumes volumes, TimeSpan l
         return all;
     }
 
-    private static string[] Folders(string parent)
-    {
-        try { return Directory.GetDirectories(parent); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
-    }
+    private IReadOnlyList<string> Folders(string parent) => devices.At(parent).Tree?.Folders(parent) ?? [];
 }

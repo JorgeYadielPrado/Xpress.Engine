@@ -11,7 +11,7 @@ namespace Xpress.Engine.Copy.Next.Features.Targets;
 /// que se registra (<see cref="TargetDoor"/>): uno que vuelve solo con certeza; si no, uno nuevo, y el de
 /// antes espera al suyo. También reengancha a mano y empieza sesiones nuevas.
 /// </summary>
-internal sealed class TargetsFeature(TargetRegistry targets, TimeSpan markerValidity)
+internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devices, TimeSpan markerValidity)
 {
     public void Register(Routes routes)
     {
@@ -36,7 +36,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, TimeSpan markerVali
             foreach (var (id, t) in targets.All)
             {
                 var draft = f.Draft.Of(id);
-                (draft.Session, draft.Root, draft.Config, draft.Identity, draft.Alias) = (t.Session, t.Device.Root, t.Config, t.Device.Identity, t.Alias);
+                (draft.Session, draft.Root, draft.Config, draft.Identity, draft.Alias) = (t.Session, t.Device.Root, t.Config, t.Device.Data.Identity, t.Alias);
                 draft.HadMarker = t.OnlyByMark;
             }
         });
@@ -66,7 +66,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, TimeSpan markerVali
 
     private TargetId OnRegister(RegisterTarget command, Turn turn)
     {
-        var root = Path.TrimEndingDirectorySeparator(command.Root);
+        var root = DevicePath.Root(command.Root);
         var identity = command.Identity ?? DeviceIdentity.Empty;
         var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Now - at <= markerValidity);
         var decision = TargetDoor.Decide(targets.All, root, command.Marker, valid, identity, command.Evidenced ?? []);
@@ -80,7 +80,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, TimeSpan markerVali
                 return decision.Target.Value;
         }
 
-        var target = targets.Add(new DiskDevice(root, identity), command.Config, decision.Adopt ?? Guid.NewGuid());
+        var target = targets.Add(devices.Make(root, identity), command.Config, decision.Adopt ?? Guid.NewGuid());
         var id = target.Id;
         if (decision.Adopt is not null) target.Mark.Placed();
         turn.Publish(new TargetRegistered(id, root, command.Config, target.Session, Adopted: decision.Adopt is not null, Identity: identity));
@@ -100,15 +100,15 @@ internal sealed class TargetsFeature(TargetRegistry targets, TimeSpan markerVali
         var target = targets.All.Values.FirstOrDefault(t => t.Session == saved.Session);
         if (target is null)
         {
-            var root = Path.TrimEndingDirectorySeparator(found.Root ?? saved.Root);
+            var root = DevicePath.Root(found.Root ?? saved.Root);
             var there = found.Root is null ? [] : ConnectedAt(root).ToList();
             var online = found.Root is not null && there.All(t => !t.Used);
             if (online) foreach (var empty in there) Retire(empty.Id, turn);
-            target = targets.Add(new DiskDevice(root, DeviceIdentity.From(saved.Identity)), saved.Config, saved.Session, online);
+            target = targets.Add(devices.Make(root, DeviceIdentity.From(saved.Identity)), saved.Config, saved.Session, online);
             target.Alias = saved.Alias;
             if (saved.HadMarker && online) target.Mark.Placed();
             else if (saved.HadMarker) target.Mark.WasThere();
-            turn.Publish(new TargetRegistered(target.Id, root, saved.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Identity));
+            turn.Publish(new TargetRegistered(target.Id, root, saved.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Data.Identity));
         }
         target.Used |= saved.Delivered.Count + saved.Pending.Count + saved.Failed.Count + saved.NoRoom.Count > 0;
         turn.Publish(new TargetRestored(target.Id, saved));
@@ -128,7 +128,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, TimeSpan markerVali
     {
         if (targets.Find(command.Target) is not { } target) return TextKey.UnknownTarget;
         if (target.IsConnected) return TextKey.TargetStillConnected;
-        var root = Path.TrimEndingDirectorySeparator(command.Root);
+        var root = DevicePath.Root(command.Root);
         var there = ConnectedAt(root).Where(t => t != target).ToList();
         if (there.Exists(t => t.Used)) return TextKey.TargetPathInUse;
         foreach (var empty in there) Retire(empty.Id, turn);
