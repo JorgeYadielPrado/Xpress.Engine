@@ -105,6 +105,9 @@ internal sealed record EngineServices
     /// <summary>En qué volumen está cada ruta (decide la estructura «Preserve» y los lectores).</summary>
     public IVolumes? Volumes { get; init; }
 
+    /// <summary>Qué se copia de una carpeta tirada. Por defecto, todo menos lo oculto y lo del sistema.</summary>
+    public IFileFilter? Filter { get; init; }
+
     /// <summary>La RAM libre del sistema. Por defecto, la de cada sistema (<c>Platforms/</c>).</summary>
     public IMemoryProbe? Memory { get; init; }
 

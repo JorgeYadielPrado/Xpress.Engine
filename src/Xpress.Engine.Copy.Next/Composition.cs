@@ -75,7 +75,7 @@ internal sealed class Composition
 
         new MemoryFeature(memory).Register(routes);
         var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? SystemDevices.Instance));
-        var scanner = new SourceScanner(volumes, devices);
+        var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter());
         var targets = new TargetRegistry();
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);

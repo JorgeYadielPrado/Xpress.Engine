@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using Xpress.Engine.Copy.Next.Platforms;
 
 namespace Xpress.Engine.Copy.Next;
@@ -12,11 +13,17 @@ internal sealed class DiskTree(IDiskFiles system) : IDeviceTree
         AttributesToSkip = look == TreeLook.Visible ? FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint : 0,
     };
 
-    public IEnumerable<FoundFile> Files(string folder, TreeLook look)
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null)
     {
         var top = new DirectoryInfo(folder);
         if (look == TreeLook.Visible && !IsRealFolder(top)) return [];
-        return top.EnumerateFiles("*", Options(look)).Select(f => new FoundFile(f.FullName, f.Length, f.LastWriteTimeUtc));
+        return new FileSystemEnumerable<FoundFile>(folder, (ref entry) => Found((FileInfo)entry.ToFileSystemInfo()), Options(look))
+        {
+            ShouldIncludePredicate = (ref entry) => !entry.IsDirectory && filter?.IncludeFile(entry.ToFullPath(), entry.Attributes, entry.Length) != false,
+            ShouldRecursePredicate = (ref entry) => filter?.IncludeFolder(entry.ToFullPath(), entry.Attributes) != false,
+        };
+
+        static FoundFile Found(FileInfo file) => new(file.FullName, file.Length, file.LastWriteTimeUtc);
     }
 
     private static bool IsRealFolder(DirectoryInfo folder) => folder.Exists && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint);

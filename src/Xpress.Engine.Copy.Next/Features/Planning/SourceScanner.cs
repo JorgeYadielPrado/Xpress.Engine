@@ -8,7 +8,7 @@ internal sealed record Scanned(IReadOnlyList<ScannedFile> Files, IReadOnlyList<S
 /// Recorre lo tirado y mira qué hay ya en los destinos. Solo lee. Lo usan la planificación (en su cola) y la
 /// vista previa.
 /// </summary>
-internal sealed class SourceScanner(IVolumes volumes, IDevices devices)
+internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFilter filter)
 {
     /// <param name="batch">Cada cuántos ficheros se entrega un lote a <paramref name="flush"/> (null: todo al final).</param>
     public Scanned Scan(ScanSources scan, int? batch, Action<IReadOnlyList<ScannedFile>> flush, CancellationToken stop)
@@ -62,7 +62,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices)
         return new Scanned(files, failures, folders);
     }
 
-    /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor.</summary>
+    /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor. En una carpeta, los que deja el filtro.</summary>
     private IEnumerable<SourceFile> Expand(string thrown, bool isFolder, string volume, bool strict)
     {
         var device = devices.At(thrown);
@@ -71,7 +71,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices)
             if (!Paths.IsEngineFile(thrown) && device.Files.Look(thrown) is { } seen) yield return new SourceFile(thrown, seen.Length, seen.LastWriteUtc ?? default, volume);
             yield break;
         }
-        var found = (device.Tree?.Files(thrown, strict ? TreeLook.EverythingOrFail : TreeLook.Everything) ?? [])
+        var found = (device.Tree?.Files(thrown, strict ? TreeLook.EverythingOrFail : TreeLook.Everything, filter) ?? [])
             .Where(f => !Paths.IsEngineFile(f.Path))
             .OrderBy(f => DevicePath.Relative(thrown, f.Path), NaturalOrder.Instance);
         foreach (var file in found) yield return new SourceFile(file.Path, file.Length, file.LastWriteUtc ?? default, volume, thrown);

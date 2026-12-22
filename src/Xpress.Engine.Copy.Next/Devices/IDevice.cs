@@ -137,7 +137,8 @@ internal readonly record struct FoundFile(string Path, long Length, DateTime? La
 internal interface IDeviceTree
 {
     /// <summary>Los ficheros de una carpeta y de todas las de dentro. Vacío si la carpeta no está.</summary>
-    IEnumerable<FoundFile> Files(string folder, TreeLook look);
+    /// <param name="filter">Qué ficheros interesan y en qué carpetas se entra. Null: en todas.</param>
+    IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null);
 
     /// <summary>Las carpetas que tiene justo dentro. Vacío si no se puede.</summary>
     IReadOnlyList<string> Folders(string folder);

@@ -729,3 +729,13 @@ Velocidad, 1 GB a un disco descansando 4 s entre copias (Mac con SSD, seis ronda
 | Sin caché | 0,29 · 0,28 · 0,30 · 0,24 · 0,22 · 0,21 | 0,24 · 0,24 · 0,25 · 0,23 · 0,21 · 0,23 |
 
 Pendiente: probarlo en Windows.
+
+## Qué se copia de una carpeta (22-12-2026)
+
+El nuevo copiaba también lo oculto y lo del sistema (`.DS_Store`, `Thumbs.db`, los `._nombre` de macOS). Ahora, como el viejo,
+no: `IFileFilter` (`EngineServices.Filter`), con `HiddenAndSystemFilter` de serie. Uno tirado suelto se copia siempre.
+
+| Test viejo | Dónde | Estado |
+|---|---|---|
+| `ExtensibilityTests.The_default_filter_skips_hidden_files_and_folders` | `HiddenFilesScenarios`, los dos motores | portado |
+| `ExtensibilityTests` (filtro del cliente) | `HiddenFilesScenarios.The_app_can_use_its_own_filter` | portado |
