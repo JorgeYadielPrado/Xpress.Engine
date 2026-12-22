@@ -124,6 +124,29 @@ public sealed class HungDiskScenarios
         hangs.Answer();
     }
 
+    // Una lectura se cuelga y, ya abandonada, vuelve con un error (lo normal al sacar el disco): su trozo se suelta igual.
+    [Fact]
+    public async Task A_read_that_hangs_and_then_fails_gives_its_ram_back()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var file = src.File("a.bin", 3_000_000);
+        var fails = new HangsThenFails();
+        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = Stall, SharedChunk = 256 * 1024 }, new EngineServices { Throttle = fails });
+        var result = await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)], Fast).Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(1, result.Completed);
+        fails.Late.SetException(new IOException("ya no está"));
+        await UntilAsync(async () => (await engine.SnapshotAsync()).RamInUse == 0, "suelta la RAM");
+    }
+
+    private sealed class HangsThenFails : IIoThrottle
+    {
+        private int _reads;
+        public TaskCompletionSource Late { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task BeforeReadAsync(string path, int size) => Interlocked.Increment(ref _reads) == 2 ? Late.Task : Task.CompletedTask;
+        public Task BeforeWriteAsync(TargetId target, int size) => Task.CompletedTask;
+    }
+
     // Un disco que no contesta a nada, vigilado un buen rato: una pregunta de cada, no una por vuelta.
     [Fact]
     public async Task Questions_without_answer_do_not_pile_up()

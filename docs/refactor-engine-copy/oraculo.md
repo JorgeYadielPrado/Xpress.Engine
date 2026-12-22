@@ -829,3 +829,12 @@ sistema; en Windows y Linux, sin probar en un equipo real).
   en el viejo se pierde sin decirlo. Al volver se recorre otra vez, y lo que ya estaba o iba en camino no se repite. Por eso
   `RestoreAsync` da varias tiradas: la de lo que faltaba y una por cada cosa sin recorrer. Lo cancelado no vuelve.
 - **Límite:** si al volver no está el disco de algo sin recorrer, falla y se dice («no existe»). Lo que ya estaba en la cola sí lo espera.
+
+## Todo falla a la vez (22-12-2026; solo el nuevo)
+
+`EverythingFailsTests`: seis semillas con errores raros, discos que se cuelgan, se van y vuelven, el origen que desaparece y poca RAM. La
+tirada termina, lo que hay con su nombre es idéntico, no quedan parciales y la RAM vuelve a 0. Versión de horas: no se hace (decisión del
+usuario, 22-12-2026).
+
+Encontró una fuga: una lectura abandonada que volvía **con un error** no soltaba su trozo (hasta 7 MB cada vez). Arreglado en
+`FileReading`; `HungDiskScenarios.A_read_that_hangs_and_then_fails_gives_its_ram_back`.

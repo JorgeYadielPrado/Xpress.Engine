@@ -87,8 +87,10 @@ internal sealed class FileReading(PipelineContext io)
     {
         try
         {
-            // Si la lectura se abandona, el trozo lo suelta ella al volver: aún escribe en él.
-            var got = await io.Guard.RunAsync(ReadIntoAsync(source, path, block, offset, size), _ => Drop(block), size).ConfigureAwait(false);
+            // Si la lectura se abandona, el trozo lo suelta ella al volver, bien o con un error: aún escribe en él.
+            var reading = ReadIntoAsync(source, path, block, offset, size);
+            await io.Guard.RunAsync((Task)reading, () => Drop(block), size).ConfigureAwait(false);
+            var got = await reading.ConfigureAwait(false);
             if (got < size) throw new ReasonException(ReasonCode.SourceChanged);   // el origen encogió
             block.Filled(offset, got);
             return got;
