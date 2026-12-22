@@ -1,5 +1,4 @@
 using Microsoft.Win32.SafeHandles;
-using Xpress.Engine.Copy.Next.Platforms;
 using System.Buffers;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
@@ -13,7 +12,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// aseguran en el disco uno a uno; los grandes van por trozos, leyendo el siguiente mientras se escribe
 /// el anterior, y se aseguran antes de renombrar.
 /// </summary>
-internal sealed class PipelineWorker(PipelineContext io)
+internal sealed class PipelineWorker(PipelineContext io, AttemptErrors errors)
 {
     private const int BufferSize = 4 * 1024 * 1024;
 
@@ -38,20 +37,20 @@ internal sealed class PipelineWorker(PipelineContext io)
                 io.Folders.Enter(write.Destination);
                 return (source.Length, source.LastWriteTimeUtc);
             }).ConfigureAwait(false);
-            part = PartFile.For(write.Destination);
+            part = PartFiles.For(write.Destination);
             var thisPart = part;
 
             // Un parcial abandonado lo quita su propia operación cuando por fin vuelva.
             if (WriteRules.StyleOf(expected) == WriteStyle.Direct)
-                await guard.RunAsync(CopyDirectAsync(write, part, expected), () => PartFile.Discard(thisPart)).ConfigureAwait(false);
+                await guard.RunAsync(CopyDirectAsync(write, part, expected), () => io.Parts.Discard(thisPart)).ConfigureAwait(false);
             else await CopyStreamedAsync(write, part, expected, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             await guard.RunAsync(() =>
             {
                 if (new FileInfo(write.Source) is var now && (now.Length != expected || now.LastWriteTimeUtc != stamp))
                     throw new ReasonException(ReasonCode.SourceChanged);
-                PartFile.Seal(thisPart, write.Destination, expected, stamp);
-            }, () => PartFile.Discard(thisPart)).ConfigureAwait(false);
+                PartFiles.Seal(thisPart, write.Destination, expected, stamp);
+            }, () => io.Parts.Discard(thisPart)).ConfigureAwait(false);
             io.Tokens.Close(write.Id);
             io.Inbox.Post(new WriteFinished(write.Id, expected));
         }
@@ -59,9 +58,9 @@ internal sealed class PipelineWorker(PipelineContext io)
         {
             // El parcial se quita antes de contestar: «cancelado» nunca deja nada a medias. Si el
             // dispositivo se fue con él, se quita cuando vuelva.
-            if (PartFile.Discard(part)) io.Inbox.Post(new PartLeft(write.Target, part!));
+            if (io.Parts.Discard(part)) io.Inbox.Post(new PartLeft(write.Target, part!));
             io.Tokens.Close(write.Id);
-            io.Inbox.Post(AttemptErrors.Of(write.Id, e, io.Closing));
+            io.Inbox.Post(errors.Of(write.Id, e, io.Closing));
         }
     }
 
@@ -84,10 +83,10 @@ internal sealed class PipelineWorker(PipelineContext io)
         using var input = await guard.RunAsync(
             () => File.OpenHandle(write.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.SequentialScan),
             handle => handle.Dispose()).ConfigureAwait(false);
-        using var output = await guard.RunAsync(() => PartFile.Create(part), handle =>
+        using var output = await guard.RunAsync(() => PartFiles.Create(part), handle =>
         {
             handle.Dispose();
-            PartFile.Discard(part);
+            io.Parts.Discard(part);
         }).ConfigureAwait(false);
         var current = ArrayPool<byte>.Shared.Rent(BufferSize);
         var next = ArrayPool<byte>.Shared.Rent(BufferSize);
@@ -125,16 +124,16 @@ internal sealed class PipelineWorker(PipelineContext io)
                 }
                 offset += read;
                 unflushed += read;
-                if (unflushed >= PartFile.FlushEvery)
+                if (unflushed >= io.Parts.FlushEvery)
                 {
                     unflushed = 0;
-                    await guard.RunAsync(() => PartFile.Flush(output)).ConfigureAwait(false);
+                    await guard.RunAsync(() => io.Parts.Flush(output)).ConfigureAwait(false);
                 }
                 (current, next) = (next, current);
                 read = nextRead;
             }
             order.Complete();
-            await guard.RunAsync(() => PartFile.Flush(output)).ConfigureAwait(false);
+            await guard.RunAsync(() => io.Parts.Flush(output)).ConfigureAwait(false);
         }
         finally
         {
@@ -170,30 +169,4 @@ internal sealed class PipelineWorker(PipelineContext io)
         await io.BeforeWriteAsync(target, length).ConfigureAwait(false);
         await RandomAccess.WriteAsync(output, buffer.AsMemory(0, length), offset, token).ConfigureAwait(false);
     }
-}
-
-/// <summary>Cómo se cuenta un fallo de E/S de un intento.</summary>
-internal static class AttemptErrors
-{
-    /// <summary>Lo que un intento puede encontrarse; lo demás es un error del motor y no se traga.</summary>
-    public static bool IsExpected(Exception e) =>
-        e is OperationCanceledException or IOException or UnauthorizedAccessException or NotSupportedException;
-
-    /// <summary>
-    /// El fallo de un intento. Cortado al cerrar el motor: cancelado con <see cref="ReasonCode.EngineClosed"/>.
-    /// Cortado por otra cosa (pausa, cancelar): cancelado sin razón; quien lo cortó decide qué sigue.
-    /// </summary>
-    /// Un error definitivo (disco lleno, nombre no válido, ruta larga…) lo dice su código: no se reintenta.
-    public static WriteFailed Of(TransferId id, Exception e, CancellationToken closing) => e switch
-    {
-        _ when closing.IsCancellationRequested => new WriteFailed(id, ReasonCode.EngineClosed, null, Cancelled: true),
-        OperationCanceledException => new WriteFailed(id, ReasonCode.Other, null, Cancelled: true),
-        ReasonException reason => new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false),
-        PathTooLongException => new WriteFailed(id, ReasonCode.PathTooLong, null, Cancelled: false, Permanent: true),
-        IOException io when Platform.Current.PermanentError(io.HResult) is { } code => new WriteFailed(id, code, null, Cancelled: false, Permanent: true),
-        IOException io when Platform.Current.IsNetworkError(io.HResult) => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: true),
-        // Lo que desaparece de golpe puede ser un recurso de red que se cayó (sin su raíz): se mira antes de gastar.
-        FileNotFoundException or DirectoryNotFoundException => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false, Network: true),
-        _ => new WriteFailed(id, ReasonCode.Other, e.Message, Cancelled: false),
-    };
 }

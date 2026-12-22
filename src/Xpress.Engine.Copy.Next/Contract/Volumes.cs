@@ -9,15 +9,3 @@ internal interface IVolumes
     /// <summary>La raíz del volumen de una ruta completa.</summary>
     string RootOf(string fullPath);
 }
-
-/// <summary>Los volúmenes del sistema (cada uno a su manera, en <c>Platforms/</c>).</summary>
-internal sealed class SystemVolumes : IVolumes
-{
-    public static SystemVolumes Instance { get; } = new();
-
-    private SystemVolumes()
-    {
-    }
-
-    public string RootOf(string fullPath) => Platforms.Platform.Current.VolumeRootOf(fullPath);
-}

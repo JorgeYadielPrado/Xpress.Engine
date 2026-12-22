@@ -7,6 +7,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// <param name="Memory">La RAM libre del sistema.</param>
 /// <param name="Time">Para la única espera por sondeo: la de RAM libre.</param>
 /// <param name="Devices">Si la raíz de un destino está: sin ella no se escribe (el motor nunca la crea).</param>
+/// <param name="Parts">Los parciales: se aseguran y se quitan como diga el sistema.</param>
 /// <param name="Folders">Deja lista la carpeta de cada destino, sin parciales huérfanos.</param>
 internal sealed record PipelineContext(
     IInbox Inbox,
@@ -17,6 +18,7 @@ internal sealed record PipelineContext(
     TimeProvider Time,
     IoGuard Guard,
     IDeviceProbe Devices,
+    PartFiles Parts,
     PartFolders Folders,
     CancellationToken Closing)
 {

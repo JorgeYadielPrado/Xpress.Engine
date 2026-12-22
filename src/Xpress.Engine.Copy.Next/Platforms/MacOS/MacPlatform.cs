@@ -46,7 +46,7 @@ internal sealed class MacPlatform : IPlatform
 
     public bool DeleteEmptyFolder(string path) => MacDelete.EmptyFolder(path);
 
-    public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
+    public string RootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
 
     /// <summary>
     /// La cuenta del Monitor de Actividad: disponible = total − (fija + comprimida + de apps − purgable).

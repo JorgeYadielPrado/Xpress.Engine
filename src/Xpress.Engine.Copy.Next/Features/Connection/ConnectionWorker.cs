@@ -8,7 +8,7 @@ namespace Xpress.Engine.Copy.Next.Features.Connection;
 /// (<see cref="EngineTimings.ProbeTimeout"/>): lo colgado cuenta como «no se sabe» (o «no responde») y
 /// se sigue vigilando aparte (<see cref="ProbeKit.Abandoned"/>), que cerrar el motor no espera.
 /// </summary>
-internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
+internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices, IDiskFiles disk)
 {
     public void Register(Routes routes)
     {
@@ -19,7 +19,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
         {
             foreach (var part in clean.Parts)
             {
-                try { Platform.Current.DeleteFile(Path.Combine(clean.Root, part)); }
+                try { disk.DeleteFile(Path.Combine(clean.Root, part)); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     System.Diagnostics.Trace.TraceWarning(e.Message);   // se queda: nunca engaña (no tiene su nombre final)
@@ -73,7 +73,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDeviceProbe devices)
         {
             try
             {
-                SessionMarker.Write(write.Root, write.Session);
+                SessionMarker.Write(write.Root, write.Session, disk);
                 return true;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

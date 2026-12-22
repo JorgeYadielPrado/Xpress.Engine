@@ -44,15 +44,18 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
     }
 
     /// <summary>La escribe entera o nada: a un temporal asegurado en el disco, y se renombra. Un apagón deja la anterior.</summary>
-    public void Write(string path)
+    public void Write(string path) => Write(path, null);
+
+    /// <param name="disk">Cómo se asegura en el disco; null, del modo más estricto.</param>
+    internal void Write(string path, IDiskFiles? disk)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".tmp";
         using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
         {
             JsonSerializer.Serialize(stream, this, Json);
-            stream.Flush();
-            Platform.Current.Flush(stream.SafeFileHandle);
+            stream.Flush(flushToDisk: disk is null);
+            disk?.Flush(stream.SafeFileHandle);
         }
         File.Move(temp, path, overwrite: true);
     }
@@ -104,9 +107,9 @@ internal interface IJournalStore
 }
 
 /// <summary>De serie: un fichero.</summary>
-internal sealed class FileJournalStore(string path) : IJournalStore
+internal sealed class FileJournalStore(string path, IDiskFiles disk) : IJournalStore
 {
-    public void Save(SavedSession session) => session.Write(path);
+    public void Save(SavedSession session) => session.Write(path, disk);
 
     public void Clear() => File.Delete(path);
 }

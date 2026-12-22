@@ -49,6 +49,12 @@ internal static partial class SourceRules
         ["TargetSynced"] = ["Inventory", "Jobs", "Notify"],
     };
 
+    /// <summary>
+    /// Los únicos que miran en qué sistema corre el motor: quien lo monta y la comparación de rutas, que no cambia ni
+    /// toca el disco.
+    /// </summary>
+    private static readonly string[] PlatformReaders = ["Composition.cs", "Contract/Paths.cs"];
+
     private static readonly string[] ForbiddenInRules =
         ["await ", "async ", "lock (", "Task", "System.IO", "File.", "Directory.", "Thread", "TimeProvider", "GetUtcNow", "Channel"];
 
@@ -63,6 +69,8 @@ internal static partial class SourceRules
             if (!file.Path.StartsWith("Platforms/", StringComparison.Ordinal))
                 foreach (var token in PlatformOnly.Where(t => code.Contains(t, StringComparison.Ordinal)))
                     yield return $"{file.Path}: usa '{token}'; lo de un sistema va en Platforms/<Sistema>/.";
+            if (code.Contains("Platform.Current", StringComparison.Ordinal) && !PlatformReaders.Contains(file.Path))
+                yield return $"{file.Path}: coge 'Platform.Current'; lo del sistema se recibe por el constructor.";
             if (Partial().IsMatch(code)) yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
 
             var lines = file.Text.Split('\n').Length;

@@ -66,12 +66,12 @@ internal static class SessionMarker
 
     public static string PathIn(string root) => Path.Combine(root, Paths.SessionMarker);
 
-    public static void Write(string root, Guid session)
+    public static void Write(string root, Guid session, Platforms.IDiskFiles disk)
     {
         var path = PathIn(root);
         if (File.Exists(path)) File.SetAttributes(path, FileAttributes.Normal);
         File.WriteAllText(path, $"{Header}\n{session:D}\n");
-        Platforms.Platform.Current.Hide(path);
+        disk.Hide(path);
     }
 
     /// <summary>Cuándo se escribió la marca (la fecha del fichero), o null si no hay. Nunca lanza.</summary>

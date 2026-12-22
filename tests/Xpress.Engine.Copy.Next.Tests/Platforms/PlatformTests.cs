@@ -18,7 +18,7 @@ public sealed class PlatformTests
     public void A_path_belongs_to_a_volume_that_contains_it()
     {
         var path = Path.GetFullPath(Path.GetTempPath());
-        var root = Platform.Current.VolumeRootOf(path);
+        var root = Platform.Current.RootOf(path);
 
         Assert.StartsWith(Path.TrimEndingDirectorySeparator(root), path, Platform.Current.PathComparison);
     }

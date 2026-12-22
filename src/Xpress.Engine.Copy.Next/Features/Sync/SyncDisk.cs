@@ -5,7 +5,7 @@ using Xpress.Engine.Copy.Next.Platforms;
 namespace Xpress.Engine.Copy.Next.Features.Sync;
 
 /// <summary>El disco de un destino, para dejarlo como el origen: recorrer el alcance, mover y borrar.</summary>
-internal static class SyncDisk
+internal sealed class SyncDisk(IDiskFiles disk)
 {
     // Ocultos y de sistema: no se copian de aquí, no se borran. Enlaces: ni se siguen (saldrían del alcance) ni
     // se borran.
@@ -36,7 +36,7 @@ internal static class SyncDisk
     }
 
     /// <summary>Primero se mueve y luego se borra; al final, las carpetas que quedaron vacías dentro del alcance.</summary>
-    public static void Apply(SyncRequest request, IReadOnlyList<SyncFile> delete, IReadOnlyList<SyncMove> move, SyncProgress done, Action beat, CancellationToken stop)
+    public void Apply(SyncRequest request, IReadOnlyList<SyncFile> delete, IReadOnlyList<SyncMove> move, SyncProgress done, Action beat, CancellationToken stop)
     {
         foreach (var m in move)
         {
@@ -55,7 +55,7 @@ internal static class SyncDisk
             {
                 var file = new FileInfo(Path.Combine(request.Root, d.Path));
                 if (file is { Exists: true, IsReadOnly: true }) file.IsReadOnly = false;
-                if (!Platform.Current.DeleteFile(file.FullName)) throw new IOException(file.FullName);
+                if (!disk.DeleteFile(file.FullName)) throw new IOException(file.FullName);
             })) done.Deleted.Enqueue(d);
         }
         foreach (var scope in request.Scopes) RemoveEmptyFolders(Path.Combine(request.Root, scope), beat, stop);
@@ -79,7 +79,7 @@ internal static class SyncDisk
         }
     }
 
-    private static void RemoveEmptyFolders(string scope, Action beat, CancellationToken stop)
+    private void RemoveEmptyFolders(string scope, Action beat, CancellationToken stop)
     {
         var top = new DirectoryInfo(scope);
         if (!top.Exists || top.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
@@ -92,7 +92,7 @@ internal static class SyncDisk
                 beat();
                 try
                 {
-                    if (!folder.EnumerateFileSystemInfos().Any()) Platform.Current.DeleteEmptyFolder(folder.FullName);
+                    if (!folder.EnumerateFileSystemInfos().Any()) disk.DeleteEmptyFolder(folder.FullName);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {

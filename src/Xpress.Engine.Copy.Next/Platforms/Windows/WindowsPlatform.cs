@@ -38,7 +38,7 @@ internal sealed class WindowsPlatform : IPlatform
         return true;
     }
 
-    public string VolumeRootOf(string fullPath) => Path.GetPathRoot(fullPath) ?? fullPath;
+    public string RootOf(string fullPath) => Path.GetPathRoot(fullPath) ?? fullPath;
 
     public long? AvailableRam()
     {

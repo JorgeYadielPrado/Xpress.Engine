@@ -109,7 +109,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     }
 
     /// <summary>
-    /// La sesión tal como está, para guardarla con nombre (<see cref="SavedSession.Write"/>). Null si no hay nada
+    /// La sesión tal como está, para guardarla con nombre (<see cref="SavedSession.Write(string)"/>). Null si no hay nada
     /// que recordar.
     /// </summary>
     public async Task<SavedSession?> SessionAsync() =>

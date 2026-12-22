@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// quitan los parciales huérfanos: los que dejó un apagón o un cierre a la fuerza. Cada intento usa un nombre
 /// distinto, así que nadie los pisaría nunca. Pieza hoja segura entre hilos.
 /// </summary>
-internal sealed class PartFolders
+internal sealed class PartFolders(PartFiles parts)
 {
     private readonly ConcurrentDictionary<string, bool> _seen = new(Paths.Comparer);
 
@@ -23,7 +23,7 @@ internal sealed class PartFolders
         try
         {
             foreach (var part in Directory.EnumerateFiles(folder, "*" + Paths.PartExtension))
-                if (PartFile.IsOurs(part) && !InUse(part)) PartFile.Discard(part);
+                if (PartFiles.IsOurs(part) && !InUse(part)) parts.Discard(part);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

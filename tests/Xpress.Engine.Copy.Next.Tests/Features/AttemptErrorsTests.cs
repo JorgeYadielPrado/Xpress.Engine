@@ -1,4 +1,9 @@
 using Xpress.Engine.Copy.Next.Features.Pipeline;
+using Xpress.Engine.Copy.Next.Features.Transfers;
+using Xpress.Engine.Copy.Next.Platforms;
+using Xpress.Engine.Copy.Next.Platforms.Linux;
+using Xpress.Engine.Copy.Next.Platforms.MacOS;
+using Xpress.Engine.Copy.Next.Platforms.Windows;
 
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
@@ -6,45 +11,51 @@ namespace Xpress.Engine.Copy.Next.Tests.Features;
 public sealed class AttemptErrorsTests
 {
     private static readonly TransferId Id = new(1);
+    private const int Win = unchecked((int)0x80070000);
 
-    private static WriteFailedView Of(Exception e)
+    private static WriteFailed Of(IIoErrors system, Exception e) => new AttemptErrors(system).Of(Id, e, CancellationToken.None);
+
+    private static IIoErrors System(string name) => name switch { "Windows" => new WindowsPlatform(), "Mac" => new MacPlatform(), _ => new LinuxPlatform() };
+
+    // Los de cada sistema, desde cualquiera.
+    [Theory]
+    [InlineData("Windows", Win | 112, ReasonCode.DiskFull)]
+    [InlineData("Windows", Win | 39, ReasonCode.DiskFull)]
+    [InlineData("Windows", Win | 223, ReasonCode.FileTooLarge)]
+    [InlineData("Windows", Win | 123, ReasonCode.InvalidName)]
+    [InlineData("Windows", Win | 32, null)]     // fichero en uso
+    [InlineData("Windows", 28, null)]           // un código que no es suyo
+    [InlineData("Mac", 28, ReasonCode.DiskFull)]
+    [InlineData("Mac", 27, ReasonCode.FileTooLarge)]
+    [InlineData("Mac", 5, null)]                // EIO: se reintenta
+    [InlineData("Linux", 28, ReasonCode.DiskFull)]
+    [InlineData("Linux", 27, ReasonCode.FileTooLarge)]
+    [InlineData("Linux", 5, null)]
+    internal void Permanent_errors_are_recognised_by_their_code(string system, int code, ReasonCode? expected)
     {
-        var failed = AttemptErrors.Of(Id, e, CancellationToken.None);
-        return new(failed.Code, failed.Permanent, failed.Cancelled);
+        var failed = Of(System(system), new IOException("x", code));
+        Assert.Equal((expected ?? ReasonCode.Other, expected is not null, false), (failed.Code, failed.Permanent, failed.Cancelled));
+        Assert.False(failed.Network);
     }
 
-    private sealed record WriteFailedView(ReasonCode Code, bool Permanent, bool Cancelled);
-
-    [Fact]
-    public void Permanent_errors_are_recognised_by_their_code()
+    [Theory]
+    [InlineData("Windows", Win | 64)]
+    [InlineData("Mac", 50)]
+    [InlineData("Linux", 100)]
+    public void A_cut_path_is_looked_at_before_spending_an_attempt(string system, int code)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Equal(new WriteFailedView(ReasonCode.DiskFull, true, false), Of(new IOException("x", unchecked((int)0x80070070))));
-            Assert.Equal(new WriteFailedView(ReasonCode.FileTooLarge, true, false), Of(new IOException("x", unchecked((int)0x800700DF))));
-            Assert.False(Of(new IOException("x", unchecked((int)0x80070020))).Permanent);   // fichero en uso
-        }
-        else
-        {
-            Assert.Equal(new WriteFailedView(ReasonCode.DiskFull, true, false), Of(new IOException("x", 28)));       // ENOSPC
-            Assert.Equal(new WriteFailedView(ReasonCode.FileTooLarge, true, false), Of(new IOException("x", 27)));   // EFBIG
-            Assert.False(Of(new IOException("x", 5)).Permanent);                                                     // EIO: se reintenta
-        }
-        Assert.Equal(new WriteFailedView(ReasonCode.PathTooLong, true, false), Of(new PathTooLongException()));
-        Assert.True(Of(new OperationCanceledException()).Cancelled);
+        var errors = System(system);
+        Assert.True(Of(errors, new IOException("x", code)).Network);
+        Assert.True(Of(errors, new FileNotFoundException("x")).Network);
+        Assert.True(Of(errors, new DirectoryNotFoundException("x")).Network);
     }
 
     [Fact]
-    public void A_cut_path_is_looked_at_before_spending_an_attempt()
+    public void What_does_not_depend_on_the_system()
     {
-        var network = OperatingSystem.IsWindows() ? unchecked((int)0x80070040) : OperatingSystem.IsMacOS() ? 50 : 100;
-        Assert.True(AttemptErrors.Of(Id, new IOException("x", network), CancellationToken.None).Network);
-        Assert.True(AttemptErrors.Of(Id, new FileNotFoundException("x"), CancellationToken.None).Network);
-        Assert.True(AttemptErrors.Of(Id, new DirectoryNotFoundException("x"), CancellationToken.None).Network);
-        var eio = OperatingSystem.IsWindows() ? unchecked((int)0x8007001F) : 5;
-        Assert.False(AttemptErrors.Of(Id, new IOException("x", eio), CancellationToken.None).Network);
-        var full = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
-        Assert.False(AttemptErrors.Of(Id, new IOException("x", full), CancellationToken.None).Network);   // definitivo manda
+        var errors = System("Linux");
+        Assert.Equal((ReasonCode.PathTooLong, true), Of(errors, new PathTooLongException()) is var f ? (f.Code, f.Permanent) : default);
+        Assert.True(Of(errors, new OperationCanceledException()).Cancelled);
     }
 
     [Fact]

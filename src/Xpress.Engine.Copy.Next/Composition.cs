@@ -58,8 +58,9 @@ internal sealed class Composition
         var closing = new CancellationTokenSource();
         var routes = new Routes();
         var ids = new JobIds();
-        var store = services.Journal ?? (options.JournalPath is { } path ? new FileJournalStore(path) : null);
-        var volumes = services.Volumes ?? SystemVolumes.Instance;
+        var platform = Platform.Current;   // el único sitio que lo pregunta: cada pieza recibe solo su parte
+        var store = services.Journal ?? (options.JournalPath is { } path ? new FileJournalStore(path, platform) : null);
+        var volumes = services.Volumes ?? platform;
 
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
@@ -92,16 +93,18 @@ internal sealed class Composition
         new FailuresWorker(inbox, work, abandoned, options.Timings, time).Register(routes);
         var devices = services.Devices ?? SystemDevices.Instance;
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
-        new ConnectionWorker(probes, devices).Register(routes);
+        new ConnectionWorker(probes, devices, platform).Register(routes);
         new RepeatsWorker(probes, options.StallTimeout).Register(routes);
         new NoRoomWorker(probes, devices).Register(routes);
         var journal = new JournalWorker(probes, store);
         journal.Register(routes);
-        new SyncWorker(probes, options.StallTimeout, closing.Token).Register(routes);
-        new MoveWorker(probes, services.RecycleBin, services.Throttle, options.StallTimeout, closing.Token).Register(routes);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? SystemMemory.Instance, time, guard, devices, new PartFolders(), closing.Token);
-        new PipelineWorker(io).Register(routes);
-        new SharedReadWorker(io, blocks).Register(routes);
+        new SyncWorker(probes, new SyncDisk(platform), options.StallTimeout, closing.Token).Register(routes);
+        new MoveWorker(probes, new SourceRemover(platform, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
+        var parts = new PartFiles(platform);
+        var errors = new AttemptErrors(platform);
+        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, time, guard, devices, parts, new PartFolders(parts), closing.Token);
+        new PipelineWorker(io, errors).Register(routes);
+        new SharedReadWorker(io, blocks, errors).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
         new NotifyWorker(time, culture, events).Register(routes);
 

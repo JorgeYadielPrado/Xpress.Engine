@@ -46,6 +46,7 @@ public sealed class ArchitectureTests
             new("Features/Jobs/JobRules.cs", "class JobRules { void On(TransferEnded e, TransferTable t) {} }"),
             new("Features/Planning/PlanningFeature.cs", "class PlanningFeature { void R(Routes r) => r.Fact<ChangeStarted>(x); }"),
             new("Features/Pipeline/PipelineWorker.cs", "class PipelineWorker { bool W = OperatingSystem.IsWindows(); }"),
+            new("Features/Move/MoveWorker.cs", "class MoveWorker { void D() => Platform.Current.DeleteFile(\"a\"); }"),
             new("Platforms/MacOS/MacPlatform.cs", "class MacPlatform { [DllImport(\"libc\")] static extern int fsync(int fd); }"),
         };
         var found = SourceRules.Check(bad).ToList();
@@ -58,6 +59,8 @@ public sealed class ArchitectureTests
         // Jobs puede usar el hecho de Transfers, pero no su estado.
         Assert.Contains(found, v => v.Contains("JobRules.cs", StringComparison.Ordinal) && v.Contains("'TransferTable'", StringComparison.Ordinal));
         Assert.DoesNotContain(found, v => v.Contains("'TransferEnded'", StringComparison.Ordinal));
+        // Lo del sistema se recibe, no se coge de un global.
+        Assert.Contains(found, v => v.Contains("MoveWorker.cs", StringComparison.Ordinal) && v.Contains("'Platform.Current'", StringComparison.Ordinal));
         // Una regla con dueño no se reparte.
         Assert.Contains(found, v => v.Contains("PlanningFeature.cs", StringComparison.Ordinal) && v.Contains("'ChangeStarted'", StringComparison.Ordinal));
         // Lo de un sistema solo dentro de Platforms/.

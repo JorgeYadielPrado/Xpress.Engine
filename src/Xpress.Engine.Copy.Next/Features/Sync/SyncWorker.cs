@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next.Features.Sync;
 /// avance; si un disco no contesta nada en <paramref name="limit"/>, se deja ese destino (lo colgado no toca
 /// nada más cuando vuelva). Contesta siempre.
 /// </summary>
-internal sealed class SyncWorker(ProbeKit kit, TimeSpan limit, CancellationToken closing)
+internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, CancellationToken closing)
 {
     private readonly ConcurrentDictionary<long, CancellationTokenSource> _running = new();
 
@@ -44,7 +44,7 @@ internal sealed class SyncWorker(ProbeKit kit, TimeSpan limit, CancellationToken
         var running = Task.Run(() =>
         {
             var (delete, move) = SyncRules.Compute(request, SyncDisk.List(request, Beat));
-            SyncDisk.Apply(request, delete, move, done, Beat, token);
+            disk.Apply(request, delete, move, done, Beat, token);
         }, CancellationToken.None);
         while (true)
         {

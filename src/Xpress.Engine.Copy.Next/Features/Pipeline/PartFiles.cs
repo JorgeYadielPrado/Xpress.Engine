@@ -3,11 +3,11 @@ using Xpress.Engine.Copy.Next.Platforms;
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
 /// <summary>
-/// El parcial de un intento: <c>nombre.&lt;intento&gt;.xpart</c> junto al destino. Un fichero con su
+/// Los parciales. El de un intento: <c>nombre.&lt;intento&gt;.xpart</c> junto al destino. Un fichero con su
 /// nombre final siempre está completo: el parcial se verifica, se le pone la fecha y solo entonces se
 /// renombra. Si el intento no acaba, se quita.
 /// </summary>
-internal static class PartFile
+internal sealed class PartFiles(IDiskFiles disk)
 {
     /// <summary>Un parcial nuevo para <paramref name="destination"/>, propio de este intento.</summary>
     public static string For(string destination) =>
@@ -39,21 +39,21 @@ internal static class PartFile
     }
 
     /// <summary>Cada cuánto se vuelca lo escrito mientras se escribe (lo decide cada sistema).</summary>
-    public static readonly long FlushEvery = Platform.Current.FlushEvery;
+    public long FlushEvery => disk.FlushEvery;
 
     /// <summary>Lo asegura en el disco (los grandes y los compartidos; los pequeños directos, no).</summary>
-    public static void Flush(Microsoft.Win32.SafeHandles.SafeFileHandle handle) => Platform.Current.Flush(handle);
+    public void Flush(Microsoft.Win32.SafeHandles.SafeFileHandle handle) => disk.Flush(handle);
 
     /// <summary>
     /// Quita el parcial de un intento que no terminó. Si no se puede, se queda: nunca engaña a nadie (no
     /// tiene su nombre final). Devuelve si quedó.
     /// </summary>
-    public static bool Discard(string? part)
+    public bool Discard(string? part)
     {
         if (part is null) return false;
         try
         {
-            return !Platform.Current.DeleteFile(part);
+            return !disk.DeleteFile(part);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

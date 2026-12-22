@@ -32,7 +32,7 @@ internal sealed class LinuxPlatform : IPlatform
         return true;
     }
 
-    public string VolumeRootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
+    public string RootOf(string fullPath) => UnixVolumes.RootOf(fullPath);
 
     /// <summary><c>MemAvailable</c>: lo que el núcleo calcula que puede dar sin tirar de swap.</summary>
     public long? AvailableRam()
