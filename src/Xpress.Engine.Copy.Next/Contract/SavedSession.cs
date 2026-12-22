@@ -114,6 +114,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
 /// <param name="NoRoom">Lo que no cabía, en orden.</param>
 /// <param name="CopiedAndGone">Rutas que la sesión copió y ya no están: volver a copiarlas no es una entrega nueva.</param>
 /// <param name="Kind">Qué dispositivo es.</param>
+/// <param name="Labels">Lo que el cliente anotó de él (<see cref="CopyTarget.SetLabels"/>).</param>
 internal sealed record SavedTarget(
     Guid Session,
     string Root,
@@ -126,7 +127,8 @@ internal sealed record SavedTarget(
     IReadOnlyList<SavedFile> Failed,
     IReadOnlyList<SavedFile> NoRoom,
     IReadOnlyList<string>? CopiedAndGone = null,
-    DeviceKind Kind = DeviceKind.Disk);
+    DeviceKind Kind = DeviceKind.Disk,
+    IReadOnlyDictionary<string, string>? Labels = null);
 
 /// <summary>Un fichero de una sesión guardada: de dónde sale y su ruta dentro del destino.</summary>
 /// <param name="LastWriteUtc">La fecha del origen cuando se tiró, si se sabe.</param>

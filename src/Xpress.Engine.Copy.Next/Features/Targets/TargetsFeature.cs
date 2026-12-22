@@ -38,10 +38,10 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             {
                 var draft = f.Draft.Of(id);
                 (draft.Session, draft.Root, draft.Config, draft.Device, draft.Alias) = (t.Session, t.Device.Root, t.Config with { WriteMode = t.WriteMode }, t.Device.Data, t.Alias);
-                draft.HadMarker = t.OnlyByMark;
+                (draft.HadMarker, draft.Labels) = (t.OnlyByMark, t.Labels);
             }
         });
-        routes.Command<SetLabels>((c, turn) => On(c.Target, _ => turn.Publish(new TargetLabeled(c.Target, c.Labels))));
+        routes.Command<SetLabels>((c, turn) => On(c.Target, t => Label(t, c.Labels, turn)));
         routes.Fact<PhotoTaken>((f, _) =>
         {
             foreach (var (id, t) in targets.All) (f.Draft.Of(id).Root, f.Draft.Of(id).Alias) = (t.Device.Root, t.Alias);
@@ -70,6 +70,12 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
     private void On(TargetId id, Action<Target> change)
     {
         if (targets.Find(id) is { } target) change(target);
+    }
+
+    private static void Label(Target target, IReadOnlyDictionary<string, string> labels, Turn turn)
+    {
+        target.Labels = labels;
+        turn.Publish(new TargetLabeled(target.Id, labels));
     }
 
     private TargetId OnRegister(RegisterTarget command, Turn turn)
@@ -120,6 +126,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             if (saved.HadMarker && online) target.Mark.Placed();
             else if (saved.HadMarker) target.Mark.WasThere();
             turn.Publish(new TargetRegistered(target.Id, root, target.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Data.Identity));
+            if (saved.Labels is { Count: > 0 } labels) Label(target, labels, turn);
         }
         target.Used |= saved.Delivered.Count + saved.Pending.Count + saved.Failed.Count + saved.NoRoom.Count > 0;
         turn.Publish(new TargetRestored(target.Id, saved));

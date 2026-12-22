@@ -85,6 +85,7 @@ internal sealed class DraftTarget
     public TargetConfig Config { get; set; } = new();
     public DeviceData Device { get; set; } = DeviceData.Unknown;
     public string? Alias { get; set; }
+    public IReadOnlyDictionary<string, string>? Labels { get; set; }
     public bool HadMarker { get; set; }
     public IReadOnlyList<SavedFile> Delivered { get; set; } = [];
     public List<SavedFile> Pending { get; } = [];
@@ -96,5 +97,5 @@ internal sealed class DraftTarget
 
     public SavedTarget Build() => new(Session, Root!, Config, Device.Identity.Values, Alias, HadMarker, Delivered,
         [.. Pending.DistinctBy(f => f.Path, Paths.Comparer)],   // lo que vuelve a planificarse sale también de su lista de antes
-        Failed, NoRoom, CopiedAndGone, Device.Kind);
+        Failed, NoRoom, CopiedAndGone, Device.Kind, Labels);
 }

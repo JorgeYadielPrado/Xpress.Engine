@@ -128,6 +128,7 @@ public sealed class HistoryScenarios
         await using (var engine = New(new EngineSetup { JournalPath = journal }))
         {
             var target = await engine.AddTargetAsync(dst.Path);
+            ((CopyTarget)target.Handle).SetLabels(new Dictionary<string, string> { ["name"] = "ANA" });
             await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
             File.Delete(Path.Combine(dst.Path, In("e0.bin")));
             await ((CopyTarget)target.Handle).RefreshAsync();
@@ -137,6 +138,7 @@ public sealed class HistoryScenarios
         await again.Copy([show], [await again.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
         var line = Assert.Single(await HistoryAsync(again, data.Path, 1));
         Assert.Equal(("Copied", In("e0.bin"), true), (line.Event, line.Path, line.IsRecopy));
+        Assert.Contains("ANA", File.ReadAllText(Directory.GetFiles(data.Path, "*.jsonl").Single()), StringComparison.Ordinal);   // lo que anotó la app del disco
     }
 
     // En el motor viejo, asegurar cada línea en el disco hizo la copia de pequeños trece veces más lenta.

@@ -54,6 +54,7 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
         On<TransferEnded>(routes);
         On<SessionRenewed>(routes);
         On<AliasChanged>(routes);
+        On<TargetLabeled>(routes);
         On<TargetRestored>(routes);
         On<TargetCameBack>(routes);
         On<MarkerPlaced>(routes);

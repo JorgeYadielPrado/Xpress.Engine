@@ -22,6 +22,9 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     public string? Alias { get; set; }
     public string Name => Alias ?? Device.Root;
 
+    /// <summary>Lo que el cliente anotó de él (nombre, tipo…). El motor no lo mira: va al historial.</summary>
+    public IReadOnlyDictionary<string, string> Labels { get; set; } = new Dictionary<string, string>();
+
     public bool IsConnected { get; private set; } = connected;
 
     /// <summary>Lo que se le dejó escrito para reconocerlo si se va y vuelve.</summary>
