@@ -93,6 +93,42 @@ public sealed class RealDiskTests
         }
     }
 
+    /// <summary>Lo mismo con los dos motores, en orden viejo-nuevo-nuevo-viejo: una memoria se calienta y va cada vez más lenta.</summary>
+    [Theory(Explicit = true)]
+    [InlineData(true, 1_500, 0)]
+    [InlineData(true, 0, 2)]
+    [InlineData(false, 1_500, 0)]
+    [InlineData(false, 0, 2)]
+    public async Task As_fast_as_the_old_engine(bool isolated, int small, int big)
+    {
+        using var src = new TempDir("src");
+        using var disk = new Own();
+        for (var i = 0; i < small; i++) src.File($"Show/{i / 100:00}/{i:0000}.bin", 20_000, seed: i);
+        for (var i = 0; i < big; i++) src.File($"Show/big{i}.bin", 150_000_000, seed: 9_000 + i);
+        var show = Path.Combine(src.Path, "Show");
+        foreach (var next in new[] { false, true, true, false })
+        {
+            var to = Directory.CreateDirectory(Path.Combine(disk.Path, Guid.NewGuid().ToString("N")[..6])).FullName;
+            var watch = Stopwatch.StartNew();
+            if (next)
+            {
+                await using var engine = CopyEngine.Create();
+                var target = await engine.AddTargetAsync(to, new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared });
+                Assert.Equal(small + big, (await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct)).Completed);
+            }
+            else
+            {
+                await using var engine = Copy.CopyEngine.Create();
+                var target = engine.AddTarget(to, new Copy.TargetConfig { Read = isolated ? Copy.Read.Isolated() : Copy.Read.Shared() });
+                Assert.Equal(small + big, (await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct)).Completed);
+            }
+            var done = watch.Elapsed;
+            Run("sync");   // lo que aún esté en la caché del sistema
+            Say($"{(next ? "nuevo" : "viejo")} {(isolated ? "aislado" : "compartido")} {(small > 0 ? $"{small} de 20 KB" : $"{big} de 150 MB")}: {done.TotalSeconds:0.0} s, en el disco {watch.Elapsed.TotalSeconds:0.0} s");
+            Assertions.SameTree(show, Path.Combine(to, "Show"));
+        }
+    }
+
     private static void Remount(string volume)
     {
         var device = Run("diskutil", "info", volume).Split('\n').First(l => l.Contains("Device Node", StringComparison.Ordinal)).Split(':')[1].Trim();

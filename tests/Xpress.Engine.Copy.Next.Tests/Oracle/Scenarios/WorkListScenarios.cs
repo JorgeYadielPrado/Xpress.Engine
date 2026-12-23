@@ -341,4 +341,25 @@ public sealed class WorkListScenarios
         if (engines.Name == "new") Assert.Equal(rest, StartedTo(engine, ta).Skip(1));
         else Assert.Equal(rest, StartedTo(engine, ta).Skip(1).Order(StringComparer.Ordinal));
     }
+
+    // Con el destino desenchufado no se puede borrar de él: se quita de lo entregado, y si vuelve a tirarse es una recopia.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task Forgetting_what_is_delivered_does_not_touch_the_device(EngineFactory engines)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        foreach (var name in new[] { "a/1.bin", "a/2.bin", "b/3.bin", "ab.bin" }) src.File($"Show/{name}", 10_000, seed: name[^5]);
+        var show = Path.Combine(src.Path, "Show");
+        await using var engine = engines.Create(new EngineSetup());
+        var target = await engine.AddTargetAsync(dst.Path);
+        await engine.Copy([show], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, await engine.ForgetDeliveredAsync(target, ["no está", ""]));
+        Assert.Equal(2, await engine.ForgetDeliveredAsync(target, [Path.Combine("Show", "a")]));   // una carpeta, y no «ab.bin»
+        Assert.Equal(0, await engine.ForgetDeliveredAsync(target, [Path.Combine("Show", "a")]));
+        Assert.Equal(1, await engine.ForgetDeliveredAsync(target, [Path.Combine("Show", "b", "3.bin")]));
+        Assert.Equal([Path.Combine("Show", "ab.bin")], await engine.DeliveredAsync(target));
+        Assert.Equal(1, await engine.WorkCountAsync(target));
+        Assert.Equal(4, Assertions.Files(dst.Path).Count);
+    }
 }

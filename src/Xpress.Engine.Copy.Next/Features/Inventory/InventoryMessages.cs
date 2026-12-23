@@ -30,6 +30,9 @@ internal sealed record GetPresent(TargetId Target, IReadOnlyList<string>? Items)
 /// </summary>
 internal sealed record ReportDisk(TargetId Target, IReadOnlyList<Present> Gone, IReadOnlyList<(Present What, string To)> Moved) : IRequest<InventoryTotals>;
 
+/// <summary>Quien usa el motor dice que esas rutas de un destino (o lo de dentro) ya no están. Contesta cuántas había.</summary>
+internal sealed record ForgetDelivered(TargetId Target, IReadOnlyList<string> Items) : IRequest<int>;
+
 /// <summary>
 /// De lo que la sesión dejó en un destino, esto ya no está y esto está en otra ruta, lo hiciera quien lo hiciera.
 /// Es el único aviso de eso: quien lleve algo de lo entregado escucha este, y no a quien borra.

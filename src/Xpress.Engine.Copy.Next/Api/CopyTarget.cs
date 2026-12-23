@@ -2,7 +2,6 @@ using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Inventory;
-using Xpress.Engine.Copy.Next.Features.NoRoom;
 using Xpress.Engine.Copy.Next.Features.Pause;
 using Xpress.Engine.Copy.Next.Features.Retry;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -157,26 +156,8 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
         return null;
     }
 
-    // ───────── lo que no cabe ─────────
-
-    /// <summary>Lo que no cupo, en orden: espera a que haya sitio.</summary>
-    public Task<IReadOnlyList<NoRoomItem>> NoRoomAsync() => _inbox.AskAsync(new GetNoRoom(Id));
-
-    /// <summary>
-    /// Vuelve a planificar lo que no cupo, en una tirada nueva: lo que siga sin caber vuelve a la lista. Null
-    /// si no había nada.
-    /// </summary>
-    /// <param name="only">Solo estos (<see cref="NoRoomItem.Id"/>); null, todos. Entran en el orden de la lista.</param>
-    public async Task<CopyJob?> RequeueNoRoomAsync(IEnumerable<TransferId>? only = null)
-    {
-        var job = _jobs.Open();
-        if (await _inbox.AskAsync(new RequeueNoRoom(Id, job.Id, only?.ToHashSet())).ConfigureAwait(false)) return job;
-        _jobs.Discard(job);
-        return null;
-    }
-
-    /// <summary>Vacía la lista de lo que no cupo. Contesta cuántos había.</summary>
-    public Task<int> ClearNoRoomAsync() => _inbox.AskAsync(new ClearNoRoom(Id));
+    /// <summary>Lo que no cupo: verlo, volver a encolarlo o vaciarlo.</summary>
+    public NoRoomList NoRoom => new(Id, _inbox, _jobs);
 
     // ───────── lo que hay en él ─────────
 
@@ -191,6 +172,16 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// deja de contar. El motor no lo mira solo; se pide cuando algo cambió por fuera.
     /// </summary>
     public Task<InventoryTotals> RefreshAsync() => _disk.RunAsync(Id, null, []);
+
+    /// <summary>
+    /// Quita de lo entregado esas rutas (o lo de dentro, si son carpetas) sin mirar ni tocar el disco: para lo que se sabe que ya no
+    /// está con el destino desconectado. Cuenta como borrado por fuera. Lo que se copia ahí no se toca. Contesta cuántas quitó.
+    /// </summary>
+    public Task<int> ForgetDeliveredAsync(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        return _inbox.AskAsync(new ForgetDelivered(Id, [.. paths.Select(ChangeRules.Normalize).OfType<string>()]));
+    }
 
     /// <summary>
     /// Pide tocar unas rutas suyas (relativas) mientras el motor copia. Falla si algo de ahí se copia o espera turno;

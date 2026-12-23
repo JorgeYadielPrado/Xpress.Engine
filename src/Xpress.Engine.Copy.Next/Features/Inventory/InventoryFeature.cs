@@ -61,6 +61,7 @@ internal sealed class InventoryFeature(TargetRegistry targets)
                 Tell(r.Target, contents.Report([.. r.Gone.Select(g => (g.Relative, g.Version))], [.. r.Moved.Select(m => (m.What.Relative, m.What.Version, m.To))]), outside: true, turn);
             return Totals(r.Target);
         });
+        routes.Request<ForgetDelivered, int>(Forget);
         routes.Request<GetInventory, InventoryTotals>((r, _) => Totals(r.Target));
         routes.Request<GetDelivered, IReadOnlyList<string>>((r, _) => [.. Delivered(r.Target).Select(d => d.Relative).Order(Paths.Comparer)]);
     }
@@ -70,6 +71,16 @@ internal sealed class InventoryFeature(TargetRegistry targets)
     private IEnumerable<KnownFile> Delivered(TargetId id) => Of(id)?.Delivered ?? [];
 
     private InventoryTotals Totals(TargetId id) => Of(id)?.Counts is { } counts ? new(counts.FilesDone, counts.BytesDone) : new(0, 0);
+
+    private int Forget(ForgetDelivered request, Turn turn)
+    {
+        if (Of(request.Target) is not { } contents) return 0;
+        var wanted = request.Items.ToHashSet(Paths.Comparer);
+        // Si se está copiando otra vez a esa ruta, manda la copia.
+        List<string> gone = [.. contents.Delivered.Where(d => Paths.IsAt(wanted.Contains, d.Relative) && contents.At(d.Relative)?.State == KnownState.Delivered).Select(d => d.Relative)];
+        Tell(request.Target, contents.Report(gone, []), outside: true, turn);
+        return gone.Count;
+    }
 
     private static void Tell(TargetId target, (IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved) changed, bool outside, Turn turn)
     {

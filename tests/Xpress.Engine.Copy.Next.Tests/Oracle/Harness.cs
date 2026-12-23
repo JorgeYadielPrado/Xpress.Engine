@@ -259,6 +259,9 @@ public interface IEngineUnderTest : IAsyncDisposable
     /// <summary>Las rutas, relativas al destino y en orden, que la sesión dejó en él.</summary>
     Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target);
 
+    /// <summary>Quita de lo entregado esas rutas sin tocar el disco; contesta cuántas.</summary>
+    Task<int> ForgetDeliveredAsync(TargetRef target, IReadOnlyList<string> paths);
+
     /// <summary>Si un destino está conectado.</summary>
     Task<bool> IsConnectedAsync(TargetRef target);
 

@@ -1,4 +1,6 @@
-# F12 — Celulares y drivers: propuesta, sin escribir
+# F12 — Celulares y drivers
+
+**Hecho (22-12-2026).** Cómo quedó y con qué se prueba: `oraculo.md`, «Celulares y destinos con driver». Lo de abajo es la propuesta de partida.
 
 ## El problema
 

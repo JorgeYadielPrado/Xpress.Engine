@@ -20,6 +20,9 @@ public sealed class PhoneTests
         Assert.Empty(phone.Violations);
     }
 
+    [Fact]
+    public async Task It_keeps_the_contract_of_a_driver() => Assert.Empty(await DriverContract.BrokenAsync(() => new OldDriver(Phone())));
+
     [Theory]
     [InlineData(600_000)]
     [InlineData(5_000)]
@@ -292,7 +295,7 @@ public sealed class PhoneTests
         var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
         var result = await engine.Copy([show], [target]).Ends();
         Assert.Equal((2, 2, 0), (result.Completed, result.NoRoom, result.Failed));
-        Assert.Equal(2, (await target.NoRoomAsync()).Count);
+        Assert.Equal(2, (await target.NoRoom.ItemsAsync()).Count);
     }
 
     /// <summary>Una vez, con tantos ficheros hechos y tantos bytes del siguiente, hace <paramref name="act"/>.</summary>

@@ -168,7 +168,8 @@ antes de elegir. La fachada gana `WorkAsync`, `WorkCountAsync`, `CopyFirstAsync`
 | Test viejo | Dónde | Estado |
 |---|---|---|
 | `WorkListTests` (ver, cancelar, quitar, copiar primero, orden, movido a mano, volver a tirar, fallido que se copia) | `WorkListScenarios` (7 escenarios) | portado (los dos motores) |
-| `WorkListTests.Removing_a_delivered_file_that_is_no_longer_there_…`, `Forgetting_delivered_files_…` | — | en F10 |
+| `WorkListTests.Forgetting_delivered_files_…` | `WorkListScenarios.Forgetting_what_is_delivered_…` | portado (los dos motores) |
+| `WorkListTests.Removing_a_delivered_file_that_is_no_longer_there_…` | — | es del explorador (F15) |
 | `PickOrderTests` (los tres) | `WorkListScenarios.Files_go_in_arrival_order_…`, `More_disks_and_a_higher_priority_…` (también con pequeños por el lector), `Copy_first_still_jumps_ahead_…`; `Features/PickRulesTests` | portado (los dos motores) |
 | `ListScaleTests` | `ListScaleScenarios` | portado (los dos motores) |
 
@@ -902,6 +903,7 @@ simulado que contesta como Windows. `PhoneTests` y `RealPhoneDriverTests`.
 - **La pausa interna** espera a que acabe el fichero: con uno a medias, un celular no puede hacer otra cosa.
 - **Espejo y sincronizar** funcionan si el driver sabe recorrer (`Tree`); no mueve entre carpetas: copia y borra, como el viejo.
 - **Colgado:** se trata como un disco colgado (se reintenta y, si no, falla y se copia al volver). En el viejo se daba por desconectado.
+- Las reglas de un driver, en `DriverContract`; las cumplen el de prueba, el MTP real sobre un teléfono simulado y el de otro equipo.
 - Falta un celular de verdad en Windows.
 
 ## Discos de otro equipo (22-12-2026)
@@ -921,3 +923,16 @@ tira. Un espejo no toca nada hasta ver el origen entero. Si el disco sí está y
 - El volumen de una ruta de un disco sin montar es donde se montaría (`/Volumes/X`), no el del sistema (`UnixVolumes`).
 - **La marca de sesión se deja al tirar**, no con el primer fichero en la cola: sin ella, un destino nuevo no se reconocía al volver si todo
   se caía antes de copiar nada. Lo encontró esa prueba.
+
+## En una memoria USB de verdad (22-12-2026)
+
+Una de 64 GB, exFAT, en macOS; orden viejo, nuevo, nuevo, viejo, contando hasta que está en el disco (`RealDiskTests`, a mano).
+
+| | Nuevo | Viejo |
+|---|---|---|
+| 1.500 de 20 KB, aislado | 3,5-3,7 s | 4,1-4,7 s |
+| 1.500 de 20 KB, compartido | 4,1-4,3 s | 4,3-4,5 s |
+| 2 de 150 MB, aislado | 10,6 y 9,2 s | 15,3 y 9,0 s |
+| 2 de 150 MB, compartido | 11,3 y 9,0 s | 17,7 y 9,2 s |
+
+A veces una copia tarda 10-17 s en cualquiera de los dos: es la memoria. Todo quedó idéntico al origen.

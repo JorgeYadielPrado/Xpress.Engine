@@ -79,16 +79,16 @@ internal sealed class NewEngine : IEngineUnderTest
     public Task<int> WorkCountAsync(TargetRef target) => ((CopyTarget)target.Handle).WorkCountAsync();
 
     public async Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target) =>
-        [.. (await ((CopyTarget)target.Handle).NoRoomAsync()).Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))];
+        [.. (await ((CopyTarget)target.Handle).NoRoom.ItemsAsync()).Select(n => new WorkRow(n.Id, n.Path, "NoRoom", false))];
 
     public async Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target, string? onlyPath = null)
     {
         var handle = (CopyTarget)target.Handle;
-        var only = onlyPath is null ? null : (await handle.NoRoomAsync()).Where(i => i.Path == onlyPath).Select(i => i.Id);
-        return await handle.RequeueNoRoomAsync(only) is { } job ? new Job(job) : null;
+        var only = onlyPath is null ? null : (await handle.NoRoom.ItemsAsync()).Where(i => i.Path == onlyPath).Select(i => i.Id);
+        return await handle.NoRoom.RequeueAsync(only) is { } job ? new Job(job) : null;
     }
 
-    public Task<int> ClearNoRoomAsync(TargetRef target) => ((CopyTarget)target.Handle).ClearNoRoomAsync();
+    public Task<int> ClearNoRoomAsync(TargetRef target) => ((CopyTarget)target.Handle).NoRoom.ClearAsync();
 
     public Task<bool> CopyFirstAsync(TargetRef target, object id) => ((CopyTarget)target.Handle).CopyFirstAsync((TransferId)id);
 
@@ -166,6 +166,8 @@ internal sealed class NewEngine : IEngineUnderTest
     public Task<bool> IsPausedAsync(TargetRef? target = null) => target is null ? _engine.IsPausedAsync() : ((CopyTarget)target.Handle).IsPausedAsync();
 
     public void Cancel(TargetRef target) => ((CopyTarget)target.Handle).Cancel();
+
+    public Task<int> ForgetDeliveredAsync(TargetRef target, IReadOnlyList<string> paths) => ((CopyTarget)target.Handle).ForgetDeliveredAsync(paths);
 
     public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) => ((CopyTarget)target.Handle).DeliveredAsync();
 

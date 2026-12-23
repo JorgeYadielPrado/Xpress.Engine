@@ -42,6 +42,9 @@ public sealed class RealPhoneDriverTests
     }
 
     [Fact]
+    public async Task It_keeps_the_contract_of_a_driver() => Assert.Empty(await DriverContract.BrokenAsync(() => new OldDriver(Connect(new FakeMtpPhone()).Driver)));
+
+    [Fact]
     public async Task It_gets_every_file_and_the_list_never_asks_it_meanwhile()
     {
         using var src = new TempDir("src");

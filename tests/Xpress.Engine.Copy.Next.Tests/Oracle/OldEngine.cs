@@ -191,6 +191,8 @@ internal sealed class OldEngine : IEngineUnderTest
 
     public void Cancel(TargetRef target) => ((Old.Target)target.Handle).Cancel();
 
+    public Task<int> ForgetDeliveredAsync(TargetRef target, IReadOnlyList<string> paths) => Task.FromResult(((Old.Target)target.Handle).ForgetDelivered(paths));
+
     public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target) =>
         Task.FromResult<IReadOnlyList<string>>([.. ((Old.Target)target.Handle).GetDelivered().Select(d => d.RelativePath).Order(StringComparer.Ordinal)]);
 

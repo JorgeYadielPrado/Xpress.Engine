@@ -59,6 +59,21 @@ public sealed class NewEngineNetworkTests
         Assertions.SameTree(src.Path, a.DeviceRoot);
     }
 
+    [Fact]
+    public async Task It_keeps_the_contract_of_a_driver()
+    {
+        await using var a = await NetworkTests.Node.Start("PC-A", "DATOS");
+        await using var b = await NetworkTests.Node.Start("MAC-B", "FOTOS");
+        await using var cable = new Cable(a.AgentPort);
+        var driver = await DriverAsync(b, a, cable);
+        Assert.Empty(await DriverContract.BrokenAsync(() =>
+        {
+            Directory.Delete(a.DeviceRoot, recursive: true);
+            Directory.CreateDirectory(a.DeviceRoot);
+            return new OldDriver(driver, phone: false);
+        }));
+    }
+
     // Como en la app: la lista de equipos aguanta tres repasos sin respuesta, y mientras el disco «sigue ahí».
     private static readonly TimeSpan Slow = TimeSpan.FromSeconds(2);
 
