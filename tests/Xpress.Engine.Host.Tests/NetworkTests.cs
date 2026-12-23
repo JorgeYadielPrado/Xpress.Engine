@@ -377,7 +377,7 @@ public sealed class NetworkTests
     }
 
     /// <summary>Una app con red, en puertos libres.</summary>
-    private sealed class Node : IAsyncDisposable
+    internal sealed class Node : IAsyncDisposable
     {
         private readonly string _dir;
         private readonly WebApplication _app;
@@ -395,7 +395,7 @@ public sealed class NetworkTests
         public string DeviceRoot { get; private init; } = "";
         public IServiceProvider Services => _app.Services;
 
-        public static async Task<Node> Start(string name, string device, TimeSpan? codeLifetime = null)
+        public static async Task<Node> Start(string name, string device, TimeSpan? codeLifetime = null, TimeSpan? refresh = null)
         {
             var dir = Path.Combine(Path.GetTempPath(), "xnet-tests", Guid.NewGuid().ToString("N"));
             var root = Directory.CreateDirectory(Path.Combine(dir, device)).FullName;
@@ -410,7 +410,7 @@ public sealed class NetworkTests
                 DataDir = Path.Combine(dir, "network"),
                 Name = name,
                 CodeLifetime = codeLifetime ?? TimeSpan.FromMinutes(5),
-                RefreshInterval = TimeSpan.FromMilliseconds(200),
+                RefreshInterval = refresh ?? TimeSpan.FromMilliseconds(200),
                 RequestTimeout = TimeSpan.FromSeconds(2),
             };
 
@@ -445,10 +445,11 @@ public sealed class NetworkTests
             return (await response.Content.ReadFromJsonAsync<NetworkStatus>(Ct))!.Code!.Code;
         }
 
-        public async Task Pair(Node other)
+        /// <param name="port">Por dónde se le habla, si no es su puerto.</param>
+        public async Task Pair(Node other, int? port = null)
         {
             var code = await other.Code();
-            var response = await Http.PostAsJsonAsync("/api/network/pair", new { address = "127.0.0.1", port = other.AgentPort, code }, Ct);
+            var response = await Http.PostAsJsonAsync("/api/network/pair", new { address = "127.0.0.1", port = port ?? other.AgentPort, code }, Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 

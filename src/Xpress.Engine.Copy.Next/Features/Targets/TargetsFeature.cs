@@ -23,7 +23,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         routes.Request<ResetSession, (Guid?, TextKey?)>(OnReset);
         routes.Request<GetSession, Guid?>((r, _) => targets.Find(r.Target)?.Session);
         routes.Request<ListTargets, IReadOnlyList<TargetId>>((_, _) => [.. targets.All.Keys.OrderBy(id => id.Value)]);
-        routes.Request<GetRoots, IReadOnlyList<(TargetId, string)>>((_, _) => [.. targets.All.Values.Where(t => t.IsConnected).Select(t => (t.Id, t.Device.Root))]);
+        routes.Request<GetFolders, IReadOnlyList<(TargetId, string)>>((_, _) => [.. targets.All.Values.Where(t => t.IsConnected && t.Device.Can.IsFolder).Select(t => (t.Id, t.Device.Root))]);
         routes.Request<GetAlias, string?>((r, _) => targets.Find(r.Target)?.Alias);
         routes.Request<GetNames, IReadOnlyDictionary<TargetId, string>>((_, _) => targets.All.ToDictionary(t => t.Key, t => t.Value.Name));
         routes.Command<SetAlias>((c, turn) => On(c.Target, t =>

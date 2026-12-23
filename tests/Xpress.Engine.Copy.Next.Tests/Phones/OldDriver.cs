@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Phones;
 /// Un driver del motor viejo, usado en el nuevo: así el celular de mentira y el driver MTP de verdad son los mismos en los dos. No hay
 /// nada de copia aquí, solo pasar de un contrato al otro; en el corte, el driver MTP implementa el nuevo y esto se quita.
 /// </summary>
-internal sealed class OldDriver(Old.ITargetDriver old) : ITargetDriver
+internal sealed class OldDriver(Old.ITargetDriver old, bool phone = true) : ITargetDriver
 {
     private int _started;
 
@@ -15,7 +15,7 @@ internal sealed class OldDriver(Old.ITargetDriver old) : ITargetDriver
 
     public string Root => old.Root;
 
-    public DriverAbilities Can { get; } = new() { OneThingAtATime = true, KeepsDate = old.Capabilities.SetsDate, Unbuffered = old.Capabilities.Unbuffered };
+    public DriverAbilities Can { get; } = new() { OneThingAtATime = phone, KeepsDate = old.Capabilities.SetsDate, Unbuffered = old.Capabilities.Unbuffered };
 
     public bool RootExists() => old.RootExists();
 

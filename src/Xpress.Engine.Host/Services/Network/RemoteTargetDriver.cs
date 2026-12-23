@@ -62,12 +62,23 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
 
     public ITargetPart OpenPart(TargetPartRequest request, Action<string>? abandoned = null)
     {
-        var opened = Send<AgentPartOpened>(_data, HttpMethod.Post, "parts",
-            new AgentPartRequest(request.Path, request.Length, request.LastWriteUtc, request.Verify))
+        AgentPartOpened? answer;
+        try
+        {
+            answer = Send<AgentPartOpened>(_data, HttpMethod.Post, "parts", new AgentPartRequest(request.Path, request.Length, request.LastWriteUtc, request.Verify));
+        }
+        catch (UnreachableException) { throw Gone(); }
+        var opened = answer
             ?? throw new IOException(HostTexts.Format("RemoteBadAnswer", _peer.Name));
         foreach (var path in opened.Abandoned) abandoned?.Invoke(path);
         return new Part(this, opened.Id, opened.Path);
     }
+
+    /// <summary>
+    /// Se cortó la red a mitad de un fichero: no es un fallo suyo. La lista de equipos tarda en enterarse (aguanta un par de repasos);
+    /// así el destino pasa ya a desconectado y sus ficheros esperan sin gastar reintentos.
+    /// </summary>
+    private static IOException Gone() => EngineErrors.Reason(ReasonCode.TargetDisconnected);
 
     public bool DeletePart(string path)
     {
@@ -78,13 +89,21 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
         }
     }
 
-    public Guid? ReadMarker()
+    public Guid? ReadMarker() => TryReadMarker(out var marker) ? marker : null;
+
+    /// <summary>Si el equipo no contesta no se sabe si la tiene: nunca se toma por un disco nuevo ni por otro.</summary>
+    public bool TryReadMarker(out Guid? marker)
     {
-        if (_listed() is null) return null;
-        try { return Send<Guid?>(_quick, HttpMethod.Get, "marker"); }
-        catch (Exception e) when (e is IOException or HttpRequestException or TaskCanceledException or JsonException)
+        marker = null;
+        if (_listed() is null) return false;
+        try
         {
-            return null;
+            marker = Send<Guid?>(_quick, HttpMethod.Get, "marker");
+            return true;
+        }
+        catch (Exception e) when (e is IOException or JsonException)
+        {
+            return false;
         }
     }
 
@@ -117,6 +136,13 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
             ? new UriBuilder(u) { Query = $"device={Uri.EscapeDataString(_device)}{extra}" }.Uri
             : throw new InvalidOperationException();
 
+    /// <summary>No se pudo hablar con el equipo.</summary>
+    private sealed class UnreachableException(string message, Exception inner) : IOException(message, inner);
+
+    /// <summary>Con otro certificado sí contesta alguien, pero no es él: eso se dice, no se espera a que vuelva.</summary>
+    private IOException Failed(HttpRequestException e) => e.InnerException is System.Security.Authentication.AuthenticationException
+        ? new IOException(PeerHttp.Describe(e, _peer.Name).Error, e) : new UnreachableException(PeerHttp.Describe(e, _peer.Name).Error, e);
+
     /// <summary>Llamada síncrona (las del driver lo son); los fallos salen como <see cref="IOException"/>.</summary>
     private T? Send<T>(HttpClient http, HttpMethod method, string action, object? body = null, string? extra = null)
     {
@@ -124,8 +150,8 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
         if (body is not null) request.Content = JsonContent.Create(body, body.GetType(), options: Json);
         HttpResponseMessage response;
         try { response = http.Send(request); }
-        catch (HttpRequestException e) { throw new IOException(PeerHttp.Describe(e, _peer.Name).Error, e); }
-        catch (TaskCanceledException e) { throw new IOException(HostTexts.Format("RemoteNotResponding", _peer.Name), e); }
+        catch (HttpRequestException e) { throw Failed(e); }
+        catch (TaskCanceledException e) { throw new UnreachableException(HostTexts.Format("RemoteNotResponding", _peer.Name), e); }
         using (response)
         {
             using var stream = response.Content.ReadAsStream();
@@ -139,8 +165,8 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
         using var request = new HttpRequestMessage(method, Url(action, extra)) { Content = content };
         HttpResponseMessage response;
         try { response = await _data.SendAsync(request, ct).ConfigureAwait(false); }
-        catch (HttpRequestException e) { throw new IOException(PeerHttp.Describe(e, _peer.Name).Error, e); }
-        catch (TaskCanceledException e) when (!ct.IsCancellationRequested) { throw new IOException(HostTexts.Format("RemoteNotResponding", _peer.Name), e); }
+        catch (HttpRequestException e) { throw Failed(e); }
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested) { throw new UnreachableException(HostTexts.Format("RemoteNotResponding", _peer.Name), e); }
         using (response)
         {
             var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -168,12 +194,16 @@ internal sealed class RemoteTargetDriver : ITargetDriver, ITargetBrowser
     {
         public string Path { get; } = path;
 
-        public async ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancellationToken) =>
-            await driver.SendAsync<bool>(HttpMethod.Put, "write", $"&part={id}&offset={offset}",
-                new ReadOnlyMemoryContent(data), cancellationToken).ConfigureAwait(false);
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancellationToken) =>
+            AskAsync(HttpMethod.Put, "write", $"&part={id}&offset={offset}", new ReadOnlyMemoryContent(data), cancellationToken);
 
-        public async ValueTask CompleteAsync(CancellationToken cancellationToken) =>
-            await driver.SendAsync<bool>(HttpMethod.Post, "complete", $"&part={id}", null, cancellationToken).ConfigureAwait(false);
+        public ValueTask CompleteAsync(CancellationToken cancellationToken) => AskAsync(HttpMethod.Post, "complete", $"&part={id}", null, cancellationToken);
+
+        private async ValueTask AskAsync(HttpMethod method, string action, string extra, HttpContent? content, CancellationToken ct)
+        {
+            try { await driver.SendAsync<bool>(method, action, extra, content, ct).ConfigureAwait(false); }
+            catch (UnreachableException) { throw Gone(); }
+        }
 
         public async ValueTask<bool> AbortAsync()
         {

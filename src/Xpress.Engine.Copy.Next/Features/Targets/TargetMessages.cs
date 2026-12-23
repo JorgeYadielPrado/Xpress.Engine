@@ -101,8 +101,8 @@ internal sealed record SetPriority(TargetId Target, int Priority) : ICommand;
 /// <summary>La prioridad de un destino cambió.</summary>
 internal sealed record TargetPriorityChanged(TargetId Target, int Priority) : IFact;
 
-/// <summary>Dónde está cada destino conectado.</summary>
-internal sealed record GetRoots : IRequest<IReadOnlyList<(TargetId Target, string Root)>>;
+/// <summary>Los conectados que son una carpeta de este equipo, con su raíz.</summary>
+internal sealed record GetFolders : IRequest<IReadOnlyList<(TargetId Target, string Root)>>;
 
 /// <summary>Cómo se llama cada destino: su alias o, sin él, su raíz.</summary>
 internal sealed record GetNames : IRequest<IReadOnlyDictionary<TargetId, string>>;

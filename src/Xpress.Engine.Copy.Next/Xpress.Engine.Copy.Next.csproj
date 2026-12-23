@@ -20,5 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Copy.Next.Tests" />
+    <!-- El motor nuevo por la red (NewEngineNetworkTests). -->
+    <InternalsVisibleTo Include="Xpress.Engine.Host.Tests" />
   </ItemGroup>
 </Project>

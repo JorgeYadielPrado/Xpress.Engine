@@ -47,8 +47,8 @@ internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, IVolumes v
     /// <summary>Los destinos que están en ese disco.</summary>
     private async Task<IReadOnlyCollection<TargetId>> OnDiskAsync(string volume)
     {
-        var roots = await kit.Inbox.AskAsync(new GetRoots()).ConfigureAwait(false);
-        return (await kit.TryAsync(() => roots.Where(r => !DevicePath.IsAddress(r.Root) && Paths.Comparer.Equals(_volumes.GetOrAdd(r.Root, volumes.RootOf), volume)).Select(r => r.Target).ToList())
+        var roots = await kit.Inbox.AskAsync(new GetFolders()).ConfigureAwait(false);
+        return (await kit.TryAsync(() => roots.Where(r => Paths.Comparer.Equals(_volumes.GetOrAdd(r.Root, volumes.RootOf), volume)).Select(r => r.Target).ToList())
             .ConfigureAwait(false)).Value ?? [];
     }
 

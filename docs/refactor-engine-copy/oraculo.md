@@ -903,3 +903,11 @@ simulado que contesta como Windows. `PhoneTests` y `RealPhoneDriverTests`.
 - **Espejo y sincronizar** funcionan si el driver sabe recorrer (`Tree`); no mueve entre carpetas: copia y borra, como el viejo.
 - **Colgado:** se trata como un disco colgado (se reintenta y, si no, falla y se copia al volver). En el viejo se daba por desconectado.
 - Falta un celular de verdad en Windows.
+
+## Discos de otro equipo (22-12-2026)
+
+El driver que ya usa la app (`RemoteTargetDriver`) copia con el motor nuevo: dos apps de verdad hablándose por TLS, con un cable que se
+corta a mitad (`NewEngineNetworkTests`, en `Host.Tests`). Compartido o aislado, espejo, y al volver la red sigue solo sin gastar intentos.
+
+Dos arreglos en ese driver, que valen ya para la app de hoy: **si el equipo no contesta, no se sabe si el disco es uno que vuelve** (antes
+entraba como nuevo y se perdía su sesión); y un corte a mitad de un fichero se dice como desconexión, no como fallo del fichero.
