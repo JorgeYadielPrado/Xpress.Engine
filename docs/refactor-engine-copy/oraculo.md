@@ -858,7 +858,8 @@ empezaba de cero.
 - **Parada momentánea** (borrar, renombrar o mover: `ChangeAsync`): no se corta nunca. Si pasado un segundo el lector espera por él, o hace
   falta su RAM, suelta lo leído pero su parcial sigue abierto (`KeptParts`) y se lee desde ese byte en el turno normal del lector
   (`ReadShared.From`).
-- **Pausa manual:** espera igual, pero si estorba (el lector o la RAM), se corta y se copia entero después. Decisión del usuario.
+- **Pausa manual:** espera igual, pero si otros necesitan su lector o su RAM, se corta y se copia entero después. Decisión del usuario.
+  Si nadie más los necesita, no se corta, aunque el fichero no quepa en la RAM y el lector lo espere; se vuelve a mirar cuando llega otro.
 - **Quien borra** empieza cuando acaba el trozo que se escribe; una escritura colgada no lo retiene más que `StallTimeout`.
 - Con el parcial esperando se puede cancelar, cerrar, cambiar el origen o irse el disco. `HoldScenarios`, `PauseRulesTests`.
 

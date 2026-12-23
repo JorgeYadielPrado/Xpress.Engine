@@ -97,6 +97,27 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// <summary>Lo leído y sin escribir que puede tener.</summary>
     public long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
 
+    /// <summary>
+    /// Alguien más necesita un lector que está leyendo para ese destino: otro de su misma lectura que sigue escribiendo, u
+    /// otro que espera algo de ese disco y puede recibirlo.
+    /// </summary>
+    public bool IsWanted(TargetId held)
+    {
+        foreach (var read in state.Reads.Values)
+        {
+            if (!read.Targets.Contains(held)) continue;
+            if (read.LanesLeft.Keys.Any(id => state.Transfers[id].Info.TargetId is var other && other != held && !state.IsHeld(other))) return true;
+            foreach (var (volume, queue) in state.Volumes)
+                if ((Paths.Comparer.Equals(volume, read.Volume) || Paths.Comparer.Equals(volume, read.Disk))
+                    && queue.Any(id => id != held && state.Targets[id] is { CanReceive: true } slot && HasRoom(slot) && WaitsForReader(queue, id))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Lo primero que espera ahí ese destino le llega por el lector, no lo copia él.</summary>
+    private bool WaitsForReader(VolumeQueue queue, TargetId target) =>
+        queue.FirstOf(target, PickRules.Window).Any(e => e.Members.Exists(m => m.Target == target && state.Transfers[m.Id].Route == Route.Shared));
+
     private bool Start(ReadPath from, SourceEntry entry, Func<TargetSlot, bool> isReady, Turn turn)
     {
         var joining = entry.Members

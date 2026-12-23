@@ -137,6 +137,36 @@ public sealed class HoldScenarios
         await UntilAsync(() => engine.SnapshotAsync().GetAwaiter().GetResult().RamInUse == 0, "la RAM vuelve");
     }
 
+    // El fichero no cabe en su RAM y el lector lo espera, pero nadie más lo necesita: ni se corta ni se relee. Si llega otro que sí, le deja paso.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Paused_alone_it_is_not_cut_until_someone_needs_the_reader(bool someone)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        var (file, other) = (src.File("a.mkv", Big), src.File("b.mkv", Big, seed: 1));
+        var io = new Counted(writeMs: 3);
+        await using var engine = Create(io, ram: 4 * Chunk);
+        var (stopped, going) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
+        var job = engine.Copy([file], [stopped]);
+        await UntilAsync(() => io.Of(stopped) > 4 * Chunk, "va a medias");
+        stopped.Pause();
+        await Task.Delay(1_500, Ct);                               // más que el margen
+        Assert.Equal(1, Partials(a.Path));
+
+        if (someone)
+        {
+            Assert.Equal(1, (await engine.Copy([other], [going]).Completion.WaitAsync(Timeout, Ct)).Completed);
+            Assert.Equal(0, Partials(a.Path));
+        }
+        stopped.Resume();
+        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assertions.SameFile(file, Path.Combine(a.Path, "a.mkv"));
+        if (!someone) Assert.Equal((Big, Big), (io.Of(stopped), io.Read));   // ni un byte dos veces
+    }
+
     // Con el parcial esperando pasa de todo: se cancela, se cierra el motor, cambia el origen, o se va el disco.
     [Theory]
     [InlineData("cancelar")]

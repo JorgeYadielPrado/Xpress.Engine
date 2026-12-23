@@ -24,6 +24,9 @@ internal sealed class DispatchFeature
     internal static readonly TimeSpan Grace = TimeSpan.FromSeconds(1);
 
     private readonly HashSet<TargetId> _asked = [];
+
+    /// <summary>Los parados a los que espera un lector: se quedan en su byte mientras nadie más lo necesite.</summary>
+    private readonly HashSet<TargetId> _awaited = [];
     private readonly ITargetPlaces _places;
     private readonly DispatchState _state;
     private readonly TargetTurns _targets;
@@ -53,11 +56,16 @@ internal sealed class DispatchFeature
             _readers.Wrote(c.Id, _state.Targets[waiting.Info.TargetId], c.Bytes);
             if (_state.Volumes.Count > 0) Read(turn);   // hay algo esperando a que hubiera sitio
         });
-        routes.Command<InTheWay>((c, turn) => AskForWay(c.Target, forRam: false, turn));
+        routes.Command<InTheWay>((c, turn) =>
+        {
+            _awaited.Add(c.Target);
+            AskForReaders(turn);
+        });
         routes.Command<MakeWayDue>((c, turn) =>
         {
             _asked.Remove(c.Target);
-            if (!_state.IsHeld(c.Target) || (c.ForRam && !_readers.NeedsRam)) return;
+            if (!_state.IsHeld(c.Target) || !(c.ForRam ? _readers.NeedsRam : _readers.IsWanted(c.Target))) return;
+            _awaited.Remove(c.Target);
             // Una pausa puede durar horas: si estorba, se corta y vuelve a la cola. Quien borra acaba enseguida: no se corta nunca.
             turn.Run(new MakeWay(c.Target, c.ForRam, Keep: _state.IsTouched(c.Target)));
         });
@@ -173,8 +181,17 @@ internal sealed class DispatchFeature
     private void Read(Turn turn)
     {
         _readers.Run(turn);
+        AskForReaders(turn);
         if (!_readers.NeedsRam) return;
         foreach (var (id, slot) in _state.Targets) if (slot.Lanes > 0 && _state.IsHeld(id)) AskForWay(id, forRam: true, turn);
+    }
+
+    /// <summary>De los parados a los que espera un lector, estorban los que lo tienen y alguien más lo necesita ahora.</summary>
+    private void AskForReaders(Turn turn)
+    {
+        if (_awaited.Count == 0) return;
+        _awaited.RemoveWhere(id => !_state.IsHeld(id));
+        foreach (var id in _awaited) if (_readers.IsWanted(id)) AskForWay(id, forRam: false, turn);
     }
 
     /// <summary>Un destino parado estorba a los demás. Uno aislado no: su lector es solo suyo.</summary>
