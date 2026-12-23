@@ -9,7 +9,9 @@ namespace Xpress.Engine.Copy.Next.Platforms.MacOS;
 /// </summary>
 internal static class MacDelete
 {
-    private const int NotFound = 2;   // ENOENT
+    private const int NotFound = 2;       // ENOENT
+    private const int NotPermitted = 1;   // EPERM
+    private const int NoAccess = 13;      // EACCES
 
     /// <summary>Primero por su nombre; por el compuesto, solo si con aquel no se borró nada y sigue ahí.</summary>
     public static bool File(string path) =>
@@ -24,7 +26,9 @@ internal static class MacDelete
     {
         if (unlink(path) == 0) return true;
         var error = Marshal.GetLastPInvokeError();
-        return error == NotFound ? false : throw new IOException($"{Marshal.GetPInvokeErrorMessage(error)}: {path}", error);
+        if (error == NotFound) return false;
+        var why = $"{Marshal.GetPInvokeErrorMessage(error)}: {path}";
+        throw error is NotPermitted or NoAccess ? new UnauthorizedAccessException(why) : new IOException(why, error);
     }
 
     private static bool Remove(string folder)

@@ -1,0 +1,89 @@
+using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Explorer.Copies;
+using Xpress.Engine.Explorer.Devices;
+
+namespace Xpress.Engine.Explorer.Changes;
+
+/// <summary>
+/// Borra, del todo o a la papelera. Cada disco, lo suyo y a su turno, con permiso del motor si se copia a él. Lo que no se deja no
+/// detiene lo demás: se insiste al final, y lo que quede se dice.
+/// </summary>
+/// <param name="recycle">Manda una cosa a la papelera. Null: no hay.</param>
+internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<string>? recycle)
+{
+    private readonly EmptyFolders _empty = new(guard);
+
+    public Operation Start(IReadOnlyList<string> paths, DeleteOptions options)
+    {
+        if (options.ToTrash && recycle is null) throw new ArgumentException(Texts.Format(TextKey.NoTrash), nameof(options));
+        var items = Requested.Outermost(paths);
+        if (items.FirstOrDefault(p => Paths.Comparer.Equals(p, FilePath.Full(devices.Of(p).Root))) is { } root)
+            throw new ArgumentException(Texts.Format(TextKey.WholeDisk, root), nameof(paths));
+        var upTo = options.CleanUpTo is { } folder ? FilePath.Full(folder) : null;
+        return new Operation(options.ToTrash ? OperationKind.Recycle : OperationKind.Delete, items, (tally, cancel) =>
+            Task.WhenAll(items.GroupBy(devices.Of).Select(g => OnDeviceAsync(g.Key, [.. g], options.ToTrash, upTo, tally, cancel))));
+    }
+
+    private async Task OnDeviceAsync(Device device, IReadOnlyList<string> paths, bool toTrash, string? upTo, Tally tally, CancellationToken cancel)
+    {
+        await device.Turn.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            tally.Begin();
+            if (!await device.IsHereAsync().ConfigureAwait(false)) throw new IOException(Texts.Format(TextKey.NotConnected));
+            await using (await guard.AskAsync(paths, cancel).ConfigureAwait(false))
+            {
+                var pieces = await PiecesAsync(device, paths, toTrash, tally, cancel).ConfigureAwait(false);
+                await new DeleteRun(device, tally, toTrash ? recycle : null).RunAsync(pieces, cancel).ConfigureAwait(false);
+            }
+            if (upTo is not null) await _empty.RemoveAsync(device, paths, upTo, cancel).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Lo de este disco. Lo de los demás sigue.
+            foreach (var path in paths) tally.Failed(path, e.Message, files: 0);
+        }
+        finally
+        {
+            device.Turn.Release();
+        }
+    }
+
+    /// <summary>Todo lo que hay que quitar, en orden: los ficheros y después las carpetas, de las más hondas a las de arriba.</summary>
+    private async Task<IReadOnlyList<Item>> PiecesAsync(Device device, IReadOnlyList<string> paths, bool toTrash, Tally tally, CancellationToken cancel)
+    {
+        List<Item> files = [], folders = [];
+        foreach (var path in paths)
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (await device.LookAsync(path).ConfigureAwait(false) is { } item) Sort(item);
+            else
+            {
+                tally.Expect(1);
+                tally.Gone();
+            }
+        }
+        for (var i = 0; i < folders.Count && !toTrash; i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            // Dentro puede haber montado otro disco: lo suyo no se pidió.
+            if (devices.Of(folders[i].Path) != device) throw new InvalidOperationException(Texts.Format(TextKey.OtherDisk, folders[i].Path));
+            foreach (var item in await device.ListAsync(folders[i].Path).ConfigureAwait(false) ?? []) Sort(item);
+        }
+        folders.Reverse();
+        return [.. files.OrderBy(IsSidecar), .. folders];
+
+        void Sort(Item item)
+        {
+            if (item is { IsFolder: true, IsLink: false } && !toTrash) folders.Add(item);
+            else
+            {
+                files.Add(item);
+                tally.Expect(1);
+            }
+        }
+    }
+
+    /// <summary>Los «._» de macOS se van solos con su fichero: al final, para no contar dos veces el mismo trabajo.</summary>
+    private static bool IsSidecar(Item item) => Path.GetFileName(item.Path).StartsWith("._", StringComparison.Ordinal);
+}

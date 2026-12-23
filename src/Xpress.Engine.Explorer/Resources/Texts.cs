@@ -13,6 +13,16 @@ internal enum TextKey
     NotConnected,
     NoAnswer,
     SearchMissing,
+    FileGone,
+    AlreadyExists,
+    NameMissing,
+    InvalidName,
+    WholeDisk,
+    OtherDisk,
+    TargetInside,
+    NothingAsked,
+    NoTrash,
+    NotDeleted,
 }
 
 /// <summary>Los textos del explorador: todo lo que puede ver una persona sale de aquí. El neutro es el inglés.</summary>

@@ -9,4 +9,14 @@
   <data name="NotConnected" xml:space="preserve"><value>El dispositivo no está conectado.</value></data>
   <data name="NoAnswer" xml:space="preserve"><value>El dispositivo no contesta.</value></data>
   <data name="SearchMissing" xml:space="preserve"><value>Escribe algo que buscar.</value></data>
+  <data name="FileGone" xml:space="preserve"><value>«{0}» ya no está.</value></data>
+  <data name="AlreadyExists" xml:space="preserve"><value>«{0}» ya existe.</value></data>
+  <data name="NameMissing" xml:space="preserve"><value>Escribe un nombre.</value></data>
+  <data name="InvalidName" xml:space="preserve"><value>«{0}» no es un nombre válido.</value></data>
+  <data name="WholeDisk" xml:space="preserve"><value>«{0}» es un disco entero.</value></data>
+  <data name="OtherDisk" xml:space="preserve"><value>«{0}» es otro disco.</value></data>
+  <data name="TargetInside" xml:space="preserve"><value>«{0}» se está usando como destino.</value></data>
+  <data name="NothingAsked" xml:space="preserve"><value>No hay nada seleccionado.</value></data>
+  <data name="NoTrash" xml:space="preserve"><value>Aquí no hay papelera.</value></data>
+  <data name="NotDeleted" xml:space="preserve"><value>No se pudo borrar «{0}».</value></data>
 </root>

@@ -28,7 +28,7 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies)
         folder = FilePath.Full(folder);
         limit = Math.Clamp(limit, 1, MaxResults);
         var device = devices.Of(folder);
-        if (!await device.Calls.AskAsync(device.Files.IsHere).ConfigureAwait(false)) throw NotConnected();
+        if (!await device.IsHereAsync().ConfigureAwait(false)) throw NotConnected();
         var coming = await copies.UnderAsync(folder).ConfigureAwait(false);
         return await Task.Run(Search, cancel).WaitAsync(cancel).ConfigureAwait(false);
 

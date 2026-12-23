@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Explorer.Changes;
 using Xpress.Engine.Explorer.Copies;
 using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Explorer.Views;
@@ -9,15 +10,25 @@ namespace Xpress.Engine.Explorer;
 /// Un explorador de archivos sin interfaz: ve cualquier disco del equipo, en tantos paneles como se quiera. Lo que el motor esté
 /// copiando se ve encima, sin pedirlo. Todas las rutas son completas.
 /// </summary>
-internal sealed class FileExplorer
+internal sealed class FileExplorer : IAsyncDisposable
 {
     private readonly FolderReader _reader;
+    private readonly Namer _namer;
+    private readonly Deleter _deleter;
+    private readonly OperationList _operations = new();
 
+    /// <param name="recycleBin">La papelera del sistema. Sin ella, solo se borra del todo.</param>
     /// <param name="answerLimit">Cuánto se espera a que un disco conteste. Por defecto 30 s, como el motor.</param>
-    public FileExplorer(CopyEngine engine, TimeSpan? answerLimit = null)
-        : this(engine, new DeviceTable(engine.VolumeOf, root => new LocalDisk(root), answerLimit ?? TimeSpan.FromSeconds(30))) { }
+    public FileExplorer(CopyEngine engine, IRecycleBin? recycleBin = null, TimeSpan? answerLimit = null)
+        : this(engine, new DeviceTable(engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, engine.TreeAt(root)!)), answerLimit ?? TimeSpan.FromSeconds(30)), recycleBin) { }
 
-    internal FileExplorer(CopyEngine engine, DeviceTable devices) => _reader = new FolderReader(devices, new CopyView(engine));
+    internal FileExplorer(CopyEngine engine, DeviceTable devices, IRecycleBin? recycleBin = null)
+    {
+        var (copies, guard) = (new CopyView(engine), new CopyGuard(engine));
+        _reader = new FolderReader(devices, copies);
+        _namer = new Namer(devices, copies, guard);
+        _deleter = new Deleter(devices, guard, recycleBin is null ? null : recycleBin.Recycle);
+    }
 
     /// <summary>Un panel nuevo en esa carpeta. No la lee hasta que se le pide.</summary>
     public Panel OpenPanel(string folder) => new(_reader, folder);
@@ -37,4 +48,25 @@ internal sealed class FileExplorer
     /// <param name="limit">Cuántos como mucho (hasta 5.000).</param>
     public Task<Found> SearchAsync(string query, string folder, int limit = 500, bool hidden = false, CancellationToken cancel = default) =>
         _reader.SearchAsync(query, folder, limit, hidden, cancel);
+
+    /// <summary>Crea una carpeta dentro de otra. Contesta su ruta.</summary>
+    /// <exception cref="IOException">Ya hay algo con ese nombre.</exception>
+    public Task<string> CreateFolderAsync(string parent, string name) => _namer.CreateFolderAsync(parent, name);
+
+    /// <summary>Cambia el nombre de un fichero o una carpeta. Contesta su ruta nueva. Lo que el motor entregó ahí sigue contando.</summary>
+    /// <exception cref="IOException">Ya hay algo con ese nombre, o ya no está.</exception>
+    /// <exception cref="InvalidOperationException">Se está copiando, o es la carpeta de un destino.</exception>
+    public Task<string> RenameAsync(string path, string name) => _namer.RenameAsync(path, name);
+
+    /// <summary>
+    /// Borra ficheros y carpetas por detrás: vuelve al momento. Si algo de lo pedido se está copiando no borra nada de ese disco, y lo dice.
+    /// Con el motor copiando a ese disco, la escritura espera a que acabe, sin cortar ningún fichero.
+    /// </summary>
+    public Operation Delete(IReadOnlyList<string> paths, DeleteOptions? options = null) => _operations.Add(_deleter.Start(paths, options ?? new DeleteOptions()));
+
+    /// <summary>Lo que se está haciendo por detrás o espera su turno, de todos los paneles, en el orden en que se pidió.</summary>
+    public IReadOnlyList<Operation> Operations => _operations.Open;
+
+    /// <summary>Para lo que se esté haciendo por detrás y espera a que pare. El motor sigue: es de quien lo creó.</summary>
+    public async ValueTask DisposeAsync() => await _operations.CloseAsync().ConfigureAwait(false);
 }

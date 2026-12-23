@@ -202,7 +202,9 @@ public sealed class BrowseTests
         }
 
         public IEnumerable<Item> Walk(string folder) => [];
+        public Item? Look(string path) => null;
         public Space? Space() => null;
+        public IFileEditor Editor => throw new NotSupportedException();
     }
 
     [Fact]

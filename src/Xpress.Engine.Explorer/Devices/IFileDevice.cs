@@ -12,9 +12,34 @@ internal interface IFileDevice
     /// <summary>Todo lo que cuelga de una carpeta, según se va leyendo. No sigue los enlaces. Nada, si no existe.</summary>
     IEnumerable<Item> Walk(string folder);
 
+    /// <summary>Lo que hay en esa ruta. Null si nada. De un enlace, el enlace.</summary>
+    Item? Look(string path);
+
     /// <summary>Null si no lo dice.</summary>
     Space? Space();
+
+    /// <summary>Con qué se cambia.</summary>
+    IFileEditor Editor { get; }
+}
+
+/// <summary>
+/// Cambiar lo que hay en un aparato, una cosa cada vez. Lo que no se puede, lanza: <see cref="UnauthorizedAccessException"/> si no se arregla
+/// esperando, <see cref="IOException"/> si puede que sí (otro programa lo tiene cogido).
+/// </summary>
+internal interface IFileEditor
+{
+    /// <summary>Cuánto merece la pena insistir con algo que otro tiene cogido.</summary>
+    TimeSpan HeldFor { get; }
+
+    void CreateFolder(string path);
+
+    /// <summary>Cambia de nombre o de carpeta, dentro del aparato. No pisa nada.</summary>
+    void Move(Item from, string to);
+
+    /// <summary>Borra un fichero, un enlace (sin tocar a dónde lleva) o una carpeta vacía. Que ya no esté no es un fallo.</summary>
+    void Delete(Item item);
 }
 
 /// <summary>Un fichero o carpeta de un aparato.</summary>
-internal readonly record struct Item(string Path, bool IsFolder, long Length, DateTime LastWriteUtc, bool IsHidden);
+/// <param name="IsFolder">También un enlace a una carpeta.</param>
+internal readonly record struct Item(string Path, bool IsFolder, long Length, DateTime LastWriteUtc, bool IsHidden, bool IsLink = false);

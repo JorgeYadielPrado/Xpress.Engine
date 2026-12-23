@@ -33,7 +33,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 | Grupo | Qué | Paso |
 |---|---|---|
 | Mirar | Carpetas de cualquier disco, ordenar, ocultos, filtro rápido, buscar, atrás / adelante / subir, varios paneles | 1, hecho |
-| Cambiar | Carpeta nueva, renombrar, borrar (a la papelera o del todo) en segundo plano y cancelable | 2 |
+| Cambiar | Carpeta nueva, renombrar, borrar (a la papelera o del todo) en segundo plano y cancelable | 2, hecho |
 | Pasar de un panel a otro | Copiar, cortar y pegar, duplicar; al instante dentro del mismo disco; si ya existe: reemplazar, saltar, guardar los dos | 3 |
 | Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4 |
 | Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5 |
@@ -54,6 +54,7 @@ borrar mientras se copia sin cortar un fichero, y saber qué falta sin salir del
 | `Contract/` | Lo que se da y se recibe |
 | `Views/` | Mirar: juntar lo del disco con lo de la copia, ordenar, buscar |
 | `Copies/` | Lo único que habla con el motor |
+| `Changes/` | Cambiar: nombres, borrar, carpetas vacías y la lista de lo que se hace por detrás (`Operation`) |
 | `Devices/` | Lo único que toca un disco; cada clase de aparato, la suya |
 
 Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `Devices/`, ficheros cortos.
@@ -62,7 +63,22 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 
 - `CopyTarget.WorkInAsync(carpeta)`: su lista de trabajo en una carpeta, resumida. Traer la entera en cada vistazo no vale con miles en cola.
 - `CopyEngine.VolumeOf(ruta)`: en qué disco está. Ya lo sabía; ahora se le puede preguntar.
+- `CopyEngine.TreeAt(ruta)`: borrar en ese disco con sus rarezas ya resueltas. Sin permiso, en macOS ahora es «sin permiso» y no un error cualquiera.
 - Falta, para el paso 6: dónde caería cada fichero de una tirada (la regla ya tiene dueño, Planning).
+
+## Cómo cambia (paso 2)
+
+- **Borrar es una `Operation`**: vuelve al momento, se ve cómo va y se cancela. Un disco borra una cosa cada vez, pidan los paneles que pidan;
+  dos discos, a la vez. Crear y cambiar de nombre no esperan turno.
+- **El permiso del motor se pide en un solo sitio** (`CopyGuard`). Lo que se copia no se toca, ni la carpeta de un destino. Mientras dura, la
+  escritura a ese destino espera sin cortar nada.
+- **Lo que no se deja no detiene lo demás**: se insiste 30 s (10 en Windows) y se dice. Sin permiso no se insiste.
+- **La papelera la enchufa la app**. Si un disco no tiene, falla: nunca se borra del todo a cambio.
+- **Quitar las carpetas que quedan vacías es opcional** (`DeleteOptions.CleanUpTo`): la app de hoy lo hace, un explorador normal no.
+- El truco del viejo con los «._» huérfanos no hace falta: en macOS 27 ya se borran por su nombre (medido con una imagen exFAT). Sin mirar en uno anterior.
+- **Límite conocido:** la escritura solo espera si lo que se borra está dentro de un destino. Si el destino es una carpeta y se borra otra del
+  mismo disco, van a la vez.
+- Las pruebas no pueden tocar nada fuera de la carpeta temporal: lo impide `TestDisk`.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

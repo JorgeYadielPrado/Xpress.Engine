@@ -1,0 +1,51 @@
+namespace Xpress.Engine.Explorer;
+
+/// <summary>Cómo se borra.</summary>
+internal sealed record DeleteOptions
+{
+    /// <summary>
+    /// A la papelera del sistema en vez de borrarlo del todo. Un disco puede no tener: entonces falla y lo dice, nunca lo borra a cambio.
+    /// Por defecto no.
+    /// </summary>
+    public bool ToTrash { get; init; }
+
+    /// <summary>
+    /// Quita también las carpetas que se queden vacías por encima de lo borrado, hasta esta (sin ella). Vacía es sin nada que se vea: lo
+    /// oculto que deja el sistema se va con ella. Null, no quita ninguna: es lo que hace un explorador.
+    /// </summary>
+    public string? CleanUpTo { get; init; }
+}
+
+/// <summary>Qué hace una operación.</summary>
+internal enum OperationKind
+{
+    /// <summary>Borrar del todo.</summary>
+    Delete,
+
+    /// <summary>Mandar a la papelera.</summary>
+    Recycle,
+}
+
+/// <summary>Por dónde va una operación.</summary>
+internal enum OperationState
+{
+    /// <summary>Espera a que el disco acabe lo que tiene delante.</summary>
+    Waiting,
+    Running,
+    Done,
+}
+
+/// <summary>Cómo va una operación.</summary>
+/// <param name="Files">Los ya vistos, también los que no se pudo. En la papelera, cada cosa pedida cuenta por una.</param>
+/// <param name="Total">Los que son. Crece mientras se cuenta lo que hay dentro de las carpetas.</param>
+/// <param name="Bytes">Lo que ocupaban los hechos.</param>
+internal sealed record OperationProgress(int Files, int Total, long Bytes);
+
+/// <summary>Cómo acabó una operación.</summary>
+/// <param name="Files">Los hechos.</param>
+/// <param name="Failed">Lo que no se pudo y por qué. Lo demás se hizo igual.</param>
+/// <param name="Cancelled">Se paró antes de acabar: lo hecho, hecho está.</param>
+internal sealed record OperationResult(int Files, long Bytes, IReadOnlyList<ChangeFailure> Failed, bool Cancelled);
+
+/// <summary>Algo que no se pudo cambiar.</summary>
+internal sealed record ChangeFailure(string Path, string Reason);

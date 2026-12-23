@@ -188,6 +188,12 @@ internal sealed class CopyEngine : IAsyncDisposable
     public string VolumeOf(string path) => _parts.Volumes.RootOf(path);
 
     /// <summary>
+    /// Mover y borrar en el disco de esa ruta, con las rarezas de cada uno ya resueltas (en exFAT, un Mac no borra un nombre con acentos
+    /// por el que él mismo lista). Null si ese aparato no se deja. No avisa a nadie: en un destino, dentro de <see cref="CopyTarget.ChangeAsync"/>.
+    /// </summary>
+    public IDeviceTree? TreeAt(string path) => _parts.Devices.At(path).Tree;
+
+    /// <summary>
     /// Cierra el motor: corta lo que está en marcha (los parciales se quitan), y toda tirada termina con
     /// lo que no acabó como cancelado.
     /// </summary>

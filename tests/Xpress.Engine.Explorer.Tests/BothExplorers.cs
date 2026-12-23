@@ -17,7 +17,19 @@ internal interface IExplorerUnderTest : IAsyncDisposable
 
     Task<IReadOnlyList<Row>> BrowseAsync(string folder = "");
     Task<(IReadOnlyList<Row> Rows, bool Truncated)> SearchAsync(string query, string folder = "", int limit = 500);
+
+    Task<string> CreateFolderAsync(string folder, string name);
+    Task<string> RenameAsync(string path, string name);
+
+    /// <param name="open">La carpeta abierta: se queda aunque se vacíe. Null, se quitan las que queden vacías hasta la raíz.</param>
+    Task<Deleted> DeleteAsync(string[] paths, string? open = null);
+
+    /// <summary>Lo que la sesión tiene en el destino.</summary>
+    Task<IReadOnlyList<string>> DeliveredAsync();
 }
+
+/// <summary>Cómo acabó un borrado, igual para los dos.</summary>
+internal sealed record Deleted(int Files, long Bytes, IReadOnlyList<string> Failed);
 
 public sealed class Explorers : TheoryData<bool>
 {
@@ -38,7 +50,7 @@ internal sealed class NextExplorer(CopyEngine engine, CopyTarget target, string 
         return new NextExplorer(engine, await engine.AddTargetAsync(root), root);
     }
 
-    private readonly FileExplorer _explorer = new(engine);
+    private readonly FileExplorer _explorer = TestDisk.Explorer(engine);
 
     public void Pause() => target.Pause();
     public void Resume() => target.Resume();
@@ -60,7 +72,24 @@ internal sealed class NextExplorer(CopyEngine engine, CopyTarget target, string 
 
     private Row ToRow(Entry e) => new(FilePath.Below(root, e.Path), e.IsFolder, e.Length, e.State.ToString(), e.Pending, e.Failed);
 
-    public ValueTask DisposeAsync() => engine.DisposeAsync();
+    public async Task<string> CreateFolderAsync(string folder, string name) => FilePath.Below(root, await _explorer.CreateFolderAsync(Path.Combine(root, folder), name));
+
+    public async Task<string> RenameAsync(string path, string name) => FilePath.Below(root, await _explorer.RenameAsync(Path.Combine(root, path), name));
+
+    public async Task<Deleted> DeleteAsync(string[] paths, string? open = null)
+    {
+        var options = new DeleteOptions { CleanUpTo = Path.Combine(root, open ?? "") };
+        var done = await _explorer.Delete([.. paths.Select(p => Path.Combine(root, p))], options).Completion;
+        return new Deleted(done.Files, done.Bytes, [.. done.Failed.Select(f => FilePath.Below(root, f.Path))]);
+    }
+
+    public Task<IReadOnlyList<string>> DeliveredAsync() => target.DeliveredAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _explorer.DisposeAsync();
+        await engine.DisposeAsync();
+    }
 }
 
 internal sealed class OldExplorer : IExplorerUnderTest
@@ -87,6 +116,18 @@ internal sealed class OldExplorer : IExplorerUnderTest
         var found = _target.Explorer.Search(query, folder, limit);
         return Task.FromResult<(IReadOnlyList<Row>, bool)>(([.. found.Entries.Select(ToRow)], found.Truncated));
     }
+
+    public Task<string> CreateFolderAsync(string folder, string name) => Task.Run(() => _target.Explorer.CreateFolder(folder, name));
+
+    public Task<string> RenameAsync(string path, string name) => Task.Run(() => _target.Explorer.Rename(path, name));
+
+    public Task<Deleted> DeleteAsync(string[] paths, string? open = null) => Task.Run(() =>
+    {
+        var done = _target.Explorer.Delete(paths, keep: open);
+        return new Deleted(done.Files, done.Bytes, [.. done.Failed.Select(f => f.Path)]);
+    });
+
+    public Task<IReadOnlyList<string>> DeliveredAsync() => Task.FromResult<IReadOnlyList<string>>([.. _target.GetDelivered().Select(d => d.RelativePath)]);
 
     private static Row ToRow(Old.BrowseEntry e) => new(e.Path, e.IsFolder, e.Length, e.State.ToString(), e.Pending, e.Failed);
 
