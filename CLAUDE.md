@@ -1,92 +1,52 @@
 # Xpress Engine: reglas para agentes
 
-Solución `Xpress.Engine`: los motores de Xpress Suite, limpios y multiplataforma. Hoy tiene el de
-copia (`src/Xpress.Engine.Copy`); después vendrá el del Converter (`Xpress.Engine.Convert`).
-Alrededor, lo que todo cliente necesita y el engine no hace por principio: dispositivos
-(`Xpress.Engine.Devices`) y el puente HTTP/pipe para interfaces no .NET (`Xpress.Engine.Host`,
-con su ejecutable `xpress-engine-server`). Las muestras (`samples/Xpress.Engine.Desktop`) son una
-interfaz que podrá servir a los dos motores.
+Solución `Xpress.Engine`: los motores de Xpress Suite, limpios y multiplataforma. Hoy, el de copia (`src/Xpress.Engine.Copy`), y lo que
+todo cliente necesita alrededor: el explorador, el observador, los dispositivos y el servidor con la API. Después vendrá el de convertir.
 
-## Motor de copia (`Xpress.Engine.Copy`)
+Su objetivo: que cualquiera pueda crear un copiador escribiendo solo su interfaz, con la potencia de Xpress y sin cuellos de botella.
+**La API de `Xpress.Engine.Server` es la única puerta**, también para quien programa en .NET.
 
-> **Reconstrucción en curso (desde el 20-12-2026).** `Xpress.Engine.Copy` está **congelado**: solo
-> arreglos graves, y cada uno añade su escenario al arnés de `tests/Xpress.Engine.Copy.Next.Tests/Oracle`
-> para que el motor nuevo lo herede. Lo nuevo se hace en `src/Xpress.Engine.Copy.Next` siguiendo
-> `docs/refactor-engine-copy/plan-motor-nuevo.md`; no se copia código del motor viejo. Sus reglas de
-> diseño las vigila `ArchitectureTests`.
+Léelo antes de cambiar el comportamiento:
 
-Motor de copia multi-destino, extraído del Copier de Xpress Suite. Su objetivo: que cualquiera
-pueda crear un copiador escribiendo solo su interfaz, con la potencia de Xpress y sin cuellos
-de botella.
+- Cómo está hecho y los valores por defecto: `docs/arquitectura.md`.
+- La API: `docs/api.md`.
+- Por qué es así (historia, no describe el código de hoy): `docs/historia/`.
 
-- Diseño completo: `docs/diseno-engine.html`.
-- Estudio del motor original: `docs/historia/estudio-copier.html`.
-- Plan aprobado: `docs/historia/plan-engine.md`.
+Toda comunicación con el usuario es en español. Los nombres de código van en inglés; los comentarios, en español.
 
-Léelos antes de cambiar el comportamiento del engine.
-
-Toda comunicación con el usuario es en español. Los nombres de código van en inglés; los
-comentarios, en español.
-
-**Textos e idioma (sin excepciones):** todo texto que pueda ver un usuario (excepciones, razones,
-notas del registro, errores HTTP, informes, consola) sale de los recursos por su clave o código, en
-el motor y en todas sus librerías: `Texts` + `MessageCode`/`ReasonCode` en el motor,
-`DeviceTexts` en Devices, `HostTexts` en Host y Server (idioma del ajuste `Language`,
-`ServerCulture`). Nunca un literal, tampoco en español «porque la app es en español». Cada texto
-nuevo va en `Strings.resx` (inglés) y `Strings.es.resx` con los mismos marcadores. Solo el volcado
-de diagnóstico para desarrolladores (`DebugState`, `ToString`, nombres de hilo) va en inglés fijo.
-Lo vigila `tests/Xpress.Engine.Host.Tests/LocalizationTests.cs` sobre todo `src/`.
-Todo error HTTP lleva además un código fijo (`{ error, code }`, `HostError`: la clave del texto o el
-código del engine); la interfaz decide por `code`, nunca buscando palabras en `error`.
+**Textos e idioma (sin excepciones):** todo texto que pueda ver un usuario (excepciones, razones, notas, errores HTTP, consola) sale de los
+recursos por su clave: `Texts` + `ReasonCode` en el motor, y los suyos en cada proyecto (`DeviceTexts`, `ServerTexts`…). Nunca un literal,
+tampoco en español «porque la app es en español». Cada texto nuevo va en `Strings.resx` (inglés) y `Strings.es.resx` con los mismos
+marcadores. Solo lo de diagnóstico para desarrolladores (`ToString`, nombres de hilo) va en inglés fijo. Lo vigila
+`tests/Xpress.Engine.Server.Tests/LocalizationTests.cs` sobre todo `src/`. Todo error de la API lleva además un código fijo (`error.code`): la
+interfaz decide por él, nunca buscando palabras en `message`.
 
 ## Estructura
 
 | Carpeta | Qué es |
 |---|---|
-| `src/Xpress.Engine.Copy` | El engine (`net10.0` y `net11.0`), sin dependencias externas: solo BCL. Su `AGENTS.md` es la guía para quien lo usa (va en el paquete) |
-| `src/Xpress.Engine.Copy.Next` | **El motor nuevo en construcción** (`docs/refactor-engine-copy/plan-motor-nuevo.md`): coordinador único, features en `Features/<X>/` que reaccionan a hechos; lo de cada sistema, solo en `Platforms/<Sistema>/`. En la raíz solo están la entrada (`CopyEngine`) y quien la monta (`Composition`); lo que usa la app, en `Api/`, y quien atiende lo que pide, en `Requests/`. En el corte (F13) sustituye a `Xpress.Engine.Copy` |
-| `src/Xpress.Engine.Explorer` | **En construcción** (`docs/refactor-engine-copy/plan-explorador.md`): explorador de archivos sin interfaz, con varios paneles; copia con el motor nuevo, solo por su API. El motor no sabe que existe |
-| `src/Xpress.Engine.Observer` | **En construcción**: avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga. No conoce ni el motor ni el explorador; solo la BCL |
-| `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
-| `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |
-| `src/Xpress.Engine.Host` | Librería ASP.NET para UIs no .NET: endpoints (`app.MapXpressEngine()`), DTO, ajustes, «Hoy», sesiones guardadas y pipe (`services.AddXpressEngine()`); lo público son solo sus puntos de entrada, el resto es interno. Su contrato HTTP: `docs/site/openapi.json` (`OpenApiTests`) |
-| `src/Xpress.Engine.Server` | Ejecutable fino `xpress-engine-server` sobre el Host: puerto, proceso padre, pipe y modo demo |
-| `src/Xpress.Engine.Server.Next` | **En construcción** (`docs/refactor-engine-copy/api-nueva.md`): la API HTTP nueva, sobre el motor nuevo. Un módulo por parte grande (hoy `Modules/Copy/`) y, dentro, vertical: una carpeta por función en `Features/` y un fichero por ruta, que resuelve lo suyo; ninguna función usa otra, ni un módulo a otro, y `Shared/` no sabe de ninguno (`ServerArchitectureTests`). En el corte sustituye a `Server` y a `Host` |
-| `tests/Xpress.Engine.Copy.Tests` | Tests de integración, xunit v3, con carpetas temporales reales; `Recipes/` son los casos típicos de una app (documentación que compila) |
-| `tests/Xpress.Engine.Copy.Next.Tests` | Núcleo, arquitectura, puerta de rendimiento y el arnés diferencial (`Oracle/`): cada escenario corre en el motor viejo y en el nuevo; inventario en `docs/refactor-engine-copy/oraculo.md` |
-| `tests/Xpress.Engine.Explorer.Tests` | El explorador, con el del motor viejo como oráculo |
-| `tests/Xpress.Engine.Observer.Tests` | El observador, en carpetas temporales de verdad |
-| `tests/Xpress.Engine.Server.Next.Tests` | La API nueva por HTTP, copiando ficheros de verdad, y su contrato (`openapi.json`) |
-| `tests/Xpress.Engine.Devices.Tests` | Auto-enganche y vigilancia con un proveedor falso (sin discos reales) |
-| `tests/Xpress.Engine.Platform.Tests` | La papelera de Linux en carpetas temporales y el pipe de la shell |
-| `tests/Xpress.Engine.Host.Tests` | El host en Kestrel con ajustes temporales y dispositivos falsos |
-| `samples/Xpress.Engine.Desktop` | Solo la UI de Tauri; arranca `xpress-engine-server` |
-| `samples/Xpress.Engine.Quickstart` | App de consola mínima: copiar a varios destinos con barra de progreso |
-| `docs/` | Diseño, rendimiento y planes; índice y glosario en `docs/README.md`; lo histórico en `docs/historia/` |
-| `api/` | La API pública de cada librería, un miembro por línea (`PublicApiTests`) |
-
-Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md`):
-- `CopyEngine.cs` en la raíz es la fachada; cada área tiene su parcial `<Área>/CopyEngine.<Área>.cs`.
-- Los servicios con estado propio (`MemoryManager`, `ReconnectMonitor`, `ExplorerService`,
-  `TelemetryService`…) reciben sus dependencias por constructor e interfaces, nunca el engine entero.
-- Las piezas enchufables están en `Abstractions/` y se pasan con `EngineServices`.
-- Namespaces: lo público en `Xpress.Engine.Copy`, lo interno en `Xpress.Engine.Copy.Internal`,
-  sea cual sea la carpeta.
+| `src/Xpress.Engine.Copy` | El motor de copia, solo BCL: coordinador único y features en `Features/<X>/` que reaccionan a hechos; lo de cada sistema, solo en `Platforms/<Sistema>/`. En la raíz solo están la entrada (`CopyEngine`) y quien la monta (`Composition`); lo que usa la app, en `Api/`, y quien atiende lo que pide, en `Requests/` |
+| `src/Xpress.Engine.Explorer` | Explorador de archivos sin interfaz, con varios paneles; copia con el motor, solo por su API. El motor no sabe que existe |
+| `src/Xpress.Engine.Observer` | Avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga. No conoce ni el motor ni el explorador; solo la BCL |
+| `src/Xpress.Engine.Devices` | Qué dispositivos hay (tipo, bus, identidad), los celulares por MTP (Windows) y las carpetas de red |
+| `src/Xpress.Engine.Server` | El ejecutable `xpress-engine-server`: la API HTTP. Un módulo por parte grande (hoy `Modules/Copy/`) y, dentro, vertical: una carpeta por función en `Features/` y un fichero por ruta, que resuelve lo suyo; ninguna función usa otra, ni un módulo a otro, y `Shared/` no sabe de ninguno (`ServerArchitectureTests`) |
+| `tests/` | Un proyecto por cada uno de `src/`. En `Copy.Tests`, `Scenarios/` copia de verdad en carpetas temporales |
+| `samples/Xpress.Engine.Desktop` | La app de escritorio: solo la interfaz (Tauri + React); arranca `xpress-engine-server` |
+| `docs/` | Índice y glosario en `docs/README.md` |
 
 ## Principios (no negociables)
 
 1. **El engine no sabe qué es un dispositivo.** Nada de WMI, letras de unidad, USB, teléfonos ni
-   tipos de disco. Recibe rutas (o drivers) y copia. Detectar, expulsar y formatear son features
-   del cliente.
+   tipos de disco. Recibe rutas (o drivers) y copia. Detectar, expulsar y formatear son cosa
+   de otros.
 2. **El engine no decide cómo tratar un destino.** Lectura compartida o aislada, modo de
    escritura, verificación y RAM se configuran en `TargetConfig` y `EngineOptions`.
    El engine ejecuta exactamente lo configurado. No mide, no deduce y no cambia nada en silencio.
    Si una configuración es imposible, lanza un error claro al añadirla.
 3. **Potente pero fácil por defecto.** Todo tiene un valor por defecto fijo, documentado y
-   pensado para PCs modestos. `CopyEngine.Create()` y
-   `engine.Copy(origen, to: [destinos])` deben funcionar sin configurar nada. Al añadir un
-   ajuste: siempre con valor por defecto, y se actualiza la tabla de "Valores por defecto" de
-   `docs/diseno-engine.html`.
+   pensado para PCs modestos. Añadir un destino y copiar debe funcionar sin configurar nada. Al
+   añadir un ajuste: siempre con valor por defecto, y se actualiza la tabla de "Valores por
+   defecto" de `docs/arquitectura.md`.
 4. **La seguridad manda.** Ante cualquier duda, se copia el fichero entero.
    - Se escribe en `.xpart` y se renombra solo cuando está completo y verificado.
    - Un fichero con su nombre final siempre está completo.
@@ -101,7 +61,7 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
    la suite. Los teléfonos y las memorias aisladas tienen su propio lector y escritor por diseño, y
    nunca usan la copia directa.
 6. **Tamaño de trozo.** En modo compartido lo fija `EngineOptions.SharedChunk`, uno para todos los destinos.
-   Solo un destino aislado tiene el suyo (`Read.Isolated(chunk)`).
+   Solo un destino aislado tiene el suyo (`IsolatedRead`).
 7. **Sin UI dentro del engine.** Ni toasts, ni sonidos, ni ViewModels, ni `Dispatcher`, ni
    estáticos globales ni service locator. El engine solo publica eventos y snapshots.
 8. **SOLID es inviolable.** Cada regla tiene un solo dueño: si pide entrar en una segunda pieza, se para y se le
@@ -117,15 +77,15 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
    colgado no afecta a los demás; toda tirada termina y dice qué no se copió y por qué. En un trabajador, atrapar solo los errores
    de disco no vale: quien pregunta siempre recibe respuesta, y lo inesperado se anota además (`NeverFallsScenarios`).
 
-## Invariantes que nunca se rompen (los comprueba `StressTests`)
+## Invariantes que nunca se rompen (los comprueban `ChaosScenarios` y `NeverFallsScenarios`)
 
 - Nunca hay dos transferencias activas hacia el mismo fichero de destino.
 - Un volumen de origen nunca tiene dos lectores vivos ni más lecturas compartidas a la vez de las que se
   pidieron: una, si no se pidió más (las copias directas de pequeños van aparte, una por destino).
-- `Copy` y `job.Add` nunca bloquean: encolan y vuelven.
+- Pedir una copia o añadirle rutas nunca bloquea: encola y vuelve.
 - Lectores y escritores aislados desaparecen al quedarse sin trabajo.
 - Un destino pausado nunca frena a los demás.
-- Todo trabajo termina (`Completion`), también si se cierra el engine a mitad.
+- Todo trabajo termina, también si se cierra el engine a mitad.
 - El engine nunca se queda esperando a la E/S sin plazo (`IoGuard`, `EngineOptions.StallTimeout`):
   abrir, leer, escribir, volcar, sellar, renombrar, la marca y el libre. Lo que no responde se abandona
   y el intento se reintenta solo; mejor fallar un intento que atascarse. Las esperas legítimas (RAM,
@@ -144,63 +104,38 @@ Dentro del engine, una carpeta por área (mapa completo en `docs/arquitectura.md
   dos veces en la sesión** (vuelve como recopia). Los contadores cuadran con el disco sea cual sea el
   orden en que lleguen el borrado y la copia. La velocidad media es de sesión: el tiempo en pausa o
   sin trabajo no cuenta, pero tampoco la reinicia.
-- El núcleo no lleva código de una sola plataforma (P/Invoke, APIs de Windows): eso va a
-  `Xpress.Engine.Copy.Windows`.
+- Lo de un solo sistema (P/Invoke, APIs de Windows) va solo en `Platforms/<Sistema>/`.
 
-Cualquier cambio en el engine pasa la batería completa varias veces seguidas antes de darse por
-bueno.
+Cualquier cambio en el motor pasa la batería completa antes de darse por bueno: una vez (dos como mucho), en net11.
 
 ## Reglas de código
 
-- **Buffers:** se fija el contador de referencias de un bloque **antes** de publicarlo
-  (`Block.SetReferences`). Todo bloque alquilado se libera exactamente una vez por destino.
-  Cualquier camino de error o cancelación debe vaciar los canales y liberar.
-- **Candados:** nunca se cancela un token (`Cancel()`), se libera un semáforo (`Release()`) ni
-  se completa una tarea sin `RunContinuationsAsynchronously` **con un candado cogido**. Quien
-  espera puede continuar en ese mismo hilo; si necesita otro candado, los dos hilos se bloquean
-  (ya pasó: cuelgues intermitentes en `StressTests`). Se decide bajo el candado y se dispara
-  fuera de él, como en `TargetPause`, `CopyEngine.Kick` y `CopyEngine.CancelAll`. Orden de
-  candados: uno propio puede coger el del núcleo dentro, nunca al revés; con el del núcleo cogido
-  solo se cogen candados hoja (explorador, índice, pool).
-- **Esperas:** pausa con `TargetPause` y esperas con `CancellationToken`; nada de sondeo con
-  `Task.Delay` en los bucles de copia. Única excepción: la reserva de RAM libre del sistema
-  (`KeepFreeRam`).
-- **Asincronía:** nada de `async void`, ni `.Result` / `.Wait()`, ni `Task.Run` envolviendo
-  código que ya es asíncrono. Toda tarea lanzada se espera en algún sitio.
-- **Errores:** ningún `catch` vacío. Un error de un fichero se convierte en reintento
-  (`FileRetrying`) o en fallo (`FileFailed`). Nunca tumba el engine ni a los demás destinos.
-- **Estado compartido:** las colas y los estados de transferencia se tocan solo bajo
-  `CopyEngine.Sync` (el candado de `EngineState`), y los contadores de bytes con `Interlocked`.
+- **Coordinador:** todo el estado del motor se toca solo en él, de un mensaje en uno, así que las features no llevan candados. Una feature
+  no hace E/S ni espera: pide un efecto a su trabajador y programa las esperas con `turn.After`. Lo vigila `ArchitectureTests`.
+- **Trabajadores:** hacen la E/S fuera del coordinador, con plazo, y contestan siempre, pase lo que pase.
+- **Piezas hoja con candado** (contadores, cadenas de escritura): nunca se cancela un token, se libera un semáforo ni se completa una tarea sin
+  `RunContinuationsAsynchronously` con el candado cogido. Se decide dentro y se dispara fuera.
+- **Buffers:** las referencias de un trozo (`Block`) se fijan **antes** de publicarlo, y cada destino lo suelta exactamente una vez. Cualquier
+  camino de error o cancelación vacía los carriles y suelta.
+- **Asincronía:** nada de `async void`, ni `.Result` / `.Wait()`, ni `Task.Run` envolviendo código que ya es asíncrono. Toda tarea lanzada se
+  apunta en `BackgroundWork` y se espera al cerrar.
+- **Errores:** ningún `catch` vacío. Un error de un fichero se convierte en reintento o en fallo con su razón. Nunca tumba el motor ni a los
+  demás destinos.
 - **Identidad:** una transferencia se identifica por su `Id`, nunca por un hash de la ruta.
-- **API pública:** está escrita en `api/<Ensamblado>.txt` y la vigila `PublicApiTests` (Host.Tests):
-  si cambia, el test reescribe el fichero y falla; se revisa el diff y se vuelve a pasar. Todo
-  miembro público lleva su `///` (CS1591 es error en Copy, Devices y Platform). Cualquier cambio a
-  la API pública actualiza el "Ejemplo mínimo" de `docs/diseno-engine.html` si le afecta.
-- **IntelliSense bilingüe:** los `///` van en español y salen en el paquete como `es/<Ensamblado>.xml`;
-  el neutro es la traducción inglesa de `docs/xmldoc/en/<Ensamblado>.xml`, mantenida a mano como el
-  `Strings.resx` inglés. Todo `///` público nuevo o cambiado lleva su entrada inglesa (mismo id y
-  mismas partes); lo vigila `XmlDocTests` (Host.Tests), que lista lo que falta con su texto español.
-- **Reglas que vigila el compilador:** `src/Xpress.Engine.Copy/BannedSymbols.txt` prohíbe en el
-  motor `.Wait()`, `.Result`, `GetResult()`, `Thread.Sleep` y leer la hora sin `IClock`. Un uso
-  legítimo va con `#pragma warning disable RS0030` y su porqué.
-- **Escala:** nada bajo `CopyEngine.Sync` crece con el cuadrado de lo que hay en cola. Elegir
-  un fichero, la lista de trabajo y la foto se piden cada poco con decenas de miles en cola: un
-  recorrido por cada fichero dentro de otro recorrido congela la copia y la UI. Las colas van
-  agrupadas por origen (`TransferQueue`); `ListScaleTests` lo vigila (ver `docs/rendimiento.md`).
-- **Rendimiento:** antes de declarar una mejora de rendimiento, se mide con un test
-  (`PerformanceTests`, `ListScaleTests`) o en la app con una copia real. No se acepta "debería ser
-  más rápido".
+- **Lo que vigila el compilador:** `src/Xpress.Engine.Copy/BannedSymbols.txt` prohíbe bloquear esperando una tarea, dormir y leer la hora sin el
+  `TimeProvider` del motor. Un uso legítimo va con `#pragma warning disable RS0030` y su porqué.
+- **Escala:** nada en un turno del coordinador recorre toda la cola por cada fichero: con decenas de miles, congela la copia y la interfaz.
+  Lo vigilan `ListScaleScenarios` y `CoordinatorGateTests`.
+- **Rendimiento:** antes de declarar una mejora, se mide con un test o en la app con una copia real. No se acepta "debería ser más rápido".
+- **API:** si cambia, `ContractTests` reescribe `openapi.json` y falla: se revisa el diff, se vuelve a pasar y se regeneran los tipos de la app
+  (`node scripts/api-types.mjs` en `samples/Xpress.Engine.Desktop/app`).
 
-## Fases
+## No se implementa sin pedirlo
 
-E1 (núcleo) es la fase actual. Quedan para fases posteriores, así que **no se implementan
-sin pedirlo**:
-- la política de deuda del destino lento (`SlowTargetPolicy.Debt`);
-- la reanudación por puntos de control (`Resume.Checkpoint`);
-- la escritura sin caché (`Unbuffered`, en un paquete `Xpress.Engine.Copy.Windows`);
-- la verificación por hash;
-- más allá de copiar al celular por MTP (M2, hecho): su explorador, leer de él y MTP en macOS o Linux
-  (`docs/diseno-moviles.md`, M3 en adelante).
+- La política de deuda del destino lento.
+- La reanudación de un fichero por puntos de control y la verificación por hash.
+- Leer de un celular, y MTP en macOS o Linux (`docs/diseno-moviles.md`).
+- Los planes sin hacer de `docs/README.md`.
 
 ## Verificar antes de dar algo por terminado
 
@@ -209,20 +144,16 @@ dotnet build Xpress.Engine.slnx
 ```
 
 ```bash
-dotnet test tests/Xpress.Engine.Copy.Tests
+dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=net11.0
 ```
 
 ```bash
-dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=net10.0
+dotnet test tests/Xpress.Engine.Explorer.Tests && dotnet test tests/Xpress.Engine.Observer.Tests && dotnet test tests/Xpress.Engine.Devices.Tests && dotnet test tests/Xpress.Engine.Server.Tests
 ```
 
-```bash
-dotnet test tests/Xpress.Engine.Devices.Tests && dotnet test tests/Xpress.Engine.Host.Tests && dotnet test tests/Xpress.Engine.Platform.Tests
-```
-
-- Los tests usan carpetas temporales reales y comprueban el contenido byte a byte.
-- Todo comportamiento nuevo lleva su test: copia, cancelación, pausa, errores, valores por
-  defecto.
+- Los tests usan carpetas temporales reales y comprueban el contenido byte a byte. Los del servidor, siempre con dispositivos falsos: el de
+  verdad engancha los discos conectados.
+- Todo comportamiento nuevo lleva su test: copia, cancelación, pausa, errores, valores por defecto.
 - Un test que falla no se borra ni se salta para que pase.
 
 ## Commits

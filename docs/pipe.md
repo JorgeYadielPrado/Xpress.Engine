@@ -1,10 +1,10 @@
 # Mandar una copia desde la shell (named pipe)
 
-El engine puede escuchar tareas de copia por un named pipe, en Windows, macOS y Linux. Así, cualquier shell, script o explorador de ficheros le puede pedir una copia sin pasar por la interfaz.
+El servidor puede escuchar tareas de copia por un named pipe, en Windows, macOS y Linux. Así, cualquier shell, script o explorador de
+ficheros le puede pedir una copia sin pasar por la interfaz.
 
-Lo activa el cliente con `CopyPipe.Start(engine, nombre, resolve, ct)`; por defecto no hay pipe.
-
-La app de escritorio lo abre siempre: el servidor arranca con `--pipe`.
+Se activa al arrancarlo con `--pipe` (o `--pipe nombre`); por defecto no hay pipe. La app de escritorio lo abre siempre. Lo atiende
+`src/Xpress.Engine.Server/Modules/Copy/Features/Shell/`.
 
 ## Dónde escucha
 
@@ -28,10 +28,11 @@ Se manda una línea JSON terminada en salto de línea y se recibe otra.
 - **`target`** (opcional): una carpeta o un dispositivo.
   - Con `target`, se copia al dispositivo que contiene esa carpeta, que se activa como destino si no lo estaba.
   - Sin `target`, se copia a todos los destinos activos, como al arrastrar a la ventana.
-- **La respuesta de error** es `{"ok":false,"error":"..."}`:
+- **La respuesta de error** es `{"ok":false,"error":"..."}`, en el idioma de los ajustes. En inglés:
 
 | Error | Cuándo |
 |---|---|
+| `Empty or too long message.` | No llegó nada, o más de 4 MB. |
 | `Invalid JSON.` | El mensaje no es un JSON válido. |
 | `No sources.` | `sources` falta o está vacío. |
 | `Source not found: …` | Alguno de los orígenes no existe. |
@@ -70,10 +71,4 @@ $w = New-Object System.IO.StreamWriter($p); $w.AutoFlush = $true
 $w.WriteLine('{"sources":["D:\\Series\\Show"],"target":"E:\\"}')
 (New-Object System.IO.StreamReader($p)).ReadLine()
 $p.Dispose()
-```
-
-### Desde .NET
-
-```csharp
-var reply = await CopyPipe.SendAsync("Xpress.Engine", new PipeCopy(["D:\\Series\\Show"], "E:\\"));
 ```

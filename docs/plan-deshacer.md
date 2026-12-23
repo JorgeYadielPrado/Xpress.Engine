@@ -1,5 +1,7 @@
 # Plan: deshacer
 
+> Escrito para el motor de antes del corte del 23-12-2026: las rutas y los nombres de clases pueden no existir ya. Repasarlo antes de hacerlo.
+
 Estado: **solo diseño**. No se implementa hasta que se pida.
 
 ## Qué se puede deshacer

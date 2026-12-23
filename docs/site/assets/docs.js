@@ -20,16 +20,7 @@
       ['faq', 'Preguntas frecuentes', 'FAQ'],
     ] },
     { group: { es: 'El motor (desarrolladores)', en: 'The engine (developers)' }, items: [
-      ['motor', 'Qué es el motor', 'What the engine is'],
-      ['empezar', 'Primer copiador', 'Your first copier'],
-      ['conceptos', 'Conceptos', 'Concepts'],
-      ['configuracion', 'Configuración y valores por defecto', 'Configuration and defaults'],
-      ['eventos', 'Eventos, fotos e historial', 'Events, snapshots and history'],
-      ['piezas', 'Piezas enchufables', 'Pluggable parts'],
-      ['host', 'Host HTTP para otras interfaces', 'HTTP host for other UIs'],
-      ['dispositivos', 'Dispositivos', 'Devices'],
-      ['red', 'Red y desconexiones', 'Network and disconnections'],
-      ['garantias', 'Garantías y rendimiento', 'Guarantees and performance'],
+      ['api', 'Tu copiador, con la API', 'Your copier, with the API'],
     ] },
   ];
 

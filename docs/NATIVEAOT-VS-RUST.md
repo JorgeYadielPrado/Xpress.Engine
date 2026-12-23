@@ -1,5 +1,7 @@
 # NativeAOT frente a Rust para el motor
 
+> Escrito para el motor de antes del corte del 23-12-2026: las rutas y los nombres de clases pueden no existir ya. Repasarlo antes de hacerlo.
+
 > **Documento de decisión** · 8 de diciembre de 2026 · estado: **borrador, sin experimento ejecutado**
 >
 > Alcance: `src/Xpress.Engine.Copy` (el motor), `src/Xpress.Engine.Server` (el ejecutable),

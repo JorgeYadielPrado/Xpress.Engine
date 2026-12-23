@@ -17,12 +17,12 @@
   <div lang="es">
     <h1>Copia a veinte dispositivos como si fuera uno.</h1>
     <p class="lead">Xpress lee cada fichero una sola vez y lo reparte a todos tus discos, memorias y carpetas de red a la vez. Pausas uno, desenchufas otro, añades un tercero, y los demás siguen a su ritmo.</p>
-    <p class="cta"><a class="btn primary" href="app.html">Empezar con la app</a><a class="btn" href="empezar.html">Construir con el motor</a></p>
+    <p class="cta"><a class="btn primary" href="app.html">Empezar con la app</a><a class="btn" href="api.html">Construir con el motor</a></p>
   </div>
   <div lang="en">
     <h1>Copy to twenty devices as if they were one.</h1>
     <p class="lead">Xpress reads each file once and hands it to all your disks, memory sticks and network folders at the same time. Pause one, unplug another, add a third, and the rest keep their own pace.</p>
-    <p class="cta"><a class="btn primary" href="app.html">Get started with the app</a><a class="btn" href="empezar.html">Build on the engine</a></p>
+    <p class="cta"><a class="btn primary" href="app.html">Get started with the app</a><a class="btn" href="api.html">Build on the engine</a></p>
   </div>
   <div data-sim="live" aria-label="Simulación: un lector compartido reparte una serie a varios destinos / Simulation: one shared reader hands a series to several targets"></div>
   <p class="l-hint" lang="es">Pruébalo: pausa un disco, desconecta la carpeta de red o añade destinos. Los números son de ejemplo.</p>
@@ -85,12 +85,10 @@
     <div lang="es">
       <h2>Un fichero con su nombre final siempre está entero</h2>
       <p>Cada fichero se escribe con <code>.xpart</code>, se vuelca al dispositivo, se comprueba y solo entonces se renombra. Si se va la luz o alguien tira del cable, queda un <code>.xpart</code> que nunca parece copiado, y al volver se copia entero.</p>
-      <p><a href="conceptos.html#es-escritura-segura">Cómo escribe el motor</a></p>
     </div>
     <div lang="en">
       <h2>A file with its final name is always whole</h2>
       <p>Each file is written as <code>.xpart</code>, flushed to the device, checked, and only then renamed. If the power goes or someone pulls the cable, an <code>.xpart</code> is left that never looks copied, and it is copied whole when the device returns.</p>
-      <p><a href="conceptos.html#en-safe-writing">How the engine writes</a></p>
     </div>
   </div>
   <div data-sim="xpart"></div>
@@ -115,22 +113,17 @@
 <section class="l-dev">
   <div lang="es">
     <h2>Para quien programa: tu copiador, con este motor</h2>
-    <p>Xpress Engine es una librería .NET libre, sin dependencias externas, para Windows, macOS y Linux. Escribes tu interfaz; la copia, las colas, la RAM y las desconexiones las pone el motor. Las interfaces que no son .NET lo usan por HTTP.</p>
+    <p>Xpress Engine es libre y va en Windows, macOS y Linux. Escribes tu interfaz en el lenguaje que quieras; la copia, las colas, la RAM y las desconexiones las pone el motor, por HTTP y sin salir de tu equipo.</p>
   </div>
   <div lang="en">
     <h2>For developers: your copier, on this engine</h2>
-    <p>Xpress Engine is a free .NET library with no external dependencies, for Windows, macOS and Linux. You write your interface; the engine brings the copying, queues, RAM and disconnections. Non-.NET interfaces use it over HTTP.</p>
+    <p>Xpress Engine is free and runs on Windows, macOS and Linux. You write your interface in the language you like; the engine brings the copying, queues, RAM and disconnections, over HTTP and without leaving your computer.</p>
   </div>
-<pre><code>using Xpress.Engine.Copy;
+<pre><code>POST http://127.0.0.1:5199/v1/copy/copies
 
-await using var engine = CopyEngine.Create();
-var job = engine.Copy(@"D:\Series\The Show", to: [@"E:\", @"F:\", @"\\nas\series"]);
-await job.Completion;</code></pre>
-  <div lang="es"><p>Cada pieza se cambia por la tuya. Elige una para ver dónde encaja:</p></div>
-  <div lang="en"><p>Every part can be swapped for yours. Pick one to see where it fits:</p></div>
-  <div data-sim="pieces"></div>
-  <p lang="es"><a href="empezar.html">Primer copiador</a> · <a href="piezas.html">Piezas enchufables</a> · <a href="dispositivos.html">Dispositivos</a> · <a href="host.html">Host HTTP</a></p>
-  <p lang="en"><a href="empezar.html">Your first copier</a> · <a href="piezas.html">Pluggable parts</a> · <a href="dispositivos.html">Devices</a> · <a href="host.html">HTTP host</a></p>
+{ "paths": ["D:\\Series\\The Show"], "targets": [1, 2, 3] }</code></pre>
+  <p lang="es"><a href="api.html">Tu copiador, con la API</a></p>
+  <p lang="en"><a href="api.html">Your copier, with the API</a></p>
 </section>
 
 <footer class="l-foot">

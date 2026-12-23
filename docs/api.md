@@ -1,20 +1,8 @@
-# La API nueva de `Server`
+# La API de `Server`
 
-Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
-
-**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health`, `Devices`, `Explorer`, `Operations`, `Removals`, `Tools`, `Favorites`, `Recent` y `Shares`. El contrato está escrito en
-`src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
-
-## Qué cambia respecto a la de hoy
-
-| Hoy | Nueva |
-|---|---|
-| La app pregunta la foto cada 500 ms, y otras pantallas cada 1 a 5 s, aunque no pase nada | El servidor avisa: un solo canal abierto con la foto y los hechos |
-| Cinco rutas para cambiar un dispositivo (`kind`, `alias`, `visible`…) | Una: `PATCH /devices/{id}` con lo que cambia |
-| Una ruta con la acción por dentro (`/targets/{id}/{action}`) | Una ruta por acción, cada una con su contrato |
-| Ajustes: un solo objeto con más de 40 campos | Un grupo por tema |
-| Borrar o quitar: cada pantalla sigue lo suyo a su manera | Todo lo largo es una **operación** que se sigue y se cancela igual |
-| El explorador cuelga de un destino | Va por ruta: vale también para el origen y para varios paneles |
+La única puerta a los motores, también para quien programa en .NET: `xpress-engine-server` escucha solo en este equipo
+(`http://127.0.0.1:5199`). El contrato exacto está en [`src/Xpress.Engine.Server/openapi.json`](../src/Xpress.Engine.Server/openapi.json),
+que sale del código. Para pedir copias desde un script, también está [el pipe de la shell](pipe.md).
 
 ## Las reglas
 
@@ -69,7 +57,7 @@ vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja.
 | `PATCH /{id}` | Nombre, prioridad, modo de escritura |
 | `POST /{id}/pause` · `/resume` · `/cancel` · `/retry` | Pausar, seguir, cancelar, reintentar los fallidos |
 | `POST /{id}/reconnect` · `/new-session` · `/refresh` | Decirle dónde está ahora; empezar de cero; mirar otra vez el disco |
-| `GET /{id}/work` | Lista de trabajo entera; la app pinta solo las filas que se ven, como la demo |
+| `GET /{id}/work` | Lista de trabajo entera; la app pinta solo las filas que se ven |
 | `POST /{id}/work/first` · `/move` · `/remove` | Con los ids elegidos: copiarlos primero, cambiarlos de sitio (solo en un aislado), quitarlos (lo que espera o se copia se cancela) |
 | `POST /{id}/work/forget` | Quitar lo ya copiado de la lista sin tocar el disco |
 | `GET /{id}/no-room` · `POST /{id}/no-room/requeue` · `DELETE /{id}/no-room` | Lo que no cupo |
@@ -80,7 +68,7 @@ vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja.
 |---|---|
 | `POST /readers/{id}/pause` · `/resume` · `/cancel` · `/switch` | Un disco de origen |
 | `PATCH /readers/{id}` | Cuántos ficheros a la vez |
-| `POST /readers/{id}/helpers` · `DELETE /readers/{id}/helpers/{ayuda}` | Otro disco que ayuda a leer |
+| `POST /readers/{id}/helpers` · `DELETE /readers/{id}/helpers?volume=…` | Otro disco que ayuda a leer |
 | `GET /devices` · `PATCH /devices?id=…` | Los que hay (también van en la foto) y, si uno no se puede usar, por qué; nombre, tipo, oculto, si deja borrar. Se recuerda para cuando vuelva |
 | `GET /shares` · `POST /shares` · `DELETE /shares?path=…` | Carpetas de red: cada una es un dispositivo mientras responde |
 
@@ -124,8 +112,6 @@ la foto, y al acabar `GET /{id}` dice qué no se pudo y por qué. `DELETE` sobre
 | `Recent` | `GET /recent`, `DELETE /recent/{id}`: las últimas tiradas. Repetir una es pedirla otra vez con `POST /copies` |
 | `ClientPage` | `GET` y `PATCH /client-page`, `POST /client-page/open`: la página para los clientes. Se sirve en su propio puerto, donde no hay nada más |
 
-**Más adelante:** enlazar dos equipos de la red para copiar en los discos del otro. Hoy solo lo tiene el servidor viejo.
-
 ## Las carpetas
 
 ```
@@ -150,6 +136,5 @@ tiene nombre y dice qué hace, y el contrato no cambia sin querer.
 
 ## Por decidir
 
-1. **Una clave para entrar.** Hoy cualquier programa del equipo, y en algunas órdenes sin datos (como pausar) también una página web abierta en
+**Una clave para entrar.** Hoy cualquier programa del equipo, y en algunas órdenes sin datos (como pausar) también una página web abierta en
    el navegador, puede mandar al servidor. Propuesta: una clave nueva en cada arranque, que el servidor le da a quien lo lanzó.
-2. **Orden:** primero lo que la demo usa hoy; las herramientas del explorador, después. Propuesta: sí.

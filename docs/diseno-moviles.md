@@ -1,5 +1,7 @@
 # Diseño: celulares y tabletas (Android primero)
 
+> Escrito para el motor de antes del corte del 23-12-2026: las rutas y los nombres de clases pueden no existir ya. Repasarlo antes de hacerlo.
+
 **Estado:** M1 hecho y probado; M2 hecho en código, pendiente de probar con un teléfono real (2026-12-09).
 M3, el explorador del teléfono, hecho en código (2026-12-13); falta probarlo con un teléfono real.
 Lo que sigue es el diseño original. Los drivers (MTP) eran fase posterior

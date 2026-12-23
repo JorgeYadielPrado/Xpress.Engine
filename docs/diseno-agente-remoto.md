@@ -1,5 +1,7 @@
 # Diseño: agente remoto
 
+> Escrito para el motor de antes del corte del 23-12-2026: las rutas y los nombres de clases pueden no existir ya. Repasarlo antes de hacerlo.
+
 **Estado:** borrador para revisar (2026-12-07). Solo diseño: no se implementa nada sin aprobarlo, y
 la parte de copia por socket necesita drivers de destino, que CLAUDE.md deja para una fase posterior.
 

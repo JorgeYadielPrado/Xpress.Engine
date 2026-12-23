@@ -1,5 +1,7 @@
 # Opinión: ¿llevar el motor a NativeAOT?
 
+> Escrito para el motor de antes del corte del 23-12-2026: las rutas y los nombres de clases pueden no existir ya. Repasarlo antes de hacerlo.
+
 ## Contexto
 Estudio de `NATIVEAOT-VS-RUST.md` centrado solo en AOT, más una pasada por el código del motor.
 No hay cambios que hacer: es una opinión.

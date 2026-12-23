@@ -1,5 +1,7 @@
 # F13 — El corte: qué falta
 
+> **Hecho el 23-12-2026.** El último commit con el motor viejo, `Host` (con los equipos enlazados), `Platform` y `Quickstart` es `9d3e2e7`.
+
 Escrito el 22-12-2026, mirando todo lo que la app (`Xpress.Engine.Host`) le pide hoy al motor viejo. **Decidido ese día: la opción A,
 el explorador antes del corte** ([plan-explorador.md](plan-explorador.md)).
 
@@ -56,7 +58,7 @@ La HTTP de hoy no se hereda. La nueva, como pidió:
 - **Vertical slices:** cada función en su carpeta, con su ruta, su petición, su respuesta, su validación y su lógica.
 - **Un contrato bien definido.**
 
-Diseño y lo hecho: [api-nueva.md](api-nueva.md). Propuesta de orden, sin decidir: hacerla antes de pasar la
+Diseño y lo hecho: [api-nueva.md](../../api.md). Propuesta de orden, sin decidir: hacerla antes de pasar la
 demo, para cambiar la demo una sola vez.
 
 ## Menos proyectos (decidido con el usuario el 23-12-2026)

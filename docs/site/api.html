@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es" data-lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tu copiador, con la API · Xpress Engine</title>
+<link rel="stylesheet" href="assets/docs.css">
+<script src="assets/docs.js"></script>
+</head>
+<body data-page="api">
+<main><article>
+<span hidden data-title-es="Tu copiador, con la API · Xpress Engine" data-title-en="Your copier, with the API · Xpress Engine"></span>
+
+<div lang="es">
+<h1>Tu copiador, con la API</h1>
+<p class="lead">El motor se usa por HTTP, desde cualquier lenguaje: escribes tu interfaz y <code>xpress-engine-server</code> pone la copia, las colas, la RAM y las desconexiones. Solo escucha en tu equipo.</p>
+
+<h2>Arrancar</h2>
+<pre><code>xpress-engine-server [--port 5199] [--page-port 5202] [--data carpeta] [--parent pid] [--pipe [nombre]]</code></pre>
+<p>Con <code>--parent</code> se cierra cuando se cierra tu app. Hace falta .NET 11 con ASP.NET Core para compilarlo.</p>
+<div class="note"><p>Los discos, memorias y celulares conectados pasan solos a ser destinos, con una marca oculta (<code>.xpress-session</code>) para reconocerlos si se desconectan. No se copia nada en ellos hasta que lo pidas.</p></div>
+
+<h2>La primera copia</h2>
+<p>Añade una carpeta como destino, con su ruta. Contesta con su id:</p>
+<pre><code>POST http://127.0.0.1:5199/v1/copy/targets
+{ "path": "/Volumes/USB" }
+
+→ { "ok": true, "data": { "id": 1 } }</code></pre>
+<p>Y copia a uno o a muchos a la vez. Contesta enseguida; la copia sigue sola:</p>
+<pre><code>POST http://127.0.0.1:5199/v1/copy/copies
+{ "paths": ["/Users/ana/Series/Show"], "targets": [1] }</code></pre>
+
+<h2>Las respuestas</h2>
+<p>Todas tienen la misma forma. Decide por <code>code</code>, que no cambia; <code>message</code> es el texto para enseñar, en el idioma de los ajustes.</p>
+<pre><code>{ "ok": true, "data": … }
+{ "ok": false, "error": { "code": "TargetNotFound", "message": "…" } }</code></pre>
+
+<h2>Seguir lo que pasa</h2>
+<p><code>GET /v1/copy/live</code> es un canal que se queda abierto (<em>Server-Sent Events</em>): primero llega todo como está y después, solo lo que cambia. Si se corta, ábrelo otra vez. Para mirar una sola vez, <code>GET /v1/copy/snapshot</code>.</p>
+
+<h2>Qué más hay</h2>
+<table>
+  <thead><tr><th>Bajo <code>/v1/copy</code></th><th>Para</th></tr></thead>
+  <tbody>
+    <tr><td><code>/copies</code></td><td>Copiar, mover, espejo y sincronizar; ver antes qué harían; añadir rutas y cancelar</td></tr>
+    <tr><td><code>/targets</code></td><td>Pausar, seguir, reintentar, su lista de trabajo y lo que no cupo</td></tr>
+    <tr><td><code>/readers</code> · <code>/devices</code> · <code>/shares</code></td><td>Los discos de origen, los dispositivos y las carpetas de red</td></tr>
+    <tr><td><code>/explorer</code> · <code>/tools</code></td><td>Mirar, buscar, pegar, renombrar, borrar, comparar carpetas y buscar repetidos</td></tr>
+    <tr><td><code>/operations</code></td><td>Seguir y cancelar todo lo que tarda</td></tr>
+    <tr><td><code>/sessions</code> · <code>/history</code> · <code>/settings</code></td><td>Retomar una copia, lo hecho cada día y los ajustes</td></tr>
+  </tbody>
+</table>
+<p>El contrato completo está en <a href="https://github.com/terranigma22/Xpress.Engine/blob/main/src/Xpress.Engine.Server/openapi.json"><code>openapi.json</code></a>: con él puedes generar los tipos para tu lenguaje.</p>
+
+<h2>Pedir copias desde la shell</h2>
+<p>Con <code>--pipe</code> (la app lo abre siempre), un script manda una línea JSON y recibe otra. <code>target</code> es opcional: sin él, se copia a todos los destinos activos. Con <code>"favorite": true</code> no copia: guarda un favorito.</p>
+<p>macOS y Linux:</p>
+<pre><code>echo '{"sources":["/Users/ana/Series/Show"],"target":"/Volumes/USB"}' | nc -U ~/.xpress/engine.pipe</code></pre>
+<p>Windows (PowerShell):</p>
+<pre><code>$p = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'Xpress.Engine', 'InOut')
+$p.Connect(5000)
+$w = New-Object System.IO.StreamWriter($p); $w.AutoFlush = $true
+$w.WriteLine('{"sources":["D:\\Series\\Show"],"target":"E:\\"}')
+(New-Object System.IO.StreamReader($p)).ReadLine()
+$p.Dispose()</code></pre>
+</div>
+
+<div lang="en">
+<h1>Your copier, with the API</h1>
+<p class="lead">The engine is used over HTTP, from any language: you write your interface and <code>xpress-engine-server</code> brings the copying, queues, RAM and disconnections. It only listens on your computer.</p>
+
+<h2>Starting it</h2>
+<pre><code>xpress-engine-server [--port 5199] [--page-port 5202] [--data folder] [--parent pid] [--pipe [name]]</code></pre>
+<p>With <code>--parent</code> it closes when your app closes. Building it takes .NET 11 with ASP.NET Core.</p>
+<div class="note"><p>Connected disks, memory sticks and phones become targets by themselves, with a hidden marker (<code>.xpress-session</code>) to recognise them if they are disconnected. Nothing is copied to them until you ask.</p></div>
+
+<h2>The first copy</h2>
+<p>Add a folder as a target, with its path. It answers with its id:</p>
+<pre><code>POST http://127.0.0.1:5199/v1/copy/targets
+{ "path": "/Volumes/USB" }
+
+→ { "ok": true, "data": { "id": 1 } }</code></pre>
+<p>Then copy to one or to many at once. It answers right away; the copy goes on by itself:</p>
+<pre><code>POST http://127.0.0.1:5199/v1/copy/copies
+{ "paths": ["/Users/ana/Series/Show"], "targets": [1] }</code></pre>
+
+<h2>The answers</h2>
+<p>They all have the same shape. Decide by <code>code</code>, which does not change; <code>message</code> is the text to show, in the language of the settings.</p>
+<pre><code>{ "ok": true, "data": … }
+{ "ok": false, "error": { "code": "TargetNotFound", "message": "…" } }</code></pre>
+
+<h2>Following what happens</h2>
+<p><code>GET /v1/copy/live</code> is a channel that stays open (<em>Server-Sent Events</em>): first comes everything as it is, and then only what changes. If it is cut, open it again. To look just once, <code>GET /v1/copy/snapshot</code>.</p>
+
+<h2>What else there is</h2>
+<table>
+  <thead><tr><th>Under <code>/v1/copy</code></th><th>For</th></tr></thead>
+  <tbody>
+    <tr><td><code>/copies</code></td><td>Copying, moving, mirroring and syncing; seeing first what they would do; adding paths and cancelling</td></tr>
+    <tr><td><code>/targets</code></td><td>Pausing, resuming, retrying, their work list and what did not fit</td></tr>
+    <tr><td><code>/readers</code> · <code>/devices</code> · <code>/shares</code></td><td>Source disks, devices and network folders</td></tr>
+    <tr><td><code>/explorer</code> · <code>/tools</code></td><td>Browsing, searching, pasting, renaming, deleting, comparing folders and finding duplicates</td></tr>
+    <tr><td><code>/operations</code></td><td>Following and cancelling anything that takes time</td></tr>
+    <tr><td><code>/sessions</code> · <code>/history</code> · <code>/settings</code></td><td>Resuming a copy, what was done each day, and the settings</td></tr>
+  </tbody>
+</table>
+<p>The whole contract is in <a href="https://github.com/terranigma22/Xpress.Engine/blob/main/src/Xpress.Engine.Server/openapi.json"><code>openapi.json</code></a>: use it to generate the types for your language.</p>
+
+<h2>Requesting copies from the shell</h2>
+<p>With <code>--pipe</code> (the app always opens it), a script sends one JSON line and gets another back. <code>target</code> is optional: without it, the copy goes to every active target. With <code>"favorite": true</code> it does not copy: it saves a favorite.</p>
+<p>macOS and Linux:</p>
+<pre><code>echo '{"sources":["/Users/ana/Series/Show"],"target":"/Volumes/USB"}' | nc -U ~/.xpress/engine.pipe</code></pre>
+<p>Windows (PowerShell):</p>
+<pre><code>$p = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'Xpress.Engine', 'InOut')
+$p.Connect(5000)
+$w = New-Object System.IO.StreamWriter($p); $w.AutoFlush = $true
+$w.WriteLine('{"sources":["D:\\Series\\Show"],"target":"E:\\"}')
+(New-Object System.IO.StreamReader($p)).ReadLine()
+$p.Dispose()</code></pre>
+</div>
+</article></main>
+</body>
+</html>

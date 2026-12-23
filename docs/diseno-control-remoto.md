@@ -1,5 +1,7 @@
 # Diseño: control remoto entre apps
 
+> Escrito para el motor de antes del corte del 23-12-2026: las rutas y los nombres de clases pueden no existir ya. Repasarlo antes de hacerlo.
+
 **Estado:** borrador para revisar (8-12-2026). Solo diseño: no se implementa nada sin aprobarlo.
 Sigue a `diseno-agente-remoto.md` (R1 y R3-lite ya hechos: emparejar, ver discos, copiar a ellos y
 explorarlos).

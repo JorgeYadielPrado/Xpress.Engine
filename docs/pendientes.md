@@ -22,28 +22,9 @@ Aparcado a propósito: el límite (~1–2 MB/s con `fsync`) está en el camino d
 no en el disco; en Windows con el mismo bloque se obtienen ~12 MB/s. No bloquea. Se retomará si
 molesta en uso real.
 
-## Drivers de destino: lo que aún no pasa por `ITargetDriver`
-
-`ITargetDriver` ya lleva la escritura (`.xpart`, volcado, verificar, fecha, renombrar, abortar), la
-sonda, la marca de sesión, el espacio libre, omitir idénticos al planificar (`Stat` en lote, fuera
-del candado), la prueba de identidad al reenganchar, los parciales que quedaron y lo restaurado del
-diario que ya está completo. Lo demás sigue en el sistema de ficheros y solo está disponible si el
-driver declara `FileSystem` (si no, se rechaza con `DriverNoFileSystem`):
-
-- **Índice del explorador** (`Explorer/DeviceIndex*`): el índice de fondo, la vigilancia y los
-  borrados y copias hechos fuera. El explorador en sí ya pasa por `ITargetBrowser` (remoto y celular,
-  este con caché de lo visto mientras copia); sin índice, la interfaz relee cada 5 s.
-- Mover, Diferencias, Espejo, Sincronizar y quitar tirando ya pasan por el driver (`Stat` e
-  `ITargetBrowser`). Sincronizar no mueve entre carpetas en un driver (`ITargetBrowser.Move` solo
-  renombra dentro de la misma): copia el bueno y borra el viejo.
-- **Diario**: guarda la raíz como texto; al restaurar crea drivers de carpeta. Un destino con otro
-  driver vuelve cuando el cliente lo registra (`AddTarget(driver)`, por su marca).
-- **`Resume.Checkpoint`**: no existe aún en `TargetConfig`. Cuando llegue, exigirá
-  `WritesAtOffset` y se rechazará en `AddTarget` igual que `Unbuffered`.
-
 ## Teléfono: vigilar cambios con eventos WPD (descartado)
 
 Para enterarse de lo que se borra o copia en el teléfono desde fuera, WPD avisa con eventos, pero solo
 con la conexión abierta. Tenerla abierta es justo lo que impide al Explorador de Windows usar el
 teléfono («El recurso solicitado ya está en uso»), así que se descarta: la app suelta el teléfono a los
-`MtpDeviceProvider.IdleClose` (2 s) sin uso, y lo borrado desde fuera se nota al volver a mirar la carpeta.
+`MtpPhone.IdleClose` (2 s) sin uso, y lo borrado desde fuera se nota al volver a mirar la carpeta.

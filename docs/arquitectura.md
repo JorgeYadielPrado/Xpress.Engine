@@ -1,214 +1,152 @@
-# Arquitectura del motor de copia
+# Arquitectura
 
-Este documento explica las piezas del motor (`src/Xpress.Engine.Copy`) y las reglas que no se
-pueden romper. Si vas a tocar contadores, borrados o el explorador, empieza por aquí.
+Cómo están hechos los motores de `src/` y por qué. Si vas a cambiar algo, empieza por aquí; las reglas que no se rompen están en
+[`CLAUDE.md`](../CLAUDE.md).
 
-## Proyectos alrededor del motor
+## Los cinco proyectos
 
-El engine no sabe qué es un dispositivo ni tiene interfaz. Lo que todo copiador necesita además
-va en proyectos aparte, para no reescribirlo en cada cliente:
-
-| Proyecto | Para quién | Qué lleva |
+| Proyecto | Qué hace | Conoce a |
 |---|---|---|
-| `src/Xpress.Engine.Devices` | Cualquier app .NET (WPF, Avalonia, consola) | `Detection/`: `IDeviceProvider`, `DeviceInfo` (tipo por bus; identidad) y `VolumeProvider`, que pregunta a cada volumen con plazo para que uno colgado no frene la lista. `Attach/`: `DeviceAttacher<TDevice>` (activa lo que aparece, reintenta, recrea la carpeta de trabajo borrada) con la `IAttachPolicy<TDevice>` de la app y el atajo `engine.AutoAttach(política)`. `Phones/`: celulares por MTP. `Network/`: carpetas de red. `Platforms/<Sistema>/`: lo de cada sistema |
-| `src/Xpress.Engine.Platform` | Cualquier app .NET que mueva a la papelera | `RecycleBin.Default` (`IRecycleBin` del sistema): Windows (`SHFileOperation` con deshacer), macOS (`NSFileManager trashItemAtURL`) y Linux (papelera freedesktop). Lo de una sola plataforma que el núcleo no lleva. Y `CopyPipe`: el pipe por el que una shell manda una copia (integración con la shell, no copia) |
-| `src/Xpress.Engine.Host` | UIs no .NET (Tauri, Electron, web) | `services.AddXpressEngine(o => …)` (opciones: proveedor de dispositivos, `EngineServices`, por defecto con la papelera del sistema para mover) y `app.MapXpressEngine()`; `Endpoints/` (`/api/…`), `Models/` (DTO), `Services/` (ajustes, dispositivos de la app con nombres y tipo a mano, «Hoy», sesiones guardadas, registro, foto, explorador), `Hosting/` (arranque y cierre del engine, pipe de la shell; `HostTasks` espera sus tareas de fondo al parar) |
-| `src/Xpress.Engine.Server` | La app de escritorio | El ejecutable `xpress-engine-server [--port 5199] [--parent pid] [--pipe [nombre]]`: proceso, vigilancia del padre y modo demo (`XPRESS_DEMO_MBPS`, con el freno público `EngineServices.Throttle`) |
-| `samples/Xpress.Engine.Desktop` | — | Solo la UI de Tauri; en desarrollo compila y arranca `src/Xpress.Engine.Server` |
+| `Xpress.Engine.Copy` | Copia de unos orígenes a muchos destinos a la vez. Solo la BCL | nadie |
+| `Xpress.Engine.Observer` | Avisa de lo que cambia en unas carpetas o en un disco, lo haga quien lo haga. Solo la BCL | nadie |
+| `Xpress.Engine.Explorer` | Explorador de archivos sin interfaz, con varios paneles. Copia con el motor, por su API | `Copy`, `Observer` |
+| `Xpress.Engine.Devices` | Qué dispositivos hay (tipo, bus, identidad), los celulares por MTP y las carpetas de red | `Copy` |
+| `Xpress.Engine.Server` | El ejecutable `xpress-engine-server`: la API HTTP, **la única puerta** | todos |
 
-`XPRESS_ENGINE_SETTINGS` apunta los ajustes (y con ellos el diario, el historial y el registro) a
-otra carpeta: es lo que usan los tests del Host y las pruebas con un servidor aparte.
+El motor de copia no sabe que existen los demás. La app (`samples/Xpress.Engine.Desktop`) es solo la interfaz: habla con el servidor.
 
-## Por dónde empezar a leer
+## El motor de copia
 
-| Quiero entender… | Leo |
+### Un coordinador, sin candados
+
+Todo el estado del motor tiene un único dueño, el coordinador (`Core/Coordinator.cs`), que atiende los mensajes **de uno en uno**. Por eso las
+features no llevan candados y nunca se bloquean entre ellas.
+
+```
+ app ──▶ comando ─┐                    ┌─▶ hechos ──▶ reacciones de otras features (mismo turno)
+                  ├─▶  coordinador  ───┤
+ trabajadores ────┘   (un turno por    ├─▶ efectos ─▶ trabajadores (leer, escribir, mirar el disco)
+   (contestan con     mensaje)         └─▶ esperas ─▶ turn.After (un solo temporizador)
+    otro comando)
+```
+
+| Palabra | Qué es |
 |---|---|
-| La API y cómo se tira una copia | `CopyEngine.cs` (fachada), `Abstractions/ICopyEngine.cs`; las fachadas por área: `engine.Memory` (`Memory/EngineMemory.cs`), `engine.Readers` (`Reading/EngineReaders.cs`), `target.Explorer` (`Explorer/TargetExplorer.cs`) y `target.WorkList` (`Targets/TargetWorkList.cs`). Son finas: delegan en el núcleo, sin estado propio |
-| Cómo se planifica una tirada | `Planning/CopyEngine.Planning.cs` (`RunPlannerAsync`, `Plan`), `Planning/Planner.cs` |
-| Sincronizar, mover y borrar antes de copiar | `Planning/CopyEngine.Sync.cs`, `Planning/SyncPlanner.cs` |
-| Qué es un destino y su estado | `Targets/Target.cs` (cara pública), `Targets/TargetWork.cs` (lo que lleva el núcleo) |
-| Qué cuenta como entregado y cuántos bytes hay | `Delivery/TargetDeliveries.cs` |
-| Un fichero que va hacia un destino | `Core/Transfer.cs` |
-| Colas, cancelar y despertar | `Core/CopyEngine.Queue.cs` |
-| Empezar, completar, reintentar o fallar un fichero | `Core/CopyEngine.Lifecycle.cs` |
-| Una tirada completa | `Jobs/CopyJob.cs` |
-| Cómo se lee el origen | `Reading/SharedReader*.cs` (compartido), `Reading/IsolatedWorker.cs` (aislado), `Reading/ReaderRegistry.cs`; sus colas, agrupadas por fichero de origen, en `Reading/TransferQueue.cs` |
-| Rendimiento con miles de ficheros | `docs/rendimiento.md`, `ListScaleTests` |
-| Cómo se reparte y se devuelve la RAM | `docs/memoria.md`, `Memory/MemoryManager.cs`, `Memory/RamBudget.cs`, `Memory/BlockPool.cs` |
-| Cómo se escribe sin dejar basura | `Abstractions/ITargetDriver.cs` (el contrato), `Writing/FileSystemTargetDriver.cs` (el de serie), `Writing/PartFiles.cs` (cómo lo pide el engine) |
-| Desconexión, reconexión y marca de sesión | `Devices/ReconnectMonitor.cs`, `Devices/SessionMarkerService.cs`, `Devices/CopyEngine.Devices.cs` |
-| La lista de trabajo y «Clonar lista» | `Jobs/CopyEngine.WorkList.cs` |
-| Mover: cuándo se quita un origen | `Jobs/MoveLedger.cs` (decide), `Jobs/CopyEngine.Move.cs` (comprueba y quita), `EngineState.SourceUsers` (quién puede leer aún cada origen) |
-| El explorador y el índice del dispositivo | `Explorer/ExplorerService*.cs`, `Explorer/DeviceIndex*.cs` |
-| Velocidad, ETA y el pulso del engine | `Telemetry/TelemetryService.cs`, `Telemetry/TargetSpeed.cs`, `Telemetry/SpeedSamples.cs` |
-| El historial del día | `History/History.cs`, `History/HistoryLog.cs` |
-| Lo que se guarda para reanudar | `Journal/Journal.cs`, `Journal/SessionJournal.cs`, `Journal/CopyEngine.Journal.cs` |
-| La foto para la interfaz | `Telemetry/Snapshot.cs`, `Telemetry/CopyEngine.Snapshot.cs` |
-| Salud de los servicios de fondo | `Health/HealthMonitor.cs` |
-| Plazo de la E/S (nunca atascarse) | `Health/IoGuard.cs` |
-| Nombres raros de macOS en FAT/exFAT al borrar | `Explorer/AppleDoubleOrphans.cs` |
-| Piezas que el cliente puede cambiar | `Abstractions/EngineServices.cs` |
-| Textos (inglés y español) y sus códigos | `Resources/Texts.cs`, `Resources/Strings*.resx`, `Events/ReasonCode.cs`, `Events/MessageCode.cs`, `Events/EngineErrors.cs`. Fuera del engine: `Xpress.Engine.Devices/Resources/DeviceTexts.cs` y `Xpress.Engine.Host/Resources/HostTexts.cs`, cada una con sus `Strings*.resx` |
+| **Comando** | Algo que se pide. Lo atiende una sola feature |
+| **Hecho** | Algo que ya pasó. Pueden reaccionar varias, en el orden en que se apuntaron en `Composition` |
+| **Efecto** | Trabajo de disco. Lo hace un trabajador fuera del coordinador y con plazo, y **siempre contesta** |
+| **Turno** (`Turn`) | Lo que una feature puede hacer al atender un mensaje: publicar hechos, pedir efectos y programar esperas |
 
-## Mapa de carpetas
+Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigila `ArchitectureTests`.
 
-Cada carpeta es un área. Los tipos públicos están en el namespace `Xpress.Engine.Copy` y los
-internos en `Xpress.Engine.Copy.Internal`, estén en la carpeta que estén: así la API no cambia
-al mover un fichero.
+### Carpetas
 
 | Carpeta | Qué hay |
 |---|---|
-| raíz | `CopyEngine.cs`: la fachada (creación, `Copy`, `Clone`, pausa, cierre) |
-| `Abstractions/` | Interfaces enchufables (`IClock`, `IVolumeResolver`, `IDeviceProbe`, `IFileFilter`, `IHistorySink`, `IJournalStore`, `IPriorityStrategy`, `ICopyEngine`, `ITargetDriver`), `EngineServices`, el freno de diagnóstico `IIoThrottle` y costuras internas (`IEngineIo`, `EngineTimings`) |
-| `Configuration/` | Opciones públicas: `EngineOptions` (en grupos: `Memory`, `Explorer`, `Telemetry`, `Storage`), `TargetConfig`, `CopyOptions`, presets de memoria. Cada una se comprueba con su `Validate()`, el mismo que usa el engine |
-| `Core/` | `EngineState` (estado y candado del núcleo), `Transfer`, `TargetPause` (dueño único de la pausa de un destino; candado hoja), colas y ciclo de vida |
-| `Delivery/` | `TargetDeliveries`: lo que hay en cada dispositivo |
-| `Devices/` | Reconexión, marca de sesión, `TargetMarker` |
-| `Diagnostics/` | Contadores de solo lectura para tests |
-| `Events/` | Eventos públicos, `ReasonCode`, `MessageCode`, `EngineErrors` y `EventHub` |
-| `Explorer/` | `ExplorerService`, `DeviceIndex`, `FolderWatch`, reglas de rutas |
-| `Health/` | `HealthMonitor`, `BackgroundWork`, `IoGuard` |
-| `History/` | Historial del día y su sumidero |
-| `Jobs/` | `CopyJob` con su progreso (`JobProgress`, contadores que mueve cada `Transfer` al cambiar de estado) y sus eventos (canal por tirada en `EventHub`), lista de trabajo, mover (`MoveLedger`) |
-| `Journal/` | Diario de la sesión y reanudar |
-| `Memory/` | `MemoryManager`, presupuestos, pool de bloques |
-| `Planning/` | Planificar, sincronizar, quitar tirando, estructura |
-| `Reading/` | Lectores compartido y aislado, registro de lectores, volúmenes |
-| `Resources/` | `Strings.resx` (inglés, neutro) y `Strings.es.resx`; `Texts`, que los sirve por código en el idioma de `CopyEngine.Culture` (cambiable en caliente: una sola instancia por engine, pasada por constructor) y crea las excepciones con su código en `Exception.Data`; `ReasonIOException`, un error de E/S con su `ReasonCode`. Ningún texto se escribe en el código: lo comprueba `LocalizationTests` |
-| `Targets/` | `Target`, `TargetWork`, identidad del dispositivo, «No caben» (`NoRoomList`, `CopyEngine.NoRoom.cs`), `PauseAt` (pausar ya o entre ficheros: `Pause(PauseAt.NextFile)` no para a mitad, solo deja de dar ficheros nuevos con `CanWork`; `TargetConfig.Pause` y `Target.DefaultPause` eligen cuál usa `Pause()` y la pausa general) |
-| `Telemetry/` | `TelemetryService`, velocidad, foto |
-| `Writing/` | `FileSystemTargetDriver` (el driver de carpetas: `.xpart`, volcado, renombrado), escritura sin caché, `PartFiles` |
+| raíz | `CopyEngine.cs`, la entrada, y `Composition.cs`, el único sitio que conoce todas las features |
+| `Api/` | Lo que maneja quien usa el motor: `CopyTarget`, `CopyJob`, `CopyReader`, `EngineMemory`… |
+| `Requests/` | Quien atiende lo que se pide desde fuera antes de que llegue al coordinador |
+| `Contract/` | Opciones, eventos, foto, razones, ids y las interfaces que se enchufan |
+| `Core/` | Coordinador, mensajes, turnos, esperas y tareas de fondo |
+| `Model/` | Lo que un destino sabe de sí mismo: qué tiene, qué espera, cuánto le cabe |
+| `Features/` | Una carpeta por función: sus mensajes, su estado, sus reglas puras y su trabajador |
+| `Devices/` | Cómo se lee y se escribe en cada aparato (disco, driver) detrás de `IDevice` |
+| `Platforms/` | Lo de cada sistema, solo aquí. `Platform.Current` se pregunta una vez, en `Composition` |
+| `Resources/` | Los textos, en inglés y español |
 
-`CopyEngine` es una clase parcial: cada área tiene su trozo (`<Área>/CopyEngine.<Área>.cs`) con
-la parte de la fachada que le toca. La lógica con estado propio vive en servicios aparte, que
-reciben lo que necesitan por constructor e interfaces (`IReconnectHost`, `IExplorerHost`,
-`ITelemetryHost`), nunca el engine entero.
+### El camino de un fichero
 
-## Servicios y candados
+1. **`Planning`** recorre lo tirado, decide dónde cae cada fichero y lo entrega en orden.
+2. **`Admission`** lo hace entrar lote a lote: `Sync` mueve y borra lo que toque, `AlreadyThere` aparta lo repetido y `NoRoom` lo que no cabe.
+3. **`Transfers`** lo pone en cola. Es la dueña de su ciclo de vida: solo hay un camino para terminar.
+4. **`Dispatch`** decide qué se copia ahora: un turno por lector compartido y uno por destino que copia solo.
+5. **`Pipeline`** lee y escribe: `.xpart`, comprobar y renombrar.
+6. **`Inventory`** apunta lo entregado, **`Jobs`** cierra la tirada y **`Notify`** lo cuenta en eventos.
 
-| Servicio | Qué hace | Candado |
+### Las demás features
+
+| Feature | De qué es dueña |
+|---|---|
+| `Targets` | Los destinos registrados y quién es cada dispositivo |
+| `Connection` | Si cada destino está; una sonda por destino, nunca una por fichero |
+| `Pause` | La pausa de cada destino, la general y las paradas de dentro |
+| `Changes` | El permiso para que otro (el explorador) toque un destino mientras se copia |
+| `Failures`, `Retry` | Qué pasa cuando un intento falla; volver a copiar lo fallido |
+| `Move` | Quitar un origen cuando todos sus destinos lo tienen |
+| `Readers` | Cómo se lee cada disco de origen y quién le ayuda |
+| `Memory` | Los topes de RAM y cuándo se devuelve al sistema |
+| `Session`, `History` | Lo que se guarda para retomar; el historial de cada día |
+| `Progress`, `WorkList` | La foto y las velocidades; la lista de cada destino |
+| `KeepAwake`, `Watchdog` | Que el equipo no se duerma con trabajo; que nada se quede parado sin razón |
+
+### Cómo se copia
+
+- **Lectura compartida** (discos): un lector por volumen de origen lee cada fichero una vez y reparte los trozos, sin copiarlos, a todos los
+  destinos. Cada destino escribe los suyos en orden, de uno en uno.
+- **Lectura aislada** (memorias y celulares): el destino lee por su cuenta, con su trozo y su RAM. Uno lento no frena a los demás.
+- **Pequeños** (hasta 1 MB, en discos): cada disco los copia él mismo, enteros. Escribir varios a la vez en un disco mecánico es más lento.
+- **Memoria:** antes de empezar, cada lectura reserva su RAM del techo. En `Bounded`, un fichero que no cabe entero va al paso de su destino más
+  lento; en `Throughput`, los rápidos se adelantan. Lo que no se usa vuelve al sistema cada 5 s copiando y a los 2 s sin copiar.
+- **Una sola cosa pesada por disco:** para borrar o mover en un destino, su escritura espera en el mismo byte y luego sigue. No se ve ni corta nada.
+- **Pausa a mano:** espera en su byte. Solo se corta si otros necesitan su RAM o su lector.
+- **Nada espera sin plazo:** una operación de disco que no responde se abandona (`IoGuard`) y suelta lo suyo cuando vuelve.
+
+## Valores por defecto
+
+Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `TargetConfig.cs` y `Memory.cs`.
+
+| Ajuste | Por defecto | Qué es |
 |---|---|---|
-| `EngineState` | destinos, transferencias, rutas ocupadas, ids | **el del núcleo** (`CopyEngine.Sync`) |
-| `ReaderRegistry` | lectores vivos, estadísticas, lecturas a la vez | el del núcleo |
-| `MemoryManager` | perfil, topes, reserva de RAM libre, devolver búferes | ninguno (lee presupuestos con el del núcleo) |
-| `SessionJournal` | guardar el diario cuando toca | propio |
-| `HistoryLog` | líneas del historial | el del sumidero |
-| `HealthMonitor` | fallos de los servicios de fondo y reinicios | propio |
-| `SessionMarkerService` | dejar y quitar la marca de sesión | el de cada destino (`TargetMarker.Lock`) |
-| `ReconnectMonitor` | sondas con plazo y reenganche | propio (solo esperas de sondas) |
-| `ExplorerService` | índice, carpetas vigiladas, mirar, buscar, borrar | propio, **hoja** |
-| `TelemetryService` | velocidades, sonda de atasco, RAM, diario | el del núcleo para leer |
+| **Motor** | | |
+| `SharedChunk` | 7 MB (de 64 KB a 64 MB) | Trozo de la lectura compartida, uno para todos |
+| `StallTimeout` | 30 s | Lo que se espera a un disco que no responde |
+| `SessionMarkerValidity` | 24 h | Cuánto vale la marca que reconoce a un destino que vuelve |
+| `KeepAwake` | sí | El equipo no se duerme mientras hay trabajo |
+| `PauseLimit` | sin límite | Cuánto puede durar una pausa |
+| **Una copia** | | |
+| `Structure` | `NoStructure` | Qué carpetas se crean en el destino |
+| `SkipIdentical` | sí, ±100 s | Omitir lo que ya está igual |
+| `RepeatTolerance` | ±2 s | Margen de fecha para dar por repetido algo ya tirado |
+| `Repeats` | `SkipAcrossDrops` | Qué se hace con lo repetido |
+| `Conflicts` | `Replace` | Qué se hace si ya hay otro con ese nombre |
+| `CopyEmptyFiles` | no | Copiar los ficheros vacíos |
+| `Retries` | 2, tras 1 s y 3 s | Reintentos de un fichero |
+| **Un destino** | | |
+| `Read` | según el aparato | Disco, compartida; memoria y celular, aislada |
+| `IsolatedRead` | trozo de 2 MB, 200 MB de RAM | Lo que lee por delante uno aislado |
+| `WriteMode` | `Buffered` | Con la caché del sistema |
+| `SmallFiles` | `Direct`, hasta 1 MB | Cómo van los pequeños |
+| `AutoRequeueNoRoom` | sí | Lo que no cupo vuelve solo cuando hay sitio |
+| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` |
+| **Memoria** | | |
+| `Preset` · `Mode` · `Blocks` | `Advanced` · `Bounded` · `Managed` | |
+| `ProcessRam` + `ExtraRam` | 512 MB + 256 MB | Por destino compartido |
+| `KeepFreeRam` | 1 GB | Lo que la copia nunca ocupa |
+| `SharedRam` | la del equipo − `KeepFreeRam` | Techo total |
+| `LimitRam` | no | Usar siempre el tope por destino |
 
-Reglas:
+## Explorador, observador y dispositivos
 
-- **Orden fijo:** un candado propio puede coger el del núcleo dentro (diario → núcleo, marca →
-  núcleo). Con el del núcleo cogido solo se cogen candados hoja (explorador, índice, pool, `TargetPause`).
-  Nunca al revés.
-- Se decide bajo el candado y se dispara fuera: nunca `Cancel()`, `Release()` ni completar una
-  tarea con un candado cogido.
-- Completar, cancelar o reencolar un fichero es una sola operación bajo el candado del núcleo:
-  por eso colas, transferencias, entregas y contadores lo comparten.
-- `EngineState.ActiveDestinations` se cambia bajo el del núcleo pero se lee sin candado
-  (`ConcurrentDictionary`): el índice pregunta «¿se está copiando esto?» con su candado cogido, y
-  coger ahí el del núcleo cruzaba con la entrega (que coge el índice con el núcleo cogido).
+- **Explorador:** `Views/` (mirar, buscar, medir), `Changes/` (crear, renombrar, borrar), `Copies/` (pegar, quitar tirando), `Tools/` (comparar,
+  repetidos, sumas, renombrar en grupo), `Devices/` (cada tipo de sitio) y `Contract/`. En modo virtual, mirar sale de la memoria: no toca el
+  dispositivo. Lo largo es una operación que se sigue y se cancela.
+- **Observador:** junta los avisos del sistema y los entrega por lotes.
+- **Dispositivos:** `Detection/`, `Phones/`, `Network/` y `Platforms/`. Se pregunta a cada volumen con plazo: uno colgado no frena la lista.
 
-## Borrar mientras se copia
+## El servidor
 
-- `CopyEngine.WhileDeleting` (`Explorer/CopyEngine.Explorer.cs`) marca el borrado en
-  `TargetPause.DeleteStarted`/`DeleteEnded` (un contador: varios borrados comparten la pausa) y
-  espera, con plazo, a que `TargetWork.WritesInFlight` llegue a 0. Toda escritura pasa por
-  `IoGuard.EnterWriteAsync`, que cuenta primero y mira después: si hay un borrado, espera a que acabe.
-  No se enseña como pausado y ese rato no cuenta en la velocidad.
-- Un driver que no escribe a mitad de fichero (MTP) no se para a medias: el borrado espera su turno
-  en el teléfono, al acabar el fichero en curso.
-- El planificador no se bloquea: una tirada a un destino con un borrado en curso espera aparte
-  (`DeferForDeletes` en `Planning/CopyEngine.Planning.cs`) y vuelve a la cola en su orden.
+Vertical: `Modules/Copy/Features/<Función>/`, un fichero por ruta. Todo contesta con el mismo `Result` y lo que pasa se avisa por un canal
+abierto. Sus reglas y sus rutas están en [`api.md`](api.md).
 
-## Conceptos
+`XPRESS_DEMO_MBPS` y `XPRESS_DEMO_READ_MBPS` frenan la escritura y la lectura, para ver la app copiar despacio.
 
-- **CopyEngine**: la fachada del motor. El estado compartido (destinos, transferencias y
-  contadores) es de `EngineState`, con un candado (`Sync`). La E/S (leer, escribir, borrar) se
-  hace fuera del candado.
-- **Target** (destino): una carpeta raíz donde se copia. Tiene su configuración (compartido o
-  aislado, prioridad, pausa) y su conexión. Su estado de sesión lo lleva el núcleo en
-  `TargetWork`, su velocidad `TargetSpeed` y su marca `TargetMarker`.
-- **Transfer**: un fichero concreto camino de un destino concreto. Guarda el origen, el destino
-  final, los bytes escritos y si es una recopia.
-- **CopyJob** (tirada): lo que devuelve `Copy`. Agrupa las transferencias y termina cuando no queda
-  ninguna abierta.
-- **TargetDeliveries** (entregas del destino): el registro de lo que hay en el dispositivo, por
-  ruta, y los contadores que salen de él. Es el único sitio que toca ese diccionario.
-- **Lista de trabajo** (`target.WorkList`): una proyección de lo que está por copiar, copiándose, fallido,
-  cancelado y entregado. No guarda estado propio.
-- **Historial del día** (`History`): un registro aparte, solo de añadir, con cada copia, borrado,
-  movimiento y fallo. Es lo que se usa para Hoy y para cobros. No es lo mismo que las estadísticas
-  del dispositivo.
-- **Índice del explorador** (`DeviceIndex`): memoria de lo que hay en el dispositivo para navegar
-  sin releer el disco. Opcional y con profundidad configurable.
-- **Diario** (`JournalSession`): lo justo para reabrir el engine y seguir donde se quedó.
+## Pruebas
 
-## El flujo de una copia
-
-1. **Planificar.** `Copy` vuelve al instante: apunta la petición y un único hilo planificador
-   recorre las rutas, aplica la estructura y, en Diferencias/Espejo/Sincronización, calcula qué
-   mover y qué borrar antes de copiar. Cada fichero se convierte en una `Transfer`.
-2. **Leer.** Un lector compartido por volumen de origen lee cada fichero una vez y reparte los
-   bloques a todos los destinos compartidos. Un destino aislado tiene su propio lector para no
-   frenar al resto.
-3. **Escribir.** El driver del destino (`Target.Driver`; el de serie, `FileSystemTargetDriver`) escribe
-   en un `.xpart`, lo vuelca y solo entonces lo renombra a su nombre final. Un corte deja el `.xpart`, nunca un fichero a medias con el nombre bueno.
-4. **Entregar.** Al terminar, `OnCompleted` cuenta el fichero y llama a
-   `TargetDeliveries.Record`: apunta la ruta, de dónde vino, su tamaño y su fecha. Después publica
-   el evento y anota la línea del historial.
-
-Borrar y mover siguen el mismo camino: `TargetWork.Deliveries.Forget` y `Move` son los únicos que
-tocan el registro y los contadores.
-
-## Invariantes
-
-1. **Una ruta cuenta una vez.** En las estadísticas de un destino, cada ruta entregada es un
-   fichero y un tamaño. Volver a copiarla (desde otro origen, con otra fecha o tras borrarla) no
-   suma otro fichero: reemplaza su registro.
-2. **Borrar descuenta.** Si un fichero deja de estar en el dispositivo —desde la app, desde fuera o
-   porque lo borra Sincronización— se quita de `TargetDeliveries` y baja de ficheros y bytes
-   hechos y totales. Copiar 5 y borrar uno deja 4, no 5.
-3. **Reemplazar ajusta el tamaño, no suma un fichero.** Si la misma ruta se vuelve a copiar con
-   otro contenido, los bytes pasan a ser los del contenido actual (delta), pero el fichero sigue
-   contando uno.
-4. **Mover conserva la entrega.** Renombrar un fichero o una carpeta cambia la ruta de la entrega;
-   no la borra ni la vuelve a contar.
-5. **El historial no se pierde.** El historial del día es aparte y solo se añade: guarda cada copia
-   y cada borrado aunque las estadísticas del dispositivo ya no los cuenten. Nunca se reescribe.
-6. **El diario restaura lo mismo.** Al reabrir, las entregas guardadas se restauran con sus
-   contadores, de modo que las estadísticas no empiezan de cero ni se duplican.
-7. **Un destino desconectado conserva su sesión.** No pierde lo entregado, no gasta reintentos y
-   sigue al volver, aunque vuelva con otra ruta.
-8. **Un origen movido se quita solo con certeza.** Cuando todos sus destinos lo tienen completo y
-   verificado y ninguna transferencia abierta o reintentable lo va a leer. Ante la duda, se queda.
-
-## Contadores: qué significa cada uno
-
-En `TargetDeliveries`:
-
-- `FilesDone` / `CompletedBytes`: lo que hay **ahora** en el dispositivo.
-- `FilesTotal` / `TotalBytes`: eso mismo **más lo que falta por copiar**.
-- `Sample`: unos pocos ficheros ya completados, como prueba para reconocer el dispositivo cuando
-  vuelve con otra ruta.
-
-En `TargetWork`, fuera de las entregas: «No caben» (`NoRoom`, lo que no cupo al encolar), `FilesFailed`, `FilesSkipped`, `FilesDeleted`, `FilesMoved`,
-recopias (`FilesRecopied`, `RepeatsOpen`); la velocidad está en `TargetSpeed`. No son «lo que hay en el dispositivo»; son
-historia de la sesión.
-
-## Qué está verificado y qué no
-
-- **Verificado con tests automáticos:** el motor (`tests/Xpress.Engine.Copy.Tests`). Cubre las
-  reglas de conteo, borrados, recopias, movimientos, diario, explorador, desconexión y rendimiento.
-- **Dispositivos y host:** `tests/Xpress.Engine.Devices.Tests` (auto-enganche y vigilancia con un
-  proveedor falso) y `tests/Xpress.Engine.Host.Tests` (el host en Kestrel con ajustes temporales:
-  salud, foto, ajustes y un dispositivo falso que se engancha). La detección real de discos de cada
-  sistema (`Platforms/`) no tiene tests automáticos: necesita discos de verdad.
-- **Papelera:** `tests/Xpress.Engine.Platform.Tests` prueba la de Linux en carpetas temporales. Las
-  de Windows y macOS usan la del sistema y se prueban a mano.
-- **No hay tests automáticos de la interfaz.**
-- **No verificado en hardware real lento** dentro de la suite: la lentitud se simula con
-  `XPRESS_DEMO_MBPS` y `XPRESS_DEMO_READ_MBPS`.
+| Dónde | Qué comprueba |
+|---|---|
+| `tests/Xpress.Engine.Copy.Tests/Scenarios` | Copias de verdad en carpetas temporales, byte a byte. `ChaosScenarios` mezcla todo; `NeverFallsScenarios`, que nada tumba el motor |
+| `…/Features`, `…/Core` | Cada feature con el tiempo a mano |
+| `…/Architecture` | Las reglas de este documento |
+| `…/Performance` | Cuánto aguanta el coordinador |
+| `RealDisconnectScenarios` | Con `XPRESS_REAL_DISCONNECT=1`, un disco de imagen que se arranca a mitad de copia |
+| Los demás proyectos de `tests/` | El suyo; `Server.Tests` va por HTTP con dispositivos falsos y vigila el contrato y los textos |
