@@ -9120,6 +9120,7 @@
           "operations",
           "ramInUse",
           "ramCapacity",
+          "machine",
           "faults"
         ],
         "type": "object",
@@ -9159,6 +9160,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "machine": {
+            "$ref": "#/components/schemas/SnapshotViewMachineRam"
+          },
           "faults": {
             "type": "integer",
             "format": "int32"
@@ -9177,6 +9181,31 @@
           },
           "folder": {
             "type": "string"
+          }
+        }
+      },
+      "SnapshotViewMachineRam": {
+        "required": [
+          "total",
+          "free",
+          "process"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "free": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "process": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

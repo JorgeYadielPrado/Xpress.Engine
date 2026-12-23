@@ -7,11 +7,14 @@ internal enum TargetState { Idle, Copy, Queued, Paused, Done, Errors, Cancelled,
 
 internal static class TargetStates
 {
+    /// <summary>Le queda algo por copiar: en curso, en cola, esperando un reintento o recopiando.</summary>
+    public static bool HasWork(TargetSnapshot t) => t.Running.Count > 0 || t.Files.FilesTotal > t.Files.FilesDone || t.Files.FilesReplacing > 0;
+
     /// <summary>Terminado con ficheros sin copiar no es «terminado». Sin nada pendiente, «cancelado» dice más que «en pausa».</summary>
     public static TargetState StateOf(TargetSnapshot t)
     {
         if (!t.IsConnected) return TargetState.Off;
-        var open = t.Running.Count > 0 || t.Files.FilesTotal > t.Files.FilesDone || t.Files.FilesReplacing > 0;
+        var open = HasWork(t);
         if (!open && t.Endings.CancelledNow > 0) return TargetState.Cancelled;
         if (t.IsPaused) return TargetState.Paused;
         if (open) return t.Running.Count > 0 ? TargetState.Copy : TargetState.Queued;

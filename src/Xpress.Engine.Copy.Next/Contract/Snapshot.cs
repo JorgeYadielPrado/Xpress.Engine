@@ -4,8 +4,9 @@ namespace Xpress.Engine.Copy.Next;
 /// <param name="Readers">Los discos de origen con algo por leer, o con algún ajuste.</param>
 /// <param name="RamInUse">Bytes leídos que esperan a escribirse.</param>
 /// <param name="RamCapacity">El techo de esa memoria.</param>
+/// <param name="SystemFreeRam">La RAM libre del equipo, si se sabe: se mira cada segundo.</param>
 /// <param name="Health">Si alguna pieza del propio motor ha fallado.</param>
-internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, IReadOnlyList<ReaderSnapshot> Readers, bool IsPaused, long RamInUse, long RamCapacity, EngineHealth Health);
+internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, IReadOnlyList<ReaderSnapshot> Readers, bool IsPaused, long RamInUse, long RamCapacity, long? SystemFreeRam, EngineHealth Health);
 
 /// <summary>Los fallos de las piezas del propio motor (no los de los ficheros). Con ellos sigue copiando: son algo que arreglar en él.</summary>
 /// <param name="Faults">Cuántos desde que se creó.</param>

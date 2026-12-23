@@ -36,17 +36,44 @@ public sealed class LiveTests
         Assert.Equal(2, (int)(await server.GetAsync("copy/snapshot")).Body!["targets"]![0]!["files"]!["done"]!);
     }
 
+    // La RAM del equipo cambia sola: puede llegar una foto por ella, y en ella todo lo demás sigue igual.
     [Fact]
     public async Task Nothing_is_sent_while_nothing_changes()
     {
         await using var server = await TestServer.StartAsync();
         await using var live = server.WatchAsync(Ct).GetAsyncEnumerator(Ct);
         Assert.True(await live.MoveNextAsync());
+        var before = live.Current["snapshot"]!;
         var next = live.MoveNextAsync().AsTask();
-        await Task.WhenAny(next, Task.Delay(1_500, Ct));
-        Assert.False(next.IsCompleted);
+        for (var end = Task.Delay(1_500, Ct); await Task.WhenAny(next, end) == next; next = live.MoveNextAsync().AsTask())
+        {
+            Assert.True(await next);
+            Assert.Empty(live.Current["happened"]!.AsArray());
+            var now = live.Current["snapshot"]!;
+            Assert.False(JsonNode.DeepEquals(before["machine"], now["machine"]));
+            Assert.True(JsonNode.DeepEquals(WithoutMachine(before), WithoutMachine(now)));
+            before = now;
+        }
         await server.StopAsync();
-        Assert.False(await next);
+        while (await next) next = live.MoveNextAsync().AsTask();
+
+        static JsonObject WithoutMachine(JsonNode snapshot)
+        {
+            var rest = snapshot.DeepClone().AsObject();
+            rest.Remove("machine");
+            return rest;
+        }
+    }
+
+    [Fact]
+    public async Task The_picture_has_the_ram_of_the_computer_and_the_ceiling_of_the_copy()
+    {
+        await using var server = await TestServer.StartAsync();
+        JsonNode now;
+        do now = (await server.GetAsync("copy/snapshot")).Body!;
+        while (now["machine"]!["free"] is null && await Task.Delay(50, Ct).ContinueWith(_ => true, Ct));
+        Assert.InRange((long)now["machine"]!["free"]!, 0, (long)now["machine"]!["total"]!);
+        Assert.True((long)now["machine"]!["process"]! > 0 && (long)now["ramCapacity"]! > 0);
     }
 
     [Fact]

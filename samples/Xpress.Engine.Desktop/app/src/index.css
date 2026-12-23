@@ -373,7 +373,7 @@ button.chip:hover{border-color:var(--accent)}
 .overall{height:6px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .overall i{display:block;height:100%;background:var(--accent);transition:width .4s linear}
 /* El pie parte la barra general en dos: RAM del sistema (izquierda) y techo de la copia (derecha). */
-.meters{display:grid}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .meters .overall{background:color-mix(in srgb,var(--ink) 13%,transparent)}
 .arow{display:flex;align-items:center;gap:4px;padding:5px 8px;min-width:0;overflow-x:clip}
 .arow .folder{height:34px;padding:0 10px;border-radius:8px}

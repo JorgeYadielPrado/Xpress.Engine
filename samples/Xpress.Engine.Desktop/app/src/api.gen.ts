@@ -1036,12 +1036,19 @@ export interface SnapshotView {
   operations: OperationView[];
   ramInUse: number;
   ramCapacity: number;
+  machine: SnapshotViewMachineRam;
   faults: number;
 }
 
 export interface SnapshotViewHelper {
   volume: string;
   folder: string;
+}
+
+export interface SnapshotViewMachineRam {
+  total: number;
+  free: number | null;
+  process: number;
 }
 
 export interface SnapshotViewReader {

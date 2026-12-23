@@ -628,7 +628,8 @@ export default function App() {
 
         <footer className="actions">
           <div className="meters">
-            <RamMeter snapshot={snapshot} />
+            <MachineMeter snapshot={snapshot} />
+            <CopyMeter snapshot={snapshot} auto={settings?.memory.preset === 'advanced' && settings.memory.sharedRam == null} />
           </div>
           <div className="arow">
             {/* Los mismos iconos siempre: con selección actúan solo sobre ella; sin selección, pausar y continuar van a todos. */}
@@ -813,15 +814,32 @@ function askSync(drop: Drop, fail: (e: unknown) => void, ask: (x: { drop: Drop; 
 }
 
 /** Cuánta de la RAM reservada para la copia está en uso. */
-function RamMeter({ snapshot }: { snapshot?: Snapshot }) {
-  const capacity = snapshot?.ramCapacity ?? 0;
-  const inUse = snapshot?.ramInUse ?? 0;
-  const used = capacity > 0 ? Math.min(100, (inUse / capacity) * 100) : 0;
-  const tip = ['RAM de la copia', `Reservado\t${formatBytes(capacity)}`, `En uso\t${formatBytes(inUse)} (${Math.round(used)}%)`].join('\n');
+function Meter({ label, used, color, tip }: { label: string; used: number; color: string; tip: string }) {
   return (
-    <div className="overall" data-tip={snapshot ? tip : ''} data-tip-up="" role="meter" aria-label="RAM reservada para la copia"
+    <div className="overall" data-tip={tip} data-tip-up="" role="meter" aria-label={label}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
-      <i style={{ width: `${used}%`, background: 'var(--accent)' }} />
+      <i style={{ width: `${used}%`, background: color }} />
     </div>
   );
+}
+
+const percentOf = (part: number, all: number) => all > 0 ? Math.min(100, (part / all) * 100) : 0;
+
+/** La mitad izquierda del pie: lo ocupado de la RAM del equipo. */
+function MachineMeter({ snapshot }: { snapshot?: Snapshot }) {
+  const { total = 0, free } = snapshot?.machine ?? {};
+  const used = free != null ? percentOf(total - free, total) : 0;
+  const tip = ['RAM del sistema', `Total\t${formatBytes(total)}`,
+    ...(free != null ? [`Libre\t${formatBytes(free)}`, `En uso\t${formatBytes(total - free)} (${Math.round(used)}%)`] : [])].join('\n');
+  return <Meter label="RAM del sistema en uso" used={used} tip={snapshot ? tip : ''}
+    color={free == null ? 'var(--mute)' : used > 90 ? 'var(--bad)' : used > 75 ? 'var(--warn)' : 'var(--ok)'} />;
+}
+
+/** La mitad derecha del pie: cuánto del techo de la copia está en uso. */
+function CopyMeter({ snapshot, auto }: { snapshot?: Snapshot; auto: boolean }) {
+  const { ramInUse = 0, ramCapacity = 0, machine } = snapshot ?? {};
+  const used = percentOf(ramInUse, ramCapacity);
+  const tip = [auto ? 'Techo de la copia (automático)' : 'Techo de la copia', `Reservado\t${formatBytes(ramCapacity)}`,
+    `En uso\t${formatBytes(ramInUse)} (${Math.round(used)}%)`, `Proceso\t${formatBytes(machine?.process ?? 0)}`].join('\n');
+  return <Meter label="RAM reservada para la copia" used={used} tip={snapshot ? tip : ''} color="var(--accent)" />;
 }

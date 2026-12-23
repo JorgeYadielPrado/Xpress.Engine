@@ -38,6 +38,7 @@ internal static class CopyModule
         .AddSingleton<DeviceChoices>()
         .AddSingleton<DeviceNames>()
         .AddSingleton<SeenDevices>()
+        .AddSingleton<ShownTargets>()
         .AddSingleton<NetworkShares>()
         .AddSingleton<DeviceTargets>()
         .AddSingleton<LostFolders>()

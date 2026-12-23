@@ -55,9 +55,7 @@ export function useLive(): { snapshot?: Snapshot; feed: FeedItem[]; online: bool
   return { snapshot, feed, online };
 }
 
-const busy = (t: Target) => t.state === 'copy' || t.state === 'queued' || t.state === 'paused';
-
-/** Los destinos que se enseñan, con su dispositivo y lo que se borra en ellos. Uno oculto, solo con trabajo. */
+/** Los destinos que se enseñan, con su dispositivo y lo que se borra en ellos. */
 export function useTargets(snapshot?: Snapshot): Target[] {
   return useMemo(() => (snapshot?.targets ?? []).map((t): Target => {
     const root = t.root.replace(/[\\/]+$/, '');
@@ -69,5 +67,5 @@ export function useTargets(snapshot?: Snapshot): Target[] {
       device: snapshot!.devices.find(d => d.target === t.id),
       deleting: now && { files: now.files, total: now.total, queued: deletes.length - 1, operations: deletes.map(o => o.id) },
     };
-  }).filter(t => t.device?.visible !== false || busy(t)), [snapshot]);
+  }), [snapshot]);
 }

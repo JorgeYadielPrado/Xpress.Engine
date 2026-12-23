@@ -17,16 +17,13 @@ internal sealed record Progress(bool Paused, IReadOnlyList<Progress.Target> Targ
 }
 
 /// <summary>Junta lo que ve un cliente.</summary>
-internal sealed class ProgressTaker(CopyEngine engine, SeenDevices devices)
+internal sealed class ProgressTaker(CopyEngine engine, ShownTargets shown)
 {
     public async Task<Progress> TakeAsync(bool showFiles)
     {
         var now = await engine.SnapshotAsync();
-        return new Progress(now.IsPaused, [.. now.Targets.Where(IsShown).Select(t => Of(t, showFiles))], DateTimeOffset.Now);
+        return new Progress(now.IsPaused, [.. shown.In(now).Select(t => Of(t, showFiles))], DateTimeOffset.Now);
     }
-
-    /// <summary>Uno oculto, solo con trabajo.</summary>
-    private bool IsShown(TargetSnapshot t) => TargetStates.StateOf(t) is TargetState.Copy or TargetState.Queued or TargetState.Paused || devices.At(t.Root) is not { Visible: false };
 
     private static Progress.Target Of(TargetSnapshot t, bool showFiles)
     {

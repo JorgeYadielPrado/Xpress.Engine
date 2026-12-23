@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Progress;
 
 namespace Xpress.Engine.Copy.Next.Features.Memory;
 
@@ -17,6 +18,7 @@ internal sealed class MemoryFeature(MemoryProfile created)
 
     private readonly long _ceiling = created.SharedRam;
     private MemoryProfile _current = created;
+    private long? _free;
 
     public void Register(Routes routes)
     {
@@ -25,9 +27,11 @@ internal sealed class MemoryFeature(MemoryProfile created)
         routes.Command<SampleFreeRam>((_, turn) => turn.Run(new ReadFreeRam()));
         routes.Command<FreeRamRead>((read, turn) =>
         {
+            _free = read.Bytes;
             turn.Publish(new FreeRamChanged(read.Bytes));
             turn.After(SampleEvery, new SampleFreeRam(), SampleKey);
         });
+        routes.Fact<PhotoTaken>((f, _) => f.Draft.SystemFreeRam = _free);
     }
 
     private bool OnApply(ApplyMemory command, Turn turn)

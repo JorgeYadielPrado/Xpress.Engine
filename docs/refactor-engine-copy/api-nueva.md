@@ -60,6 +60,9 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 
 ### Destinos (`/targets`)
 
+Se enseñan los mismos en la lista, en la foto y en la página de los clientes (`ShownTargets`): uno desconectado, solo si le queda trabajo (si
+vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja.
+
 | Ruta | Qué hace |
 |---|---|
 | `GET /` · `POST /` | Los que hay; añadir una carpeta |

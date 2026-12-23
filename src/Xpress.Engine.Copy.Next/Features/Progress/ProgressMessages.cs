@@ -25,6 +25,9 @@ internal sealed class PhotoDraft
 
     public bool IsPaused { get; set; }
 
+    /// <summary>La RAM libre del equipo, si se sabe.</summary>
+    public long? SystemFreeRam { get; set; }
+
     public PhotoTarget Of(TargetId id)
     {
         if (!_targets.TryGetValue(id, out var target)) _targets[id] = target = new PhotoTarget();
@@ -39,7 +42,7 @@ internal sealed class PhotoDraft
 
     public EngineSnapshot Build(long ramInUse, long ramCapacity, EngineHealth health) =>
         new([.. _targets.Where(t => t.Value.Root is not null).OrderBy(t => t.Key.Value).Select(t => t.Value.Build(t.Key))],
-            [.. _readers.Where(r => r.Value.IsWanted).OrderBy(r => r.Key, Paths.Comparer).Select(r => r.Value.Build(r.Key))], IsPaused, ramInUse, ramCapacity, health);
+            [.. _readers.Where(r => r.Value.IsWanted).OrderBy(r => r.Key, Paths.Comparer).Select(r => r.Value.Build(r.Key))], IsPaused, ramInUse, ramCapacity, SystemFreeRam, health);
 }
 
 /// <summary>Un destino, mientras se toma la foto.</summary>

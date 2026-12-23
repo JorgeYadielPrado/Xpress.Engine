@@ -81,22 +81,42 @@ public sealed class DeviceTests : IDisposable
         Assert.NotEqual("", (string)devices[0]!["problem"]!);
     }
 
-    [Fact]
-    public async Task One_that_comes_back_goes_on_with_its_copy()
+    // Sin nada pendiente sale de la lista al quitarlo; con algo por copiar se queda, esperando a que vuelva.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_that_leaves_is_listed_only_if_it_has_work_and_goes_on_when_it_comes_back(bool work)
     {
         var devices = new FakeDevices().Plug(_usb.Path);
         await using var server = await TestServer.StartAsync(devices: devices.Source);
         var target = (int)(await UntilAsync(server, d => d[0]!["target"] is not null))[0]!["target"]!;
-        await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { _src.File("a.bin", 10) }, targets = new[] { target } })).Body!["id"]!);
+        await server.FinishedAsync(await CopyAsync("a.bin"));
+        if (work)
+        {
+            await server.PostAsync($"copy/targets/{target}/pause");
+            await CopyAsync("b.bin");
+            await SeenAsync(t => t is [{ } one] && (int)one["files"]!["total"]! == 2);
+        }
 
         var away = _usb.Path + "-fuera";
         devices.Unplug(_usb.Path);
         Directory.Move(_usb.Path, away);
-        while ((bool)(await TargetAsync(server))["isConnected"]!) await Task.Delay(20, TestContext.Current.CancellationToken);
+        await SeenAsync(t => work ? t is [{ } one] && (string)one["state"]! == "off" : t.Count == 0);
+        Assert.Equal(work ? 1 : 0, (await server.GetAsync("copy/snapshot")).Body!["targets"]!.AsArray().Count);
+
         Directory.Move(away, _usb.Path);
         devices.Plug(_usb.Path);
-        while (!(bool)(await TargetAsync(server))["isConnected"]!) await Task.Delay(20, TestContext.Current.CancellationToken);
+        await SeenAsync(t => t is [{ } one] && (bool)one["isConnected"]!);
         Assert.Equal((target, 1), ((int)(await TargetAsync(server))["id"]!, (int)(await TargetAsync(server))["files"]!["done"]!));
+
+        async Task<long> CopyAsync(string name) =>
+            (long)(await server.PostAsync("copy/copies", new { paths = new[] { _src.File(name, 10) }, targets = new[] { target } })).Body!["id"]!;
+
+        async Task SeenAsync(Func<JsonArray, bool> ready)
+        {
+            for (var limit = DateTime.UtcNow.AddSeconds(15); !ready((await server.GetAsync("copy/targets")).Body!.AsArray()); await Task.Delay(20, TestContext.Current.CancellationToken))
+                Assert.True(DateTime.UtcNow < limit, "no llegó");
+        }
     }
 
     [Fact]

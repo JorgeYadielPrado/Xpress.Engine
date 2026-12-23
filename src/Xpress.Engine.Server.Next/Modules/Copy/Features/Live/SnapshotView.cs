@@ -10,10 +10,21 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 /// <param name="Devices">Los conectados, sean destinos o no.</param>
 /// <param name="Operations">Lo que se hace por detrás o espera su turno. Cómo acabó una se pregunta por su id.</param>
 /// <param name="RamInUse">Lo leído que espera a escribirse, en bytes.</param>
+/// <param name="RamCapacity">El techo de esa memoria.</param>
 /// <param name="Faults">Fallos del propio motor desde que arrancó: no los de los ficheros.</param>
 internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<DeviceView> Devices, IReadOnlyList<TargetView> Targets, IReadOnlyList<SnapshotView.Reader> Readers,
-    IReadOnlyList<OperationView> Operations, long RamInUse, long RamCapacity, int Faults)
+    IReadOnlyList<OperationView> Operations, long RamInUse, long RamCapacity, SnapshotView.MachineRam Machine, int Faults)
 {
+    /// <summary>La RAM del equipo, en bytes. Va a saltos: cambia sin parar y el canal solo avisa si algo cambia.</summary>
+    /// <param name="Free">Libre; no viene si no se sabe.</param>
+    /// <param name="Process">Lo que ocupa el servidor.</param>
+    internal sealed record MachineRam(long Total, long? Free, long Process)
+    {
+        private const long Step = 64L * 1024 * 1024;
+
+        public static MachineRam Now(long? free) => new(MemoryPresets.MachineRam(), free / Step * Step, Environment.WorkingSet / Step * Step);
+    }
+
     /// <summary>La lectura de un disco de origen.</summary>
     /// <param name="FilesLeft">Lo que le falta, contando cada fichero una vez por destino.</param>
     /// <param name="Previous">El disco del que leía antes de cambiarlo.</param>
