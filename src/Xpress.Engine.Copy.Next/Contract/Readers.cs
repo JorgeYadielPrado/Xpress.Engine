@@ -73,4 +73,10 @@ internal sealed record ReaderSnapshot(string Volume, bool IsPaused, int Parallel
 
     /// <summary>Lo leído entre todos.</summary>
     public ReadTotals Total => new(Totals.Values.Sum(t => t.Files), Totals.Values.Sum(t => t.Bytes), Totals.Values.Sum(t => t.Speed));
+
+    /// <summary>Lo que le queda por empezar a leer, cada fichero una vez aunque vaya a varios destinos.</summary>
+    public (int Files, long Bytes) Queued { get; init; }
+
+    /// <summary>Lo leído y lo que le falta por leer, cada fichero una vez: con <see cref="Total"/>, para su barra.</summary>
+    public (int Files, long Bytes) Whole => (Total.Files + Reading.Count + Queued.Files, Total.Bytes + Reading.Sum(r => Math.Max(0, r.Length - r.Read)) + Queued.Bytes);
 }

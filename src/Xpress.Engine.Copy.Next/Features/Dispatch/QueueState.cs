@@ -47,11 +47,20 @@ internal sealed class VolumeQueue
 
     public bool IsEmpty => _byPath.Count == 0;
 
+    /// <summary>Cuántos ficheros esperan, cada uno una vez aunque vaya a varios destinos.</summary>
+    public int Files => _byPath.Count;
+
+    /// <summary>Lo que falta por leer de ellos.</summary>
+    public long Bytes { get; private set; }
+
     /// <summary>Entra en la cola, o vuelve a ella, en su sitio del orden de llegada.</summary>
     public SourceEntry Join(TransferInfo info, DateTime lastWriteUtc, long from = 0)
     {
         if (!_byPath.TryGetValue((info.SourcePath, from), out var entry))
+        {
             _byPath[(info.SourcePath, from)] = entry = new SourceEntry(info.SourcePath, info.Length, info.Id, lastWriteUtc, from);
+            Bytes += entry.Length - entry.From;
+        }
         entry.Join(info.Id, info.TargetId);
         if (!_byTarget.TryGetValue(info.TargetId, out var his)) _byTarget[info.TargetId] = his = new SortedSet<SourceEntry>(Order);
         his.Add(entry);
@@ -63,7 +72,7 @@ internal sealed class VolumeQueue
         var member = entry.Members.Find(m => m.Id == id);
         if (!entry.Members.Remove(member)) return;
         if (!entry.Members.Exists(m => m.Target == member.Target)) _byTarget[member.Target].Remove(entry);
-        if (entry.Members.Count == 0) _byPath.Remove((entry.Path, entry.From));
+        if (entry.Members.Count == 0 && _byPath.Remove((entry.Path, entry.From))) Bytes -= entry.Length - entry.From;
     }
 
     /// <summary>Si algún destino de los que esperan algo aquí es así.</summary>

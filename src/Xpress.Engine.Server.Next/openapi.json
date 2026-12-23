@@ -9221,6 +9221,8 @@
           "bytesLeft",
           "filesRead",
           "bytesRead",
+          "filesTotal",
+          "bytesTotal",
           "speed",
           "helpers",
           "reading"
@@ -9263,6 +9265,14 @@
             "format": "int32"
           },
           "bytesRead": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "filesTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesTotal": {
             "type": "integer",
             "format": "int64"
           },

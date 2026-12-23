@@ -75,6 +75,7 @@ public sealed class SnapshotDataTests
         Assert.InRange(reading.Read, 0, Size);
         Assert.Equal(((long)Size, shared.Id), (reading.Length, Assert.Single(reading.Targets)));
         Assert.InRange(reader.Total.Bytes, Size, 4L * Size);
+        Assert.Equal((4, 4L * Size), reader.Whole);   // el total de su barra no se mueve: cada fichero, una vez
         Assert.NotEqual(Guid.Empty, reader.Id);
         Assert.Equal(EngineHealth.Fine, going.Health);
         // Lee más deprisa de lo que se escribe: se ve que espera a los destinos, y su velocidad.
@@ -91,7 +92,7 @@ public sealed class SnapshotDataTests
         shared.Resume();
 
         await UntilAsync(engine, s => s.Readers is [{ Total.Speed: > 0 }], "su velocidad");
-        await UntilAsync(engine, s => s.Readers is [{ State: ReaderState.Finished, Total: { Files: 4, Bytes: 4L * Size } }], "ya leyó todo");
+        await UntilAsync(engine, s => s.Readers is [{ State: ReaderState.Finished, Total: { Files: 4, Bytes: 4L * Size }, Whole: (4, 4L * Size) }], "ya leyó todo");
         await job.Completion.WaitAsync(Timeout, Ct);
         var end = await engine.SnapshotAsync();
         Assert.Empty(end.Readers);

@@ -21,7 +21,7 @@ const readerState: Record<ReaderState, { short: string; label: string; color: st
   away: { short: '—', label: 'Su disco no está: espera a que vuelva', color: 'var(--bad)' },
 };
 
-/** Cada lector como un escritor más: lo leído y lo que falta, el fichero que lee, velocidad y por qué espera. */
+/** Cada lector como un escritor más: su total, el círculo del fichero que lee, velocidad y por qué espera. */
 export function ReaderList({ readers, targets, devices, selected, onSelect, fail }: {
   readers: Reader[]; targets: Target[]; devices: Device[]; fail: (e: unknown) => void;
   /** Lector seleccionado (siempre uno si hay lectores): los botones de lector de abajo actúan sobre él. */
@@ -58,13 +58,15 @@ export function ReaderList({ readers, targets, devices, selected, onSelect, fail
         const st = r.isPaused ? readerState.paused : readerState[r.state];
         const color = st.color;
         const now = r.reading[0];
-        const pct = now && now.length > 0 ? (100 * now.read) / now.length : r.state === 'finished' ? 100 : 0;
+        const filePct = now && now.length > 0 ? (100 * now.read) / now.length : 0;
+        const pct = r.bytesTotal > 0 ? Math.min(100, (100 * r.bytesRead) / r.bytesTotal) : 0;
         const ids = [...new Set(r.reading.flatMap(f => f.targets))];
         const to = ids.length === 1 ? `→ ${nameOf(ids[0])}` : ids.length > 1 ? `→ ${ids.length} destinos` : '';
         const stateTip = [
           `Estado\t${st.label}`,
           now ? `Fichero\t${fileName(now.path)}` : null,
           `Velocidad\t${formatSpeed(r.speed)}`,
+          `Progreso\t${Math.floor(pct)}%`,
         ].filter((line): line is string => line != null).join('\n');
         return (
           <div className={`drow reader-row${selected === r.id ? ' sel' : ''}`} key={r.id} role="option" aria-selected={selected === r.id}
@@ -100,19 +102,19 @@ export function ReaderList({ readers, targets, devices, selected, onSelect, fail
                 <span className="mute">{to || st.label}</span>
               </div>
               <div className="l2">
-                <span data-tip="Lo leído de este disco">{r.filesRead} {r.filesRead === 1 ? 'leído' : 'leídos'} · {formatBytes(r.bytesRead)}</span>
-                {r.filesLeft > 0 && <span data-tip="Copias que faltan: cada fichero cuenta una vez por destino">{r.filesLeft} por copiar · {formatBytes(r.bytesLeft)}</span>}
+                <span>{formatBytes(r.bytesRead)}/{formatBytes(r.bytesTotal)}</span>
+                <span>{r.filesRead}/{r.filesTotal}</span>
               </div>
             </div>
             <div className="dside">
               <div className="nums">
                 <span className="speed" data-tip="Velocidad de lectura">{formatSpeed(r.speed)}</span>
                 <span className="rstate" style={{ color }} data-tip={stateTip}>{st.short}</span>
-                <b data-tip={now ? fileName(now.path) : undefined}>{now || r.state === 'finished' ? `${Math.floor(pct)}%` : '—'}</b>
+                <b>{Math.floor(pct)}%</b>
               </div>
-              {/* Como un escritor: el círculo (nombre, en el tooltip) y la barra son el fichero que lee. */}
+              {/* Como un escritor: el círculo es el fichero que lee (nombre y %, en el tooltip); la barra, el total. */}
               <div className="tline">
-                <NowFile current={now ? { name: fileName(now.path), percent: pct } : null} color={color} />
+                <NowFile current={now ? { name: fileName(now.path), percent: filePct } : null} color={color} />
                 <div className="track"><i style={{ width: `${pct}%`, background: color }} /></div>
               </div>
             </div>

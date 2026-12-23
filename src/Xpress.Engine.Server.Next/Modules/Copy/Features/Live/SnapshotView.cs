@@ -27,10 +27,11 @@ internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<DeviceView> Dev
 
     /// <summary>La lectura de un disco de origen.</summary>
     /// <param name="FilesLeft">Lo que le falta, contando cada fichero una vez por destino.</param>
+    /// <param name="FilesTotal">Lo leído y lo que le falta por leer, cada fichero una vez: para su barra.</param>
     /// <param name="Previous">El disco del que leía antes de cambiarlo.</param>
     internal sealed record Reader(
         Guid Id, string Volume, string? Previous, ReaderState State, bool IsPaused, int Parallel, int FilesLeft, long BytesLeft,
-        int FilesRead, long BytesRead, double Speed, IReadOnlyList<Helper> Helpers, IReadOnlyList<ReadingNow> Reading);
+        int FilesRead, long BytesRead, int FilesTotal, long BytesTotal, double Speed, IReadOnlyList<Helper> Helpers, IReadOnlyList<ReadingNow> Reading);
 
     internal sealed record Helper(string Volume, string Folder);
 
@@ -38,7 +39,7 @@ internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<DeviceView> Dev
     internal sealed record ReadingNow(string Volume, string Path, long Read, long Length, IReadOnlyList<int> Targets);
 
     public static Reader ReaderOf(ReaderSnapshot r) => new(
-        r.Id, r.Volume, r.Previous, r.State, r.IsPaused, r.Parallel, r.Files, r.Bytes, r.Total.Files, r.Total.Bytes, Math.Round(r.Total.Speed),
+        r.Id, r.Volume, r.Previous, r.State, r.IsPaused, r.Parallel, r.Files, r.Bytes, r.Total.Files, r.Total.Bytes, r.Whole.Files, r.Whole.Bytes, Math.Round(r.Total.Speed),
         [.. r.Helpers.Select(h => new Helper(h.Volume, h.Folder))],
         [.. r.Reading.Select(f => new ReadingNow(f.Volume, f.Path, f.Read, f.Length, [.. f.Targets.Select(t => t.Value)]))]);
 }

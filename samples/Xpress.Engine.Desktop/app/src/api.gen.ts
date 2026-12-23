@@ -1062,6 +1062,8 @@ export interface SnapshotViewReader {
   bytesLeft: number;
   filesRead: number;
   bytesRead: number;
+  filesTotal: number;
+  bytesTotal: number;
   speed: number;
   helpers: SnapshotViewHelper[];
   reading: SnapshotViewReadingNow[];

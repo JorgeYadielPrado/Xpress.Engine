@@ -100,7 +100,7 @@ internal sealed class DispatchFeature
         {
             foreach (var (volume, load) in _state.Load) (f.Draft.Reader(volume).Files, f.Draft.Reader(volume).Bytes) = load;
             foreach (var (volume, queue) in _state.Volumes)
-                (f.Draft.Reader(volume).HasQueued, f.Draft.Reader(volume).CanServe) = (true, queue.Any(id => _state.Targets[id].CanStart || _state.IsTouched(id)));   // que alguien lo toque es cosa interna: no se ve
+                (f.Draft.Reader(volume).Queued, f.Draft.Reader(volume).CanServe) = ((queue.Files, queue.Bytes), queue.Any(id => _state.Targets[id].CanStart || _state.IsTouched(id)));   // que alguien lo toque es cosa interna: no se ve
             foreach (var (id, slot) in _state.Targets)
             {
                 var photo = f.Draft.Of(id);

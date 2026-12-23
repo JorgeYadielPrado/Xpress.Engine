@@ -82,8 +82,8 @@ internal sealed class PhotoReader
     public string? Previous { get; set; }
     public IReadOnlyDictionary<string, ReadTotals> Totals { get; set; } = new Dictionary<string, ReadTotals>();
 
-    /// <summary>Le queda algo por empezar a leer.</summary>
-    public bool HasQueued { get; set; }
+    /// <summary>Lo que le queda por empezar a leer, cada fichero una vez.</summary>
+    public (int Files, long Bytes) Queued { get; set; }
 
     /// <summary>Y a alguien que lo pueda recibir.</summary>
     public bool CanServe { get; set; }
@@ -95,11 +95,11 @@ internal sealed class PhotoReader
         : Reading.Exists(r => !r.Waits) ? ReaderState.Reading   // lo que ya leía lo acaba, aunque se pause
         : IsPaused ? ReaderState.Paused
         : Reading.Count > 0 ? ReaderState.WaitingWriters
-        : !HasQueued ? ReaderState.Finished
+        : Queued.Files == 0 ? ReaderState.Finished
         : CanServe ? ReaderState.WaitingWriters : ReaderState.WaitingTargets;
 
     public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading, IsAway)
     {
-        Id = Id, Previous = Previous, Totals = Totals, State = State,
+        Id = Id, Previous = Previous, Totals = Totals, State = State, Queued = Queued,
     };
 }
