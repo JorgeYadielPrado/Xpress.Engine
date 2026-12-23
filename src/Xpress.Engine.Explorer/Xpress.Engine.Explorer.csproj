@@ -3,8 +3,6 @@
        el motor no sabe que existe. -->
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Explorer</RootNamespace>
-    <TargetFramework></TargetFramework>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Explorador de archivos sin interfaz, con el motor de copia de Xpress.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Todo es interno, como el motor. -->

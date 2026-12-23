@@ -5,11 +5,10 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>
 /// Escala: con decenas de miles en cola, planificar, pedir la lista y contarla no se congela. <c>XPRESS_SCALE_FILES</c> cambia cuántos.
 /// </summary>
+[Trait("Category", "Speed")]
 public sealed class ListScaleScenarios
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private static bool RunningInCi => string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase);
 
     private static int Files => int.TryParse(Environment.GetEnvironmentVariable("XPRESS_SCALE_FILES"), out var n) ? n : 10_000;
 
@@ -56,9 +55,8 @@ public sealed class ListScaleScenarios
             + $"contar {count.TotalMilliseconds:0.00} ms, foto {photo.TotalMilliseconds:0.00} ms");
         Assert.True(photo < TimeSpan.FromMilliseconds(50), $"Foto: {photo.TotalMilliseconds:0} ms");
 
-        // Límites holgados para una máquina de CI lenta.
         Assert.True(plan < TimeSpan.FromSeconds(15), $"Planificar: {plan.TotalSeconds:0.0} s");
-        if (!RunningInCi) Assert.True(copy < TimeSpan.FromSeconds(120), $"Copiar: {copy.TotalSeconds:0.0} s");
+        Assert.True(copy < TimeSpan.FromSeconds(120), $"Copiar: {copy.TotalSeconds:0.0} s");
         Assert.True(work < TimeSpan.FromMilliseconds(100), $"Lista: {work.TotalMilliseconds:0} ms");
         Assert.True(isolated < TimeSpan.FromMilliseconds(100), $"Lista aislado: {isolated.TotalMilliseconds:0} ms");
         Assertions.NoPartials(a.Path);

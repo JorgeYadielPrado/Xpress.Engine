@@ -106,7 +106,7 @@ interfaz decide por él, nunca buscando palabras en `message`.
   sin trabajo no cuenta, pero tampoco la reinicia.
 - Lo de un solo sistema (P/Invoke, APIs de Windows) va solo en `Platforms/<Sistema>/`.
 
-Cualquier cambio en el motor pasa la batería completa antes de darse por bueno: una vez (dos como mucho), en net11.
+Cualquier cambio en el motor pasa la batería completa antes de darse por bueno: una vez (dos como mucho).
 
 ## Reglas de código
 
@@ -144,7 +144,7 @@ dotnet build Xpress.Engine.slnx
 ```
 
 ```bash
-dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=net11.0
+dotnet test tests/Xpress.Engine.Copy.Tests
 ```
 
 ```bash

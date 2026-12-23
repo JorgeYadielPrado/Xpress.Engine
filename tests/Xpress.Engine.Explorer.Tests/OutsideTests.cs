@@ -293,7 +293,7 @@ public sealed class OutsideTests(ITestOutputHelper output)
     }
 
     /// <summary>Observar no puede frenar la copia.</summary>
-    [Fact]
+    [Fact, Trait("Category", "Speed")]
     public async Task Copying_thousands_of_small_files_takes_the_same_watched_or_not()
     {
         async Task<TimeSpan> TimeAsync(bool watched)

@@ -50,8 +50,9 @@ public sealed class JobProgressScenarios
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         await using var engine = Engines.Create(new EngineSetup { SharedChunk = 64 * 1024, Tap = new IoTap { BeforeWrite = () => Task.Delay(5, Ct) } });
-        var other = engine.Copy([src.File("otro.bin", 2_000_000, seed: 2)], [await engine.AddTargetAsync(dst.Path)]);
-        var job = engine.Copy([src.File("a.bin", 4_000_000)], [await engine.AddTargetAsync(dst.Path)]);
+        var target = await engine.AddTargetAsync(dst.Path);
+        var other = engine.Copy([src.File("otro.bin", 2_000_000, seed: 2)], [target]);
+        var job = engine.Copy([src.File("a.bin", 4_000_000)], [target]);
         var seen = new List<JobShown>();
         while (!job.Completion.IsCompleted)
         {

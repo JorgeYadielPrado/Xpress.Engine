@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Tres runners a la vez (el motor en net11, en net10 y lo demás): en uno solo y en serie eran ~10 min.
+  # Dos runners a la vez (el motor y lo demás): en uno solo y en serie eran ~10 min.
   tests:
     name: Tests en Windows · ${{ matrix.name }}
     runs-on: windows-latest
@@ -25,30 +25,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: motor net11
+          - name: motor
             part: copy
-            tfm: net11.0
-          - name: motor net10
-            part: copy
-            tfm: net10.0
           - name: resto
             part: rest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          # El motor compila para net10 (LTS) y net11: hacen falta los dos entornos.
-          dotnet-version: |
-            10.0.x
-            11.0.x
+          dotnet-version: '11.0.x'
       # Los tests escriben miles de ficheros reales en carpetas temporales: sin esto, el antivirus
       # revisa cada uno. Solo en esta máquina de la CI, que se borra al terminar.
       - name: Excluir del antivirus las carpetas de los tests
         shell: pwsh
         run: Add-MpPreference -ExclusionPath $env:TEMP, $env:RUNNER_TEMP, $env:GITHUB_WORKSPACE
+      # Fuera las que miden tiempos (Speed): en una máquina compartida no dicen nada. Se pasan en un equipo de verdad.
       - name: Tests del motor
         if: ${{ matrix.part == 'copy' }}
-        run: dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=${{ matrix.tfm }} --blame-hang --blame-hang-timeout 5m --logger "trx;LogFileName=copy.trx" --results-directory results
+        run: dotnet test tests/Xpress.Engine.Copy.Tests --filter "Category!=Speed" --blame-hang --blame-hang-timeout 5m --logger "trx;LogFileName=copy.trx" --results-directory results
       - name: Los tests más lentos
         if: ${{ matrix.part == 'copy' && !cancelled() }}
         shell: pwsh
@@ -63,7 +57,7 @@ jobs:
         run: dotnet test tests/Xpress.Engine.Devices.Tests --blame-hang --blame-hang-timeout 5m
       - name: Tests del explorador
         if: ${{ matrix.part == 'rest' && !cancelled() }}
-        run: dotnet test tests/Xpress.Engine.Explorer.Tests --blame-hang --blame-hang-timeout 5m
+        run: dotnet test tests/Xpress.Engine.Explorer.Tests --filter "Category!=Speed" --blame-hang --blame-hang-timeout 5m
       - name: Tests del observador
         if: ${{ matrix.part == 'rest' && !cancelled() }}
         run: dotnet test tests/Xpress.Engine.Observer.Tests --blame-hang --blame-hang-timeout 5m

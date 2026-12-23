@@ -9,6 +9,7 @@ public sealed class Alone;
 
 /// <summary>Que mirar y borrar mucho no tarde. Con holgura: solo salta si algo se tuerce de verdad.</summary>
 [Collection(nameof(Alone))]
+[Trait("Category", "Speed")]
 public sealed class SpeedTests(ITestOutputHelper output)
 {
     [Fact]

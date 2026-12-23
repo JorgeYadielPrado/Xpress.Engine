@@ -100,7 +100,7 @@ dotnet build Xpress.Engine.slnx
 ```
 
 ```bash
-dotnet test tests/Xpress.Engine.Copy.Tests -p:TestTfm=net11.0
+dotnet test tests/Xpress.Engine.Copy.Tests
 ```
 
 Las pruebas copian de verdad en carpetas temporales y comprueban el resultado byte a byte.

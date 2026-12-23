@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Copy</RootNamespace>
-    <TargetFramework></TargetFramework>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Motor de copia multi-destino.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Todo es interno: se documenta el parámetro que lo necesita, no todos. -->

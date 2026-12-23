@@ -9,6 +9,7 @@ namespace Xpress.Engine.Copy.Tests.Performance;
 /// ciclo de mensajes que tendrá cada fichero) con lo que el motor copia de verdad con muchos ficheros pequeños, el caso que más
 /// mensajes genera. Tiene que sobrar holgura de sobra.
 /// </summary>
+[Trait("Category", "Speed")]
 public sealed class CoordinatorGateTests(ITestOutputHelper output)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

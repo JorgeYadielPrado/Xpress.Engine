@@ -148,7 +148,7 @@ public sealed class HistoryScenarios
     }
 
     // Asegurar cada línea en el disco hacía la copia de pequeños trece veces más lenta.
-    [Fact]
+    [Fact, Trait("Category", "Speed")]
     public async Task It_does_not_slow_down_many_small_files()
     {
         using var src = new TempDir("src");

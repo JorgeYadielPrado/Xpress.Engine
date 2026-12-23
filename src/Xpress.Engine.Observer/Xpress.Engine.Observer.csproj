@@ -2,8 +2,6 @@
   <!-- Enterarse de lo que cambian otros programas en unas carpetas. No conoce ni el motor ni el explorador: solo la BCL. -->
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Observer</RootNamespace>
-    <TargetFramework></TargetFramework>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Todo es interno, como el motor. -->

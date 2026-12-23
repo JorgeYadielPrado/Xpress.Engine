@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Devices</RootNamespace>
-    <!-- net10 (LTS) y net11: el motor solo usa la BCL común a las dos. -->
-    <TargetFramework></TargetFramework>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Los dispositivos de cada sistema: qué hay conectado, qué es cada uno y cómo se habla con un celular.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Todo es interno: la única puerta es la API del servidor. -->
