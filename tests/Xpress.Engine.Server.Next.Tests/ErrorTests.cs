@@ -32,6 +32,22 @@ public sealed class ErrorTests
         await FailsAsync(503, "TargetMissing", null, server.PostAsync("targets", new { path = Path.Combine(dst.Path, "falta") }));
     }
 
+    [Theory]
+    [InlineData("""{ "mode": "copy" }""", "paths: Falta. targets: Falta.")]
+    [InlineData("""{ "paths": ["a"] }""", "targets: Falta.")]
+    [InlineData("""{ "paths": null, "targets": [1] }""", "paths: No es válido.")]
+    [InlineData("""{ "paths": ["a"], "targets": ["uno"] }""", "targets[0]: No es válido.")]
+    [InlineData("""{ "paths": ["a"], "targets": [1], "mode": "nada" }""", "mode: No es válido.")]
+    [InlineData("""{ roto""", null)]
+    [InlineData("", null)]
+    public async Task A_bad_request_says_which_field_is_wrong(string body, string? fields)
+    {
+        await using var server = await TestServer.StartAsync();
+        var (status, error) = await server.PostTextAsync("copies", body, "application/json");
+        Assert.Equal((400, "InvalidRequest"), (status, (string)error!["code"]!));
+        Assert.Equal(fields, error["fields"] is { } wrong ? string.Join(' ', wrong.AsObject().Select(f => $"{f.Key}: {f.Value}")) : null);
+    }
+
     [Fact]
     public async Task What_nobody_expected_says_nothing_of_the_inside_and_the_server_goes_on()
     {

@@ -16,12 +16,23 @@ internal enum ErrorCode
     Unexpected,
 }
 
+/// <summary>Lo que le pasa a un dato de la petición. Su texto está con los demás.</summary>
+internal enum FieldProblem
+{
+    FieldMissing,
+    FieldInvalid,
+}
+
 /// <summary>Los errores del servidor con su código HTTP y su texto, en el idioma del motor.</summary>
 internal sealed class ServerTexts(CopyEngine engine)
 {
     private static readonly ResourceManager Strings = new("Xpress.Engine.Server.Next.Resources.Strings", typeof(ServerTexts).Assembly);
 
-    public Error Error(ErrorCode code) => new(StatusOf(code), code.ToString(), Strings.GetString(code.ToString(), engine.Culture) ?? code.ToString());
+    public Error Error(ErrorCode code) => new(StatusOf(code), code.ToString(), Find(code.ToString()));
+
+    public string Text(FieldProblem problem) => Find(problem.ToString());
+
+    private string Find(string key) => Strings.GetString(key, engine.Culture) ?? key;
 
     private static int StatusOf(ErrorCode code) => code switch
     {

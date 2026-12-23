@@ -523,6 +523,15 @@
           },
           "message": {
             "type": "string"
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },

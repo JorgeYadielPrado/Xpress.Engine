@@ -7,7 +7,8 @@ namespace Xpress.Engine.Server.Next.Shared;
 /// <param name="Status">Su código HTTP: va en la respuesta, no en el JSON.</param>
 /// <param name="Code">Fijo, para decidir.</param>
 /// <param name="Message">El texto, en el idioma del motor, para enseñarlo.</param>
-internal sealed record Error([property: JsonIgnore] int Status, string Code, string Message);
+/// <param name="Fields">Los datos de la petición que están mal, con lo que le pasa a cada uno.</param>
+internal sealed record Error([property: JsonIgnore] int Status, string Code, string Message, IReadOnlyDictionary<string, string>? Fields = null);
 
 /// <summary>Lo que tiene todo resultado, traiga datos o no.</summary>
 internal interface IResultWithError

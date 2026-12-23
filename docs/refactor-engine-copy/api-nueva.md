@@ -25,6 +25,7 @@ Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.
    y una prueba falla si cambia sin querer. De él se generan los tipos de la app.
 5. **Una sola respuesta para todo**, el `Result`: `{ ok: true, data }`, o `{ ok: true }` si no hay nada que dar, o
    `{ ok: false, error: { code, message } }`. La app mira `ok` y decide por `code`; `message` es el texto traducido.
+   Si es un dato de la petición, `error.fields` dice cuál y qué le pasa: `{ "paths": "Falta." }`.
    200 si va bien; 400 petición mal hecha, 404 no existe, 409 ahora no se puede, 500 algo que nadie previó, 503 el dispositivo no está o no contesta.
    La única excepción es el canal `/live`: sus avisos van sin envolver.
 6. **Lo que tarda no hace esperar:** contesta con su id, y se sigue por el canal.
