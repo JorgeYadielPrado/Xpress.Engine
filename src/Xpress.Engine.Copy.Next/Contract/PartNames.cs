@@ -14,6 +14,9 @@ internal static class PartNames
     /// <summary>Un parcial nuevo para <paramref name="destination"/>, propio de este intento.</summary>
     public static string For(string destination) => $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{Extension}";
 
+    /// <summary>El de un aparato que no puede tener dos intentos a la vez (un celular): siempre el mismo, y el nuevo sustituye al de antes.</summary>
+    public static string Fixed(string destination) => destination + Extension;
+
     /// <summary>Si es un parcial, de quien sea: no se copia ni se recuerda.</summary>
     public static bool IsPart(string path) => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
 

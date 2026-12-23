@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
@@ -18,7 +19,7 @@ internal sealed class AddShare : IEndpoint
     private static async Task<Result<List<ShareView>>> HandleAsync(Request request, NetworkShares shares, CopyErrors errors)
     {
         var path = Path.TrimEndingDirectorySeparator(request.Path.Trim());
-        if (path.Contains("://", StringComparison.Ordinal)) return errors.ShareIsAddress;
+        if (DevicePath.IsAddress(path)) return errors.ShareIsAddress;
         if (!Path.IsPathFullyQualified(path)) return errors.ShareNotFull;
         if (File.Exists(path)) return errors.ShareIsFile;
         if (!await shares.AddAsync(path)) return errors.ShareExists;

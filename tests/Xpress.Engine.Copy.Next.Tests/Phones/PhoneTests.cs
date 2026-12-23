@@ -1,5 +1,3 @@
-using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
-using Xpress.Engine.Copy.Tests;
 using static Xpress.Engine.Copy.Next.Tests.Phones.PhoneKit;
 
 namespace Xpress.Engine.Copy.Next.Tests.Phones;
@@ -22,7 +20,7 @@ public sealed class PhoneTests
     }
 
     [Fact]
-    public async Task It_keeps_the_contract_of_a_driver() => Assert.Empty(await DriverContract.BrokenAsync(() => new OldDriver(Phone())));
+    public async Task It_keeps_the_contract_of_a_driver() => Assert.Empty(await DriverContract.BrokenAsync(() => Phone()));
 
     [Theory]
     [InlineData(600_000)]
@@ -35,7 +33,7 @@ public sealed class PhoneTests
         var phone = Phone();
         await using var engine = NewEngine();
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         var disk = await engine.AddTargetAsync(dst.Path);
 
         var result = await engine.Copy([show], [target, disk]).Ends();
@@ -56,7 +54,7 @@ public sealed class PhoneTests
         var show = Show(src, 3, 50_000);
         var phone = Phone();
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         Assert.Equal(3, (await engine.Copy([show], [target]).Ends()).Completed);
         Assert.Equal((0, 3), (await engine.Copy([show], [target]).Ends()) is var again ? (again.Completed, again.Skipped) : default);
         Assert.Equal(3, (await target.RefreshAsync()).Files);
@@ -70,7 +68,7 @@ public sealed class PhoneTests
         var show = Show(src, 4, 1_000_000);
         var phone = Phone();
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         var reached = Once(phone, 256 * 1024, 1, () => { });
         var job = engine.Copy([show], [target]);
         await reached.WaitAsync(Limit, Ct);
@@ -91,7 +89,7 @@ public sealed class PhoneTests
         var show = Show(src, 4, 600_000);
         var phone = Phone();
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         await Once(phone, 128 * 1024, 1, () => target.Pause(now ? PauseAt.Now : PauseAt.NextFile), engine.Copy([show], [target]), async job =>
         {
             await UntilAsync(target.IsPausedAsync, "en pausa");
@@ -115,7 +113,7 @@ public sealed class PhoneTests
         var phone = Phone();
         await using var engine = NewEngine();
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         var disk = await engine.AddTargetAsync(dst.Path);
         _ = Once(phone, 256 * 1024, 2, phone.Unplug);
         var job = engine.Copy([show], [target, disk]);
@@ -141,17 +139,17 @@ public sealed class PhoneTests
         var show = Show(src, 4, 600_000);
         var phone = Phone();
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         _ = Once(phone, 128 * 1024, 1, phone.Unplug);
         var job = engine.Copy([show], [target]);
         await UntilAsync(async () => !await target.IsConnectedAsync(), "desconectado");
 
         phone.MarkerBusy = true;
         phone.Plug();
-        var refused = await Assert.ThrowsAsync<ReasonException>(() => engine.AddTargetAsync(new OldDriver(phone), Small));
+        var refused = await Assert.ThrowsAsync<ReasonException>(() => engine.AddTargetAsync(phone, Small));
         Assert.Equal(ReasonCode.MarkerUnreadable, refused.Code);
         phone.MarkerBusy = false;
-        var again = new OldDriver(phone);
+        var again = new OtherConnection(phone);
         Assert.Equal(target, await engine.AddTargetAsync(again, Small));
 
         Assert.Equal(4, (await job.Ends()).Completed);
@@ -169,7 +167,7 @@ public sealed class PhoneTests
         var phone = Phone();
         await using var engine = NewEngine();
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         await engine.Copy([show], [target]).Ends();
         phone.MarkerBusy = true;
         await Task.Delay(500, Ct);   // unas diez miradas
@@ -187,7 +185,7 @@ public sealed class PhoneTests
         phone.GoneOnOpen = 5;
         await using var engine = NewEngine();
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         Assert.Equal(3, (await engine.Copy([show], [target]).Ends()).Completed);
         Assert.Contains(log.OfType<TargetDisconnected>(), d => d.TargetId == target.Id);
         Assert.Empty(log.OfType<FileRetrying>());
@@ -202,7 +200,7 @@ public sealed class PhoneTests
         var phone = Phone();
         await using var engine = NewEngine(stall: TimeSpan.FromMilliseconds(400), probe: TimeSpan.FromMilliseconds(200));
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         _ = Once(phone, 128 * 1024, 1, phone.Hang);
         var job = engine.Copy([show], [target]);
         await UntilAsync(() => log.OfType<FileRetrying>().Any(r => r.Code == ReasonCode.Stalled), "no contesta: se suelta y se reintenta");
@@ -216,10 +214,10 @@ public sealed class PhoneTests
     public async Task What_it_cannot_do_is_refused_when_adding_it()
     {
         await using var engine = NewEngine();
-        await Assert.ThrowsAsync<ArgumentException>(() => engine.AddTargetAsync(new OldDriver(Phone()), Small with { Read = ReadMode.Shared }));
-        await Assert.ThrowsAsync<ArgumentException>(() => engine.AddTargetAsync(new OldDriver(Phone()), Small with { WriteMode = WriteMode.Unbuffered }));
+        await Assert.ThrowsAsync<ArgumentException>(() => engine.AddTargetAsync(Phone(), Small with { Read = ReadMode.Shared }));
+        await Assert.ThrowsAsync<ArgumentException>(() => engine.AddTargetAsync(Phone(), Small with { WriteMode = WriteMode.Unbuffered }));
         Assert.Empty(await engine.TargetsAsync());
-        var target = await engine.AddTargetAsync(new OldDriver(Phone()));
+        var target = await engine.AddTargetAsync(Phone());
         await Assert.ThrowsAsync<ArgumentException>(() => target.SetWriteModeAsync(WriteMode.Unbuffered));
     }
 
@@ -231,7 +229,7 @@ public sealed class PhoneTests
         var show = Show(src, 3, 200_000);
         var phone = Phone();
         await using var engine = NewEngine();
-        CopyTarget[] targets = [await engine.AddTargetAsync(new OldDriver(phone), Small), await engine.AddTargetAsync(dst.Path)];
+        CopyTarget[] targets = [await engine.AddTargetAsync(phone, Small), await engine.AddTargetAsync(dst.Path)];
         var log = Log(engine);
         var result = await engine.Copy([show], targets, new CopyOptions { Move = new MoveOptions() }).Ends();
         Assert.Empty(log.OfType<SourceKept>());
@@ -248,7 +246,7 @@ public sealed class PhoneTests
         var phone = Phone();
         phone.Lost = path => path.StartsWith("Show/", StringComparison.Ordinal);
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         var result = await engine.Copy([show], [target], new CopyOptions { Move = new MoveOptions() }).Ends();
         Assert.Equal((0, 1), (result.SourcesRemoved, result.SourcesKept));
         Assert.Single(Assertions.Files(src.Path));
@@ -264,7 +262,7 @@ public sealed class PhoneTests
         SavedSession saved;
         await using (var first = NewEngine())
         {
-            var target = await first.AddTargetAsync(new OldDriver(phone), Small);
+            var target = await first.AddTargetAsync(phone, Small);
             _ = Once(phone, 128 * 1024, 1, phone.Unplug);
             first.Copy([show], [target]);
             await UntilAsync(async () => !await target.IsConnectedAsync(), "desconectado");
@@ -278,7 +276,7 @@ public sealed class PhoneTests
         Assert.False(await restored.IsConnectedAsync());
 
         phone.Plug();
-        Assert.Equal(restored, await engine.AddTargetAsync(new OldDriver(phone), Small));
+        Assert.Equal(restored, await engine.AddTargetAsync(phone, Small));
         var result = await job.Ends();
         Assert.Equal((0, 0), (result.Failed, result.Cancelled));
         await UntilAsync(() => !HasPartials(phone.Files), "sin parciales");
@@ -293,7 +291,7 @@ public sealed class PhoneTests
         var show = Show(src, 4, 300_000);
         var phone = Phone(capacity: 700_000);
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(phone), Small);
+        var target = await engine.AddTargetAsync(phone, Small);
         var result = await engine.Copy([show], [target]).Ends();
         Assert.Equal((2, 2, 0), (result.Completed, result.NoRoom, result.Failed));
         Assert.Equal(2, (await target.NoRoom.ItemsAsync()).Count);
@@ -317,5 +315,28 @@ public sealed class PhoneTests
     {
         await Once(phone, written, files, act).WaitAsync(Limit, Ct);
         await then(job);
+    }
+
+    /// <summary>El mismo celular, por otra conexión.</summary>
+    private sealed class OtherConnection(ITargetDriver phone) : ITargetDriver
+    {
+        private int _started;
+
+        public int Started => Volatile.Read(ref _started);
+        public string Root => phone.Root;
+        public DriverAbilities Can => phone.Can;
+        public bool RootExists() => phone.RootExists();
+        public bool Responds() => phone.Responds();
+        public long? FreeSpace() => phone.FreeSpace();
+        public IReadOnlyList<DriverFile?> Stat(IReadOnlyList<string> paths) => phone.Stat(paths);
+        public bool DeletePart(string path) => phone.DeletePart(path);
+        public bool TryReadMarker(out Guid? session) => phone.TryReadMarker(out session);
+        public void WriteMarker(Guid session) => phone.WriteMarker(session);
+
+        public IDriverPart Start(DriverWrite write, Action<string> left)
+        {
+            Interlocked.Increment(ref _started);
+            return phone.Start(write, left);
+        }
     }
 }

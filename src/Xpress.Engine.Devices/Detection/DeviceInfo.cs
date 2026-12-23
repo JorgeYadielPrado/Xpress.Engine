@@ -1,9 +1,9 @@
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 
 namespace Xpress.Engine.Devices;
 
 /// <summary>Qué es un dispositivo para un copiador. Decide estructura, lectura y escritura; nunca se adivina por tamaño.</summary>
-public enum DeviceKind
+internal enum DeviceKind
 {
     /// <summary>El disco del sistema.</summary>
     Boot,
@@ -20,7 +20,7 @@ public enum DeviceKind
 }
 
 /// <summary>Por dónde está conectado el disco físico. Es informativo: el tipo ya está en <see cref="DeviceKind"/>.</summary>
-public enum DeviceBus
+internal enum DeviceBus
 {
     /// <summary>No se sabe.</summary>
     Unknown,
@@ -70,7 +70,7 @@ public enum DeviceBus
 /// <param name="FreeBytes">Espacio libre disponible, en bytes.</param>
 /// <param name="Model">Fabricante y modelo del disco, si se conocen.</param>
 /// <param name="Identity">Datos para que el engine reconozca el dispositivo si vuelve con otra ruta.</param>
-public sealed record DeviceInfo(
+internal sealed record DeviceInfo(
     string Id,
     string Root,
     string? Label,

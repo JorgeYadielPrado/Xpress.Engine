@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices.Phones;
 
 namespace Xpress.Engine.Devices.Tests;
@@ -289,7 +289,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 return true;
             }
             if (phone.RefusesDeletes || phone.NoRecursiveDelete && phone._objects.Values.Any(o => o.Parent == objectId))
-                throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefusedItem);   // lo que da WindowsMtp con S_FALSE
+                throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneDeleteRefusedItem);   // lo que da WindowsMtp con S_FALSE
             var gone = new Queue<string>([objectId]);
             while (gone.TryDequeue(out var id))
             {

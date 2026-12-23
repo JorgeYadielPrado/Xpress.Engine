@@ -41,7 +41,7 @@ public sealed partial class ExplorerArchitectureTests
         var sources = Sources("Xpress.Engine.Explorer").ToList();
         Assert.NotEmpty(sources);
         Assert.Empty(sources.Where(f => !f.Name.StartsWith("Devices/", StringComparison.Ordinal) && DiskUse().IsMatch(f.Text)).Select(f => f.Name));
-        Assert.Empty(sources.Where(f => f.Text.Count(c => c == '\n') > 250 || f.Text.Contains("partial class", StringComparison.Ordinal)).Select(f => f.Name));
+        Assert.Empty(sources.Where(f => f.Text.Count(c => c == '\n') > 250 || !RecycleBin(f.Name) && f.Text.Contains("partial class", StringComparison.Ordinal)).Select(f => f.Name));
         Assert.Empty(typeof(FileExplorer).Assembly.GetTypes().Where(t => t.IsClass && t.GetMethod("<Clone>$") is null)
             .Where(t => t.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Any(c => c.GetParameters().Length > 5)).Select(t => t.Name));
     }
@@ -50,9 +50,12 @@ public sealed partial class ExplorerArchitectureTests
     public void Only_file_path_splits_and_joins_paths()
     {
         // El sistema no sabe partir una dirección («mtp://…»): «Path» solo vale en un disco de este equipo.
-        var others = Sources("Xpress.Engine.Explorer").Where(f => f.Name != "FilePath.cs" && !f.Name.StartsWith("Devices/Local", StringComparison.Ordinal) && PathUse().IsMatch(f.Text)).Select(f => f.Name);
+        var others = Sources("Xpress.Engine.Explorer").Where(f => f.Name != "FilePath.cs" && !RecycleBin(f.Name) && !f.Name.StartsWith("Devices/Local", StringComparison.Ordinal) && PathUse().IsMatch(f.Text)).Select(f => f.Name);
         Assert.Empty(others);
     }
+
+    // Las papeleras llaman al sistema (LibraryImport pide «partial») y solo valen en un disco de este equipo.
+    private static bool RecycleBin(string name) => name.StartsWith("Devices/RecycleBins/", StringComparison.Ordinal);
 
     [GeneratedRegex(@"(?<!\w)Path\.(Combine|Join|GetDirectoryName|GetFileName|GetFullPath|GetRelativePath|GetPathRoot)\(")]
     private static partial Regex PathUse();

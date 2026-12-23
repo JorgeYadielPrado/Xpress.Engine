@@ -1,4 +1,3 @@
-using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using System.Collections.Concurrent;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Tests;
@@ -24,7 +23,7 @@ public sealed class RealPhoneDriverTests
             RetryInterval = TimeSpan.Zero,
         };
         provider.Refresh();
-        return (provider, (MtpTargetDriver)provider.DriverFor(FakeMtpPhone.Root)!);
+        return (provider, provider.DriverFor(FakeMtpPhone.Root)!);
     }
 
     private static void Ok(string show, FakeMtpPhone phone)
@@ -43,7 +42,7 @@ public sealed class RealPhoneDriverTests
     }
 
     [Fact]
-    public async Task It_keeps_the_contract_of_a_driver() => Assert.Empty(await DriverContract.BrokenAsync(() => new OldDriver(Connect(new FakeMtpPhone()).Driver)));
+    public async Task It_keeps_the_contract_of_a_driver() => Assert.Empty(await DriverContract.BrokenAsync(() => Connect(new FakeMtpPhone()).Driver));
 
     [Fact]
     public async Task It_gets_every_file_and_the_list_never_asks_it_meanwhile()
@@ -54,7 +53,7 @@ public sealed class RealPhoneDriverTests
         phone.Put("Show/e0.bin", [1, 2, 3]);   // uno de antes: se cambia por el nuevo
         var (provider, driver) = Connect(phone);
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
+        var target = await engine.AddTargetAsync(driver, Small);
         var opened = phone.Opened;
         var job = engine.Copy([show], [target]);
         while (!job.Completion.IsCompleted)
@@ -83,7 +82,7 @@ public sealed class RealPhoneDriverTests
         var (_, driver) = Connect(phone, phoneWait: TimeSpan.FromMilliseconds(100));
         await using var engine = NewEngine();
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
+        var target = await engine.AddTargetAsync(driver, Small);
         var lease = explorer ? driver.Phone.Enter(FakeMtpPhone.PnpId, Limit) : null;
         var job = engine.Copy([show], [target]);
         if (explorer)
@@ -107,7 +106,7 @@ public sealed class RealPhoneDriverTests
         var phone = new FakeMtpPhone();
         var (_, driver) = Connect(phone);
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
+        var target = await engine.AddTargetAsync(driver, Small);
         phone.BeforeWrite = Once(phone, 256 * 1024, 1, target.Cancel);
         var result = await engine.Copy([show], [target]).Ends();
         Assert.True(result.Cancelled > 0);
@@ -126,7 +125,7 @@ public sealed class RealPhoneDriverTests
         var (provider, driver) = Connect(phone);
         await using var engine = NewEngine();
         var log = Log(engine);
-        var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
+        var target = await engine.AddTargetAsync(driver, Small);
         phone.BeforeWrite = Once(phone, 256 * 1024, 2, phone.Unplug);
         var job = engine.Copy([show], [target]);
         await UntilAsync(async () => !await target.IsConnectedAsync(), "desconectado");
@@ -148,7 +147,7 @@ public sealed class RealPhoneDriverTests
         var phone = new FakeMtpPhone();
         var (_, driver) = Connect(phone, watchdog: TimeSpan.FromMilliseconds(400));
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
+        var target = await engine.AddTargetAsync(driver, Small);
         phone.BeforeWrite = Once(phone, 128 * 1024, 1, phone.Hang);
         Assert.Equal((3, 0), (await engine.Copy([show], [target]).Ends()) is var r ? (r.Completed, r.Failed) : default);
         await UntilAsync(() => !HasPartials(phone.Files), "sin parciales");
@@ -167,7 +166,7 @@ public sealed class RealPhoneDriverTests
         phone.Put("Fotos/mia.jpg", [9]);
         var (_, driver) = Connect(phone);
         await using var engine = NewEngine();
-        var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
+        var target = await engine.AddTargetAsync(driver, Small);
         var options = new CopyOptions { Mode = CopyMode.Mirror };
         var plan = Assert.Single(await engine.Preview.PlanSyncAsync([show], [target], options, Ct));
         Assert.Equal(2, plan.Delete.Count);

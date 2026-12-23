@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Explorer.Devices.RecycleBins;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.ClientPage;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Explorer;
@@ -70,7 +71,7 @@ internal static class CopyModule
         services.GetRequiredService<SavedSessions>().TakePrevious(options.SessionMarkerValidity);
         return CopyEngine.Create(options with { JournalPath = folders.Session, HistoryDir = folders.History }, new EngineServices
         {
-            RecycleBin = new SystemRecycleBin(),
+            RecycleBin = SystemRecycleBin.Current,
             Throttle = services.GetRequiredService<CopyModuleOptions>().Throttle,
         });
     }
@@ -81,7 +82,7 @@ internal static class CopyModule
         var explorer = settings.Current.Explorer;
         return new FileExplorer(services.GetRequiredService<CopyEngine>(), new ExplorerOptions
         {
-            RecycleBin = new SystemRecycleBin(),
+            RecycleBin = SystemRecycleBin.Current,
             Views = explorer.ToViews(),
             TypeOf = root => devices.KindAt(root) switch { DeviceKind.Memory => DeviceType.Memory, DeviceKind.Phone => DeviceType.Phone, _ => DeviceType.Disk },
             TargetFor = root => settings.Current.ForPasting(devices.KindAt(root)),

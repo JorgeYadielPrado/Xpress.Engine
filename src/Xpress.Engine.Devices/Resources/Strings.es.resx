@@ -8,4 +8,23 @@
   <data name="ShareNotResponding" xml:space="preserve"><value>No responde</value></data>
   <data name="PhoneStorageName" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="PhoneDefaultName" xml:space="preserve"><value>Celular</value></data>
+  <data name="PhoneNoResponse" xml:space="preserve"><value>MTP: el teléfono no respondió y se canceló la operación.</value></data>
+  <data name="PhoneNotAFolder" xml:space="preserve"><value>MTP: «{0}» es un fichero, no una carpeta.</value></data>
+  <data name="PhoneUploadClosed" xml:space="preserve"><value>MTP: la subida ya está cerrada.</value></data>
+  <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: escritura en {0} tras {1} bytes.</value></data>
+  <data name="PhoneNotSaved" xml:space="preserve"><value>MTP: el teléfono no guardó «{0}».</value></data>
+  <data name="PhoneFolderMissing" xml:space="preserve"><value>MTP: no está la carpeta «{0}».</value></data>
+  <data name="PhoneNameTaken" xml:space="preserve"><value>MTP: ya hay algo llamado «{0}».</value></data>
+  <data name="PhoneCreateFailed" xml:space="preserve"><value>MTP: no se pudo crear «{0}»: {1}</value></data>
+  <data name="PhoneFolderNotCreated" xml:space="preserve"><value>MTP: el teléfono no creó la carpeta «{0}».</value></data>
+  <data name="PhoneRenameSameFolder" xml:space="preserve"><value>MTP: solo se puede renombrar dentro de la misma carpeta.</value></data>
+  <data name="PhoneItemMissing" xml:space="preserve"><value>MTP: no está «{0}».</value></data>
+  <data name="PhoneRenameFailed" xml:space="preserve"><value>MTP: no se pudo renombrar «{0}»: {1}</value></data>
+  <data name="PhoneRootNotDeletable" xml:space="preserve"><value>MTP: la raíz no se borra.</value></data>
+  <data name="PhoneDeleteRefused" xml:space="preserve"><value>MTP: el teléfono no dejó borrar «{0}».</value></data>
+  <data name="PhoneDeleteFailed" xml:space="preserve"><value>MTP: no se pudo borrar «{0}»: {1}</value></data>
+  <data name="PhoneDeleteRefusedItem" xml:space="preserve"><value>MTP: el teléfono no dejó borrarlo.</value></data>
+  <data name="PhoneFolderNotReturned" xml:space="preserve"><value>MTP: el teléfono no devolvió la carpeta «{0}».</value></data>
+  <data name="PhoneRenameRefused" xml:space="preserve"><value>MTP: el teléfono no deja renombrar a «{0}».</value></data>
+  <data name="PhoneDataRejected" xml:space="preserve"><value>MTP: el teléfono no aceptó los datos.</value></data>
 </root>

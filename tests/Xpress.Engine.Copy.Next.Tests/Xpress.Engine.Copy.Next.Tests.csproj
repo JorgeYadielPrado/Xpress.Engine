@@ -16,10 +16,8 @@
     <ProjectReference Include="../../src/Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
     <!-- El motor viejo: el oráculo del arnés diferencial (Oracle/). Se quita en el corte. -->
     <ProjectReference Include="../../src/Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
-    <!-- El driver de los celulares, escrito para el motor viejo: aquí se usa por un puente (OldDriver.cs, del servidor nuevo). -->
+    <!-- El driver de los celulares, con un teléfono de mentira debajo. -->
     <ProjectReference Include="../../src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
-    <Compile Include="../Xpress.Engine.Copy.Tests/FakeMtpDriver.cs" Link="Phones/FakeMtpDriver.cs" />
     <Compile Include="../Xpress.Engine.Devices.Tests/FakeMtpPhone.cs" Link="Phones/FakeMtpPhone.cs" />
-    <Compile Include="../../src/Xpress.Engine.Server.Next/Modules/Copy/Shared/Devices/OldDriver.cs" Link="Phones/OldDriver.cs" />
   </ItemGroup>
 </Project>

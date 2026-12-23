@@ -5,4 +5,4 @@ namespace Xpress.Engine.Devices;
 /// <param name="Online">Respondió en la última revisión.</param>
 /// <param name="CheckedUtc">Cuándo se revisó por última vez; null si aún no.</param>
 /// <param name="Error">Por qué no responde, si se sabe.</param>
-public sealed record NetworkShareStatus(string Path, bool Online, DateTime? CheckedUtc, string? Error);
+internal sealed record NetworkShareStatus(string Path, bool Online, DateTime? CheckedUtc, string? Error);

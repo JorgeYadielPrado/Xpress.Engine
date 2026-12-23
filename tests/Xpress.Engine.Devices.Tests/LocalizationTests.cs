@@ -2,13 +2,12 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 
 namespace Xpress.Engine.Devices.Tests;
 
 /// <summary>
-/// Los textos de Devices salen de sus recursos en el idioma pedido, y los errores del celular llevan
-/// una razón del engine (con su código), que el engine traduce a su idioma.
+/// Los textos de Devices salen de sus recursos en el idioma pedido, y los errores del celular dicen además cuál es.
 /// </summary>
 public sealed partial class LocalizationTests
 {
@@ -52,12 +51,14 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
-    public void Phone_errors_carry_an_engine_reason_with_their_data()
+    public void Phone_errors_say_what_happened_in_text_and_in_code()
     {
-        var error = EngineErrors.Reason(m => new FileNotFoundException(m), ReasonCode.PhoneItemMissing, "DCIM/a.jpg");
-        Assert.IsType<FileNotFoundException>(error);   // el tipo se conserva: el engine lo clasifica igual
-        Assert.Equal(ReasonCode.PhoneItemMissing, EngineErrors.ReasonOf(error));
-        Assert.Equal(["DCIM/a.jpg"], EngineErrors.ArgsOf(error));
+        foreach (var culture in new[] { CultureInfo.InvariantCulture, Spanish })
+            Assert.All(Enum.GetNames<PhoneProblem>(), name => Assert.NotEqual(name, DeviceTexts.Get(name, culture)));
+        var error = DeviceTexts.Error(m => new FileNotFoundException(m), PhoneProblem.PhoneItemMissing, "DCIM/a.jpg");
+        Assert.Equal(PhoneProblem.PhoneItemMissing, DeviceTexts.ProblemOf(error));
+        Assert.Contains("DCIM/a.jpg", error.Message);
+        Assert.Null(DeviceTexts.ProblemOf(new IOException()));
     }
 
     private static Dictionary<string, string> Entries(CultureInfo culture)

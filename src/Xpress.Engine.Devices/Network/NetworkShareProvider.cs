@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 
 namespace Xpress.Engine.Devices;
 
@@ -13,7 +13,7 @@ namespace Xpress.Engine.Devices;
 /// </para>
 /// Se suma a los del sistema con <see cref="DeviceProvider.Combine"/>.
 /// </summary>
-public sealed class NetworkShareProvider : IDeviceProvider
+internal sealed class NetworkShareProvider : IDeviceProvider
 {
     private readonly Func<IReadOnlyList<string>> _shares;
     private readonly Lock _sync = new();

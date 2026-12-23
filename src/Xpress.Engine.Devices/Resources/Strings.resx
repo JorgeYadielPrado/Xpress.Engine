@@ -8,4 +8,23 @@
   <data name="ShareNotResponding" xml:space="preserve"><value>Not responding</value></data>
   <data name="PhoneStorageName" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="PhoneDefaultName" xml:space="preserve"><value>Phone</value></data>
+  <data name="PhoneNoResponse" xml:space="preserve"><value>MTP: the phone did not respond and the operation was cancelled.</value></data>
+  <data name="PhoneNotAFolder" xml:space="preserve"><value>MTP: «{0}» is a file, not a folder.</value></data>
+  <data name="PhoneUploadClosed" xml:space="preserve"><value>MTP: the upload is already closed.</value></data>
+  <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: write at {0} after {1} bytes.</value></data>
+  <data name="PhoneNotSaved" xml:space="preserve"><value>MTP: the phone did not save «{0}».</value></data>
+  <data name="PhoneFolderMissing" xml:space="preserve"><value>MTP: the folder «{0}» is not there.</value></data>
+  <data name="PhoneNameTaken" xml:space="preserve"><value>MTP: there is already something called «{0}».</value></data>
+  <data name="PhoneCreateFailed" xml:space="preserve"><value>MTP: could not create «{0}»: {1}</value></data>
+  <data name="PhoneFolderNotCreated" xml:space="preserve"><value>MTP: the phone did not create the folder «{0}».</value></data>
+  <data name="PhoneRenameSameFolder" xml:space="preserve"><value>MTP: renaming only works within the same folder.</value></data>
+  <data name="PhoneItemMissing" xml:space="preserve"><value>MTP: «{0}» is not there.</value></data>
+  <data name="PhoneRenameFailed" xml:space="preserve"><value>MTP: could not rename «{0}»: {1}</value></data>
+  <data name="PhoneRootNotDeletable" xml:space="preserve"><value>MTP: the root cannot be deleted.</value></data>
+  <data name="PhoneDeleteRefused" xml:space="preserve"><value>MTP: the phone would not delete «{0}».</value></data>
+  <data name="PhoneDeleteFailed" xml:space="preserve"><value>MTP: could not delete «{0}»: {1}</value></data>
+  <data name="PhoneDeleteRefusedItem" xml:space="preserve"><value>MTP: the phone would not delete it.</value></data>
+  <data name="PhoneFolderNotReturned" xml:space="preserve"><value>MTP: the phone did not return the folder «{0}».</value></data>
+  <data name="PhoneRenameRefused" xml:space="preserve"><value>MTP: the phone will not rename to «{0}».</value></data>
+  <data name="PhoneDataRejected" xml:space="preserve"><value>MTP: the phone did not accept the data.</value></data>
 </root>

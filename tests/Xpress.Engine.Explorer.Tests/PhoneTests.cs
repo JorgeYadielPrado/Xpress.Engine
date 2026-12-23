@@ -27,10 +27,9 @@ public sealed class PhoneTests
         {
             Provider = new MtpDeviceProvider(Phone, Phone) { IdleClose = TimeSpan.FromSeconds(2), InfoInterval = TimeSpan.Zero, RetryInterval = TimeSpan.Zero };
             Provider.Refresh();
-            var mtp = (MtpTargetDriver)Provider.DriverFor(FakeMtpPhone.Root)!;
-            Driver = new OldDriver(mtp);
+            Driver = Provider.DriverFor(FakeMtpPhone.Root)!;
             Explorer = new FileExplorer(Engine, new ExplorerOptions { Views = new DeviceViews { Phone = view ?? new DiskView() }, TargetFor = _ => Small });
-            Connect = () => Explorer.Connect(FakeMtpPhone.Root, new PhoneDevice(Root, mtp), Driver);
+            Connect = () => Explorer.Connect(FakeMtpPhone.Root, new PhoneDevice(Root, Driver), Driver);
             Connect();
         }
 
@@ -38,7 +37,7 @@ public sealed class PhoneTests
         public MtpDeviceProvider Provider { get; }
         public Action Connect { get; }
         public CopyEngine Engine { get; } = NewEngine();
-        public OldDriver Driver { get; }
+        public MtpTargetDriver Driver { get; }
         public FileExplorer Explorer { get; }
 
         /// <summary>Deja la copia parada a mitad del primer fichero hasta que se suelta.</summary>

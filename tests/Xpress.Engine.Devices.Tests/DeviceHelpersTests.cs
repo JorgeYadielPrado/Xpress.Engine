@@ -1,39 +1,7 @@
-using Xpress.Engine.Copy;
-
 namespace Xpress.Engine.Devices.Tests;
 
 public sealed class DeviceHelpersTests
 {
-    [Fact]
-    public void IsUnder_accepts_the_root_and_what_is_inside_only()
-    {
-        var root = Path.Combine(Path.GetTempPath(), "vol");
-        Assert.True(DevicePaths.IsUnder(root, root));
-        Assert.True(DevicePaths.IsUnder(Path.Combine(root, "a", "b"), root));
-        Assert.False(DevicePaths.IsUnder(root + "2", root));
-        Assert.False(DevicePaths.IsUnder(Path.GetTempPath(), root));
-    }
-
-    [Fact]
-    public async Task TargetsIn_finds_targets_inside_a_device()
-    {
-        using var dir = new TempDir();
-        var inner = Directory.CreateDirectory(Path.Combine(dir.Path, "dentro")).FullName;
-        var sibling = Directory.CreateDirectory(dir.Path + "-otro").FullName;
-        try
-        {
-            await using var engine = CopyEngine.Create();
-            var a = engine.AddTarget(inner);
-            engine.AddTarget(sibling);
-
-            Assert.Equal([a], DevicePaths.TargetsIn(engine.Targets, dir.Path));
-        }
-        finally
-        {
-            Directory.Delete(sibling, recursive: true);
-        }
-    }
-
     [Theory]
     [InlineData("msdos", "FAT32")]
     [InlineData("vfat", "FAT32")]
@@ -45,21 +13,15 @@ public sealed class DeviceHelpersTests
     public void FileSystemName_is_the_same_on_every_system(string raw, string expected) =>
         Assert.Equal(expected, VolumeRules.FileSystemName(raw));
 
-    /// <summary>
-    /// Una raíz de volumen («/», «C:\») ya acaba en separador y Trim no se lo quita: sumarle otro daba
-    /// «//» o «C:\\» y nada quedaba dentro del disco del sistema (en Windows, el lector del disco del
-    /// sistema salía como «Disco del sistema» en vez de «Este equipo»).
-    /// </summary>
+    // Una raíz («/», «C:\») ya acaba en separador: con otro más, nada quedaría dentro de ella.
     [Fact]
-    public async Task A_volume_root_contains_its_folders()
+    public void A_volume_root_contains_its_folders()
     {
         var volume = Path.GetPathRoot(Path.GetTempPath())!;
         Assert.Equal(volume, DevicePaths.WithSeparator(volume));
         Assert.Equal(Path.Combine(volume, "x") + Path.DirectorySeparatorChar, DevicePaths.WithSeparator(Path.Combine(volume, "x") + Path.DirectorySeparatorChar));
-
-        using var dir = new TempDir();
-        await using var engine = CopyEngine.Create();
-        var target = engine.AddTarget(dir.Path);
-        Assert.Contains(target, DevicePaths.TargetsIn(engine.Targets, volume));
+        Assert.True(DevicePaths.IsValidFolder(Path.GetTempPath()));
+        Assert.False(DevicePaths.IsValidFolder("mtp://serie/almacén/"));
+        Assert.False(DevicePaths.IsValidFolder("suelta"));
     }
 }

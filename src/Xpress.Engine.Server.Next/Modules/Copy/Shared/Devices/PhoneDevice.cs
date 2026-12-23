@@ -1,11 +1,11 @@
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Explorer;
 using Xpress.Engine.Explorer.Devices;
-using Old = Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
-/// <summary>El driver MTP de verdad, del contrato viejo, como un aparato del explorador. En el corte lo implementa él y esto se quita.</summary>
+/// <summary>Un celular como un aparato del explorador. Va aquí porque ni los dispositivos saben del explorador ni él de celulares.</summary>
 internal sealed class PhoneDevice(string root, MtpTargetDriver driver) : IFileDevice, IFileEditor
 {
     public DeviceTraits Traits { get; } = new() { OneThingAtATime = true, LetsRead = false, MovesAcrossFolders = false, KeepsDate = false };
@@ -16,12 +16,8 @@ internal sealed class PhoneDevice(string root, MtpTargetDriver driver) : IFileDe
 
     public Glimpse Glance(string folder)
     {
-        try
-        {
-            var seen = driver.Browse(Inside(folder));
-            return new Glimpse(ToItems(seen.Entries), IsOld: seen.FromCache);
-        }
-        catch (Exception e) when (Old.EngineErrors.ReasonOf(e) == Old.ReasonCode.TargetBusy) { return new Glimpse(null, IsBusy: true); }
+        var seen = driver.Browse(Inside(folder));
+        return new Glimpse(ToItems(seen.Entries), seen.IsOld, seen.IsBusy);
     }
 
     public Item? Look(string path) => driver.Entry(Inside(path)) is { } entry ? ToItem(entry) : null;
@@ -43,7 +39,7 @@ internal sealed class PhoneDevice(string root, MtpTargetDriver driver) : IFileDe
 
     private string Inside(string path) => FilePath.Below(root, path).Replace(Path.DirectorySeparatorChar, '/');
 
-    private IReadOnlyList<Item>? ToItems(IReadOnlyList<Old.TargetEntry>? entries) => entries is null ? null : [.. entries.Select(ToItem)];
+    private IReadOnlyList<Item>? ToItems(IReadOnlyList<DriverEntry>? entries) => entries is null ? null : [.. entries.Select(ToItem)];
 
-    private Item ToItem(Old.TargetEntry entry) => new(FilePath.Join(root, entry.Path), entry.IsFolder, entry.Length, entry.LastWriteUtc, entry.Hidden || FilePath.Name(entry.Path).StartsWith('.'));
+    private Item ToItem(DriverEntry entry) => new(FilePath.Join(root, entry.Path), entry.IsFolder, entry.Length, entry.LastWriteUtc ?? DateTime.MinValue, FilePath.Name(entry.Path).StartsWith('.'));
 }

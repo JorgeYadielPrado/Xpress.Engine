@@ -1,6 +1,5 @@
 using Xpress.Engine.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
-using OldIdentity = Xpress.Engine.Copy.DeviceIdentity;
 
 namespace Xpress.Engine.Server.Next.Tests;
 
@@ -15,7 +14,7 @@ internal sealed class FakeDevices : IDeviceProvider
 
     public FakeDevices Plug(string root, DeviceKind kind = DeviceKind.Memory, string? label = null, bool system = false)
     {
-        _all = [.. _all, new DeviceInfo(Path.GetFileName(root), root, label, kind, DeviceBus.Usb, true, system, "exFAT", 1000, 500, null, OldIdentity.Of(("VolumeSerial", Path.GetFileName(root))))];
+        _all = [.. _all, new DeviceInfo(Path.GetFileName(root), root, label, kind, DeviceBus.Usb, true, system, "exFAT", 1000, 500, null, Xpress.Engine.Copy.Next.DeviceIdentity.Of(("VolumeSerial", Path.GetFileName(root))))];
         return this;
     }
 

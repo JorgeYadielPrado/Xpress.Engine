@@ -12,7 +12,7 @@ namespace Xpress.Engine.Devices.Platforms;
 /// montar hasta que el disco se desenchufe y se vuelva a enchufar. Las rutas del sistema y el
 /// ejecutable se pueden cambiar para probarlo sin discos reales.
 /// </remarks>
-public sealed class LinuxAutoMount
+internal sealed class LinuxAutoMount
 {
     private static readonly TimeSpan MountTimeout = TimeSpan.FromSeconds(10);
 

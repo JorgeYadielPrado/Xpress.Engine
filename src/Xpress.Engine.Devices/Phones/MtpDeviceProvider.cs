@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices.Phones;
 
 namespace Xpress.Engine.Devices;
@@ -16,7 +16,7 @@ namespace Xpress.Engine.Devices;
 /// que se supo, como <see cref="NetworkShareProvider"/>.
 /// </para>
 /// </summary>
-public sealed class MtpDeviceProvider : IDeviceProvider
+internal sealed class MtpDeviceProvider : IDeviceProvider
 {
     private readonly IWpd _wpd;
     private readonly IMtpConnector? _connector;
@@ -51,7 +51,7 @@ public sealed class MtpDeviceProvider : IDeviceProvider
     /// comparten el cable (una operación a la vez). Vale aunque el teléfono no esté ahora: entonces
     /// el destino sale desconectado y se engancha al volver.
     /// </summary>
-    public ITargetDriver? DriverFor(string root)
+    public MtpTargetDriver? DriverFor(string root)
     {
         if (_connector is null || !root.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)) return null;
         var parts = root[Scheme.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);

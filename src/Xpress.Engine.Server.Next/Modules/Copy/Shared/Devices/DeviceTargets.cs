@@ -19,7 +19,7 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
         var data = new DeviceData
         {
             Kind = isolated ? Xpress.Engine.Copy.Next.DeviceKind.Memory : Xpress.Engine.Copy.Next.DeviceKind.Disk,
-            Identity = Xpress.Engine.Copy.Next.DeviceIdentity.From(info.Identity.Values),
+            Identity = info.Identity,
             Label = info.Label, Model = info.Model, Format = info.FileSystem, TotalBytes = info.TotalBytes,
         };
         var config = settings.Current.ForDevice(device.Kind);

@@ -1,10 +1,10 @@
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices.Phones;
 
 namespace Xpress.Engine.Devices;
 
 /// <summary>El explorador del teléfono: mirar, crear carpetas, renombrar y borrar, por el mismo cable que la copia.</summary>
-public sealed partial class MtpTargetDriver
+internal sealed partial class MtpTargetDriver
 {
     /// <summary>
     /// Lo que espera mirar una carpeta a que el teléfono suelte una operación corta (una sonda, otra
@@ -18,37 +18,20 @@ public sealed partial class MtpTargetDriver
     /// </summary>
     public TimeSpan EditWait { get; init; } = TimeSpan.FromMinutes(30);
 
-    /// <summary>Crear y renombrar miran el nombre con el teléfono ya cogido: nadie pregunta antes.</summary>
-    public bool ChecksNames => true;
-
-    /// <inheritdoc/>
-    public TargetListing Browse(string folder)
+    /// <summary>Lo que hay en una carpeta, sin esperar a que acabe el fichero en curso: entonces, lo último que se vio.</summary>
+    public PhoneListing Browse(string folder)
     {
         var where = Need();
-        var lease = _phone.Uploading is null ? TryEnter(where, BrowseWait) : _phone.TryEnter(where.PnpId);
-        if (lease is null)
-        {
-            // Ocupado subiendo: lo último que se vio (también lo de la copia), o que espere.
-            if (_phone.SeenAt(where.StorageId, folder) is { } seen)
-                return new TargetListing([.. seen.Entries.Where(Shown).Select(e => ToEntry(folder, e))], FromCache: true, AsOf: seen.AtUtc);
-            throw EngineErrors.Reason(ReasonCode.TargetBusy, Root, NameOf(_phone.Uploading));
-        }
-        using (lease) return new TargetListing(ListWith(lease, where, folder, recursive: false));
-    }
-
-    /// <summary>
-    /// Para el índice, que nunca es prioridad: mira solo si el teléfono está libre y nadie lo espera
-    /// (borrar, renombrar, el explorador, la copia). Si no, null: el índice lo intenta luego.
-    /// </summary>
-    public TargetListing? BrowseIfIdle(string folder)
-    {
-        var where = Need();
-        using var lease = _phone.TryEnterIdle(where.PnpId);
-        return lease is null ? null : new TargetListing(ListWith(lease, where, folder, recursive: false));
+        using var lease = _phone.Uploading is null ? TryEnter(where, BrowseWait) : _phone.TryEnter(where.PnpId);
+        if (lease is not null) return new PhoneListing(ListWith(lease, where, folder, recursive: false));
+        // Ocupado subiendo: lo último que se vio (también lo de la copia).
+        return _phone.SeenAt(where.StorageId, folder) is { } seen
+            ? new PhoneListing([.. seen.Entries.Where(Shown).Select(e => ToEntry(folder, e))], IsOld: true)
+            : new PhoneListing(null, IsBusy: true);
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false)
+    public IReadOnlyList<DriverEntry>? List(string folder, bool recursive = false, bool hidden = false)
     {
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
@@ -56,10 +39,10 @@ public sealed partial class MtpTargetDriver
     }
 
     /// <inheritdoc/>
-    public TargetEntry? Entry(string path)
+    public DriverEntry? Entry(string path)
     {
         // La raíz siempre está: no hace falta coger el teléfono (ni esperar a que termine un fichero).
-        if (path.Length == 0) return new TargetEntry("", true, 0, DateTime.MinValue);
+        if (path.Length == 0) return new DriverEntry("", true, 0, null);
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         var (folderPath, name) = Split(path);
@@ -78,19 +61,19 @@ public sealed partial class MtpTargetDriver
         using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         var (folderPath, name) = Split(path);
         var parent = lease.Folder(where.StorageId, folderPath, create: false)
-            ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, folderPath);
-        if (lease.List(parent).ContainsKey(name)) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, name);
+            ?? throw DeviceTexts.Error(m => new DirectoryNotFoundException(m), PhoneProblem.PhoneFolderMissing, folderPath);
+        if (lease.List(parent).ContainsKey(name)) throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneNameTaken, name);
         string id;
         try { id = lease.Run(s => s.CreateFolder(parent, name)); }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneCreateFailed, name, e.Message);
+            throw DeviceTexts.Error(m => new IOException(m, e), PhoneProblem.PhoneCreateFailed, name, e.Message);
         }
         // Nunca se da por creada una carpeta que el teléfono no enseña: se le pregunta por ella sola, no
         // se vuelve a leer la carpeta de arriba entera (con miles de fotos, tarda).
         var made = lease.Run(s => s.Entry(id));
         if (made is not { IsFolder: true })
-            throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneFolderNotCreated, name);
+            throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneFolderNotCreated, name);
         lease.Added(parent, made);
     }
 
@@ -102,19 +85,19 @@ public sealed partial class MtpTargetDriver
         var (toFolder, toName) = Split(to);
         // MTP renombra; mover a otra carpeta sería copiar y borrar.
         if (!string.Equals(fromFolder, toFolder, StringComparison.OrdinalIgnoreCase))
-            throw EngineErrors.Message(m => new NotSupportedException(m), MessageCode.PhoneRenameSameFolder);
+            throw DeviceTexts.Error(m => new NotSupportedException(m), PhoneProblem.PhoneRenameSameFolder);
         using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         var parent = lease.Folder(where.StorageId, fromFolder, create: false)
-            ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, fromFolder);
+            ?? throw DeviceTexts.Error(m => new DirectoryNotFoundException(m), PhoneProblem.PhoneFolderMissing, fromFolder);
         var entries = lease.List(parent);
-        if (!entries.TryGetValue(fromName, out var entry)) throw EngineErrors.Reason(m => new FileNotFoundException(m), ReasonCode.PhoneItemMissing, from);
+        if (!entries.TryGetValue(fromName, out var entry)) throw DeviceTexts.Error(m => new FileNotFoundException(m), PhoneProblem.PhoneItemMissing, from);
         // Solo cambia mayúsculas: es el mismo; si no, no se pisa a otro.
         if (!string.Equals(fromName, toName, StringComparison.OrdinalIgnoreCase) && entries.ContainsKey(toName))
-            throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, toName);
+            throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneNameTaken, toName);
         try { lease.Run(s => s.Rename(entry.Id, toName)); }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneRenameFailed, fromName, e.Message);
+            throw DeviceTexts.Error(m => new IOException(m, e), PhoneProblem.PhoneRenameFailed, fromName, e.Message);
         }
         lease.Forget(parent);
         if (entry.IsFolder) lease.ForgetTree(where.StorageId, from);   // el teléfono puede darle otro id
@@ -124,7 +107,7 @@ public sealed partial class MtpTargetDriver
     /// <inheritdoc/>
     public void Delete(string path)
     {
-        if (path.Length == 0) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneRootNotDeletable);
+        if (path.Length == 0) throw DeviceTexts.Error(m => new InvalidOperationException(m), PhoneProblem.PhoneRootNotDeletable);
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         // Hay teléfonos que a veces dicen que no, o que sí y no lo borran: se vuelve a probar unas veces,
@@ -137,7 +120,7 @@ public sealed partial class MtpTargetDriver
                 return;
             }
             catch (IOException e) when (attempt < DeleteAttempts
-                && EngineErrors.ReasonOf(e) is ReasonCode.PhoneDeleteRefused or ReasonCode.PhoneDeleteFailed or ReasonCode.PhoneDeleteRefusedItem)
+                && DeviceTexts.ProblemOf(e) is PhoneProblem.PhoneDeleteRefused or PhoneProblem.PhoneDeleteFailed or PhoneProblem.PhoneDeleteRefusedItem)
             {
                 Thread.Sleep(DeleteRetryPause * attempt);
             }
@@ -173,7 +156,7 @@ public sealed partial class MtpTargetDriver
         }
         catch (System.Runtime.InteropServices.COMException e)
         {
-            throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneDeleteFailed, name, e.Message);
+            throw DeviceTexts.Error(m => new IOException(m, e), PhoneProblem.PhoneDeleteFailed, name, e.Message);
         }
         finally
         {
@@ -181,7 +164,7 @@ public sealed partial class MtpTargetDriver
             if (entry.IsFolder) lease.ForgetTree(where.StorageId, path);
         }
         // Se comprueba: solo está borrado si el teléfono ya no lo tiene.
-        if (StillThere()) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneDeleteRefused, name);
+        if (StillThere()) throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneDeleteRefused, name);
 
         bool StillThere()
         {
@@ -203,11 +186,11 @@ public sealed partial class MtpTargetDriver
     }
 
     /// <summary>Con el teléfono cogido: lo de una carpeta, y con <paramref name="recursive"/> lo de todas las de dentro.</summary>
-    private static List<TargetEntry>? ListWith(MtpPhone.Lease lease, MtpLocation where, string folder, bool recursive)
+    private static List<DriverEntry>? ListWith(MtpPhone.Lease lease, MtpLocation where, string folder, bool recursive)
     {
         var id = lease.Folder(where.StorageId, folder, create: false);
         if (id is null) return null;
-        var result = new List<TargetEntry>();
+        var result = new List<DriverEntry>();
         var pending = new Queue<(string Path, string Id)>();
         pending.Enqueue((folder, id));
         while (pending.TryDequeue(out var current))
@@ -234,10 +217,14 @@ public sealed partial class MtpTargetDriver
     }
 
     // La marca de sesión no se enseña nunca.
-    private static bool Shown(MtpEntry entry) => !string.Equals(entry.Name, MarkerName, StringComparison.OrdinalIgnoreCase);
+    private static bool Shown(MtpEntry entry) => !string.Equals(entry.Name, Paths.SessionMarker, StringComparison.OrdinalIgnoreCase);
 
-    private static TargetEntry ToEntry(string folder, MtpEntry entry) =>
-        new(folder.Length == 0 ? entry.Name : folder + "/" + entry.Name, entry.IsFolder, entry.IsFolder ? 0 : entry.Length, entry.LastWriteUtc ?? DateTime.MinValue);
-
-    private static string NameOf(string? path) => path is null ? "" : path[(path.LastIndexOf('/') + 1)..];
+    private static DriverEntry ToEntry(string folder, MtpEntry entry) =>
+        new(folder.Length == 0 ? entry.Name : folder + "/" + entry.Name, entry.IsFolder, entry.IsFolder ? 0 : entry.Length, entry.LastWriteUtc);
 }
+
+/// <summary>Lo que contesta un teléfono al mirar una carpeta suya.</summary>
+/// <param name="Entries">Null: no existe o, con <paramref name="IsBusy"/>, no se sabe.</param>
+/// <param name="IsOld">Está subiendo un fichero: es lo último que se vio.</param>
+/// <param name="IsBusy">Está subiendo un fichero y esa carpeta no se vio nunca.</param>
+internal sealed record PhoneListing(IReadOnlyList<DriverEntry>? Entries, bool IsOld = false, bool IsBusy = false);

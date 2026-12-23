@@ -5368,8 +5368,7 @@
           "spaces",
           "virtual",
           "network"
-        ],
-        "description": "Por dónde está conectado el disco físico. Es informativo: el tipo ya está en DeviceKind."
+        ]
       },
       "DeviceKind": {
         "enum": [
@@ -5379,8 +5378,7 @@
           "memory",
           "phone",
           "network"
-        ],
-        "description": "Qué es un dispositivo para un copiador. Decide estructura, lectura y escritura; nunca se adivina por tamaño."
+        ]
       },
       "DeviceSettings": {
         "type": "object",

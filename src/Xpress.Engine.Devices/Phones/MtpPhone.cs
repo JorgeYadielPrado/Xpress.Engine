@@ -1,4 +1,5 @@
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
+
 namespace Xpress.Engine.Devices.Phones;
 
 /// <summary>
@@ -29,7 +30,7 @@ namespace Xpress.Engine.Devices.Phones;
 internal sealed class MtpPhone(IMtpConnector connector)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    // Cuántos esperan ahora el teléfono (borrar, renombrar, mirar, la copia…): el índice les cede el paso.
+    // Cuántos esperan ahora el teléfono: quien llega después no se les cuela.
     private int _waiting;
     private readonly Lock _sync = new();
     private IMtpSession? _session;
@@ -119,15 +120,6 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>El último error al cancelar una operación colgada (para el diagnóstico).</summary>
     public Exception? LastCancelError { get; private set; }
 
-    /// <summary>Coge el teléfono, esperando a que termine lo que esté haciendo.</summary>
-    public async ValueTask<Lease> EnterAsync(string pnpId, CancellationToken cancellationToken)
-    {
-        Interlocked.Increment(ref _waiting);
-        try { await _gate.WaitAsync(cancellationToken).ConfigureAwait(false); }
-        finally { Interlocked.Decrement(ref _waiting); }
-        return new Lease(this, pnpId);
-    }
-
     /// <summary>
     /// Lo mismo, sin esperar más de <paramref name="timeout"/> (las sondas). Con <paramref name="patience"/>, después
     /// aguanta eso el «ocupado» del propio teléfono (<see cref="Lease.Patience"/>).
@@ -135,7 +127,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     public Lease Enter(string pnpId, TimeSpan timeout, TimeSpan? patience = null)
     {
         // Ocupado: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
-        if (!Wait(timeout)) throw EngineErrors.Reason(ReasonCode.DeviceBusy);
+        if (!Wait(timeout)) throw new ReasonException(ReasonCode.DeviceBusy);
         return new Lease(this, pnpId) { Patience = patience };
     }
 
@@ -163,22 +155,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>Lo coge solo si está libre ahora mismo; si no, null (está copiando).</summary>
     public Lease? TryEnter(string pnpId) => _gate.Wait(0) ? new Lease(this, pnpId) : null;
 
-    /// <summary>
-    /// Para lo que nunca es prioridad (el índice): lo coge solo si está libre, nadie lo espera y no
-    /// está subiendo. Si no, null, y quien lo pide lo deja para luego.
-    /// </summary>
-    public Lease? TryEnterIdle(string pnpId)
-    {
-        if (Volatile.Read(ref _waiting) > 0 || _uploading is not null || !_gate.Wait(0)) return null;
-        // Alguien empezó a esperar justo ahora: se le deja pasar.
-        if (Volatile.Read(ref _waiting) > 0) { _gate.Release(); return null; }
-        return new Lease(this, pnpId);
-    }
-
-    /// <summary>¿Hay alguien esperando el teléfono?</summary>
-    public bool HasWaiters => Volatile.Read(ref _waiting) > 0;
-
-    // Espera el candado contando que se espera (el índice lo ve y no se cuela).
+    // Espera el candado contando que se espera.
     private bool Wait(TimeSpan timeout)
     {
         // Quien ya espera (el explorador que crea o borra) pasa antes que quien llega (la copia, que
@@ -248,7 +225,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 // Cancel (teléfono colgado) no es cancelar la copia: es un fallo del teléfono.
                 _phone.Drop();
                 _phone.CheckStillThere(_pnpId);
-                throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneNoResponse);
+                throw DeviceTexts.Error(m => new IOException(m, e), PhoneProblem.PhoneNoResponse);
             }
             catch (Exception e)
             {
@@ -339,7 +316,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 var entries = List(current);
                 if (entries.TryGetValue(part, out var entry))
                 {
-                    if (!entry.IsFolder) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNotAFolder, walked);
+                    if (!entry.IsFolder) throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneNotAFolder, walked);
                     id = entry.Id;
                 }
                 else if (!create) return null;

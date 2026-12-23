@@ -3,7 +3,7 @@ using Xpress.Engine.Devices.Platforms;
 namespace Xpress.Engine.Devices;
 
 /// <summary>Los proveedores de dispositivos de serie: el del sistema actual y sus piezas.</summary>
-public static class DeviceProvider
+internal static class DeviceProvider
 {
     /// <summary>
     /// Los teléfonos y tabletas por MTP del sistema actual, o null donde aún no hay (solo Windows,

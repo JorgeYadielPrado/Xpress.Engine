@@ -187,10 +187,8 @@ export interface DeletePathsRequest {
   toTrash?: boolean;
 }
 
-/** Por dónde está conectado el disco físico. Es informativo: el tipo ya está en DeviceKind. */
 export type DeviceBus = 'unknown' | 'usb' | 'sata' | 'nvme' | 'sas' | 'raid' | 'scsi' | 'ata' | 'sdCard' | 'thunderbolt' | 'fireWire' | 'appleFabric' | 'spaces' | 'virtual' | 'network';
 
-/** Qué es un dispositivo para un copiador. Decide estructura, lectura y escritura; nunca se adivina por tamaño. */
 export type DeviceKind = 'boot' | 'internal' | 'external' | 'memory' | 'phone' | 'network';
 
 export interface DeviceSettings {

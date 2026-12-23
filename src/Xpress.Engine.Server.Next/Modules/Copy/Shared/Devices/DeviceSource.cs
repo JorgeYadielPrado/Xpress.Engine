@@ -13,7 +13,7 @@ internal sealed record DeviceSource(Func<IReadOnlyList<DeviceInfo>> List, Func<s
     public static DeviceSource System { get; } = new(() => [.. DeviceProvider.System.List().Select(AtHome)], root => PhoneAt(DeviceProvider.Phones, root));
 
     public static DeviceLink? PhoneAt(MtpDeviceProvider? phones, string root) =>
-        phones?.DriverFor(root) is MtpTargetDriver phone ? new DeviceLink(new OldDriver(phone), new PhoneDevice(FilePath.Full(root), phone)) : null;
+        phones?.DriverFor(root) is { } phone ? new DeviceLink(phone, new PhoneDevice(FilePath.Full(root), phone)) : null;
 
     /// <summary>El del equipo, en Mac y Linux, es la carpeta del usuario: en «/» no se puede escribir.</summary>
     private static DeviceInfo AtHome(DeviceInfo device) =>

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices.Phones;
 
 namespace Xpress.Engine.Devices.Tests;
@@ -28,7 +28,7 @@ public sealed class MtpDeviceProviderTests
             Assert.Equal(DeviceBus.Usb, d.Bus);
             Assert.Equal("MTP", d.FileSystem);
             Assert.Equal("samsung SM-G991B", d.Model);
-            Assert.False(DevicePaths.IsFolder(d.Root));
+            Assert.True(DevicePath.IsAddress(d.Root));
         });
         var main = devices.Single(d => d.Identity.Values["storage"] == "{storage-int}");
         Assert.Equal("mtp://R58N123/%7Bstorage-int%7D/", main.Root);
@@ -193,20 +193,6 @@ public sealed class MtpDeviceProviderTests
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
         while (provider.List().Count == 0 && DateTime.UtcNow < deadline) await Task.Delay(20, TestContext.Current.CancellationToken);
         Assert.Single(provider.List());
-    }
-
-    [Fact]
-    public async Task A_phone_is_listed_but_never_attached_as_a_target()
-    {
-        var provider = new FakeProvider();
-        provider.Devices.Add(MtpDeviceProvider.Describe("pnp-1",
-            Phone("S1", "Tel", new WpdStorage("s1", "{a}", "Interno", null, 10 * GB, 5 * GB)))[0]);
-        await using var engine = CopyEngine.Create();
-        var attacher = new DeviceAttacher<DeviceInfo>(engine, new DefaultAttachPolicy(engine, provider));
-
-        attacher.Scan();
-
-        Assert.Empty(engine.Targets);
     }
 
     private static WpdDevice Phone(string serial, string name, params WpdStorage[] storages) =>
