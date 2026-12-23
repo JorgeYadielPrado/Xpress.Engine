@@ -15,7 +15,8 @@ internal sealed class DeviceScanner(IDeviceProvider provider)
         var all = provider.List();
         var devices = new List<Device>();
         if (SystemDevice(targets, settings, all.FirstOrDefault(d => d.IsSystem)) is { } system) devices.Add(system);
-        foreach (var info in all.Where(d => !d.IsSystem))
+        // Uno sin letra (Windows) no: el motor viejo no sabe escribir en sus carpetas. Con el nuevo, sí.
+        foreach (var info in all.Where(d => !d.IsSystem && !d.Root.StartsWith(@"\\?\", StringComparison.Ordinal)))
             devices.Add(ToDevice(info, info.Root, NameOf(info), false, targets, settings));
         return devices;
     }

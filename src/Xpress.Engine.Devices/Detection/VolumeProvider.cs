@@ -23,6 +23,7 @@ internal abstract class VolumeProvider : IDeviceProvider
     {
         public Task Reading = Task.CompletedTask;
         public bool IsLate;            // ya se le esperó una vez y no contestó: no se le vuelve a esperar
+        public bool? IsForFiles;       // si es de guardar ficheros; null, no se ha mirado
         public DeviceInfo? Known;      // lo que sale en la lista; null, no está listo
         public DeviceInfo? Described;  // lo que no cambia mientras está montado
         public long RetryAt;           // si no se dejó mirar, desde cuándo se prueba otra vez
@@ -63,31 +64,33 @@ internal abstract class VolumeProvider : IDeviceProvider
 
     private DeviceInfo? Read(string root, Volume volume)
     {
-        var drive = new DriveInfo(root);
-        if (!drive.IsReady) return null;
-        var (total, free, format) = (drive.TotalSize, drive.AvailableFreeSpace, drive.DriveFormat);
-        if (total <= 0) return null;
+        if (!(volume.IsForFiles ??= IsForFiles(root))) return null;
+        if (VolumeSize.Of(root) is not { } size || size.Total <= 0) return null;
+        var (total, free, format) = size;
         // Si cambió de tamaño, es otro en el mismo sitio.
         if (volume.Described is null || volume.Described.TotalBytes != total || volume.RetryAt != 0 && Environment.TickCount64 >= volume.RetryAt)
         {
-            var described = TryDescribe(drive, root, format, total);
+            var described = TryDescribe(root, format, total);
             volume.RetryAt = described is null ? Environment.TickCount64 + (long)RetryAfter.TotalMilliseconds : 0;
             volume.Described = described ?? new DeviceInfo(root, root, null, DeviceKind.External, DeviceBus.Unknown, false, false, format, total, free, null, DeviceIdentity.Empty);
         }
         return volume.Described with { FreeBytes = free, FileSystem = VolumeRules.FileSystemName(volume.Described.FileSystem) };
     }
 
-    private DeviceInfo? TryDescribe(DriveInfo drive, string root, string format, long total)
+    private DeviceInfo? TryDescribe(string root, string format, long total)
     {
-        try { return Describe(drive, root, format, total); }
+        try { return Describe(root, format, total); }
         catch (Exception) { return null; }   // no se deja mirar: sale sin saber qué es y se prueba otra vez luego
     }
 
     /// <summary>Las raíces montadas que interesan. Sin tocar los discos: uno colgado no puede frenar esto.</summary>
     protected abstract IEnumerable<string> Mounted();
 
+    /// <summary>Si es para guardar ficheros. Uno del propio sistema (arranque, recuperación) no sale. Se mira una vez por montaje.</summary>
+    protected virtual bool IsForFiles(string root) => true;
+
     /// <summary>Tipo, bus, etiqueta e identidad de un volumen. Null si ahora no se pudo saber.</summary>
-    protected abstract DeviceInfo? Describe(DriveInfo drive, string root, string format, long total);
+    protected abstract DeviceInfo? Describe(string root, string format, long total);
 
     /// <summary>Un recurso de red ya montado: se reconoce por de dónde viene, aunque vuelva montado en otra ruta.</summary>
     protected static DeviceInfo Share(string root, string format, long total, string? source) =>

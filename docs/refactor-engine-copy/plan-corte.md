@@ -33,7 +33,9 @@ explorador entre medias: el orden no puede ser ese.
 0. **`Devices`, ordenado en carpetas y revisado (hecho el 23-12-2026).** Detectar, enganchar, celulares, red y lo de cada sistema, por separado.
    Del repaso: un disco o un programa del sistema colgado ya no frena la lista, y un error en un dispositivo ya no impide enganchar a los demás.
    Se quitó lo que nadie usaba (`DeviceWatcher`, la política de serie, los avisos por `await foreach`). Comparado con la suite: el tipo se decide
-   igual (memoria: extraíble o menos de 64 GB). Le faltan expulsar, formatear y saber el puerto USB; en la suite no sale lo de menos de 10 MB.
+   igual (memoria: extraíble o menos de 64 GB). Le faltan expulsar, formatear y saber el puerto USB. Traído de la suite: en
+   Windows **salen los discos sin letra** (raíz `\\?\Volume{…}\`), con su espacio; no las particiones de arranque ni de
+   recuperación. El motor nuevo copia en ellos; el viejo no sabe, así que `Host` los esconde hasta el corte.
    Queda partir `MtpPhone` y su driver al pasarlos al contrato nuevo.
 1. `Devices`, `Platform` y `Host` pasan a la API nueva. En la nueva casi todo es asíncrono y los destinos van por id.
 2. `MtpTargetDriver` y `RemoteTargetDriver` pasan al contrato nuevo de driver. Hoy se prueban con un puente (`OldDriver`), que se borra.
@@ -42,6 +44,7 @@ explorador entre medias: el orden no puede ser ese.
 
 ## Antes de cortar, a mano
 
+- Windows: un disco sin letra: que salga con su nombre y su espacio, copiar en él con subcarpetas, y que no salgan las particiones ocultas.
 - Windows: copia larga con varias memorias, que no se duerma (`powercfg /requests`), tirar del cable y volver.
 - Un celular de verdad en Windows.
 - Discos mecánicos: que la pausa mientras se borra se note y no estorbe.

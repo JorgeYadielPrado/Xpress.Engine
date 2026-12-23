@@ -14,7 +14,7 @@ public sealed class VolumeProviderTests
     {
         protected override IEnumerable<string> Mounted() => roots;
 
-        protected override DeviceInfo? Describe(DriveInfo drive, string root, string format, long total) =>
+        protected override DeviceInfo? Describe(string root, string format, long total) =>
             new(root, root, describe(root), DeviceKind.External, DeviceBus.Usb, false, false, format, total, 0, null, DeviceIdentity.Empty);
     }
 

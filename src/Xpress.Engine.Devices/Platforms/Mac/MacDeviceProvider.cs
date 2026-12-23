@@ -21,7 +21,7 @@ internal sealed class MacDeviceProvider : VolumeProvider
         catch (IOException) { return false; }
     }
 
-    protected override DeviceInfo? Describe(DriveInfo drive, string root, string format, long total)
+    protected override DeviceInfo? Describe(string root, string format, long total)
     {
         var isSystem = root == "/";
         if (VolumeRules.IsNetwork(format)) return Share(root, format, total, MountSource(root));

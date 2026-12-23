@@ -110,16 +110,8 @@ public sealed class NetworkShareProvider : IDeviceProvider
     private static DeviceInfo? Describe(string path)
     {
         if (!Directory.Exists(path)) return null;
-        long total = 0, free = 0;
-        var format = "";
-        // En Windows, una ruta \\servidor\recurso no es una unidad: su espacio queda sin saber.
-        if (!path.StartsWith(@"\\", StringComparison.Ordinal))
-        {
-            var drive = new DriveInfo(path);
-            total = drive.TotalSize;
-            free = drive.AvailableFreeSpace;
-            format = VolumeRules.FileSystemName(drive.DriveFormat);
-        }
+        var (total, free, format) = VolumeSize.Of(path) ?? new(0, 0, "");
+        format = VolumeRules.FileSystemName(format);
         var key = ShareAddress.KeyOf(path);
         return new DeviceInfo($"share:{key}", path, Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
             DeviceKind.Network, DeviceBus.Network, false, false, format, total, free, null, ShareAddress.IdentityOf(path));

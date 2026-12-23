@@ -43,11 +43,11 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
         return false;
     }
 
-    protected override DeviceInfo? Describe(DriveInfo drive, string root, string format, long total)
+    protected override DeviceInfo? Describe(string root, string format, long total)
     {
         var isSystem = root == "/";
         var mount = LinuxMounts.At(root);
-        if (VolumeRules.IsNetwork(format) || drive.DriveType == DriveType.Network) return Share(root, format, total, mount?.Source);
+        if (VolumeRules.IsNetwork(format) || new DriveInfo(root).DriveType == DriveType.Network) return Share(root, format, total, mount?.Source);
 
         var device = mount is { IsDisk: true } ? mount.Value.Source : null;   // /dev/sdb1
         var name = device is null ? null : Path.GetFileName(Resolve(device));
