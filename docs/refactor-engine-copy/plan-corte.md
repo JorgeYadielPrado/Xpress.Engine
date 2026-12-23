@@ -1,0 +1,42 @@
+# F13 — El corte: qué falta y una decisión pendiente
+
+Escrito el 22-12-2026, mirando todo lo que la app (`Xpress.Engine.Host`) le pide hoy al motor viejo. **Es una propuesta: no hay nada
+hecho ni decidido.**
+
+## La copia está
+
+Copiar, mover, espejo, clonar, pausar, cancelar, lista de trabajo, no cabe, sesión, memoria, lectores, foto, historial, celulares y
+discos de otro equipo: el motor nuevo tiene todo lo que la app usa. Lo último que faltaba era quitar algo de lo entregado con el disco
+desenchufado (`ForgetDeliveredAsync`).
+
+## Lo que no es de la copia, y la app usa
+
+| Qué | Dónde está hoy | Quién lo usa |
+|---|---|---|
+| Explorador: ver, buscar, crear, renombrar, borrar, modo virtual, cambios desde fuera | `src/Xpress.Engine.Copy/Explorer` (unas 3.000 líneas) | `ExplorerEndpoints`, `DeleteService`, ajustes, la foto |
+| Quitar tirando, con vista previa | `Planning/CopyEngine.Remove.cs` | `RemoveEndpoints` |
+
+El plan pone el explorador en su librería (F15) **después** del corte, y el corte borra el motor viejo. Así la app se quedaría sin
+explorador entre medias: el orden no puede ser ese.
+
+## La decisión
+
+- **A (recomendada). El explorador, antes del corte.** Se adelanta F15 en su parte mínima: lo que la app hace hoy, sin varios paneles ni
+  nada nuevo. En el viejo ya habla con el motor por una sola interfaz (`IExplorerHost`, 13 métodos), y el nuevo tiene lo que hace falta
+  para casi todos: `ChangeAsync` para tocar el disco mientras copia, `RefreshAsync`, `ForgetDeliveredAsync` y `WorkAsync`.
+- **B. La app con los dos motores.** Copia el nuevo y explora el viejo. Se corta antes, pero dos piezas llevarían la cuenta de lo mismo
+  (qué hay en cada disco), que es justo lo que se quiso quitar.
+- **C. Cortar sin explorador** y añadirlo después. La app pierde algo que se usa.
+
+## Lo demás del corte
+
+1. `Devices`, `Platform` y `Host` pasan a la API nueva. En la nueva casi todo es asíncrono y los destinos van por id.
+2. `MtpTargetDriver` y `RemoteTargetDriver` pasan al contrato nuevo de driver. Hoy se prueban con un puente (`OldDriver`), que se borra.
+3. El kit para quien escribe un driver: `DriverContract` pasa de las pruebas a `Xpress.Engine.Copy.Testing`.
+4. Las sesiones guardadas del viejo no se leen: se corta sin trabajo pendiente.
+
+## Antes de cortar, a mano
+
+- Windows: copia larga con varias memorias, que no se duerma (`powercfg /requests`), tirar del cable y volver.
+- Un celular de verdad en Windows.
+- Discos mecánicos: que la pausa mientras se borra se note y no estorbe.

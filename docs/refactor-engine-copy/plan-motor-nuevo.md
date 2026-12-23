@@ -551,6 +551,7 @@ pide con `CopyTarget.RefreshAsync` y el motor lo mira él mismo.
 `UnbufferedTests`.
 
 ### F13 — Corte
+**Qué falta y una decisión pendiente (el explorador):** [plan-corte.md](plan-corte.md).
 - El Host pasa al motor nuevo con una fachada equivalente a la que usa hoy (los métodos que
   llama, no los 1.114 miembros).
 - `Host.Tests`, `Devices.Tests`, `Platform.Tests` en verde; prueba en la app con copias reales.
