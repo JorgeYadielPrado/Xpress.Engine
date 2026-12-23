@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho**, en `Modules/Copy/`: copiar (`Features/Copies/`) los destinos (`Features/Targets/`), su lista de trabajo (`Features/Work/`), lo que no cupo (`Features/NoRoom/`) y el canal en vivo (`Features/Live/`). El contrato está escrito en
+**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History` y `Health`. El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -41,7 +41,7 @@ Las de abajo van sin su prefijo: `POST /copies` es `POST /v1/copy/copies`.
 |---|---|
 | `GET /live` | El canal (Server-Sent Events): primero la foto entera; después, solo si algo cambia, la foto nueva y lo que pasó. Como mucho un aviso cada 400 ms |
 | `GET /snapshot` | La foto una vez, para quien no quiera el canal |
-| `GET /history/days/{día}` | El resumen de un día («Hoy») |
+| `GET /history/{día}` | El resumen de un día («Hoy») |
 | `GET /health` | Si está vivo y sano |
 
 Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien sin recuperar nada.
@@ -102,8 +102,8 @@ y al acabar dicen qué no se pudo y por qué.
 
 | Carpeta | Rutas |
 |---|---|
-| `Settings` | `GET /settings` y `PATCH /settings/{copy, memory, explorer, structure, history, app}` |
-| `Sessions` | La copia sin terminar y las guardadas: ver, continuar, guardar, descartar |
+| `Settings` | `GET /settings`; `PATCH /settings` con lo que cambia, por grupos: `{ "memory": { "preset": "balanced" } }`. Un `null` vuelve al valor de serie, y contesta si hay que reiniciar para que valga. `GET /settings/memory-presets`: los niveles para este equipo |
+| `Sessions` | `GET /sessions`: la copia sin terminar y las guardadas. `POST /unfinished/continue` · `/unfinished/save`, `DELETE /unfinished`; `POST /sessions/{nombre}/continue`, `DELETE /sessions/{nombre}`. Un dispositivo que vuelve sigue solo |
 | `Favorites` | Favoritos y recientes |
 | `Network` | Equipos enlazados: código, enlazar, quitar |
 | `ClientPage` | La página para los clientes: encender, apagar, abrir |
@@ -128,7 +128,7 @@ Xpress.Engine.Server/
 
 Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Modules/Copy/Features/Copies/StartCopy.cs`. Es un `IEndpoint`
 y el servidor lo encuentra solo al arrancar: añadir una ruta es añadir su fichero. Lo previsto (no existe ese destino) se devuelve
-como `Result`; nadie atrapa excepciones, y las que haya las contestan los manejadores globales de `Shared/Errors/`.
+como `Result`; ninguna ruta atrapa excepciones, y las que haya las contestan los manejadores globales de `Shared/Errors/`.
 
 Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, que contesta con `Result`, menos de 100 líneas, una función no usa otra ni un módulo a otro, cada ruta
 tiene nombre y dice qué hace, y el contrato no cambia sin querer.

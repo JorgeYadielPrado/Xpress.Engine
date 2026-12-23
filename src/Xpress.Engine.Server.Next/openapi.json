@@ -364,6 +364,69 @@
         }
       }
     },
+    "/v1/copy/health": {
+      "get": {
+        "tags": [
+          "Copy/Health"
+        ],
+        "summary": "Whether the engine itself is fine.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfGetHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/history/{day}": {
+      "get": {
+        "tags": [
+          "Copy/History"
+        ],
+        "summary": "What was done on a day: totals, and each device with its files.",
+        "operationId": "getDay",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfDaySummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/snapshot": {
       "get": {
         "tags": [
@@ -1009,6 +1072,303 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/sessions/{name}/continue": {
+      "post": {
+        "tags": [
+          "Copy/Sessions"
+        ],
+        "summary": "Continues a saved session.",
+        "operationId": "continueSession",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfSessionContinuerContinued"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/unfinished/continue": {
+      "post": {
+        "tags": [
+          "Copy/Sessions"
+        ],
+        "summary": "Continues what was left unfinished last time.",
+        "operationId": "continueUnfinished",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfSessionContinuerContinued"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/sessions/{name}": {
+      "delete": {
+        "tags": [
+          "Copy/Sessions"
+        ],
+        "summary": "Deletes a saved session.",
+        "operationId": "deleteSession",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/unfinished": {
+      "delete": {
+        "tags": [
+          "Copy/Sessions"
+        ],
+        "summary": "Forgets what was left unfinished last time.",
+        "operationId": "discardUnfinished",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/sessions": {
+      "get": {
+        "tags": [
+          "Copy/Sessions"
+        ],
+        "summary": "What was left unfinished last time and the saved sessions.",
+        "operationId": "listSessions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListSessionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/unfinished/save": {
+      "post": {
+        "tags": [
+          "Copy/Sessions"
+        ],
+        "summary": "Saves what was left unfinished under a name.",
+        "operationId": "saveUnfinished",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveUnfinishedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/settings": {
+      "get": {
+        "tags": [
+          "Copy/Settings"
+        ],
+        "summary": "The settings.",
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Copy/Settings"
+        ],
+        "summary": "Changes only the settings sent; a null goes back to its default.",
+        "operationId": "updateSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopySettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/settings/memory-presets": {
+      "get": {
+        "tags": [
+          "Copy/Settings"
+        ],
+        "summary": "The memory levels, worked out for this computer.",
+        "operationId": "listMemoryPresets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListMemoryPresetsResponse"
                 }
               }
             }
@@ -1858,6 +2218,13 @@
           }
         }
       },
+      "BlockMemory": {
+        "enum": [
+          "managed",
+          "native"
+        ],
+        "default": "managed"
+      },
       "CancelFileResponse": {
         "required": [
           "cancelled"
@@ -2015,6 +2382,277 @@
           }
         }
       },
+      "CopySettings": {
+        "type": "object",
+        "properties": {
+          "general": {
+            "$ref": "#/components/schemas/CopySettingsGeneralGroup"
+          },
+          "files": {
+            "$ref": "#/components/schemas/CopySettingsFilesGroup"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/CopySettingsMemoryGroup"
+          }
+        }
+      },
+      "CopySettingsFilesGroup": {
+        "type": "object",
+        "properties": {
+          "copyEmptyFiles": {
+            "type": "boolean",
+            "default": false
+          },
+          "sharedChunk": {
+            "type": "integer",
+            "format": "int32",
+            "default": 7340032
+          },
+          "smallFiles": {
+            "$ref": "#/components/schemas/SmallFileCopy"
+          },
+          "smallFileLimit": {
+            "type": "integer",
+            "format": "int64",
+            "default": 1048576
+          },
+          "autoRequeueNoRoom": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "CopySettingsGeneralGroup": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/CopySettingsTextLanguage"
+          },
+          "moveRemoval": {
+            "$ref": "#/components/schemas/SourceRemoval"
+          },
+          "sessionHours": {
+            "type": "integer",
+            "format": "uint16",
+            "default": 24
+          },
+          "pauseMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint16"
+          },
+          "keepAwake": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "CopySettingsMemoryGroup": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/MemoryPreset"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/MemoryMode"
+          },
+          "blocks": {
+            "$ref": "#/components/schemas/BlockMemory"
+          },
+          "sharedRam": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "processRam": {
+            "type": "integer",
+            "format": "int64",
+            "default": 536870912
+          },
+          "extraRam": {
+            "type": "integer",
+            "format": "int64",
+            "default": 268435456
+          },
+          "keepFreeRam": {
+            "type": "integer",
+            "format": "int64",
+            "default": 1073741824
+          },
+          "limitRam": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "CopySettingsTextLanguage": {
+        "enum": [
+          "es",
+          "en"
+        ],
+        "default": "es"
+      },
+      "DaySummary": {
+        "required": [
+          "day",
+          "files",
+          "bytes",
+          "recopied",
+          "failed",
+          "deleted",
+          "deletedBytes",
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recopied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deletedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DaySummaryDevice"
+            }
+          }
+        }
+      },
+      "DaySummaryDevice": {
+        "required": [
+          "session",
+          "name",
+          "root",
+          "start",
+          "end",
+          "files",
+          "bytes",
+          "recopied",
+          "failed",
+          "deleted",
+          "deletedBytes",
+          "speed",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recopied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deletedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speed": {
+            "type": "number",
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DaySummaryItem"
+            }
+          }
+        }
+      },
+      "DaySummaryItem": {
+        "required": [
+          "path",
+          "size",
+          "at",
+          "what",
+          "isRecopy",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "what": {
+            "$ref": "#/components/schemas/HistoryEvent"
+          },
+          "isRecopy": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "Error": {
         "required": [
           "code",
@@ -2149,6 +2787,108 @@
           }
         }
       },
+      "GetHealthResponse": {
+        "required": [
+          "faults",
+          "last",
+          "lastAt",
+          "processMemory"
+        ],
+        "type": "object",
+        "properties": {
+          "faults": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "processMemory": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "HistoryEvent": {
+        "enum": [
+          "copied",
+          "failed",
+          "deleted",
+          "moved"
+        ]
+      },
+      "ListMemoryPresetsLevel": {
+        "required": [
+          "preset",
+          "mode",
+          "sharedRam",
+          "processRam",
+          "extraRam",
+          "keepFreeRam",
+          "limitRam"
+        ],
+        "type": "object",
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/MemoryPreset"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/MemoryMode"
+          },
+          "sharedRam": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processRam": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "extraRam": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keepFreeRam": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "limitRam": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ListMemoryPresetsResponse": {
+        "required": [
+          "machineRam",
+          "recommended",
+          "presets"
+        ],
+        "type": "object",
+        "properties": {
+          "machineRam": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recommended": {
+            "$ref": "#/components/schemas/MemoryPreset"
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListMemoryPresetsLevel"
+            }
+          }
+        }
+      },
       "ListNoRoomItem": {
         "required": [
           "id",
@@ -2171,6 +2911,46 @@
           "length": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ListSessionsNamed": {
+        "required": [
+          "name",
+          "session"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionView"
+          }
+        }
+      },
+      "ListSessionsResponse": {
+        "required": [
+          "unfinished",
+          "saved"
+        ],
+        "type": "object",
+        "properties": {
+          "unfinished": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SessionView"
+              }
+            ]
+          },
+          "saved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListSessionsNamed"
+            }
           }
         }
       },
@@ -2220,6 +3000,21 @@
             ]
           }
         }
+      },
+      "MemoryMode": {
+        "enum": [
+          "throughput",
+          "bounded"
+        ],
+        "default": "bounded"
+      },
+      "MemoryPreset": {
+        "enum": [
+          "basic",
+          "balanced",
+          "advanced"
+        ],
+        "default": "basic"
       },
       "MoveWorkRequest": {
         "required": [
@@ -2700,6 +3495,37 @@
           }
         }
       },
+      "ResultOfDaySummary": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DaySummary"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfForgetWorkResponse": {
         "required": [
           "ok"
@@ -2747,6 +3573,68 @@
               },
               {
                 "$ref": "#/components/schemas/GetCopyResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfGetHealthResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GetHealthResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListMemoryPresetsResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListMemoryPresetsResponse"
               }
             ]
           },
@@ -2869,6 +3757,37 @@
             "items": {
               "$ref": "#/components/schemas/TargetView"
             }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListSessionsResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListSessionsResponse"
+              }
+            ]
           },
           "error": {
             "oneOf": [
@@ -3068,6 +3987,68 @@
           }
         }
       },
+      "ResultOfSessionContinuerContinued": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SessionContinuerContinued"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfSettingsView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SettingsView"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfSnapshotView": {
         "required": [
           "ok"
@@ -3175,6 +4156,115 @@
             "format": "int64"
           }
         }
+      },
+      "SaveUnfinishedRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "replace": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SessionContinuerContinued": {
+        "required": [
+          "copies"
+        ],
+        "type": "object",
+        "properties": {
+          "copies": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "SessionView": {
+        "required": [
+          "savedAt",
+          "files",
+          "bytes",
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionViewDevice"
+            }
+          }
+        }
+      },
+      "SessionViewDevice": {
+        "required": [
+          "root",
+          "name",
+          "files",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SettingsView": {
+        "required": [
+          "settings",
+          "restartRequired"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/CopySettings"
+          },
+          "restartRequired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SmallFileCopy": {
+        "enum": [
+          "direct",
+          "shared"
+        ],
+        "default": "direct"
       },
       "SnapshotView": {
         "required": [
@@ -3787,6 +4877,12 @@
       "name": "Copy/Copies"
     },
     {
+      "name": "Copy/Health"
+    },
+    {
+      "name": "Copy/History"
+    },
+    {
       "name": "Copy/Live"
     },
     {
@@ -3797,6 +4893,12 @@
     },
     {
       "name": "Copy/Readers"
+    },
+    {
+      "name": "Copy/Sessions"
+    },
+    {
+      "name": "Copy/Settings"
     },
     {
       "name": "Copy/Targets"

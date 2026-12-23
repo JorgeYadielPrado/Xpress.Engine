@@ -12,6 +12,10 @@
   <data name="MethodNotAllowed" xml:space="preserve"><value>Esa ruta no se pide así.</value></data>
   <data name="CopyNotFound" xml:space="preserve"><value>No existe esa copia.</value></data>
   <data name="ReaderNotFound" xml:space="preserve"><value>No existe ese lector.</value></data>
+  <data name="NoUnfinishedCopy" xml:space="preserve"><value>No quedó nada sin terminar.</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>No existe esa sesión.</value></data>
+  <data name="SessionNameExists" xml:space="preserve"><value>Ya hay una sesión con ese nombre.</value></data>
+  <data name="SessionNameInvalid" xml:space="preserve"><value>Ese nombre no vale: hasta 80 caracteres, sin \ / : * ? " &lt; &gt; | y sin acabar en punto.</value></data>
   <data name="TargetNotFound" xml:space="preserve"><value>No existe ese destino.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo inesperado salió mal.</value></data>
 </root>

@@ -1,0 +1,19 @@
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
+
+/// <summary>Dónde guarda copiar cada cosa.</summary>
+internal sealed record CopyFolders(string Root)
+{
+    public string Settings => Path.Combine(Root, "settings.json");
+
+    /// <summary>Lo que se está copiando: lo escribe el motor.</summary>
+    public string Session => Path.Combine(Root, "session.json");
+
+    /// <summary>Lo que quedó de la vez anterior.</summary>
+    public string Previous => Path.Combine(Root, "previous.json");
+
+    /// <summary>Las guardadas con nombre.</summary>
+    public string Sessions => Path.Combine(Root, "sessions");
+
+    /// <summary>Un fichero por día.</summary>
+    public string History => Path.Combine(Root, "history");
+}

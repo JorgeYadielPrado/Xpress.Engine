@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
@@ -8,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Server.Next.Tests;
 
@@ -17,18 +17,23 @@ internal sealed class TestServer : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly HttpClient _http;
 
-    private TestServer(WebApplication app) => (_app, _http) = (app, new HttpClient { BaseAddress = new Uri(app.Urls.Single() + "/v1/") });
+    private readonly TempDir? _data;
+
+    private TestServer(WebApplication app, TempDir? data) =>
+        (_app, _http, _data) = (app, new HttpClient { BaseAddress = new Uri(app.Urls.Single() + "/v1/") }, data);
 
     /// <summary>Su motor, para preparar lo que la API no deja pedir.</summary>
     public CopyEngine Engine => _app.Services.GetRequiredService<CopyEngine>();
 
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
-    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null)
+    /// <param name="data">Su carpeta de datos, para arrancar otro con lo que dejó este. Sin ella, una suya.</param>
+    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null)
     {
-        var app = ServerApp.Build(CopyEngine.Create(new EngineOptions { Culture = CultureInfo.GetCultureInfo("es") }), port: 0);
+        var own = data is null ? new TempDir("data") : null;
+        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path));
         before?.Invoke(app);
         await app.StartAsync(TestContext.Current.CancellationToken);
-        return new TestServer(app);
+        return new TestServer(app, own);
     }
 
     /// <summary>El contrato, tal cual: es un documento, no una respuesta de la API.</summary>
@@ -85,5 +90,6 @@ internal sealed class TestServer : IAsyncDisposable
     {
         _http.Dispose();
         await _app.DisposeAsync();
+        _data?.Dispose();
     }
 }

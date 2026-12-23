@@ -9,20 +9,20 @@ namespace Xpress.Engine.Server.Next;
 /// <summary>Monta el servidor: los módulos, el JSON, el contrato, los errores y las rutas.</summary>
 internal static class ServerApp
 {
-    /// <summary>Un servidor para ese motor, que cierra con él. Solo escucha en este equipo. Puerto 0: uno libre.</summary>
-    public static WebApplication Build(CopyEngine engine, int port)
+    /// <summary>Un servidor con sus módulos, que cierran con él. Solo escucha en este equipo.</summary>
+    public static WebApplication Build(ServerOptions options)
     {
         var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, port));
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, options.Port));
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services
-            .AddCopyModule(engine)
+            .AddCopyModule(Path.Combine(options.DataFolder, "copy"))
             .AddJsonFormat()
             .AddContract()
-            .AddErrorHandling(() => engine.Culture);   // el último
+            .AddErrorHandling(services => services.GetRequiredService<CopyEngine>().Culture);   // el último
 
         var app = builder.Build();
-        app.Services.GetRequiredService<CopyEngine>();   // desde ya es suyo: se cierra aunque nadie pida nada
+        app.Services.GetRequiredService<CopyEngine>();   // desde ya: se cierra aunque nadie pida nada
         app.UseErrorHandling();
         app.MapOpenApi("/v1/openapi.json");
         app.MapGroup("/v1").WithResultStatus().MapEndpoints();

@@ -29,8 +29,11 @@ internal sealed class ServerTexts(Func<CultureInfo> language)
 
     public Error Error(ErrorCode code) => new(StatusOf(code), code.ToString(), Find(code.ToString()));
 
-    /// <summary>Algo de un módulo que no existe. Su texto está con los demás, con ese nombre.</summary>
-    public Error NotFound(string code) => new(StatusCodes.Status404NotFound, code, Find(code));
+    /// <summary>El de un módulo. Su texto está con los demás, con ese nombre.</summary>
+    public Error Error(int status, string code) => new(status, code, Find(code));
+
+    /// <summary>Algo de un módulo que no existe.</summary>
+    public Error NotFound(string code) => Error(StatusCodes.Status404NotFound, code);
 
     public string Text(FieldProblem problem) => Find(problem.ToString());
 

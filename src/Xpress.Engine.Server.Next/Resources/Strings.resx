@@ -12,6 +12,10 @@
   <data name="MethodNotAllowed" xml:space="preserve"><value>That route does not accept that method.</value></data>
   <data name="CopyNotFound" xml:space="preserve"><value>That copy does not exist.</value></data>
   <data name="ReaderNotFound" xml:space="preserve"><value>That reader does not exist.</value></data>
+  <data name="NoUnfinishedCopy" xml:space="preserve"><value>Nothing was left unfinished.</value></data>
+  <data name="SessionNotFound" xml:space="preserve"><value>That session does not exist.</value></data>
+  <data name="SessionNameExists" xml:space="preserve"><value>There is already a session with that name.</value></data>
+  <data name="SessionNameInvalid" xml:space="preserve"><value>That name is not valid: up to 80 characters, without \ / : * ? " &lt; &gt; | and not ending in a dot.</value></data>
   <data name="TargetNotFound" xml:space="preserve"><value>That target does not exist.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Something unexpected went wrong.</value></data>
 </root>

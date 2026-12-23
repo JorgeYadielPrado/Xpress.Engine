@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
@@ -15,6 +16,6 @@ internal sealed class AddTarget : IEndpoint
         .WithName("addTarget").WithSummary("Adds a folder or a disk as a target.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status503ServiceUnavailable);
 
-    private static async Task<Result<Response>> HandleAsync(Request request, CopyEngine engine) =>
-        new Response((await engine.AddTargetAsync(request.Path)).Id.Value);
+    private static async Task<Result<Response>> HandleAsync(Request request, CopyEngine engine, SettingsStore settings) =>
+        new Response((await engine.AddTargetAsync(request.Path, settings.Current.ForTarget())).Id.Value);
 }

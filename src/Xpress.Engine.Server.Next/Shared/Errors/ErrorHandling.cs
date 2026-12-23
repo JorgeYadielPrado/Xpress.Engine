@@ -6,9 +6,9 @@ namespace Xpress.Engine.Server.Next.Shared.Errors;
 internal static class ErrorHandling
 {
     /// <summary>Cada uno coge lo suyo y el último, todo lo demás: va después de los módulos, que ponen los suyos.</summary>
-    /// <param name="language">El idioma de los textos.</param>
-    public static IServiceCollection AddErrorHandling(this IServiceCollection services, Func<CultureInfo> language) => services
-        .AddSingleton(new ServerTexts(language))
+    /// <param name="language">El idioma de los textos, ahora.</param>
+    public static IServiceCollection AddErrorHandling(this IServiceCollection services, Func<IServiceProvider, CultureInfo> language) => services
+        .AddSingleton(s => new ServerTexts(() => language(s)))
         .AddExceptionHandler<BadRequestHandler>()
         .AddExceptionHandler<UnexpectedErrorHandler>()
         .Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);   // una petición mal hecha también pasa por ellos

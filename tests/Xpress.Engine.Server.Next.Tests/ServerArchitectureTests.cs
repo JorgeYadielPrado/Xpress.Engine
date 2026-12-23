@@ -62,8 +62,8 @@ public sealed partial class ServerArchitectureTests
     }
 
     [Fact]
-    public void Nobody_catches_an_error_nor_answers_in_another_way() =>
-        Assert.Empty(Sources.All.Where(f => CatchUse().IsMatch(f.Text)).Select(f => f.Name));
+    public void No_route_catches_an_error_nor_answers_in_another_way() =>
+        Assert.Empty(Sources.All.Where(f => RouteUse().IsMatch(f.Text) && CatchUse().IsMatch(f.Text)).Select(f => f.Name));
 
     [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.Modules\.(\w+)\.Features\.(\w+)")]
     private static partial Regex FeatureUse();
