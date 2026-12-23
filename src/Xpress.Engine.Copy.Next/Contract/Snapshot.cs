@@ -51,7 +51,7 @@ internal sealed record EndingCounts(int Skipped, int Cancelled, int Recopied, lo
 }
 
 /// <summary>El espacio de un destino.</summary>
-/// <param name="Free">Bytes libres ahora, si se sabe.</param>
+/// <param name="Free">Bytes libres sin contar lo que está a medias, si se sabe.</param>
 /// <param name="NoRoomFiles">Ficheros que esperan sitio.</param>
 internal sealed record RoomInfo(long? Free, int NoRoomFiles, long NoRoomBytes);
 
@@ -123,8 +123,11 @@ internal sealed record TargetSnapshot(
     /// <summary>Lo que le queda a la velocidad media, si se sabe.</summary>
     public TimeSpan? Eta => BytesRemaining > 0 && Speed.Average > 0 ? TimeSpan.FromSeconds(BytesRemaining / Speed.Average) : null;
 
-    /// <summary>El libre que tendrá al terminar, si se sabe.</summary>
-    public long? FreeAfter => Room.Free - BytesRemaining;
+    /// <summary>El libre de ahora, si se sabe: lo escrito de lo que está en curso ya ocupa.</summary>
+    public long? FreeNow => Room.Free is { } free ? Math.Max(0, free - Writing) : null;
+
+    /// <summary>El libre que tendrá al terminar, si se sabe. No se mueve mientras copia: lo que se escribe ya estaba descontado.</summary>
+    public long? FreeAfter => Room.Free - Files.BytesPending;
 }
 
 /// <summary>Cómo va una tirada, en todos sus destinos: cada fichero cuenta una vez por destino.</summary>

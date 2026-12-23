@@ -36,6 +36,6 @@ internal sealed record TargetView(
         new FileTotals(t.Files.FilesDone, t.Files.FilesTotal, t.FilesFailed, t.Endings.Skipped, t.Endings.Cancelled, t.Endings.Recopied, t.Room.NoRoomFiles,
             t.Files.BytesDone, t.Files.BytesTotal, t.Room.NoRoomBytes),
         new SpeedNow(Math.Round(t.Speed.Average), Math.Round(t.Speed.Current), (int)t.Speed.Working.TotalSeconds),
-        t.Room.Free, t.FreeAfter, t.BytesRemaining, (int?)t.Eta?.TotalSeconds, new RamNow(t.Ram.InUse, t.Ram.Limit),
+        t.FreeNow, t.FreeAfter, t.BytesRemaining, (int?)t.Eta?.TotalSeconds, new RamNow(t.Ram.InUse, t.Ram.Limit),
         [.. t.Running.Select(r => new CopyingFile(r.Id.Value, r.DestinationPath, r.Written, r.Length))]);
 }

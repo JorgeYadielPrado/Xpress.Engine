@@ -206,6 +206,35 @@ public sealed class SnapshotScenarios
         Assert.Equal((2_500_000L, 500_000L, 2_000_000L, "ANA"), (t.Free, t.FreeAfter, t.BytesRemaining, t.Alias));
     }
 
+    // Lo que escribe ya estaba descontado: el libre al terminar no sube mientras escribe ni baja al acabar cada fichero.
+    [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
+    public async Task The_free_space_at_the_end_does_not_move_while_it_copies(EngineFactory engines)
+    {
+        const int Chunk = 64 * 1024;
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        await using var engine = engines.Create(new EngineSetup
+        {
+            FreeSpace = _ => 20 * MB, FreeSpaceInterval = TimeSpan.FromMinutes(5), SharedChunk = Chunk, Tap = new IoTap { BeforeWrite = () => Task.Delay(10, Ct) },
+        });
+        var target = await engine.AddTargetAsync(dst.Path);
+        await WaitUntilAsync(async () => (await engine.ShowAsync(target)).Free is not null, "el libre se sabe desde el alta");
+        engine.Pause(target);
+        var job = engine.Copy([Show(src, files: 4, size: 2 * MB)], [target]);
+        await WaitUntilAsync(async () => await engine.ShowAsync(target) is { FilesTotal: 4 }, "planificado");
+        engine.Resume(target);
+        List<(long Free, long After, long Left)> seen = [];
+        while (!job.Completion.IsCompleted)
+        {
+            var t = await engine.ShowAsync(target);
+            if (t.BytesRemaining > 0) seen.Add((t.Free!.Value, t.FreeAfter!.Value, t.BytesRemaining));
+            await Task.Delay(5, Ct);
+        }
+        Assert.Contains(seen, s => s.Left % (2 * MB) != 0);        // se miró con ficheros a medias
+        Assert.All(seen, s => Assert.InRange(s.After, 12 * MB - Chunk, 12 * MB + Chunk));
+        Assert.All(seen, s => Assert.InRange(s.Free, 12 * MB + s.Left - Chunk, 12 * MB + s.Left + Chunk));
+    }
+
     // La velocidad de verdad: con pausas de por medio, la media sale de lo escrito entre el tiempo trabajado.
     [Theory]
     [InlineData(false, 8, MB + 1)]      // por el lector compartido

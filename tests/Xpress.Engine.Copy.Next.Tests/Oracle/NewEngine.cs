@@ -212,7 +212,7 @@ internal sealed class NewEngine : IEngineUnderTest
     {
         var t = (await _engine.SnapshotAsync()).Targets.Single(x => x.Id == ((CopyTarget)target.Handle).Id);
         return new Shown(t.Files.FilesDone, t.Files.BytesDone, t.Files.FilesTotal, t.Files.BytesTotal, t.Files.FilesReplacing, t.FilesFailed, t.Endings.Cancelled, t.Endings.Recopied,
-            t.ProgressDone, t.ProgressTotal, t.Percent, t.BytesRemaining, t.Room.Free, t.FreeAfter, t.Room.NoRoomFiles, t.IsPaused, t.IsConnected, t.Alias,
+            t.ProgressDone, t.ProgressTotal, t.Percent, t.BytesRemaining, t.FreeNow, t.FreeAfter, t.Room.NoRoomFiles, t.IsPaused, t.IsConnected, t.Alias,
             t.Speed.Average, t.Speed.Current, t.Speed.Working, [.. t.Running.Select(r => (r.Written, r.Length))]);
     }
 

@@ -21,7 +21,7 @@ public sealed class SnapshotTests
     public void What_is_left_gives_the_time_and_the_free_space_at_the_end()
     {
         var t = Of(new FileCounts(1, 50, 3, 250, 0, 0), [new RunningFile(new TransferId(1), "/usb/b", 40, 100)], free: 1_000, average: 16);
-        Assert.Equal((160L, 840L, TimeSpan.FromSeconds(10)), (t.BytesRemaining, t.FreeAfter, t.Eta));
+        Assert.Equal((160L, 960L, 800L, TimeSpan.FromSeconds(10)), (t.BytesRemaining, t.FreeNow, t.FreeAfter, t.Eta));
         Assert.Null((t with { Speed = SpeedInfo.None }).Eta);
         Assert.Null((t with { Room = new RoomInfo(null, 0, 0) }).FreeAfter);
     }

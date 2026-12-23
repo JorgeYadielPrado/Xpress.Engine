@@ -346,6 +346,7 @@ quedar el destino sin trabajo y al volver.
 | `NoRoomTests.The_list_survives_the_journal` | — | con el diario (F9) |
 | Borrar desde la app (`Deleting_on_the_target_…`, `Deleting_from_the_app_…`) | — | en F10 |
 | `The_snapshot_says_the_free_space_left_…`, `Without_known_free_space_there_is_no_free_after`, resto de `FreeSpaceSamplingTests` | — | con la foto y el libre que se ve (F11) |
+| El libre no baila mientras copia (la app vieja lo cuidaba, sin test propio) | `SnapshotScenarios.The_free_space_at_the_end_does_not_move_while_it_copies` | nuevo (los dos motores) |
 
 Nuevos, en los dos motores: un disco lleno no corta a los demás; lo que esperaba y perdió su origen sale de
 la lista. Arreglado de F5b: lo planificado para la raíz vieja de un disco que volvió en otra ocupaba la ruta
