@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho:** copiar (`Features/Copies/`) y lo básico de los destinos (`Features/Targets/`: ver, añadir, pausar, seguir, cancelar). El contrato está escrito en
+**Hecho:** copiar (`Features/Copies/`) y lo básico de los destinos (`Features/Targets/`: ver, añadir, pausar, seguir, cancelar) y el canal en vivo (`Features/Live/`). El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -34,7 +34,7 @@ Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /live` | El canal (Server-Sent Events): `snapshot` cuando algo cambia, como mucho dos por segundo; y cada hecho al momento |
+| `GET /live` | El canal (Server-Sent Events): primero la foto entera; después, solo si algo cambia, la foto nueva y lo que pasó. Como mucho un aviso cada 400 ms |
 | `GET /snapshot` | La foto una vez, para quien no quiera el canal |
 | `GET /history/days/{día}` | El resumen de un día («Hoy») |
 | `GET /health` | Si está vivo y sano |

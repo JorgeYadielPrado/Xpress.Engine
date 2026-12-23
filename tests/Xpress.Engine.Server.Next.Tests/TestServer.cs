@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Xpress.Engine.Copy.Next;
@@ -29,6 +31,13 @@ internal sealed class TestServer : IAsyncDisposable
 
     public async Task<int> AddTargetAsync(string path) => (int)(await PostAsync("targets", new { path })).Body!["id"]!;
 
+    /// <summary>El canal en vivo: cada aviso, según llega.</summary>
+    public async IAsyncEnumerable<JsonNode> WatchAsync([EnumeratorCancellation] CancellationToken cancel = default)
+    {
+        await using var stream = await _http.GetStreamAsync("live", cancel);
+        await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancel)) yield return JsonNode.Parse(item.Data)!;
+    }
+
     /// <summary>Espera a que una copia acabe y devuelve lo último que se dijo de ella.</summary>
     public async Task<JsonNode> FinishedAsync(long copy)
     {
@@ -44,6 +53,9 @@ internal sealed class TestServer : IAsyncDisposable
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         return ((int)response.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text));
     }
+
+    /// <summary>Cierra el servidor como al salir de la app, con quien esté conectado.</summary>
+    public Task StopAsync() => _app.StopAsync(TestContext.Current.CancellationToken);
 
     public async ValueTask DisposeAsync()
     {

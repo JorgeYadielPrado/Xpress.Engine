@@ -76,7 +76,7 @@ public sealed class CopyTests
         var id = (long)(await server.PostAsync("copies", new { paths = new[] { src.File("1.bin", 10) }, targets = new[] { target } })).Body!["id"]!;
         if (wholeTarget)
         {
-            while ((int)(await server.GetAsync("targets")).Body![0]!["files"]! == 0) await Task.Delay(10, TestContext.Current.CancellationToken);
+            while ((int)(await server.GetAsync("targets")).Body![0]!["files"]!["total"]! == 0) await Task.Delay(10, TestContext.Current.CancellationToken);
             Assert.Equal(204, (await server.PostAsync($"targets/{target}/cancel")).Status);
         }
         else Assert.Equal(204, (await server.DeleteAsync($"copies/{id}")).Status);

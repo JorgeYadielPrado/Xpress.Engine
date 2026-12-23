@@ -7,6 +7,7 @@ using Microsoft.OpenApi;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Features.Copies;
 using Xpress.Engine.Server.Next.Shared;
+using Xpress.Engine.Server.Next.Features.Live;
 using Xpress.Engine.Server.Next.Features.Targets;
 
 namespace Xpress.Engine.Server.Next;
@@ -44,6 +45,7 @@ internal static class ServerApp
         var api = app.MapGroup("/v1");
         CopyRoutes.Map(api);
         TargetRoutes.Map(api);
+        LiveRoutes.Map(api);
         return app;
     }
 

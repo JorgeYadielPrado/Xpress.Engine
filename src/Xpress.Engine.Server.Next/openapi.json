@@ -211,7 +211,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ListTargetsResponse"
+                    "$ref": "#/components/schemas/TargetView"
                   }
                 }
               }
@@ -373,6 +373,62 @@
           }
         }
       }
+    },
+    "/v1/snapshot": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "summary": "How everything is right now.",
+        "operationId": "getSnapshot",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/live": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "summary": "A channel that stays open: the whole picture first, then only what changes.",
+        "operationId": "watchLive",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WatchLiveResponse"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -522,57 +578,176 @@
           }
         }
       },
-      "ListTargetsResponse": {
+      "ReaderState": {
+        "enum": [
+          "reading",
+          "waitingWriters",
+          "waitingTargets",
+          "finished",
+          "paused",
+          "away"
+        ]
+      },
+      "SnapshotView": {
+        "required": [
+          "isPaused",
+          "targets",
+          "readers",
+          "ramInUse",
+          "ramCapacity",
+          "faults"
+        ],
+        "type": "object",
+        "properties": {
+          "isPaused": {
+            "type": "boolean"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetView"
+            }
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotViewReader"
+            }
+          },
+          "ramInUse": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ramCapacity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "faults": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SnapshotViewHelper": {
+        "required": [
+          "volume",
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        }
+      },
+      "SnapshotViewReader": {
         "required": [
           "id",
-          "root",
-          "name",
-          "isConnected",
+          "volume",
+          "previous",
+          "state",
           "isPaused",
-          "files",
-          "filesDone",
-          "percent",
-          "free"
+          "parallel",
+          "filesLeft",
+          "bytesLeft",
+          "filesRead",
+          "bytesRead",
+          "speed",
+          "helpers",
+          "reading"
         ],
         "type": "object",
         "properties": {
           "id": {
-            "type": "integer",
-            "format": "int32"
+            "type": "string",
+            "format": "uuid"
           },
-          "root": {
+          "volume": {
             "type": "string"
           },
-          "name": {
+          "previous": {
             "type": [
               "null",
               "string"
             ]
           },
-          "isConnected": {
-            "type": "boolean"
+          "state": {
+            "$ref": "#/components/schemas/ReaderState"
           },
           "isPaused": {
             "type": "boolean"
           },
-          "files": {
+          "parallel": {
             "type": "integer",
             "format": "int32"
           },
-          "filesDone": {
+          "filesLeft": {
             "type": "integer",
             "format": "int32"
           },
-          "percent": {
+          "bytesLeft": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "filesRead": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesRead": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speed": {
             "type": "number",
             "format": "double"
           },
-          "free": {
-            "type": [
-              "null",
-              "integer"
-            ],
+          "helpers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotViewHelper"
+            }
+          },
+          "reading": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotViewReadingNow"
+            }
+          }
+        }
+      },
+      "SnapshotViewReadingNow": {
+        "required": [
+          "volume",
+          "path",
+          "read",
+          "length",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "read": {
+            "type": "integer",
             "format": "int64"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -659,12 +834,283 @@
           "customFolder"
         ],
         "default": "noStructure"
+      },
+      "TargetView": {
+        "required": [
+          "id",
+          "root",
+          "name",
+          "isIsolated",
+          "isConnected",
+          "isPaused",
+          "isPausing",
+          "isSlow",
+          "priority",
+          "percent",
+          "files",
+          "speed",
+          "free",
+          "freeAfter",
+          "bytesLeft",
+          "secondsLeft",
+          "ram",
+          "copying"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "root": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isIsolated": {
+            "type": "boolean"
+          },
+          "isConnected": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "isPausing": {
+            "type": "boolean"
+          },
+          "isSlow": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": "number",
+            "format": "double"
+          },
+          "files": {
+            "$ref": "#/components/schemas/TargetViewFileTotals"
+          },
+          "speed": {
+            "$ref": "#/components/schemas/TargetViewSpeedNow"
+          },
+          "free": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "freeAfter": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "bytesLeft": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "secondsLeft": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "ram": {
+            "$ref": "#/components/schemas/TargetViewRamNow"
+          },
+          "copying": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TargetViewCopyingFile"
+            }
+          }
+        }
+      },
+      "TargetViewCopyingFile": {
+        "required": [
+          "id",
+          "path",
+          "written",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "path": {
+            "type": "string"
+          },
+          "written": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TargetViewFileTotals": {
+        "required": [
+          "done",
+          "total",
+          "failed",
+          "skipped",
+          "cancelled",
+          "recopied",
+          "noRoom",
+          "bytesDone",
+          "bytesTotal",
+          "bytesNoRoom"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recopied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noRoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytesDone": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytesNoRoom": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TargetViewRamNow": {
+        "required": [
+          "inUse",
+          "limit"
+        ],
+        "type": "object",
+        "properties": {
+          "inUse": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TargetViewSpeedNow": {
+        "required": [
+          "average",
+          "current",
+          "secondsWorking"
+        ],
+        "type": "object",
+        "properties": {
+          "average": {
+            "type": "number",
+            "format": "double"
+          },
+          "current": {
+            "type": "number",
+            "format": "double"
+          },
+          "secondsWorking": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WatchLiveHappening": {
+        "required": [
+          "at",
+          "kind",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "WatchLiveResponse": {
+        "required": [
+          "snapshot",
+          "happened"
+        ],
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SnapshotView"
+              }
+            ]
+          },
+          "happened": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchLiveHappening"
+            }
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "Copies"
+    },
+    {
+      "name": "Live"
     },
     {
       "name": "Targets"
