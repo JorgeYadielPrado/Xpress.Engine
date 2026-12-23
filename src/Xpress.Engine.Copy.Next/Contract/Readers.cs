@@ -55,7 +55,7 @@ internal enum ReaderState
 /// <param name="Volume">El disco: con él se pide a <see cref="CopyEngine.Reader"/>.</param>
 /// <param name="IsPaused">No empieza a leer nada nuevo de él.</param>
 /// <param name="Parallel">Cuántos ficheros puede leer a la vez.</param>
-/// <param name="Files">Lo que le falta, contando cada fichero una vez por destino.</param>
+/// <param name="Files">Lo que le falta, contando cada fichero una vez por destino. Lo de un aislado no: lo lee él y va con su destino.</param>
 /// <param name="Reading">Lo que se lee ahora para él, de su disco y de los que le ayudan.</param>
 /// <param name="IsAway">No está: lo suyo espera a que vuelva.</param>
 internal sealed record ReaderSnapshot(string Volume, bool IsPaused, int Parallel, IReadOnlyList<ReaderHelper> Helpers, int Files, long Bytes, IReadOnlyList<ReadingFile> Reading, bool IsAway = false)

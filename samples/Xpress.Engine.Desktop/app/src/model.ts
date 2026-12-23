@@ -300,6 +300,8 @@ export function moveInOrder(all: readonly string[], moving: readonly string[], t
 
 /** Cómo se llama un disco de origen: el de su dispositivo o, si no se conoce, su ruta. */
 export const volumeName = (devices: Device[], volume: string): string => {
-  const device = devices.find(d => samePath(d.root, volume));
+  // En Mac y Linux el dispositivo del sistema es la carpeta del usuario: su volumen está por encima.
+  const device = devices.find(d => samePath(d.root, volume))
+    ?? devices.find(d => d.isSystem && (volume === '/' || volume === '/System/Volumes/Data' || d.root.startsWith(`${volume}/`)));
   return device ? deviceName(device) : volume;
 };

@@ -127,7 +127,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     /// <summary>Lo que espera o se está copiando: por id.</summary>
     public IReadOnlyDictionary<TransferId, Waiting> Transfers => _transfers;
 
-    /// <summary>Cuánto hay de cada volumen en <see cref="Transfers"/>.</summary>
+    /// <summary>Cuánto le falta a cada volumen de <see cref="Transfers"/>. Lo de un aislado no: tiene su propio lector.</summary>
     public Dictionary<string, (int Files, long Bytes)> Load { get; } = new(Paths.Comparer);
 
     private readonly Dictionary<TransferId, Waiting> _transfers = [];
@@ -181,6 +181,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 
     private void Count(Waiting waiting, int sign)
     {
+        if (waiting.Route == Route.Isolated) return;
         var (files, bytes) = Load.GetValueOrDefault(waiting.Volume);
         if (files + sign == 0) Load.Remove(waiting.Volume);
         else Load[waiting.Volume] = (files + sign, bytes + sign * waiting.Info.Length);

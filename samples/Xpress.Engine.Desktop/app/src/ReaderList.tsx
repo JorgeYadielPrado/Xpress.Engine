@@ -58,7 +58,7 @@ export function ReaderList({ readers, targets, devices, selected, onSelect, fail
         const st = r.isPaused ? readerState.paused : readerState[r.state];
         const color = st.color;
         const now = r.reading[0];
-        const pct = now && now.length > 0 ? (100 * now.read) / now.length : 0;
+        const pct = now && now.length > 0 ? (100 * now.read) / now.length : r.state === 'finished' ? 100 : 0;
         const ids = [...new Set(r.reading.flatMap(f => f.targets))];
         const to = ids.length === 1 ? `→ ${nameOf(ids[0])}` : ids.length > 1 ? `→ ${ids.length} destinos` : '';
         const stateTip = [
@@ -96,7 +96,8 @@ export function ReaderList({ readers, targets, devices, selected, onSelect, fail
                   }}>
                   <Icon name="help" size={11} />{r.helpers.length}
                 </button>
-                {to && <span className="mute">{to}</span>}
+                {/* Sin leer nada, no hay a quién: se dice con palabras qué pasa. */}
+                <span className="mute">{to || st.label}</span>
               </div>
               <div className="l2">
                 <span data-tip="Lo leído de este disco">{r.filesRead} {r.filesRead === 1 ? 'leído' : 'leídos'} · {formatBytes(r.bytesRead)}</span>
@@ -107,7 +108,7 @@ export function ReaderList({ readers, targets, devices, selected, onSelect, fail
               <div className="nums">
                 <span className="speed" data-tip="Velocidad de lectura">{formatSpeed(r.speed)}</span>
                 <span className="rstate" style={{ color }} data-tip={stateTip}>{st.short}</span>
-                <b data-tip={now ? fileName(now.path) : undefined}>{now ? `${Math.floor(pct)}%` : '—'}</b>
+                <b data-tip={now ? fileName(now.path) : undefined}>{now || r.state === 'finished' ? `${Math.floor(pct)}%` : '—'}</b>
               </div>
               {/* Como un escritor: el círculo (nombre, en el tooltip) y la barra son el fichero que lee. */}
               <div className="tline">
@@ -175,10 +176,9 @@ export function ReaderList({ readers, targets, devices, selected, onSelect, fail
         </div>
       )}
       {askCancel && (() => {
-        const n = askCancel.filesLeft;
         return (
           <Confirm
-            text={`Se cancela${n === 1 ? '' : 'n'} ${n} copia${n === 1 ? '' : 's'} pendiente${n === 1 ? '' : 's'} de ${readerName(askCancel)}`}
+            text={`Se cancela todo lo que falta por copiar desde ${readerName(askCancel)}`}
             detail="Lo que ya se copió se queda. Lo que se lee de otros discos sigue."
             yes="Cancelar lector"
             onYes={() => { const r = askCancel; setAskCancel(null); api.readerAction(r.id, 'cancel').catch(fail); }}

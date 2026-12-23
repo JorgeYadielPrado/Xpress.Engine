@@ -29,6 +29,25 @@ public sealed class SnapshotDataTests
         }
     }
 
+    // Lo de un aislado lo lee él: el lector del disco ni sale ni lo cuenta como suyo.
+    [Fact]
+    public async Task What_an_isolated_one_reads_is_not_of_the_reader()
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        for (var i = 0; i < 3; i++) src.File($"Show/{i}.mkv", Size, seed: i);
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = Chunk }, new EngineServices { Throttle = new Io(40), Volumes = new OneVolume(src.Path) });
+        var target = await engine.AddTargetAsync(a.Path, new TargetConfig { Read = ReadMode.Isolated, Isolated = new IsolatedRead(Chunk, 4 * Chunk) });
+        var job = engine.Copy([Path.Combine(src.Path, "Show")], [target]);
+        var going = await UntilAsync(engine, s => s.Targets[0].Running.Count > 0, "copiando");
+        Assert.Empty(going.Readers);
+        engine.Reader(src.Path).Pause();
+        var paused = await UntilAsync(engine, s => s.Readers.Count > 0, "su pausa sí se ve");
+        Assert.Equal((true, 0), (paused.Readers[0].IsPaused, paused.Readers[0].Files));
+        engine.Reader(src.Path).Resume();
+        Assert.Equal(3, (await job.Completion).Completed);
+    }
+
     [Fact]
     public async Task What_each_disk_and_reader_is_doing()
     {
