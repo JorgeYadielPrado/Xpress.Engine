@@ -18,12 +18,13 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
     /// <summary>Se cortó para dejar paso: lo escrito se conserva.</summary>
     public bool Keeps(TransferId id) => _keeps.ContainsKey(id);
 
-    /// <summary>Corta lo de un destino que estorba, sin perder lo escrito.</summary>
-    public void MakeWay(TargetId target)
+    /// <summary>Corta lo de un destino que estorba.</summary>
+    /// <param name="keep">Sin perder lo escrito.</param>
+    public void MakeWay(TargetId target, bool keep)
     {
         foreach (var (id, open) in _open.Where(o => o.Value.Target == target))
         {
-            _keeps[id] = true;
+            if (keep) _keeps[id] = true;
             Cut(open.Source);
         }
     }

@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// <param name="KeepFreeRam">RAM del sistema que no se ocupa: con menos libre, el lector espera a sus carriles.</param>
 /// <param name="From">Desde qué byte.</param>
 /// <param name="Original">Lo lee un disco que ayuda: la fecha del original (<see cref="ReadShared.Original"/>).</param>
-internal sealed record ReadOrder(string Source, long Length, IReadOnlyList<Lane> Lanes, BlockPool Pool, ReadBudget Budget, long KeepFreeRam = 0, DateTime? Original = null, long From = 0);
+internal sealed record ReadOrder(string Source, long Length, IReadOnlyList<Lane> Lanes, BlockPool Pool, ReadBudget Budget, long KeepFreeRam = 0, DateTime? Original = null, long From = 0, IReadWatch? Watch = null);
 
 /// <summary>
 /// Leer un fichero una sola vez y dar cada trozo, por referencia, a sus carriles: los de una lectura compartida o el único
@@ -58,28 +58,30 @@ internal sealed class FileReading(PipelineContext io)
             foreach (var lane in order.Lanes)
             {
                 if (!lane.Alive) continue;
-                await WaitAsync(lane.WaitForRoomAsync(size, io.Closing), [lane]).ConfigureAwait(false);
+                await WaitAsync(lane.WaitForRoomAsync(size, io.Closing), [lane], order.Watch).ConfigureAwait(false);
             }
             var live = order.Lanes.Where(l => l.Alive).ToList();
             if (live.Count == 0) return;
-            await WaitAsync(new ValueTask(WaitForFreeRamAsync(order.Budget, order.KeepFreeRam)), live).ConfigureAwait(false);
-            await WaitAsync(order.Budget.TakeAsync(io.Closing), live).ConfigureAwait(false);
+            await WaitAsync(new ValueTask(WaitForFreeRamAsync(order.Budget, order.KeepFreeRam)), live, order.Watch).ConfigureAwait(false);
+            await WaitAsync(order.Budget.TakeAsync(io.Closing), live, order.Watch).ConfigureAwait(false);
             var block = Block.Rent(order.Pool, order.Budget);
             var got = await ReadBlockAsync(source, order.Source, block, offset, size).ConfigureAwait(false);
             block.SetReferences(live.Count);
-            await PublishAsync(block, live).ConfigureAwait(false);
+            await PublishAsync(block, live, order.Watch).ConfigureAwait(false);
             offset += got;
+            order.Watch?.Got(got);
         }
     }
 
     /// <summary>Espera a unos destinos. Si alguno está parado, avisa: no puede retener al lector, que es de todos.</summary>
-    private async ValueTask WaitAsync(ValueTask room, IReadOnlyList<Lane> lanes)
+    private async ValueTask WaitAsync(ValueTask room, IReadOnlyList<Lane> lanes, IReadWatch? watch)
     {
         if (room.IsCompleted)
         {
             await room.ConfigureAwait(false);
             return;
         }
+        watch?.Waits(true);
         foreach (var lane in lanes) if (lane.Await(true)) io.Inbox.Post(new InTheWay(lane.Spec.Target));
         try
         {
@@ -88,6 +90,7 @@ internal sealed class FileReading(PipelineContext io)
         finally
         {
             foreach (var lane in lanes) lane.Await(false);
+            watch?.Waits(false);
         }
     }
 
@@ -144,14 +147,14 @@ internal sealed class FileReading(PipelineContext io)
     }
 
     /// <summary>Da el trozo a cada carril vivo; si se corta a mitad, suelta las referencias no entregadas.</summary>
-    private async Task PublishAsync(Block block, List<Lane> live)
+    private async Task PublishAsync(Block block, List<Lane> live, IReadWatch? watch)
     {
         var given = 0;
         try
         {
             foreach (var lane in live)
             {
-                await WaitAsync(lane.PublishAsync(block, io.Closing), [lane]).ConfigureAwait(false);
+                await WaitAsync(lane.PublishAsync(block, io.Closing), [lane], watch).ConfigureAwait(false);
                 given++;
             }
         }

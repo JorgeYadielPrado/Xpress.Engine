@@ -47,11 +47,14 @@ internal sealed record StopTarget(TargetId Target) : IEffect;
 internal sealed record HoldTarget(TargetId Target, bool Held) : IEffect;
 
 /// <summary>
-/// Un destino parado estorba a los demás: suelta lo leído, pero no lo escrito. Su parcial se queda abierto
-/// (<see cref="KeptParts"/>) y contesta con <c>WritePaused</c>; lo que aún no había empezado vuelve a la cola.
+/// Un destino parado estorba a los demás: suelta lo leído y vuelve a la cola.
 /// </summary>
+/// <param name="Keep">
+/// Sin perder lo escrito: su parcial se queda abierto (<see cref="KeptParts"/>), contesta con <c>WritePaused</c> y sigue desde ahí. Si
+/// no, se corta y empezará de nuevo.
+/// </param>
 /// <param name="Always">Aunque ningún lector lo espere: lo que hace falta es su RAM.</param>
-internal sealed record MakeWay(TargetId Target, bool Always) : IEffect;
+internal sealed record MakeWay(TargetId Target, bool Always, bool Keep) : IEffect;
 
 /// <summary>Quitar un parcial que esperaba (<see cref="KeptParts"/>).</summary>
 /// <param name="Report">Contestar con <c>WriteFailed</c> cancelado cuando ya no esté.</param>
@@ -67,6 +70,15 @@ internal sealed record ForgetTarget(TargetId Target) : IEffect;
 
 /// <summary>Cortar la escritura de una transferencia (cancelada mientras se copiaba).</summary>
 internal sealed record StopTransfer(TransferId Id) : IEffect;
+
+/// <summary>A quién se le dice lo que se va leyendo de un fichero. Tras cada trozo: vuelve al momento.</summary>
+internal interface IReadWatch
+{
+    void Got(int bytes);
+
+    /// <summary>Se espera a los destinos, o ya no.</summary>
+    void Waits(bool waiting);
+}
 
 /// <summary>A quién se le dice lo que se va escribiendo. Lo llaman muchos hilos, tras cada trozo: vuelve al momento.</summary>
 internal interface IWriteMeter

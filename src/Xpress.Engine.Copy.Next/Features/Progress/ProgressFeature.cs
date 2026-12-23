@@ -68,6 +68,7 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
                 target.IsSlow = slow;
                 turn.Publish(new TargetSlowed(id, slow));
             }
+            turn.Publish(new SpeedSampled());
             _sampling = _targets.Values.Any(t => t.Open > 0 || t.IsSlow);
             if (_sampling) turn.After(SampleEvery, new SampleSpeed());
         });

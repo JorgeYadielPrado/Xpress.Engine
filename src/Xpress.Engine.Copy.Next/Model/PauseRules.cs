@@ -21,7 +21,7 @@ internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Off
     public bool MustStop => Offline;
 
     /// <summary>
-    /// Lo que está escribiendo espera donde está, en el mismo byte: ninguna pausa corta un fichero. También si además se
+    /// Lo que está escribiendo espera donde está, en el mismo byte (en pausa, mientras no estorbe a los demás). También si además se
     /// desconecta: lo que se corta no sigue antes.
     /// </summary>
     public bool MustHold => Engine || Now || Changing > 0;

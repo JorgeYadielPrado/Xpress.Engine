@@ -44,6 +44,7 @@ internal sealed class Composition
     /// <summary>Null: no se pidió que el equipo no se duerma.</summary>
     public required KeepAwakeWorker? Awake { get; init; }
     public required KeptParts Kept { get; init; }
+    public required FaultLog Faults { get; init; }
     public required ProbeKit Probes { get; init; }
     public required Language Language { get; init; }
     /// <summary>Los aparatos que conoce el motor.</summary>
@@ -62,12 +63,13 @@ internal sealed class Composition
     /// <summary>La memoria con la que se creó el motor (el techo de <see cref="Blocks"/>).</summary>
     public required MemoryProfile Memory { get; init; }
 
-    public static Composition Build(EngineOptions options, EngineServices services, Action<Exception, object> fault)
+    public static Composition Build(EngineOptions options, EngineServices services)
     {
         var time = services.Time ?? TimeProvider.System;
         var language = new Language(options.Culture);
         var inbox = new Inbox();
-        var work = new BackgroundWork(fault);
+        var faults = new FaultLog(time);
+        var work = new BackgroundWork(faults.Add);
         var events = new EventHub<CopyEvent>();
         var closing = new CancellationTokenSource();
         var routes = new Routes();
@@ -88,6 +90,8 @@ internal sealed class Composition
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);
+        var reads = new ReadMeter();
+        new ReadingFeature(reads).Register(routes);
         new PauseFeature(targets, options.PauseLimit).Register(routes);
         new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
@@ -124,9 +128,9 @@ internal sealed class Composition
         kept.Register(routes);
         routes.Effect<MakeWay>(way =>
         {
-            if (chains.Of(way.Target) is { Hold.IsHeld: true } line && (way.Always || line.IsAwaited)) tokens.MakeWay(way.Target);
+            if (chains.Of(way.Target) is { Hold.IsHeld: true } line && (way.Always || line.IsAwaited)) tokens.MakeWay(way.Target, way.Keep);
         });
-        var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
+        var abandoned = new BackgroundWork(faults.Add);   // lo colgado que se dejó atrás: cerrar no lo espera
         var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new PlanningWorker(probes, scanner, options.PlanBatch, options.StallTimeout, closing.Token).Register(routes);
@@ -143,7 +147,7 @@ internal sealed class Composition
         var io = new PipelineContext(inbox, chains, tokens, kept, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
         new SmallFileWorker(io).Register(routes);
         new IsolatedWorker(io, pages).Register(routes);
-        new SharedReadWorker(io, blocks).Register(routes);
+        new SharedReadWorker(io, blocks, reads.Of).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
         new RamReturner(work, blocks.Trim, blocks.Native).Register(routes);
         new NotifyWorker(targets, time, language, events).Register(routes);
@@ -161,13 +165,14 @@ internal sealed class Composition
             Probes = probes,
             History = history,
             Kept = kept,
+            Faults = faults,
             Awake = awake,
             Language = language,
             Devices = devices,
             Finder = finder,
             Preview = new SyncPreview(inbox, scanner, devices, options.CopyEmptyFiles, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
-            Coordinator = new Coordinator(inbox, routes, time, fault),
+            Coordinator = new Coordinator(inbox, routes, time, faults.Add),
             Work = work,
             Events = events,
             Closing = closing,

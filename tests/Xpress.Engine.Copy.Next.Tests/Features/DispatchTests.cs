@@ -372,6 +372,7 @@ public sealed class DispatchTests
             public bool IsAboutToStart(TargetId id) => AboutToStart.Contains(id);
             public HashSet<TargetId> Held { get; } = [];
             public bool IsHeld(TargetId id) => Held.Contains(id);
+            public bool IsTouched(TargetId id) => false;
         }
 
         private readonly Places _places = new();

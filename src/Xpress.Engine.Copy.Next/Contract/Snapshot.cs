@@ -4,7 +4,25 @@ namespace Xpress.Engine.Copy.Next;
 /// <param name="Readers">Los discos de origen con algo por leer, o con algún ajuste.</param>
 /// <param name="RamInUse">Bytes leídos que esperan a escribirse.</param>
 /// <param name="RamCapacity">El techo de esa memoria.</param>
-internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, IReadOnlyList<ReaderSnapshot> Readers, bool IsPaused, long RamInUse, long RamCapacity);
+/// <param name="Health">Si alguna pieza del propio motor ha fallado.</param>
+internal sealed record EngineSnapshot(IReadOnlyList<TargetSnapshot> Targets, IReadOnlyList<ReaderSnapshot> Readers, bool IsPaused, long RamInUse, long RamCapacity, EngineHealth Health);
+
+/// <summary>Los fallos de las piezas del propio motor (no los de los ficheros). Con ellos sigue copiando: son algo que arreglar en él.</summary>
+/// <param name="Faults">Cuántos desde que se creó.</param>
+/// <param name="Last">El último, tal como lo dijo el sistema.</param>
+/// <param name="At">Cuándo fue.</param>
+internal sealed record EngineHealth(int Faults, string? Last, DateTimeOffset? At)
+{
+    public static EngineHealth Fine { get; } = new(0, null, null);
+}
+
+/// <summary>La RAM de un destino.</summary>
+/// <param name="InUse">Bytes leídos que esperan a escribirse en él.</param>
+/// <param name="Limit">Hasta dónde puede llegar.</param>
+internal sealed record RamInfo(long InUse, long Limit)
+{
+    public static RamInfo None { get; } = new(0, 0);
+}
 
 /// <summary>Lo que hay y habrá en un destino. Dice lo que hay en el dispositivo, no lo que se copió.</summary>
 /// <param name="FilesDone">Ficheros de la sesión que están en él.</param>
@@ -49,6 +67,9 @@ internal sealed record SpeedInfo(double Average, double Current, TimeSpan Workin
 internal sealed record RunningFile(TransferId Id, string DestinationPath, long Written, long Length);
 
 /// <summary>Un destino en un instante. Lo que se calcula sale de sus partes: no hay dos cuentas de lo mismo.</summary>
+/// <param name="Read">Cómo lee: con los demás, o por su cuenta.</param>
+/// <param name="Priority">Con más, su lector lo atiende antes.</param>
+/// <param name="PausesAtNextFile">Se pausó entre ficheros (<see cref="PauseAt.NextFile"/>).</param>
 /// <param name="IsSlow">Lleva un rato sin contestar a una escritura (<see cref="TargetSlow"/>).</param>
 internal sealed record TargetSnapshot(
     TargetId Id,
@@ -62,8 +83,15 @@ internal sealed record TargetSnapshot(
     RoomInfo Room,
     SpeedInfo Speed,
     IReadOnlyList<RunningFile> Running,
+    RamInfo Ram,
+    ReadMode Read = ReadMode.Shared,
+    int Priority = 0,
+    bool PausesAtNextFile = false,
     bool IsSlow = false)
 {
+    /// <summary>Pausado, pero aún acaba el fichero que tenía.</summary>
+    public bool IsPausing => PausesAtNextFile && Running.Count > 0;
+
     private long Writing => Running.Sum(r => Math.Min(r.Written, r.Length));
 
     /// <summary>Lo que se ve avanzar: lo que está (lo que se va a reemplazar cuenta como por copiar) y lo escrito de lo que está en curso.</summary>

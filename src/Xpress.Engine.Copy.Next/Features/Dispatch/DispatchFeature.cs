@@ -44,7 +44,7 @@ internal sealed class DispatchFeature
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>((c, turn) =>
         {
-            if (_readers.Done(c.Read, c.Failed) is { Helped: true } read) turn.Publish(new HelpedReadDone(read.Volume, read.Disk, Worked: !c.Failed));
+            if (_readers.Done(c.Read, c.Failed, turn) is { Helped: true } read) turn.Publish(new HelpedReadDone(read.Volume, read.Disk, Worked: !c.Failed));
             Dispatch(turn);
         });
         routes.Command<LaneWrote>((c, turn) =>
@@ -57,7 +57,9 @@ internal sealed class DispatchFeature
         routes.Command<MakeWayDue>((c, turn) =>
         {
             _asked.Remove(c.Target);
-            if (_state.IsHeld(c.Target) && (!c.ForRam || _readers.NeedsRam)) turn.Run(new MakeWay(c.Target, c.ForRam));
+            if (!_state.IsHeld(c.Target) || (c.ForRam && !_readers.NeedsRam)) return;
+            // Una pausa puede durar horas: si estorba, se corta y vuelve a la cola. Quien borra acaba enseguida: no se corta nunca.
+            turn.Run(new MakeWay(c.Target, c.ForRam, Keep: _state.IsTouched(c.Target)));
         });
         routes.Fact<TransferWithdrawn>((f, _) =>
         {
@@ -89,7 +91,14 @@ internal sealed class DispatchFeature
         routes.Fact<PhotoTaken>((f, _) =>
         {
             foreach (var (volume, load) in _state.Load) (f.Draft.Reader(volume).Files, f.Draft.Reader(volume).Bytes) = load;
-            foreach (var read in _state.Reads.Values) f.Draft.Reader(read.Volume).Reading.Add(new ReadingFile(read.Disk, read.Path));
+            foreach (var (volume, queue) in _state.Volumes)
+                (f.Draft.Reader(volume).HasQueued, f.Draft.Reader(volume).CanServe) = (true, queue.Any(id => _state.Targets[id].CanStart || _state.IsTouched(id)));   // que alguien lo toque es cosa interna: no se ve
+            foreach (var (id, slot) in _state.Targets)
+            {
+                var photo = f.Draft.Of(id);
+                (photo.Priority, photo.Read) = (slot.Priority, slot.Config.Read ?? ReadMode.Shared);
+                photo.Ram = photo.Ram with { Limit = slot.Config.Read == ReadMode.Isolated ? slot.Config.Isolated.MaxRam : _readers.CapOf(slot) };
+            }
         });
         routes.Fact<FreeRamChanged>((f, _) => _state.FreeRam = f.Bytes);
         routes.Fact<TargetGatesChanged>((f, turn) =>
@@ -98,11 +107,11 @@ internal sealed class DispatchFeature
         });
         routes.Fact<TransferRequeued>(OnRequeued);
         routes.Fact<TakingStock>((f, _) => new WaitReasons(_state).Tell(f.Stock));
-        routes.Fact<StuckFound>((f, _) =>
+        routes.Fact<StuckFound>((f, turn) =>
         {
             // El lector que los leía se perdió con ellos: su disco queda libre para leer otra vez.
             if (!f.Lost) return;
-            foreach (var read in f.Transfers.Select(id => _state.LaneReads.GetValueOrDefault(id)).OfType<ActiveRead>().Distinct().ToList()) _readers.Done(read.Id, failed: false);
+            foreach (var read in f.Transfers.Select(id => _state.LaneReads.GetValueOrDefault(id)).OfType<ActiveRead>().Distinct().ToList()) _readers.Done(read.Id, failed: true, turn);
         });
         routes.Fact<TransferResized>((f, _) =>
         {

@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 internal sealed record KeptPart(FileWriting Writing, Stamp Source);
 
 /// <summary>
-/// Los parciales de destinos parados que soltaron su lectura para no estorbar a los demás (<see cref="MakeWay"/>). Siguen abiertos: al
+/// Los parciales de destinos parados un momento (alguien borra en ellos) que soltaron su lectura para no estorbar a los demás (<see cref="MakeWay"/>). Siguen abiertos: al
 /// volver se leen desde el byte en que iban. Pieza hoja segura entre hilos.
 /// </summary>
 internal sealed class KeptParts(BackgroundWork work, IInbox inbox)

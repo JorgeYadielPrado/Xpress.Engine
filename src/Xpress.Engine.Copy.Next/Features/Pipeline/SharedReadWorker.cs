@@ -8,7 +8,7 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// cada destino escribe el suyo en su turno (<see cref="LaneWriting"/>). Cuánta RAM usa y cuánto cabe en cada carril ya lo
 /// decidió el reparto antes de empezar (<c>ReadRamRules</c>).
 /// </summary>
-internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
+internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Func<long, IReadWatch> watch)
 {
     private readonly FileReading _reading = new(io);
     private readonly LaneWriting _writing = new(io);
@@ -27,7 +27,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
         var done = false;
         try
         {
-            done = await _reading.RunAsync(new ReadOrder(read.Source, read.Length, lanes, pool, new ReadBudget(read.Budget), read.KeepFreeRam, read.Original, read.From)).ConfigureAwait(false);
+            done = await _reading.RunAsync(new ReadOrder(read.Source, read.Length, lanes, pool, new ReadBudget(read.Budget), read.KeepFreeRam, read.Original, read.From, watch(read.Id))).ConfigureAwait(false);
         }
         finally
         {

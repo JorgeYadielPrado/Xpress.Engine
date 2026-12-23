@@ -66,6 +66,9 @@ internal sealed class VolumeQueue
         if (entry.Members.Count == 0) _byPath.Remove((entry.Path, entry.From));
     }
 
+    /// <summary>Si algún destino de los que esperan algo aquí es así.</summary>
+    public bool Any(Func<TargetId, bool> isSo) => _byTarget.Any(t => t.Value.Count > 0 && isSo(t.Key));
+
     /// <summary>Lo primero que espera un destino aquí.</summary>
     public IEnumerable<SourceEntry> FirstOf(TargetId target, int count) => _byTarget.TryGetValue(target, out var his) ? his.Take(count) : [];
 

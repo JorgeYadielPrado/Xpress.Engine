@@ -94,7 +94,8 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// <summary>Le cabe contando la extra: se suma a la que se empieza para otro.</summary>
     private bool Fits(TargetSlot slot) => slot.LaneBytes < CapOf(slot);
 
-    private long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
+    /// <summary>Lo leído y sin escribir que puede tener.</summary>
+    public long CapOf(TargetSlot slot) => state.Memory.CapOf(slot.Config, chunk);
 
     private bool Start(ReadPath from, SourceEntry entry, Func<TargetSlot, bool> isReady, Turn turn)
     {
@@ -115,6 +116,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
 
         var read = new ActiveRead(++_lastRead, (from.Name, entry.Path), from.Disk, plan.Budget, [.. joining.Select(j => j.Waiting.Info.TargetId)]);
         state.Reads[read.Id] = read;
+        turn.Publish(new ReadBegan(read.Id, read.Volume, read.Disk, read.Path, entry.Length, read.Targets, entry.From));
         state.Reserved += plan.Budget;
         var lanes = new List<LaneSpec>();
         foreach (var (waiting, slot) in joining)
@@ -143,9 +145,10 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// El lector acabó su fichero: sus destinos pueden entrar en otra lectura. Lo que no pudo leer uno que ayuda no se
     /// le vuelve a pedir.
     /// </summary>
-    public ActiveRead? Done(long id, bool failed)
+    public ActiveRead? Done(long id, bool failed, Turn turn)
     {
         if (!state.Reads.Remove(id, out var read)) return null;
+        turn.Publish(new ReadEnded(id, Worked: !failed));
         foreach (var target in read.Targets) state.Targets[target].InRead = false;
         read.ReadDone = true;
         Return(read);

@@ -106,6 +106,9 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     /// <summary>Lo que escribe está parado, sin cortar.</summary>
     public bool IsHeld(TargetId id) => places.IsHeld(id);
 
+    /// <summary>Está parado solo un momento, porque alguien lo está tocando.</summary>
+    public bool IsTouched(TargetId id) => places.IsTouched(id);
+
     /// <summary>En un momento podrá empezar.</summary>
     public bool IsAboutToStart(TargetId id) => places.IsAboutToStart(id);
 

@@ -26,7 +26,7 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
         routes.Fact<PhotoTaken>((f, _) =>
         {
             f.Draft.IsPaused = _engine;
-            foreach (var (id, target) in targets.All) f.Draft.Of(id).IsPaused = target.Gate.ShownPaused;
+            foreach (var (id, target) in targets.All) (f.Draft.Of(id).IsPaused, f.Draft.Of(id).PausesAtNextFile) = (target.Gate.ShownPaused, target.Gate is { NextFile: true, MustHold: false });
         });
         routes.Command<PauseTarget>((c, turn) =>
         {

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
@@ -31,7 +30,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     {
         _time = services.Time ?? TimeProvider.System;
         _recycles = services.RecycleBin is not null;
-        _parts = Composition.Build(options, services, Fault);
+        _parts = Composition.Build(options, services);
         _jobs = new JobStarter(_parts.Inbox, _parts.Ids);
         _recognizer = new DeviceRecognizer(_parts.Probes, _parts.Devices, _parts.Blocks.Chunk);
         _starter = new CopyStarter(_parts.Inbox, _jobs, _recycles);
@@ -153,7 +152,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// pintar una interfaz cada medio segundo o así.
     /// </summary>
     public async Task<EngineSnapshot> SnapshotAsync() =>
-        (await _parts.Inbox.AskAsync(new TakePhoto()).ConfigureAwait(false)).Build(RamInUse, _parts.Memory.SharedRam);
+        (await _parts.Inbox.AskAsync(new TakePhoto()).ConfigureAwait(false)).Build(RamInUse, _parts.Memory.SharedRam, _parts.Faults.Now);
 
     /// <summary>Pausa general: todo para en el acto. Al quitarla, cada destino vuelve a lo que tenía.</summary>
     public void PauseAll() => _parts.Inbox.Post(new PauseAll());
@@ -207,8 +206,4 @@ internal sealed class CopyEngine : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0) await _parts.CloseAsync(_time).ConfigureAwait(false);
     }
-
-    /// <summary>Un fallo del propio motor (un error de programación, no de un fichero): se deja constancia.</summary>
-    private static void Fault(Exception error, object source) =>
-        Trace.TraceError("Xpress.Engine.Copy.Next fault in {0}: {1}", source, error);
 }

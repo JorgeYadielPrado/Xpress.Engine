@@ -849,13 +849,14 @@ Encontró una fuga: una lectura abandonada que volvía **con un error** no solta
   pedirlo, el recolector se la queda. Y al cerrar el motor. `IdleRamTests`.
 - **Reintentar solo algunos de «No caben»** (`RequeueNoRoomAsync(only)`): `Only_the_chosen_one_is_requeued`, en los dos motores.
 
-## Parar nunca corta el fichero (22-12-2026, pedido por el usuario; solo el nuevo)
+## Parar sin cortar el fichero (22-12-2026, pedido por el usuario; solo el nuevo)
 
-Borrar, renombrar o mover en un destino (`ChangeAsync`) y pausarlo paran lo que se escribe en el mismo byte, y luego sigue desde ahí
-(`TargetHold`). En el viejo, en un disco compartido, se cortaba y empezaba de cero. Solo se corta si el dispositivo no está.
+Parado, lo que se escribe espera en el mismo byte y sigue desde ahí (`TargetHold`). En el viejo, en un disco compartido, se cortaba y
+empezaba de cero.
 
+- **Parada momentánea** (borrar, renombrar o mover: `ChangeAsync`): no se corta nunca. Si pasado un segundo el lector espera por él, o hace
+  falta su RAM, suelta lo leído pero su parcial sigue abierto (`KeptParts`) y se lee desde ese byte en el turno normal del lector
+  (`ReadShared.From`).
+- **Pausa manual:** espera igual, pero si estorba (el lector o la RAM), se corta y se copia entero después. Decisión del usuario.
 - **Quien borra** empieza cuando acaba el trozo que se escribe; una escritura colgada no lo retiene más que `StallTimeout`.
-- **No estorba a los demás:** si pasado un segundo el lector espera por él, o hace falta su RAM, suelta lo leído (`MakeWay`) pero su parcial
-  sigue abierto (`KeptParts`) y se lee desde ese byte en el turno normal del lector (`ReadShared.From`). Lo que se vuelve a leer es solo lo
-  que esperaba en la RAM; escrito, nada dos veces.
 - Con el parcial esperando se puede cancelar, cerrar, cambiar el origen o irse el disco. `HoldScenarios`, `PauseRulesTests`.

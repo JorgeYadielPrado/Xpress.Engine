@@ -17,8 +17,39 @@ internal sealed record SourceSwitch(string FromFolder, string ToFolder, int File
     public bool Switched => Missing.Count == 0;
 }
 
-/// <summary>Una lectura en curso: qué disco lee y qué fichero.</summary>
-internal sealed record ReadingFile(string Volume, string Path);
+/// <summary>Una lectura en curso: qué disco lee, qué fichero y por dónde va.</summary>
+/// <param name="Read">Lo leído de él.</param>
+/// <param name="Targets">A quién se lo da.</param>
+/// <param name="Waits">Está parada: sus destinos tienen llena su RAM.</param>
+internal sealed record ReadingFile(string Volume, string Path, long Read, long Length, IReadOnlyList<TargetId> Targets, bool Waits = false);
+
+/// <summary>Lo leído de un disco en la sesión, para un lector.</summary>
+/// <param name="Speed">Bytes por segundo en los últimos tres segundos. 0 si no lee.</param>
+internal sealed record ReadTotals(int Files, long Bytes, double Speed)
+{
+    public static ReadTotals None { get; } = new(0, 0, 0);
+}
+
+/// <summary>Qué hace un lector.</summary>
+internal enum ReaderState
+{
+    Reading,
+
+    /// <summary>Sus destinos tienen llena su RAM: espera a que escriban.</summary>
+    WaitingWriters,
+
+    /// <summary>Los destinos de lo que le queda están en pausa o no están.</summary>
+    WaitingTargets,
+
+    /// <summary>Ya leyó todo: sus destinos acaban de escribir.</summary>
+    Finished,
+
+    /// <summary>Lo pausaron.</summary>
+    Paused,
+
+    /// <summary>Su disco no está: espera a que vuelva.</summary>
+    Away,
+}
 
 /// <summary>Lo que se lee de un disco de origen, en un instante.</summary>
 /// <param name="Volume">El disco: con él se pide a <see cref="CopyEngine.Reader"/>.</param>
@@ -27,4 +58,19 @@ internal sealed record ReadingFile(string Volume, string Path);
 /// <param name="Files">Lo que le falta, contando cada fichero una vez por destino.</param>
 /// <param name="Reading">Lo que se lee ahora para él, de su disco y de los que le ayudan.</param>
 /// <param name="IsAway">No está: lo suyo espera a que vuelva.</param>
-internal sealed record ReaderSnapshot(string Volume, bool IsPaused, int Parallel, IReadOnlyList<ReaderHelper> Helpers, int Files, long Bytes, IReadOnlyList<ReadingFile> Reading, bool IsAway = false);
+internal sealed record ReaderSnapshot(string Volume, bool IsPaused, int Parallel, IReadOnlyList<ReaderHelper> Helpers, int Files, long Bytes, IReadOnlyList<ReadingFile> Reading, bool IsAway = false)
+{
+    /// <summary>Quién es: el mismo aunque se cambie el disco del que lee.</summary>
+    public Guid Id { get; init; }
+
+    /// <summary>El disco del que leía antes de cambiarlo, si se cambió.</summary>
+    public string? Previous { get; init; }
+
+    /// <summary>Lo leído en la sesión de cada disco: el suyo y los que le ayudan.</summary>
+    public IReadOnlyDictionary<string, ReadTotals> Totals { get; init; } = new Dictionary<string, ReadTotals>();
+
+    public ReaderState State { get; init; }
+
+    /// <summary>Lo leído entre todos.</summary>
+    public ReadTotals Total => new(Totals.Values.Sum(t => t.Files), Totals.Values.Sum(t => t.Bytes), Totals.Values.Sum(t => t.Speed));
+}

@@ -3,8 +3,8 @@ using System.Collections.Concurrent;
 namespace Xpress.Engine.Copy.Next.Tests.Oracle.Scenarios;
 
 /// <summary>
-/// Parar un destino (borrar o renombrar en él, o pausarlo) nunca corta el fichero que escribe: espera en su byte y sigue desde ahí. Se
-/// comprueba contando: a cada destino se le escribe cada byte una sola vez. Solo el motor nuevo: el viejo, en un disco compartido, lo
+/// Parar un destino deja su fichero esperando en su byte, y sigue desde ahí. Si alguien borra o renombra en él, no se corta nunca; en
+/// pausa, solo si estorba a los demás. Se comprueba contando: a cada destino se le escribe cada byte una sola vez. Solo el motor nuevo: el viejo, en un disco compartido, lo
 /// empieza de cero.
 /// </summary>
 public sealed class HoldScenarios
@@ -87,6 +87,13 @@ public sealed class HoldScenarios
         Assert.InRange(at, 1, Big - 1);
         Assert.Equal(1, Partials(dst.Path));
         Assert.Equal(!touched, await target.IsPausedAsync());
+        if (touched)
+        {
+            // Es cosa interna: ni se ve en pausa, ni avisa de nada.
+            var seen = await engine.SnapshotAsync();
+            Assert.False(seen.Targets[0].IsPaused || seen.Targets[0].IsPausing || seen.Targets[0].IsSlow || seen.IsPaused);
+            Assert.DoesNotContain(seen.Readers, r => r.State is ReaderState.WaitingTargets or ReaderState.Paused);
+        }
 
         if (change is not null) await change.DisposeAsync();
         else target.Resume();
@@ -95,11 +102,11 @@ public sealed class HoldScenarios
         Assert.Equal((Big, Big), (io.Of(target), io.Read));        // ni un byte dos veces
     }
 
-    // Con tan poca RAM que el lector lo espera: suelta lo leído, los demás acaban, y su parcial sigue desde donde iba.
+    // Con tan poca RAM que el lector lo espera: los demás acaban. Quien borra conserva su parcial y sigue donde iba; el pausado se corta.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task In_the_way_it_lets_the_others_go_on_and_keeps_what_it_wrote(bool touched)
+    public async Task In_the_way_it_lets_the_others_go_on(bool touched)
     {
         using var src = new TempDir("src");
         using var a = new TempDir("a");
@@ -117,15 +124,16 @@ public sealed class HoldScenarios
         else stopped.Pause();
         var total = 3L * Big + 3;
         await UntilAsync(() => io.Of(going) == total, "el otro acaba");
-        Assert.Equal(1, Partials(b.Path));
-        Assert.True((await engine.SnapshotAsync()).Targets.Single(t => t.Id == stopped.Id).ProgressDone > 0);   // la barra no retrocede
+        Assert.Equal(touched ? 1 : 0, Partials(b.Path));
+        if (touched) Assert.True((await engine.SnapshotAsync()).Targets.Single(t => t.Id == stopped.Id).ProgressDone > 0);   // la barra no retrocede
 
         if (change is not null) await change.DisposeAsync();
         else stopped.Resume();
         Assert.Equal(6, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         Assertions.NoPartials(b.Path);
-        Assert.Equal(total, io.Of(stopped));
+        if (touched) Assert.Equal(total, io.Of(stopped));
+        else Assert.True(io.Of(stopped) > total);
         await UntilAsync(() => engine.SnapshotAsync().GetAwaiter().GetResult().RamInUse == 0, "la RAM vuelve");
     }
 
@@ -148,7 +156,7 @@ public sealed class HoldScenarios
             var (going, stopped) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
             var job = engine.Copy([file], [going, stopped], new CopyOptions { RetryDelays = [TimeSpan.FromMilliseconds(10)] });
             await UntilAsync(() => io.Of(stopped) > 4 * Chunk, "va a medias");
-            stopped.Pause();
+            var change = await stopped.ChangeAsync(["otra"], cancel: Ct);
             await UntilAsync(() => File.Exists(Path.Combine(a.Path, "a.mkv")), "el otro acaba");
             Assert.Equal(1, Partials(b.Path));
             switch (what)
@@ -173,7 +181,7 @@ public sealed class HoldScenarios
                     await UntilAsync(() => stopped.IsConnectedAsync().GetAwaiter().GetResult(), "vuelve");
                     break;
             }
-            stopped.Resume();
+            await change.DisposeAsync();
             Assert.Equal(2, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
             Assertions.SameFile(file, Path.Combine(b.Path, "a.mkv"));
             Assertions.NoPartials(b.Path);

@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Dispatch;
+using Xpress.Engine.Copy.Next.Features.Progress;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
@@ -20,6 +21,10 @@ internal sealed class TargetChains(BackgroundWork work, IInbox inbox, TimeSpan l
             var line = Of(hold.Target);
             line.Hold.Set(hold.Held);
             if (hold.Held && line.IsAwaited) inbox.Post(new InTheWay(hold.Target));
+        });
+        routes.Fact<PhotoTaken>((f, _) =>
+        {
+            foreach (var (id, line) in _lines) f.Draft.Of(id).Ram = f.Draft.Of(id).Ram with { InUse = line.Ram.Used };
         });
         routes.Effect<WhenQuiet>(when => work.Track(TellAsync(Of(when.Target).Hold.Quiet, when.Reached)));
         routes.Effect<ForgetTarget>(forget => _lines.Remove(forget.Target));

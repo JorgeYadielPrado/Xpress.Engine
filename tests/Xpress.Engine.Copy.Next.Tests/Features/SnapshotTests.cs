@@ -4,7 +4,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Features;
 public sealed class SnapshotTests
 {
     private static TargetSnapshot Of(FileCounts files, IReadOnlyList<RunningFile>? running = null, long? free = null, double average = 0) =>
-        new(new TargetId(1), "/usb", null, true, false, files, 0, EndingCounts.None, new RoomInfo(free, 0, 0), new SpeedInfo(average, 0, TimeSpan.Zero), running ?? []);
+        new(new TargetId(1), "/usb", null, true, false, files, 0, EndingCounts.None, new RoomInfo(free, 0, 0), new SpeedInfo(average, 0, TimeSpan.Zero), running ?? [], RamInfo.None);
 
     // El último está escrito entero, pero aún se asegura en el disco: no se ve terminado.
     [Fact]

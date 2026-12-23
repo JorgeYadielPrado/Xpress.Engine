@@ -11,6 +11,9 @@ internal sealed record PhotoTaken(PhotoDraft Draft) : IFact;
 /// <summary>Le toca tomar una muestra de la velocidad (lo entrega el temporizador central).</summary>
 internal sealed record SampleSpeed : ICommand;
 
+/// <summary>Se tomó una muestra: quien mida algo, que apunte la suya.</summary>
+internal sealed record SpeedSampled : IFact;
+
 /// <summary>Un destino lleva demasiado sin contestar a una escritura, o volvió a contestar.</summary>
 internal sealed record TargetSlowed(TargetId Target, bool IsSlow) : IFact;
 
@@ -34,9 +37,9 @@ internal sealed class PhotoDraft
         return reader;
     }
 
-    public EngineSnapshot Build(long ramInUse, long ramCapacity) =>
+    public EngineSnapshot Build(long ramInUse, long ramCapacity, EngineHealth health) =>
         new([.. _targets.Where(t => t.Value.Root is not null).OrderBy(t => t.Key.Value).Select(t => t.Value.Build(t.Key))],
-            [.. _readers.OrderBy(r => r.Key, Paths.Comparer).Select(r => r.Value.Build(r.Key))], IsPaused, ramInUse, ramCapacity);
+            [.. _readers.Where(r => r.Value.IsWanted).OrderBy(r => r.Key, Paths.Comparer).Select(r => r.Value.Build(r.Key))], IsPaused, ramInUse, ramCapacity, health);
 }
 
 /// <summary>Un destino, mientras se toma la foto.</summary>
@@ -53,8 +56,12 @@ internal sealed class PhotoTarget
     public SpeedInfo Speed { get; set; } = SpeedInfo.None;
     public IReadOnlyList<RunningFile> Running { get; set; } = [];
     public bool IsSlow { get; set; }
+    public RamInfo Ram { get; set; } = RamInfo.None;
+    public ReadMode Read { get; set; }
+    public int Priority { get; set; }
+    public bool PausesAtNextFile { get; set; }
 
-    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, IsSlow);
+    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow);
 }
 
 /// <summary>Un disco de origen, mientras se toma la foto.</summary>
@@ -67,6 +74,28 @@ internal sealed class PhotoReader
     public int Files { get; set; }
     public long Bytes { get; set; }
     public List<ReadingFile> Reading { get; } = [];
+    public Guid Id { get; set; }
+    public string? Previous { get; set; }
+    public IReadOnlyDictionary<string, ReadTotals> Totals { get; set; } = new Dictionary<string, ReadTotals>();
 
-    public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading, IsAway);
+    /// <summary>Le queda algo por empezar a leer.</summary>
+    public bool HasQueued { get; set; }
+
+    /// <summary>Y a alguien que lo pueda recibir.</summary>
+    public bool CanServe { get; set; }
+
+    /// <summary>Tiene algo que leer, o algún ajuste.</summary>
+    public bool IsWanted => Files > 0 || IsPaused || IsAway || Parallel > 1 || Helpers.Count > 0;
+
+    private ReaderState State => IsAway ? ReaderState.Away
+        : Reading.Exists(r => !r.Waits) ? ReaderState.Reading   // lo que ya leía lo acaba, aunque se pause
+        : IsPaused ? ReaderState.Paused
+        : Reading.Count > 0 ? ReaderState.WaitingWriters
+        : !HasQueued ? ReaderState.Finished
+        : CanServe ? ReaderState.WaitingWriters : ReaderState.WaitingTargets;
+
+    public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading, IsAway)
+    {
+        Id = Id, Previous = Previous, Totals = Totals, State = State,
+    };
 }
