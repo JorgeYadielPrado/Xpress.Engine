@@ -22,6 +22,7 @@ internal sealed class FileExplorer : IAsyncDisposable
     private readonly Deleter _deleter;
     private readonly PastePlanner _planner;
     private readonly Paster _paster;
+    private readonly DropRemover _remover;
     private readonly OperationList _operations = new();
 
     public FileExplorer(CopyEngine engine, ExplorerOptions? options = null)
@@ -39,6 +40,7 @@ internal sealed class FileExplorer : IAsyncDisposable
         _deleter = new Deleter(devices, guard, options.RecycleBin is { } bin ? bin.Recycle : null);
         _planner = new PastePlanner(devices, copies);
         _paster = new Paster(devices, guard, new CopySender(engine, options.TargetFor), _planner);
+        _remover = new DropRemover(engine, devices, guard, _deleter);
         Tools = new FileTools(new BatchRenamer(devices, guard), new FolderComparer(devices), new Syncer(_deleter, _paster), new DuplicateFinder(devices, walker), new Checksummer(devices, walker))
         {
             Add = _operations.Add,
@@ -129,6 +131,16 @@ internal sealed class FileExplorer : IAsyncDisposable
 
     /// <summary>De lo que se quiere pegar, lo que ya tiene allí a otro con su nombre: para preguntar antes qué se hace.</summary>
     public Task<IReadOnlyList<Clash>> ClashesAsync(IReadOnlyList<string> paths, string folder) => _planner.ClashesAsync(Requested.Outermost(paths), FilePath.Full(folder));
+
+    /// <summary>
+    /// Quitar tirando: con lo mismo que se tiraría (rutas y opciones), lo que se quitaría de cada destino. Para enseñarlo antes, porque borrar no se deshace.
+    /// </summary>
+    public Task<IReadOnlyList<RemovalPlan>> PlanRemovalAsync(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> from, CopyOptions? options = null, CancellationToken cancel = default) =>
+        _remover.PlanAsync(paths, from, options ?? new CopyOptions(), cancel);
+
+    /// <summary>Quita lo que dice el plan, y las carpetas de la tirada que queden vacías. Lo que aún iba en camino se cancela antes.</summary>
+    /// <exception cref="InvalidOperationException">De algún destino no se puede quitar nada (<see cref="RemovalPlan.Problem"/>).</exception>
+    public Operation Remove(IReadOnlyList<RemovalPlan> plans) => _operations.Add(_remover.Start(plans));
 
     /// <summary>Lo que se está haciendo por detrás o espera su turno, de todos los paneles, en el orden en que se pidió.</summary>
     public IReadOnlyList<Operation> Operations => _operations.Open;

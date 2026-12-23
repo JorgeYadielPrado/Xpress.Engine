@@ -130,15 +130,8 @@ internal sealed class CopyEngine : IAsyncDisposable
         return _starter.CopyFiles(files, options ?? new CopyOptions());
     }
 
-    /// <summary>
-    /// Lo que haría esa tirada en cada destino, sin tocar nada: qué se borraría, qué se movería y qué se
-    /// copiaría. Para confirmar antes, porque borrar no se deshace.
-    /// </summary>
-    public Task<IReadOnlyList<SyncPlan>> PlanSyncAsync(IReadOnlyList<string> paths, IReadOnlyList<CopyTarget> targets, CopyOptions options, CancellationToken cancel = default)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        return _parts.Preview.PlanAsync(_starter.Check(paths, targets, options), [.. targets.Select(t => t.Id).Distinct()], options, cancel);
-    }
+    /// <summary>Lo que haría una tirada, sin hacerla.</summary>
+    public DropPreview Preview => new(_starter, _parts.Preview, _parts.Placer);
 
     /// <summary>
     /// La sesión tal como está, para guardarla con nombre (<see cref="SavedSession.Write(string)"/>). Null si no hay nada

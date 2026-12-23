@@ -37,6 +37,9 @@ internal enum OperationKind
     /// <summary>Igualar dos carpetas: copiar y borrar.</summary>
     Sync,
 
+    /// <summary>Quitar de los destinos lo que dejó una tirada.</summary>
+    Remove,
+
     /// <summary>Leer carpetas por adelantado (<see cref="FileExplorer.Learn"/>). No cambia nada.</summary>
     Learn,
 }

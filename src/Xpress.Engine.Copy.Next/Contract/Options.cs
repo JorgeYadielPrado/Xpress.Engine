@@ -227,7 +227,7 @@ internal sealed record CopyOptions
 {
     /// <summary>
     /// Copiar, o dejar el destino como el origen. Los modos que borran solo tocan la carpeta que ocupa cada
-    /// carpeta tirada; si fuera la raíz del destino, no lo tocan. Antes: <see cref="CopyEngine.PlanSyncAsync"/>.
+    /// carpeta tirada; si fuera la raíz del destino, no lo tocan. Antes: <see cref="DropPreview.PlanSyncAsync"/>.
     /// </summary>
     public CopyMode Mode { get; init; } = CopyMode.Copy;
 

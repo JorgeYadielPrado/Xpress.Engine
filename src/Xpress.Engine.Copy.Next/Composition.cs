@@ -52,6 +52,7 @@ internal sealed class Composition
     public required SourceFinder Finder { get; init; }
     public required IVolumes Volumes { get; init; }
     public required SyncPreview Preview { get; init; }
+    public required DropPlacer Placer { get; init; }
     public required DiskCheck Disk { get; init; }
     public required Coordinator Coordinator { get; init; }
     public required BackgroundWork Work { get; init; }
@@ -173,6 +174,7 @@ internal sealed class Composition
             Finder = finder,
             Volumes = volumes,
             Preview = new SyncPreview(probes, scanner, devices, options.CopyEmptyFiles, language),
+            Placer = new DropPlacer(inbox, scanner, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, faults.Add),
             Work = work,

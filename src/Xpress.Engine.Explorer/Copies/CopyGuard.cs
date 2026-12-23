@@ -8,8 +8,9 @@ namespace Xpress.Engine.Explorer.Copies;
 /// </summary>
 internal sealed class CopyGuard(CopyEngine engine)
 {
+    /// <param name="waitForOpen">Lo que se copia ahí ya se canceló: espera a que acabe de verdad en vez de negarse.</param>
     /// <exception cref="InvalidOperationException">Algo de ahí se copia, o es la carpeta de un destino.</exception>
-    public async Task<CopyPermit> AskAsync(IReadOnlyList<string> paths, CancellationToken cancel)
+    public async Task<CopyPermit> AskAsync(IReadOnlyList<string> paths, CancellationToken cancel, bool waitForOpen = false)
     {
         var permit = new CopyPermit();
         try
@@ -19,7 +20,7 @@ internal sealed class CopyGuard(CopyEngine engine)
                 if (paths.FirstOrDefault(p => FilePath.IsIn(p, target.Root)) is { } over)
                     throw new InvalidOperationException(Texts.Format(TextKey.TargetInside, Path.GetFileName(over)));
                 List<string> inside = [.. paths.Where(p => FilePath.IsIn(target.Root, p)).Select(p => FilePath.Below(target.Root, p))];
-                if (inside.Count > 0) permit.Add(target.Root, await StartAsync(engine.Target(target.Id), inside, cancel).ConfigureAwait(false));
+                if (inside.Count > 0) permit.Add(target.Root, await StartAsync(engine.Target(target.Id), inside, waitForOpen, cancel).ConfigureAwait(false));
             }
             return permit;
         }
@@ -30,9 +31,9 @@ internal sealed class CopyGuard(CopyEngine engine)
         }
     }
 
-    private async Task<TargetChange> StartAsync(CopyTarget target, List<string> paths, CancellationToken cancel)
+    private async Task<TargetChange> StartAsync(CopyTarget target, List<string> paths, bool waitForOpen, CancellationToken cancel)
     {
-        try { return await target.ChangeAsync(paths, cancel: cancel).ConfigureAwait(false); }
+        try { return await target.ChangeAsync(paths, waitForOpen, cancel).ConfigureAwait(false); }
         catch (InvalidOperationException e) when (e is not ObjectDisposedException) { throw new InvalidOperationException(engine.Describe(e), e); }
     }
 }

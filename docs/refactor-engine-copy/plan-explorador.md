@@ -37,7 +37,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 | Pasar de un panel a otro | Copiar, cortar y pegar, duplicar; al instante dentro del mismo disco; si ya existe: reemplazar, saltar, guardar los dos | 3, hecho |
 | Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4, hecho |
 | Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5, hecho |
-| De la app | Quitar tirando, con vista previa | 6 |
+| De la app | Quitar tirando, con vista previa | 6, hecho |
 | Celular | Lo mismo por MTP; lo pendiente se ve y espera su turno | 7 |
 | Escala | Carpetas de decenas de miles, copiando a la vez, contra el viejo | 8 |
 
@@ -68,7 +68,7 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 - `CopyEngine.CopyFiles(lista)`: copiar cada fichero a un sitio ya decidido. El motor ya lo hacía por dentro (clonar, seguir una sesión); ahora
   también mueve, y mira los orígenes sin parar la escritura.
 - `CopyEngine.OpenEvents()`: los eventos, para quien quiere saber si le queda alguno por leer. Y `TransferInfo` lleva la fecha del fichero.
-- Falta, para el paso 6: dónde caería cada fichero de una tirada (la regla ya tiene dueño, Planning).
+- `CopyEngine.Preview`: lo que haría una tirada sin hacerla. La vista previa de igualar, que ya estaba, y `PlacesAsync`: dónde caería cada fichero.
 
 ## Cómo cambia (paso 2)
 
@@ -123,6 +123,13 @@ Lo que cambia algo se enseña antes y se puede retocar; lo que solo lee dice có
 - **Todo en una lista** (`FlattenAsync`), **repetidos** por su contenido y **sumas** (SHA-256, MD5…), también comprobar una lista guardada.
 - Leer un fichero va a trozos de 4 MB y cada uno espera su turno en el disco: borrar no espera a que se lea entero.
 - Al renombrar muchos en una carpeta, si uno se está copiando no cambia ninguno de esa carpeta.
+
+## Quitar tirando (paso 6)
+
+- `PlanRemovalAsync(rutas, destinos)` dice qué se quitaría y `Remove(plan)` lo hace. Dónde habría caído cada fichero lo dice el motor.
+- Como en el viejo: solo se quita el que es el mismo (tamaño y fecha), lo que aún esperaba sale de la lista, lo que se copia se cancela, y las
+  carpetas de la tirada se van si quedan vacías; en la que se soltó, no.
+- **Diferencia con el viejo:** si lo tirado está en el propio destino, el fichero es el original y se queda. El viejo, según su código, lo borraría (sin probar).
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

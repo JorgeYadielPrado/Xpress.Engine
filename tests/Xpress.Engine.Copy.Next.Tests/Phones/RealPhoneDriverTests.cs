@@ -168,7 +168,7 @@ public sealed class RealPhoneDriverTests
         await using var engine = NewEngine();
         var target = await engine.AddTargetAsync(new OldDriver(driver), Small);
         var options = new CopyOptions { Mode = CopyMode.Mirror };
-        var plan = Assert.Single(await engine.PlanSyncAsync([show], [target], options, Ct));
+        var plan = Assert.Single(await engine.Preview.PlanSyncAsync([show], [target], options, Ct));
         Assert.Equal(2, plan.Delete.Count);
         Assert.Empty(plan.Move);
         Assert.Equal(3, phone.Files.Count);   // mirar no tocó nada

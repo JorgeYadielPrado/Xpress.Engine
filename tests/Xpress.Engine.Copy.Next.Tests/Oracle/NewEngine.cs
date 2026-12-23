@@ -242,7 +242,7 @@ internal sealed class NewEngine : IEngineUnderTest
     public async Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup)
     {
         List<CopyTarget> ids = [(CopyTarget)target.Handle];
-        var plan = Assert.Single(await _engine.PlanSyncAsync(paths, ids, OptionsOf(setup, ids)));
+        var plan = Assert.Single(await _engine.Preview.PlanSyncAsync(paths, ids, OptionsOf(setup, ids)));
         return new Preview(plan.Refused?.ToString(), [.. plan.Scopes.Order(StringComparer.Ordinal)], [.. plan.Delete.Select(d => d.Path).Order(StringComparer.Ordinal)],
             [.. plan.Move.Select(m => $"{m.From} > {m.To}")], [.. plan.Copy.Select(c => c.Path).Order(StringComparer.Ordinal)], plan.DeleteBytes);
     }

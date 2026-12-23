@@ -409,7 +409,7 @@ no se vio entero (`SourceIncomplete`), si el alcance sería su raíz (`RootScope
 lo que otra copia lleva hacia allí, ocultos, ficheros del motor, enlaces (ni se siguen), lo de dentro de una
 carpeta tirada, ni un nombre que solo cambia en acentos descompuestos o mayúsculas. Un disco que deja de
 contestar se abandona (`StallTimeout` sin avanzar) sin frenar a los demás. La vista previa
-(`CopyEngine.PlanSyncAsync`) usa las mismas reglas y no toca nada. Los modos que borran no se mezclan con mover.
+(`CopyEngine.Preview.PlanSyncAsync`) usa las mismas reglas y no toca nada. Los modos que borran no se mezclan con mover.
 
 | Test viejo | Dónde | Estado |
 |---|---|---|

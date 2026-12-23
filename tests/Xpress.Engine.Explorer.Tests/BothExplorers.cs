@@ -26,7 +26,14 @@ internal interface IExplorerUnderTest : IAsyncDisposable
 
     /// <summary>Lo que la sesión tiene en el destino.</summary>
     Task<IReadOnlyList<string>> DeliveredAsync();
+
+    /// <summary>Lo que quitaría tirar eso para quitarlo. Contesta el plan y cómo hacerlo.</summary>
+    /// <param name="folder">La carpeta del destino en la que se suelta.</param>
+    Task<(RemovalSeen Seen, Func<Task<Deleted>> Remove)> PlanRemovalAsync(string path, string folder = "");
 }
+
+/// <summary>Un plan de quitar, igual para los dos.</summary>
+internal sealed record RemovalSeen(int Files, long Bytes, int Different, int Missing, int InWork, bool Refused = false);
 
 /// <summary>Cómo acabó un borrado, igual para los dos.</summary>
 internal sealed record Deleted(int Files, long Bytes, IReadOnlyList<string> Failed);
@@ -85,6 +92,17 @@ internal sealed class NextExplorer(CopyEngine engine, CopyTarget target, string 
 
     public Task<IReadOnlyList<string>> DeliveredAsync() => target.DeliveredAsync();
 
+    public async Task<(RemovalSeen, Func<Task<Deleted>>)> PlanRemovalAsync(string path, string folder = "")
+    {
+        var plans = await _explorer.PlanRemovalAsync([path], [target], new CopyOptions { Structure = Structure.NoStructure.Within(folder) });
+        var plan = Assert.Single(plans);
+        return (new(plan.Files.Count, plan.Bytes, plan.Different.Count, plan.Missing, plan.InWork.Count, plan.Problem is not null), async () =>
+        {
+            var done = await _explorer.Remove(plans).Completion;
+            return new Deleted(done.Files, done.Bytes, [.. done.Failed.Select(f => f.Path)]);
+        });
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _explorer.DisposeAsync();
@@ -128,6 +146,17 @@ internal sealed class OldExplorer : IExplorerUnderTest
     });
 
     public Task<IReadOnlyList<string>> DeliveredAsync() => Task.FromResult<IReadOnlyList<string>>([.. _target.GetDelivered().Select(d => d.RelativePath)]);
+
+    public async Task<(RemovalSeen, Func<Task<Deleted>>)> PlanRemovalAsync(string path, string folder = "")
+    {
+        var structure = folder.Length > 0 ? Old.Structure.Inside(folder) : Old.Structure.KeepFolder;
+        var plan = Assert.Single(await Task.Run(() => _engine.PlanRemoval([path], [_target], new Old.CopyOptions { Structure = structure })));
+        return (new(plan.Remove.Count, plan.RemoveBytes, plan.Different.Count, plan.Missing, plan.InWork.Count, plan.Refused is not null), async () =>
+        {
+            var done = await _target.Explorer.RemoveDroppedAsync(plan);
+            return new Deleted(done.Files, done.Bytes, [.. done.Failed.Select(f => f.Path)]);
+        });
+    }
 
     private static Row ToRow(Old.BrowseEntry e) => new(e.Path, e.IsFolder, e.Length, e.State.ToString(), e.Pending, e.Failed);
 
