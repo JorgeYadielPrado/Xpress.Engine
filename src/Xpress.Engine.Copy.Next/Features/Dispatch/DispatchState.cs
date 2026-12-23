@@ -16,7 +16,12 @@ internal enum Route
 }
 
 /// <summary>Una transferencia que espera a copiarse o se está copiando, con el volumen de su origen.</summary>
-internal sealed record Waiting(TransferInfo Info, Route Route, string Volume, DateTime LastWriteUtc = default);
+/// <param name="From">Lo que ya está en su parcial: se lee desde ahí.</param>
+internal sealed record Waiting(TransferInfo Info, Route Route, string Volume, DateTime LastWriteUtc = default, long From = 0)
+{
+    /// <summary>Lo que le falta por leer.</summary>
+    public long Left => Info.Length - From;
+}
 
 /// <summary>Un destino, visto por el reparto.</summary>
 internal sealed class TargetSlot(TargetConfig config, Func<bool> canStart)
@@ -97,6 +102,9 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 
     /// <summary>Cómo escribe un destino ese fichero.</summary>
     public WriteMode WriteOf(TransferInfo info) => Targets[info.TargetId].Config.ModeFor(places.WriteModeOf(info.TargetId), info.Length);
+
+    /// <summary>Lo que escribe está parado, sin cortar.</summary>
+    public bool IsHeld(TargetId id) => places.IsHeld(id);
 
     /// <summary>En un momento podrá empezar.</summary>
     public bool IsAboutToStart(TargetId id) => places.IsAboutToStart(id);
@@ -183,7 +191,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
             return;
         }
         if (!Volumes.TryGetValue(waiting.Volume, out var volume)) Volumes[waiting.Volume] = volume = new VolumeQueue();
-        var entry = _entries[id] = volume.Join(waiting.Info, waiting.LastWriteUtc);
+        var entry = _entries[id] = volume.Join(waiting.Info, waiting.LastWriteUtc, waiting.From);
         if (first != 0) volume.MoveFirst(entry, first);
     }
 

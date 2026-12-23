@@ -102,10 +102,10 @@ public sealed class ControlScenarios
         Assert.Equal(8, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
     }
 
-    // Flujo 2: pausar un disco en el acto. Lo que escribía se corta sin dejar nada y vuelve a la cola;
-    // el otro disco no se frena.
+    // Flujo 2: pausar un disco en el acto. El otro no se frena. El viejo corta lo que escribía y lo empieza de cero; el nuevo
+    // lo conserva y sigue donde iba (pedido por el usuario; HoldScenarios).
     [Theory, MemberData(nameof(Engines.All), MemberType = typeof(Engines))]
-    public async Task Pausing_a_disk_now_cuts_its_file_and_the_other_goes_on(EngineFactory engines)
+    public async Task Pausing_a_disk_now_does_not_slow_the_other_down(EngineFactory engines)
     {
         using var src = new TempDir("src");
         using var a = new TempDir("a");
@@ -121,7 +121,8 @@ public sealed class ControlScenarios
 
             engine.Pause(tb);
             await WaitUntilAsync(async () => (await engine.DeliveredAsync(ta)).Count == 3, "el otro disco termina");
-            await WaitUntilAsync(() => Task.FromResult(!HasPartials(b.Path)), "el parcial cortado se quita");
+            if (engines.Name == "old") await WaitUntilAsync(() => Task.FromResult(!HasPartials(b.Path)), "el parcial cortado se quita");
+            else Assert.True(HasPartials(b.Path));
             Assert.True((await engine.DeliveredAsync(tb)).Count < 3);
             Assert.False(job.Completion.IsCompleted);
 

@@ -18,12 +18,8 @@ internal sealed class Block
         _buffer = buffer;
     }
 
-    /// <summary>Un trozo vacío a cuenta de la RAM de su lectura; con ella gastada, espera a sus carriles.</summary>
-    public static async ValueTask<Block> RentAsync(BlockPool pool, ReadBudget budget, CancellationToken cancellationToken)
-    {
-        await budget.TakeAsync(cancellationToken).ConfigureAwait(false);
-        return new Block(pool, budget, pool.Rent());
-    }
+    /// <summary>Un trozo vacío a cuenta de la RAM de su lectura, ya tomada (<see cref="ReadBudget.TakeAsync"/>).</summary>
+    public static Block Rent(BlockPool pool, ReadBudget budget) => new(pool, budget, pool.Rent());
 
     public int Length { get; private set; }
 

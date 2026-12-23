@@ -21,6 +21,9 @@ internal sealed class TransfersState
     /// <summary>Las que se están copiando (las demás esperan en una cola).</summary>
     public HashSet<TransferId> Running { get; } = [];
 
+    /// <summary>Esperan en la cola con su parcial a medias (<see cref="WritePaused"/>).</summary>
+    public HashSet<TransferId> Kept { get; } = [];
+
     /// <summary>Canceladas mientras se copiaban: terminan como canceladas cuando su escritura conteste.</summary>
     public HashSet<TransferId> Cancelling { get; } = [];
 

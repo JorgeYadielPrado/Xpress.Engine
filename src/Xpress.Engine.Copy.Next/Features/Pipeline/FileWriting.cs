@@ -16,6 +16,20 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     private IPart? _part;
     private long _unsecured;
 
+    /// <summary>Lo escrito de verdad.</summary>
+    public long Written { get; private set; }
+
+    public bool HasStarted => _part is not null;
+
+    /// <summary>Su destino soltó la lectura con el fichero a medias: seguirá por donde iba.</summary>
+    public void Pause() => _order.BackTo(Written);
+
+    /// <summary>Ya no va a seguir: quita el parcial, o lo deja apuntado si no se puede.</summary>
+    public async Task QuitAsync()
+    {
+        if (_part is { } part && !await QuitAsync(io, part).ConfigureAwait(false)) io.Inbox.Post(new PartLeft(to.Target, part.Path));
+    }
+
     /// <summary>Empieza su parcial. El motor nunca crea la raíz de un destino: si no está, el aparato no está.</summary>
     public async Task StartAsync(WriteMode mode) => _part = await io.Guard.RunAsync(() =>
     {
@@ -71,6 +85,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
             }, data.Length).ConfigureAwait(false);
         io.Meter.Wrote(to.Target, to.Id, data.Length, offset + data.Length);
         _unsecured += data.Length;
+        Written = offset + data.Length;
 
         async Task PutAsync()
         {
@@ -118,7 +133,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     /// </summary>
     public static async Task FailedAsync(PipelineContext io, FileAddress to, FileWriting? writing, string source, Exception why)
     {
-        if (writing?._part is { } part && !await QuitAsync(io, part).ConfigureAwait(false)) io.Inbox.Post(new PartLeft(to.Target, part.Path));
+        if (writing is not null) await writing.QuitAsync().ConfigureAwait(false);
         io.Tokens.Close(to.Id);
         var failed = io.Errors.Of(to.Id, why, [to.Destination, source], io.Closing);
         // Un aparato que se va puede dar cualquier error, también uno que parece definitivo: entonces no es del fichero.

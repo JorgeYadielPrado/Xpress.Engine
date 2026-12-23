@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
 /// <summary>Lo que comparten los trabajadores que copian: a dónde contestan, su cadena por destino y sus ganchos.</summary>
+/// <param name="Kept">Los parciales que esperan a que su destino siga.</param>
 /// <param name="Throttle">Freno de diagnóstico; null, ninguno.</param>
 /// <param name="Memory">La RAM libre del sistema.</param>
 /// <param name="Devices">Con quién se habla en cada ruta.</param>
@@ -11,6 +12,7 @@ internal sealed record PipelineContext(
     IInbox Inbox,
     TargetChains Chains,
     WriteTokens Tokens,
+    KeptParts Kept,
     IIoThrottle? Throttle,
     IMemoryProbe Memory,
     IoGuard Guard,

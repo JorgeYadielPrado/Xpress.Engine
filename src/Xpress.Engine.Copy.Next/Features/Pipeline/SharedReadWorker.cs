@@ -27,7 +27,7 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool)
         var done = false;
         try
         {
-            done = await _reading.RunAsync(new ReadOrder(read.Source, read.Length, lanes, pool, new ReadBudget(read.Budget), read.KeepFreeRam, read.Original)).ConfigureAwait(false);
+            done = await _reading.RunAsync(new ReadOrder(read.Source, read.Length, lanes, pool, new ReadBudget(read.Budget), read.KeepFreeRam, read.Original, read.From)).ConfigureAwait(false);
         }
         finally
         {

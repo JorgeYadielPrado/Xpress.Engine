@@ -24,7 +24,8 @@ internal sealed record TransfersQueued(IReadOnlyList<QueuedTransfer> Transfers) 
 internal sealed record FilesTaken(JobId Job, long Scan, bool Last) : IFact;
 
 /// <summary>Empezó a copiarse (lo publica quien la reparte).</summary>
-internal sealed record TransferStarted(TransferInfo Transfer) : IFact;
+/// <param name="From">Sigue desde ese byte: ya había empezado antes de que su destino se parara.</param>
+internal sealed record TransferStarted(TransferInfo Transfer, long From = 0) : IFact;
 
 /// <summary>
 /// Una transferencia terminó, de la forma que sea. Es el único hecho de cierre: contadores, tirada,
@@ -46,6 +47,9 @@ internal sealed record TransferEnded(TransferInfo Transfer, string Relative, End
 /// <summary>El trabajador escribió el fichero entero, lo verificó y le dio su nombre final.</summary>
 internal sealed record WriteFinished(TransferId Id, long Length) : ICommand;
 
+/// <summary>Su destino está parado y soltó la lectura; lo escrito hasta <paramref name="Upto"/> se conserva.</summary>
+internal sealed record WritePaused(TransferId Id, long Upto) : ICommand;
+
 /// <summary>Al empezar a copiarla, su origen mide otra cosa que al planificarla: se copia como está ahora.</summary>
 internal sealed record SourceIsNow(TransferId Id, long Length) : ICommand;
 
@@ -64,10 +68,14 @@ internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detai
 internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent, bool Network = false) : IFact;
 
 /// <summary>
-/// Se cortó mientras se copiaba sin que nadie la cancelara (su destino se pausó en el acto): vuelve a la
-/// cola en su sitio, sin gastar nada. Su parcial ya se quitó.
+/// Dejó de copiarse sin que nadie la cancelara (su destino se fue, o está parado y estorbaba): vuelve a la cola en su sitio,
+/// sin gastar nada.
 /// </summary>
-internal sealed record TransferRequeued(TransferInfo Transfer) : IFact;
+/// <param name="From">Lo ya escrito, que se conserva: seguirá desde ese byte. 0: su parcial se quitó y empieza de nuevo.</param>
+internal sealed record TransferRequeued(TransferInfo Transfer, long From = 0) : IFact;
+
+/// <summary>Una que esperaba con su parcial se cancela: ya no puede empezar. Termina cuando el parcial se quite.</summary>
+internal sealed record TransferWithdrawn(TransferId Id) : IFact;
 
 /// <summary>Cancela un fichero hacia un destino. Los demás destinos siguen. Contesta si estaba vivo.</summary>
 internal sealed record CancelTransfer(TransferId Id) : IRequest<bool>;

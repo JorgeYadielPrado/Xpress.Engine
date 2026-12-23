@@ -16,10 +16,11 @@ internal sealed record CopyIsolated(TransferId Id, TargetId Target, string Root,
 
 /// <summary>Un destino de una lectura: a dónde va lo leído.</summary>
 /// <param name="Capacity">Trozos que su carril puede tener leídos y sin escribir: lleno, el lector lo espera.</param>
+/// <param name="From">Desde qué byte: lo de antes ya está en su parcial (<see cref="KeptParts"/>).</param>
 /// <param name="MaxHeld">
 /// Con la RAM limitada, los bytes leídos y sin escribir que su destino puede tener sumando todos sus ficheros. Null: sin tope.
 /// </param>
-internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity, WriteMode Write = WriteMode.Buffered, long? MaxHeld = null);
+internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, string Destination, int Capacity, WriteMode Write = WriteMode.Buffered, long? MaxHeld = null, long From = 0);
 
 /// <summary>
 /// El lector del volumen lee un fichero una sola vez y reparte cada trozo a todos sus destinos (un
@@ -36,13 +37,28 @@ internal sealed record LaneSpec(TransferId Id, TargetId Target, string Root, str
 /// Lo lee un disco que ayuda: la fecha del original, que es la que se deja en los destinos. Si no lo puede leer, no es
 /// un fallo de nadie: vuelve a la cola y lo lee el original.
 /// </param>
-internal sealed record ReadShared(long Id, string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam, DateTime? Original = null) : IEffect;
+/// <param name="From">Desde qué byte se lee.</param>
+internal sealed record ReadShared(long Id, string Volume, string Source, long Length, IReadOnlyList<LaneSpec> Lanes, int Budget, long KeepFreeRam, DateTime? Original = null, long From = 0) : IEffect;
 
-/// <summary>Cortar ya todo lo que un destino escribe o tiene encadenado (pausa en el acto).</summary>
+/// <summary>Cortar ya todo lo que un destino escribe o tiene encadenado.</summary>
 internal sealed record StopTarget(TargetId Target) : IEffect;
 
 /// <summary>Parar lo que un destino copia sin perderlo, o que siga: se queda en el mismo byte.</summary>
 internal sealed record HoldTarget(TargetId Target, bool Held) : IEffect;
+
+/// <summary>
+/// Un destino parado estorba a los demás: suelta lo leído, pero no lo escrito. Su parcial se queda abierto
+/// (<see cref="KeptParts"/>) y contesta con <c>WritePaused</c>; lo que aún no había empezado vuelve a la cola.
+/// </summary>
+/// <param name="Always">Aunque ningún lector lo espere: lo que hace falta es su RAM.</param>
+internal sealed record MakeWay(TargetId Target, bool Always) : IEffect;
+
+/// <summary>Quitar un parcial que esperaba (<see cref="KeptParts"/>).</summary>
+/// <param name="Report">Contestar con <c>WriteFailed</c> cancelado cuando ya no esté.</param>
+internal sealed record DropKept(TransferId Id, bool Report = false) : IEffect;
+
+/// <summary>Avisar cuando en un destino parado ya no se esté escribiendo nada. Un disco colgado no lo retiene más que su plazo.</summary>
+internal sealed record WhenQuiet(TargetId Target, Action Reached) : IEffect;
 
 /// <summary>
 /// Quien escribía en ese destino se perdió y no va a contestar: lo siguiente no espera por él. Su RAM vuelve si algún día vuelve.

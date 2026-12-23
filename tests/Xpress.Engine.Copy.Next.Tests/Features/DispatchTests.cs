@@ -370,6 +370,8 @@ public sealed class DispatchTests
             public bool CanStart(TargetId id) => !Stopped.Contains(id) && !AboutToStart.Contains(id);
             public WriteMode WriteModeOf(TargetId id) => WriteMode.Buffered;
             public bool IsAboutToStart(TargetId id) => AboutToStart.Contains(id);
+            public HashSet<TargetId> Held { get; } = [];
+            public bool IsHeld(TargetId id) => Held.Contains(id);
         }
 
         private readonly Places _places = new();

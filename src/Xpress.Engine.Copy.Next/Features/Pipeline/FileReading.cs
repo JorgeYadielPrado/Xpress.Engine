@@ -1,10 +1,13 @@
+using Xpress.Engine.Copy.Next.Features.Dispatch;
+
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
 /// <summary>Un fichero que leer y a quién darle sus trozos.</summary>
 /// <param name="Length">Lo que medía al planificarlo: se copia como esté ahora.</param>
 /// <param name="KeepFreeRam">RAM del sistema que no se ocupa: con menos libre, el lector espera a sus carriles.</param>
+/// <param name="From">Desde qué byte.</param>
 /// <param name="Original">Lo lee un disco que ayuda: la fecha del original (<see cref="ReadShared.Original"/>).</param>
-internal sealed record ReadOrder(string Source, long Length, IReadOnlyList<Lane> Lanes, BlockPool Pool, ReadBudget Budget, long KeepFreeRam = 0, DateTime? Original = null);
+internal sealed record ReadOrder(string Source, long Length, IReadOnlyList<Lane> Lanes, BlockPool Pool, ReadBudget Budget, long KeepFreeRam = 0, DateTime? Original = null, long From = 0);
 
 /// <summary>
 /// Leer un fichero una sola vez y dar cada trozo, por referencia, a sus carriles: los de una lectura compartida o el único
@@ -24,7 +27,7 @@ internal sealed class FileReading(PipelineContext io)
             stamp = await LookAsync(order.Source).ConfigureAwait(false);
             // El de un ayudante tiene que ser el mismo; el de siempre se copia como está ahora, aunque haya cambiado en la cola.
             if (order.Original is not null && stamp.Length != order.Length) throw new ReasonException(ReasonCode.HelperMismatch);
-            foreach (var lane in order.Lanes) lane.Opened(stamp.Length);
+            foreach (var lane in order.Lanes) lane.Opened(order.Original is { } original ? stamp with { LastWriteUtc = original } : stamp);
             await ReadAsync(order, stamp.Length).ConfigureAwait(false);
             if (await LookAsync(order.Source).ConfigureAwait(false) != stamp) throw new ReasonException(ReasonCode.SourceChanged);
         }
@@ -49,23 +52,42 @@ internal sealed class FileReading(PipelineContext io)
     private async Task ReadAsync(ReadOrder order, long length)
     {
         using var source = await io.Guard.RunAsync(() => io.Devices.At(order.Source).Reader.Open(order.Source), late => late.Dispose()).ConfigureAwait(false);
-        for (long offset = 0; offset < length;)
+        for (var offset = order.From; offset < length;)
         {
             var size = (int)Math.Min(order.Pool.Chunk, length - offset);
             foreach (var lane in order.Lanes)
             {
                 if (!lane.Alive) continue;
-                await lane.WaitWhileHeldAsync().ConfigureAwait(false);
-                await lane.WaitForRoomAsync(size, io.Closing).ConfigureAwait(false);
+                await WaitAsync(lane.WaitForRoomAsync(size, io.Closing), [lane]).ConfigureAwait(false);
             }
             var live = order.Lanes.Where(l => l.Alive).ToList();
             if (live.Count == 0) return;
-            await WaitForFreeRamAsync(order.Budget, order.KeepFreeRam).ConfigureAwait(false);
-            var block = await Block.RentAsync(order.Pool, order.Budget, io.Closing).ConfigureAwait(false);
+            await WaitAsync(new ValueTask(WaitForFreeRamAsync(order.Budget, order.KeepFreeRam)), live).ConfigureAwait(false);
+            await WaitAsync(order.Budget.TakeAsync(io.Closing), live).ConfigureAwait(false);
+            var block = Block.Rent(order.Pool, order.Budget);
             var got = await ReadBlockAsync(source, order.Source, block, offset, size).ConfigureAwait(false);
             block.SetReferences(live.Count);
             await PublishAsync(block, live).ConfigureAwait(false);
             offset += got;
+        }
+    }
+
+    /// <summary>Espera a unos destinos. Si alguno está parado, avisa: no puede retener al lector, que es de todos.</summary>
+    private async ValueTask WaitAsync(ValueTask room, IReadOnlyList<Lane> lanes)
+    {
+        if (room.IsCompleted)
+        {
+            await room.ConfigureAwait(false);
+            return;
+        }
+        foreach (var lane in lanes) if (lane.Await(true)) io.Inbox.Post(new InTheWay(lane.Spec.Target));
+        try
+        {
+            await room.ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var lane in lanes) lane.Await(false);
         }
     }
 
@@ -129,7 +151,7 @@ internal sealed class FileReading(PipelineContext io)
         {
             foreach (var lane in live)
             {
-                await lane.PublishAsync(block, io.Closing).ConfigureAwait(false);
+                await WaitAsync(lane.PublishAsync(block, io.Closing), [lane]).ConfigureAwait(false);
                 given++;
             }
         }

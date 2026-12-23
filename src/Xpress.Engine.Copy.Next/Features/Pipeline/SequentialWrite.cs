@@ -16,6 +16,9 @@ internal sealed class SequentialWrite(long expected)
         Written += length;
     }
 
+    /// <summary>El último trozo no llegó a escribirse: se sigue desde <paramref name="written"/>.</summary>
+    public void BackTo(long written) => Written = written;
+
     /// <summary>Se acabó de escribir: tiene que estar el fichero entero.</summary>
     public void Complete()
     {

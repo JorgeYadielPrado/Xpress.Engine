@@ -26,7 +26,22 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         routes.Fact<TargetCameBack>(OnCameBack);
         routes.Command<WriteFinished>((done, turn) => End(done.Id, Ending.Completed, null, null, turn));
         routes.Command<WriteFailed>(OnWriteFailed);
-        routes.Fact<TransferStarted>((f, _) => _state.Running.Add(f.Transfer.Id));
+        routes.Command<WritePaused>(OnPaused);
+        routes.Fact<TransferStarted>((f, _) =>
+        {
+            _state.Running.Add(f.Transfer.Id);
+            _state.Kept.Remove(f.Transfer.Id);   // su parcial lo toma quien lo sigue
+        });
+        routes.Fact<TargetWentOffline>((f, turn) =>
+        {
+            // Se fue con el parcial: al volver, desde el principio.
+            foreach (var id in _state.Kept.Where(id => _state.Open[id].Info.TargetId == f.Target).ToList())
+            {
+                _state.Kept.Remove(id);
+                turn.Run(new DropKept(id));
+                turn.Publish(new TransferRequeued(_state.Open[id].Info));
+            }
+        });
         routes.Request<CancelTransfer, bool>((c, turn) => _state.Open.ContainsKey(c.Id) && !_state.Cancelling.Contains(c.Id) && Cancel([c.Id], turn) > 0);
         routes.Fact<WorkRemoved>((f, turn) => Cancel(f.Ids, turn));
         routes.Command<CancelTarget>((c, turn) =>
@@ -182,6 +197,20 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, DevicePath.Join(targets.RootOf(restored.Target)!, file.Path), file.Length);
     }
 
+    /// <summary>Su destino está parado y dejó paso. Si mientras tanto se canceló o la sustituyeron, su parcial sobra.</summary>
+    private void OnPaused(WritePaused paused, Turn turn)
+    {
+        var id = paused.Id;
+        if (!_state.Open.TryGetValue(id, out var open) || _state.Cancelling.Contains(id) || _state.Replaced.Contains(id) || _state.Hanging.Contains(id))
+        {
+            turn.Run(new DropKept(id, Report: true));
+            return;
+        }
+        _state.Running.Remove(id);
+        _state.Kept.Add(id);
+        turn.Publish(new TransferRequeued(open.Info, paused.Upto));
+    }
+
     private void OnWriteFailed(WriteFailed failed, Turn turn)
     {
         if (!failed.Cancelled)
@@ -243,7 +272,15 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         {
             if (!_state.Open.ContainsKey(id)) continue;
             cancelled++;
-            if (!_state.Running.Contains(id))
+            if (_state.Kept.Remove(id))
+            {
+                // Termina cuando su parcial se haya quitado, y hasta entonces no puede empezar.
+                _state.Cancelling.Add(id);
+                turn.Publish(new TransferWithdrawn(id));
+                turn.Run(new DropKept(id, Report: true));
+                continue;
+            }
+            if (!_state.Running.Contains(id) && !_state.Cancelling.Contains(id))
             {
                 End(id, Ending.Cancelled, null, null, turn);
                 continue;
@@ -295,6 +332,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         _state.Cancelling.Remove(id);
         _state.Replaced.Remove(id);
         _state.Hanging.Remove(id);
+        if (_state.Kept.Remove(id)) turn.Run(new DropKept(id));
         var parked = _state.Parked.Where(p => p.Value.Transfer.Id == id).Select(p => (TransferId?)p.Key).FirstOrDefault();
         if (parked is { } running) _state.Parked.Remove(running);
         turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: parked is null, transfer.LastWriteUtc));

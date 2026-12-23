@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Failures;
 using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Pause;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Readers;
 using Xpress.Engine.Copy.Next.Features.Targets;
@@ -19,6 +20,10 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 /// </summary>
 internal sealed class DispatchFeature
 {
+    /// <summary>Lo que se deja a un destino parado antes de hacerle soltar lo leído: borrar algo suele ser un momento.</summary>
+    internal static readonly TimeSpan Grace = TimeSpan.FromSeconds(1);
+
+    private readonly HashSet<TargetId> _asked = [];
     private readonly ITargetPlaces _places;
     private readonly DispatchState _state;
     private readonly TargetTurns _targets;
@@ -46,7 +51,17 @@ internal sealed class DispatchFeature
         {
             if (!_state.Transfers.TryGetValue(c.Id, out var waiting)) return;
             _readers.Wrote(c.Id, _state.Targets[waiting.Info.TargetId], c.Bytes);
-            if (_state.Volumes.Count > 0) _readers.Run(turn);   // hay algo esperando a que hubiera sitio
+            if (_state.Volumes.Count > 0) Read(turn);   // hay algo esperando a que hubiera sitio
+        });
+        routes.Command<InTheWay>((c, turn) => AskForWay(c.Target, forRam: false, turn));
+        routes.Command<MakeWayDue>((c, turn) =>
+        {
+            _asked.Remove(c.Target);
+            if (_state.IsHeld(c.Target) && (!c.ForRam || _readers.NeedsRam)) turn.Run(new MakeWay(c.Target, c.ForRam));
+        });
+        routes.Fact<TransferWithdrawn>((f, _) =>
+        {
+            if (_state.Transfers.TryGetValue(f.Id, out var waiting)) _state.Dequeue(waiting);
         });
         routes.Fact<ReaderChanged>(OnReaderChanged);
         routes.Fact<SourceAway>((f, turn) =>
@@ -61,7 +76,7 @@ internal sealed class DispatchFeature
             {
                 if (!_state.Transfers.TryGetValue(switched.Transfer.Id, out var before)) continue;
                 var waited = _state.Dequeue(before);
-                var now = _state.Put(before with { Info = before.Info with { SourcePath = switched.Transfer.SourcePath }, Volume = f.To, LastWriteUtc = switched.LastWriteUtc });
+                var now = _state.Put(before with { Info = before.Info with { SourcePath = switched.Transfer.SourcePath }, Volume = f.To, LastWriteUtc = switched.LastWriteUtc, From = 0 });
                 if (waited) _state.Enqueue(now);
             }
         });
@@ -124,7 +139,21 @@ internal sealed class DispatchFeature
     private void Dispatch(Turn turn)
     {
         _targets.Run(turn);
+        Read(turn);
+    }
+
+    private void Read(Turn turn)
+    {
         _readers.Run(turn);
+        if (!_readers.NeedsRam) return;
+        foreach (var (id, slot) in _state.Targets) if (slot.Lanes > 0 && _state.IsHeld(id)) AskForWay(id, forRam: true, turn);
+    }
+
+    /// <summary>Un destino parado estorba a los demás. Uno aislado no: su lector es solo suyo.</summary>
+    private void AskForWay(TargetId id, bool forRam, Turn turn)
+    {
+        if (_state.Targets.TryGetValue(id, out var slot) && slot.Config.Read != ReadMode.Isolated && _asked.Add(id))
+            turn.After(Grace, new MakeWayDue(id, forRam));
     }
 
     private void OnReaderChanged(ReaderChanged fact, Turn turn)
@@ -180,7 +209,7 @@ internal sealed class DispatchFeature
         if (!_state.Transfers.TryGetValue(fact.Transfer.Id, out var waiting)) return;
         Stop(waiting);
         _state.Dequeue(waiting);
-        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer }));
+        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer, From = fact.From }));
         Dispatch(turn);
     }
 

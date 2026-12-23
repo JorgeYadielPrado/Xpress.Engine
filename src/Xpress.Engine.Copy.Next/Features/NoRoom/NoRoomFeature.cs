@@ -51,7 +51,10 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
         });
         routes.Fact<TransferStarted>((f, _) => On(f.Transfer.TargetId, t => t.Room.Started(f.Transfer.Id)));
         routes.Fact<AttemptFailed>((f, _) => On(f.Transfer.TargetId, t => t.Room.Stopped(f.Transfer.Id)));
-        routes.Fact<TransferRequeued>((f, _) => On(f.Transfer.TargetId, t => t.Room.Stopped(f.Transfer.Id)));
+        routes.Fact<TransferRequeued>((f, _) =>
+        {
+            if (f.From == 0) On(f.Transfer.TargetId, t => t.Room.Stopped(f.Transfer.Id));   // si no, su parcial sigue ahí
+        });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<WorkRemoved>((f, _) =>
         {

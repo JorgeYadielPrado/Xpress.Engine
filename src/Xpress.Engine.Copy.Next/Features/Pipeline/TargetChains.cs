@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Dispatch;
 
 namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 
@@ -7,14 +8,37 @@ namespace Xpress.Engine.Copy.Next.Features.Pipeline;
 /// en que se le dieron, vengan de una copia directa o de un carril compartido. Solo lo tocan los
 /// ejecutores de efectos, que corren en el hilo del coordinador: no necesita candado.
 /// </summary>
-internal sealed class TargetChains(BackgroundWork work)
+/// <param name="limit">Cuánto se espera a que uno parado acabe lo que tiene entre manos.</param>
+internal sealed class TargetChains(BackgroundWork work, IInbox inbox, TimeSpan limit, TimeProvider time)
 {
     private readonly Dictionary<TargetId, TargetLine> _lines = [];
 
     public void Register(Routes routes)
     {
-        routes.Effect<HoldTarget>(hold => Of(hold.Target).Hold.Set(hold.Held));
+        routes.Effect<HoldTarget>(hold =>
+        {
+            var line = Of(hold.Target);
+            line.Hold.Set(hold.Held);
+            if (hold.Held && line.IsAwaited) inbox.Post(new InTheWay(hold.Target));
+        });
+        routes.Effect<WhenQuiet>(when => work.Track(TellAsync(Of(when.Target).Hold.Quiet, when.Reached)));
         routes.Effect<ForgetTarget>(forget => _lines.Remove(forget.Target));
+    }
+
+    private async Task TellAsync(Task quiet, Action reached)
+    {
+        try
+        {
+            await quiet.WaitAsync(limit, time).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Una escritura colgada: quien quiere borrar no espera más por ella.
+        }
+        finally
+        {
+            reached();
+        }
     }
 
     /// <summary>Lo que lleva un destino.</summary>

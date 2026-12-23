@@ -49,7 +49,10 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
             if (_targets.TryGetValue(f.Transfer.TargetId, out var target) && target.Running.ContainsKey(f.Transfer.Id)) target.Running[f.Transfer.Id] = f.Transfer;
         });
         routes.Fact<AttemptFailed>((f, turn) => Stop(f.Transfer, turn));
-        routes.Fact<TransferRequeued>((f, turn) => Stop(f.Transfer, turn));
+        routes.Fact<TransferRequeued>((f, turn) =>
+        {
+            if (f.From == 0) Stop(f.Transfer, turn);   // si no, sigue a medias: lo que se ve no retrocede
+        });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<FileDelivered>((f, turn) =>
         {

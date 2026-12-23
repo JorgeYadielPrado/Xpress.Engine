@@ -43,15 +43,15 @@ public sealed class BlockPoolTests
         var pool = new BlockPool(Chunk);
         var budget = new ReadBudget(2);
         pool.ReadStarted();
-        var one = await Block.RentAsync(pool, budget, Ct);
-        await Block.RentAsync(pool, budget, Ct);
+        var one = await RentAsync(pool, budget, Ct);
+        await RentAsync(pool, budget, Ct);
 
-        var third = Block.RentAsync(pool, budget, Ct).AsTask();
+        var third = RentAsync(pool, budget, Ct).AsTask();
         await Task.Delay(50, Ct);
         Assert.False(third.IsCompleted);   // su reserva está gastada: espera a sus carriles
 
         // Otra lectura con su propia reserva no espera a la primera.
-        await Block.RentAsync(pool, new ReadBudget(1), Ct).AsTask().WaitAsync(Timeout, Ct);
+        await RentAsync(pool, new ReadBudget(1), Ct).AsTask().WaitAsync(Timeout, Ct);
 
         one.SetReferences(1);
         one.Release();
@@ -64,7 +64,7 @@ public sealed class BlockPoolTests
     {
         var pool = new BlockPool(Chunk, Next.Platforms.Platform.Current);
         pool.ReadStarted();
-        var block = await Block.RentAsync(pool, new ReadBudget(1), Ct);
+        var block = await RentAsync(pool, new ReadBudget(1), Ct);
         block.Space.Span.Fill(7);
         block.Filled(0, 100);
 
@@ -81,7 +81,7 @@ public sealed class BlockPoolTests
         var pool = new BlockPool(Chunk);
         var budget = new ReadBudget(4);
         pool.ReadStarted();
-        var block = await Block.RentAsync(pool, budget, Ct);
+        var block = await RentAsync(pool, budget, Ct);
         block.SetReferences(3);
 
         block.Release();
@@ -135,5 +135,11 @@ public sealed class BlockPoolTests
         Assert.Equal((1, Chunk), (pool.Idle, pool.LiveBytes));
         pool.ReadEnded();
         Assert.Equal(0, pool.LiveBytes);
+    }
+
+    private static async ValueTask<Block> RentAsync(BlockPool pool, ReadBudget budget, CancellationToken cancel)
+    {
+        await budget.TakeAsync(cancel);
+        return Block.Rent(pool, budget);
     }
 }

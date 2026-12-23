@@ -31,3 +31,6 @@ internal sealed record ChangeStarted(TargetId Target, IReadOnlyList<string> Item
 
 /// <summary>Se acabó (de esas mismas rutas); lo que falta en el disco ya se contó.</summary>
 internal sealed record ChangeEnded(TargetId Target, IReadOnlyList<string> Items) : IFact;
+
+/// <summary>Ya se mandó parar para este cambio: falta que acabe el trozo que se esté escribiendo.</summary>
+internal sealed record ChangeUnderway(ChangeTicket Ticket) : IFact;

@@ -19,7 +19,7 @@ internal sealed class Lane(LaneSpec spec, TargetLine line, CancellationToken tok
         FullMode = BoundedChannelFullMode.Wait,
     });
 
-    private readonly TaskCompletionSource<long> _length = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<Stamp> _source = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool _abandoned;
 
     public LaneSpec Spec { get; } = spec;
@@ -29,16 +29,19 @@ internal sealed class Lane(LaneSpec spec, TargetLine line, CancellationToken tok
     /// <summary>El destino sigue queriendo trozos.</summary>
     public bool Alive => !_abandoned;
 
-    /// <summary>Lo que mide el origen, en cuanto el lector lo mira; o su fallo.</summary>
-    public Task<long> Length => _length.Task;
+    /// <summary>Cómo es el origen, en cuanto el lector lo mira; o su fallo.</summary>
+    public Task<Stamp> Source => _source.Task;
 
     /// <summary>La fecha del origen tal como se leyó (vale cuando el lector cerró sin fallo).</summary>
     public DateTime SourceStamp { get; private set; }
 
-    public void Opened(long length) => _length.TrySetResult(length);
+    public void Opened(Stamp source) => _source.TrySetResult(source);
 
-    /// <summary>Si el destino está parado, espera a que siga.</summary>
-    public ValueTask WaitWhileHeldAsync() => line.Hold.WaitAsync(Token);
+    /// <summary>El lector empieza o deja de esperar por este destino. Contesta si estorba: está parado.</summary>
+    public bool Await(bool waiting) => line.Await(waiting);
+
+    /// <summary>Hace algo en el destino. Si está parado, espera a que siga.</summary>
+    public Task WhenOpenAsync(Func<Task> operation) => line.Hold.RunAsync(operation, Token);
 
     /// <summary>Con la RAM limitada, espera a que a su destino le quepa otro trozo.</summary>
     public ValueTask WaitForRoomAsync(int size, CancellationToken cancellationToken) =>
@@ -77,7 +80,7 @@ internal sealed class Lane(LaneSpec spec, TargetLine line, CancellationToken tok
     public void Close(DateTime sourceStamp, Exception? failure)
     {
         SourceStamp = sourceStamp;
-        if (failure is not null && _length.TrySetException(failure)) _ = _length.Task.Exception;   // quizá ya nadie lo mira
+        if (failure is not null && _source.TrySetException(failure)) _ = _source.Task.Exception;   // quizá ya nadie lo mira
         _channel.Writer.TryComplete(failure);
     }
 

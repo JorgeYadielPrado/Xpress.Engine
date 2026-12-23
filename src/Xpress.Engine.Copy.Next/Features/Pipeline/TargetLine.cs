@@ -20,31 +20,21 @@ internal sealed class TargetLine
     public TargetHold Hold { get; } = new();
 
     public TargetRam Ram { get; } = new();
-}
 
-/// <summary>
-/// La pausa de un destino que se queda en el mismo byte (uno aislado): lo que lee y escribe espera aquí, sin plazo.
-/// </summary>
-internal sealed class TargetHold
-{
-    private volatile TaskCompletionSource? _held;
+    private int _awaited;
 
-    public void Set(bool held)
+    /// <summary>Un lector está parado esperando a este destino.</summary>
+    public bool IsAwaited
     {
-        if (held) _held ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        else
+        get
         {
-            var waiting = _held;
-            _held = null;
-            waiting?.TrySetResult();
+            Interlocked.MemoryBarrier();   // lo mira quien la acaba de parar, y al revés: uno de los dos lo ve
+            return Volatile.Read(ref _awaited) > 0;
         }
     }
 
-    /// <summary>Espera a que siga. Si no está parado, vuelve al momento.</summary>
-    public async ValueTask WaitAsync(CancellationToken cancellationToken)
-    {
-        while (_held is { } held) await held.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>Un lector empieza o deja de esperarlo. Contesta si estorba: además está parado.</summary>
+    public bool Await(bool waiting) => Interlocked.Add(ref _awaited, waiting ? 1 : -1) > 0 && waiting && Hold.IsHeld;
 }
 
 /// <summary>Lo leído y aún sin escribir de un destino, sumando todos sus ficheros. Pieza hoja segura entre hilos.</summary>

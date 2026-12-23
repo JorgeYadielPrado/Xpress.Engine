@@ -8,17 +8,19 @@ namespace Xpress.Engine.Copy.Next.Tests.Features;
 /// </summary>
 public sealed class PauseRulesTests
 {
-    private static void Is(PauseRules p, bool canStart, bool mustStop, bool byItself, bool shown)
+    // «Parado»: lo que escribe espera en el mismo byte. Cortar, solo si el dispositivo no está.
+    private static void Is(PauseRules p, bool canStart, bool held, bool byItself, bool shown, bool cut = false)
     {
         Assert.Equal(canStart, p.CanStartFile);
-        Assert.Equal(mustStop, p.MustStop);
+        Assert.Equal(held, p.MustHold);
+        Assert.Equal(cut, p.MustStop);
         Assert.Equal(byItself, p.ByItself);
         Assert.Equal(shown, p.ShownPaused);
     }
 
     [Fact]
     public void Running_can_start_and_never_stops() =>
-        Is(PauseRules.Running(enginePaused: false), canStart: true, mustStop: false, byItself: false, shown: false);
+        Is(PauseRules.Running(enginePaused: false), canStart: true, held: false, byItself: false, shown: false);
 
     [Fact]
     public void Pausing_now_stops_what_is_written_and_resuming_starts_again()
@@ -32,21 +34,19 @@ public sealed class PauseRulesTests
     public void Pausing_at_the_next_file_finishes_what_is_running_and_starts_nothing()
     {
         var paused = PauseRules.Running(false).Pause(PauseAt.NextFile);
-        Is(paused, canStart: false, mustStop: false, byItself: true, shown: true);
+        Is(paused, canStart: false, held: false, byItself: true, shown: true);
         Is(paused.Resume(), true, false, false, false);
     }
 
-    // Uno aislado no pierde lo que lleva: espera en el mismo byte. Si además se va, se corta.
+    // Alguien borra o renombra en él: espera en el mismo byte, sin verse como pausa, y sigue solo al acabar el último.
     [Fact]
-    public void An_isolated_one_holds_what_it_writes_instead_of_cutting_it()
+    public void Being_touched_holds_what_is_written_and_never_cuts_it()
     {
-        var paused = PauseRules.Running(false, keeps: true).Pause(PauseAt.Now);
-        Is(paused, canStart: false, mustStop: false, byItself: true, shown: true);
-        Assert.True(paused.MustHold);
-        Assert.True(PauseRules.Running(false, keeps: true).WithEngine(true).MustHold);
-        Assert.False(paused.Resume().MustHold);
-        Assert.False(PauseRules.Running(false, keeps: true).Pause(PauseAt.NextFile).MustHold);
-        Assert.True(paused.WithReadiness(online: false, marked: true).MustStop);
+        var touched = PauseRules.Running(false).WithChange(1).WithChange(1);
+        Is(touched, canStart: false, held: true, byItself: false, shown: false);
+        Is(touched.WithChange(-1), false, true, false, false);
+        Is(touched.WithChange(-1).WithChange(-1), true, false, false, false);
+        Is(PauseRules.Running(false).Pause(PauseAt.NextFile).WithChange(1).WithChange(-1), false, false, true, true);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class PauseRulesTests
     public void Disconnected_stops_at_once_without_showing_as_paused_and_coming_back_resumes()
     {
         var offline = PauseRules.Running(false).WithReadiness(online: false, marked: true);
-        Is(offline, canStart: false, mustStop: true, byItself: false, shown: false);
+        Is(offline, canStart: false, held: false, byItself: false, shown: false, cut: true);
         Is(offline.WithReadiness(online: true, marked: true), true, false, false, false);
     }
 
@@ -92,7 +92,7 @@ public sealed class PauseRulesTests
     public void Without_its_marker_yet_nothing_starts_and_nothing_is_cut()
     {
         var unmarked = PauseRules.Running(false, unmarked: true);
-        Is(unmarked, canStart: false, mustStop: false, byItself: false, shown: false);
+        Is(unmarked, canStart: false, held: false, byItself: false, shown: false);
         Is(unmarked.WithReadiness(online: true, marked: true), true, false, false, false);
     }
 
@@ -100,6 +100,6 @@ public sealed class PauseRulesTests
     public void Coming_back_keeps_a_pause_of_its_own()
     {
         var paused = PauseRules.Running(false).Pause(PauseAt.Now).WithReadiness(false, true).WithReadiness(true, true);
-        Is(paused, canStart: false, mustStop: true, byItself: true, shown: true);
+        Is(paused, canStart: false, held: true, byItself: true, shown: true);
     }
 }

@@ -12,5 +12,12 @@ internal sealed record SharedReadDone(long Read, bool Failed = false) : ICommand
 /// <summary>Un destino escribió un trozo de lo que tenía leído: esa RAM ya está libre.</summary>
 internal sealed record LaneWrote(TransferId Id, int Bytes) : ICommand;
 
+/// <summary>Un lector espera a un destino que está parado.</summary>
+internal sealed record InTheWay(TargetId Target) : ICommand;
+
+/// <summary>Pasó el margen: si sigue parado, deja paso a los demás.</summary>
+/// <param name="ForRam">Lo que falta es la RAM que ocupa.</param>
+internal sealed record MakeWayDue(TargetId Target, bool ForRam) : ICommand;
+
 /// <summary>Un disco que ayuda a otro (<paramref name="Volume"/>) acabó una lectura.</summary>
 internal sealed record HelpedReadDone(string Volume, string Disk, bool Worked) : IFact;

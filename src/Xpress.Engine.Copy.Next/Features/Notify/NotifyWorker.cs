@@ -29,7 +29,10 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
     {
         routes.Command<WatchJob>((c, _) => _sinks[c.Job] = c.Sink);
         routes.Command<UnwatchJob>((c, _) => _sinks.Remove(c.Job));
-        routes.Observe<TransferStarted>(f => Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer)));
+        routes.Observe<TransferStarted>(f =>
+        {
+            if (f.From == 0) Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer));   // si no, solo sigue
+        });
         routes.Observe<TransferEnded>(f =>
         {
             // Lo que no cabe se avisa junto (FilesNoRoom): pueden ser miles. Lo de una sesión guardada (sin

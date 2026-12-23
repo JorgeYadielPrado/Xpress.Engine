@@ -13,15 +13,35 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
 {
     private readonly ConcurrentDictionary<TransferId, (TargetId Target, CancellationTokenSource Source)> _open = new();
 
+    private readonly ConcurrentDictionary<TransferId, bool> _keeps = new();
+
+    /// <summary>Se cortó para dejar paso: lo escrito se conserva.</summary>
+    public bool Keeps(TransferId id) => _keeps.ContainsKey(id);
+
+    /// <summary>Corta lo de un destino que estorba, sin perder lo escrito.</summary>
+    public void MakeWay(TargetId target)
+    {
+        foreach (var (id, open) in _open.Where(o => o.Value.Target == target))
+        {
+            _keeps[id] = true;
+            Cut(open.Source);
+        }
+    }
+
     public void Register(Routes routes)
     {
         routes.Effect<StopTarget>(stop =>
         {
             foreach (var (id, open) in _open)
-                if (open.Target == stop.Target) Cut(open.Source);
+            {
+                if (open.Target != stop.Target) continue;
+                _keeps.TryRemove(id, out var _);
+                Cut(open.Source);
+            }
         });
         routes.Effect<StopTransfer>(stop =>
         {
+            _keeps.TryRemove(stop.Id, out var _);
             if (_open.TryGetValue(stop.Id, out var open)) Cut(open.Source);
         });
     }
@@ -37,6 +57,7 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
     /// <summary>La escritura terminó, de la forma que sea.</summary>
     public void Close(TransferId id)
     {
+        _keeps.TryRemove(id, out var _);
         if (_open.TryRemove(id, out var open)) open.Source.Dispose();
     }
 

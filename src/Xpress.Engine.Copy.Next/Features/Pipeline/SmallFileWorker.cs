@@ -12,10 +12,12 @@ internal sealed class SmallFileWorker(PipelineContext io)
     public void Register(Routes routes) => routes.Effect<WriteFile>(write =>
     {
         var token = io.Tokens.Open(write.Id, write.Target);
-        io.Chains.Then(write.Target, () => CopyAsync(write, token));
+        // Entero o nada: es un momento, y no se para a mitad.
+        var hold = io.Chains.Of(write.Target).Hold;
+        io.Chains.Then(write.Target, () => CopyAsync(write, hold, token));
     });
 
-    private async Task CopyAsync(WriteFile write, CancellationToken token)
+    private async Task CopyAsync(WriteFile write, TargetHold hold, CancellationToken token)
     {
         var to = new FileAddress(write.Id, write.Target, write.Root, write.Destination);
         FileWriting? writing = null;
@@ -25,12 +27,15 @@ internal sealed class SmallFileWorker(PipelineContext io)
             var source = await io.Guard.RunAsync(() => Look(write.Source)).ConfigureAwait(false);
             if (source.Length != write.Length) io.Inbox.Post(new SourceIsNow(write.Id, source.Length));
             writing = new FileWriting(io, to, source.Length);
-            await writing.CopyWholeAsync(write.Source, token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            await writing.SealAsync(source.LastWriteUtc, () =>
+            await hold.RunAsync(async () =>
             {
-                if (Look(write.Source) != source) throw new ReasonException(ReasonCode.SourceChanged);
-            }).ConfigureAwait(false);
+                await writing.CopyWholeAsync(write.Source, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                await writing.SealAsync(source.LastWriteUtc, () =>
+                {
+                    if (Look(write.Source) != source) throw new ReasonException(ReasonCode.SourceChanged);
+                }).ConfigureAwait(false);
+            }, token).ConfigureAwait(false);
         }
         catch (Exception e)
         {

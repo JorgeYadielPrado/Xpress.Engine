@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
+using Xpress.Engine.Copy.Next.Features.Pipeline;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -7,7 +8,7 @@ namespace Xpress.Engine.Copy.Next.Features.Changes;
 
 /// <summary>
 /// Que otro toque un destino mientras se copia (plan F10): da permiso solo si nada va hacia esas rutas, y mientras
-/// dura ese destino no empieza ficheros (lo dice la pausa). No sabe quién es ni qué hace: un explorador, la app…
+/// dura no se escribe en ese destino (lo dice la pausa): lo que iba a medias espera y sigue después donde estaba. No sabe quién es ni qué hace: un explorador, la app…
 /// </summary>
 internal sealed class ChangesFeature(TargetRegistry targets)
 {
@@ -19,6 +20,7 @@ internal sealed class ChangesFeature(TargetRegistry targets)
     {
         routes.Fact<TargetWentOffline>((f, turn) => TryAgain(f.Target, turn));   // quien esperaba se entera de que no está
         routes.Fact<TransferEnded>((f, turn) => TryAgain(f.Transfer.TargetId, turn));
+        routes.Fact<ChangeUnderway>((f, turn) => turn.Run(new WhenQuiet(f.Ticket.Target, () => f.Ticket.Reply(null))));
         routes.Command<StartChange>((c, turn) => Start(c.Ticket, turn));
         routes.Command<EndChange>((c, turn) =>
         {
@@ -45,7 +47,7 @@ internal sealed class ChangesFeature(TargetRegistry targets)
             _active.Add(ticket);
             targets.TouchedOf(ticket.Target)?.Begin(ticket.Items);
             turn.Publish(new ChangeStarted(ticket.Target, ticket.Items));
-            ticket.Reply(null);
+            turn.Publish(new ChangeUnderway(ticket));   // detrás: para entonces ya se mandó parar
         }
     }
 

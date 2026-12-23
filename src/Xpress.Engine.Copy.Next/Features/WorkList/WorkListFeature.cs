@@ -20,7 +20,10 @@ internal sealed class WorkListFeature
     {
         routes.Fact<TransfersQueued>(OnQueued);
         routes.Fact<TransferStarted>((f, _) => Set(f.Transfer, WorkState.Copying));
-        routes.Fact<TransferRequeued>((f, _) => Set(f.Transfer, WorkState.Queued));
+        routes.Fact<TransferRequeued>((f, _) =>
+        {
+            if (f.From == 0) Set(f.Transfer, WorkState.Queued);   // si no, está a medias
+        });
         routes.Fact<AttemptFailed>((f, _) => Set(f.Transfer, WorkState.Queued));   // espera su reintento
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sin trabajo abierto: solo quedaba lo entregado

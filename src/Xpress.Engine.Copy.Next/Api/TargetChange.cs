@@ -6,8 +6,8 @@ namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
 /// Permiso para tocar unas rutas de un destino mientras el motor copia (<see cref="CopyTarget.ChangeAsync"/>):
-/// borrar, cambiar de nombre, mover. Hasta que se cierra, ese destino termina el fichero que escribe y no empieza
-/// otro. Al cerrarlo, el motor mira el disco y sus contadores dicen lo que hay. Hay que cerrarlo siempre.
+/// borrar, cambiar de nombre, mover. Hasta que se cierra no se escribe en ese destino: el fichero que iba a medias
+/// espera y sigue después donde estaba. Al cerrarlo, el motor mira el disco y sus contadores dicen lo que hay. Hay que cerrarlo siempre.
 /// </summary>
 internal sealed class TargetChange : IAsyncDisposable
 {

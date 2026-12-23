@@ -27,7 +27,10 @@ internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Langua
         routes.Observe<SessionRenewed>(f => On(f.Target, d => d with { Session = f.Session }));
         routes.Observe<TargetLabeled>(f => On(f.Target, d => d with { Labels = f.Labels }));
 
-        routes.Observe<TransferStarted>(f => _started[f.Transfer.Id] = time.GetUtcNow());
+        routes.Observe<TransferStarted>(f =>
+        {
+            if (f.From == 0) _started[f.Transfer.Id] = time.GetUtcNow();
+        });
         routes.Observe<TransferEnded>(f =>
         {
             if (f.Ending == Ending.Completed) return;   // lo cuenta FileDelivered, que sabe si es una recopia

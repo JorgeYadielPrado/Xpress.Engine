@@ -2,7 +2,7 @@ using Xpress.Engine.Copy.Next.Core;
 
 namespace Xpress.Engine.Copy.Next.Features.Pause;
 
-/// <summary>Pausa un destino: en el acto (lo que escribe se corta y vuelve a la cola) o entre ficheros.</summary>
+/// <summary>Pausa un destino: en el acto (lo que escribe espera en el mismo byte) o entre ficheros.</summary>
 internal sealed record PauseTarget(TargetId Target, PauseAt At) : ICommand;
 
 /// <summary>Reanuda un destino. Con el motor en pausa general, espera a que se reanude el motor.</summary>

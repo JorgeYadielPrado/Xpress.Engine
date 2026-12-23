@@ -4,8 +4,11 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 internal readonly record struct Member(TransferId Id, TargetId Target);
 
 /// <summary>Un fichero de origen en espera y los destinos que lo esperan.</summary>
-internal sealed class SourceEntry(string path, long length, TransferId first, DateTime lastWriteUtc = default)
+internal sealed class SourceEntry(string path, long length, TransferId first, DateTime lastWriteUtc = default, long from = 0)
 {
+    /// <summary>Desde qué byte se lee: quien ya tiene una parte lo espera aparte.</summary>
+    public long From { get; } = from;
+
     public string Path { get; } = path;
     public long Length { get; } = length;
     public DateTime LastWriteUtc { get; } = lastWriteUtc;
@@ -39,16 +42,16 @@ internal sealed class VolumeQueue
 {
     private static readonly Comparer<SourceEntry> Order = Comparer<SourceEntry>.Create((a, b) => Place(a).CompareTo(Place(b)));
 
-    private readonly Dictionary<string, SourceEntry> _byPath = new(Paths.Comparer);
+    private readonly Dictionary<(string Path, long From), SourceEntry> _byPath = new(PathAndFrom.Instance);
     private readonly Dictionary<TargetId, SortedSet<SourceEntry>> _byTarget = [];
 
     public bool IsEmpty => _byPath.Count == 0;
 
     /// <summary>Entra en la cola, o vuelve a ella, en su sitio del orden de llegada.</summary>
-    public SourceEntry Join(TransferInfo info, DateTime lastWriteUtc)
+    public SourceEntry Join(TransferInfo info, DateTime lastWriteUtc, long from = 0)
     {
-        if (!_byPath.TryGetValue(info.SourcePath, out var entry))
-            _byPath[info.SourcePath] = entry = new SourceEntry(info.SourcePath, info.Length, info.Id, lastWriteUtc);
+        if (!_byPath.TryGetValue((info.SourcePath, from), out var entry))
+            _byPath[(info.SourcePath, from)] = entry = new SourceEntry(info.SourcePath, info.Length, info.Id, lastWriteUtc, from);
         entry.Join(info.Id, info.TargetId);
         if (!_byTarget.TryGetValue(info.TargetId, out var his)) _byTarget[info.TargetId] = his = new SortedSet<SourceEntry>(Order);
         his.Add(entry);
@@ -60,7 +63,7 @@ internal sealed class VolumeQueue
         var member = entry.Members.Find(m => m.Id == id);
         if (!entry.Members.Remove(member)) return;
         if (!entry.Members.Exists(m => m.Target == member.Target)) _byTarget[member.Target].Remove(entry);
-        if (entry.Members.Count == 0) _byPath.Remove(entry.Path);
+        if (entry.Members.Count == 0) _byPath.Remove((entry.Path, entry.From));
     }
 
     /// <summary>Lo primero que espera un destino aquí.</summary>
@@ -76,7 +79,16 @@ internal sealed class VolumeQueue
         foreach (var target in targets) _byTarget[target].Add(entry);
     }
 
-    private static (long, long) Place(SourceEntry entry) => (PickRules.FirstKey(entry.FirstOrder), entry.First.Value);
+    private static (long, long, long) Place(SourceEntry entry) => (PickRules.FirstKey(entry.FirstOrder), entry.First.Value, entry.From);
+
+    private sealed class PathAndFrom : IEqualityComparer<(string Path, long From)>
+    {
+        public static PathAndFrom Instance { get; } = new();
+
+        public bool Equals((string Path, long From) a, (string Path, long From) b) => a.From == b.From && Paths.Comparer.Equals(a.Path, b.Path);
+
+        public int GetHashCode((string Path, long From) key) => HashCode.Combine(Paths.Comparer.GetHashCode(key.Path), key.From);
+    }
 }
 
 /// <summary>Lo que copia un destino aislado por su cuenta, por volumen de origen y en el mismo orden.</summary>

@@ -221,7 +221,8 @@ public sealed class SnapshotScenarios
         var job = engine.Copy([Show(src, files, size)], [target]);
         await WaitUntilAsync(async () => (await engine.ShowAsync(target)).Average > 0, "velocidad del momento");
         engine.Pause(target);
-        await WaitUntilAsync(async () => (await engine.ShowAsync(target)) is { Current: 0, Running.Count: 0 }, "en pausa");
+        await WaitUntilAsync(async () => (await engine.ShowAsync(target)) is { Current: 0 }, "en pausa");
+        await Task.Delay(200, Ct);   // el trozo que tenía entre manos acaba
         var paused = await engine.ShowAsync(target);
         Assert.True(paused.Average > 0);
         await Task.Delay(1_200, Ct);
@@ -230,7 +231,7 @@ public sealed class SnapshotScenarios
         engine.Resume(target);
         await job.Completion.WaitAsync(Timeout, Ct);
         var end = await engine.ShowAsync(target);
-        Assert.InRange(end.Average * end.Working.TotalSeconds, (double)files * size - 1, 2.0 * files * size);   // todo lo escrito (y lo que la pausa cortó)
+        Assert.InRange(end.Average * end.Working.TotalSeconds, (double)files * size - 1, (double)files * size + 1);   // cada byte, una vez: la pausa no corta nada
         Assert.Equal(0, end.Current);
     }
 }

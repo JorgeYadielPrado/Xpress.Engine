@@ -22,8 +22,12 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
 {
     private long _lastRead;
 
+    /// <summary>La última vez, algo no empezó por falta de RAM.</summary>
+    public bool NeedsRam { get; private set; }
+
     public void Run(Turn turn)
     {
+        NeedsRam = false;
         // Primero cada disco lo suyo; luego, si le queda sitio, ayuda a otros.
         foreach (var (name, volume) in state.Volumes) Serve(new ReadPath(name, volume, name, null), turn);
         foreach (var (name, volume) in state.Volumes)
@@ -103,7 +107,11 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             .Select(m => (Waiting: state.Transfers[m.Id], Slot: state.Targets[m.Target]))
             .ToList();
         var caps = joining.Select(j => CapOf(j.Slot)).ToList();
-        if (ReadRamRules.Plan(state.Memory, chunk, state.FreeRam, state.Reserved, entry.Length, caps) is not { } plan) return false;
+        if (ReadRamRules.Plan(state.Memory, chunk, state.FreeRam, state.Reserved, entry.Length - entry.From, caps) is not { } plan)
+        {
+            NeedsRam = true;
+            return false;
+        }
 
         var read = new ActiveRead(++_lastRead, (from.Name, entry.Path), from.Disk, plan.Budget, [.. joining.Select(j => j.Waiting.Info.TargetId)]);
         state.Reads[read.Id] = read;
@@ -115,19 +123,19 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
             state.Dequeue(waiting);
             state.Running.Add(info.Id);
             state.LaneReads[info.Id] = read;
-            read.LanesLeft[info.Id] = info.Length;
+            read.LanesLeft[info.Id] = waiting.Left;
             slot.InRead = true;
             slot.Lanes++;
-            slot.LaneBytes += info.Length;
+            slot.LaneBytes += waiting.Left;
             lanes.Add(new LaneSpec(info.Id, info.TargetId, state.RootOf(info.TargetId), info.DestinationPath, plan.Lanes[lanes.Count],
-                state.WriteOf(info), state.Memory.LimitRam ? CapOf(slot) : null));
-            turn.Publish(new TransferStarted(info));
+                state.WriteOf(info), state.Memory.LimitRam ? CapOf(slot) : null, entry.From));
+            turn.Publish(new TransferStarted(info, entry.From));
         }
         // Parar a mitad por la RAM del sistema, solo si se pidió limitarla: si no, basta lo que se reservó al empezar.
         var keepFree = state.Memory.LimitRam ? state.Memory.KeepFreeRam : 0;
         turn.Run(from.Has is { } has
-            ? new ReadShared(read.Id, from.Disk, has[entry.Path].FullPath, entry.Length, lanes, plan.Budget, keepFree, entry.LastWriteUtc)
-            : new ReadShared(read.Id, from.Disk, entry.Path, entry.Length, lanes, plan.Budget, keepFree));
+            ? new ReadShared(read.Id, from.Disk, has[entry.Path].FullPath, entry.Length, lanes, plan.Budget, keepFree, entry.LastWriteUtc, entry.From)
+            : new ReadShared(read.Id, from.Disk, entry.Path, entry.Length, lanes, plan.Budget, keepFree, From: entry.From));
         return true;
     }
 

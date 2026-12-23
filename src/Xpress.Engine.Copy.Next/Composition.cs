@@ -43,6 +43,7 @@ internal sealed class Composition
     public required FileHistorySink? History { get; init; }
     /// <summary>Null: no se pidió que el equipo no se duerma.</summary>
     public required KeepAwakeWorker? Awake { get; init; }
+    public required KeptParts Kept { get; init; }
     public required ProbeKit Probes { get; init; }
     public required Language Language { get; init; }
     /// <summary>Los aparatos que conoce el motor.</summary>
@@ -113,12 +114,18 @@ internal sealed class Composition
             awake = new KeepAwakeWorker(work, services.Awake ?? platform, language);
             awake.Register(routes);
         }
-        var chains = new TargetChains(work);
+        var chains = new TargetChains(work, inbox, options.StallTimeout, time);
         chains.Register(routes);
         IPages? pages = options.Memory.Blocks == BlockMemory.Native ? platform : null;
         var blocks = new BlockPool(options.SharedChunk, pages);
         var tokens = new WriteTokens(work, closing.Token);
         tokens.Register(routes);
+        var kept = new KeptParts(work, inbox);
+        kept.Register(routes);
+        routes.Effect<MakeWay>(way =>
+        {
+            if (chains.Of(way.Target) is { Hold.IsHeld: true } line && (way.Always || line.IsAwaited)) tokens.MakeWay(way.Target);
+        });
         var abandoned = new BackgroundWork(fault);   // lo colgado que se dejó atrás: cerrar no lo espera
         var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
@@ -133,7 +140,7 @@ internal sealed class Composition
         journal.Register(routes);
         new SyncWorker(probes, new SyncDisk(devices), options.StallTimeout, closing.Token).Register(routes);
         new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
-        var io = new PipelineContext(inbox, chains, tokens, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
+        var io = new PipelineContext(inbox, chains, tokens, kept, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
         new SmallFileWorker(io).Register(routes);
         new IsolatedWorker(io, pages).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
@@ -153,6 +160,7 @@ internal sealed class Composition
             Journal = journal,
             Probes = probes,
             History = history,
+            Kept = kept,
             Awake = awake,
             Language = language,
             Devices = devices,
@@ -183,6 +191,7 @@ internal sealed class Composition
         await Journal.SaveLastAsync().ConfigureAwait(false);   // lo que falta, antes de cortar nada
         await Closing.CancelAsync().ConfigureAwait(false);
         await Work.DrainAsync(CloseLimit, time).ConfigureAwait(false);
+        await Task.WhenAny(Kept.DropAllAsync(), Task.Delay(CloseLimit, time)).ConfigureAwait(false);
         // Lo que se cortó a mitad de una operación quita su parcial al volver: casi siempre, al momento.
         await Probes.Abandoned.DrainAsync(AbandonedLimit, time).ConfigureAwait(false);
         await Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
