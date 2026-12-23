@@ -33,7 +33,8 @@ internal sealed class Learner(DeviceTable devices, CopyView copies, Walker walke
         });
     }
 
-    private async Task<IReadOnlyList<Item>?> ReadAsync(Device device, string folder, CancellationToken cancel)
+    /// <summary>Lo que tiene una carpeta: si ya se conoce, sin leerla; si no, cuando no moleste.</summary>
+    public async Task<IReadOnlyList<Item>?> ReadAsync(Device device, string folder, CancellationToken cancel)
     {
         if (device.Memory.Find(folder) is { } known) return known;
         if (device.Traits.OneThingAtATime) return await WhenIdleAsync(device, folder, cancel).ConfigureAwait(false);

@@ -21,6 +21,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     public TimeSpan HeldFor => files.Editor.HeldFor;
 
+    /// <summary>Por su tipo se sabe cómo mirarlo.</summary>
+    public required DeviceType Type { get; init; }
+
     public DiskView View { get; private set; } = new();
 
     public FolderMemory Memory => memory;
@@ -191,6 +194,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         memory.Forget(folder);
         news.Tell(folder);
     }
+
+    /// <summary>De una carpeta se sabe más que antes, aunque en ella no haya cambiado nada.</summary>
+    public void TellChanged(string folder) => news.Tell(folder);
 
     private void Tell(string path)
     {

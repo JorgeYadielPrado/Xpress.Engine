@@ -9,16 +9,18 @@ namespace Xpress.Engine.Explorer.Devices;
 internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFileDevice> open, ExplorerOptions options)
 {
     private readonly ConcurrentDictionary<string, Lazy<Device>> _devices = new(Paths.Comparer);
-    private readonly ConcurrentDictionary<string, IFileDevice> _connected = new(Paths.Comparer);
+    private readonly ConcurrentDictionary<string, (IFileDevice Files, DeviceType Type)> _connected = new(Paths.Comparer);
+    private readonly ConcurrentDictionary<string, bool> _ahead = new(Paths.Comparer);
+    private DeviceViews _views = options.Views;
 
     /// <summary>Lo que la app cambia en cualquiera de ellos.</summary>
     public FolderNews News { get; } = new();
 
     /// <summary>Uno que el sistema no enseña como un disco. Si ya estaba, lo cambia: volvió con otra conexión y de lo que se sabía no hay certeza.</summary>
-    public void Connect(string root, IFileDevice files)
+    public void Connect(string root, IFileDevice files, DeviceType type)
     {
         root = FilePath.Full(root);
-        _connected[root] = files;
+        _connected[root] = (files, type);
         _devices.TryRemove(root, out _);
         News.Tell(root);
     }
@@ -43,10 +45,33 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
 
     private Device Open(string root)
     {
-        var files = _connected.GetValueOrDefault(root) ?? open(root);
+        var (files, type) = _connected.TryGetValue(root, out var connected) ? connected : (open(root), options.TypeOf(root));
         var calls = new DeviceCalls(options.AnswerLimit, files.Traits.OneThingAtATime ? options.BusyLimit : options.AnswerLimit);
-        var device = new Device(root, files, calls, new FolderMemory(root, options.RememberedFolders), News);
-        device.SetView(options.ViewOf(root));
+        var device = new Device(root, files, calls, new FolderMemory(root, options.RememberedFolders), News) { Type = type };
+        device.SetView(ViewFor(device));
         return device;
+    }
+
+    /// <summary>Cambia cómo se mira un tipo de dispositivo. Contesta los que se usan de ese tipo.</summary>
+    public IReadOnlyList<Device> SetView(DeviceType type, DiskView view)
+    {
+        _views = _views.With(type, view);
+        List<Device> changed = [.. All.Where(d => d.Type == type)];
+        foreach (var device in changed) device.SetView(ViewFor(device));
+        return changed;
+    }
+
+    /// <summary>Si de este en concreto se lee algo por adelantado; cuánto, lo dice su tipo.</summary>
+    public void SetAhead(Device device, bool reads)
+    {
+        _ahead[device.Root] = reads;
+        device.SetView(ViewFor(device));
+    }
+
+    private DiskView ViewFor(Device device)
+    {
+        var view = _views.For(device.Type);
+        if (!_ahead.TryGetValue(device.Root, out var reads)) return view;
+        return view with { Ahead = !reads ? Ahead.Off : view.Ahead == Ahead.Off ? Ahead.Root : view.Ahead };
     }
 }

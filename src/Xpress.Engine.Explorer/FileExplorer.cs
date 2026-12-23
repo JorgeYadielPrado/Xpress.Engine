@@ -15,6 +15,7 @@ internal sealed class FileExplorer : IAsyncDisposable
 {
     private readonly DeviceTable _devices;
     private readonly CopyWatch _watch;
+    private readonly AheadReader _ahead;
     private readonly FolderReader _reader;
     private readonly Finder _finder;
     private readonly Learner _learner;
@@ -34,9 +35,10 @@ internal sealed class FileExplorer : IAsyncDisposable
         _devices = devices;
         _watch = new CopyWatch(engine, devices);
         var (copies, guard, walker) = (new CopyView(engine), new CopyGuard(engine), new Walker(devices));
-        _reader = new FolderReader(devices, copies, _watch);
         _finder = new Finder(devices, copies, _watch, walker);
         _learner = new Learner(devices, copies, walker);
+        _ahead = new AheadReader(devices, _learner);
+        _reader = new FolderReader(devices, copies, _watch, _ahead);
         _namer = new Namer(devices, copies, guard);
         _deleter = new Deleter(devices, guard, options.RecycleBin is { } bin ? bin.Recycle : null);
         _planner = new PastePlanner(devices, copies);
@@ -57,11 +59,11 @@ internal sealed class FileExplorer : IAsyncDisposable
     /// vuelve con otra conexión, se conecta otra vez.
     /// </summary>
     /// <param name="driver">Con quién se escribe en él. Sin él no se puede pegar ahí, salvo que ya sea un destino del motor.</param>
-    public void Connect(string root, IFileDevice device, ITargetDriver? driver = null)
+    public void Connect(string root, IFileDevice device, ITargetDriver? driver = null, DeviceType type = DeviceType.Phone)
     {
         ArgumentNullException.ThrowIfNull(device);
         if (driver is not null) _sender.Connect(root, driver);
-        _devices.Connect(root, device);
+        _devices.Connect(root, device, type);
     }
 
     /// <summary>Un panel nuevo en esa carpeta. No la lee hasta que se le pide.</summary>
@@ -100,17 +102,34 @@ internal sealed class FileExplorer : IAsyncDisposable
 
     /// <summary>
     /// Lee por adelantado una carpeta y las de dentro, por detrás: después se entra en ellas al momento y se sabe cuánto ocupan sin entrar.
-    /// Las que ya se conocen no se leen otra vez. Nadie lo hace solo: se pide.
+    /// Las que ya se conocen no se leen otra vez. Lo que se lee sin pedirlo lo dice <see cref="DiskView.Ahead"/>.
     /// </summary>
     /// <param name="levels">Cuántas por debajo de esa. Por defecto, todas.</param>
     public Operation Learn(string folder, int levels = int.MaxValue) => _operations.Add(_learner.Start(folder, levels));
 
-    /// <summary>Cambia cómo se mira el disco de esa ruta, para todos los paneles.</summary>
-    public void SetView(string path, DiskView view)
+    /// <summary>
+    /// Cambia cómo se mira un tipo de dispositivo: todos los de ese tipo, en todos los paneles. Vuelve cuando lo que se leía por adelantado con el
+    /// ajuste de antes ya paró.
+    /// </summary>
+    public Task SetViewAsync(DeviceType type, DiskView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        _devices.Of(FilePath.Full(path)).SetView(view);
+        return Task.WhenAll(_devices.SetView(type, view).Select(_ahead.RestartAsync));
     }
+
+    /// <summary>
+    /// Si del dispositivo de esa ruta se lee algo por adelantado. Cuánto, lo dice su tipo; si su tipo no lee nada, la raíz. Empieza ya, aunque
+    /// nadie lo haya abierto.
+    /// </summary>
+    public Task SetAheadAsync(string path, bool reads)
+    {
+        var device = _devices.Of(FilePath.Full(path));
+        _devices.SetAhead(device, reads);
+        return _ahead.RestartAsync(device);
+    }
+
+    /// <summary>Cómo va lo que se lee por adelantado, sin mirar el disco.</summary>
+    public AheadState AheadOf(string path) => _ahead.StateOf(_devices.Of(FilePath.Full(path)));
 
     public DiskView ViewOf(string path) => _devices.Of(FilePath.Full(path)).View;
 
@@ -163,6 +182,7 @@ internal sealed class FileExplorer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _operations.CloseAsync().ConfigureAwait(false);
+        await _ahead.DisposeAsync().ConfigureAwait(false);
         await _watch.DisposeAsync().ConfigureAwait(false);
         _devices.News.Close();
     }

@@ -28,7 +28,7 @@ public sealed class PhoneTests
             Provider.Refresh();
             var mtp = (MtpTargetDriver)Provider.DriverFor(FakeMtpPhone.Root)!;
             Driver = new OldDriver(mtp);
-            Explorer = new FileExplorer(Engine, new ExplorerOptions { ViewOf = _ => view ?? new DiskView(), TargetFor = _ => Small });
+            Explorer = new FileExplorer(Engine, new ExplorerOptions { Views = new DeviceViews { Phone = view ?? new DiskView() }, TargetFor = _ => Small });
             Connect = () => Explorer.Connect(FakeMtpPhone.Root, new PhoneDevice(Root, mtp), Driver);
             Connect();
         }

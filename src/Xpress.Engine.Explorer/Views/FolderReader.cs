@@ -5,7 +5,7 @@ using Xpress.Engine.Explorer.Devices;
 namespace Xpress.Engine.Explorer.Views;
 
 /// <summary>Mira lo que hay en una carpeta, con lo que se está copiando encima. No cambia nada.</summary>
-internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWatch watch)
+internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWatch watch, AheadReader ahead)
 {
     public async Task<Listing> ListAsync(string folder, ViewOptions options)
     {
@@ -17,6 +17,7 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
         var opened = await device.OpenAsync(folder).ConfigureAwait(false);
         if (!opened.IsHere) throw new InvalidOperationException(Texts.Format(TextKey.NotConnected));
         if (opened.Items is null && !coming.IsComing) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
+        ahead.Opened(device, folder, opened.Items ?? []);
         return ToListing(device, folder, opened, coming, options);
     }
 

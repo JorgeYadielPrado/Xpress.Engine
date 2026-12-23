@@ -40,3 +40,14 @@ explorador entre medias: el orden no puede ser ese.
 - Windows: copia larga con varias memorias, que no se duerma (`powercfg /requests`), tirar del cable y volver.
 - Un celular de verdad en Windows.
 - Discos mecánicos: que la pausa mientras se borra se note y no estorbe.
+
+## La API se rediseña (dicho por el usuario el 23-12-2026)
+
+La HTTP de hoy no se hereda. La nueva, como pidió:
+
+- **Minimal API.**
+- **Vertical slices:** cada función en su carpeta, con su ruta, su petición, su respuesta, su validación y su lógica.
+- **Un contrato bien definido.**
+
+Falta diseñarla y enseñársela antes de escribirla. Propuesta de orden, sin decidir: hacerla antes de pasar la
+demo, para cambiar la demo una sola vez.

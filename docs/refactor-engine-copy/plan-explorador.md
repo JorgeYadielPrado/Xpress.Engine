@@ -105,8 +105,10 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
   cambia algo (borrar, pegar) mira siempre el disco de verdad: en virtual, pegar podría pisar un fichero que no se sabía que estaba.
 - **Sin modo virtual** se lee siempre el disco; lo recordado sirve para enseñar algo al momento (`RememberedAsync`) y para saber cuánto ocupa una
   carpeta sin entrar (`Entry.Size`), si se conoce todo lo de dentro.
-- **Aprender por adelantado se pide** (`Learn(carpeta, niveles)`): en el viejo iba solo al añadir un destino. Va de una en una, espera a lo que se
-  borre y, mientras se copia a ese disco, va despacio.
+- **Leer por adelantado es un ajuste por tipo** de dispositivo (discos y red, memorias, celulares), como en la app: nada, la raíz (por defecto),
+  dos niveles o todo (`DiskView.Ahead`). En un dispositivo suelto solo se dice sí o no (`SetAheadAsync`). También van por tipo el modo virtual,
+  las carpetas que se saltan y si se esconden (`DeviceViews`). Va de una en una, espera a lo que se borre y va despacio mientras se copia.
+  `Learn` queda para pedirlo a mano.
 - **Un panel se entera de lo que cambia otro** (`ReadChangesAsync`): una carpeta que cambia mil veces seguidas sale una.
 - **Una carpeta sin permiso ya no parece vacía**: se dice, al abrirla, al medir, al pegar y al borrar. Lo demás sigue.
 - No se recuerdan los parciales: en modo virtual, uno abandonado se ve solo la primera vez.

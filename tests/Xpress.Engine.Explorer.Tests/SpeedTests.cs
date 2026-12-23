@@ -3,7 +3,12 @@ using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
 
+/// <summary>Sola: con otras pruebas a la vez mediría a las otras.</summary>
+[CollectionDefinition(nameof(Alone), DisableParallelization = true)]
+public sealed class Alone;
+
 /// <summary>Que no sea más lento que el viejo. Con holgura: solo salta si algo se tuerce de verdad.</summary>
+[Collection(nameof(Alone))]
 public sealed class SpeedTests(ITestOutputHelper output)
 {
     [Fact]

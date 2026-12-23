@@ -6,7 +6,7 @@ namespace Xpress.Engine.Explorer.Tests;
 
 /// <summary>
 /// Lo que se sabe sin volver a mirar. Las reglas son las del viejo (<c>ExplorerTests</c>: índice, explorador virtual, carpetas que se saltan);
-/// allí iban solas y por destino, aquí se piden y valen para cualquier disco.
+/// allí iban por destino, aquí valen para cualquier disco.
 /// </summary>
 public sealed class KnowTests
 {
@@ -36,14 +36,14 @@ public sealed class KnowTests
     {
         TestDisk.MustBeTemporary(dir.Path);
         var disk = new CountedDisk(dir.Path, new LocalEditor(dir.Path, engine.TreeAt(dir.Path)!));
-        var options = new ExplorerOptions { ViewOf = _ => view ?? new DiskView(), RememberedFolders = remembered };
+        var options = new ExplorerOptions { Views = new DeviceViews { Disk = view ?? new DiskView() }, RememberedFolders = remembered };
         return (new FileExplorer(engine, options, new DeviceTable(engine.VolumeOf, _ => disk, options)), disk);
     }
 
     private static async Task<string> Names(FileExplorer explorer, string folder, ViewOptions? options = null) =>
         string.Join(' ', (await explorer.ListAsync(folder, options)).Entries.Select(e => e.Name));
 
-    private static readonly DiskView Virtual = new() { FromMemory = true };
+    private static readonly DiskView Virtual = new() { FromMemory = true, Ahead = Ahead.Off };
 
     [Fact]
     public async Task What_was_learned_shows_its_size_before_entering_and_enters_without_reading()
@@ -133,7 +133,7 @@ public sealed class KnowTests
         Assert.Equal(reads, disk.Reads);
         Assert.Equal((3 - 1, 1), ((await explorer.MeasureAsync([photos], cancel: Ct)).Files, (await explorer.MeasureAsync([photos], cancel: Ct)).Unread));   // «Dentro» aún no se conoce
 
-        explorer.SetView(dir.Path, new DiskView());
+        await explorer.SetViewAsync(DeviceType.Disk, new DiskView());
         Assert.Equal("Dentro fuera.bin nueva.bin vista.bin", await Names(explorer, photos));
         Assert.Single((await explorer.SearchAsync("fuera", dir.Path, cancel: Ct)).Entries);
     }
@@ -146,11 +146,11 @@ public sealed class KnowTests
         foreach (var file in new[] { "Android/data/a.bin", "DCIM/foto.bin", "Peliculas/Sistema/b.bin", "Peliculas/c.bin" }) dir.File(file, 1_000);
         src.File("DCIM/n.jpg", 1_000);
         await using var engine = TestDisk.Engine(src, dir);
-        var (explorer, _) = Open(engine, dir, new DiskView { Skip = ["Android", "DCIM", "Peliculas/Sistema"] });
+        var (explorer, _) = Open(engine, dir, new DiskView { Skip = ["Android", "DCIM", "Peliculas/Sistema"], HideSkipped = false });
         await using var __ = explorer;
 
         Assert.Equal("Android DCIM Peliculas", await Names(explorer, dir.Path));
-        explorer.SetView(dir.Path, explorer.ViewOf(dir.Path) with { HideSkipped = true });
+        await explorer.SetViewAsync(DeviceType.Disk, explorer.ViewOf(dir.Path) with { HideSkipped = true });
         Assert.Equal("Peliculas", await Names(explorer, dir.Path));
         Assert.Equal(2, (await explorer.ListAsync(dir.Path)).SkippedCount);
         Assert.Equal("c.bin", await Names(explorer, In(dir.Path, "Peliculas")));

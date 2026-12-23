@@ -17,8 +17,11 @@ internal sealed record ExplorerOptions
     /// </summary>
     public TimeSpan BusyLimit { get; init; } = TimeSpan.FromMinutes(30);
 
-    /// <summary>Cómo se mira cada disco, por su raíz. Se cambia después con <see cref="FileExplorer.SetView"/>. Por defecto, siempre del disco.</summary>
-    public Func<string, DiskView> ViewOf { get; init; } = _ => new DiskView();
+    /// <summary>Cómo se mira cada tipo de dispositivo. Se cambia después con <see cref="FileExplorer.SetViewAsync"/>.</summary>
+    public DeviceViews Views { get; init; } = new();
+
+    /// <summary>De qué tipo es el disco de una raíz: lo dice la app, que es quien los detecta. Por defecto, un disco.</summary>
+    public Func<string, DeviceType> TypeOf { get; init; } = _ => DeviceType.Disk;
 
     /// <summary>Cuántas carpetas se recuerdan de cada disco; al pasarse se olvidan las que llevan más sin leerse. Por defecto 20.000.</summary>
     public int RememberedFolders { get; init; } = 20_000;
