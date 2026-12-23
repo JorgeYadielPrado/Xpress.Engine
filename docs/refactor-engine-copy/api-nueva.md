@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho**, en `Modules/Copy/`: copiar (`Features/Copies/`) y lo básico de los destinos (`Features/Targets/`: ver, añadir, pausar, seguir, cancelar) y el canal en vivo (`Features/Live/`). El contrato está escrito en
+**Hecho**, en `Modules/Copy/`: copiar (`Features/Copies/`) los destinos (`Features/Targets/`), su lista de trabajo (`Features/Work/`), lo que no cupo (`Features/NoRoom/`) y el canal en vivo (`Features/Live/`). El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -67,7 +67,8 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 | `POST /{id}/pause` · `/resume` · `/cancel` · `/retry` | Pausar, seguir, cancelar, reintentar los fallidos |
 | `POST /{id}/reconnect` · `/new-session` · `/refresh` | Decirle dónde está ahora; empezar de cero; mirar otra vez el disco |
 | `GET /{id}/work` | Lista de trabajo entera; la app pinta solo las filas que se ven, como la demo |
-| `POST /{id}/work/cancel` · `/move` · `/remove` | Con los ids elegidos |
+| `POST /{id}/work/first` · `/move` · `/remove` | Con los ids elegidos: copiarlos primero, cambiarlos de sitio (solo en un aislado), quitarlos (lo que espera o se copia se cancela) |
+| `POST /{id}/work/forget` | Quitar lo ya copiado de la lista sin tocar el disco |
 | `GET /{id}/no-room` · `POST /{id}/no-room/requeue` · `DELETE /{id}/no-room` | Lo que no cupo |
 
 ### Lectores (`/readers`) y dispositivos (`/devices`)

@@ -108,7 +108,7 @@ internal sealed class WorkListFeature(TargetRegistry targets)
         {
             case Ending.Failed:
                 row.State = WorkState.Failed;
-                row.Code = fact.Code;
+                (row.Code, row.Detail) = (fact.Code, fact.Detail);
                 break;
             case var _ when arrived:
                 work.ById.Remove(row.Id);
@@ -127,7 +127,7 @@ internal sealed class WorkListFeature(TargetRegistry targets)
     /// <summary>No está en cola pero sale en la lista (no cabe, o ya venía fallido): una vez por ruta, manda lo último.</summary>
     private static void Outside(TargetRows work, TransferEnded fact, WorkState state)
     {
-        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = state, Code = fact.Code };
+        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = state, Code = fact.Code, Detail = fact.Detail };
         LinkedListNode<WorkRow> node;
         if (work.ByPath.TryGetValue(fact.Relative, out var latest))
         {

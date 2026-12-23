@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Xpress.Engine.Copy.Next;
 
 namespace Xpress.Engine.Server.Next.Tests;
@@ -17,6 +18,9 @@ internal sealed class TestServer : IAsyncDisposable
     private readonly HttpClient _http;
 
     private TestServer(WebApplication app) => (_app, _http) = (app, new HttpClient { BaseAddress = new Uri(app.Urls.Single() + "/v1/") });
+
+    /// <summary>Su motor, para preparar lo que la API no deja pedir.</summary>
+    public CopyEngine Engine => _app.Services.GetRequiredService<CopyEngine>();
 
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
     public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null)
@@ -38,6 +42,8 @@ internal sealed class TestServer : IAsyncDisposable
 
     public Task<(int Status, JsonNode? Body)> PostTextAsync(string path, string text, string type) =>
         SendAsync(HttpMethod.Post, path, new StringContent(text, Encoding.UTF8, type));
+
+    public Task<(int Status, JsonNode? Body)> PatchAsync(string path, object body) => SendAsync(HttpMethod.Patch, path, JsonContent.Create(body));
 
     public Task<(int Status, JsonNode? Body)> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path, null);
 

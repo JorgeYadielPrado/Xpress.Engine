@@ -9,11 +9,12 @@ internal sealed class WorkRow(TransferId id, string relative, long length)
     public WorkState State { get; set; } = WorkState.Queued;
     public bool First { get; set; }
     public ReasonCode? Code { get; set; }
+    public string? Detail { get; set; }
 
     /// <summary>La fila de lo ya entregado de esta misma ruta, que esta copia nueva sustituirá al terminar.</summary>
     public LinkedListNode<WorkRow>? Replaces { get; set; }
 
-    public WorkItem ToItem() => new(State == WorkState.Done ? default : Id, Relative, Length, State, First, Code);
+    public WorkItem ToItem() => new(State == WorkState.Done ? default : Id, Relative, Length, State, First, Code, Detail);
 }
 
 /// <summary>
