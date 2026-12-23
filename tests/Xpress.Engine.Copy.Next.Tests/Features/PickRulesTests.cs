@@ -26,7 +26,7 @@ public sealed class PickRulesTests
     }
 
     [Fact]
-    public void Then_priority_then_all_ready_then_more_disks_then_arrival()
+    public void Then_priority_then_more_disks_then_all_ready_then_arrival()
     {
         var older = Entry(1);
         var newer = Entry(2);
@@ -34,6 +34,9 @@ public sealed class PickRulesTests
         Assert.True(PickRules.Beats(Read(newer, priority: 1), Read(older)));
         Assert.True(PickRules.Beats(Read(newer, allReady: true), Read(older, allReady: false)));
         Assert.True(PickRules.Beats(Read(newer, ready: 2), Read(older, ready: 1)));
+        // Dos de los tres que lo esperan son más que uno solo, aunque al tercero haya que leérselo después.
+        Assert.True(PickRules.Beats(Read(newer, allReady: false, ready: 2), Read(older, allReady: true, ready: 1)));
+        Assert.False(PickRules.Beats(Read(older, allReady: true, ready: 1), Read(newer, allReady: false, ready: 2)));
         Assert.True(PickRules.Beats(Read(older), Read(newer)));
         Assert.False(PickRules.Beats(Read(older), Read(older)));
     }

@@ -7,8 +7,8 @@ namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 internal readonly record struct ReadOption(SourceEntry Entry, int Priority, bool AllReady, int Ready);
 
 /// <summary>
-/// El orden de Xpress al elegir, puro: lo pedido primero (en el orden en que se pidió), el destino con más
-/// prioridad, el fichero al que entran todos sus destinos, el que va a más destinos y el que llegó antes.
+/// El orden al elegir, puro: lo pedido primero (en el orden en que se pidió), el destino con más prioridad, el fichero que se puede dar
+/// ya a más destinos, el que no deja a ninguno para otra lectura y el que llegó antes.
 /// </summary>
 internal static class PickRules
 {
@@ -33,8 +33,8 @@ internal static class PickRules
         var first = FirstKey(a.Entry.FirstOrder).CompareTo(FirstKey(b.Entry.FirstOrder));
         if (first != 0) return first < 0;
         if (a.Priority != b.Priority) return a.Priority > b.Priority;
-        if (a.AllReady != b.AllReady) return a.AllReady;
         if (a.Ready != b.Ready) return a.Ready > b.Ready;
+        if (a.AllReady != b.AllReady) return a.AllReady;
         return a.Entry.First.Value < b.Entry.First.Value;
     }
 

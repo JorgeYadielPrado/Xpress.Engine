@@ -871,3 +871,9 @@ sigue; no se ve en la foto y nunca corta un fichero. En discos mecánicos y memo
   además se copia. El viejo no para en ninguno de estos.
 - Paran y siguen todos juntos, y durante un segundo el lector los espera: si no, el siguiente fichero se leería otra vez para ellos.
 - Se espera un segundo como mucho a que acabe el trozo en curso; un disco colgado no la retiene. `HoldScenarios`, `MomentaryPauseTests`.
+
+## Qué fichero lee el lector (22-12-2026, decisión del usuario; solo el nuevo)
+
+Lo marcado como «copiar primero», la prioridad, el fichero que se puede dar **ya a más destinos**, el que no deja a ninguno para otra
+lectura y el que llegó antes. En el viejo, «no deja a ninguno» va delante de «a más destinos». Mira los 64 primeros de cada destino. La
+app no pone su propio orden (`IPriorityStrategy` no se trae): en compartido elige el lector. `PickRulesTests`.
