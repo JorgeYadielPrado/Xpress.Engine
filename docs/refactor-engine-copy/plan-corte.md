@@ -30,8 +30,11 @@ explorador entre medias: el orden no puede ser ese.
 
 ## Lo demás del corte
 
-0. **Antes de conectarlo, `Devices` se ordena en carpetas y se revisa entero** (dicho por el usuario el 23-12-2026). Hoy casi todo está suelto en
-   la raíz.
+0. **`Devices`, ordenado en carpetas y revisado (hecho el 23-12-2026).** Detectar, enganchar, celulares, red y lo de cada sistema, por separado.
+   Del repaso: un disco o un programa del sistema colgado ya no frena la lista, y un error en un dispositivo ya no impide enganchar a los demás.
+   Se quitó lo que nadie usaba (`DeviceWatcher`, la política de serie, los avisos por `await foreach`). Comparado con la suite: el tipo se decide
+   igual (memoria: extraíble o menos de 64 GB). Le faltan expulsar, formatear y saber el puerto USB; en la suite no sale lo de menos de 10 MB.
+   Queda partir `MtpPhone` y su driver al pasarlos al contrato nuevo.
 1. `Devices`, `Platform` y `Host` pasan a la API nueva. En la nueva casi todo es asíncrono y los destinos van por id.
 2. `MtpTargetDriver` y `RemoteTargetDriver` pasan al contrato nuevo de driver. Hoy se prueban con un puente (`OldDriver`), que se borra.
 3. El kit para quien escribe un driver: `DriverContract` pasa de las pruebas a `Xpress.Engine.Copy.Testing`.
@@ -54,7 +57,12 @@ La HTTP de hoy no se hereda. La nueva, como pidió:
 Falta diseñarla y enseñársela antes de escribirla. Propuesta de orden, sin decidir: hacerla antes de pasar la
 demo, para cambiar la demo una sola vez.
 
-## Menos proyectos (pedido por el usuario el 23-12-2026; propuesta, sin decidir)
+## Menos proyectos (decidido con el usuario el 23-12-2026)
+
+**La API de `Server` es la única puerta**, también para quien programe en .NET: nadie mete el motor ni la API dentro de su app.
+
+Orden: `Devices` (carpetas y repaso), agrupar lo pequeño, diseño de la API y enseñárselo, `Server` nuevo, pasar la demo, y al final borrar `Host`
+y el motor viejo, cuando el usuario los haya probado.
 
 De 9 proyectos en `src` a 5, antes de pasar la app al motor nuevo. Cada uno, con sus pruebas al lado (de 7 a 5).
 

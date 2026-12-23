@@ -22,7 +22,7 @@ Key facts for code generation:
 - Isolated read for slow USB/phones: `new TargetConfig { Read = Read.Isolated() }`.
 - Settings are grouped: `new EngineOptions { Memory = new() { … }, Explorer = new() { … }, Telemetry = new() { … }, Storage = new() { … } }`; check them first with `Validate()` (returns a `MessageCode?`).
 - Crash safety: `EngineOptions.Storage.JournalPath` + `engine.Restore(...)`.
-- Auto-attach devices in a .NET app: package Xpress.Engine.Devices, `engine.AutoAttach(stopping: ct)`; notices via `Attacher.ReadEventsAsync()`.
+- Auto-attach devices in a .NET app: package Xpress.Engine.Devices, `engine.AutoAttach(policy, stopping: ct)` with your `IAttachPolicy<TDevice>`; notices via the events of `Attacher` (`Attached`, `AttachFailed`).
 - Custom destination: implement `ITargetDriver`, verify with `TargetDriverContract.CheckAsync` (Xpress.Engine.Copy.Testing).
 - Non-.NET UI: Xpress.Engine.Host (HTTP, errors as `{ error, code }`).
 

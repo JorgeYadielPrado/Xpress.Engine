@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Devices.Platforms.Mtp;
+namespace Xpress.Engine.Devices.Phones;
 
 /// <summary>
 /// Abre teléfonos para escribir en ellos. En Windows es <see cref="WindowsWpd"/>; en los tests, uno

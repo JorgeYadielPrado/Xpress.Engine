@@ -48,7 +48,7 @@ código del engine); la interfaz decide por `code`, nunca buscando palabras en `
 | `src/Xpress.Engine.Explorer` | **En construcción** (`docs/refactor-engine-copy/plan-explorador.md`): explorador de archivos sin interfaz, con varios paneles; copia con el motor nuevo, solo por su API. El motor no sabe que existe |
 | `src/Xpress.Engine.Observer` | **En construcción**: avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga. No conoce ni el motor ni el explorador; solo la BCL |
 | `src/Xpress.Engine.Copy.Testing` | Kit para quien escribe un driver: `TargetDriverContract.CheckAsync` comprueba un `ITargetDriver` |
-| `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, `DeviceWatcher`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
+| `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
 | `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |
 | `src/Xpress.Engine.Host` | Librería ASP.NET para UIs no .NET: endpoints (`app.MapXpressEngine()`), DTO, ajustes, «Hoy», sesiones guardadas y pipe (`services.AddXpressEngine()`); lo público son solo sus puntos de entrada, el resto es interno. Su contrato HTTP: `docs/site/openapi.json` (`OpenApiTests`) |
 | `src/Xpress.Engine.Server` | Ejecutable fino `xpress-engine-server` sobre el Host: puerto, proceso padre, pipe y modo demo |

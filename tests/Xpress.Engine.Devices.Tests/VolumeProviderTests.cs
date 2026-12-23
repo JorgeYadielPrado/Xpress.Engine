@@ -1,0 +1,55 @@
+using System.Diagnostics;
+using Xpress.Engine.Copy;
+
+namespace Xpress.Engine.Devices.Tests;
+
+/// <summary>Preguntar a los volúmenes: uno que no contesta o que falla es asunto solo suyo.</summary>
+public sealed class VolumeProviderTests
+{
+    /// <summary>Dos raíces que existen en cualquier sistema: la del disco y la misma escrita de otra forma.</summary>
+    private static readonly string Good = Path.GetPathRoot(Path.GetTempPath())!;
+    private static readonly string Other = OperatingSystem.IsWindows() ? Good.ToLowerInvariant() + "." : Good + "./";
+
+    private sealed class Volumes(string[] roots, Func<string, string> describe) : VolumeProvider
+    {
+        protected override IEnumerable<string> Mounted() => roots;
+
+        protected override DeviceInfo? Describe(DriveInfo drive, string root, string format, long total) =>
+            new(root, root, describe(root), DeviceKind.External, DeviceBus.Usb, false, false, format, total, 0, null, DeviceIdentity.Empty);
+    }
+
+    [Fact]
+    public void One_that_does_not_answer_holds_nobody_and_is_waited_for_only_once()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "En Windows no hay otra forma de nombrar la misma raíz.");
+        using var answer = new ManualResetEventSlim();
+        var provider = new Volumes([Good, Other], root =>
+        {
+            if (root == Other) answer.Wait(TimeSpan.FromSeconds(30));
+            return "ok";
+        }) { AnswerLimit = TimeSpan.FromMilliseconds(500) };
+
+        Assert.Equal([Good], provider.List().Select(d => d.Root));
+        var clock = Stopwatch.StartNew();
+        for (var i = 0; i < 3; i++) Assert.Contains(provider.List(), d => d.Root == Good);
+        Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(500), $"se le volvió a esperar: {clock.Elapsed}");
+
+        answer.Set();
+        Assert.True(SpinWait.SpinUntil(() => provider.List().Count == 2, TimeSpan.FromSeconds(10)), "al contestar no salió");
+    }
+
+    [Fact]
+    public void One_that_could_not_be_looked_at_is_listed_and_looked_at_again()
+    {
+        var asked = 0;
+        var provider = new Volumes([Good], _ => ++asked == 1 ? throw new InvalidOperationException("no se deja") : "ya") { RetryAfter = TimeSpan.FromMilliseconds(50) };
+
+        var first = Assert.Single(provider.List());
+        Assert.Null(first.Label);
+        Assert.Equal(DeviceBus.Unknown, first.Bus);
+
+        Assert.True(SpinWait.SpinUntil(() => provider.List()[0].Label == "ya", TimeSpan.FromSeconds(10)), "no se volvió a mirar");
+        provider.List();
+        Assert.Equal(2, asked);   // sabido qué es, no se le pregunta más mientras siga montado
+    }
+}

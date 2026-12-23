@@ -5,27 +5,6 @@ namespace Xpress.Engine.Devices.Tests;
 public sealed class DeviceHelpersTests
 {
     [Fact]
-    public void Watcher_reports_connections_and_disconnections()
-    {
-        var provider = new FakeProvider();
-        using var watcher = new DeviceWatcher(provider);
-        var connected = new List<string>();
-        var disconnected = new List<string>();
-        watcher.Connected += d => connected.Add(d.Root);
-        watcher.Disconnected += d => disconnected.Add(d.Root);
-
-        provider.Devices.Add(FakeProvider.Device("/Volumes/A", DeviceKind.External));
-        watcher.Check();
-        watcher.Check();
-        provider.Devices.Clear();
-        watcher.Check();
-
-        Assert.Equal(["/Volumes/A"], connected);
-        Assert.Equal(["/Volumes/A"], disconnected);
-        Assert.Empty(watcher.Present);
-    }
-
-    [Fact]
     public void IsUnder_accepts_the_root_and_what_is_inside_only()
     {
         var root = Path.Combine(Path.GetTempPath(), "vol");
@@ -64,7 +43,7 @@ public sealed class DeviceHelpersTests
     [InlineData("smbfs", "SMB")]
     [InlineData("zfs", "zfs")]
     public void FileSystemName_is_the_same_on_every_system(string raw, string expected) =>
-        Assert.Equal(expected, DeviceProvider.FileSystemName(raw));
+        Assert.Equal(expected, VolumeRules.FileSystemName(raw));
 
     /// <summary>
     /// Una raíz de volumen («/», «C:\») ya acaba en separador y Trim no se lo quita: sumarle otro daba

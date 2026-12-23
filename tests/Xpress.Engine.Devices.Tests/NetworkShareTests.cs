@@ -45,7 +45,7 @@ public sealed class NetworkShareTests : IDisposable
         Assert.Equal("NAS", share.Label);
         Assert.Equal(DeviceKind.Network, share.Kind);
         Assert.Equal(DeviceBus.Network, share.Bus);
-        Assert.Equal($"share:{NetworkShareProvider.ShareKey(nas)}", share.Id);
+        Assert.Equal($"share:{ShareAddress.KeyOf(nas)}", share.Id);
         Assert.True(share.Identity.Matches(DeviceIdentity.Of(("share", nas.ToUpperInvariant().ToLowerInvariant()))));
 
         var status = provider.Status();
@@ -114,7 +114,7 @@ public sealed class NetworkShareTests : IDisposable
     [InlineData("//NAS/Series/", "//nas/series")]
     [InlineData("nas:/export/series", "nas:/export/series")]
     public void Mount_sources_drop_the_user_so_the_identity_is_stable(string source, string expected) =>
-        Assert.Equal(expected, DeviceProvider.NormalizeMountSource(source));
+        Assert.Equal(expected, ShareAddress.KeyOf(source));
 
     private sealed class FailingProvider : IDeviceProvider
     {

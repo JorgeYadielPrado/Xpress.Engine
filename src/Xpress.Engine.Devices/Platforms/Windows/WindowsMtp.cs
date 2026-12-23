@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Xpress.Engine.Copy;
 
-namespace Xpress.Engine.Devices.Platforms.Mtp;
+namespace Xpress.Engine.Devices.Phones;
 
 internal sealed unsafe partial class WindowsWpd
 {

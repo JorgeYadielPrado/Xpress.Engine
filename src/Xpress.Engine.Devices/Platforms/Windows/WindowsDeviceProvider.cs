@@ -10,12 +10,13 @@ namespace Xpress.Engine.Devices.Platforms;
 /// Windows: el tipo sale del bus del disco físico (IOCTL_STORAGE_QUERY_PROPERTY → BusType), sin WMI.
 /// Así todas las particiones de un disco interno son internas, tengan el tamaño que tengan.
 /// </summary>
-internal sealed partial class WindowsDeviceProvider : CachingProvider
+internal sealed partial class WindowsDeviceProvider : VolumeProvider
 {
-    protected override IEnumerable<(DriveInfo, string)> Mounted() =>
-        ReadyDrives()
+    // El tipo de unidad lo dice Windows sin preguntar al disco.
+    protected override IEnumerable<string> Mounted() =>
+        DriveInfo.GetDrives()
             .Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable or DriveType.Network)
-            .Select(d => (d, d.RootDirectory.FullName));
+            .Select(d => d.RootDirectory.FullName);
 
     protected override DeviceInfo? Describe(DriveInfo drive, string root, string format, long total)
     {
@@ -37,7 +38,7 @@ internal sealed partial class WindowsDeviceProvider : CachingProvider
             : bus switch
             {
                 DeviceBus.SdCard => DeviceKind.Memory,
-                DeviceBus.Usb or DeviceBus.FireWire => DeviceProvider.PortableKind(removable, total),
+                DeviceBus.Usb or DeviceBus.FireWire => VolumeRules.PortableKind(removable, total),
                 DeviceBus.Virtual => DeviceKind.External,
                 _ => DeviceKind.Internal,   // SATA, NVMe, SAS, RAID, SCSI, ATA, Storage Spaces
             };

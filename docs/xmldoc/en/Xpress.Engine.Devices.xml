@@ -5,15 +5,7 @@
     </assembly>
     <members>
         <member name="T:Xpress.Engine.Devices.AutoAttachExtensions">
-            <summary>Auto-attach for any .NET app (console, WPF, Avalonia…), without ASP.NET: every device that appears is activated as a target and every one that comes back reattaches to its session. <code> await using var engine = CopyEngine.Create(); await using var devices = engine.AutoAttach(); // with the default policy </code></summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)">
-            <summary>Starts attaching with <see cref="T:Xpress.Engine.Devices.DefaultAttachPolicy" /> over <paramref name="provider" /> (default <see cref="P:Xpress.Engine.Devices.DeviceProvider.Default" />). To stop, dispose what is returned.</summary>
-            <param name="engine">The engine that receives the targets.</param>
-            <param name="provider">Where devices come from.</param>
-            <param name="configure">To subscribe to the attachment events before the first check.</param>
-            <param name="interval">How often it checks (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />).</param>
-            <param name="stopping">Also stops the scan when cancelled (the app closing); what is returned must still be closed.</param>
+            <summary>Auto-attach: every device that appears is activated as a target and every one that comes back reattaches to its session.</summary>
         </member>
         <member name="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach``1(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{``0},System.Action{Xpress.Engine.Devices.DeviceAttacher{``0}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)">
             <summary>Starts attaching with the app's policy (which ones, with what configuration).</summary>
@@ -24,7 +16,7 @@
             <param name="stopping">Also stops the scan when cancelled (the app closing); what is returned must still be closed.</param>
         </member>
         <member name="T:Xpress.Engine.Devices.AutoAttachment`1">
-            <summary>An auto-attach in progress (<see cref="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider,System.Action{Xpress.Engine.Devices.DeviceAttacher{Xpress.Engine.Devices.DeviceInfo}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)" />). Disposing it stops checking and waits for it to finish; targets already attached stay.</summary>
+            <summary>An auto-attach in progress (<see cref="M:Xpress.Engine.Devices.AutoAttachExtensions.AutoAttach``1(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{``0},System.Action{Xpress.Engine.Devices.DeviceAttacher{``0}},System.Nullable{System.TimeSpan},System.Threading.CancellationToken)" />). Disposing it stops checking and waits for it to finish; targets already attached stay.</summary>
         </member>
         <member name="P:Xpress.Engine.Devices.AutoAttachment`1.Attacher">
             <summary>The attachment, with its events (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />…).</summary>
@@ -52,11 +44,11 @@
         </member>
         <member name="T:Xpress.Engine.Devices.DeviceAttacher`1">
             <summary>Activates every device that appears as a target, without the operator touching anything. If one that was disconnected comes back, registering it again lets the engine reattach it to its session (marker or identity). It knows nothing about settings or texts: it reports what happens through events.</summary>
-            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on. The same can be read with <c>await foreach</c> (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)" />).</remarks>
+            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on.</remarks>
         </member>
         <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.#ctor(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IAttachPolicy{`0})">
             <summary>Activates every device that appears as a target, without the operator touching anything. If one that was disconnected comes back, registering it again lets the engine reattach it to its session (marker or identity). It knows nothing about settings or texts: it reports what happens through events.</summary>
-            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on. The same can be read with <c>await foreach</c> (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)" />).</remarks>
+            <remarks>Events are raised from the checking thread, with no lock held. An exception in a handler cuts that check short and comes out through <see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />; the next check goes on.</remarks>
         </member>
         <member name="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval">
             <summary>Default check interval.</summary>
@@ -65,7 +57,7 @@
             <summary>It was activated as a target.</summary>
         </member>
         <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.AttachFailed">
-            <summary>It could not be activated (I/O or permissions). It is not retried until it is removed and plugged back in.</summary>
+            <summary>It could not be activated. Reported once; whether it is tried again by itself or must be unplugged and plugged back in is told by <see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />.</summary>
         </member>
         <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestored">
             <summary>Its working folder had been deleted with the device mounted and was created again.</summary>
@@ -79,102 +71,6 @@
         <member name="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned">
             <summary>A check finished, with the devices that were there.</summary>
         </member>
-        <member name="F:Xpress.Engine.Devices.DeviceAttacher`1.EventCapacity">
-            <summary>How many notices each reader keeps if it does not read them; beyond that, the oldest are lost.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)">
-            <summary>The attacher's notices from now on, to read with <c>await foreach</c>: the same as its events (<see cref="T:Xpress.Engine.Devices.DeviceAttached`1" />, <see cref="T:Xpress.Engine.Devices.DeviceAttachFailed`1" />…). It ends when the scan stops (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})" />) or when <paramref name="cancellationToken" /> is cancelled. If they are not read, the last <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.EventCapacity" /> are kept.</summary>
-            <param name="cancellationToken">To stop reading.</param>
-        </member>
-        <member name="T:Xpress.Engine.Devices.AttachEvent`1">
-            <summary>What the attacher reports (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.ReadEventsAsync(System.Threading.CancellationToken)" />): the same notices as its .NET events, to read with <c>await foreach</c>.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceAttached`1">
-            <summary>It was activated as a target (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />).</summary>
-            <param name="Device">The device.</param>
-            <param name="Target">Its target in the engine.</param>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceAttached`1.#ctor(`0,Xpress.Engine.Copy.Target)">
-            <summary>It was activated as a target (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Attached" />).</summary>
-            <param name="Device">The device.</param>
-            <param name="Target">Its target in the engine.</param>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceAttached`1.Device">
-            <summary>The device.</summary>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceAttached`1.Target">
-            <summary>Its target in the engine.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceAttachFailed`1">
-            <summary>It could not be activated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.AttachFailed" />).</summary>
-            <param name="Device">The device.</param>
-            <param name="Error">Why.</param>
-            <param name="WillRetry">It is tried again on the next scan (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />): it is a warning, not a failure.</param>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceAttachFailed`1.#ctor(`0,System.Exception,System.Boolean)">
-            <summary>It could not be activated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.AttachFailed" />).</summary>
-            <param name="Device">The device.</param>
-            <param name="Error">Why.</param>
-            <param name="WillRetry">It is tried again on the next scan (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />): it is a warning, not a failure.</param>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceAttachFailed`1.Device">
-            <summary>The device.</summary>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceAttachFailed`1.Error">
-            <summary>Why.</summary>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceAttachFailed`1.WillRetry">
-            <summary>It is tried again on the next scan (<see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)" />): it is a warning, not a failure.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceFolderRestored`1">
-            <summary>Its working folder had been deleted and was created again (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestored" />).</summary>
-            <param name="Device">The device.</param>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceFolderRestored`1.#ctor(`0)">
-            <summary>Its working folder had been deleted and was created again (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestored" />).</summary>
-            <param name="Device">The device.</param>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceFolderRestored`1.Device">
-            <summary>The device.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1">
-            <summary>Its working folder could not be recreated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestoreFailed" />).</summary>
-            <param name="Device">The device.</param>
-            <param name="Error">Why.</param>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1.#ctor(`0,System.Exception)">
-            <summary>Its working folder could not be recreated (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.FolderRestoreFailed" />).</summary>
-            <param name="Device">The device.</param>
-            <param name="Error">Why.</param>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1.Device">
-            <summary>The device.</summary>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceFolderRestoreFailed`1.Error">
-            <summary>Why.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceScanFailed`1">
-            <summary>A whole scan failed; the next one runs anyway (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />).</summary>
-            <param name="Error">Why.</param>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceScanFailed`1.#ctor(System.Exception)">
-            <summary>A whole scan failed; the next one runs anyway (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.ScanFailed" />).</summary>
-            <param name="Error">Why.</param>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceScanFailed`1.Error">
-            <summary>Why.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceScanFinished`1">
-            <summary>A scan finished (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned" />).</summary>
-            <param name="Devices">The devices there were.</param>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceScanFinished`1.#ctor(System.Collections.Generic.IReadOnlyList{`0})">
-            <summary>A scan finished (<see cref="E:Xpress.Engine.Devices.DeviceAttacher`1.Scanned" />).</summary>
-            <param name="Devices">The devices there were.</param>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceScanFinished`1.Devices">
-            <summary>The devices there were.</summary>
-        </member>
         <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})">
             <summary>Checks every <paramref name="interval" /> (default <see cref="F:Xpress.Engine.Devices.DeviceAttacher`1.DefaultInterval" />) until stopped.</summary>
         </member>
@@ -182,25 +78,7 @@
             <summary>A check. Not called at the same time as <see cref="M:Xpress.Engine.Devices.DeviceAttacher`1.Start(System.Threading.CancellationToken,System.Nullable{System.TimeSpan})" />: the loop already does it.</summary>
         </member>
         <member name="M:Xpress.Engine.Devices.DeviceAttacher`1.WillRetry(System.Exception)">
-            <summary>Is that activation failure retried on the next check? Yes if the device did not let its marker be read (<see cref="F:Xpress.Engine.Copy.ReasonCode.MarkerUnreadable" />) or if it is a target that is not a folder (a phone) that is no longer there: the system lists it a moment longer while it disconnects or reconnects. Everything else (permissions, a disk that cannot be used) waits until it is removed and plugged back in.</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DefaultAttachPolicy">
-            <summary>The simplest policy, for apps that do not have their own: attaches everything except the system disk and anything that is not a folder (an MTP phone, until there is a driver); memory sticks and phones read isolated, disks share a reader. By kind, never by size.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.#ctor(Xpress.Engine.Copy.ICopyEngine,Xpress.Engine.Devices.IDeviceProvider)">
-            <summary>The simplest policy, for apps that do not have their own: attaches everything except the system disk and anything that is not a folder (an MTP phone, until there is a driver); memory sticks and phones read isolated, disks share a reader. By kind, never by size.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.List">
-            <inheritdoc />
-        </member>
-        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.RootOf(Xpress.Engine.Devices.DeviceInfo)">
-            <inheritdoc />
-        </member>
-        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.ShouldAttach(Xpress.Engine.Devices.DeviceInfo)">
-            <inheritdoc />
-        </member>
-        <member name="M:Xpress.Engine.Devices.DefaultAttachPolicy.Attach(Xpress.Engine.Devices.DeviceInfo)">
-            <inheritdoc />
+            <summary>Is that activation failure tried again in the next check? Yes if the device did not let its marker be read (<see cref="F:Xpress.Engine.Copy.ReasonCode.MarkerUnreadable" />), if it is a target that is not a folder (a phone) and is no longer there (the system lists it a moment longer while it disconnects or reconnects), or if it is an error nobody foresaw. Disk errors (permissions, one that cannot be used) wait until it is unplugged and plugged back in.</summary>
         </member>
         <member name="T:Xpress.Engine.Devices.DeviceKind">
             <summary>What a device is to a copier. Decides structure, reading and writing; never guessed from size.</summary>
@@ -338,7 +216,7 @@
             <summary>Data so that the engine recognizes the device if it comes back with another path.</summary>
         </member>
         <member name="T:Xpress.Engine.Devices.IDeviceProvider">
-            <summary>Lists the mounted devices. Each copier can have its own; <see cref="P:Xpress.Engine.Devices.DeviceProvider.Default" /> brings one per system.</summary>
+            <summary>Lists the mounted devices. Each copier can have its own; <see cref="P:Xpress.Engine.Devices.DeviceProvider.System" /> brings one per system.</summary>
         </member>
         <member name="M:Xpress.Engine.Devices.IDeviceProvider.List">
             <summary>The volumes mounted now, with their current free space.</summary>
@@ -370,41 +248,8 @@
         <member name="P:Xpress.Engine.Devices.DeviceProvider.System">
             <summary>The current system's provider (Windows, macOS or Linux), with phones where there are any.</summary>
         </member>
-        <member name="P:Xpress.Engine.Devices.DeviceProvider.Default">
-            <summary>The current system's provider (same as <see cref="P:Xpress.Engine.Devices.DeviceProvider.System" />).</summary>
-        </member>
         <member name="M:Xpress.Engine.Devices.DeviceProvider.Combine(Xpress.Engine.Devices.IDeviceProvider[])">
             <summary>Joins several providers into one: "the system's plus mine". If two give the same device (same <see cref="P:Xpress.Engine.Devices.DeviceInfo.Id" /> or same root), the first one's wins. A provider that fails does not bring down the others: its list is skipped on that round.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceProvider.FileSystemName(System.String)">
-            <summary>The common name of the file system on every OS: "FAT32", "exFAT", "NTFS", "APFS"… (on the Mac, for example, .NET gives "msdos" for both FAT16 and FAT32).</summary>
-        </member>
-        <member name="T:Xpress.Engine.Devices.DeviceWatcher">
-            <summary>Reports when a device connects or disconnects, checking the provider every so often.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceWatcher.#ctor(Xpress.Engine.Devices.IDeviceProvider)">
-            <summary>Reports when a device connects or disconnects, checking the provider every so often.</summary>
-        </member>
-        <member name="E:Xpress.Engine.Devices.DeviceWatcher.Connected">
-            <summary>A device appeared.</summary>
-        </member>
-        <member name="E:Xpress.Engine.Devices.DeviceWatcher.Disconnected">
-            <summary>A device is gone.</summary>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceWatcher.Present">
-            <summary>The devices seen in the last check.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceWatcher.Start(System.TimeSpan)">
-            <summary>Starts checking the provider every <paramref name="interval" />.</summary>
-        </member>
-        <member name="P:Xpress.Engine.Devices.DeviceWatcher.Completion">
-            <summary>The loop of <see cref="M:Xpress.Engine.Devices.DeviceWatcher.Start(System.TimeSpan)" />: ends on <see cref="M:Xpress.Engine.Devices.DeviceWatcher.Dispose" />. Already finished if it was not started.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceWatcher.Check">
-            <summary>Checks once and raises the notices.</summary>
-        </member>
-        <member name="M:Xpress.Engine.Devices.DeviceWatcher.Dispose">
-            <inheritdoc />
         </member>
         <member name="T:Xpress.Engine.Devices.MtpTargetDriver">
             <summary>The phone's explorer: view, create folders, rename and delete, over the same cable as the copy.</summary>
@@ -514,9 +359,6 @@
         </member>
         <member name="M:Xpress.Engine.Devices.NetworkShareProvider.List">
             <inheritdoc />
-        </member>
-        <member name="M:Xpress.Engine.Devices.NetworkShareProvider.ShareKey(System.String)">
-            <summary>Stable key of a network folder: the path without a trailing separator, in lowercase.</summary>
         </member>
         <member name="T:Xpress.Engine.Devices.NetworkShareStatus">
             <summary>The state of a registered network folder.</summary>

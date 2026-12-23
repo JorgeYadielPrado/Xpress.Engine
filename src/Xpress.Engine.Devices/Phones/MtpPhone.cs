@@ -1,5 +1,5 @@
 using Xpress.Engine.Copy;
-namespace Xpress.Engine.Devices.Platforms.Mtp;
+namespace Xpress.Engine.Devices.Phones;
 
 /// <summary>
 /// Un teléfono, es decir, un cable: su conexión abierta y el candado que hace que nunca haya dos

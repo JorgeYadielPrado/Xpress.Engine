@@ -1,13 +1,6 @@
 using System.ComponentModel;
-using System.Diagnostics;
 
 namespace Xpress.Engine.Devices.Platforms;
-
-/// <summary>
-/// Un intento de montar un disco: el nodo (<c>/dev/sdb1</c>), si se montó, si no respondió a tiempo
-/// y, si falló, lo que dijo el sistema.
-/// </summary>
-public sealed record MountAttempt(string Device, bool Mounted, bool TimedOut, string? Detail);
 
 /// <summary>
 /// Linux: monta los discos USB y las tarjetas que están conectados pero sin montar, como hace el
@@ -32,7 +25,7 @@ public sealed class LinuxAutoMount
     private bool _unavailable;
 
     /// <summary>El de este sistema: <c>/sys</c>, <c>/proc/self/mounts</c> y <c>udisksctl</c>.</summary>
-    public LinuxAutoMount() : this("/sys", "/proc/self/mounts", "/dev/disk/by-uuid", Udisksctl) { }
+    public LinuxAutoMount() : this("/sys", LinuxMounts.File, "/dev/disk/by-uuid", Udisksctl) { }
 
     /// <summary>Con otras rutas y otra forma de montar (recibe <c>/dev/sdb1</c>): para probarlo.</summary>
     public LinuxAutoMount(string sys, string mounts, string byUuid, Func<string, (bool Ok, bool TimedOut, string Output)> mount)
@@ -60,7 +53,7 @@ public sealed class LinuxAutoMount
             if (_unavailable) return [];
             var present = Partitions();
             _seen.IntersectWith(present);   // lo desenchufado se olvida: al volver, se monta otra vez
-            var mounted = MountedSources();
+            var mounted = LinuxMounts.Read(_mounts).Select(m => m.Source).ToHashSet(StringComparer.Ordinal);
             var attempts = new List<MountAttempt>();
             foreach (var node in present)
             {
@@ -126,18 +119,6 @@ public sealed class LinuxAutoMount
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    private HashSet<string> MountedSources()
-    {
-        var sources = new HashSet<string>(StringComparer.Ordinal);
-        try
-        {
-            foreach (var line in File.ReadLines(_mounts))
-                if (line.Split(' ') is { Length: > 1 } parts) sources.Add(parts[0]);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return sources;
-    }
-
     private static string? ReadText(string path)
     {
         try { return File.Exists(path) ? File.ReadAllText(path).Trim() : null; }
@@ -147,31 +128,7 @@ public sealed class LinuxAutoMount
     // udisksctl mount -b /dev/sdb1: monta en /media/<usuario>/<etiqueta> como el escritorio.
     private static (bool Ok, bool TimedOut, string Output) Udisksctl(string device)
     {
-        var info = new ProcessStartInfo("udisksctl")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var arg in new[] { "mount", "-b", device, "--no-user-interaction" }) info.ArgumentList.Add(arg);
-        using var process = new Process { StartInfo = info };
-        var error = new System.Text.StringBuilder();
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data is null) return;
-            lock (error) error.AppendLine(e.Data);
-        };
-        process.OutputDataReceived += (_, _) => { };   // se lee para que no se llene la tubería
-        if (!process.Start()) throw new Win32Exception();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        if (!process.WaitForExit(MountTimeout))
-        {
-            try { process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { /* ya terminó */ }
-            return (false, true, "");
-        }
-        process.WaitForExit();   // vacía las lecturas pendientes
-        lock (error) return (process.ExitCode == 0, false, error.ToString());
+        var answer = SystemTool.Run("udisksctl", MountTimeout, "mount", "-b", device, "--no-user-interaction");
+        return (answer.Ok, answer.TimedOut, answer.Error);
     }
 }

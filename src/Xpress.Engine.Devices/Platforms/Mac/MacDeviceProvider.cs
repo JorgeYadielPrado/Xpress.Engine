@@ -1,18 +1,18 @@
-using System.Diagnostics;
 using System.Xml.Linq;
 using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Platforms;
 
 /// <summary>macOS: el tipo sale de <c>diskutil info -plist</c> (Internal, RemovableMedia, BusProtocol).</summary>
-internal sealed class MacDeviceProvider : CachingProvider
+internal sealed class MacDeviceProvider : VolumeProvider
 {
-    protected override IEnumerable<(DriveInfo, string)> Mounted() =>
-        ReadyDrives()
-            .Select(d => (d, d.RootDirectory.FullName))
-            .Where(x => x.Item2 == "/" || (x.Item2.StartsWith("/Volumes/", StringComparison.Ordinal)
-                && !x.Item2.StartsWith("/Volumes/Recovery", StringComparison.Ordinal)
-                && !IsSystemAlias(x.Item2)));
+    private static readonly TimeSpan ToolLimit = TimeSpan.FromSeconds(5);
+
+    protected override IEnumerable<string> Mounted() =>
+        DriveInfo.GetDrives().Select(d => d.RootDirectory.FullName)
+            .Where(root => root == "/" || (root.StartsWith("/Volumes/", StringComparison.Ordinal)
+                && !root.StartsWith("/Volumes/Recovery", StringComparison.Ordinal)
+                && !IsSystemAlias(root)));
 
     // «/Volumes/Macintosh HD» es el mismo volumen del sistema que «/».
     private static bool IsSystemAlias(string root)
@@ -24,10 +24,10 @@ internal sealed class MacDeviceProvider : CachingProvider
     protected override DeviceInfo? Describe(DriveInfo drive, string root, string format, long total)
     {
         var isSystem = root == "/";
-        if (DeviceProvider.NetworkFormats.Contains(format))
-            return new DeviceInfo(root, root, Path.GetFileName(root), DeviceKind.Network, DeviceBus.Network, false, false, format, total, 0, null, DeviceProvider.NetworkIdentity(root));
+        if (VolumeRules.IsNetwork(format)) return Share(root, format, total, MountSource(root));
 
-        var info = DiskUtil(root);
+        // Sin respuesta no se adivina qué es.
+        if (DiskUtil(root) is not { } info) return null;
         string? Str(string key) => info.TryGetValue(key, out var v) && v is string s && s.Length > 0 ? s : null;
         bool Flag(string key) => info.TryGetValue(key, out var v) && v is true;
 
@@ -49,7 +49,7 @@ internal sealed class MacDeviceProvider : CachingProvider
             : bus == DeviceBus.SdCard ? DeviceKind.Memory
             : Flag("Internal") && !removable && bus != DeviceBus.Usb ? DeviceKind.Internal
             : bus == DeviceBus.Virtual ? DeviceKind.External
-            : DeviceProvider.PortableKind(removable, total);
+            : VolumeRules.PortableKind(removable, total);
         var uuid = Str("VolumeUUID");
         if (Str("FilesystemName") is { } fsName && fsName.StartsWith("MS-DOS ", StringComparison.Ordinal))
             format = fsName["MS-DOS ".Length..];   // «MS-DOS FAT32» → «FAT32» (msdos no distingue FAT16 de FAT32)
@@ -58,21 +58,25 @@ internal sealed class MacDeviceProvider : CachingProvider
             DeviceIdentity.Of(("VolumeUUID", uuid), ("DiskUUID", Str("DiskUUID"))));
     }
 
-    /// <summary>Las claves simples del plist de diskutil (texto, números y verdadero/falso).</summary>
-    private static Dictionary<string, object> DiskUtil(string root)
+    /// <summary>De dónde viene un montaje de red. Null si no se sabe.</summary>
+    private static string? MountSource(string root)
     {
-        var values = new Dictionary<string, object>(StringComparer.Ordinal);
-        var start = new ProcessStartInfo("/usr/sbin/diskutil") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        start.ArgumentList.Add("info");
-        start.ArgumentList.Add("-plist");
-        start.ArgumentList.Add(root);
-        using var process = Process.Start(start);
-        if (process is null) return values;
-        var output = process.StandardOutput.ReadToEnd();
-        if (!process.WaitForExit(5000) || process.ExitCode != 0 || output.Length == 0) return values;
+        // «//usuario@nas/Series on /Volumes/Series (smbfs, nodev, nosuid, mounted by usuario)»
+        var target = $" on {Path.TrimEndingDirectorySeparator(root)} (";
+        foreach (var line in SystemTool.Run("/sbin/mount", ToolLimit).Output.Split('\n'))
+            if (line.IndexOf(target, StringComparison.Ordinal) is var at and > 0) return line[..at];
+        return null;
+    }
 
-        var dict = XDocument.Parse(output).Root?.Element("dict");
-        if (dict is null) return values;
+    /// <summary>Las claves simples del plist de diskutil (texto, números y verdadero/falso). Null si no contestó.</summary>
+    private static Dictionary<string, object>? DiskUtil(string root)
+    {
+        var answer = SystemTool.Run("/usr/sbin/diskutil", ToolLimit, "info", "-plist", root);
+        if (!answer.Ok || answer.Output.Length == 0) return null;
+
+        var dict = XDocument.Parse(answer.Output).Root?.Element("dict");
+        if (dict is null) return null;
+        var values = new Dictionary<string, object>(StringComparer.Ordinal);
         foreach (var key in dict.Elements("key"))
         {
             if (key.NextNode is not XElement value) continue;

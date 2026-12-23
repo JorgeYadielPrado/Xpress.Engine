@@ -118,15 +118,12 @@ public sealed class NetworkShareProvider : IDeviceProvider
             var drive = new DriveInfo(path);
             total = drive.TotalSize;
             free = drive.AvailableFreeSpace;
-            format = DeviceProvider.FileSystemName(drive.DriveFormat);
+            format = VolumeRules.FileSystemName(drive.DriveFormat);
         }
-        var key = ShareKey(path);
+        var key = ShareAddress.KeyOf(path);
         return new DeviceInfo($"share:{key}", path, Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
-            DeviceKind.Network, DeviceBus.Network, false, false, format, total, free, null, DeviceIdentity.Of(("share", key)));
+            DeviceKind.Network, DeviceBus.Network, false, false, format, total, free, null, ShareAddress.IdentityOf(path));
     }
-
-    /// <summary>Clave estable de una carpeta de red: la ruta sin separador final, en minúsculas.</summary>
-    public static string ShareKey(string path) => Path.TrimEndingDirectorySeparator(path.Trim()).ToLowerInvariant();
 
     private HashSet<string> Normalized()
     {
@@ -147,10 +144,3 @@ public sealed class NetworkShareProvider : IDeviceProvider
         public DateTime NextUtc;
     }
 }
-
-/// <summary>Cómo está una carpeta de red registrada.</summary>
-/// <param name="Path">La carpeta.</param>
-/// <param name="Online">Respondió en la última revisión.</param>
-/// <param name="CheckedUtc">Cuándo se revisó por última vez; null si aún no.</param>
-/// <param name="Error">Por qué no responde, si se sabe.</param>
-public sealed record NetworkShareStatus(string Path, bool Online, DateTime? CheckedUtc, string? Error);

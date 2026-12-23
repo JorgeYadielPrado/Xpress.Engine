@@ -29,7 +29,7 @@ public sealed class LinuxMountsTests
             "/dev/sdf1 /var/lib/docker ext4 rw 0 0",
         ];
 
-        var listed = LinuxDeviceProvider.ListedMounts(mounts).ToList();
+        var listed = LinuxDeviceProvider.Listed(LinuxMounts.Parse(mounts)).ToList();
 
         Assert.Equal(
             ["/", "/media/ana/FOTOS", "/run/media/ana/COPIA", "/data", "/home/ana/Disco USB", "/home/ana/nas"],
@@ -39,6 +39,6 @@ public sealed class LinuxMountsTests
     [Fact]
     public void The_root_is_always_listed_even_from_an_overlay()
     {
-        Assert.Equal(["/"], LinuxDeviceProvider.ListedMounts(["overlay / overlay rw 0 0"]));
+        Assert.Equal(["/"], LinuxDeviceProvider.Listed(LinuxMounts.Parse(["overlay / overlay rw 0 0"])));
     }
 }

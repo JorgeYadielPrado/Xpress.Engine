@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Devices.Platforms.Mtp;
+namespace Xpress.Engine.Devices.Phones;
 
 /// <summary>
 /// Lo que el proveedor de teléfonos necesita de WPD (Windows Portable Devices). En Windows es

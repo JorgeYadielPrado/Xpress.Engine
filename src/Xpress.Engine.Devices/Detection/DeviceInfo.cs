@@ -83,10 +83,3 @@ public sealed record DeviceInfo(
     long FreeBytes,
     string? Model,
     DeviceIdentity Identity);
-
-/// <summary>Lista los dispositivos montados. Cada copiador puede tener el suyo; <see cref="DeviceProvider.Default"/> trae uno por sistema.</summary>
-public interface IDeviceProvider
-{
-    /// <summary>Los volúmenes montados ahora, con su espacio libre actual.</summary>
-    IReadOnlyList<DeviceInfo> List();
-}

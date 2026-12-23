@@ -34,18 +34,20 @@ foreach (var d in DeviceProvider.System.List())
 </table>
 <p>El tipo sale del bus del disco físico; nunca se adivina por el tamaño ni por el nombre.</p>
 
-<h2>Vigilar</h2>
-<pre><code>using var watcher = new DeviceWatcher(DeviceProvider.System);
-watcher.Connected    += d =&gt; Console.WriteLine($"+ {d.Root}");
-watcher.Disconnected += d =&gt; Console.WriteLine($"- {d.Root}");
-watcher.Start(TimeSpan.FromSeconds(1.5));</code></pre>
-
 <h2>Enganchar solo</h2>
 <p><code>DeviceAttacher</code> da de alta como destino cada dispositivo que aparece, sin que nadie toque nada. Si vuelve uno que se desconectó, registrarlo otra vez deja que el motor lo reenganche a su sesión por su marca o su identidad.</p>
-<pre><code>var attacher = new DeviceAttacher&lt;DeviceInfo&gt;(engine, new DefaultAttachPolicy(engine, DeviceProvider.System));
-attacher.Attached += (device, target) =&gt; Console.WriteLine($"Destino {target.Id}: {device.Root}");
-_ = attacher.Start(stopping);   // revisa cada 1,5 s</code></pre>
-<p>La política (<code>IAttachPolicy</code>) decide qué dispositivos hay, cuáles se activan solos y con qué configuración. La de serie activa todo menos el disco del sistema. Tu app puede tener la suya: por ejemplo, memorias y teléfonos con lectura aislada y discos compartidos, o dispositivos ocultos que no se usan.</p>
+<pre><code>sealed class MyPolicy(ICopyEngine engine) : IAttachPolicy&lt;DeviceInfo&gt;
+{
+    public IReadOnlyList&lt;DeviceInfo&gt; List() =&gt; DeviceProvider.System.List();
+    public string RootOf(DeviceInfo d) =&gt; d.Root;
+    public bool ShouldAttach(DeviceInfo d) =&gt; !d.IsSystem;          // todo lo que no es el disco del sistema
+    public Target Attach(DeviceInfo d) =&gt; engine.AddTarget(d.Root,   // memorias, aisladas; discos, compartidos
+        new TargetConfig { Read = d.Kind == DeviceKind.Memory ? Read.Isolated() : Read.Shared() }, d.Identity);
+}
+
+await using var devices = engine.AutoAttach(new MyPolicy(engine),   // revisa cada 1,5 s
+    a =&gt; a.Attached += (device, target) =&gt; Console.WriteLine($"Destino {target.Id}: {device.Root}"));</code></pre>
+<p>La política (<code>IAttachPolicy</code>) decide qué dispositivos hay, cuáles se activan solos y con qué configuración. Un dispositivo que no se deja activar no frena a los demás.</p>
 
 <h2>Traer tus dispositivos</h2>
 <p>Un proveedor es cualquier clase con <code>List()</code>: cámaras, un servidor de tu empresa, discos que tu app conoce de otra forma. <code>DeviceProvider.Combine</code> los suma a los del sistema; si dos dan el mismo dispositivo (mismo <code>Id</code> o misma raíz), vale el primero, y uno que falla no tumba a los demás.</p>
@@ -93,18 +95,20 @@ foreach (var d in DeviceProvider.System.List())
 </table>
 <p>The kind comes from the bus of the physical disk; it is never guessed from size or name.</p>
 
-<h2>Watching</h2>
-<pre><code>using var watcher = new DeviceWatcher(DeviceProvider.System);
-watcher.Connected    += d =&gt; Console.WriteLine($"+ {d.Root}");
-watcher.Disconnected += d =&gt; Console.WriteLine($"- {d.Root}");
-watcher.Start(TimeSpan.FromSeconds(1.5));</code></pre>
-
 <h2>Attaching automatically</h2>
 <p><code>DeviceAttacher</code> registers every device that appears as a target, with nobody touching anything. If a device that disconnected comes back, registering it again lets the engine reattach it to its session through its marker or identity.</p>
-<pre><code>var attacher = new DeviceAttacher&lt;DeviceInfo&gt;(engine, new DefaultAttachPolicy(engine, DeviceProvider.System));
-attacher.Attached += (device, target) =&gt; Console.WriteLine($"Target {target.Id}: {device.Root}");
-_ = attacher.Start(stopping);   // checks every 1.5 s</code></pre>
-<p>The policy (<code>IAttachPolicy</code>) decides which devices exist, which ones attach by themselves and with what configuration. The built-in one attaches everything except the system disk. Your app can have its own: for example, isolated reading for memory sticks and phones and shared reading for disks, or hidden devices that are not used.</p>
+<pre><code>sealed class MyPolicy(ICopyEngine engine) : IAttachPolicy&lt;DeviceInfo&gt;
+{
+    public IReadOnlyList&lt;DeviceInfo&gt; List() =&gt; DeviceProvider.System.List();
+    public string RootOf(DeviceInfo d) =&gt; d.Root;
+    public bool ShouldAttach(DeviceInfo d) =&gt; !d.IsSystem;          // everything but the system disk
+    public Target Attach(DeviceInfo d) =&gt; engine.AddTarget(d.Root,   // memory sticks isolated, disks shared
+        new TargetConfig { Read = d.Kind == DeviceKind.Memory ? Read.Isolated() : Read.Shared() }, d.Identity);
+}
+
+await using var devices = engine.AutoAttach(new MyPolicy(engine),   // checks every 1.5 s
+    a =&gt; a.Attached += (device, target) =&gt; Console.WriteLine($"Target {target.Id}: {device.Root}"));</code></pre>
+<p>The policy (<code>IAttachPolicy</code>) decides which devices exist, which ones attach by themselves and with what configuration. A device that cannot be activated does not hold back the rest.</p>
 
 <h2>Bring your own devices</h2>
 <p>A provider is any class with <code>List()</code>: cameras, a company server, disks your app knows about some other way. <code>DeviceProvider.Combine</code> adds them to the system ones; if two report the same device (same <code>Id</code> or same root), the first wins, and one that fails does not bring down the rest.</p>

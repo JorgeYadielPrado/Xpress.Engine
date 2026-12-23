@@ -322,4 +322,38 @@ public sealed class DeviceAttacherTests
             return engine.AddTarget(root);
         }
     }
+
+    /// <summary>Un error que nadie previó al activar uno falla solo ese: los demás se enganchan, y se vuelve a intentar.</summary>
+    [Fact]
+    public async Task An_unforeseen_error_in_one_device_does_not_stop_the_others()
+    {
+        using var bad = new TempDir();
+        using var good = new TempDir();
+        var provider = new FakeProvider();
+        provider.Devices.Add(FakeProvider.Device(bad.Path, DeviceKind.External));
+        provider.Devices.Add(FakeProvider.Device(good.Path, DeviceKind.External));
+        await using var engine = CopyEngine.Create();
+        var policy = new BrokenFor(new DefaultAttachPolicy(engine, provider), bad.Path);
+        var attacher = new DeviceAttacher<DeviceInfo>(engine, policy);
+        var failures = 0;
+        attacher.AttachFailed += (_, _) => failures++;
+
+        attacher.Scan();
+        attacher.Scan();
+        Assert.Equal([good.Path], engine.Targets.Select(t => t.Root));
+        Assert.Equal(1, failures);   // se avisa una vez, no en cada revisión
+
+        policy.IsBroken = false;
+        attacher.Scan();
+        Assert.Equal(2, engine.Targets.Count);
+    }
+
+    private sealed class BrokenFor(IAttachPolicy<DeviceInfo> inner, string root) : IAttachPolicy<DeviceInfo>
+    {
+        public bool IsBroken { get; set; } = true;
+        public IReadOnlyList<DeviceInfo> List() => inner.List();
+        public string RootOf(DeviceInfo device) => inner.RootOf(device);
+        public bool ShouldAttach(DeviceInfo device) => inner.ShouldAttach(device);
+        public Target Attach(DeviceInfo device) => IsBroken && device.Root == root ? throw new InvalidOperationException("roto") : inner.Attach(device);
+    }
 }

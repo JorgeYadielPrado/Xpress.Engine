@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.Versioning;
 
-namespace Xpress.Engine.Devices.Platforms.Mtp;
+namespace Xpress.Engine.Devices.Phones;
 
 /// <summary>
 /// WPD de Windows con interop propia: COM con los generadores de .NET (sin reflexión, sin
