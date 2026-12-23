@@ -93,24 +93,38 @@ public sealed class AlreadyThereRulesTests
         Assert.Equal((10, KnownState.Delivered), (files.At("x")!.Length, files.At("x")!.State));
     }
 
-    // Miles iguales en una carpeta (vacíos, licencias): se decide sin recorrer todos por cada uno.
+    // Muchos iguales en una carpeta (vacíos, licencias).
     [Theory]
+    [InlineData(RepeatedFiles.SkipAcrossDrops, true)]
+    [InlineData(RepeatedFiles.SkipAcrossDrops, false)]
+    [InlineData(RepeatedFiles.SkipAlways, false)]
+    internal void Many_equal_files_are_decided(RepeatedFiles repeats, bool isThere) => DecideEqualFiles(300, repeats, isThere);
+
+    // Con miles, sin recorrer todos por cada uno.
+    [Theory, Trait("Category", "Speed")]
     [InlineData(RepeatedFiles.SkipAcrossDrops, true)]
     [InlineData(RepeatedFiles.SkipAcrossDrops, false)]
     [InlineData(RepeatedFiles.SkipAlways, false)]
     internal void Thousands_of_equal_files_are_decided_at_once(RepeatedFiles repeats, bool isThere)
     {
-        const int Count = 30_000;
+        var took = DecideEqualFiles(30_000, repeats, isThere);
+        Assert.True(took < TimeSpan.FromSeconds(1), $"Tardó {took.TotalMilliseconds:F0} ms");
+    }
+
+    /// <summary>Decide sobre tantos iguales, comprueba lo decidido y contesta lo que tardó en decidir.</summary>
+    private static TimeSpan DecideEqualFiles(int count, RepeatedFiles repeats, bool isThere)
+    {
         var target = new TargetContents();
-        for (var i = 0; i < Count; i++) Put(target, Known($"Old/{i}/l", KnownState.Delivered, drop: "/s/Old", source: $"/s/Old/{i}/l"));
-        PlannedFile[] files = [.. Enumerable.Range(0, Count).Select(i => File($"/s/P/{i}/l", $"P/{i}/l", drop: "/s/P"))];
+        for (var i = 0; i < count; i++) Put(target, Known($"Old/{i}/l", KnownState.Delivered, drop: "/s/Old", source: $"/s/Old/{i}/l"));
+        PlannedFile[] files = [.. Enumerable.Range(0, count).Select(i => File($"/s/P/{i}/l", $"P/{i}/l", drop: "/s/P"))];
         var policy = new RepeatPolicy(repeats, PathConflicts.Replace, TimeSpan.FromSeconds(2));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var checks = AlreadyThereRules.Checks(files, Now, policy, _ => target, _ => "/usb");
         var sifted = AlreadyThereRules.Sift(files, Now, policy, _ => target, (_, _) => isThere, []);
-        for (var i = 0; i < Count; i++) target.Expect(target.At($"Old/{i}/l")!);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Tardó {watch.Elapsed.TotalMilliseconds:F0} ms");
-        Assert.Equal(Count, checks.Count);
-        Assert.Equal(isThere ? 0 : repeats == RepeatedFiles.SkipAlways ? 1 : Count, sifted.Count(f => f.Skip is null));
+        for (var i = 0; i < count; i++) target.Expect(target.At($"Old/{i}/l")!);
+        var took = watch.Elapsed;
+        Assert.Equal(count, checks.Count);
+        Assert.Equal(isThere ? 0 : repeats == RepeatedFiles.SkipAlways ? 1 : count, sifted.Count(f => f.Skip is null));
+        return took;
     }
 }
