@@ -103,7 +103,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         foreach (var before in ReadFrom(request.From).ToList())
         {
             if (!request.Files.TryGetValue(before.Info.SourcePath, out var there)) continue;
-            var now = before with { Info = before.Info with { SourcePath = there.FullPath }, LastWriteUtc = there.LastWriteUtc, Volume = there.Volume };
+            var now = before with { Info = before.Info with { SourcePath = there.FullPath, LastWriteUtc = there.LastWriteUtc }, LastWriteUtc = there.LastWriteUtc, Volume = there.Volume };
             _state.Open[now.Info.Id] = now;
             (files, bytes) = (files + 1, bytes + now.Info.Length);
             if (!parked.Contains(now.Info.Id)) open.Add(new SwitchedTransfer(now.Info, before.Info.SourcePath, now.LastWriteUtc));
@@ -120,7 +120,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         {
             // A su raíz de ahora: si volvió en otra mientras se planificaba, lo planificado va a la nueva.
             var destination = targets.RootOf(file.Target) is { } root ? DevicePath.Join(root, file.Relative) : file.Destination;
-            var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, destination, file.Source.Length);
+            var info = new TransferInfo(_state.NextId(), plan.Job, file.Target, file.Source.FullPath, destination, file.Source.Length, file.Source.LastWriteUtc);
             if (_state.CancelledJobs.Contains(plan.Job))
             {
                 turn.Publish(new TransferEnded(info, file.Relative, Ending.Cancelled, null, null, WasQueued: false));
@@ -311,7 +311,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     private void Resize(TransferId id, long length, Turn turn)
     {
         if (!_state.Open.TryGetValue(id, out var open) || open.Info.Length == length) return;
-        var info = open.Info with { Length = length };
+        var info = open.Info with { Length = length, LastWriteUtc = null };   // cambió, y no se sabe cuándo
         _state.Open[id] = open with { Info = info };
         turn.Publish(new TransferResized(info, open.Info.Length));
     }

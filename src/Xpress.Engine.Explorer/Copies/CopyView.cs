@@ -66,6 +66,9 @@ internal sealed class CopyView(CopyEngine engine)
         return files;
     }
 
+    /// <summary>Las raíces de los destinos en los que se está escribiendo ahora.</summary>
+    public async Task<IReadOnlyList<string>> WritingAsync() => [.. (await ConnectedAsync().ConfigureAwait(false)).Where(t => t.Running.Count > 0).Select(t => t.Root)];
+
     private async Task<IEnumerable<TargetSnapshot>> ConnectedAsync() => (await engine.SnapshotAsync().ConfigureAwait(false)).Targets.Where(t => t.IsConnected);
 
     /// <summary>Dos destinos pueden estar en la misma carpeta.</summary>

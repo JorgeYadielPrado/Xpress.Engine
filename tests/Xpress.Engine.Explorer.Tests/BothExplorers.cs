@@ -66,7 +66,7 @@ internal sealed class NextExplorer(CopyEngine engine, CopyTarget target, string 
 
     public async Task<(IReadOnlyList<Row>, bool)> SearchAsync(string query, string folder = "", int limit = 500)
     {
-        var found = await _explorer.SearchAsync(query, Path.Combine(root, folder), limit);
+        var found = await _explorer.SearchAsync(query, Path.Combine(root, folder), new SearchOptions { Limit = limit });
         return ([.. found.Entries.Select(ToRow)], found.Truncated);
     }
 

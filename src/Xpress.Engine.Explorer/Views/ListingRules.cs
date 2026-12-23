@@ -8,20 +8,21 @@ namespace Xpress.Engine.Explorer.Views;
 internal static class ListingRules
 {
     /// <summary>Una carpeta: lo que tiene, y lo que aún no ha llegado.</summary>
-    public static IReadOnlyList<Entry> Merge(string folder, IReadOnlyList<Item> items, CopiesIn copies, ViewOptions options)
+    public static IEnumerable<Entry> Merge(string folder, IReadOnlyList<Item> items, CopiesIn copies, ViewOptions options, bool fromMemory)
     {
-        var entries = Files(items, copies.Files, options.Hidden).ToDictionary(e => e.Path, Paths.Comparer);
+        var entries = Files(items, copies.Files, options.Hidden, fromMemory).ToDictionary(e => e.Path, Paths.Comparer);
         foreach (var inside in copies.Folders)
         {
             var path = Path.Combine(folder, inside.Name);
             entries[path] = (entries.GetValueOrDefault(path) ?? new Entry(path, true, 0, null)) with { Pending = inside.Pending, Failed = inside.Failed };
         }
         var words = NameRules.Words(options.Filter);
-        return Sort(entries.Values.Where(e => NameRules.Matches(e.Name, words)), options);
+        return entries.Values.Where(e => NameRules.Matches(e.Name, words));
     }
 
     /// <summary>Cada cosa con el estado de su copia, y después lo que va hacia ahí y aún no está.</summary>
-    public static IEnumerable<Entry> Files(IEnumerable<Item> items, IReadOnlyList<CopyAt> copies, bool hidden)
+    /// <param name="fromMemory">Sin mirar el disco: si el motor dice que lo dejó ahí, está, aunque aún no se haya apuntado.</param>
+    public static IEnumerable<Entry> Files(IEnumerable<Item> items, IReadOnlyList<CopyAt> copies, bool hidden, bool fromMemory)
     {
         var byPath = new Dictionary<string, CopyAt>(Paths.Comparer);
         foreach (var copy in copies) byPath[copy.Path] = copy;
@@ -46,18 +47,18 @@ internal static class ListingRules
             yield return entry with { State = copy.State, Progress = copy.Progress };
         }
         foreach (var copy in byPath.Values)
-            if (copy.IsLive && !seen.Contains(copy.Path)) yield return new Entry(copy.Path, false, copy.Length, null, State: copy.State, Progress: copy.Progress);
+            if ((copy.IsLive || fromMemory && copy.State == EntryState.Delivered) && !seen.Contains(copy.Path)) yield return new Entry(copy.Path, false, copy.Length, null, State: copy.State, Progress: copy.Progress);
     }
 
     /// <summary>El fichero de un parcial: «a.mkv» de «a.mkv.0a1b2c3d.xpart».</summary>
     private static string FileOf(string part) => Path.ChangeExtension(part[..^Paths.PartExtension.Length], null);
 
-    private static IReadOnlyList<Entry> Sort(IEnumerable<Entry> entries, ViewOptions options)
+    public static IReadOnlyList<Entry> Sort(IEnumerable<Entry> entries, ViewOptions options)
     {
         var folders = entries.OrderByDescending(e => e.IsFolder);
         var sorted = options.Sort switch
         {
-            SortBy.Size => By(folders, e => e.Length, options.Descending),
+            SortBy.Size => By(folders, e => e.Size ?? e.Length, options.Descending),
             SortBy.Date => By(folders, e => e.LastWriteUtc ?? DateTime.MaxValue, options.Descending),   // lo que aún no está será lo último en llegar
             SortBy.Kind => By(folders, e => e.IsFolder ? "" : Path.GetExtension(e.Name).ToUpperInvariant(), options.Descending),
             _ => null,

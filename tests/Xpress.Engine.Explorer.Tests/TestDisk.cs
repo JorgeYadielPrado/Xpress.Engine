@@ -21,7 +21,7 @@ internal static class TestDisk
 
     public static FileExplorer Explorer(CopyEngine engine, TestEditor? editor = null, Func<string, string>? rootOf = null, IRecycleBin? bin = null, TimeSpan? answer = null) =>
         new(engine, new ExplorerOptions { RecycleBin = bin }, new DeviceTable(rootOf ?? engine.VolumeOf,
-            root => new LocalDisk(root, new TestEditorOf(new LocalEditor(root, engine.TreeAt(root)!), editor ?? new TestEditor())), answer ?? TimeSpan.FromSeconds(30)));
+            root => new LocalDisk(root, new TestEditorOf(new LocalEditor(root, engine.TreeAt(root)!), editor ?? new TestEditor())), new ExplorerOptions { AnswerLimit = answer ?? TimeSpan.FromSeconds(30) }));
 
     public static void MustBeTemporary(string path)
     {

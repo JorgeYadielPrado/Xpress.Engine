@@ -11,6 +11,12 @@ internal sealed record ExplorerOptions
     /// <summary>Cuánto se espera a que un disco conteste. Por defecto 30 s, como el motor.</summary>
     public TimeSpan AnswerLimit { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Cómo se mira cada disco, por su raíz. Se cambia después con <see cref="FileExplorer.SetView"/>. Por defecto, siempre del disco.</summary>
+    public Func<string, DiskView> ViewOf { get; init; } = _ => new DiskView();
+
+    /// <summary>Cuántas carpetas se recuerdan de cada disco; al pasarse se olvidan las que llevan más sin leerse. Por defecto 20.000.</summary>
+    public int RememberedFolders { get; init; } = 20_000;
+
     /// <summary>
     /// Cómo se copia a un disco que no es ya un destino del motor, por su raíz. Al pegar en él pasa a serlo, y sigue siéndolo. Por defecto no
     /// se le deja marca de sesión: pegar en un disco no escribe en él nada que no se pidió.

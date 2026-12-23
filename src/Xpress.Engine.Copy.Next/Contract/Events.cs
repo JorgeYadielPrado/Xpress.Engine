@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Copy.Next;
 
 /// <summary>Un fichero hacia un destino, visto desde fuera.</summary>
-internal sealed record TransferInfo(TransferId Id, JobId JobId, TargetId TargetId, string SourcePath, string DestinationPath, long Length);
+internal sealed record TransferInfo(TransferId Id, JobId JobId, TargetId TargetId, string SourcePath, string DestinationPath, long Length, DateTime? LastWriteUtc = null);
 
 /// <summary>Cuántas transferencias de una tirada acabaron de cada forma.</summary>
 /// <param name="Bytes">Lo que ocupaban todas.</param>

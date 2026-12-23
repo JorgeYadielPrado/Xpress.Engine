@@ -27,13 +27,10 @@ internal sealed class EmptyFolders(CopyGuard guard)
 
     private static async Task RemoveIfEmptyAsync(Device device, string folder)
     {
-        if (await device.LookAsync(folder).ConfigureAwait(false) is not { IsFolder: true, IsLink: false } item) return;
+        if (await device.CheckAsync(folder).ConfigureAwait(false) is not { IsFolder: true, IsLink: false } item) return;
         if (await device.ListAsync(folder).ConfigureAwait(false) is not { } inside || inside.Any(i => i.IsFolder || !IsJunk(i))) return;
-        await device.EditAsync(e =>
-        {
-            foreach (var junk in inside) e.Delete(junk);
-            e.Delete(item);
-        }).ConfigureAwait(false);
+        foreach (var junk in inside) await device.DeleteAsync(junk).ConfigureAwait(false);
+        await device.DeleteAsync(item).ConfigureAwait(false);
     }
 
     private static IEnumerable<string> Above(IReadOnlyList<string> deleted, string upTo)

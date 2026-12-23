@@ -35,7 +35,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 | Mirar | Carpetas de cualquier disco, ordenar, ocultos, filtro rápido, buscar, atrás / adelante / subir, varios paneles | 1, hecho |
 | Cambiar | Carpeta nueva, renombrar, borrar (a la papelera o del todo) en segundo plano y cancelable | 2, hecho |
 | Pasar de un panel a otro | Copiar, cortar y pegar, duplicar; al instante dentro del mismo disco; si ya existe: reemplazar, saltar, guardar los dos | 3, hecho |
-| Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4 |
+| Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4, hecho |
 | Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5 |
 | De la app | Quitar tirando, con vista previa | 6 |
 | Celular | Lo mismo por MTP; lo pendiente se ve y espera su turno | 7 |
@@ -66,6 +66,7 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 - `CopyEngine.TreeAt(ruta)`: borrar en ese disco con sus rarezas ya resueltas. Sin permiso, en macOS ahora es «sin permiso» y no un error cualquiera.
 - `CopyEngine.CopyFiles(lista)`: copiar cada fichero a un sitio ya decidido. El motor ya lo hacía por dentro (clonar, seguir una sesión); ahora
   también mueve, y mira los orígenes sin parar la escritura.
+- `CopyEngine.OpenEvents()`: los eventos, para quien quiere saber si le queda alguno por leer. Y `TransferInfo` lleva la fecha del fichero.
 - Falta, para el paso 6: dónde caería cada fichero de una tirada (la regla ya tiene dueño, Planning).
 
 ## Cómo cambia (paso 2)
@@ -94,6 +95,20 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 - **El disco en que se pega pasa a ser un destino del motor**, sin marca de sesión (`ExplorerOptions.TargetFor`), y sigue siéndolo.
 - Un enlace a otra carpeta no se copia, y se dice. Un disco entero no se pega: se pega lo de dentro.
 - Idea sin hacer: en APFS, duplicar un fichero grande podría ser instantáneo (el sistema comparte los datos). Hoy se copia.
+
+## Lo que se sabe (paso 4)
+
+- **Cada disco recuerda sus carpetas leídas** (`FolderMemory`, 20.000 por defecto) y se pone al día con todo lo que hace la app, también lo que
+  copia el motor (`CopyWatch`). Lo que hacen otros programas no lo sabe.
+- **Modo virtual** (`DiskView.FromMemory`): mirar, buscar y medir salen de ahí; solo se lee la carpeta en la que se entra y no se conoce. Lo que
+  cambia algo (borrar, pegar) mira siempre el disco de verdad: en virtual, pegar podría pisar un fichero que no se sabía que estaba.
+- **Sin modo virtual** se lee siempre el disco; lo recordado sirve para enseñar algo al momento (`RememberedAsync`) y para saber cuánto ocupa una
+  carpeta sin entrar (`Entry.Size`), si se conoce todo lo de dentro.
+- **Aprender por adelantado se pide** (`Learn(carpeta, niveles)`): en el viejo iba solo al añadir un destino. Va de una en una, espera a lo que se
+  borre y, mientras se copia a ese disco, va despacio.
+- **Un panel se entera de lo que cambia otro** (`ReadChangesAsync`): una carpeta que cambia mil veces seguidas sale una.
+- **Una carpeta sin permiso ya no parece vacía**: se dice, al abrirla, al medir, al pegar y al borrar. Lo demás sigue.
+- No se recuerdan los parciales: en modo virtual, uno abandonado se ve solo la primera vez.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

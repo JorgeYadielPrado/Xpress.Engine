@@ -9,9 +9,6 @@ internal interface IFileDevice
     /// <summary>Lo que tiene una carpeta, sin lo de dentro de las suyas. Null si no existe.</summary>
     IReadOnlyList<Item>? List(string folder);
 
-    /// <summary>Todo lo que cuelga de una carpeta, según se va leyendo. No sigue los enlaces. Nada, si no existe.</summary>
-    IEnumerable<Item> Walk(string folder);
-
     /// <summary>Lo que hay en esa ruta. Null si nada. De un enlace, el enlace.</summary>
     Item? Look(string path);
 
@@ -43,4 +40,8 @@ internal interface IFileEditor
 
 /// <summary>Un fichero o carpeta de un aparato.</summary>
 /// <param name="IsFolder">También un enlace a una carpeta.</param>
-internal readonly record struct Item(string Path, bool IsFolder, long Length, DateTime LastWriteUtc, bool IsHidden, bool IsLink = false);
+internal readonly record struct Item(string Path, bool IsFolder, long Length, DateTime LastWriteUtc, bool IsHidden, bool IsLink = false)
+{
+    /// <summary>Una carpeta que se acaba de crear.</summary>
+    public static Item NewFolder(string path) => new(path, true, 0, TimeProvider.System.GetUtcNow().UtcDateTime, IsHidden: System.IO.Path.GetFileName(path).StartsWith('.'));
+}

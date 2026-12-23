@@ -41,6 +41,9 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>Todos los eventos del motor, desde que se empieza a leer.</summary>
     public IAsyncEnumerable<CopyEvent> Events => _parts.Events.ReadAllAsync();
 
+    /// <summary>Lo mismo, desde ya y para quien quiera saber si le queda algo por leer. Se suelta cerrándolo.</summary>
+    public EventFeed OpenEvents() => new(_parts.Events.Subscribe());
+
     /// <summary>
     /// El idioma de los textos. Se puede cambiar mientras copia: lo que se diga después sale en el nuevo. Null, inglés.
     /// </summary>

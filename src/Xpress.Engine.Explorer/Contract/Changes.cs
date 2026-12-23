@@ -30,6 +30,9 @@ internal enum OperationKind
 
     /// <summary>Mover.</summary>
     Move,
+
+    /// <summary>Leer carpetas por adelantado (<see cref="FileExplorer.Learn"/>). No cambia nada.</summary>
+    Learn,
 }
 
 /// <summary>Por dónde va una operación.</summary>

@@ -31,8 +31,11 @@ internal enum EntryState
 /// <param name="Progress">De 0 a 1 mientras se copia.</param>
 /// <param name="Pending">En una carpeta, los que faltan por copiar dentro.</param>
 /// <param name="Failed">En una carpeta, los que fallaron dentro.</param>
+/// <param name="Items">En una carpeta que ya se conoce, cuántas cosas tiene.</param>
+/// <param name="Size">En una carpeta de la que se conoce todo lo de dentro, lo que ocupa.</param>
+/// <param name="IsSkipped">Es de las que se saltan (<see cref="DiskView.Skip"/>).</param>
 internal sealed record Entry(string Path, bool IsFolder, long Length, DateTime? LastWriteUtc, bool IsHidden = false,
-    EntryState State = EntryState.None, double Progress = 0, int Pending = 0, int Failed = 0)
+    EntryState State = EntryState.None, double Progress = 0, int Pending = 0, int Failed = 0, int? Items = null, long? Size = null, bool IsSkipped = false)
 {
     public string Name => System.IO.Path.GetFileName(Path);
 }
@@ -40,15 +43,36 @@ internal sealed record Entry(string Path, bool IsFolder, long Length, DateTime? 
 /// <summary>Una carpeta, para enseñarla.</summary>
 /// <param name="Folder">Su ruta completa.</param>
 /// <param name="Entries">Lo que tiene: primero las carpetas.</param>
-/// <param name="Space">El espacio del disco, si se sabe.</param>
-internal sealed record Listing(string Folder, IReadOnlyList<Entry> Entries, Space? Space);
+/// <param name="Space">El espacio del disco, si se sabe. De memoria, el de la última vez que se miró.</param>
+/// <param name="SkippedCount">Las carpetas que hay y no se enseñan (<see cref="DiskView.HideSkipped"/>).</param>
+/// <param name="FromMemory">Es lo que se sabía, sin mirar el disco.</param>
+internal sealed record Listing(string Folder, IReadOnlyList<Entry> Entries, Space? Space, int SkippedCount = 0, bool FromMemory = false);
 
 /// <summary>El espacio de un disco, en bytes.</summary>
 internal sealed record Space(long Free, long Total);
 
 /// <summary>Lo encontrado, por ruta.</summary>
 /// <param name="Truncated">Había más: se paró en el límite.</param>
-internal sealed record Found(IReadOnlyList<Entry> Entries, bool Truncated);
+/// <param name="Unread">Las carpetas en las que no se pudo mirar.</param>
+internal sealed record Found(IReadOnlyList<Entry> Entries, bool Truncated, int Unread = 0);
+
+/// <summary>Cómo se busca.</summary>
+internal sealed record SearchOptions
+{
+    /// <summary>Cuántos como mucho. Por defecto 500; nunca más de 5.000.</summary>
+    public int Limit { get; init; } = 500;
+
+    /// <summary>También en lo oculto y lo del sistema. Por defecto no.</summary>
+    public bool Hidden { get; init; }
+
+    /// <summary>También en las carpetas que no se enseñan (<see cref="DiskView.HideSkipped"/>). Por defecto no.</summary>
+    public bool Skipped { get; init; }
+}
+
+/// <summary>Lo que hay dentro de unas cosas, contado.</summary>
+/// <param name="Folders">Las de dentro y las pedidas.</param>
+/// <param name="Unread">Las carpetas en las que no se pudo mirar, o que en modo virtual no se conocen: con alguna, el tamaño es «al menos».</param>
+internal sealed record Measured(int Files, int Folders, long Bytes, int Unread);
 
 /// <summary>Por qué se ordena una carpeta.</summary>
 internal enum SortBy
@@ -77,6 +101,9 @@ internal sealed record ViewOptions
 
     /// <summary>También lo oculto y lo del sistema. Por defecto no.</summary>
     public bool Hidden { get; init; }
+
+    /// <summary>También las carpetas que no se enseñan (<see cref="DiskView.HideSkipped"/>). Por defecto no.</summary>
+    public bool Skipped { get; init; }
 
     /// <summary>Solo lo que tenga estas palabras en el nombre (filtro rápido). Null, todo.</summary>
     public string? Filter { get; init; }

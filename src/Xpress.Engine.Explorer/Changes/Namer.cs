@@ -15,7 +15,7 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
         if (await device.LookAsync(FilePath.Full(parent)).ConfigureAwait(false) is not { IsFolder: true } && !(await copies.InAsync(FilePath.Full(parent)).ConfigureAwait(false)).IsComing)
             throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, parent));
         await FreeAsync(device, path).ConfigureAwait(false);
-        await device.EditAsync(e => e.CreateFolder(path)).ConfigureAwait(false);
+        await device.CreateFolderAsync(path).ConfigureAwait(false);
         return path;
     }
 
@@ -27,9 +27,9 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
         Requested.NotWholeDisk(devices, path);
         var to = Path.Combine(Path.GetDirectoryName(path)!, name);
         await using var permit = await guard.AskAsync([path, to], CancellationToken.None).ConfigureAwait(false);
-        if (await device.LookAsync(path).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, path));
+        if (await device.CheckAsync(path).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, path));
         if (!Paths.Comparer.Equals(path, to)) await FreeAsync(device, to).ConfigureAwait(false);   // si solo cambian las mayúsculas, es él mismo
-        await device.EditAsync(e => e.Move(item, to, replace: false)).ConfigureAwait(false);
+        await device.MoveAsync(item, to).ConfigureAwait(false);
         permit.Renamed(path, to);
         return to;
     }

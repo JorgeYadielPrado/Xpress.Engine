@@ -12,7 +12,11 @@ namespace Xpress.Engine.Explorer;
 /// </summary>
 internal sealed class FileExplorer : IAsyncDisposable
 {
+    private readonly DeviceTable _devices;
+    private readonly CopyWatch _watch;
     private readonly FolderReader _reader;
+    private readonly Finder _finder;
+    private readonly Learner _learner;
     private readonly Namer _namer;
     private readonly Deleter _deleter;
     private readonly PastePlanner _planner;
@@ -20,15 +24,19 @@ internal sealed class FileExplorer : IAsyncDisposable
     private readonly OperationList _operations = new();
 
     public FileExplorer(CopyEngine engine, ExplorerOptions? options = null)
-        : this(engine, options ??= new ExplorerOptions(), new DeviceTable(engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, engine.TreeAt(root)!)), options.AnswerLimit)) { }
+        : this(engine, options ??= new ExplorerOptions(), new DeviceTable(engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, engine.TreeAt(root)!)), options)) { }
 
     internal FileExplorer(CopyEngine engine, ExplorerOptions options, DeviceTable devices)
     {
-        var (copies, guard) = (new CopyView(engine), new CopyGuard(engine));
-        _planner = new PastePlanner(devices, copies);
-        _reader = new FolderReader(devices, copies);
+        _devices = devices;
+        _watch = new CopyWatch(engine, devices);
+        var (copies, guard, walker) = (new CopyView(engine), new CopyGuard(engine), new Walker(devices));
+        _reader = new FolderReader(devices, copies, _watch);
+        _finder = new Finder(devices, copies, _watch, walker);
+        _learner = new Learner(devices, copies, walker);
         _namer = new Namer(devices, copies, guard);
         _deleter = new Deleter(devices, guard, options.RecycleBin is { } bin ? bin.Recycle : null);
+        _planner = new PastePlanner(devices, copies);
         _paster = new Paster(devices, guard, new CopySender(engine, options.TargetFor), _planner);
     }
 
@@ -45,11 +53,45 @@ internal sealed class FileExplorer : IAsyncDisposable
     public Task<Listing> ListAsync(string folder, ViewOptions? options = null) => _reader.ListAsync(folder, options ?? new ViewOptions());
 
     /// <summary>
+    /// Lo que se sabe de una carpeta, al momento y sin mirar el disco: para enseñar algo mientras <see cref="ListAsync"/> lee. Null si nada.
+    /// </summary>
+    public Task<Listing?> RememberedAsync(string folder, ViewOptions? options = null) => _reader.RememberedAsync(folder, options ?? new ViewOptions());
+
+    /// <summary>Un fichero o una carpeta, como sale en su listado, también si está oculto. Null si no está ni va a llegar.</summary>
+    public Task<Entry?> LookAsync(string path) => _reader.LookAsync(path);
+
+    /// <summary>
     /// Busca por nombre en una carpeta y las de dentro, también lo que aún no ha llegado. Tarda lo que tarde en recorrerse: se puede cancelar.
     /// </summary>
-    /// <param name="limit">Cuántos como mucho (hasta 5.000).</param>
-    public Task<Found> SearchAsync(string query, string folder, int limit = 500, bool hidden = false, CancellationToken cancel = default) =>
-        _reader.SearchAsync(query, folder, limit, hidden, cancel);
+    public Task<Found> SearchAsync(string query, string folder, SearchOptions? options = null, CancellationToken cancel = default) =>
+        _finder.SearchAsync(query, folder, options ?? new SearchOptions(), cancel);
+
+    /// <summary>Cuántos ficheros hay en unas cosas y cuánto ocupan, con todo lo de dentro. Tarda lo que tarde en recorrerse: se puede cancelar.</summary>
+    /// <param name="progress">Cómo va la cuenta, para verla crecer.</param>
+    public Task<Measured> MeasureAsync(IReadOnlyList<string> paths, IProgress<Measured>? progress = null, CancellationToken cancel = default) =>
+        _finder.MeasureAsync(Requested.Outermost(paths), progress, cancel);
+
+    /// <summary>
+    /// Lee por adelantado una carpeta y las de dentro, por detrás: después se entra en ellas al momento y se sabe cuánto ocupan sin entrar.
+    /// Las que ya se conocen no se leen otra vez. Nadie lo hace solo: se pide.
+    /// </summary>
+    /// <param name="levels">Cuántas por debajo de esa. Por defecto, todas.</param>
+    public Operation Learn(string folder, int levels = int.MaxValue) => _operations.Add(_learner.Start(folder, levels));
+
+    /// <summary>Cambia cómo se mira el disco de esa ruta, para todos los paneles.</summary>
+    public void SetView(string path, DiskView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        _devices.Of(FilePath.Full(path)).SetView(view);
+    }
+
+    public DiskView ViewOf(string path) => _devices.Of(FilePath.Full(path)).View;
+
+    /// <summary>
+    /// Las carpetas que la app va cambiando, desde ya: lo que se pega en un panel se refresca en otro que mire lo mismo. Una que cambia muchas
+    /// veces seguidas sale una. Lo que cambien otros programas no sale. Termina al cerrar el explorador.
+    /// </summary>
+    public IAsyncEnumerable<string> ReadChangesAsync(CancellationToken cancel = default) => _devices.News.ListenAsync(cancel);
 
     /// <summary>Crea una carpeta dentro de otra. Contesta su ruta.</summary>
     /// <exception cref="IOException">Ya hay algo con ese nombre.</exception>
@@ -81,5 +123,10 @@ internal sealed class FileExplorer : IAsyncDisposable
     public IReadOnlyList<Operation> Operations => _operations.Open;
 
     /// <summary>Para lo que se esté haciendo por detrás y espera a que pare. El motor sigue: es de quien lo creó.</summary>
-    public async ValueTask DisposeAsync() => await _operations.CloseAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync()
+    {
+        await _operations.CloseAsync().ConfigureAwait(false);
+        await _watch.DisposeAsync().ConfigureAwait(false);
+        _devices.News.Close();
+    }
 }

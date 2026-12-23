@@ -4,56 +4,58 @@ using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Explorer.Views;
 
-/// <summary>Mira: lo que hay en una carpeta y lo que se encuentra en ella, con lo que se está copiando encima. No cambia nada.</summary>
-internal sealed class FolderReader(DeviceTable devices, CopyView copies)
+/// <summary>Mira lo que hay en una carpeta, con lo que se está copiando encima. No cambia nada.</summary>
+internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWatch watch)
 {
-    private const int MaxResults = 5_000;
-
     public async Task<Listing> ListAsync(string folder, ViewOptions options)
     {
         folder = FilePath.Full(folder);
         var device = devices.Of(folder);
         // Primero lo que se copia: lo que acabe mientras se lee aún sale como que llega, y nunca falta.
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
-        var (here, items, space) = await device.Calls.AskAsync(() => (device.Files.IsHere(), device.Files.List(folder), device.Files.Space())).ConfigureAwait(false);
-        if (!here) throw NotConnected();
-        if (items is null && !coming.IsComing) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
-        return new Listing(folder, ListingRules.Merge(folder, items ?? [], coming, options), space);
+        await watch.CatchUpAsync().ConfigureAwait(false);
+        var opened = await device.OpenAsync(folder).ConfigureAwait(false);
+        if (!opened.IsHere) throw new InvalidOperationException(Texts.Format(TextKey.NotConnected));
+        if (opened.Items is null && !coming.IsComing) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
+        return ToListing(device, folder, opened, coming, options);
     }
 
-    public async Task<Found> SearchAsync(string query, string folder, int limit, bool hidden, CancellationToken cancel)
+    /// <summary>Lo que se sabe de una carpeta, sin mirar el disco. Null si nada.</summary>
+    public async Task<Listing?> RememberedAsync(string folder, ViewOptions options)
     {
-        var words = NameRules.Words(query);
-        if (words.Count == 0) throw new ArgumentException(Texts.Format(TextKey.SearchMissing), nameof(query));
         folder = FilePath.Full(folder);
-        limit = Math.Clamp(limit, 1, MaxResults);
         var device = devices.Of(folder);
-        if (!await device.IsHereAsync().ConfigureAwait(false)) throw NotConnected();
-        var coming = await copies.UnderAsync(folder).ConfigureAwait(false);
-        return await Task.Run(Search, cancel).WaitAsync(cancel).ConfigureAwait(false);
-
-        Found Search()
-        {
-            List<Entry> found = [];
-            var truncated = false;
-            foreach (var entry in ListingRules.Files(Walk(), coming, hidden).Where(e => NameRules.Matches(e.Name, words)))
-            {
-                truncated = found.Count == limit;
-                if (truncated) break;
-                found.Add(entry);
-            }
-            return new Found([.. found.OrderBy(e => e.Path, NaturalOrder.Instance)], truncated);
-        }
-
-        IEnumerable<Item> Walk()
-        {
-            foreach (var item in device.Files.Walk(folder))
-            {
-                cancel.ThrowIfCancellationRequested();
-                yield return item;
-            }
-        }
+        var coming = await copies.InAsync(folder).ConfigureAwait(false);
+        await watch.CatchUpAsync().ConfigureAwait(false);
+        return device.Remembered(folder) is { } known ? ToListing(device, folder, known, coming, options) : null;
     }
 
-    private static InvalidOperationException NotConnected() => new(Texts.Format(TextKey.NotConnected));
+    /// <summary>Una sola cosa, como sale en su carpeta. Null si no está ni va a llegar.</summary>
+    public async Task<Entry?> LookAsync(string path)
+    {
+        path = FilePath.Full(path);
+        var device = devices.Of(path);
+        if (Path.GetDirectoryName(path) is not { } folder) return new Entry(path, true, 0, null);
+        var coming = await copies.InAsync(folder).ConfigureAwait(false);
+        await watch.CatchUpAsync().ConfigureAwait(false);
+        IReadOnlyList<Item> items = await device.LookAsync(path).ConfigureAwait(false) is { } item ? [item] : [];
+        var opened = new Opened(IsHere: true, items, null, device.View.FromMemory);
+        return ToListing(device, folder, opened, coming, new ViewOptions { Hidden = true, Skipped = true }).Entries.FirstOrDefault(e => Paths.Comparer.Equals(e.Path, path));
+    }
+
+    private static Listing ToListing(Device device, string folder, Opened opened, CopiesIn coming, ViewOptions options)
+    {
+        var entries = ListingRules.Merge(folder, opened.Items ?? [], coming, options, opened.FromMemory).Select(e => Known(device, e)).ToList();
+        // Dentro de una que se salta se entró a propósito: ahí se ve todo. Y nunca se esconde lo que se está copiando.
+        var hides = device.View.HideSkipped && !options.Skipped && !device.IsSkipped(folder);
+        var hidden = hides ? entries.RemoveAll(e => e is { IsSkipped: true, Pending: 0 }) : 0;
+        return new Listing(folder, ListingRules.Sort(entries, options), opened.Space, hidden, opened.FromMemory);
+    }
+
+    private static Entry Known(Device device, Entry entry)
+    {
+        if (!entry.IsFolder) return entry;
+        var (items, size) = device.Memory.SizeOf(entry.Path);
+        return entry with { Items = items, Size = size, IsSkipped = device.IsSkipped(entry.Path) };
+    }
 }

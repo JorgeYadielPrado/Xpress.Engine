@@ -33,7 +33,7 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
             cancel.ThrowIfCancellationRequested();
             var isHere = Paths.Comparer.Equals(Path.GetDirectoryName(path), folder);
             if (isHere && options.Move) continue;   // ya está donde se quiere
-            if (await devices.Of(path).LookAsync(path).ConfigureAwait(false) is not { } item)
+            if (await devices.Of(path).CheckAsync(path).ConfigureAwait(false) is not { } item)
             {
                 tally.Expect(1);
                 tally.Failed(path, Texts.Format(TextKey.FileGone, Path.GetFileName(path)), files: 1);
@@ -47,7 +47,14 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         {
             cancel.ThrowIfCancellationRequested();
             plan.SourceFolders.Add(next.Folder);
-            var inside = await devices.Of(next.Folder.Path).ListAsync(next.Folder.Path).ConfigureAwait(false) ?? [];
+            IReadOnlyList<Item> inside;
+            try { inside = await devices.Of(next.Folder.Path).ListAsync(next.Folder.Path).ConfigureAwait(false) ?? []; }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException and not NoAnswerException)
+            {
+                tally.Expect(1);
+                tally.Failed(next.Folder.Path, e.Message, files: 1);   // esa no; las demás sí
+                continue;
+            }
             if (inside.Count == 0 && next.IsNew) plan.EmptyFolders.Add(next.To);
             var already = next.IsNew ? [] : await ThereAsync(next.To).ConfigureAwait(false);
             foreach (var item in inside.Where(i => !Paths.IsEngineFile(i.Path)))
@@ -88,7 +95,7 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         List<Clash> clashes = [];
         var there = await ThereAsync(folder).ConfigureAwait(false);
         foreach (var path in sources.Where(p => !Paths.Comparer.Equals(Path.GetDirectoryName(p), folder)))
-            if (there.TryGetValue(Paths.Fold(Path.GetFileName(path)), out var other) && await devices.Of(path).LookAsync(path).ConfigureAwait(false) is { } item)
+            if (there.TryGetValue(Paths.Fold(Path.GetFileName(path)), out var other) && await devices.Of(path).CheckAsync(path).ConfigureAwait(false) is { } item)
                 clashes.Add(new Clash(ToEntry(item), ToEntry(other)));
         return clashes;
 

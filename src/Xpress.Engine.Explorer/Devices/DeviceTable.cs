@@ -3,30 +3,28 @@ using Xpress.Engine.Copy.Next;
 
 namespace Xpress.Engine.Explorer.Devices;
 
-/// <summary>Un aparato enchufado: lo que hay en él y cómo se le pregunta. Es uno, por muchos paneles que lo miren.</summary>
-/// <param name="Turn">Un disco hace una cosa pesada cada vez: lo que se le pida mientras, espera su turno.</param>
-internal sealed record Device(string Root, IFileDevice Files, DeviceCalls Calls, SemaphoreSlim Turn)
-{
-    public Task<bool> IsHereAsync() => Calls.AskAsync(Files.IsHere);
-
-    public Task<Item?> LookAsync(string path) => Calls.AskAsync(() => Files.Look(path));
-
-    public Task<IReadOnlyList<Item>?> ListAsync(string folder) => Calls.AskAsync(() => Files.List(folder));
-
-    public Task EditAsync(Action<IFileEditor> change) => Calls.AskAsync(() =>
-    {
-        change(Files.Editor);
-        return true;
-    });
-}
-
 /// <summary>Los aparatos que se están usando. De una ruta contesta el suyo, siempre el mismo.</summary>
 /// <param name="rootOf">La raíz del disco de una ruta.</param>
 /// <param name="open">Cómo se abre el de una raíz.</param>
-/// <param name="answerLimit">Cuánto se espera a que uno conteste.</param>
-internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFileDevice> open, TimeSpan answerLimit)
+internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFileDevice> open, ExplorerOptions options)
 {
-    private readonly ConcurrentDictionary<string, Device> _devices = new(Paths.Comparer);
+    private readonly ConcurrentDictionary<string, Lazy<Device>> _devices = new(Paths.Comparer);
 
-    public Device Of(string path) => _devices.GetOrAdd(rootOf(path), root => new Device(root, open(root), new DeviceCalls(answerLimit), new SemaphoreSlim(1)));
+    /// <summary>Lo que la app cambia en cualquiera de ellos.</summary>
+    public FolderNews News { get; } = new();
+
+    public Device Of(string path) => _devices.GetOrAdd(FilePath.Full(rootOf(path)), root => new Lazy<Device>(() => Open(root), LazyThreadSafetyMode.PublicationOnly)).Value;
+
+    /// <summary>De los que ya se usan, el de esa ruta: no abre ninguno ni le pregunta al sistema. Null si nadie lo ha mirado.</summary>
+    public Device? InUse(string path) => All.Where(d => FilePath.IsIn(d.Root, path)).MaxBy(d => d.Root.Length);
+
+    /// <summary>Todos los que se usan.</summary>
+    public IEnumerable<Device> All => _devices.Values.Select(d => d.Value);
+
+    private Device Open(string root)
+    {
+        var device = new Device(root, open(root), new DeviceCalls(options.AnswerLimit), new FolderMemory(root, options.RememberedFolders), News);
+        device.SetView(options.ViewOf(root));
+        return device;
+    }
 }

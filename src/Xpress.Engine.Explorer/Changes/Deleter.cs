@@ -24,15 +24,15 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
 
     private async Task OnDeviceAsync(Device device, IReadOnlyList<string> paths, bool toTrash, string? upTo, Tally tally, CancellationToken cancel)
     {
-        await device.Turn.WaitAsync(cancel).ConfigureAwait(false);
+        using var turn = await device.TurnAsync(cancel).ConfigureAwait(false);
         try
         {
             tally.Begin();
             if (!await device.IsHereAsync().ConfigureAwait(false)) throw new IOException(Texts.Format(TextKey.NotConnected));
             await using (await guard.AskAsync(paths, cancel).ConfigureAwait(false))
             {
-                var pieces = await PiecesAsync(device, paths, toTrash, tally, cancel).ConfigureAwait(false);
-                await new DeleteRun(device, tally, toTrash ? recycle : null).RunAsync(pieces, cancel).ConfigureAwait(false);
+                var run = new DeleteRun(device, tally, toTrash ? recycle : null);
+                await run.RunAsync(await PiecesAsync(device, paths, toTrash, run, tally, cancel).ConfigureAwait(false), cancel).ConfigureAwait(false);
             }
             if (upTo is not null) await _empty.RemoveAsync(device, paths, upTo, cancel).ConfigureAwait(false);
         }
@@ -41,20 +41,16 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
             // Lo de este disco. Lo de los demás sigue.
             foreach (var path in paths) tally.Failed(path, e.Message, files: 0);
         }
-        finally
-        {
-            device.Turn.Release();
-        }
     }
 
     /// <summary>Todo lo que hay que quitar, en orden: los ficheros y después las carpetas, de las más hondas a las de arriba.</summary>
-    private async Task<IReadOnlyList<Item>> PiecesAsync(Device device, IReadOnlyList<string> paths, bool toTrash, Tally tally, CancellationToken cancel)
+    private async Task<IReadOnlyList<Item>> PiecesAsync(Device device, IReadOnlyList<string> paths, bool toTrash, DeleteRun run, Tally tally, CancellationToken cancel)
     {
         List<Item> files = [], folders = [];
         foreach (var path in paths)
         {
             cancel.ThrowIfCancellationRequested();
-            if (await device.LookAsync(path).ConfigureAwait(false) is { } item) Sort(item);
+            if (await device.CheckAsync(path).ConfigureAwait(false) is { } item) Sort(item);
             else
             {
                 tally.Expect(1);
@@ -66,7 +62,9 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
             cancel.ThrowIfCancellationRequested();
             // Dentro puede haber montado otro disco: lo suyo no se pidió.
             if (devices.Of(folders[i].Path) != device) throw new InvalidOperationException(Texts.Format(TextKey.OtherDisk, folders[i].Path));
-            foreach (var item in await device.ListAsync(folders[i].Path).ConfigureAwait(false) ?? []) Sort(item);
+            try { foreach (var item in await device.ListAsync(folders[i].Path).ConfigureAwait(false) ?? []) Sort(item); }
+            catch (UnauthorizedAccessException e) { run.GiveUp(folders[i], e.Message); }
+            catch (IOException e) when (e is not NoAnswerException) { continue; }   // puede que se arregle: al ir a quitarla se insiste
         }
         folders.Reverse();
         return [.. files.OrderBy(IsSidecar), .. folders];

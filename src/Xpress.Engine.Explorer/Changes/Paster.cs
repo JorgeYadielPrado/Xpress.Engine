@@ -35,13 +35,13 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         var plan = await planner.PlanAsync(items, folder, options, whole: true, tally, cancel).ConfigureAwait(false);
         if (plan.Pieces.Count == 0) return;
         await using var permit = await guard.AskAsync([.. items, .. plan.Pieces.Select(p => p.To)], cancel).ConfigureAwait(false);
-        if (await device.LookAsync(folder).ConfigureAwait(false) is null) await device.EditAsync(e => e.CreateFolder(folder)).ConfigureAwait(false);
+        if (await device.CheckAsync(folder).ConfigureAwait(false) is null) await device.CreateFolderAsync(folder).ConfigureAwait(false);
         foreach (var (item, to) in plan.Pieces)
         {
             cancel.ThrowIfCancellationRequested();
             try
             {
-                await device.EditAsync(e => e.Move(item, to, options.Existing == Existing.Replace && !item.IsFolder)).ConfigureAwait(false);
+                await device.MoveAsync(item, to, options.Existing == Existing.Replace && !item.IsFolder).ConfigureAwait(false);
                 permit.Renamed(item.Path, to);
                 tally.Done(item.Length);
             }
@@ -58,7 +58,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         foreach (var empty in plans.SelectMany(p => p.EmptyFolders))
         {
             cancel.ThrowIfCancellationRequested();
-            try { await devices.Of(empty).EditAsync(e => e.CreateFolder(empty)).ConfigureAwait(false); }
+            try { await devices.Of(empty).CreateFolderAsync(empty).ConfigureAwait(false); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
         }
         await sender.SendAsync([.. plans.SelectMany(p => p.Pieces)], options.Move, tally, cancel).ConfigureAwait(false);
@@ -79,7 +79,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
     {
         foreach (var folder in Enumerable.Reverse(plan.SourceFolders))
         {
-            try { await devices.Of(folder.Path).EditAsync(e => e.Delete(folder)).ConfigureAwait(false); }
+            try { await devices.Of(folder.Path).DeleteAsync(folder).ConfigureAwait(false); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
         }
     }

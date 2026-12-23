@@ -20,5 +20,8 @@ internal sealed class DeviceCalls(TimeSpan limit)
         }
     }
 
-    private static IOException NoAnswer() => new(Texts.Format(TextKey.NoAnswer));
+    private static NoAnswerException NoAnswer() => new(Texts.Format(TextKey.NoAnswer));
 }
+
+/// <summary>El aparato no contesta: lo que se le pidió puede hacerlo más tarde, o nunca.</summary>
+internal sealed class NoAnswerException(string message) : IOException(message);

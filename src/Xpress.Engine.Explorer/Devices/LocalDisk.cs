@@ -11,14 +11,8 @@ internal sealed class LocalDisk(string root, IFileEditor editor) : IFileDevice
 
     public IReadOnlyList<Item>? List(string folder)
     {
-        try { return [.. Read(folder, deep: false)]; }
+        try { return [.. Read(folder)]; }
         catch (DirectoryNotFoundException) { return null; }
-    }
-
-    public IEnumerable<Item> Walk(string folder)
-    {
-        try { return Read(folder, deep: true); }
-        catch (DirectoryNotFoundException) { return []; }
     }
 
     public Item? Look(string path)
@@ -46,15 +40,8 @@ internal sealed class LocalDisk(string root, IFileEditor editor) : IFileDevice
         }
     }
 
-    private static FileSystemEnumerable<Item> Read(string folder, bool deep) => new(folder, ToItem, new EnumerationOptions
-    {
-        RecurseSubdirectories = deep,
-        IgnoreInaccessible = true,
-        AttributesToSkip = 0,   // lo oculto se decide al enseñarlo
-    })
-    {
-        ShouldRecursePredicate = (ref FileSystemEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0,   // un enlace puede dar vueltas sin fin
-    };
+    private static FileSystemEnumerable<Item> Read(string folder) =>
+        new(folder, ToItem, new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false });   // lo oculto se decide al enseñarlo
 
     private static Item ToItem(ref FileSystemEntry e) => ToItem(e.ToSpecifiedFullPath(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.UtcDateTime, e.Attributes);
 

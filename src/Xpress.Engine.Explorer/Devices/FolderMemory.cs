@@ -1,0 +1,199 @@
+using Xpress.Engine.Copy.Next;
+
+namespace Xpress.Engine.Explorer.Devices;
+
+/// <summary>
+/// Lo que se sabe de un aparato sin volver a mirarlo: cada carpeta leída, puesta al día con lo que hace la app. No sabe lo que hacen otros.
+/// Pasado el tope se olvida lo que lleva más tiempo sin leerse, nunca la raíz.
+/// </summary>
+internal sealed class FolderMemory(string root, int maxFolders)
+{
+    private sealed class Folder(IReadOnlyList<Item> items)
+    {
+        private Dictionary<string, Item>? _byName;   // se prepara la primera vez que hace falta: la mayoría de las carpetas solo se leen
+        private (long Files, List<string> Folders)? _inside;
+
+        public LinkedListNode<string>? Age { get; init; }
+
+        public IReadOnlyCollection<Item> Items => _byName is null ? items : _byName.Values;
+
+        /// <summary>Lo que ocupan sus ficheros y qué carpetas tiene (sin los enlaces). Guardado: se pregunta en cada vistazo.</summary>
+        public (long Files, List<string> Folders) Inside =>
+            _inside ??= (Items.Where(i => !i.IsFolder).Sum(i => i.Length), [.. Items.Where(i => i is { IsFolder: true, IsLink: false }).Select(i => i.Path)]);
+
+        public Item? Find(string path) => ByName().TryGetValue(Path.GetFileName(path), out var item) ? item : null;
+
+        public void Put(Item item)
+        {
+            ByName()[Path.GetFileName(item.Path)] = item;
+            _inside = null;
+        }
+
+        public void Remove(string path)
+        {
+            if (ByName().Remove(Path.GetFileName(path))) _inside = null;
+        }
+
+        private Dictionary<string, Item> ByName()
+        {
+            if (_byName is not null) return _byName;
+            _byName = new Dictionary<string, Item>(items.Count, Paths.Comparer);
+            foreach (var item in items) _byName[Path.GetFileName(item.Path)] = item;
+            return _byName;
+        }
+    }
+
+    /// <summary>Una lectura en marcha. Si la app cambia esa carpeta mientras, lo leído puede ser ya viejo y no se guarda.</summary>
+    internal sealed class Reading(string folder)
+    {
+        public string Folder => folder;
+        public bool IsOld { get; set; }
+    }
+
+    private readonly Lock _sync = new();
+    private readonly Dictionary<string, Folder> _folders = new(Paths.Comparer);
+    private readonly LinkedList<string> _oldest = new();
+    private readonly List<Reading> _reading = [];
+    private bool _forgotSome;
+
+    public int Count { get { lock (_sync) return _folders.Count; } }
+
+    public bool Knows(string folder) { lock (_sync) return _folders.ContainsKey(folder); }
+
+    /// <summary>Lo que tiene una carpeta. Null si no se sabe.</summary>
+    public IReadOnlyList<Item>? Find(string folder) { lock (_sync) return _folders.TryGetValue(folder, out var known) ? [.. known.Items] : null; }
+
+    /// <summary>Lo que hay en una ruta: contesta si se sabe, y null si se sabe que no hay nada.</summary>
+    public bool TryLook(string path, out Item? item)
+    {
+        item = null;
+        lock (_sync)
+        {
+            if (Path.GetDirectoryName(path) is not { } parent || !_folders.TryGetValue(parent, out var folder)) return false;
+            item = folder.Find(path);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Cuántas cosas tiene una carpeta y cuánto ocupa con todo lo de dentro. El tamaño solo se sabe si se conocen todas las suyas.
+    /// </summary>
+    public (int? Items, long? Size) SizeOf(string folder)
+    {
+        lock (_sync) return _folders.TryGetValue(folder, out var known) ? (known.Items.Count, Sum(known)) : (null, null);
+    }
+
+    private long? Sum(Folder folder)
+    {
+        var (total, folders) = folder.Inside;
+        foreach (var path in folders)
+        {
+            if (!_folders.TryGetValue(path, out var inside) || Sum(inside) is not { } size) return null;
+            total += size;
+        }
+        return total;
+    }
+
+    public Reading Begin(string folder)
+    {
+        var reading = new Reading(folder);
+        lock (_sync) _reading.Add(reading);
+        return reading;
+    }
+
+    /// <param name="items">Lo leído. Null si la carpeta no está.</param>
+    public void End(Reading reading, IReadOnlyList<Item>? items)
+    {
+        lock (_sync)
+        {
+            _reading.Remove(reading);
+            if (items is null) Drop(reading.Folder);
+            else if (!reading.IsOld) Keep(reading.Folder, items);
+        }
+    }
+
+    /// <summary>No se pudo leer: se queda lo que se sabía.</summary>
+    public void Abandon(Reading reading) { lock (_sync) _reading.Remove(reading); }
+
+    /// <summary>Está ahí. Si no se conocía la carpeta que lo contiene, solo se apunta que en la de más arriba hay una nueva.</summary>
+    public void Put(Item item)
+    {
+        lock (_sync)
+        {
+            for (var path = item.Path; Path.GetDirectoryName(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
+            {
+                Touch(parent);
+                if (!_folders.TryGetValue(parent, out var folder)) continue;
+                if (path == item.Path) folder.Put(item);
+                else if (folder.Find(path) is null) folder.Put(Item.NewFolder(path));
+                return;
+            }
+        }
+    }
+
+    /// <summary>Ya no está, ni lo de dentro.</summary>
+    public void Remove(string path)
+    {
+        lock (_sync)
+        {
+            if (Path.GetDirectoryName(path) is { } parent)
+            {
+                Touch(parent);
+                if (_folders.TryGetValue(parent, out var folder)) folder.Remove(path);
+            }
+            Drop(path);
+        }
+    }
+
+    /// <summary>De esa carpeta ya no se sabe nada, ni de lo de dentro: se vuelve a leer.</summary>
+    public void Forget(string folder)
+    {
+        lock (_sync)
+        {
+            foreach (var reading in _reading.Where(r => FilePath.IsIn(folder, r.Folder))) reading.IsOld = true;
+            Drop(folder);
+        }
+    }
+
+    private void Touch(string folder)
+    {
+        foreach (var reading in _reading) if (Paths.Comparer.Equals(reading.Folder, folder)) reading.IsOld = true;
+    }
+
+    private void Keep(string path, IReadOnlyList<Item> items)
+    {
+        // Los parciales van y vienen con cada fichero: recordar uno sería enseñar algo que ya no está.
+        if (items.Any(IsPartial)) items = [.. items.Where(i => !IsPartial(i))];
+        if (_folders.Remove(path, out var before) && before.Age is { } age) _oldest.Remove(age);
+        _folders[path] = new Folder(items) { Age = Paths.Comparer.Equals(path, root) ? null : _oldest.AddLast(path) };
+        while (_folders.Count > maxFolders && _oldest.First is { } old)
+        {
+            _oldest.RemoveFirst();
+            _folders.Remove(old.Value);
+            _forgotSome = true;
+        }
+    }
+
+    private static bool IsPartial(Item item) => !item.IsFolder && item.Path.EndsWith(Paths.PartExtension, StringComparison.OrdinalIgnoreCase);
+
+    private void Drop(string path)
+    {
+        if (_forgotSome)
+        {
+            // Puede faltar una de en medio y quedar las de dentro: hay que mirarlas todas.
+            foreach (var inside in _folders.Keys.Where(f => FilePath.IsIn(path, f)).ToList()) DropOne(inside);
+            return;
+        }
+        var open = new Stack<string>([path]);
+        while (open.TryPop(out var next))
+            if (DropOne(next) is { } folder)
+                foreach (var inside in folder.Inside.Folders) open.Push(inside);
+    }
+
+    private Folder? DropOne(string path)
+    {
+        if (!_folders.Remove(path, out var folder)) return null;
+        if (folder.Age is { } age) _oldest.Remove(age);
+        return folder;
+    }
+}

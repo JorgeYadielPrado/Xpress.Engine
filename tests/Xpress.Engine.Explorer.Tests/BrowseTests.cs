@@ -201,7 +201,6 @@ public sealed class BrowseTests
             return Here ? [] : null;
         }
 
-        public IEnumerable<Item> Walk(string folder) => [];
         public Item? Look(string path) => null;
         public Space? Space() => null;
         public IFileEditor Editor => throw new NotSupportedException();
@@ -212,12 +211,12 @@ public sealed class BrowseTests
     {
         var disk = new FakeDisk();
         await using var engine = CopyEngine.Create();
-        var explorer = new FileExplorer(engine, new ExplorerOptions(), new DeviceTable(p => Path.GetPathRoot(p)!, _ => disk, TimeSpan.FromMilliseconds(100)));
+        var explorer = new FileExplorer(engine, new ExplorerOptions(), new DeviceTable(p => Path.GetPathRoot(p)!, _ => disk, new ExplorerOptions { AnswerLimit = TimeSpan.FromMilliseconds(100) }));
         var root = Path.GetPathRoot(Path.GetTempPath())!;
         Panel[] panels = [explorer.OpenPanel(In(root, "a")), explorer.OpenPanel(In(root, "b"))];
         disk.Answer.Reset();
         for (var i = 0; i < 3; i++)
-            foreach (var panel in panels) await Assert.ThrowsAsync<IOException>(() => panel.RefreshAsync().WaitAsync(Timeout, Ct));
+            foreach (var panel in panels) await Assert.ThrowsAsync<NoAnswerException>(() => panel.RefreshAsync().WaitAsync(Timeout, Ct));
         Assert.Equal(1, disk.Asked);
 
         disk.Answer.Set();
