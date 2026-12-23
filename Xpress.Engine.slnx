@@ -8,6 +8,7 @@
     <Project Path="src/Xpress.Engine.Observer/Xpress.Engine.Observer.csproj" />
     <Project Path="src/Xpress.Engine.Platform/Xpress.Engine.Platform.csproj" />
     <Project Path="src/Xpress.Engine.Server/Xpress.Engine.Server.csproj" />
+    <Project Path="src/Xpress.Engine.Server.Next/Xpress.Engine.Server.Next.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Xpress.Engine.Copy.Next.Tests/Xpress.Engine.Copy.Next.Tests.csproj" />
@@ -17,6 +18,7 @@
     <Project Path="tests/Xpress.Engine.Host.Tests/Xpress.Engine.Host.Tests.csproj" />
     <Project Path="tests/Xpress.Engine.Observer.Tests/Xpress.Engine.Observer.Tests.csproj" />
     <Project Path="tests/Xpress.Engine.Platform.Tests/Xpress.Engine.Platform.Tests.csproj" />
+    <Project Path="tests/Xpress.Engine.Server.Next.Tests/Xpress.Engine.Server.Next.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Xpress.Engine.Quickstart/Xpress.Engine.Quickstart.csproj" />

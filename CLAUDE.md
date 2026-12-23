@@ -51,10 +51,12 @@ código del engine); la interfaz decide por `code`, nunca buscando palabras en `
 | `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |
 | `src/Xpress.Engine.Host` | Librería ASP.NET para UIs no .NET: endpoints (`app.MapXpressEngine()`), DTO, ajustes, «Hoy», sesiones guardadas y pipe (`services.AddXpressEngine()`); lo público son solo sus puntos de entrada, el resto es interno. Su contrato HTTP: `docs/site/openapi.json` (`OpenApiTests`) |
 | `src/Xpress.Engine.Server` | Ejecutable fino `xpress-engine-server` sobre el Host: puerto, proceso padre, pipe y modo demo |
+| `src/Xpress.Engine.Server.Next` | **En construcción** (`docs/refactor-engine-copy/api-nueva.md`): la API HTTP nueva, sobre el motor nuevo. Vertical: una carpeta por función y un fichero por ruta, que resuelve lo suyo; ninguna función usa otra (`ServerArchitectureTests`). En el corte sustituye a `Server` y a `Host` |
 | `tests/Xpress.Engine.Copy.Tests` | Tests de integración, xunit v3, con carpetas temporales reales; `Recipes/` son los casos típicos de una app (documentación que compila) |
 | `tests/Xpress.Engine.Copy.Next.Tests` | Núcleo, arquitectura, puerta de rendimiento y el arnés diferencial (`Oracle/`): cada escenario corre en el motor viejo y en el nuevo; inventario en `docs/refactor-engine-copy/oraculo.md` |
 | `tests/Xpress.Engine.Explorer.Tests` | El explorador, con el del motor viejo como oráculo |
 | `tests/Xpress.Engine.Observer.Tests` | El observador, en carpetas temporales de verdad |
+| `tests/Xpress.Engine.Server.Next.Tests` | La API nueva por HTTP, copiando ficheros de verdad, y su contrato (`openapi.json`) |
 | `tests/Xpress.Engine.Devices.Tests` | Auto-enganche y vigilancia con un proveedor falso (sin discos reales) |
 | `tests/Xpress.Engine.Platform.Tests` | La papelera de Linux en carpetas temporales y el pipe de la shell |
 | `tests/Xpress.Engine.Host.Tests` | El host en Kestrel con ajustes temporales y dispositivos falsos |

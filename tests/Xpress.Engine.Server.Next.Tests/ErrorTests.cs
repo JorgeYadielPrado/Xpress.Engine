@@ -1,0 +1,37 @@
+using Xpress.Engine.Copy.Next.Tests;
+
+namespace Xpress.Engine.Server.Next.Tests;
+
+/// <summary>Todo error sale igual: un código fijo y su texto en español.</summary>
+public sealed class ErrorTests
+{
+    [Fact]
+    public async Task Each_problem_has_its_status_its_code_and_its_text()
+    {
+        using var dst = new TempDir("dst");
+        await using var server = await TestServer.StartAsync();
+        var target = await server.AddTargetAsync(dst.Path);
+        int[] here = [target];
+        string[] paths = [dst.Path];
+
+        await FailsAsync(404, "CopyNotFound", "No existe esa copia.", server.GetAsync("copies/99"));
+        await FailsAsync(404, "TargetNotFound", "No existe ese destino.", server.PostAsync("targets/99/pause"));
+        await FailsAsync(404, "TargetNotFound", null, server.PostAsync("copies", new { paths, targets = new[] { target, 99 } }));
+        await FailsAsync(400, "NothingToCopy", null, server.PostAsync("copies", new { paths = Array.Empty<string>(), targets = here }));
+        await FailsAsync(400, "NoTargets", null, server.PostAsync("copies", new { paths, targets = Array.Empty<int>() }));
+        await FailsAsync(400, "InvalidFolderName", null, server.PostAsync("copies", new { paths, targets = here, into = "../fuera" }));
+        await FailsAsync(400, "InvalidRequest", "La petición no es válida.", server.PostAsync("copies", new { targets = here }));
+        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies", new { paths, targets = here, mode = "nada" }));
+        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies", new { paths, targets = here, mode = 1 }));
+        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies"));
+        await FailsAsync(503, "TargetMissing", null, server.PostAsync("targets", new { path = Path.Combine(dst.Path, "falta") }));
+    }
+
+    private static async Task FailsAsync(int status, string code, string? text, Task<(int Status, System.Text.Json.Nodes.JsonNode? Body)> answer)
+    {
+        var (was, body) = await answer;
+        Assert.Equal((status, code), (was, (string?)body?["code"]));
+        if (text is not null) Assert.Equal(text, (string)body!["error"]!);
+        else Assert.NotEmpty((string)body!["error"]!);
+    }
+}

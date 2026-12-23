@@ -56,7 +56,7 @@ La HTTP de hoy no se hereda. La nueva, como pidió:
 - **Vertical slices:** cada función en su carpeta, con su ruta, su petición, su respuesta, su validación y su lógica.
 - **Un contrato bien definido.**
 
-Propuesta escrita, sin aprobar: [api-nueva.md](api-nueva.md). No se escribe código hasta que la vea. Propuesta de orden, sin decidir: hacerla antes de pasar la
+Diseño y lo hecho: [api-nueva.md](api-nueva.md). Propuesta de orden, sin decidir: hacerla antes de pasar la
 demo, para cambiar la demo una sola vez.
 
 ## Menos proyectos (decidido con el usuario el 23-12-2026)

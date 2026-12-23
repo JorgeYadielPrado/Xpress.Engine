@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- La API HTTP del motor nuevo (docs/refactor-engine-copy/api-nueva.md). Nombre provisional: en el corte sustituye a
+       Xpress.Engine.Server y a Xpress.Engine.Host. -->
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Server.Next</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Deja crear «es» para pedir los textos en español. -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <!-- GC de estación: el de servidor retiene mucha más memoria. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Next.Tests" />
+  </ItemGroup>
+</Project>

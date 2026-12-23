@@ -115,6 +115,9 @@ internal static class Texts
         _ => error.Message,
     };
 
+    /// <summary>El código fijo de un error, para decidir sin mirar el texto. Null si no es del motor.</summary>
+    public static string? CodeOf(Exception error) => error is ReasonException reason ? reason.Code.ToString() : error.Data[KeyData] as string;
+
     /// <summary>Crea una excepción con el texto de una clave, en el idioma de la UI, y guarda la clave.</summary>
     public static TException Error<TException>(Func<string, TException> create, TextKey key, params object?[] args)
         where TException : Exception

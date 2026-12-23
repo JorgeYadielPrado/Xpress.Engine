@@ -1,6 +1,9 @@
-# La API nueva de `Server`: propuesta
+# La API nueva de `Server`
 
-Escrita el 23-12-2026 para revisarla **antes de escribir código**. No hereda la de `Host`.
+Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
+
+**Hecho:** copiar (`Copies/`) y lo básico de los destinos (`Targets/`: ver, añadir, pausar, seguir, cancelar). El contrato está escrito en
+`src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
 
@@ -18,9 +21,9 @@ Escrita el 23-12-2026 para revisarla **antes de escribir código**. No hereda la
 1. **Una carpeta por función, un fichero por ruta.** En ese fichero están su ruta, su petición, su respuesta, su validación y su lógica.
 2. **Una función no llama a otra.** Lo que necesitan varias tiene un dueño en `Shared/`, y se le pregunta.
 3. **La API no decide nada de la copia:** traduce, pide al motor o al explorador y contesta.
-4. **Contrato:** todo bajo `/v1`. Tipos con nombre, nunca objetos anónimos ni los del motor por dentro. `openapi.json` sale del código,
+4. **Contrato:** todo bajo `/v1`. Tipos con nombre, nunca objetos anónimos ni los del motor (salvo sus listas de opciones, como `mirror` o `sync`). `openapi.json` sale del código,
    y una prueba falla si cambia sin querer. De él se generan los tipos de la app.
-5. **Errores, siempre iguales:** `{ code, error, field? }`. La app decide por `code`; `error` es el texto traducido.
+5. **Errores, siempre iguales:** `{ code, error }`. La app decide por `code`; `error` es el texto traducido.
    400 petición mal hecha, 404 no existe, 409 ahora no se puede, 503 el dispositivo no está o no contesta.
 6. **Lo que tarda no hace esperar:** contesta 202 con su id, y se sigue por el canal.
 7. **Fechas en UTC, tamaños en bytes, tiempos en milisegundos.** El formato lo pone la app.
@@ -33,12 +36,10 @@ Escrita el 23-12-2026 para revisarla **antes de escribir código**. No hereda la
 |---|---|
 | `GET /live` | El canal (Server-Sent Events): `snapshot` cuando algo cambia, como mucho dos por segundo; y cada hecho al momento |
 | `GET /snapshot` | La foto una vez, para quien no quiera el canal |
-| `GET /history?after=…&limit=…` | Lo entregado, fallado, borrado y movido, en orden y desde donde uno se quedó |
 | `GET /history/days/{día}` | El resumen de un día («Hoy») |
 | `GET /health` | Si está vivo y sano |
 
-Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien sin recuperar nada. **Lo que no se puede perder se lee de
-`history`**, que está en disco: quien lleve su propio registro guarda hasta dónde leyó y sigue desde ahí, aunque haya estado cerrado.
+Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien sin recuperar nada.
 
 ### Copiar
 
@@ -60,7 +61,7 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 | `PATCH /{id}` | Nombre, prioridad, modo de escritura |
 | `POST /{id}/pause` · `/resume` · `/cancel` · `/retry` | Pausar, seguir, cancelar, reintentar los fallidos |
 | `POST /{id}/reconnect` · `/new-session` · `/refresh` | Decirle dónde está ahora; empezar de cero; mirar otra vez el disco |
-| `GET /{id}/work` | Lista de trabajo, **por páginas** y por estado |
+| `GET /{id}/work` | Lista de trabajo entera; la app pinta solo las filas que se ven, como la demo |
 | `POST /{id}/work/cancel` · `/move` · `/remove` | Con los ids elegidos |
 | `GET /{id}/no-room` · `POST /{id}/no-room/requeue` · `DELETE /{id}/no-room` | Lo que no cupo |
 
@@ -116,30 +117,11 @@ Xpress.Engine.Server/
   Shell/                el pipe de la shell: pide lo mismo que POST /copies
 ```
 
-Un fichero, por ejemplo `Copies/CancelCopy.cs`:
+Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Copies/StartCopy.cs`. Ninguno atrapa errores: los lanza, y
+`Shared/ErrorHandler.cs` es el único que los convierte en respuesta.
 
-```csharp
-internal static class CancelCopy
-{
-    public static void Map(RouteGroupBuilder copies) =>
-        copies.MapDelete("/{id:long}", Handle).WithName("cancelCopy");
-
-    private static Results<Accepted, NotFound<ApiError>> Handle(long id, RunningCopies running)
-    {
-        if (running.Find(id) is not { } copy) return Errors.NotFound(ErrorCode.CopyNotFound);
-        copy.Cancel();
-        return TypedResults.Accepted((string?)null);
-    }
-}
-```
-
-Lo vigilan pruebas: un fichero no pasa de 200 líneas, una función no usa otra, cada ruta tiene nombre, respuesta y errores declarados, y
-ningún tipo del motor sale en el contrato.
-
-## Lo que el motor o el explorador tendrían que dar, y hoy no dan
-
-- **Leer el historial desde un punto.** Hoy se lee el fichero de un día entero.
-- **La lista de trabajo por páginas.** Hoy se pide entera, y con decenas de miles de ficheros pesa.
+Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, menos de 100 líneas, una función no usa otra, cada ruta
+tiene nombre y dice qué hace, y el contrato no cambia sin querer.
 
 ## Por decidir
 

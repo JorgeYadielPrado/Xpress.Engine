@@ -23,6 +23,9 @@
     <!-- El explorador usa el motor solo por su API (ExplorerArchitectureTests); hasta F14 toda ella es interna. -->
     <InternalsVisibleTo Include="Xpress.Engine.Explorer" />
     <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
+    <!-- La API HTTP nueva. -->
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Next" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Next.Tests" />
     <!-- El motor nuevo por la red (NewEngineNetworkTests). -->
     <InternalsVisibleTo Include="Xpress.Engine.Host.Tests" />
   </ItemGroup>
