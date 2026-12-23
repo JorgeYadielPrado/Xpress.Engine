@@ -94,31 +94,56 @@ internal sealed class VolumeQueue
     }
 }
 
-/// <summary>Lo que copia un destino aislado por su cuenta, por volumen de origen y en el mismo orden.</summary>
+/// <summary>
+/// Lo que copia un destino aislado por su cuenta, por volumen de origen. Va en su orden: el de llegada, o el que ponga el usuario.
+/// </summary>
 internal sealed class OwnQueue
 {
-    private readonly Dictionary<string, SortedSet<(long First, long Id)>> _byVolume = new(Paths.Comparer);
+    private readonly Dictionary<string, SortedDictionary<(long, long), TransferId>> _byVolume = new(Paths.Comparer);
 
-    /// <param name="first">En qué orden se pidió copiarlo primero; 0 si no se pidió.</param>
-    public void Add(string volume, TransferId id, long first)
+    // El sitio de cada una, espere o no: si vuelve a la cola, vuelve a él.
+    private readonly Dictionary<TransferId, (long First, long Arrival)> _places = [];
+
+    public void Add(string volume, TransferId id)
     {
         if (!_byVolume.TryGetValue(volume, out var waiting)) _byVolume[volume] = waiting = [];
-        waiting.Add((PickRules.FirstKey(first), id.Value));
+        waiting[PlaceOf(id)] = id;
     }
 
-    public bool Contains(string volume, TransferId id, long first) =>
-        _byVolume.TryGetValue(volume, out var waiting) && waiting.Contains((PickRules.FirstKey(first), id.Value));
+    public bool Contains(string volume, TransferId id) => _byVolume.TryGetValue(volume, out var waiting) && waiting.ContainsKey(PlaceOf(id));
 
     /// <summary>Contesta si estaba.</summary>
-    public bool Remove(string volume, TransferId id, long first) =>
-        _byVolume.TryGetValue(volume, out var waiting) && waiting.Remove((PickRules.FirstKey(first), id.Value));
+    public bool Remove(string volume, TransferId id) => _byVolume.TryGetValue(volume, out var waiting) && waiting.Remove(PlaceOf(id));
+
+    /// <summary>Ya no va a volver.</summary>
+    public void Forget(TransferId id) => _places.Remove(id);
+
+    /// <summary>Delante de todo, detrás de lo pedido primero antes que ella.</summary>
+    /// <param name="order">En qué orden se pidió.</param>
+    public void MoveFirst(string volume, TransferId id, long order) => Move([(volume, id)], _ => (order, id.Value));
+
+    /// <summary>En ese orden. Se reparten entre ellas los sitios que ya tenían: lo que llegue después sigue yendo detrás.</summary>
+    public void Reorder(IReadOnlyList<(string Volume, TransferId Id)> order)
+    {
+        var places = order.Select(o => PlaceOf(o.Id)).Order().ToList();
+        Move(order, i => places[i]);
+    }
+
+    private void Move(IReadOnlyList<(string Volume, TransferId Id)> moved, Func<int, (long, long)> place)
+    {
+        var waited = moved.Select(m => Remove(m.Volume, m.Id)).ToList();
+        for (var i = 0; i < moved.Count; i++) _places[moved[i].Id] = place(i);
+        for (var i = 0; i < moved.Count; i++) if (waited[i]) Add(moved[i].Volume, moved[i].Id);
+    }
+
+    private (long, long) PlaceOf(TransferId id) => _places.TryGetValue(id, out var place) ? place : (long.MaxValue, id.Value);
 
     /// <summary>Lo siguiente que copiar, de los volúmenes que se pueden leer.</summary>
     public TransferId? Next(Func<string, bool> canRead)
     {
-        (long, long Id)? next = null;
+        KeyValuePair<(long, long), TransferId>? next = null;
         foreach (var (volume, waiting) in _byVolume)
-            if (waiting.Count > 0 && canRead(volume) && (next is not { } best || waiting.Min.CompareTo(best) < 0)) next = waiting.Min;
-        return next is { } found ? new TransferId(found.Id) : null;
+            if (waiting.Count > 0 && canRead(volume) && waiting.First() is var first && (next is not { } best || first.Key.CompareTo(best.Key) < 0)) next = first;
+        return next?.Value;
     }
 }

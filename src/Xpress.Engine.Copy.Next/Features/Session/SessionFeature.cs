@@ -60,6 +60,8 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
         On<MarkerPlaced>(routes);
         On<DeliveredChanged>(routes);
         On<WorkRemoved>(routes);
+        On<WorkReordered>(routes);
+        On<MovedFirst>(routes);
         On<NoRoomDropped>(routes);
         On<SourceSwitched>(routes);
         On<SourceGone>(routes);

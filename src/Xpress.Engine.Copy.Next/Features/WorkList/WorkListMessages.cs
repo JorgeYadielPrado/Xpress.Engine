@@ -15,6 +15,15 @@ internal sealed record CountWork(TargetId Target) : IRequest<int>;
 internal sealed record CopyFirst(TargetId Target, TransferId Id) : IRequest<bool>;
 
 /// <summary>
+/// El usuario pone unos ficheros que esperan en otro sitio de la lista: delante de <paramref name="Before"/> o, sin él, al final. Solo en un
+/// destino aislado: en uno compartido elige el lector. Contesta si se movió algo.
+/// </summary>
+internal sealed record MoveInWork(TargetId Target, IReadOnlyList<TransferId> Ids, TransferId? Before) : IRequest<bool>;
+
+/// <summary>El usuario ordenó lo que espera en un destino aislado: este es su orden, entero.</summary>
+internal sealed record WorkReordered(TargetId Target, IReadOnlyList<TransferId> Order) : IFact;
+
+/// <summary>
 /// Quita ficheros de la lista: lo que espera o se copia se cancela; lo fallido se olvida. Lo que ya está
 /// en el destino no se quita así. Contesta cuántos quitó.
 /// </summary>

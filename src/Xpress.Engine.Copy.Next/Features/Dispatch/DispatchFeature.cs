@@ -146,6 +146,11 @@ internal sealed class DispatchFeature
             if (_state.Transfers.TryGetValue(f.Transfer.Id, out var waiting) && Stop(waiting)) Dispatch(turn);
         });
         routes.Fact<MovedFirst>(OnMovedFirst);
+        routes.Fact<WorkReordered>((f, _) =>
+        {
+            if (_state.Targets.TryGetValue(f.Target, out var slot))
+                slot.Own.Reorder([.. f.Order.Where(_state.Transfers.ContainsKey).Select(id => (_state.Transfers[id].Volume, id))]);
+        });
         routes.Fact<TargetPriorityChanged>((f, turn) =>
         {
             if (!_state.Targets.TryGetValue(f.Target, out var slot)) return;
@@ -221,6 +226,7 @@ internal sealed class DispatchFeature
             if (Stop(waiting)) Dispatch(turn);
         }
         _state.Firsts.Remove(id);
+        if (_state.Targets.TryGetValue(fact.Transfer.TargetId, out var slot)) slot.Own.Forget(id);
     }
 
     /// <summary>

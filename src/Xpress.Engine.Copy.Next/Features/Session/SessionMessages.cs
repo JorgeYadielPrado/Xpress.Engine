@@ -89,13 +89,24 @@ internal sealed class DraftTarget
     public bool HadMarker { get; set; }
     public IReadOnlyList<SavedFile> Delivered { get; set; } = [];
     public List<SavedFile> Pending { get; } = [];
+
+    /// <summary>Las rutas en el orden que puso el usuario; null, el de llegada.</summary>
+    public IReadOnlyList<string>? Order { get; set; }
     public IReadOnlyList<SavedFile> Failed { get; set; } = [];
     public IReadOnlyList<SavedFile> NoRoom { get; set; } = [];
     public IReadOnlyList<string> CopiedAndGone { get; set; } = [];
 
     public bool HasFiles => Delivered.Count + Pending.Count + Failed.Count + NoRoom.Count > 0;
 
+    private IEnumerable<SavedFile> InOrder()
+    {
+        if (Order is null) return Pending;
+        var places = new Dictionary<string, int>(Paths.Comparer);
+        for (var i = 0; i < Order.Count; i++) places[Order[i]] = i;
+        return Pending.OrderBy(f => places.GetValueOrDefault(f.Path, int.MaxValue));
+    }
+
     public SavedTarget Build() => new(Session, Root!, Config, Device.Identity.Values, Alias, HadMarker, Delivered,
-        [.. Pending.DistinctBy(f => f.Path, Paths.Comparer)],   // lo que vuelve a planificarse sale también de su lista de antes
+        [.. InOrder().DistinctBy(f => f.Path, Paths.Comparer)],   // lo que vuelve a planificarse sale también de su lista de antes
         Failed, NoRoom, CopiedAndGone, Device.Kind, Labels);
 }

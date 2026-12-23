@@ -27,6 +27,9 @@ internal sealed class TargetRows
     /// <summary>Las filas con transferencia (en cola, copiándose o fallidas), por id.</summary>
     public Dictionary<TransferId, LinkedListNode<WorkRow>> ById { get; } = [];
 
+    /// <summary>El usuario cambió el orden: hay que guardarlo.</summary>
+    public bool IsReordered { get; set; }
+
     /// <summary>La fila más reciente de cada ruta.</summary>
     public Dictionary<string, LinkedListNode<WorkRow>> ByPath { get; } = new(Paths.Comparer);
 

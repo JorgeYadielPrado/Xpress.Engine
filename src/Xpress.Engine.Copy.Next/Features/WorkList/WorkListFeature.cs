@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.NoRoom;
+using Xpress.Engine.Copy.Next.Features.Session;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 
@@ -11,7 +12,7 @@ namespace Xpress.Engine.Copy.Next.Features.WorkList;
 /// está y lo fallido, en el orden en que se encoló. Cancelar saca el fichero de la lista. Es dueña del
 /// orden que ve el usuario; el reparto se entera de «copiar primero» por <see cref="MovedFirst"/>.
 /// </summary>
-internal sealed class WorkListFeature
+internal sealed class WorkListFeature(TargetRegistry targets)
 {
     private readonly Dictionary<TargetId, TargetRows> _targets = [];
     private long _firstOrder;
@@ -31,6 +32,12 @@ internal sealed class WorkListFeature
             _targets.TryGetValue(r.Target, out var work) ? [.. work.Rows.Select(row => row.ToItem())] : []);
         routes.Request<CountWork, int>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.Rows.Count : 0);
         routes.Request<CopyFirst, bool>(OnCopyFirst);
+        routes.Request<MoveInWork, bool>(OnMove);
+        routes.Fact<Collecting>((f, _) =>
+        {
+            foreach (var (id, work) in _targets)
+                if (work.IsReordered) f.Draft.Of(id).Order = [.. work.Rows.Select(r => r.Relative)];
+        });
         routes.Request<RemoveFromWork, int>(OnRemove);
         routes.Fact<DeliveredChanged>((f, _) =>
         {
@@ -174,8 +181,33 @@ internal sealed class WorkListFeature
             work.Rows.Remove(node);
             work.Rows.AddBefore(before, node);
         }
-        node.Value.First = true;
+        node.Value.First = work.IsReordered = true;
         turn.Publish(new MovedFirst(request.Id, ++_firstOrder));
+        return true;
+    }
+
+    private bool OnMove(MoveInWork request, Turn turn)
+    {
+        if (targets.Find(request.Target) is not { Config.Read: ReadMode.Isolated } || !_targets.TryGetValue(request.Target, out var work)) return false;
+        LinkedListNode<WorkRow>? InLine(TransferId id) => work.ById.TryGetValue(id, out var node) && node.Value.State == WorkState.Queued ? node : null;
+        var moved = request.Ids.Distinct().Select(InLine).OfType<LinkedListNode<WorkRow>>().ToList();
+        LinkedListNode<WorkRow>? before = null;
+        if (request.Before is { } id)
+        {
+            before = InLine(id);
+            if (before is null) return false;   // ya empezó: ahí no se puede poner nada delante
+            while (before is not null && moved.Contains(before)) before = before.Next;
+        }
+        if (moved.Count == 0) return false;
+        foreach (var node in moved)
+        {
+            work.Rows.Remove(node);
+            if (before is null) work.Rows.AddLast(node);
+            else work.Rows.AddBefore(before, node);
+            node.Value.First = false;
+        }
+        work.IsReordered = true;
+        turn.Publish(new WorkReordered(request.Target, [.. work.Rows.Where(r => r.State == WorkState.Queued).Select(r => r.Id)]));
         return true;
     }
 

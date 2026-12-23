@@ -193,7 +193,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
         var first = Firsts.GetValueOrDefault(id);
         if (waiting.Route == Route.Isolated)
         {
-            Targets[waiting.Info.TargetId].Own.Add(waiting.Volume, id, first);
+            Targets[waiting.Info.TargetId].Own.Add(waiting.Volume, id);
             return;
         }
         if (!Volumes.TryGetValue(waiting.Volume, out var volume)) Volumes[waiting.Volume] = volume = new VolumeQueue();
@@ -207,8 +207,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
         var id = waiting.Info.Id;
         if (waiting.Route == Route.Isolated)
         {
-            var own = Targets[waiting.Info.TargetId].Own;
-            if (own.Remove(waiting.Volume, id, Firsts.GetValueOrDefault(id))) own.Add(waiting.Volume, id, order);
+            Targets[waiting.Info.TargetId].Own.MoveFirst(waiting.Volume, id, order);
         }
         else if (_entries.TryGetValue(id, out var entry)) Volumes[waiting.Volume].MoveFirst(entry, order);
         Firsts[id] = order;
@@ -216,13 +215,13 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 
     /// <summary>Espera en su cola (no en un reintento, ni copiándose).</summary>
     public bool IsQueued(Waiting waiting) => waiting.Route == Route.Isolated
-        ? Targets[waiting.Info.TargetId].Own.Contains(waiting.Volume, waiting.Info.Id, Firsts.GetValueOrDefault(waiting.Info.Id)) : _entries.ContainsKey(waiting.Info.Id);
+        ? Targets[waiting.Info.TargetId].Own.Contains(waiting.Volume, waiting.Info.Id) : _entries.ContainsKey(waiting.Info.Id);
 
     /// <summary>Fuera de su cola. Contesta si esperaba en ella.</summary>
     public bool Dequeue(Waiting waiting)
     {
         var id = waiting.Info.Id;
-        if (waiting.Route == Route.Isolated) return Targets[waiting.Info.TargetId].Own.Remove(waiting.Volume, id, Firsts.GetValueOrDefault(id));
+        if (waiting.Route == Route.Isolated) return Targets[waiting.Info.TargetId].Own.Remove(waiting.Volume, id);
         if (!_entries.Remove(id, out var entry)) return false;
         var volume = Volumes[waiting.Volume];
         volume.Leave(entry, id);

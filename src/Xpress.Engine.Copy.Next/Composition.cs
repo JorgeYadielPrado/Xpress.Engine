@@ -106,7 +106,7 @@ internal sealed class Composition
         new FailuresFeature(targets, options.Timings).Register(routes);
         new TransfersWorker(inbox, work, devices).Register(routes);
         new RetryFeature(ids).Register(routes);
-        new WorkListFeature().Register(routes);
+        new WorkListFeature(targets).Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
         new ReadersFeature(options.PauseLimit).Register(routes);
         new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);

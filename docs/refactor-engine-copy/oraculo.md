@@ -877,3 +877,9 @@ sigue; no se ve en la foto y nunca corta un fichero. En discos mecánicos y memo
 Lo marcado como «copiar primero», la prioridad, el fichero que se puede dar **ya a más destinos**, el que no deja a ninguno para otra
 lectura y el que llegó antes. En el viejo, «no deja a ninguno» va delante de «a más destinos». Mira los 64 primeros de cada destino. La
 app no pone su propio orden (`IPriorityStrategy` no se trae): en compartido elige el lector. `PickRulesTests`.
+
+## Ordenar a mano la lista de un aislado (22-12-2026, pedido por el usuario; solo el nuevo)
+
+`CopyTarget.MoveInWorkAsync`: uno o varios ficheros que esperan, delante de otro o al final. Solo en aislados; en compartido elige el
+lector y «copiar primero» sigue valiendo en los dos. Lo que llega después va detrás, y el orden se guarda con la sesión.
+`ReorderScenarios`.

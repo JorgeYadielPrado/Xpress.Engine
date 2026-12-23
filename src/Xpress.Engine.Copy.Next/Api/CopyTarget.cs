@@ -125,6 +125,17 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     public Task<bool> CopyFirstAsync(TransferId transfer) => _inbox.AskAsync(new CopyFirst(Id, transfer));
 
     /// <summary>
+    /// Pone unos ficheros que esperan en otro sitio de su lista, juntos y en el orden dado, que se guarda con la sesión. Solo en un
+    /// destino aislado: en uno compartido elige el lector, que va para todos. Contesta si se movió algo.
+    /// </summary>
+    /// <param name="before">Delante de cuál, que aún espere; null, al final.</param>
+    public Task<bool> MoveInWorkAsync(IReadOnlyList<TransferId> transfers, TransferId? before = null)
+    {
+        ArgumentNullException.ThrowIfNull(transfers);
+        return _inbox.AskAsync(new MoveInWork(Id, [.. transfers], before));
+    }
+
+    /// <summary>
     /// Quita ficheros de su lista: lo que espera o se copia se cancela, lo fallido se olvida. Lo que ya está
     /// en el destino no se quita así (se borra del dispositivo). Contesta cuántos quitó.
     /// </summary>
