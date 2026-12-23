@@ -2,7 +2,7 @@ namespace Xpress.Engine.Copy.Next.Tests.Phones;
 
 /// <summary>
 /// Lo que cumple un <see cref="ITargetDriver"/> para que el motor copie con él sin perder ni dañar nada. Es el kit de quien escribe uno
-/// (en el motor viejo, <c>TargetDriverContract</c>); en el corte pasa a <c>Xpress.Engine.Copy.Testing</c>.
+/// (en el motor viejo, <c>TargetDriverContract</c>).
 /// </summary>
 internal static class DriverContract
 {

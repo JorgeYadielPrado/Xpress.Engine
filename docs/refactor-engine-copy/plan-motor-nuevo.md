@@ -325,7 +325,7 @@ tests/<motor nuevo>.Tests/
 |---|---|
 | **S** | Cada feature posee un trozo de estado y una razón para cambiar |
 | **O** | Feature nueva = carpeta nueva que se suscribe a hechos; nada existente se edita |
-| **L** | Capacidades del driver declaradas y validadas al registrar; el kit `TargetDriverContract` las comprueba |
+| **L** | Capacidades del driver declaradas y validadas al registrar; el contrato de las pruebas las comprueba |
 | **I** | Las features se comunican por mensajes pequeños, no por interfaces anchas |
 | **D** | Las reglas dependen de mensajes; la E/S depende de `ITargetDriver`/`IClock`; nadie depende de `CopyEngine` |
 
@@ -546,7 +546,7 @@ pide con `CopyTarget.RefreshAsync` y el motor lo mira él mismo.
 **Flujos:**
 1. *Teléfono.* Conecta el móvil → copia fotos a él como a cualquier disco (aislado, sin copia
    directa); si se bloquea la pantalla y deja de atender, cuenta como desconexión, no como fallo.
-2. *Desarrollador.* Escribe un driver propio y lo valida con el kit (`TargetDriverContract`).
+2. *Desarrollador.* Escribe un driver propio.
 **Oráculo**: `DriverContractTests`, `TargetDriverTests`, `MtpRootTests`, `ExtensibilityTests`,
 `UnbufferedTests`.
 

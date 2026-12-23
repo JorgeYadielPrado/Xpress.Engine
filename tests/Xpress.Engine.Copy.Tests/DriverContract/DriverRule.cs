@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Copy.Testing;
+namespace Xpress.Engine.Copy.Tests;
 
 /// <summary>
 /// Las reglas que un <see cref="ITargetDriver"/> cumple para que el motor copie con él sin perder ni

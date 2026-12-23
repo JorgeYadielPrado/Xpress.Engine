@@ -16,7 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Xpress.Engine.Host/Xpress.Engine.Host.csproj" />
-    <ProjectReference Include="../../src/Xpress.Engine.Copy.Testing/Xpress.Engine.Copy.Testing.csproj" />
     <!-- El motor nuevo copiando a un disco de otro equipo (NewEngineNetworkTests), por el mismo puente que usan los celulares. -->
     <ProjectReference Include="../../src/Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/TestFiles.cs" Link="Next/TestFiles.cs" />

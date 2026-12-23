@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy.Testing;
 
 namespace Xpress.Engine.Copy.Tests;
 

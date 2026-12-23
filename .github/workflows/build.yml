@@ -82,7 +82,7 @@ jobs:
           path: diag
           if-no-files-found: ignore
 
-  # Los paquetes NuGet (Copy, Copy.Testing, Devices, Platform, Host) con sus símbolos. La versión sale
+  # Los paquetes NuGet (Copy, Devices, Platform, Host) con sus símbolos. La versión sale
   # de la última etiqueta vX.Y.Z (MinVer): hace falta el historial completo. Publicarlos es otro paso.
   pack:
     name: Paquetes NuGet

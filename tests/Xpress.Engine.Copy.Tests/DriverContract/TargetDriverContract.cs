@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Copy.Testing;
+namespace Xpress.Engine.Copy.Tests;
 
 /// <summary>
 /// Comprueba un driver de destino contra el contrato del motor (<see cref="DriverRule"/>). Sirve con

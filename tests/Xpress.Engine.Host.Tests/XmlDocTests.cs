@@ -23,7 +23,6 @@ public sealed class XmlDocTests
         typeof(CopyEngine).Assembly,
         typeof(DeviceInfo).Assembly,
         typeof(RecycleBin).Assembly,
-        typeof(Xpress.Engine.Copy.Testing.TargetDriverContract).Assembly,
         typeof(XpressEngineHostOptions).Assembly,
     ];
 

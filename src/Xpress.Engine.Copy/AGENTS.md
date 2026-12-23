@@ -31,7 +31,7 @@ English (`EngineOptions.Culture`).
 | All events of the engine | `engine.SubscribeEvents()` |
 | Survive a crash / power loss | `EngineOptions.Storage.JournalPath`, then `engine.Restore(JournalSession.Read(path))` |
 | Attach USB disks automatically (.NET app) | `Xpress.Engine.Devices`: `await using var d = engine.AutoAttach(policy, stopping: appClosing);` with your `IAttachPolicy<TDevice>` (which devices, how each is configured); its notices are the events of `d.Attacher` |
-| A destination that is not a folder (phone, remote PC) | implement `ITargetDriver`; check it with `Xpress.Engine.Copy.Testing.TargetDriverContract` |
+| A destination that is not a folder (phone, remote PC) | implement `ITargetDriver` |
 | A UI that is not .NET | `Xpress.Engine.Host` (HTTP) or the `xpress-engine-server` executable |
 
 ## Rules the engine keeps (you can rely on them)

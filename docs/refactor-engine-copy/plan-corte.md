@@ -39,8 +39,7 @@ explorador entre medias: el orden no puede ser ese.
    Queda partir `MtpPhone` y su driver al pasarlos al contrato nuevo.
 1. `Devices`, `Platform` y `Host` pasan a la API nueva. En la nueva casi todo es asíncrono y los destinos van por id.
 2. `MtpTargetDriver` y `RemoteTargetDriver` pasan al contrato nuevo de driver. Hoy se prueban con un puente (`OldDriver`), que se borra.
-3. El kit para quien escribe un driver: `DriverContract` pasa de las pruebas a `Xpress.Engine.Copy.Testing`.
-4. Las sesiones guardadas del viejo no se leen: se corta sin trabajo pendiente.
+3. Las sesiones guardadas del viejo no se leen: se corta sin trabajo pendiente.
 
 ## Antes de cortar, a mano
 
@@ -57,7 +56,7 @@ La HTTP de hoy no se hereda. La nueva, como pidió:
 - **Vertical slices:** cada función en su carpeta, con su ruta, su petición, su respuesta, su validación y su lógica.
 - **Un contrato bien definido.**
 
-Falta diseñarla y enseñársela antes de escribirla. Propuesta de orden, sin decidir: hacerla antes de pasar la
+Propuesta escrita, sin aprobar: [api-nueva.md](api-nueva.md). No se escribe código hasta que la vea. Propuesta de orden, sin decidir: hacerla antes de pasar la
 demo, para cambiar la demo una sola vez.
 
 ## Menos proyectos (decidido con el usuario el 23-12-2026)
@@ -72,11 +71,11 @@ De 9 proyectos en `src` a 5, antes de pasar la app al motor nuevo. Cada uno, con
 | Hoy | Líneas | Propuesta |
 |---|---|---|
 | `Copy` y `Copy.Next` | 16.982 y 16.708 | Uno: el nuevo toma el nombre cuando el usuario dé por bueno el corte |
-| `Copy.Testing` | 234 | Fuera de `src`: a las pruebas. Los drivers son todos nuestros |
-| `Platform` | 450 | Desaparece: la papelera, al explorador; el pipe de la shell, al servidor |
+| `Copy.Testing` | 234 | **Hecho:** fuera de `src`, a las pruebas del motor viejo. El nuevo tiene ya el suyo en sus pruebas |
+| `Platform` | 450 | Desaparece con el `Server` nuevo: la papelera, al explorador; el pipe de la shell, al servidor. No antes: es del motor viejo y de `Host`, y habría que tocarlo dos veces |
 | `Host` y `Server` | 7.795 y 203 | Uno, `Server`, al hacer la API nueva |
 | `Devices` | 3.565 | Se queda, ordenado en carpetas y revisado |
 | `Explorer` | 4.468 | Se queda |
 | `Observer` | 257 | Se queda aparte: será la base del servicio en segundo plano |
 
-También: `NATIVEAOT-VS-RUST.md` de la raíz, a `docs/`; y borrar lo que quedó de `samples/Xpress.Engine.Copy.Tui` (solo restos de compilar).
+También, hecho: `NATIVEAOT-VS-RUST.md`, a `docs/`, y borrados los restos de `samples/Xpress.Engine.Copy.Tui`.

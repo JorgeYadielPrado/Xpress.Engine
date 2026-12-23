@@ -35,6 +35,7 @@ No se implementan sin pedirlo.
 | Documento | Estado |
 |---|---|
 | [`plan-aot.md`](plan-aot.md) | Opinión sobre NativeAOT; sin cambios pendientes |
+| [`NATIVEAOT-VS-RUST.md`](NATIVEAOT-VS-RUST.md) | El estudio del que sale: seguir en .NET, AOT o Rust |
 | [`plan-deshacer.md`](plan-deshacer.md) | Solo diseño |
 | [`diseno-agente-remoto.md`](diseno-agente-remoto.md) | Borrador; R1 y R3-lite hechos |
 | [`diseno-control-remoto.md`](diseno-control-remoto.md) | Borrador |
@@ -42,8 +43,8 @@ No se implementan sin pedirlo.
 ## Historia
 
 En [`historia/`](historia): el estudio del Copier original (`estudio-copier.html`,
-`estudio-copier-2.md`), el plan con el que nació el motor (`plan-engine.md`), planes ya hechos
-(`plan-pausa.md`) y las maquetas de la app. Sirven para saber por qué algo es así; no describen el
+`estudio-copier-2.md`), el plan con el que nació el motor (`plan-engine.md`) y un plan ya hecho
+(`plan-pausa.md`). Sirven para saber por qué algo es así; no describen el
 código de hoy.
 
 ## Glosario: español ↔ código
@@ -67,7 +68,7 @@ Los textos y la documentación van en español; el código, en inglés.
 | trozo | chunk (`EngineOptions.SharedChunk`, `Read.Isolated(chunk)`) |
 | pequeños (copia directa) | `SmallFileCopy.Direct`, `TargetConfig.SmallFileLimit` |
 | parcial | el fichero `.xpart` (`ITargetPart`, `PartFiles`) |
-| driver (cómo se escribe en un destino) | `ITargetDriver`; el de serie, `FileSystemTargetDriver`; su contrato, `TargetDriverContract` |
+| driver (cómo se escribe en un destino) | `ITargetDriver`; el de serie, `FileSystemTargetDriver` |
 | auto-enganche (activar lo que se enchufa) | `engine.AutoAttach()`, `DeviceAttacher<TDevice>` |
 | estructura (dónde queda lo tirado) | `Structure`, `StructureMode` |
 | Copiar / Diferencias / Espejo / Sincronización | `CopyMode.Copy` / `Differences` / `Mirror` / `Sync` |

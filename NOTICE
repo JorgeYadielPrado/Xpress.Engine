@@ -8,4 +8,3 @@ The engine libraries (src/) depend only on the .NET base class library.
 The samples use third-party software under their own licenses:
 - Tauri (MIT or Apache-2.0), samples/Xpress.Engine.Desktop
 - React (MIT), samples/Xpress.Engine.Desktop
-- Spectre.Console (MIT), samples/Xpress.Engine.Copy.Tui
