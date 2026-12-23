@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Xpress.Engine.Server.Next.Shared;
@@ -10,31 +9,16 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 internal sealed record DeviceChoice(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null, bool? ReadsAhead = null);
 
 /// <summary>Lo elegido para cada dispositivo, por su id: se recuerda al volver a conectarlo.</summary>
-internal sealed class DeviceChoices
+internal sealed class DeviceChoices(CopyFolders folders, IOptions<JsonOptions> json)
 {
-    private readonly string _path;
-    private readonly JsonSerializerOptions _json;
-    private readonly SemaphoreSlim _turn = new(1, 1);
-    private Dictionary<string, DeviceChoice> _all;
+    private readonly JsonStore<Dictionary<string, DeviceChoice>> _all = new(folders.Devices, json.Value.SerializerOptions, saved => new(saved ?? [], StringComparer.OrdinalIgnoreCase));
 
-    public DeviceChoices(CopyFolders folders, IOptions<JsonOptions> json)
+    public DeviceChoice Of(string id) => _all.Current.GetValueOrDefault(id) ?? new DeviceChoice();
+
+    public Task ChangeAsync(string id, Func<DeviceChoice, DeviceChoice> change) => _all.ChangeAsync(now =>
     {
-        (_path, _json) = (folders.Devices, json.Value.SerializerOptions);
-        _all = new(JsonFile.Read<Dictionary<string, DeviceChoice>>(_path, _json) ?? [], StringComparer.OrdinalIgnoreCase);
-    }
-
-    public DeviceChoice Of(string id) => _all.GetValueOrDefault(id) ?? new DeviceChoice();
-
-    public async Task ChangeAsync(string id, Func<DeviceChoice, DeviceChoice> change)
-    {
-        await _turn.WaitAsync();
-        try
-        {
-            var all = new Dictionary<string, DeviceChoice>(_all, StringComparer.OrdinalIgnoreCase) { [id] = change(Of(id)) };
-            if (all[id] == new DeviceChoice()) all.Remove(id);
-            await JsonFile.WriteAsync(_path, all, _json);
-            _all = all;
-        }
-        finally { _turn.Release(); }
-    }
+        var all = new Dictionary<string, DeviceChoice>(now, StringComparer.OrdinalIgnoreCase) { [id] = change(now.GetValueOrDefault(id) ?? new DeviceChoice()) };
+        if (all[id] == new DeviceChoice()) all.Remove(id);
+        return all;
+    });
 }

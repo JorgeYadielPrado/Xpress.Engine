@@ -40,7 +40,7 @@ internal sealed class ServerTexts(Func<CultureInfo> language)
     public string Text(FieldProblem problem) => Text(problem.ToString());
 
     /// <summary>Cualquier otro texto, por su nombre.</summary>
-    public string Text(string name) => Find(name);
+    public string Text(string name, params object[] args) => args.Length == 0 ? Find(name) : string.Format(language(), Find(name), args);
 
     private string Find(string key) => Strings.GetString(key, language()) ?? key;
 

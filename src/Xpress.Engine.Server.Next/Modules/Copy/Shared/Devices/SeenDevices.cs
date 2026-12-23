@@ -22,7 +22,8 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     /// <summary>Por qué no se puede borrar algo de ahí; null, se puede.</summary>
     public Error? RefusesDelete(IEnumerable<string> paths) => paths.Any(p => At(p) is { CanDelete: false }) ? errors.DeleteNotAllowed : null;
 
-    private Device? At(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length);
+    /// <summary>El dispositivo en el que está esa ruta; null, en ninguno conocido.</summary>
+    public Device? At(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length);
 
     /// <summary>Los que hay ahora. De uno que ya no está se olvida lo que le pasaba.</summary>
     public void Found(IReadOnlyList<DeviceInfo> devices)

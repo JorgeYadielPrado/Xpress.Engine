@@ -9,7 +9,7 @@ internal sealed class FakeDevices : IDeviceProvider
 {
     private volatile IReadOnlyList<DeviceInfo> _all = [];
 
-    public DeviceSource Source => new(this, _ => null);
+    public DeviceSource Source => new(List, _ => null);
 
     public IReadOnlyList<DeviceInfo> List() => _all;
 

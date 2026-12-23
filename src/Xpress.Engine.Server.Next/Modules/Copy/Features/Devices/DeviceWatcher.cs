@@ -9,7 +9,7 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 
 /// <summary>Mira cada poco qué hay conectado. Lo que falle en una vuelta no quita la siguiente.</summary>
 internal sealed class DeviceWatcher(
-    DeviceSource source, SeenDevices seen, DeviceAttacher attacher, LostFolders folders, CopyEngine engine, SettingsStore settings, ILogger<DeviceWatcher> log) : BackgroundService
+    DeviceSource source, NetworkShares shares, SeenDevices seen, DeviceAttacher attacher, LostFolders folders, CopyEngine engine, SettingsStore settings, ILogger<DeviceWatcher> log) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(1.5);
 
@@ -42,15 +42,11 @@ internal sealed class DeviceWatcher(
     {
         if (settings.Current.Devices.AutoMount) MountNew();
         if (DeviceProvider.Phones is { } phones) phones.Culture = engine.Culture;
-        return [.. source.Provider.List().Select(AtHome)];
+        return [.. source.List(), .. shares.List(engine.Culture)];
     }
 
     private void MountNew()
     {
         foreach (var failed in _mounter?.MountNew().Where(m => !m.Mounted) ?? []) log.LogWarning("{Device}: {Detail}", failed.Device, failed.Detail);
     }
-
-    /// <summary>El del equipo, en Mac y Linux, es la carpeta del usuario: en «/» no se puede escribir.</summary>
-    private static DeviceInfo AtHome(DeviceInfo device) =>
-        device.IsSystem && !OperatingSystem.IsWindows() ? device with { Root = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) } : device;
 }

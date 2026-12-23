@@ -1,4 +1,6 @@
+using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices;
+using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
@@ -13,6 +15,9 @@ internal sealed record Device(DeviceInfo Info, string Name, DeviceKind Kind, str
 {
     /// <summary>Lo monta el sistema como una carpeta. Un celular, no.</summary>
     public bool IsFolder => DevicePaths.IsFolder(Info.Root);
+
+    /// <summary>El destino que es, si lo es: mejor uno conectado.</summary>
+    public TargetSnapshot? TargetIn(IReadOnlyList<TargetSnapshot> targets) => targets.Where(t => Holds(t.Root)).MaxBy(t => t.IsConnected);
 
     /// <summary>Esa ruta es él o está dentro.</summary>
     public bool Holds(string path) => DevicePaths.WithSeparator(path).StartsWith(DevicePaths.WithSeparator(Info.Root), StringComparison.OrdinalIgnoreCase);

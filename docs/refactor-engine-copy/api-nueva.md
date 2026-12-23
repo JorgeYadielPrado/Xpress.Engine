@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health`, `Devices`, `Explorer`, `Operations`, `Removals` y `Tools`. El contrato está escrito en
+**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health`, `Devices`, `Explorer`, `Operations`, `Removals`, `Tools`, `Favorites`, `Recent` y `Shares`. El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -79,7 +79,7 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 | `PATCH /readers/{id}` | Cuántos ficheros a la vez |
 | `POST /readers/{id}/helpers` · `DELETE /readers/{id}/helpers/{ayuda}` | Otro disco que ayuda a leer |
 | `GET /devices` · `PATCH /devices?id=…` | Los que hay (también van en la foto) y, si uno no se puede usar, por qué; nombre, tipo, oculto, si deja borrar. Se recuerda para cuando vuelva |
-| `GET /shares` · `POST /shares` · `DELETE /shares/{id}` | Carpetas de red |
+| `GET /shares` · `POST /shares` · `DELETE /shares?path=…` | Carpetas de red: cada una es un dispositivo mientras responde |
 
 ### Explorador (`/explorer`)
 
@@ -116,7 +116,8 @@ la foto, y al acabar `GET /{id}` dice qué no se pudo y por qué. `DELETE` sobre
 |---|---|
 | `Settings` | `GET /settings`; `PATCH /settings` con lo que cambia, por grupos: `{ "memory": { "preset": "balanced" } }`. Un `null` vuelve al valor de serie, y contesta si hay que reiniciar para que valga. `GET /settings/memory-presets`: los niveles para este equipo |
 | `Sessions` | `GET /sessions`: la copia sin terminar y las guardadas. `POST /unfinished/continue` · `/unfinished/save`, `DELETE /unfinished`; `POST /sessions/{nombre}/continue`, `DELETE /sessions/{nombre}`. Un dispositivo que vuelve sigue solo |
-| `Favorites` | Favoritos y recientes |
+| `Favorites` | `GET` y `POST /favorites`, `PATCH` y `DELETE /favorites/{id}`; `POST /favorites/{id}/copy`: copia lo que guarda, o copia unas rutas al sitio que guarda |
+| `Recent` | `GET /recent`, `DELETE /recent/{id}`: las últimas tiradas. Repetir una es pedirla otra vez con `POST /copies` |
 | `Network` | Equipos enlazados: código, enlazar, quitar |
 | `ClientPage` | La página para los clientes: encender, apagar, abrir |
 

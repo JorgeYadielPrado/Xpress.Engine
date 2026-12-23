@@ -106,7 +106,7 @@ public sealed class DeviceTests : IDisposable
         var phones = new MtpDeviceProvider(phone, phone) { InfoInterval = TimeSpan.Zero, RetryInterval = TimeSpan.Zero };
         phones.Refresh();
         phone.Put("Fotos/a.jpg", new byte[10]);
-        await using var server = await TestServer.StartAsync(devices: new DeviceSource(phones, root => DeviceSource.PhoneAt(phones, root)));
+        await using var server = await TestServer.StartAsync(devices: new DeviceSource(phones.List, root => DeviceSource.PhoneAt(phones, root)));
         var device = (await UntilAsync(server, d => d[0]!["target"] is not null && d[0]!["ahead"] is not null))[0]!;
         Assert.Equal(("phone", "root"), ((string)device["kind"]!, (string)device["ahead"]!["depth"]!));
         var root = (string)device["root"]!;

@@ -27,5 +27,16 @@
   <data name="OperationNotEnded" xml:space="preserve"><value>Esa operación no ha acabado.</value></data>
   <data name="OperationNotFound" xml:space="preserve"><value>No existe esa operación.</value></data>
   <data name="AccessDenied" xml:space="preserve"><value>El sistema no da permiso para hacerlo.</value></data>
+  <data name="ShareIsAddress" xml:space="preserve"><value>Eso es una dirección: en Windows escribe \\servidor\recurso; en Mac y Linux, móntala antes y elige su carpeta.</value></data>
+  <data name="ShareNotFull" xml:space="preserve"><value>Escribe la ruta completa de la carpeta.</value></data>
+  <data name="ShareIsFile" xml:space="preserve"><value>Eso es un fichero: hace falta una carpeta.</value></data>
+  <data name="ShareExists" xml:space="preserve"><value>Esa carpeta de red ya está añadida.</value></data>
+  <data name="ShareNotFound" xml:space="preserve"><value>Esa carpeta de red no está añadida.</value></data>
+  <data name="FavoriteNotFound" xml:space="preserve"><value>No existe ese favorito.</value></data>
+  <data name="FavoriteEmpty" xml:space="preserve"><value>Falta qué guardar: unas rutas o un dispositivo.</value></data>
+  <data name="FavoritePathMissing" xml:space="preserve"><value>Algo de lo que se quiere guardar ya no está.</value></data>
+  <data name="SeveralPaths" xml:space="preserve"><value>{0} y {1} más</value></data>
+  <data name="FolderOnDevice" xml:space="preserve"><value>{0} en {1}</value></data>
+  <data name="RecentNotFound" xml:space="preserve"><value>Esa copia ya no está entre las recientes.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo inesperado salió mal.</value></data>
 </root>

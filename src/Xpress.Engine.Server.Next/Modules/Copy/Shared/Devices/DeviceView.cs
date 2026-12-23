@@ -26,9 +26,9 @@ internal sealed record DeviceView(
 
     public static DeviceView Of(Device device, IReadOnlyList<TargetSnapshot> targets, FileExplorer explorer)
     {
-        var (info, inside) = (device.Info, targets.Where(t => device.Holds(t.Root)).ToList());
+        var info = device.Info;
         return new DeviceView(info.Id, device.Name, device.Alias, info.Root, info.TotalBytes, info.FreeBytes, info.FileSystem, info.IsSystem,
-            (inside.Find(t => t.IsConnected) ?? inside.FirstOrDefault())?.Id.Value, device.Kind, info.Kind, info.Bus, info.Model, device.Visible, device.CanDelete, device.ReadsAhead,
+            device.TargetIn(targets)?.Id.Value, device.Kind, info.Kind, info.Bus, info.Model, device.Visible, device.CanDelete, device.ReadsAhead,
             explorer.AheadOf(info.Root) is { } ahead ? new AheadNow(ahead.Depth, ahead.Folders, ahead.Pending) : null, device.Problem);
     }
 }

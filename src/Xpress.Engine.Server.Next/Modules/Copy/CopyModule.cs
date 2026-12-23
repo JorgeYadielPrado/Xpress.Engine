@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Explorer;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Explorer;
+using Xpress.Engine.Server.Next.Modules.Copy.Features.Favorites;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Readers;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Sessions;
@@ -35,12 +36,19 @@ internal static class CopyModule
         .AddSingleton<DeviceChoices>()
         .AddSingleton<DeviceNames>()
         .AddSingleton<SeenDevices>()
+        .AddSingleton<NetworkShares>()
+        .AddSingleton<DeviceTargets>()
         .AddSingleton<LostFolders>()
         .AddSingleton<DeviceAttacher>()
         .AddSingleton<DeviceWatcher>()
         .AddHostedService(s => s.GetRequiredService<DeviceWatcher>())
         .AddHostedService<BufferedFallback>()
         .AddSingleton<DropRules>()
+        .AddSingleton<RecentDrops>()
+        .AddSingleton<DropStarter>()
+        .AddSingleton<FavoriteStore>()
+        .AddSingleton<FavoriteViews>()
+        .AddSingleton<NewFavorites>()
         .AddSingleton<RunningOperations>()
         .AddSingleton<OpenFolders>()
         .AddSingleton<SnapshotTaker>()

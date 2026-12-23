@@ -336,7 +336,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultOfStartCopyResponse"
+                  "$ref": "#/components/schemas/ResultOfCopyStarted"
                 }
               }
             }
@@ -1313,6 +1313,247 @@
         }
       }
     },
+    "/v1/copy/favorites": {
+      "post": {
+        "tags": [
+          "Copy/Favorites"
+        ],
+        "summary": "Saves some paths copied often, or a place copied to often.",
+        "operationId": "addFavorite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFavoriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFavoriteView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Copy/Favorites"
+        ],
+        "summary": "The favorites, in their order.",
+        "operationId": "listFavorites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfFavoriteView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/favorites/{id}/copy": {
+      "post": {
+        "tags": [
+          "Copy/Favorites"
+        ],
+        "summary": "Copies what a favorite keeps, or copies some paths to the place it keeps.",
+        "operationId": "copyFavorite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFavoriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfCopyStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/favorites/{id}": {
+      "delete": {
+        "tags": [
+          "Copy/Favorites"
+        ],
+        "summary": "Removes a favorite; what it points to is not touched.",
+        "operationId": "removeFavorite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Copy/Favorites"
+        ],
+        "summary": "Renames a favorite or moves it in the list.",
+        "operationId": "updateFavorite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFavoriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFavoriteView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/health": {
       "get": {
         "tags": [
@@ -2131,6 +2372,68 @@
         }
       }
     },
+    "/v1/copy/recent/{id}": {
+      "delete": {
+        "tags": [
+          "Copy/Recent"
+        ],
+        "summary": "Forgets one of the latest drops; what it copied is not touched.",
+        "operationId": "forgetRecent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/recent": {
+      "get": {
+        "tags": [
+          "Copy/Recent"
+        ],
+        "summary": "The latest drops, newest first.",
+        "operationId": "listRecent",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfListRecentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/removals/preview": {
       "post": {
         "tags": [
@@ -2563,6 +2866,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResultOfListMemoryPresetsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/shares": {
+      "post": {
+        "tags": [
+          "Copy/Shares"
+        ],
+        "summary": "Adds a network folder; it shows up as a device as soon as it answers.",
+        "operationId": "addShare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfShareView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Copy/Shares"
+        ],
+        "summary": "The network folders added, and whether they answer.",
+        "operationId": "listShares",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfShareView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Copy/Shares"
+        ],
+        "summary": "Removes a network folder; nothing in it is touched.",
+        "operationId": "removeShare",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfShareView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
                 }
               }
             }
@@ -4084,6 +4496,38 @@
   },
   "components": {
     "schemas": {
+      "AddFavoriteRequest": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "device": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AddHelperRequest": {
         "required": [
           "folder"
@@ -4131,6 +4575,17 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "AddShareRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
           }
         }
       },
@@ -4312,6 +4767,30 @@
           }
         }
       },
+      "CopyFavoriteRequest": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "paths": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CopyFirstRequest": {
         "required": [
           "ids"
@@ -4432,6 +4911,18 @@
           },
           "explorer": {
             "$ref": "#/components/schemas/ExplorerSettings"
+          }
+        }
+      },
+      "CopyStarted": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -5047,6 +5538,69 @@
           }
         }
       },
+      "FavoriteView": {
+        "required": [
+          "id",
+          "name",
+          "paths",
+          "device",
+          "folder",
+          "isAvailable",
+          "missing",
+          "target",
+          "lastUsed"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "device": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lastUsed": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "FileSettings": {
         "type": "object",
         "properties": {
@@ -5620,6 +6174,29 @@
           "length": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ListRecentResponse": {
+        "required": [
+          "drop",
+          "targets",
+          "isAvailable"
+        ],
+        "type": "object",
+        "properties": {
+          "drop": {
+            "$ref": "#/components/schemas/RecentDrop"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "isAvailable": {
+            "type": "boolean"
           }
         }
       },
@@ -6297,6 +6874,87 @@
           null
         ]
       },
+      "RecentDrop": {
+        "required": [
+          "id",
+          "at",
+          "paths",
+          "targets",
+          "mode",
+          "onlyFiles",
+          "moved"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentTarget"
+            }
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CopyMode"
+          },
+          "onlyFiles": {
+            "type": "boolean"
+          },
+          "moved": {
+            "type": "boolean"
+          },
+          "structure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureMode"
+              }
+            ]
+          },
+          "customFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "into": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecentTarget": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "device": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReconnectTargetRequest": {
         "required": [
           "path"
@@ -6692,6 +7350,37 @@
           }
         }
       },
+      "ResultOfCopyStarted": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CopyStarted"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfCreateFolderResponse": {
         "required": [
           "ok"
@@ -6739,6 +7428,37 @@
               },
               {
                 "$ref": "#/components/schemas/DaySummary"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfFavoriteView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FavoriteView"
               }
             ]
           },
@@ -7063,6 +7783,36 @@
           }
         }
       },
+      "ResultOfListOfFavoriteView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FavoriteView"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListOfGetCheckedFilesResponse": {
         "required": [
           "ok"
@@ -7109,6 +7859,36 @@
             ],
             "items": {
               "$ref": "#/components/schemas/ListNoRoomItem"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfListRecentResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ListRecentResponse"
             }
           },
           "error": {
@@ -7289,6 +8069,36 @@
             ],
             "items": {
               "$ref": "#/components/schemas/RenameStepView"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfShareView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ShareView"
             }
           },
           "error": {
@@ -7797,37 +8607,6 @@
           }
         }
       },
-      "ResultOfStartCopyResponse": {
-        "required": [
-          "ok"
-        ],
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "data": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/StartCopyResponse"
-              }
-            ]
-          },
-          "error": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Error"
-              }
-            ]
-          }
-        }
-      },
       "ResultOfStartRemovalResponse": {
         "required": [
           "ok"
@@ -8004,6 +8783,36 @@
           },
           "restartRequired": {
             "type": "boolean"
+          }
+        }
+      },
+      "ShareView": {
+        "required": [
+          "path",
+          "isConnected",
+          "checkedAt",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "isConnected": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8215,18 +9024,6 @@
           "recycle",
           null
         ]
-      },
-      "StartCopyResponse": {
-        "required": [
-          "id"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
       },
       "StartRemovalResponse": {
         "required": [
@@ -8734,6 +9531,24 @@
           }
         }
       },
+      "UpdateFavoriteRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "index": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "UpdateReaderRequest": {
         "required": [
           "parallel"
@@ -8885,6 +9700,9 @@
       "name": "Copy/Explorer"
     },
     {
+      "name": "Copy/Favorites"
+    },
+    {
       "name": "Copy/Health"
     },
     {
@@ -8906,6 +9724,9 @@
       "name": "Copy/Readers"
     },
     {
+      "name": "Copy/Recent"
+    },
+    {
       "name": "Copy/Removals"
     },
     {
@@ -8913,6 +9734,9 @@
     },
     {
       "name": "Copy/Settings"
+    },
+    {
+      "name": "Copy/Shares"
     },
     {
       "name": "Copy/Targets"

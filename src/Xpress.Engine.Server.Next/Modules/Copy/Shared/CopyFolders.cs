@@ -8,6 +8,14 @@ internal sealed record CopyFolders(string Root)
     /// <summary>Lo elegido para cada dispositivo.</summary>
     public string Devices => Path.Combine(Root, "devices.json");
 
+    /// <summary>Las carpetas de red.</summary>
+    public string Shares => Path.Combine(Root, "shares.json");
+
+    public string Favorites => Path.Combine(Root, "favorites.json");
+
+    /// <summary>Lo último que se copió.</summary>
+    public string Recent => Path.Combine(Root, "recent.json");
+
     /// <summary>Lo que se está copiando: lo escribe el motor.</summary>
     public string Session => Path.Combine(Root, "session.json");
 

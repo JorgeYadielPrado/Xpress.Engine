@@ -1,10 +1,5 @@
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Devices;
-using Xpress.Engine.Explorer;
-using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
-using Xpress.Engine.Server.Next.Modules.Copy.Shared.Settings;
-using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 
@@ -12,7 +7,7 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 /// Hace destino a cada dispositivo visible que aparece. Uno que vuelve se registra otra vez y el motor lo reconoce. Cada uno va
 /// por su cuenta: el que no contesta no retiene a los demás.
 /// </summary>
-internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, SettingsStore settings, DeviceSource source, FileExplorer explorer)
+internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, DeviceTargets targets)
 {
     /// <summary>Lo más que se espera en una vuelta a los que tardan.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
@@ -25,9 +20,9 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Settin
     {
         lock (_refused) _refused.IntersectWith(devices.Select(d => d.Info.Root));
         foreach (var done in _going.Where(g => g.Value.IsCompleted).Select(g => g.Key).ToList()) _going.Remove(done);
-        var targets = (await engine.SnapshotAsync()).Targets.Where(t => t.IsConnected).ToList();
+        var now = (await engine.SnapshotAsync()).Targets;
         foreach (var device in devices)
-            if (device.Visible && !IsRefused(device) && !_going.ContainsKey(device.Info.Root) && !targets.Exists(t => device.Holds(t.Root)))
+            if (device.Visible && !IsRefused(device) && !_going.ContainsKey(device.Info.Root) && device.TargetIn(now) is not { IsConnected: true })
                 _going[device.Info.Root] = Task.Run(() => TryAttachAsync(device));
         await Task.WhenAll(_going.Values).WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
@@ -48,7 +43,7 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Settin
     {
         try
         {
-            await AttachAsync(device);
+            await targets.AttachAsync(device);
             seen.Problem(device.Info.Root, null);
         }
         catch (Exception e)
@@ -64,28 +59,4 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Settin
     /// el sistema aún lista y ya no atiende, y lo que nadie previó. Un disco que no se deja usar, no.
     /// </summary>
     private static bool WillRetry(Device device, Exception e) => !device.IsFolder || e is ReasonException or not (IOException or UnauthorizedAccessException);
-
-    private async Task AttachAsync(Device device)
-    {
-        var info = device.Info;
-        var isolated = device.Kind is DeviceKind.Memory or DeviceKind.Phone;
-        var data = new DeviceData
-        {
-            Kind = isolated ? Xpress.Engine.Copy.Next.DeviceKind.Memory : Xpress.Engine.Copy.Next.DeviceKind.Disk,
-            Identity = Xpress.Engine.Copy.Next.DeviceIdentity.From(info.Identity.Values),
-            Label = info.Label, Model = info.Model, Format = info.FileSystem, TotalBytes = info.TotalBytes,
-        };
-        var config = settings.Current.ForDevice(device.Kind);
-        CopyTarget target;
-        if (device.IsFolder) target = await engine.AddTargetAsync(info.Root, config, data);
-        else
-        {
-            var link = source.LinkTo(info.Root) ?? throw new ReasonException(ReasonCode.TargetDisconnected);
-            target = await engine.AddTargetAsync(link.Driver, config with { WriteMode = WriteMode.Buffered }, data);
-            explorer.Connect(info.Root, link.Files, link.Driver);
-        }
-        target.SetLabels(DeviceLabels.Of(device));
-        if (device.Alias is { } alias) target.SetAlias(alias);
-        await explorer.SetAheadAsync(info.Root, device.ReadsAhead);
-    }
 }

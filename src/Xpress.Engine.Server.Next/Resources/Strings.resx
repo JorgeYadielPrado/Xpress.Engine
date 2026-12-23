@@ -27,5 +27,16 @@
   <data name="OperationNotEnded" xml:space="preserve"><value>That operation has not ended.</value></data>
   <data name="OperationNotFound" xml:space="preserve"><value>There is no such operation.</value></data>
   <data name="AccessDenied" xml:space="preserve"><value>The system does not allow it.</value></data>
+  <data name="ShareIsAddress" xml:space="preserve"><value>That is an address: on Windows write \\server\share; on Mac and Linux, mount it first and choose its folder.</value></data>
+  <data name="ShareNotFull" xml:space="preserve"><value>Write the full path of the folder.</value></data>
+  <data name="ShareIsFile" xml:space="preserve"><value>That is a file: a folder is needed.</value></data>
+  <data name="ShareExists" xml:space="preserve"><value>That network folder is already added.</value></data>
+  <data name="ShareNotFound" xml:space="preserve"><value>That network folder is not added.</value></data>
+  <data name="FavoriteNotFound" xml:space="preserve"><value>There is no such favorite.</value></data>
+  <data name="FavoriteEmpty" xml:space="preserve"><value>Nothing to save: some paths or a device are needed.</value></data>
+  <data name="FavoritePathMissing" xml:space="preserve"><value>Something to be saved is no longer there.</value></data>
+  <data name="SeveralPaths" xml:space="preserve"><value>{0} and {1} more</value></data>
+  <data name="FolderOnDevice" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="RecentNotFound" xml:space="preserve"><value>That copy is no longer among the recent ones.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Something unexpected went wrong.</value></data>
 </root>
