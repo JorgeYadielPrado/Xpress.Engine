@@ -113,6 +113,9 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// </summary>
     public Task<IReadOnlyList<WorkItem>> WorkAsync() => _inbox.AskAsync(new GetWork(Id));
 
+    /// <summary>Lo que su lista tiene en una de sus carpetas («» es la raíz): para enseñarla sin traer la lista entera.</summary>
+    public Task<FolderWork> WorkInAsync(string folder) => _inbox.AskAsync(new GetFolderWork(Id, folder));
+
     /// <summary>Cuántos ficheros tiene su lista de trabajo, sin armarla.</summary>
     public Task<int> WorkCountAsync() => _inbox.AskAsync(new CountWork(Id));
 

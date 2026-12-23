@@ -1,7 +1,7 @@
-# F13 — El corte: qué falta y una decisión pendiente
+# F13 — El corte: qué falta
 
-Escrito el 22-12-2026, mirando todo lo que la app (`Xpress.Engine.Host`) le pide hoy al motor viejo. **Es una propuesta: no hay nada
-hecho ni decidido.**
+Escrito el 22-12-2026, mirando todo lo que la app (`Xpress.Engine.Host`) le pide hoy al motor viejo. **Decidido ese día: la opción A,
+el explorador antes del corte** ([plan-explorador.md](plan-explorador.md)).
 
 ## La copia está
 
@@ -21,7 +21,7 @@ explorador entre medias: el orden no puede ser ese.
 
 ## La decisión
 
-- **A (recomendada). El explorador, antes del corte.** Se adelanta F15 en su parte mínima: lo que la app hace hoy, sin varios paneles ni
+- **A (elegida). El explorador, antes del corte.** Se adelanta F15 en su parte mínima: lo que la app hace hoy, sin varios paneles ni
   nada nuevo. En el viejo ya habla con el motor por una sola interfaz (`IExplorerHost`, 13 métodos), y el nuevo tiene lo que hace falta
   para casi todos: `ChangeAsync` para tocar el disco mientras copia, `RefreshAsync`, `ForgetDeliveredAsync` y `WorkAsync`.
 - **B. La app con los dos motores.** Copia el nuevo y explora el viejo. Se corta antes, pero dos piezas llevarían la cuenta de lo mismo

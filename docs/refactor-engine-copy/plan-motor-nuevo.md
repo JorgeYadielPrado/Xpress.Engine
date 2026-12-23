@@ -551,7 +551,7 @@ pide con `CopyTarget.RefreshAsync` y el motor lo mira él mismo.
 `UnbufferedTests`.
 
 ### F13 — Corte
-**Qué falta y una decisión pendiente (el explorador):** [plan-corte.md](plan-corte.md).
+**Va después de la parte mínima de F15** (decidido el 22-12-2026). Qué falta: [plan-corte.md](plan-corte.md).
 - El Host pasa al motor nuevo con una fachada equivalente a la que usa hoy (los métodos que
   llama, no los 1.114 miembros).
 - `Host.Tests`, `Devices.Tests`, `Platform.Tests` en verde; prueba en la app con copias reales.
@@ -563,6 +563,7 @@ pide con `CopyTarget.RefreshAsync` y el motor lo mira él mismo.
   `openapi.json`, docs y app en el mismo paso. Se planifica en detalle al acabar F13.
 
 ### F15 — El explorador, en su propia librería
+**Lo que la app hace hoy va antes de F13** (decidido el 22-12-2026): [plan-explorador.md](plan-explorador.md).
 `Xpress.Engine.Explorer` (nombre provisional): un explorador de archivos completo y sin interfaz. Usa el motor
 solo por su API pública, por eso va después de F14; el motor no la referencia nunca.
 

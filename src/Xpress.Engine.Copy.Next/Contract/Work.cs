@@ -19,6 +19,16 @@ internal enum WorkState
     NoRoom,
 }
 
+/// <summary>Lo que la lista de trabajo de un destino tiene en una de sus carpetas.</summary>
+/// <param name="Files">Los que van justo ahí, uno por ruta (el último si se copia otra vez).</param>
+/// <param name="Folders">Sus carpetas con algo por copiar o fallido dentro, a cualquier profundidad.</param>
+internal sealed record FolderWork(IReadOnlyList<WorkItem> Files, IReadOnlyList<SubfolderWork> Folders);
+
+/// <summary>Lo que falta dentro de una carpeta.</summary>
+/// <param name="Pending">Ficheros que esperan o se copian.</param>
+/// <param name="Failed">Ficheros que fallaron.</param>
+internal sealed record SubfolderWork(string Name, int Pending, int Failed);
+
 /// <summary>Un fichero que no cupo en un destino.</summary>
 /// <param name="Id">Su fila en la lista de trabajo (para quitarlo).</param>
 /// <param name="Path">Su ruta dentro del destino.</param>

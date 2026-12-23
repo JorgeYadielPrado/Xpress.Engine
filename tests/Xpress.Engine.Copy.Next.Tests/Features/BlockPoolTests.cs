@@ -109,7 +109,7 @@ public sealed class BlockPoolTests
 
         await engine.Copy([Path.Combine(src.Path, "Big")], targets).Completion.WaitAsync(Timeout, Ct);
 
-        Assert.Equal((0, 0), engine.Blocks);
+        Assert.Equal((0, 0), engine.Memory.Blocks);
         Assertions.SameTree(Path.Combine(src.Path, "Big"), Path.Combine(a.Path, "Big"));
         Assertions.SameTree(Path.Combine(src.Path, "Big"), Path.Combine(b.Path, "Big"));
     }

@@ -12,10 +12,10 @@ public sealed class RealDiskTests
 
     private sealed class Own : IDisposable
     {
-        public Own()
+        public Own(string variable = "XPRESS_REAL_DISK")
         {
-            var disk = Environment.GetEnvironmentVariable("XPRESS_REAL_DISK");
-            Assert.SkipWhen(string.IsNullOrEmpty(disk) || !Directory.Exists(disk), "sin XPRESS_REAL_DISK");
+            var disk = Environment.GetEnvironmentVariable(variable);
+            Assert.SkipWhen(string.IsNullOrEmpty(disk) || !Directory.Exists(disk), $"sin {variable}");
             Path = System.IO.Path.Combine(disk!, "xpress-prueba-" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(Path);
         }
@@ -99,6 +99,8 @@ public sealed class RealDiskTests
     [InlineData(true, 0, 2)]
     [InlineData(false, 1_500, 0)]
     [InlineData(false, 0, 2)]
+    [InlineData(true, 6_000, 20)]
+    [InlineData(false, 6_000, 20)]
     public async Task As_fast_as_the_old_engine(bool isolated, int small, int big)
     {
         using var src = new TempDir("src");
@@ -126,6 +128,54 @@ public sealed class RealDiskTests
             Run("sync");   // lo que aún esté en la caché del sistema
             Say($"{(next ? "nuevo" : "viejo")} {(isolated ? "aislado" : "compartido")} {(small > 0 ? $"{small} de 20 KB" : $"{big} de 150 MB")}: {done.TotalSeconds:0.0} s, en el disco {watch.Elapsed.TotalSeconds:0.0} s");
             Assertions.SameTree(show, Path.Combine(to, "Show"));
+        }
+    }
+
+    /// <summary>Un disco rápido y otro lento (<c>XPRESS_SLOW_DISK</c>) a la vez, con los dos motores: cuánto tarda cada uno en tener lo suyo.</summary>
+    [Theory(Explicit = true)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_fast_disk_and_a_slow_one_as_fast_as_the_old_engine(bool isolated)
+    {
+        using var src = new TempDir("src");
+        using var fast = new Own();
+        using var slow = new Own("XPRESS_SLOW_DISK");
+        for (var i = 0; i < 1_000; i++) src.File($"Show/{i / 100:00}/{i:0000}.bin", 20_000, seed: i);
+        for (var i = 0; i < 8; i++) src.File($"Show/big{i}.bin", 150_000_000, seed: 9_000 + i);
+        var show = Path.Combine(src.Path, "Show");
+        foreach (var next in new[] { false, true, true, false })
+        {
+            string[] to = [.. new[] { fast, slow }.Select(d => Directory.CreateDirectory(Path.Combine(d.Path, Guid.NewGuid().ToString("N")[..6])).FullName)];
+            var ended = new TimeSpan[2];
+            var watch = Stopwatch.StartNew();
+            async Task WatchAsync(int which, Func<Task<int>> done)
+            {
+                while (await done() < 1_008) await Task.Delay(50, Ct);
+                ended[which] = watch.Elapsed;
+            }
+            if (next)
+            {
+                await using var engine = CopyEngine.Create();
+                var config = new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared };
+                CopyTarget[] targets = [await engine.AddTargetAsync(to[0], config), await engine.AddTargetAsync(to[1], config)];
+                var job = engine.Copy([show], targets);
+                await Task.WhenAll([job.Completion, .. targets.Select((t, i) => WatchAsync(i, async () => (await t.InventoryAsync()).Files))]).WaitAsync(Timeout, Ct);
+            }
+            else
+            {
+                await using var engine = Copy.CopyEngine.Create();
+                var config = new Copy.TargetConfig { Read = isolated ? Copy.Read.Isolated() : Copy.Read.Shared() };
+                Copy.Target[] targets = [engine.AddTarget(to[0], config), engine.AddTarget(to[1], config)];
+                var job = engine.Copy([show], targets);
+                await Task.WhenAll([job.Completion, .. targets.Select((t, i) => WatchAsync(i, () => Task.FromResult(engine.GetSnapshot().Targets.Single(x => x.Id == t.Id).FilesDone)))]).WaitAsync(Timeout, Ct);
+            }
+            Run("sync");
+            Say($"{(next ? "nuevo" : "viejo")} {(isolated ? "aislado" : "compartido")}: rápido {ended[0].TotalSeconds:0.0} s, lento {ended[1].TotalSeconds:0.0} s, en el disco {watch.Elapsed.TotalSeconds:0.0} s");
+            foreach (var copy in to)
+            {
+                Assertions.SameTree(show, Path.Combine(copy, "Show"));
+                Directory.Delete(copy, recursive: true);
+            }
         }
     }
 

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Xpress.Engine.Copy.Next.Features.Memory;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Pause;
@@ -162,7 +161,7 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// pintar una interfaz cada medio segundo o así.
     /// </summary>
     public async Task<EngineSnapshot> SnapshotAsync() =>
-        (await _parts.Inbox.AskAsync(new TakePhoto()).ConfigureAwait(false)).Build(RamInUse, _parts.Memory.SharedRam, _parts.Faults.Now);
+        (await _parts.Inbox.AskAsync(new TakePhoto()).ConfigureAwait(false)).Build(Memory.InUse, _parts.Memory.SharedRam, _parts.Faults.Now);
 
     /// <summary>Pausa general: todo para en el acto. Al quitarla, cada destino vuelve a lo que tenía.</summary>
     public void PauseAll() => _parts.Inbox.Post(new PauseAll());
@@ -182,31 +181,11 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// </summary>
     public Task<bool> CancelFileAsync(TransferId transfer) => _parts.Inbox.AskAsync(new CancelTransfer(transfer));
 
-    /// <summary>
-    /// La memoria vigente. Su techo (<see cref="MemoryProfile.SharedRam"/>) es el objetivo: el efectivo es
-    /// el del motor creado.
-    /// </summary>
-    public Task<MemoryProfile> MemoryAsync() => _parts.Inbox.AskAsync(new GetMemory());
+    /// <summary>Su memoria: verla y cambiarla.</summary>
+    public EngineMemory Memory => new(_parts.Inbox, _parts.Blocks);
 
-    /// <summary>
-    /// Cambia la memoria en marcha, para lo que empiece después. Un preset se vuelve a resolver para este
-    /// equipo (no se aceptan valores sueltos a medias). Devuelve si el techo cambia y hace falta crear el
-    /// motor de nuevo para tenerlo.
-    /// </summary>
-    public Task<bool> ApplyMemoryAsync(MemoryProfile profile)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-        return _parts.Inbox.AskAsync(new ApplyMemory(MemoryPresets.Checked(profile, _parts.Blocks.Chunk)));
-    }
-
-    /// <summary>RAM de trozos compartidos en uso: leída y aún sin escribir (sin trabajo, 0).</summary>
-    internal long RamInUse => (long)_parts.Blocks.InUse * _parts.Blocks.Chunk;
-
-    /// <summary>Bytes de memoria nativa pedidos al sistema (0 con búferes gestionados o sin trabajo).</summary>
-    internal long NativeLiveBytes => _parts.Blocks.Native ? _parts.Blocks.LiveBytes : 0;
-
-    /// <summary>Búferes de trozos compartidos en uso y guardados (diagnóstico: sin trabajo, los dos a 0).</summary>
-    internal (int InUse, int Idle) Blocks => (_parts.Blocks.InUse, _parts.Blocks.Idle);
+    /// <summary>En qué disco está una ruta completa: su raíz, como en <see cref="Reader"/>. El de uno que no está es donde se montaría.</summary>
+    public string VolumeOf(string path) => _parts.Volumes.RootOf(path);
 
     /// <summary>
     /// Cierra el motor: corta lo que está en marcha (los parciales se quitan), y toda tirada termina con

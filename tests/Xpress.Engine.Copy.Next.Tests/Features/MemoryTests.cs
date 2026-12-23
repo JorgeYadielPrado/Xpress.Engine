@@ -96,7 +96,7 @@ public sealed class MemoryTests
     {
         await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
 
-        Assert.Equal(MemoryPresets.For(MemoryPreset.Basic, MemoryPresets.MachineRam(), Chunk), await engine.MemoryAsync());
+        Assert.Equal(MemoryPresets.For(MemoryPreset.Basic, MemoryPresets.MachineRam(), Chunk), await engine.Memory.ProfileAsync());
     }
 
     [Fact]
@@ -105,10 +105,10 @@ public sealed class MemoryTests
         await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
         var balanced = MemoryPresets.For(MemoryPreset.Balanced, MemoryPresets.MachineRam(), Chunk)!;
 
-        var restart = await engine.ApplyMemoryAsync(balanced);
+        var restart = await engine.Memory.ApplyAsync(balanced);
 
         Assert.Equal(balanced.SharedRam != MemoryPresets.For(MemoryPreset.Basic, MemoryPresets.MachineRam(), Chunk)!.SharedRam, restart);
-        Assert.Equal(balanced, await engine.MemoryAsync());
+        Assert.Equal(balanced, await engine.Memory.ProfileAsync());
     }
 
     [Fact]
@@ -116,10 +116,10 @@ public sealed class MemoryTests
     {
         await using var engine = CopyEngine.Create(new EngineOptions { Memory = new() { Preset = MemoryPreset.Basic } });
 
-        await engine.ApplyMemoryAsync(new MemoryProfile(MemoryPreset.Balanced, MemoryMode.Bounded, 1 * Gb, 256 * Mb, 0, 0, true));
+        await engine.Memory.ApplyAsync(new MemoryProfile(MemoryPreset.Balanced, MemoryMode.Bounded, 1 * Gb, 256 * Mb, 0, 0, true));
 
         // El motor vuelve a resolver Intermedio: no acepta los valores sueltos del cliente.
-        Assert.Equal(MemoryPresets.For(MemoryPreset.Balanced, MemoryPresets.MachineRam(), Chunk), await engine.MemoryAsync());
+        Assert.Equal(MemoryPresets.For(MemoryPreset.Balanced, MemoryPresets.MachineRam(), Chunk), await engine.Memory.ProfileAsync());
     }
 
     [Fact]
@@ -130,14 +130,14 @@ public sealed class MemoryTests
         src.File("Show/a.bin", 3 * 1024 * 1024, seed: 1);
         await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64 * 1024 });
         var target = await engine.AddTargetAsync(dst.Path, new TargetConfig { SmallFiles = SmallFileCopy.Shared });
-        var current = await engine.MemoryAsync();
+        var current = await engine.Memory.ProfileAsync();
 
-        Assert.False(await engine.ApplyMemoryAsync(current with { LimitRam = true, ProcessRam = 128 * 1024 }));
+        Assert.False(await engine.Memory.ApplyAsync(current with { LimitRam = true, ProcessRam = 128 * 1024 }));
         var result = await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion
             .WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Completed);
-        Assert.True((await engine.MemoryAsync()).LimitRam);
+        Assert.True((await engine.Memory.ProfileAsync()).LimitRam);
         Assertions.SameTree(Path.Combine(src.Path, "Show"), Path.Combine(dst.Path, "Show"));
     }
 }

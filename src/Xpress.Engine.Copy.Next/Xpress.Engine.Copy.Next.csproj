@@ -20,6 +20,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Copy.Next.Tests" />
+    <!-- El explorador usa el motor solo por su API (ExplorerArchitectureTests); hasta F14 toda ella es interna. -->
+    <InternalsVisibleTo Include="Xpress.Engine.Explorer" />
+    <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
     <!-- El motor nuevo por la red (NewEngineNetworkTests). -->
     <InternalsVisibleTo Include="Xpress.Engine.Host.Tests" />
   </ItemGroup>

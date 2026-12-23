@@ -130,9 +130,9 @@ internal sealed class NewEngine : IEngineUnderTest
 
     public void SetPriority(TargetRef target, int priority) => ((CopyTarget)target.Handle).SetPriority(priority);
 
-    public long RamInUse => _engine.RamInUse;
+    public long RamInUse => _engine.Memory.InUse;
 
-    public long NativeLiveBytes => _engine.NativeLiveBytes;
+    public long NativeLiveBytes => _engine.Memory.NativeLiveBytes;
 
     public string Name => "new";
 

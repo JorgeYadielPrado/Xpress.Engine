@@ -936,3 +936,21 @@ Una de 64 GB, exFAT, en macOS; orden viejo, nuevo, nuevo, viejo, contando hasta 
 | 2 de 150 MB, compartido | 11,3 y 9,0 s | 17,7 y 9,2 s |
 
 A veces una copia tarda 10-17 s en cualquiera de los dos: es la memoria. Todo quedó idéntico al origen.
+
+## En un SSD, y un SSD con una memoria a la vez (22-12-2026)
+
+SSD de 1 TB por USB, exFAT, en macOS. Dos vueltas de cada motor; todo idéntico al origen.
+
+| Solo el SSD | Nuevo | Viejo |
+|---|---|---|
+| 1.500 de 20 KB, aislado | 2,0-2,1 s | 2,4-2,5 s |
+| 1.500 de 20 KB, compartido | 2,7 s | 2,9-3,0 s |
+| 6.000 de 20 KB y 20 de 150 MB, aislado | 14,6-16,4 s | 16,2-17,1 s |
+| 6.000 de 20 KB y 20 de 150 MB, compartido | 18,6-19,0 s | 21,8-24,2 s |
+
+A la vez, 1.000 de 20 KB y 8 de 150 MB: la memoria no frena al SSD en ninguno.
+
+| | SSD, nuevo | SSD, viejo | Memoria, nuevo | Memoria, viejo |
+|---|---|---|---|---|
+| Aislado | 3,3 s | 3,4-3,6 s | 41,3-45,2 s | 38,7-52,4 s |
+| Compartido | 3,9-4,4 s | 3,9-4,0 s | 39,6 s | 39,6-40,5 s |

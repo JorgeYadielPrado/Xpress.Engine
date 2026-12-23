@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Copy.Next.Features.Planning;
+namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
 /// Orden natural, como el explorador y la suite: «Cap 2» antes que «Cap 10». Los números se comparan

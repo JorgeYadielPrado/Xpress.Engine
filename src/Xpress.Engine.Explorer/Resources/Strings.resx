@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="PathNotFull" xml:space="preserve"><value>'{0}' is not a full path.</value></data>
+  <data name="FolderGone" xml:space="preserve"><value>The folder '{0}' no longer exists.</value></data>
+  <data name="NotConnected" xml:space="preserve"><value>The device is not connected.</value></data>
+  <data name="NoAnswer" xml:space="preserve"><value>The device is not answering.</value></data>
+  <data name="SearchMissing" xml:space="preserve"><value>Type something to search for.</value></data>
+</root>

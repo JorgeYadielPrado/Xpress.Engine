@@ -30,6 +30,7 @@ internal sealed class WorkListFeature(TargetRegistry targets)
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sin trabajo abierto: solo quedaba lo entregado
         routes.Request<GetWork, IReadOnlyList<WorkItem>>((r, _) =>
             _targets.TryGetValue(r.Target, out var work) ? [.. work.Rows.Select(row => row.ToItem())] : []);
+        routes.Request<GetFolderWork, FolderWork>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.In(r.Folder) : new FolderWork([], []));
         routes.Request<CountWork, int>((r, _) => _targets.TryGetValue(r.Target, out var work) ? work.Rows.Count : 0);
         routes.Request<CopyFirst, bool>(OnCopyFirst);
         routes.Request<MoveInWork, bool>(OnMove);

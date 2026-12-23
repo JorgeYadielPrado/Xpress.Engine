@@ -50,6 +50,7 @@ internal sealed class Composition
     /// <summary>Los aparatos que conoce el motor.</summary>
     public required DeviceCatalog Devices { get; init; }
     public required SourceFinder Finder { get; init; }
+    public required IVolumes Volumes { get; init; }
     public required SyncPreview Preview { get; init; }
     public required DiskCheck Disk { get; init; }
     public required Coordinator Coordinator { get; init; }
@@ -170,6 +171,7 @@ internal sealed class Composition
             Language = language,
             Devices = devices,
             Finder = finder,
+            Volumes = volumes,
             Preview = new SyncPreview(probes, scanner, devices, options.CopyEmptyFiles, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, faults.Add),

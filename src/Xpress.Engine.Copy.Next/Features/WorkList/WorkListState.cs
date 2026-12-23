@@ -33,6 +33,35 @@ internal sealed class TargetRows
     /// <summary>La fila más reciente de cada ruta.</summary>
     public Dictionary<string, LinkedListNode<WorkRow>> ByPath { get; } = new(Paths.Comparer);
 
+    /// <summary>Lo de una carpeta: sus ficheros, y cuánto falta en cada una de las de dentro.</summary>
+    public FolderWork In(string folder)
+    {
+        var prefix = folder.Length == 0 ? "" : folder + Path.DirectorySeparatorChar;
+        List<WorkItem> files = [];
+        var inside = new Dictionary<string, (int Pending, int Failed)>(Paths.Comparer);
+        foreach (var (path, node) in ByPath)
+        {
+            if (!path.StartsWith(prefix, Paths.Comparison)) continue;
+            var cut = path.IndexOf(Path.DirectorySeparatorChar, prefix.Length);
+            if (cut < 0)
+            {
+                files.Add(node.Value.ToItem());
+                continue;
+            }
+            var (pending, failed) = node.Value.State switch
+            {
+                WorkState.Queued or WorkState.Copying => (1, 0),
+                WorkState.Failed => (0, 1),
+                _ => (0, 0),
+            };
+            if (pending + failed == 0) continue;
+            var name = path[prefix.Length..cut];
+            var sum = inside.GetValueOrDefault(name);
+            inside[name] = (sum.Pending + pending, sum.Failed + failed);
+        }
+        return new FolderWork(files, [.. inside.Select(i => new SubfolderWork(i.Key, i.Value.Pending, i.Value.Failed))]);
+    }
+
     public void Remove(LinkedListNode<WorkRow> node)
     {
         var row = node.Value;

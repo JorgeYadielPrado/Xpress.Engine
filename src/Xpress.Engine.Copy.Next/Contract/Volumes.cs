@@ -6,6 +6,6 @@ namespace Xpress.Engine.Copy.Next;
 /// </summary>
 internal interface IVolumes
 {
-    /// <summary>La raíz del volumen de una ruta completa.</summary>
+    /// <summary>La raíz del volumen de una ruta completa. La de un disco que no está es donde se montaría.</summary>
     string RootOf(string fullPath);
 }

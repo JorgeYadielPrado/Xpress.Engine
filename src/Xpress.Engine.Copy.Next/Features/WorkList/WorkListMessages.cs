@@ -5,6 +5,9 @@ namespace Xpress.Engine.Copy.Next.Features.WorkList;
 /// <summary>La lista de trabajo de un destino, en su orden.</summary>
 internal sealed record GetWork(TargetId Target) : IRequest<IReadOnlyList<WorkItem>>;
 
+/// <summary>La lista de trabajo de una carpeta de un destino («» es su raíz), resumida: para enseñarla sin traer miles de filas.</summary>
+internal sealed record GetFolderWork(TargetId Target, string Folder) : IRequest<FolderWork>;
+
 /// <summary>Cuántos ficheros tiene la lista de un destino, sin armarla.</summary>
 internal sealed record CountWork(TargetId Target) : IRequest<int>;
 
