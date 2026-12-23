@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Features.Live;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 
 /// <summary>
 /// El canal en vivo: la app lo deja abierto y el servidor le avisa. Lo primero que llega es la foto entera; después, solo

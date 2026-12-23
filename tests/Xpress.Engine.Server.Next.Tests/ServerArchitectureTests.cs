@@ -25,15 +25,25 @@ public sealed partial class ServerArchitectureTests
     [Fact]
     public void No_feature_uses_another()
     {
-        var crossed = Sources.All.Where(f => f.Name != "ServerApp.cs")   // él pone sus servicios
-            .SelectMany(f => FeatureUse().Matches(f.Text).Select(m => (f.Name, Feature: m.Groups[1].Value)))
-            .Where(u => !u.Name.StartsWith($"Features/{u.Feature}/", StringComparison.Ordinal));
+        var crossed = Sources.All.Where(f => !f.Name.EndsWith("Module.cs", StringComparison.Ordinal))   // él pone sus servicios
+            .SelectMany(f => FeatureUse().Matches(f.Text).Select(m => (f.Name, Folder: $"Modules/{m.Groups[1].Value}/Features/{m.Groups[2].Value}/")))
+            .Where(u => !u.Name.StartsWith(u.Folder, StringComparison.Ordinal));
         Assert.Empty(crossed);
     }
 
     [Fact]
+    public void No_module_uses_another_and_the_base_knows_none()
+    {
+        var crossed = Sources.All.Where(f => f.Name != "ServerApp.cs")   // él los monta
+            .SelectMany(f => ModuleUse().Matches(f.Text).Select(m => (f.Name, Folder: $"Modules/{m.Groups[1].Value}/")))
+            .Where(u => !u.Name.StartsWith(u.Folder, StringComparison.Ordinal));
+        Assert.Empty(crossed);
+        Assert.Empty(Sources.All.Where(f => f.Name.StartsWith("Shared/", StringComparison.Ordinal) && f.Text.Contains("using Xpress.Engine.Copy", StringComparison.Ordinal)).Select(f => f.Name));
+    }
+
+    [Fact]
     public void Every_route_is_in_its_feature() =>
-        Assert.Empty(Sources.All.Where(f => RouteUse().IsMatch(f.Text) && !f.Name.StartsWith("Features/", StringComparison.Ordinal)).Select(f => f.Name));
+        Assert.Empty(Sources.All.Where(f => RouteUse().IsMatch(f.Text) && !FeatureFile().IsMatch(f.Name)).Select(f => f.Name));
 
     [Fact]
     public void One_route_per_file_and_no_file_grows()
@@ -48,15 +58,21 @@ public sealed partial class ServerArchitectureTests
         var routes = Sources.All.Where(f => RouteUse().IsMatch(f.Text)).ToList();
         Assert.NotEmpty(routes);
         Assert.Empty(routes.Where(f => !f.Text.Contains(": IEndpoint", StringComparison.Ordinal)).Select(f => f.Name));
-        Assert.Equal(["Features/Live/WatchLive.cs"], routes.Where(f => !ResultUse().IsMatch(f.Text)).Select(f => f.Name));   // un canal, no una respuesta
+        Assert.Equal(["Modules/Copy/Features/Live/WatchLive.cs"], routes.Where(f => !ResultUse().IsMatch(f.Text)).Select(f => f.Name));   // un canal, no una respuesta
     }
 
     [Fact]
     public void Nobody_catches_an_error_nor_answers_in_another_way() =>
         Assert.Empty(Sources.All.Where(f => CatchUse().IsMatch(f.Text)).Select(f => f.Name));
 
-    [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.Features\.(\w+)")]
+    [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.Modules\.(\w+)\.Features\.(\w+)")]
     private static partial Regex FeatureUse();
+
+    [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.Modules\.(\w+)")]
+    private static partial Regex ModuleUse();
+
+    [GeneratedRegex(@"^Modules/\w+/Features/\w+/")]
+    private static partial Regex FeatureFile();
 
     [GeneratedRegex(@"\.Map(Get|Post|Put|Patch|Delete)\(")]
     private static partial Regex RouteUse();

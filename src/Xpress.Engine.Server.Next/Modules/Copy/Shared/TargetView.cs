@@ -1,6 +1,6 @@
 using Xpress.Engine.Copy.Next;
 
-namespace Xpress.Engine.Server.Next.Shared;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
 
 /// <summary>Un destino, como lo ve la app: igual en la lista de destinos y en la foto.</summary>
 /// <param name="Root">Dónde está.</param>

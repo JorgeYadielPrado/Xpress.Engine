@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho:** copiar (`Features/Copies/`) y lo básico de los destinos (`Features/Targets/`: ver, añadir, pausar, seguir, cancelar) y el canal en vivo (`Features/Live/`). El contrato está escrito en
+**Hecho**, en `Modules/Copy/`: copiar (`Features/Copies/`) y lo básico de los destinos (`Features/Targets/`: ver, añadir, pausar, seguir, cancelar) y el canal en vivo (`Features/Live/`). El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -21,7 +21,7 @@ Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.
 1. **Una carpeta por función, un fichero por ruta.** En ese fichero están su ruta, su petición, su respuesta, su validación y su lógica.
 2. **Una función no llama a otra.** Lo que necesitan varias tiene un dueño en `Shared/`, y se le pregunta.
 3. **La API no decide nada de la copia:** traduce, pide al motor o al explorador y contesta.
-4. **Contrato:** todo bajo `/v1`. Tipos con nombre, nunca objetos anónimos ni los del motor (salvo sus listas de opciones, como `mirror` o `sync`). `openapi.json` sale del código,
+4. **Contrato:** todo bajo `/v1`, y lo de copiar bajo `/v1/copy`: el prefijo sale de la carpeta del módulo. Tipos con nombre, nunca objetos anónimos ni los del motor (salvo sus listas de opciones, como `mirror` o `sync`). `openapi.json` sale del código,
    y una prueba falla si cambia sin querer. De él se generan los tipos de la app.
 5. **Una sola respuesta para todo**, el `Result`: `{ ok: true, data }`, o `{ ok: true }` si no hay nada que dar, o
    `{ ok: false, error: { code, message } }`. La app mira `ok` y decide por `code`; `message` es el texto traducido.
@@ -32,6 +32,8 @@ Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.
 7. **Fechas en UTC, tamaños en bytes, tiempos en milisegundos.** El formato lo pone la app.
 
 ## Las rutas
+
+Las de abajo van sin su prefijo: `POST /copies` es `POST /v1/copy/copies`.
 
 ### Seguir lo que pasa
 
@@ -112,21 +114,22 @@ Entre dos equipos se habla por `/agent/v1`, en su puerto con TLS, como hoy. Es o
 ```
 Xpress.Engine.Server/
   Program.cs            arranque, puertos, cierre
-  ServerApp.cs          monta el motor, el JSON, los errores y las features
-  Features/
-    Copies/             StartCopy.cs  GetCopy.cs  AddPaths.cs  CancelCopy.cs  …
-    Targets/            ListTargets.cs  AddTarget.cs  PauseTarget.cs  …
-    Live/  History/  Readers/  Devices/  Shares/  Explorer/  Operations/  Settings/  Sessions/  Favorites/  Network/  ClientPage/
-  Shared/               un dueño por cada cosa que usan varias: el resultado, encontrar las rutas, encontrar un destino
+  ServerApp.cs          monta los módulos, el JSON, el contrato y los errores
+  Modules/
+    Copy/               todo lo de copiar
+      CopyModule.cs     monta lo suyo: el motor, lo que comparten sus funciones y sus errores
+      Features/         Copies/  Targets/  Live/  …: un fichero por ruta
+      Shared/           lo que usan varias de sus funciones: encontrar un destino, cómo se ve, los errores de copiar
+  Shared/               la base, que no sabe de ningún módulo: el resultado, encontrar las rutas, el JSON, el contrato
     Errors/             los manejadores globales y los textos
   Shell/                el pipe de la shell: pide lo mismo que POST /copies
 ```
 
-Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Features/Copies/StartCopy.cs`. Es un `IEndpoint`
+Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Modules/Copy/Features/Copies/StartCopy.cs`. Es un `IEndpoint`
 y el servidor lo encuentra solo al arrancar: añadir una ruta es añadir su fichero. Lo previsto (no existe ese destino) se devuelve
 como `Result`; nadie atrapa excepciones, y las que haya las contestan los manejadores globales de `Shared/Errors/`.
 
-Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, que contesta con `Result`, menos de 100 líneas, una función no usa otra, cada ruta
+Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, que contesta con `Result`, menos de 100 líneas, una función no usa otra ni un módulo a otro, cada ruta
 tiene nombre y dice qué hace, y el contrato no cambia sin querer.
 
 ## Por decidir

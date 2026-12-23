@@ -1,7 +1,7 @@
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Copies;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
 
 /// <summary>Añade rutas a una copia que sigue en marcha: a los mismos destinos y con las mismas opciones.</summary>
 internal sealed class AddPaths : IEndpoint

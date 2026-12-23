@@ -1,7 +1,8 @@
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Features.Targets;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Targets;
 
 /// <summary>Los destinos que hay, y cómo va cada uno.</summary>
 internal sealed class ListTargets : IEndpoint

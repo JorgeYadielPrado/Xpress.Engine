@@ -1,7 +1,7 @@
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Copies;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
 
 /// <summary>
 /// Cancela lo que le queda a una copia en todos sus destinos. Contesta cuando es real: ya no se escribe nada de ella.

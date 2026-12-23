@@ -1,10 +1,10 @@
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Shared.Errors;
+using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Shared;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
 
 /// <summary>Del id de un destino, a él. El único que decide si un destino existe.</summary>
-internal sealed class TargetFinder(CopyEngine engine, ServerTexts texts)
+internal sealed class TargetFinder(CopyEngine engine, CopyErrors errors)
 {
     public async Task<Result<CopyTarget>> FindAsync(int id)
     {
@@ -16,6 +16,6 @@ internal sealed class TargetFinder(CopyEngine engine, ServerTexts texts)
     public async Task<Result<List<CopyTarget>>> FindAsync(IReadOnlyList<int> ids)
     {
         var found = (await engine.TargetsAsync()).Where(t => ids.Contains(t.Id.Value)).ToList();
-        return found.Count == ids.Distinct().Count() ? found : texts.Error(ErrorCode.TargetNotFound);
+        return found.Count == ids.Distinct().Count() ? found : errors.TargetNotFound;
     }
 }

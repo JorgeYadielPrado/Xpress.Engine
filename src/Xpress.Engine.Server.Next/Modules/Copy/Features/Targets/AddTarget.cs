@@ -2,7 +2,7 @@ using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Targets;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Targets;
 
 /// <summary>Añade una carpeta o un disco como destino. Si ya lo era, es el mismo.</summary>
 internal sealed class AddTarget : IEndpoint

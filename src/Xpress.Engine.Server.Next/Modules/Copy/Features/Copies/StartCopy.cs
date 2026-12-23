@@ -1,8 +1,9 @@
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Copies;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
 
 /// <summary>Tira rutas a unos destinos. Vuelve al momento: la copia sigue sola.</summary>
 internal sealed class StartCopy : IEndpoint

@@ -41,12 +41,12 @@ internal sealed class TestServer : IAsyncDisposable
 
     public Task<(int Status, JsonNode? Body)> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path, null);
 
-    public async Task<int> AddTargetAsync(string path) => (int)(await PostAsync("targets", new { path })).Body!["id"]!;
+    public async Task<int> AddTargetAsync(string path) => (int)(await PostAsync("copy/targets", new { path })).Body!["id"]!;
 
     /// <summary>El canal en vivo: cada aviso, según llega.</summary>
     public async IAsyncEnumerable<JsonNode> WatchAsync([EnumeratorCancellation] CancellationToken cancel = default)
     {
-        await using var stream = await _http.GetStreamAsync("live", cancel);
+        await using var stream = await _http.GetStreamAsync("copy/live", cancel);
         await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancel)) yield return JsonNode.Parse(item.Data)!;
     }
 
@@ -54,7 +54,7 @@ internal sealed class TestServer : IAsyncDisposable
     public async Task<JsonNode> FinishedAsync(long copy)
     {
         for (var limit = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < limit; await Task.Delay(20))
-            if ((await GetAsync($"copies/{copy}")).Body is { } now && now["result"] is not null) return now;
+            if ((await GetAsync($"copy/copies/{copy}")).Body is { } now && now["result"] is not null) return now;
         throw new TimeoutException();
     }
 

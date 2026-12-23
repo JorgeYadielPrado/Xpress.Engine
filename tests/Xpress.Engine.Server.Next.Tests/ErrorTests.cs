@@ -15,21 +15,21 @@ public sealed class ErrorTests
         int[] here = [target];
         string[] paths = [dst.Path];
 
-        await FailsAsync(404, "CopyNotFound", "No existe esa copia.", server.GetAsync("copies/99"));
-        await FailsAsync(404, "TargetNotFound", "No existe ese destino.", server.PostAsync("targets/99/pause"));
-        await FailsAsync(404, "TargetNotFound", null, server.PostAsync("copies", new { paths, targets = new[] { target, 99 } }));
-        await FailsAsync(400, "NothingToCopy", null, server.PostAsync("copies", new { paths = Array.Empty<string>(), targets = here }));
-        await FailsAsync(400, "NoTargets", null, server.PostAsync("copies", new { paths, targets = Array.Empty<int>() }));
-        await FailsAsync(400, "InvalidFolderName", null, server.PostAsync("copies", new { paths, targets = here, into = "../fuera" }));
-        await FailsAsync(400, "InvalidRequest", "La petición no es válida.", server.PostAsync("copies", new { targets = here }));
-        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies", new { paths, targets = here, mode = "nada" }));
-        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies", new { paths, targets = here, mode = 1 }));
-        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies"));
-        await FailsAsync(400, "InvalidRequest", null, server.PostTextAsync("copies", "{ roto", "application/json"));
-        await FailsAsync(400, "InvalidRequest", null, server.PostTextAsync("copies", "hola", "text/plain"));
+        await FailsAsync(404, "CopyNotFound", "No existe esa copia.", server.GetAsync("copy/copies/99"));
+        await FailsAsync(404, "TargetNotFound", "No existe ese destino.", server.PostAsync("copy/targets/99/pause"));
+        await FailsAsync(404, "TargetNotFound", null, server.PostAsync("copy/copies", new { paths, targets = new[] { target, 99 } }));
+        await FailsAsync(400, "NothingToCopy", null, server.PostAsync("copy/copies", new { paths = Array.Empty<string>(), targets = here }));
+        await FailsAsync(400, "NoTargets", null, server.PostAsync("copy/copies", new { paths, targets = Array.Empty<int>() }));
+        await FailsAsync(400, "InvalidFolderName", null, server.PostAsync("copy/copies", new { paths, targets = here, into = "../fuera" }));
+        await FailsAsync(400, "InvalidRequest", "La petición no es válida.", server.PostAsync("copy/copies", new { targets = here }));
+        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copy/copies", new { paths, targets = here, mode = "nada" }));
+        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copy/copies", new { paths, targets = here, mode = 1 }));
+        await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copy/copies"));
+        await FailsAsync(400, "InvalidRequest", null, server.PostTextAsync("copy/copies", "{ roto", "application/json"));
+        await FailsAsync(400, "InvalidRequest", null, server.PostTextAsync("copy/copies", "hola", "text/plain"));
         await FailsAsync(404, "RouteNotFound", "Esa ruta no existe.", server.GetAsync("nada"));
-        await FailsAsync(405, "MethodNotAllowed", "Esa ruta no se pide así.", server.DeleteAsync("targets"));
-        await FailsAsync(503, "TargetMissing", null, server.PostAsync("targets", new { path = Path.Combine(dst.Path, "falta") }));
+        await FailsAsync(405, "MethodNotAllowed", "Esa ruta no se pide así.", server.DeleteAsync("copy/targets"));
+        await FailsAsync(503, "TargetMissing", null, server.PostAsync("copy/targets", new { path = Path.Combine(dst.Path, "falta") }));
     }
 
     [Theory]
@@ -43,7 +43,7 @@ public sealed class ErrorTests
     public async Task A_bad_request_says_which_field_is_wrong(string body, string? fields)
     {
         await using var server = await TestServer.StartAsync();
-        var (status, error) = await server.PostTextAsync("copies", body, "application/json");
+        var (status, error) = await server.PostTextAsync("copy/copies", body, "application/json");
         Assert.Equal((400, "InvalidRequest"), (status, (string)error!["code"]!));
         Assert.Equal(fields, error["fields"] is { } wrong ? string.Join(' ', wrong.AsObject().Select(f => $"{f.Key}: {f.Value}")) : null);
     }
@@ -54,7 +54,7 @@ public sealed class ErrorTests
         await using var server = await TestServer.StartAsync(app => app.MapGet("/v1/broken", string () => throw new InvalidOperationException("secreto")));
         await FailsAsync(500, "Unexpected", null, server.GetAsync("broken"));
         Assert.DoesNotContain("secreto", (await server.GetAsync("broken")).Body!.ToJsonString());
-        Assert.Equal(200, (await server.GetAsync("targets")).Status);
+        Assert.Equal(200, (await server.GetAsync("copy/targets")).Status);
     }
 
     private static async Task FailsAsync(int status, string code, string? text, Task<(int Status, System.Text.Json.Nodes.JsonNode? Body)> answer)

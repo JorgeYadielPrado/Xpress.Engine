@@ -1,7 +1,8 @@
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Targets;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Targets;
 
 /// <summary>Cancela todo lo que le falta a un destino. Lo ya copiado se queda.</summary>
 internal sealed class CancelTarget : IEndpoint

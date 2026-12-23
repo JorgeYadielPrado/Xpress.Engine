@@ -2,7 +2,7 @@ using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Copies;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
 
 /// <summary>Cómo va una copia, y cómo acabó.</summary>
 internal sealed class GetCopy : IEndpoint

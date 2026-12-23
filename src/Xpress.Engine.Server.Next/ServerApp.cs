@@ -1,12 +1,12 @@
 using System.Net;
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Features.Copies;
+using Xpress.Engine.Server.Next.Modules.Copy;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
 namespace Xpress.Engine.Server.Next;
 
-/// <summary>Monta el servidor: el motor, el JSON, el contrato, los errores y las rutas.</summary>
+/// <summary>Monta el servidor: los módulos, el JSON, el contrato, los errores y las rutas.</summary>
 internal static class ServerApp
 {
     /// <summary>Un servidor para ese motor, que cierra con él. Solo escucha en este equipo. Puerto 0: uno libre.</summary>
@@ -16,12 +16,10 @@ internal static class ServerApp
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, port));
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services
-            .AddSingleton(_ => engine)   // con factoría: el servidor lo cierra al parar
-            .AddSingleton<RunningCopies>()
-            .AddSingleton<TargetFinder>()
+            .AddCopyModule(engine)
             .AddJsonFormat()
             .AddContract()
-            .AddErrorHandling();
+            .AddErrorHandling(() => engine.Culture);   // el último
 
         var app = builder.Build();
         app.Services.GetRequiredService<CopyEngine>();   // desde ya es suyo: se cierra aunque nadie pida nada

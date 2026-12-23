@@ -5,10 +5,10 @@
     "version": "v1"
   },
   "paths": {
-    "/v1/copies/{id}/paths": {
+    "/v1/copy/copies/{id}/paths": {
       "post": {
         "tags": [
-          "Copies"
+          "Copy/Copies"
         ],
         "summary": "Adds paths to a copy in progress.",
         "operationId": "addPaths",
@@ -77,10 +77,10 @@
         }
       }
     },
-    "/v1/copies/{id}": {
+    "/v1/copy/copies/{id}": {
       "delete": {
         "tags": [
-          "Copies"
+          "Copy/Copies"
         ],
         "summary": "Cancels a copy; answers when nothing of it is being written.",
         "operationId": "cancelCopy",
@@ -120,7 +120,7 @@
       },
       "get": {
         "tags": [
-          "Copies"
+          "Copy/Copies"
         ],
         "summary": "How a copy is going, and how it ended.",
         "operationId": "getCopy",
@@ -159,10 +159,10 @@
         }
       }
     },
-    "/v1/copies": {
+    "/v1/copy/copies": {
       "post": {
         "tags": [
-          "Copies"
+          "Copy/Copies"
         ],
         "summary": "Copies or moves paths to some targets.",
         "operationId": "startCopy",
@@ -210,10 +210,10 @@
         }
       }
     },
-    "/v1/snapshot": {
+    "/v1/copy/snapshot": {
       "get": {
         "tags": [
-          "Live"
+          "Copy/Live"
         ],
         "summary": "How everything is right now.",
         "operationId": "getSnapshot",
@@ -231,10 +231,10 @@
         }
       }
     },
-    "/v1/live": {
+    "/v1/copy/live": {
       "get": {
         "tags": [
-          "Live"
+          "Copy/Live"
         ],
         "summary": "A channel that stays open: the whole picture first, then only what changes.",
         "operationId": "watchLive",
@@ -266,10 +266,10 @@
         }
       }
     },
-    "/v1/targets": {
+    "/v1/copy/targets": {
       "post": {
         "tags": [
-          "Targets"
+          "Copy/Targets"
         ],
         "summary": "Adds a folder or a disk as a target.",
         "operationId": "addTarget",
@@ -318,7 +318,7 @@
       },
       "get": {
         "tags": [
-          "Targets"
+          "Copy/Targets"
         ],
         "summary": "The targets and how each one is going.",
         "operationId": "listTargets",
@@ -336,10 +336,10 @@
         }
       }
     },
-    "/v1/targets/{id}/cancel": {
+    "/v1/copy/targets/{id}/cancel": {
       "post": {
         "tags": [
-          "Targets"
+          "Copy/Targets"
         ],
         "summary": "Cancels what a target has left.",
         "operationId": "cancelTarget",
@@ -378,10 +378,10 @@
         }
       }
     },
-    "/v1/targets/{id}/pause": {
+    "/v1/copy/targets/{id}/pause": {
       "post": {
         "tags": [
-          "Targets"
+          "Copy/Targets"
         ],
         "summary": "Pauses a target; the others go on.",
         "operationId": "pauseTarget",
@@ -420,10 +420,10 @@
         }
       }
     },
-    "/v1/targets/{id}/resume": {
+    "/v1/copy/targets/{id}/resume": {
       "post": {
         "tags": [
-          "Targets"
+          "Copy/Targets"
         ],
         "summary": "Resumes a paused target.",
         "operationId": "resumeTarget",
@@ -1323,13 +1323,13 @@
   },
   "tags": [
     {
-      "name": "Copies"
+      "name": "Copy/Copies"
     },
     {
-      "name": "Live"
+      "name": "Copy/Live"
     },
     {
-      "name": "Targets"
+      "name": "Copy/Targets"
     }
   ]
 }

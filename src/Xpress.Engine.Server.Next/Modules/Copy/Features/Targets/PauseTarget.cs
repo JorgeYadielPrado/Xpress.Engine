@@ -1,7 +1,8 @@
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Features.Targets;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Targets;
 
 /// <summary>Pausa un destino: lo que escribe espera en el mismo byte. Los demás siguen.</summary>
 internal sealed class PauseTarget : IEndpoint

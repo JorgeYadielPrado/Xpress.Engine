@@ -1,13 +1,15 @@
+using System.Globalization;
+
 namespace Xpress.Engine.Server.Next.Shared.Errors;
 
 /// <summary>Pone los manejadores globales: pase lo que pase, la respuesta es un <see cref="Result"/>.</summary>
 internal static class ErrorHandling
 {
-    /// <summary>En este orden: cada uno coge lo suyo y el último, todo lo demás.</summary>
-    public static IServiceCollection AddErrorHandling(this IServiceCollection services) => services
-        .AddSingleton<ServerTexts>()
+    /// <summary>Cada uno coge lo suyo y el último, todo lo demás: va después de los módulos, que ponen los suyos.</summary>
+    /// <param name="language">El idioma de los textos.</param>
+    public static IServiceCollection AddErrorHandling(this IServiceCollection services, Func<CultureInfo> language) => services
+        .AddSingleton(new ServerTexts(language))
         .AddExceptionHandler<BadRequestHandler>()
-        .AddExceptionHandler<EngineErrorHandler>()
         .AddExceptionHandler<UnexpectedErrorHandler>()
         .Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);   // una petición mal hecha también pasa por ellos
 

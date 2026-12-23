@@ -22,7 +22,7 @@ public sealed class LiveTests
         var first = live.Current["snapshot"]!;
         Assert.Equal((dst.Path, 0), ((string)first["targets"]![0]!["root"]!, (int)first["targets"]![0]!["files"]!["total"]!));
 
-        await server.PostAsync("copies", new { paths = new[] { src.File("a.bin", 10), src.File("b.bin", 20) }, targets = new[] { target } });
+        await server.PostAsync("copy/copies", new { paths = new[] { src.File("a.bin", 10), src.File("b.bin", 20) }, targets = new[] { target } });
         List<JsonNode> happened = [];
         JsonNode? last = null;
         while (!happened.Any(h => (string)h["kind"]! == "JobFinished") && await live.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20), Ct))
@@ -33,7 +33,7 @@ public sealed class LiveTests
         Assert.Equal(2, happened.Count(h => (string)h["kind"]! == "FileCompleted"));
         Assert.Contains("a.bin", (string)happened.First(h => (string)h["kind"]! == "FileCompleted")["text"]!);
         Assert.Equal((2, 100d), ((int)last!["targets"]![0]!["files"]!["done"]!, (double)last["targets"]![0]!["percent"]!));
-        Assert.Equal(2, (int)(await server.GetAsync("snapshot")).Body!["targets"]![0]!["files"]!["done"]!);
+        Assert.Equal(2, (int)(await server.GetAsync("copy/snapshot")).Body!["targets"]![0]!["files"]!["done"]!);
     }
 
     [Fact]

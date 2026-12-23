@@ -1,7 +1,7 @@
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Shared;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 
-namespace Xpress.Engine.Server.Next.Features.Live;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 
 /// <summary>Cómo está todo en un instante.</summary>
 /// <param name="IsPaused">La pausa general.</param>

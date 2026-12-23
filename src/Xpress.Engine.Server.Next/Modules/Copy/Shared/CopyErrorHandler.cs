@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Shared.Errors;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
 
 /// <summary>Lo que el motor no acepta o no puede hacer: con su código y su texto.</summary>
-internal sealed class EngineErrorHandler(CopyEngine engine) : IExceptionHandler
+internal sealed class CopyErrorHandler(CopyEngine engine) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception error, CancellationToken cancel)
     {

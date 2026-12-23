@@ -1,7 +1,7 @@
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Features.Live;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 
 /// <summary>La foto una vez, para quien no quiera el canal.</summary>
 internal sealed class GetSnapshot : IEndpoint
