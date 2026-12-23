@@ -3,8 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Pause;
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
 /// <summary>
-/// La tabla de estados de la pausa de un destino (<c>PauseStateTests</c> del motor viejo), sin copiar
-/// nada: cada combinación de pausa en el acto, entre ficheros y general.
+/// La tabla de estados de la pausa de un destino, sin copiar nada: cada combinación de pausa en el acto, entre ficheros y general.
 /// </summary>
 public sealed class PauseRulesTests
 {

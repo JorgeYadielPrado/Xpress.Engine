@@ -11,7 +11,7 @@ using Xpress.Engine.Copy.Next.Features.WorkList;
 namespace Xpress.Engine.Copy.Next.Features.Session;
 
 /// <summary>
-/// La sesión guardada (plan §3.3, «Session»): cuando algo cambia se guarda, como mucho una vez por
+/// La sesión guardada: cuando algo cambia se guarda, como mucho una vez por
 /// <see cref="EngineTimings.JournalDelay"/> (más espaciado si guardarla cuesta), y una última vez al cerrar,
 /// antes de cortar nada. No sabe qué hay que guardar: cada feature apunta lo suyo (<see cref="Collecting"/>).
 /// </summary>

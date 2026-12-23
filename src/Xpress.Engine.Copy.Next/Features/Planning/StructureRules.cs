@@ -1,7 +1,7 @@
 namespace Xpress.Engine.Copy.Next.Features.Planning;
 
 /// <summary>
-/// Dónde queda en el destino cada fichero de lo tirado: la tabla del Copier, modo a modo. Puro: solo
+/// Dónde queda en el destino cada fichero de lo tirado: modo a modo. Puro: solo
 /// opera con rutas.
 /// </summary>
 internal static class StructureRules

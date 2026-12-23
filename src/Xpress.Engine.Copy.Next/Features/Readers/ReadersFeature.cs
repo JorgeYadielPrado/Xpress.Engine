@@ -7,7 +7,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.Readers;
 
 /// <summary>
-/// Cómo se lee cada disco de origen (plan §3.3, «Readers»): en pausa, cuántos ficheros a la vez y qué otros discos le
+/// Cómo se lee cada disco de origen: en pausa, cuántos ficheros a la vez y qué otros discos le
 /// ayudan con otra copia de lo mismo. Solo lleva lo que se pidió; qué se lee y cuándo lo decide el reparto, que
 /// reacciona a <see cref="ReaderChanged"/> y <see cref="HelperHas"/>.
 /// </summary>

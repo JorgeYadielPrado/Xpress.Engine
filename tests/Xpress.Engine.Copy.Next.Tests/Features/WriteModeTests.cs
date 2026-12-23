@@ -12,7 +12,7 @@ public sealed class WriteModeTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // El sistema contesta que sí aunque se le pida mal (el motor viejo en Apple Silicon): se mira la caché.
+    // El sistema contesta que sí aunque se le pida mal (Apple Silicon): se mira la caché.
     [Fact]
     public async Task Without_cache_nothing_stays_in_the_system_cache()
     {

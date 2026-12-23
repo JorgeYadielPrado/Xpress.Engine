@@ -10,8 +10,8 @@ using Xpress.Engine.Copy.Next.Tests.Core;
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
 /// <summary>
-/// Las reglas del reparto (F2), sin disco: qué lecturas y copias se piden y cuándo. Aquí se prueba lo
-/// que el oráculo no puede ver desde fuera: que el origen se lee una vez para todos, que un volumen
+/// Las reglas del reparto, sin disco: qué lecturas y copias se piden y cuándo. Aquí se prueba lo
+/// que los escenarios no pueden ver desde fuera: que el origen se lee una vez para todos, que un volumen
 /// nunca tiene dos lecturas a la vez y que un destino lento no frena a los demás.
 /// </summary>
 public sealed class DispatchTests

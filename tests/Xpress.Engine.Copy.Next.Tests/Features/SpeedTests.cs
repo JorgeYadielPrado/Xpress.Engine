@@ -3,7 +3,7 @@ using Speed = Xpress.Engine.Copy.Next.Features.Progress.TargetSpeed;
 
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
-/// <summary>La velocidad de un destino, sin disco ni reloj. Del motor viejo: <c>SpeedTests</c> y <c>TargetSpeedTests</c>.</summary>
+/// <summary>La velocidad de un destino, sin disco ni reloj.</summary>
 public sealed class SpeedTests
 {
     private const long MB = 1024 * 1024;

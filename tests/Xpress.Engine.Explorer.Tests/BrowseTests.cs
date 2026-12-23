@@ -5,7 +5,7 @@ using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Explorer.Tests;
 
-/// <summary>Ver y buscar. Lo que ya hacía el viejo (<c>ExplorerTests</c>), en los dos; lo nuevo, solo en el nuevo.</summary>
+/// <summary>Ver y buscar.</summary>
 public sealed class BrowseTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
@@ -19,15 +19,15 @@ public sealed class BrowseTests
         return In(src.Path, "Show");
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_the_engine_left_is_told_from_what_was_there(bool next)
+    [Fact]
+    public async Task What_the_engine_left_is_told_from_what_was_there()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         dst.File("Show/viejo.bin", 1_000);
         dst.File("Otra/x.bin", 1_000);
         dst.File("suelto.txt", 10);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await (await explorer.ThrowAsync(Show(src), 4)).WaitAsync(Timeout, Ct);
 
         Assert.Equal([new("Otra", true, 0, "None"), new("Show", true, 0, "None"), new("suelto.txt", false, 10, "None")], await explorer.BrowseAsync());
@@ -39,12 +39,12 @@ public sealed class BrowseTests
             new(In("Show", "viejo.bin"), false, 1_000, "None")], await explorer.BrowseAsync("Show"));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_waits_is_seen_before_it_exists_and_its_folders_count_it(bool next)
+    [Fact]
+    public async Task What_waits_is_seen_before_it_exists_and_its_folders_count_it()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         explorer.Pause();
         var done = await explorer.ThrowAsync(Show(src), 4);
 
@@ -59,32 +59,32 @@ public sealed class BrowseTests
         Assert.All((await explorer.BrowseAsync("Show")).Skip(1), r => Assert.Equal("Delivered", r.State));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task A_leftover_partial_is_seen_and_the_marker_and_the_hidden_are_not(bool next)
+    [Fact]
+    public async Task A_leftover_partial_is_seen_and_the_marker_and_the_hidden_are_not()
     {
         using var dst = new TempDir("dst");
         dst.File("a.mkv.0a1b2c3d.xpart", 1_000);
         dst.File(".oculto", 10);
         dst.File(Assertions.SessionMarker, 0);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         // El motor limpia los parciales suyos solo al copiar: aquí no se ha copiado nada.
         Assert.Equal([new("a.mkv.0a1b2c3d.xpart", false, 1_000, "Partial")], await explorer.BrowseAsync());
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task A_folder_that_is_not_there_is_said(bool next)
+    [Fact]
+    public async Task A_folder_that_is_not_there_is_said()
     {
         using var dst = new TempDir("dst");
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => explorer.BrowseAsync("no está"));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task Searching_takes_every_word_without_case_or_accents(bool next)
+    [Fact]
+    public async Task Searching_takes_every_word_without_case_or_accents()
     {
         using var dst = new TempDir("dst");
         foreach (var name in new[] { "Fotos/Mamá en la Playa.jpg", "Fotos/playa.png", "Fotos/2024/PLAYA_mama 2.jpg", "Otra/mama playa.txt", "Mama/Playa/x.txt" }) dst.File(name, 10);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
 
         var (rows, truncated) = await explorer.SearchAsync("playa MAMÁ", "Fotos");
         Assert.Equal([In("Fotos", "2024", "PLAYA_mama 2.jpg"), In("Fotos", "Mamá en la Playa.jpg")], rows.Select(r => r.Path.Normalize()));

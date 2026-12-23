@@ -8,7 +8,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.History;
 
 /// <summary>
-/// Anota lo que pasó con cada fichero (plan §3.3, «History»). Solo mira: no cambia nada ni nadie depende de él.
+/// Anota lo que pasó con cada fichero. Solo mira: no cambia nada ni nadie depende de él.
 /// </summary>
 internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Language language)
 {

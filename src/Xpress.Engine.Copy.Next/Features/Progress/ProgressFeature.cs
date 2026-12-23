@@ -9,7 +9,7 @@ using Xpress.Engine.Copy.Next.Features.Watchdog;
 namespace Xpress.Engine.Copy.Next.Features.Progress;
 
 /// <summary>
-/// Lo que se ve avanzar (plan §3.3, «Progress»): la velocidad de cada destino, su tiempo de trabajo y lo que tiene en
+/// Lo que se ve avanzar: la velocidad de cada destino, su tiempo de trabajo y lo que tiene en
 /// curso. Y pide la foto del motor, en la que cada feature pone lo suyo. Nadie depende de ella.
 /// </summary>
 internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)

@@ -5,9 +5,8 @@ using Xpress.Engine.Copy.Next.Core;
 namespace Xpress.Engine.Copy.Next.Tests.Architecture;
 
 /// <summary>
-/// Las reglas del diseño, comprobadas: lo que en el motor viejo solo estaba escrito en CLAUDE.md y
-/// dependía de acordarse. Primero se prueba que cada regla detecta su infracción; después, que el
-/// motor no tiene ninguna.
+/// Las reglas del diseño, comprobadas, para no depender de acordarse. Primero se
+/// prueba que cada regla detecta su infracción; después, que el motor no tiene ninguna.
 /// </summary>
 public sealed class ArchitectureTests
 {

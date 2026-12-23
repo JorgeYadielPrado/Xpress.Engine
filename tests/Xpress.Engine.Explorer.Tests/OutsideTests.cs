@@ -5,7 +5,7 @@ using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
 
-/// <summary>Lo que cambian otros programas, con los avisos de verdad del sistema. Las reglas son las del viejo (<c>ExplorerTests</c>: vigilar y lo borrado por fuera).</summary>
+/// <summary>Lo que cambian otros programas, con los avisos de verdad del sistema.</summary>
 [Collection(nameof(Alone))]
 public sealed class OutsideTests(ITestOutputHelper output)
 {

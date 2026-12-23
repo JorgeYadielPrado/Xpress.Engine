@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Next;
 /// <summary>Ajustes del motor. Todo tiene un valor por defecto pensado para un PC modesto.</summary>
 internal sealed record EngineOptions
 {
-    /// <summary>Copiar los ficheros vacíos (0 bytes). Por defecto se omiten, con su razón, como el Copier.</summary>
+    /// <summary>Copiar los ficheros vacíos (0 bytes). Por defecto se omiten, con su razón.</summary>
     public bool CopyEmptyFiles { get; init; }
 
     /// <summary>El idioma de los textos (razones, eventos, errores). Por defecto, el neutro (inglés).</summary>
@@ -154,7 +154,7 @@ internal sealed record EngineServices
     public IDeviceProbe? Devices { get; init; }
 }
 
-/// <summary>Dónde queda en el destino lo que se tira (la tabla del Copier).</summary>
+/// <summary>Dónde queda en el destino lo que se tira.</summary>
 internal enum StructureMode
 {
     /// <summary>Lo tirado, sin lo de encima: una carpeta con su contenido; un fichero solo. Por defecto.</summary>

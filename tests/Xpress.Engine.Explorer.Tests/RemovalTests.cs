@@ -3,7 +3,7 @@ using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
 
-/// <summary>Quitar tirando. Las reglas del viejo (<c>RemoveDroppedTests</c>), en los dos.</summary>
+/// <summary>Quitar tirando. Se va lo tirado, y nada más.</summary>
 public sealed class RemovalTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
@@ -22,13 +22,13 @@ public sealed class RemovalTests
     private static string Left(string folder) => string.Join(' ', Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories)
         .Select(e => Path.GetRelativePath(folder, e).Replace('\\', '/')).Where(e => e != Assertions.SessionMarker).Order(StringComparer.Ordinal));
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_was_thrown_goes_away_with_its_folders_and_can_be_thrown_again(bool next)
+    [Fact]
+    public async Task What_was_thrown_goes_away_with_its_folders_and_can_be_thrown_again()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         var show = Show(src);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
 
         var (seen, remove) = await explorer.PlanRemovalAsync(show);
@@ -42,13 +42,13 @@ public sealed class RemovalTests
         Assert.Equal(3, (await explorer.DeliveredAsync()).Count);
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_is_different_or_someone_elses_stays_and_what_the_system_hides_does_not_keep_a_folder(bool next)
+    [Fact]
+    public async Task What_is_different_or_someone_elses_stays_and_what_the_system_hides_does_not_keep_a_folder()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         var show = Show(src);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
         File.WriteAllBytes(In(dst.Path, "Show", "e3.bin"), new byte[1234]);
         dst.File("Show/T1/.DS_Store", 10);
@@ -61,13 +61,13 @@ public sealed class RemovalTests
         Assert.Equal("Show Show/e3.bin Show/mio.txt", Left(dst.Path));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task The_folder_it_was_dropped_on_stays(bool next)
+    [Fact]
+    public async Task The_folder_it_was_dropped_on_stays()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         var show = Show(src);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
         Directory.CreateDirectory(In(dst.Path, "Docs"));
         TestDisk.MustBeTemporary(dst.Path);
@@ -80,13 +80,13 @@ public sealed class RemovalTests
         Assert.Equal("Docs", Left(dst.Path));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_still_waits_leaves_the_list(bool next)
+    [Fact]
+    public async Task What_still_waits_leaves_the_list()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         var show = Show(src);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         explorer.Pause();
         var done = await explorer.ThrowAsync(show, 3);
         var (seen, remove) = await explorer.PlanRemovalAsync(show);
@@ -98,13 +98,13 @@ public sealed class RemovalTests
         Assert.Equal("", Left(dst.Path));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task A_device_that_is_not_there_is_refused(bool next)
+    [Fact]
+    public async Task A_device_that_is_not_there_is_refused()
     {
         using var src = new TempDir("src");
         var show = Show(src);
         using var dst = new TempDir("dst");
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         TestDisk.MustBeTemporary(dst.Path);
         Directory.Delete(dst.Path, recursive: true);
         for (var i = 0; !(await explorer.PlanRemovalAsync(show)).Seen.Refused; i++)

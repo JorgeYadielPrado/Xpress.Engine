@@ -14,7 +14,7 @@ using Xpress.Engine.Copy.Next.Features.WorkList;
 namespace Xpress.Engine.Copy.Next.Features.Dispatch;
 
 /// <summary>
-/// Decide qué se copia ahora y cómo (plan §3.3, «Pipeline»). Lleva qué espera y qué se copia; cuando algo cambia,
+/// Decide qué se copia ahora y cómo. Lleva qué espera y qué se copia; cuando algo cambia,
 /// da su turno a cada destino que copia por su cuenta (<see cref="TargetTurns"/>) y a cada lector compartido
 /// (<see cref="ReaderTurns"/>).
 /// </summary>

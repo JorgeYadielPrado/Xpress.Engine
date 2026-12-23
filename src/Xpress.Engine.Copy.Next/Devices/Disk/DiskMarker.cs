@@ -5,7 +5,7 @@ namespace Xpress.Engine.Copy.Next;
 /// <summary>
 /// La marca de sesión: un fichero oculto en la raíz del dispositivo con el id de la sesión que le copia.
 /// Reconoce el dispositivo con certeza si se desconecta y vuelve, y que otro dispositivo en su ruta no es
-/// él. Se deja antes del primer fichero y se queda al terminar. El mismo formato que el motor viejo.
+/// él. Se deja antes del primer fichero y se queda al terminar.
 /// </summary>
 internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
 {

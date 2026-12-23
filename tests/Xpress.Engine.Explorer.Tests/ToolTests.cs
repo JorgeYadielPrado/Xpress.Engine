@@ -5,7 +5,7 @@ using Xpress.Engine.Explorer.Tools;
 
 namespace Xpress.Engine.Explorer.Tests;
 
-/// <summary>Las herramientas para muchos archivos. El viejo no las tiene.</summary>
+/// <summary>Las herramientas para muchos archivos.</summary>
 public sealed class ToolTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);

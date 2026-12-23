@@ -9,7 +9,7 @@ using Xpress.Engine.Copy.Next.Features.Watchdog;
 namespace Xpress.Engine.Copy.Next.Features.Failures;
 
 /// <summary>
-/// Qué pasa cuando un intento falla (plan §3.3, «Failures»). Un error definitivo falla ya. Con los demás, antes de cobrar un intento se
+/// Qué pasa cuando un intento falla. Un error definitivo falla ya. Con los demás, antes de cobrar un intento se
 /// mira de quién es la culpa: del origen, si se fue (<see cref="LostSources"/>); del destino, si se desconectó, y entonces el fichero
 /// espera a que vuelva sin gastar nada. Si los dos están, gasta un intento y se reintenta tras su espera
 /// (<see cref="CopyOptions.RetryDelays"/>), hasta <see cref="CopyOptions.Retries"/> veces y una más al final

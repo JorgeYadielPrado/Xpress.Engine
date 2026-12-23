@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
     <Project Path="src/Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
     <Project Path="src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
     <Project Path="src/Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />

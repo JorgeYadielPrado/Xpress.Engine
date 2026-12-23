@@ -8,7 +8,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.WorkList;
 
 /// <summary>
-/// La lista de trabajo de cada destino (plan §3.3, «WorkList»): lo que espera, lo que se copia, lo que ya
+/// La lista de trabajo de cada destino: lo que espera, lo que se copia, lo que ya
 /// está y lo fallido, en el orden en que se encoló. Cancelar saca el fichero de la lista. Es dueña del
 /// orden que ve el usuario; el reparto se entera de «copiar primero» por <see cref="MovedFirst"/>.
 /// </summary>

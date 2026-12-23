@@ -10,7 +10,7 @@ internal enum MemoryMode
     Throughput,
 
     /// <summary>
-    /// Como el Copier: si el fichero cabe en la RAM libre (y no se limita la RAM) va entero al carril;
+    /// Si el fichero cabe en la RAM libre (y no se limita la RAM) va entero al carril;
     /// si no, el carril tiene sitio para <see cref="MemoryOptions.ProcessRam"/> +
     /// <see cref="MemoryOptions.ExtraRam"/> y el lector espera al destino más lento. RAM predecible. Por defecto.
     /// </summary>

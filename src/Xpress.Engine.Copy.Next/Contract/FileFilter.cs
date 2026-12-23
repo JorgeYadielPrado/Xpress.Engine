@@ -14,7 +14,7 @@ internal interface IFileFilter
 }
 
 /// <summary>
-/// El de serie, como el motor viejo: se salta lo oculto y lo del sistema (<c>Thumbs.db</c>, <c>desktop.ini</c>,
+/// El de serie: se salta lo oculto y lo del sistema (<c>Thumbs.db</c>, <c>desktop.ini</c>,
 /// <c>.DS_Store</c>, los <c>._nombre</c> de macOS…), ficheros y carpetas.
 /// </summary>
 internal sealed class HiddenAndSystemFilter : IFileFilter

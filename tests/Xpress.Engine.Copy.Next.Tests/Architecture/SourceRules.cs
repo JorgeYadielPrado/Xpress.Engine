@@ -23,8 +23,7 @@ internal sealed record SourceFile(string Path, string Text)
 }
 
 /// <summary>
-/// Las reglas de diseño del motor nuevo que se pueden comprobar leyendo el código
-/// (docs/refactor-engine-copy/plan-motor-nuevo.md, §3.8). Devuelven las infracciones con su sitio.
+/// Las reglas de diseño del motor que se pueden comprobar leyendo el código. Devuelven las infracciones con su sitio.
 /// </summary>
 internal static partial class SourceRules
 {

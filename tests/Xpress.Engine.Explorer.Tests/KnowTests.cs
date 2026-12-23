@@ -5,8 +5,7 @@ using Xpress.Engine.Explorer.Devices;
 namespace Xpress.Engine.Explorer.Tests;
 
 /// <summary>
-/// Lo que se sabe sin volver a mirar. Las reglas son las del viejo (<c>ExplorerTests</c>: índice, explorador virtual, carpetas que se saltan);
-/// allí iban por destino, aquí valen para cualquier disco.
+/// Lo que se sabe sin volver a mirar. Vale para cualquier disco, no solo los destinos.
 /// </summary>
 public sealed class KnowTests
 {

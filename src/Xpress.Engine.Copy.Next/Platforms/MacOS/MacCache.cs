@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Next.Platforms.MacOS;
 /// Que lo escrito en un fichero no se quede en la caché del sistema (<c>F_NOCACHE</c>).
 /// <para>
 /// <c>fcntl</c> tiene un número variable de argumentos, y en Apple Silicon esos van por la pila, no por los registros.
-/// Declararla con tres enteros compila y contesta que sí, pero no apaga nada: lo hace el motor viejo, y sus ficheros se quedan
+/// Declararla con tres enteros compila y contesta que sí, pero no apaga nada: los ficheros se quedan
 /// enteros en la caché (medido con <c>mincore</c>, 22-12-2026). Por eso aquí se llenan antes los ocho registros.
 /// </para>
 /// </summary>

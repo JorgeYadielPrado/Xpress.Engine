@@ -2,10 +2,7 @@ using static Xpress.Engine.Copy.Next.Tests.Phones.PhoneKit;
 
 namespace Xpress.Engine.Copy.Next.Tests.Phones;
 
-/// <summary>
-/// Un celular como destino: no es una carpeta, hace una sola cosa a la vez, no guarda la fecha y se quita sin avisar. Del motor viejo:
-/// <c>TargetDriverTests</c>, <c>PhoneSessionTests</c> y <c>MtpRootTests</c>, con el mismo celular de mentira.
-/// </summary>
+/// <summary>Un celular como destino: no es una carpeta, hace una sola cosa a la vez, no guarda la fecha y se quita sin avisar.</summary>
 public sealed class PhoneTests
 {
     private const string Address = "mtp://C541A071/SID-%7B10001%7D/";

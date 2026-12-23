@@ -14,8 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />
-    <!-- El motor viejo: su explorador es el oráculo. Se quita en el corte. -->
-    <ProjectReference Include="../../src/Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/TestFiles.cs" Link="TestFiles.cs" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/ExFatDisk.cs" Link="ExFatDisk.cs" />
     <!-- El celular de mentira y su driver, y el aparato del explorador que lo junta el servidor. -->

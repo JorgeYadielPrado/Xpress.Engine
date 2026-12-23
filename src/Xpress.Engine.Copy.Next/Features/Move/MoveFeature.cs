@@ -9,7 +9,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.Move;
 
 /// <summary>
-/// Mover (plan §3.3, «Move»): lleva por cada origen a qué destinos va, y lo quita cuando todos lo tienen y
+/// Mover: lleva por cada origen a qué destinos va, y lo quita cuando todos lo tienen y
 /// nadie más lo va a leer (<see cref="MoveRules"/>). Primero se comprueba y se asegura en el disco; justo
 /// antes de quitarlo se vuelve a decidir, por si alguien empezó a leerlo. Ante la duda, se queda.
 /// </summary>

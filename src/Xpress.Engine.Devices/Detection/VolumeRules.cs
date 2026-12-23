@@ -10,7 +10,7 @@ internal static class VolumeRules
     public static bool IsNetwork(string format) => NetworkFormats.Contains(format);
 
     /// <summary>
-    /// Un disco USB o Thunderbolt: medio extraíble o menos de 64 GB es memoria, como en el Copier. Es el único sitio donde cuenta el tamaño: hay
+    /// Un disco USB o Thunderbolt: medio extraíble o menos de 64 GB es memoria. Es el único sitio donde cuenta el tamaño: hay
     /// memorias que se presentan como disco fijo y el bus no las distingue.
     /// </summary>
     public static DeviceKind PortableKind(bool removable, long totalBytes) => removable || totalBytes < SmallDisk ? DeviceKind.Memory : DeviceKind.External;

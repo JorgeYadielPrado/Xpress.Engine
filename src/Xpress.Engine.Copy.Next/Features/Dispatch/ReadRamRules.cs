@@ -7,7 +7,7 @@ internal sealed record ReadPlan(int Budget, IReadOnlyList<int> Lanes);
 
 /// <summary>
 /// Cuánta RAM toma una lectura compartida, decidido antes de empezarla. Una lectura no empieza si no cabe:
-/// así nunca se queda a medias esperando RAM que tiene otra lectura (el motor viejo se colgaba ahí con
+/// así nunca se queda a medias esperando RAM que tiene otra lectura (se colgaría ahí con
 /// dos orígenes y el techo lleno). Puro: sin E/S ni hora.
 /// <list type="bullet">
 /// <item><b>Lo mínimo</b> para no frenar: el carril más grande (la RAM de su destino más la extra) más el

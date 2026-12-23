@@ -4,7 +4,7 @@ using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Explorer.Tests;
 
-/// <summary>Lo que se lee por adelantado, por tipo de dispositivo. Las reglas del viejo (<c>ExplorerTests</c>, lo del índice).</summary>
+/// <summary>Lo que se lee por adelantado, por tipo de dispositivo.</summary>
 public sealed class AheadTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

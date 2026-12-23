@@ -13,7 +13,7 @@ using Xpress.Engine.Copy.Next.Features.WorkList;
 namespace Xpress.Engine.Copy.Next.Features.NoRoom;
 
 /// <summary>
-/// «No caben» (plan §3.3): sabe el espacio de cada destino y corta en orden lo que no cabe de cada lote que entra
+/// «No caben»: sabe el espacio de cada destino y corta en orden lo que no cabe de cada lote que entra
 /// (<see cref="NoRoomRules"/>). Lo cortado espera en la lista de su destino, que no es un fallo, y vuelve a
 /// planificarse a mano o solo, cuando cabe el primero.
 /// </summary>

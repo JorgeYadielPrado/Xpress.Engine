@@ -3,8 +3,7 @@ using Xpress.Engine.Copy.Next.Features.Pipeline;
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
 /// <summary>
-/// Los búferes de los trozos compartidos: se reutilizan mientras se copia y se sueltan sin trabajo
-/// (PerformanceTests.Block_buffers_are_reused_during_the_copy_and_released_when_idle del motor viejo).
+/// Los búferes de los trozos compartidos: se reutilizan mientras se copia y se sueltan sin trabajo.
 /// </summary>
 public sealed class BlockPoolTests
 {

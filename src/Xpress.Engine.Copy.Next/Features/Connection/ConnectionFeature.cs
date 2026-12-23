@@ -7,7 +7,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.Connection;
 
 /// <summary>
-/// Si cada destino está (plan §3.3, «Connection»). Una sola sonda por destino, nunca una por fichero:
+/// Si cada destino está. Una sola sonda por destino, nunca una por fichero:
 /// la vuelta periódica (<see cref="EngineTimings.TargetWatchEvery"/>) mira si siguen ahí y si volvieron
 /// los desconectados; tras un error, una vigilancia corta (<see cref="EngineTimings.DeviceProbeWindow"/>)
 /// dice si fue una desconexión. Desconectado, el destino para (como una pausa) y sus ficheros esperan sin

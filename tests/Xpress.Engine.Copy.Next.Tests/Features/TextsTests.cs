@@ -5,10 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
-/// <summary>
-/// Los textos del motor y su idioma. Del motor viejo: <c>LocalizationTests</c>. Que no haya literales en el código lo
-/// mira el de Host sobre todo <c>src/</c>.
-/// </summary>
+/// <summary>Los textos del motor y su idioma. Que no haya literales en el código lo miran las pruebas del servidor sobre todo <c>src/</c>.</summary>
 public sealed class TextsTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

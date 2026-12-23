@@ -12,7 +12,7 @@ internal sealed class DiskWriter(IDiskFiles system, IIoErrors errors) : IDeviceW
     private readonly PartFolders _folders = new(system);
 
     /// <summary>
-    /// Asíncrono, como el motor viejo: en macOS, con tres destinos a la vez, escribir con el manejador síncrono iba al
+    /// Asíncrono: en macOS, con tres destinos a la vez, escribir con el manejador síncrono iba al
     /// doble de tiempo (medido en F2, <c>SpeedComparisonTests</c>).
     /// </summary>
     public IPart Start(string destination, long length, WriteMode mode, DateTime lastWriteUtc = default)

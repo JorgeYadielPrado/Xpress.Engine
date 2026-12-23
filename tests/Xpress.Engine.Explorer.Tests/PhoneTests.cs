@@ -9,8 +9,7 @@ using static Xpress.Engine.Copy.Next.Tests.Phones.PhoneKit;
 namespace Xpress.Engine.Explorer.Tests;
 
 /// <summary>
-/// Un celular en el explorador, con el driver MTP de verdad sobre un teléfono de mentira. Las reglas del viejo (<c>MtpTargetDriverTests</c>, lo que es
-/// del explorador, y <c>PhoneExplorerTests</c>).
+/// Un celular en el explorador, con el driver MTP de verdad sobre un teléfono de mentira.
 /// </summary>
 public sealed class PhoneTests
 {

@@ -8,7 +8,7 @@ using Xpress.Engine.Copy.Next.Features.Transfers;
 namespace Xpress.Engine.Copy.Next.Features.Sync;
 
 /// <summary>
-/// Diferencias, espejo y sincronizar (plan §3.3, «Sync»): cuando le toca a la tirada, en cada destino primero
+/// Diferencias, espejo y sincronizar: cuando le toca a la tirada, en cada destino primero
 /// se mueve y se borra (<see cref="SyncRules"/>) y luego se encola lo que falte. Un destino que no se puede
 /// tocar con seguridad (el origen no se vio entero, el alcance sería su raíz) no se toca en absoluto.
 /// </summary>

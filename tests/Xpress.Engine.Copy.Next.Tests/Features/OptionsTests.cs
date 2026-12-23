@@ -3,8 +3,7 @@ using System.Globalization;
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
 /// <summary>
-/// Valores por defecto y validación de las opciones de F1 (de CopyTests.Defaults_match_the_design y
-/// StructureTests del motor viejo). Lo de memoria, trozos y reintentos llega con su fase.
+/// Valores por defecto y validación de las opciones.
 /// </summary>
 public sealed class OptionsTests
 {

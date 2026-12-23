@@ -6,8 +6,8 @@ using static Xpress.Engine.Copy.Next.Tests.Phones.PhoneKit;
 namespace Xpress.Engine.Copy.Next.Tests.Phones;
 
 /// <summary>
-/// El driver MTP de verdad, el que habla con un celular en Windows, con el motor nuevo: debajo hay un teléfono de mentira que contesta
-/// como Windows (<see cref="FakeMtpPhone"/>). Del motor viejo: <c>MtpTargetDriverTests</c>, lo que es de copiar.
+/// El driver MTP de verdad, el que habla con un celular en Windows: debajo hay un teléfono de mentira que contesta
+/// como Windows (<see cref="FakeMtpPhone"/>).
 /// </summary>
 public sealed class RealPhoneDriverTests
 {

@@ -1,8 +1,8 @@
 namespace Xpress.Engine.Copy.Next.Tests.Features;
 
 /// <summary>
-/// Los niveles de memoria y sus valores (<c>MemoryPresetTests</c> del motor viejo): se resuelven para la RAM
-/// del equipo, Básico e Intermedio mandan sobre los valores sueltos, y se cambian en marcha.
+/// Los niveles de memoria y sus valores: se resuelven para la RAM del equipo, Básico e Intermedio mandan sobre los valores sueltos, y se
+/// cambian en marcha.
 /// </summary>
 public sealed class MemoryTests
 {

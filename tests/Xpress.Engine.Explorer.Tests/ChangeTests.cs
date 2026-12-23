@@ -3,7 +3,7 @@ using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
 
-/// <summary>Crear, cambiar de nombre y borrar. Lo que ya hacía el viejo, en los dos.</summary>
+/// <summary>Crear, cambiar de nombre y borrar.</summary>
 public sealed class ChangeTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
@@ -16,12 +16,12 @@ public sealed class ChangeTests
         return In(src.Path, "Show");
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task A_new_folder_and_a_new_name(bool next)
+    [Fact]
+    public async Task A_new_folder_and_a_new_name()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await (await explorer.ThrowAsync(Show(src), 3)).WaitAsync(Timeout, Ct);
 
         Assert.Equal("Serie", await explorer.RenameAsync("Show", "Serie"));
@@ -41,24 +41,24 @@ public sealed class ChangeTests
         Assert.Equal(50_000, new FileInfo(In(dst.Path, "Serie", "e2.bin")).Length);
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task Only_the_case_of_a_name_can_change(bool next)
+    [Fact]
+    public async Task Only_the_case_of_a_name_can_change()
     {
         using var dst = new TempDir("dst");
         dst.File("show/a.bin", 10);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await explorer.RenameAsync("show", "SHOW");
         await explorer.RenameAsync(In("SHOW", "a.bin"), "A.bin");
         Assert.Equal(["SHOW"], Directory.GetDirectories(dst.Path).Select(Path.GetFileName));
         Assert.Equal(["A.bin"], Directory.GetFiles(In(dst.Path, "SHOW")).Select(Path.GetFileName));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_is_deleted_stops_counting_and_can_be_copied_again(bool next)
+    [Fact]
+    public async Task What_is_deleted_stops_counting_and_can_be_copied_again()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         await (await explorer.ThrowAsync(Show(src), 3)).WaitAsync(Timeout, Ct);
 
         // Lo que ya no estaba no es un fallo, ni cuenta como borrado.
@@ -73,20 +73,19 @@ public sealed class ChangeTests
         Assert.False(Directory.Exists(In(dst.Path, "Show")));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_is_being_copied_is_not_touched(bool next)
+    [Fact]
+    public async Task What_is_being_copied_is_not_touched()
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         explorer.Pause();
         var done = await explorer.ThrowAsync(Show(src), 3);
         dst.File("Show/viejo.bin", 10);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.RenameAsync("Show", "Otra"));
-        // El viejo lanza; el nuevo borra por detrás y lo dice en el resultado.
-        if (next) Assert.Equal(["Show"], (await explorer.DeleteAsync(["Show"])).Failed);
-        else await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DeleteAsync(["Show"]));
+        // Se borra por detrás, y se dice en el resultado.
+        Assert.Equal(["Show"], (await explorer.DeleteAsync(["Show"])).Failed);
         Assert.True(File.Exists(In(dst.Path, "Show", "viejo.bin")));
         Assert.Equal(1, (await explorer.DeleteAsync([In("Show", "viejo.bin")])).Files);   // lo de al lado, sí
 
@@ -95,8 +94,8 @@ public sealed class ChangeTests
         Assert.Equal(3, (await explorer.DeliveredAsync()).Count);
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task The_folders_left_empty_go_too_up_to_the_open_one(bool next)
+    [Fact]
+    public async Task The_folders_left_empty_go_too_up_to_the_open_one()
     {
         using var dst = new TempDir("dst");
         dst.File("a/b/c/solo.bin", 1_000);
@@ -104,7 +103,7 @@ public sealed class ChangeTests
         dst.File("x/y/uno.bin", 1_000);
         dst.File("x/otro.bin", 1_000);
         dst.File("m/n/o/p.bin", 1_000);
-        await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+        await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
 
         Assert.Empty((await explorer.DeleteAsync([In("a", "b", "c", "solo.bin"), In("x", "y", "uno.bin")])).Failed);
         Assert.Empty((await explorer.DeleteAsync([In("m", "n", "o", "p.bin")], open: In("m", "n"))).Failed);
@@ -112,8 +111,8 @@ public sealed class ChangeTests
         Assert.True(File.Exists(In(dst.Path, "x", "otro.bin")));
     }
 
-    [Theory, ClassData(typeof(Explorers))]
-    public async Task What_will_not_go_does_not_hold_back_the_rest(bool next)
+    [Fact]
+    public async Task What_will_not_go_does_not_hold_back_the_rest()
     {
         if (OperatingSystem.IsWindows()) Assert.Skip("Sin permisos POSIX para que no se deje");
         else
@@ -126,7 +125,7 @@ public sealed class ChangeTests
             File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
             try
             {
-                await using var explorer = await Explorers.CreateAsync(next, dst.Path);
+                await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 var done = await explorer.DeleteAsync(["Show"]);
                 Assert.Equal(2, done.Files);

@@ -1,15 +1,13 @@
 using System.Diagnostics;
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Tests.Core;
-using Old = Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Copy.Next.Tests.Performance;
 
 /// <summary>
-/// La puerta de F0 (plan §3.7): el coordinador único no puede ser el cuello de botella. Se compara su
-/// capacidad (transferencias por segundo con el ciclo de mensajes que tendrá cada fichero) con lo que
-/// el motor viejo copia de verdad con muchos ficheros pequeños, el caso que más mensajes genera. Tiene
-/// que sobrar holgura de sobra: si no, plan B (las mismas reglas bajo un candado).
+/// El coordinador único no puede ser el cuello de botella. Se compara su capacidad (transferencias por segundo con el
+/// ciclo de mensajes que tendrá cada fichero) con lo que el motor copia de verdad con muchos ficheros pequeños, el caso que más
+/// mensajes genera. Tiene que sobrar holgura de sobra.
 /// </summary>
 public sealed class CoordinatorGateTests(ITestOutputHelper output)
 {
@@ -66,14 +64,14 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
     [Fact]
     public async Task The_coordinator_has_far_more_capacity_than_a_real_copy_of_small_files()
     {
-        var copyRate = await MeasureOldEngineAsync();
+        var copyRate = await MeasureCopyAsync();
         var coordinatorRate = await MeasureCoordinatorAsync();
         var headroom = coordinatorRate / copyRate;
 
-        output.WriteLine($"Motor viejo, pequeños a 3 destinos: {copyRate:N0} transferencias/s");
+        output.WriteLine($"Copia real, pequeños a 3 destinos: {copyRate:N0} transferencias/s");
         output.WriteLine($"Coordinador, ciclo completo por transferencia: {coordinatorRate:N0} transferencias/s");
         output.WriteLine($"Holgura: {headroom:N1}x (mínimo {RequiredHeadroom}x)");
-        Assert.True(headroom >= RequiredHeadroom, $"Holgura {headroom:N1}x < {RequiredHeadroom}x: plan B (reglas bajo un candado).");
+        Assert.True(headroom >= RequiredHeadroom, $"Holgura {headroom:N1}x < {RequiredHeadroom}x.");
     }
 
     /// <summary>Transferencias por segundo del coordinador: 50.000 ficheros a 3 destinos, desde 4 hilos.</summary>
@@ -109,8 +107,8 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
         return files * targets / elapsed.TotalSeconds;
     }
 
-    /// <summary>Transferencias por segundo del motor viejo copiando de verdad ficheros pequeños a 3 destinos.</summary>
-    private static async Task<double> MeasureOldEngineAsync()
+    /// <summary>Transferencias por segundo del motor copiando de verdad ficheros pequeños a 3 destinos.</summary>
+    private static async Task<double> MeasureCopyAsync()
     {
         const int files = 3_000;
         using var src = new TempDir("src");
@@ -119,9 +117,10 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
         using var c = new TempDir("c");
         for (var i = 0; i < files; i++) src.File($"Fotos/{i / 100:000}/IMG_{i:0000}.jpg", 4096, seed: i);
 
-        await using var engine = Old.CopyEngine.Create();
+        await using var engine = CopyEngine.Create();
+        CopyTarget[] targets = [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path), await engine.AddTargetAsync(c.Path)];
         var clock = Stopwatch.StartNew();
-        var result = await engine.Copy(Path.Combine(src.Path, "Fotos"), [a.Path, b.Path, c.Path]).Completion.WaitAsync(TimeSpan.FromMinutes(5), Ct);
+        var result = await engine.Copy([Path.Combine(src.Path, "Fotos")], targets).Completion.WaitAsync(TimeSpan.FromMinutes(5), Ct);
         var elapsed = clock.Elapsed;
 
         Assert.Equal(files * 3, result.Completed);

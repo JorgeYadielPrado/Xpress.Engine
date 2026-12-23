@@ -2,7 +2,7 @@ using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Observer.Tests;
 
-/// <summary>Enterarse de lo que cambia en una carpeta de verdad. Las reglas del viejo (<c>ExplorerTests</c>, lo de vigilar).</summary>
+/// <summary>Enterarse de lo que cambia en una carpeta de verdad.</summary>
 public sealed class ObserverTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

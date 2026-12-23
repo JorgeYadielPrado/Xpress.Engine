@@ -66,7 +66,6 @@ public sealed class AttemptErrorsTests
         Assert.Equal(2, new CopyOptions().Retries);
     }
 
-    // StallTests.The_stall_timeout_must_be_positive
     [Fact]
     public void The_stall_timeout_is_thirty_seconds_and_must_be_positive()
     {
