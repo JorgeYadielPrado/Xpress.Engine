@@ -1,0 +1,92 @@
+using System.Text.RegularExpressions;
+using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Explorer.Changes;
+using Xpress.Engine.Explorer.Copies;
+using Xpress.Engine.Explorer.Devices;
+
+namespace Xpress.Engine.Explorer.Tools;
+
+/// <summary>Cambia muchos nombres: dice antes cómo quedarían, y luego lo hace, también si unos se pasan el nombre a otros.</summary>
+internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
+{
+    /// <summary>Cómo quedaría cada uno, en su orden. No cambia nada.</summary>
+    public async Task<IReadOnlyList<RenameStep>> PreviewAsync(IReadOnlyList<string> paths, RenameRule rule)
+    {
+        var (rules, all) = (new RenameRules(rule), Requested.Each(paths));
+        var steps = new RenameStep[all.Count];
+        for (var i = 0; i < all.Count; i++)
+        {
+            Requested.NotWholeDisk(devices, all[i]);
+            steps[i] = await devices.Of(all[i]).CheckAsync(all[i]).ConfigureAwait(false) is { } item ? Step(rules, item, i)
+                : new RenameStep(all[i], Path.GetFileName(all[i]), Texts.Format(TextKey.FileGone, Path.GetFileName(all[i])));
+        }
+        foreach (var folder in Enumerable.Range(0, steps.Length).GroupBy(i => Path.GetDirectoryName(steps[i].Path)!, Paths.Comparer))
+        {
+            var there = await devices.Of(folder.Key).ListAsync(folder.Key).ConfigureAwait(false) ?? [];
+            MarkTaken(steps, [.. folder], there.Select(i => Path.GetFileName(i.Path)));
+        }
+        return steps;
+    }
+
+    private static RenameStep Step(RenameRules rules, Item item, int index)
+    {
+        try
+        {
+            var name = rules.NameOf(item, index);
+            return new RenameStep(item.Path, name, Requested.NameProblem(name));
+        }
+        catch (RegexMatchTimeoutException) { return new RenameStep(item.Path, Path.GetFileName(item.Path), Texts.Format(TextKey.InvalidRule)); }
+    }
+
+    /// <summary>Marca los que chocan con otro. Uno que no se puede se queda con su nombre, y eso puede chocar con el de otro: se repite hasta que cuadre.</summary>
+    private static void MarkTaken(RenameStep[] steps, IReadOnlyList<int> here, IEnumerable<string> names)
+    {
+        var there = names.ToHashSet(Paths.Comparer);
+        for (var again = true; again;)
+        {
+            again = false;
+            var leaving = here.Where(Leaves).Select(i => Path.GetFileName(steps[i].Path)).ToHashSet(Paths.Comparer);
+            var taken = new FreeNames(there.Where(n => !leaving.Contains(n)));
+            foreach (var i in here.Where(Leaves))
+            {
+                if (!taken.IsTaken(steps[i].NewName)) taken.Take(steps[i].NewName, isFolder: true);
+                else
+                {
+                    steps[i] = steps[i] with { Problem = Texts.Format(TextKey.AlreadyExists, steps[i].NewName) };
+                    again = true;
+                }
+            }
+        }
+
+        bool Leaves(int i) => steps[i].Problem is null && !steps[i].IsSame;
+    }
+
+    /// <summary>Hace los que se pueden. Los demás se dejan.</summary>
+    public Operation Start(IReadOnlyList<RenameStep> steps)
+    {
+        List<RenameStep> todo = [.. steps.Where(s => s.Problem is null && !s.IsSame).Select(s => new RenameStep(FilePath.Full(s.Path), Requested.Name(s.NewName))).DistinctBy(s => s.Path, Paths.Comparer)];
+        foreach (var step in todo) Requested.NotWholeDisk(devices, step.Path);
+        return new Operation(OperationKind.Rename, [.. todo.Select(s => s.Path)], async (tally, cancel) =>
+        {
+            tally.Begin();
+            tally.Expect(todo.Count);
+            // De las carpetas más hondas a las de arriba: si se cambia también la que los contiene, su ruta aún vale.
+            foreach (var folder in todo.GroupBy(s => Path.GetDirectoryName(s.Path)!, Paths.Comparer).OrderByDescending(g => g.Key.Length))
+                await RenameInAsync(folder.Key, [.. folder], tally, cancel).ConfigureAwait(false);
+        });
+    }
+
+    private async Task RenameInAsync(string folder, List<RenameStep> steps, Tally tally, CancellationToken cancel)
+    {
+        var (device, spare) = (devices.Of(folder), Path.Combine(folder, $"{Guid.NewGuid():N}"));
+        try
+        {
+            await using var permit = await guard.AskAsync([spare, .. steps.Select(s => s.Path), .. steps.Select(s => Path.Combine(folder, s.NewName))], cancel).ConfigureAwait(false);
+            await new RenameRun(device, permit, tally).RunAsync(folder, steps, spare, cancel).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException e)
+        {
+            foreach (var step in steps) tally.Failed(step.Path, e.Message, files: 1);   // algo de ahí se copia: no se toca nada de esa carpeta
+        }
+    }
+}

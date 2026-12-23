@@ -53,15 +53,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
     private async Task CopyAsync(IReadOnlyList<string> items, IReadOnlyList<string> folders, PasteOptions options, Tally tally, CancellationToken cancel)
     {
         if (items.Count == 0) return;
-        List<PastePlan> plans = [];
-        foreach (var folder in folders) plans.Add(await planner.PlanAsync(items, folder, options, whole: false, tally, cancel).ConfigureAwait(false));
-        foreach (var empty in plans.SelectMany(p => p.EmptyFolders))
-        {
-            cancel.ThrowIfCancellationRequested();
-            try { await devices.Of(empty).CreateFolderAsync(empty).ConfigureAwait(false); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
-        }
-        await sender.SendAsync([.. plans.SelectMany(p => p.Pieces)], options.Move, tally, cancel).ConfigureAwait(false);
+        var plans = await CopyEachAsync([.. folders.Select(f => (items, f))], options, tally, cancel).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
         if (!options.Move) return;
         try
@@ -72,6 +64,21 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         {
             return;   // se vuelve a copiar algo ahí: las carpetas hacen falta
         }
+    }
+
+    /// <summary>Copia unas cosas a unas carpetas y otras a otras, todo en la misma tirada. Contesta lo que decidió para cada carpeta.</summary>
+    public async Task<IReadOnlyList<PastePlan>> CopyEachAsync(IReadOnlyList<(IReadOnlyList<string> Items, string Folder)> each, PasteOptions options, Tally tally, CancellationToken cancel)
+    {
+        List<PastePlan> plans = [];
+        foreach (var (items, folder) in each) plans.Add(await planner.PlanAsync(items, folder, options, whole: false, tally, cancel).ConfigureAwait(false));
+        foreach (var empty in plans.SelectMany(p => p.EmptyFolders))
+        {
+            cancel.ThrowIfCancellationRequested();
+            try { await devices.Of(empty).CreateFolderAsync(empty).ConfigureAwait(false); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
+        }
+        await sender.SendAsync([.. plans.SelectMany(p => p.Pieces)], options.Move, tally, cancel).ConfigureAwait(false);
+        return plans;
     }
 
     /// <summary>Las carpetas del origen, de las más hondas a las de arriba. La que aún tiene algo, se queda.</summary>

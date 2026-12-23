@@ -105,6 +105,6 @@ internal sealed record ViewOptions
     /// <summary>También las carpetas que no se enseñan (<see cref="DiskView.HideSkipped"/>). Por defecto no.</summary>
     public bool Skipped { get; init; }
 
-    /// <summary>Solo lo que tenga estas palabras en el nombre (filtro rápido). Null, todo.</summary>
+    /// <summary>Filtro rápido: unas palabras («playa 2024») o un patrón («*.mkv; *.avi | *muestra*», todo eso menos lo de detrás de la barra). Null, todo.</summary>
     public string? Filter { get; init; }
 }

@@ -14,12 +14,29 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
 
     public Operation Start(IReadOnlyList<string> paths, DeleteOptions options)
     {
-        if (options.ToTrash && recycle is null) throw new ArgumentException(Texts.Format(TextKey.NoTrash), nameof(options));
+        CheckTrash(options.ToTrash);
+        var items = Check(paths);
+        return new Operation(options.ToTrash ? OperationKind.Recycle : OperationKind.Delete, items, (tally, cancel) => DeleteAsync(items, options, tally, cancel));
+    }
+
+    public void CheckTrash(bool toTrash)
+    {
+        if (toTrash && recycle is null) throw new ArgumentException(Texts.Format(TextKey.NoTrash), nameof(toTrash));
+    }
+
+    /// <summary>Lo que se va a borrar, sin repetir. Un disco entero, no.</summary>
+    public IReadOnlyList<string> Check(IReadOnlyList<string> paths)
+    {
         var items = Requested.Outermost(paths);
         foreach (var item in items) Requested.NotWholeDisk(devices, item);
+        return items;
+    }
+
+    /// <param name="items">Lo que contestó <see cref="Check"/>.</param>
+    public Task DeleteAsync(IReadOnlyList<string> items, DeleteOptions options, Tally tally, CancellationToken cancel)
+    {
         var upTo = options.CleanUpTo is { } folder ? FilePath.Full(folder) : null;
-        return new Operation(options.ToTrash ? OperationKind.Recycle : OperationKind.Delete, items, (tally, cancel) =>
-            Task.WhenAll(items.GroupBy(devices.Of).Select(g => OnDeviceAsync(g.Key, [.. g], options.ToTrash, upTo, tally, cancel))));
+        return Task.WhenAll(items.GroupBy(devices.Of).Select(g => OnDeviceAsync(g.Key, [.. g], options.ToTrash, upTo, tally, cancel)));
     }
 
     private async Task OnDeviceAsync(Device device, IReadOnlyList<string> paths, bool toTrash, string? upTo, Tally tally, CancellationToken cancel)

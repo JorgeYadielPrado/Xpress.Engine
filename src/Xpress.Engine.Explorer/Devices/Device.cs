@@ -75,6 +75,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     /// <summary>Lo que tiene ahora mismo una carpeta. Null si no existe.</summary>
     public Task<IReadOnlyList<Item>?> ListAsync(string folder) => ReadAsync(memory.Begin(folder), () => (true, files.List(folder), (Space?)null), seen => seen.Item2);
 
+    /// <summary>Lo que tiene dentro un fichero. Hay que cerrarlo.</summary>
+    public async Task<Content> OpenContentAsync(string path) => new(this, calls, await calls.AskAsync(() => files.Open(path)).ConfigureAwait(false));
+
     private async Task<T> ReadAsync<T>(FolderMemory.Reading reading, Func<(bool IsHere, IReadOnlyList<Item>? Items, Space? Space)> read, Func<(bool, IReadOnlyList<Item>?, Space?), T> answer)
     {
         try

@@ -27,6 +27,7 @@ public sealed class KnowTests
             return _disk.List(folder);
         }
         public Item? Look(string path) => _disk.Look(path);
+        public Stream Open(string path) => _disk.Open(path);
         public Space? Space() => _disk.Space();
         public IFileEditor Editor => _disk.Editor;
     }

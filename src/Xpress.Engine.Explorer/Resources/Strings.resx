@@ -21,4 +21,6 @@
   <data name="NotDeleted" xml:space="preserve"><value>'{0}' could not be deleted.</value></data>
   <data name="LinkNotCopied" xml:space="preserve"><value>'{0}' is a link to another folder: it was not copied.</value></data>
   <data name="InsideItself" xml:space="preserve"><value>'{0}' cannot go inside itself.</value></data>
+  <data name="InvalidRule" xml:space="preserve"><value>The rule is not valid.</value></data>
+  <data name="NotChecksums" xml:space="preserve"><value>'{0}' is not a list of checksums.</value></data>
 </root>

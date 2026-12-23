@@ -31,10 +31,14 @@ internal static class Requested
     public static string Name(string? name)
     {
         name = name?.Trim() ?? "";
-        if (name.Length == 0) throw new ArgumentException(Texts.Format(TextKey.NameMissing), nameof(name));
+        return NameProblem(name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : name;
+    }
+
+    /// <summary>Por qué algo no se puede llamar así. Null si se puede.</summary>
+    public static string? NameProblem(string name)
+    {
+        if (name.Length == 0) return Texts.Format(TextKey.NameMissing);
         // Las dos barras en todos los sistemas: un disco pasa de un equipo a otro.
-        if (name is "." or ".." || name.AsSpan().ContainsAny('/', '\\') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException(Texts.Format(TextKey.InvalidName, name), nameof(name));
-        return name;
+        return name is "." or ".." || name.AsSpan().ContainsAny('/', '\\') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? Texts.Format(TextKey.InvalidName, name) : null;
     }
 }

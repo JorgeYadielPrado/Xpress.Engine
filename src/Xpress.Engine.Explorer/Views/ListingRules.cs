@@ -16,8 +16,8 @@ internal static class ListingRules
             var path = Path.Combine(folder, inside.Name);
             entries[path] = (entries.GetValueOrDefault(path) ?? new Entry(path, true, 0, null)) with { Pending = inside.Pending, Failed = inside.Failed };
         }
-        var words = NameRules.Words(options.Filter);
-        return entries.Values.Where(e => NameRules.Matches(e.Name, words));
+        var filter = new NameFilter(options.Filter);
+        return entries.Values.Where(e => filter.Matches(e.Name));
     }
 
     /// <summary>Cada cosa con el estado de su copia, y después lo que va hacia ahí y aún no está.</summary>

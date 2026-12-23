@@ -12,6 +12,9 @@ internal interface IFileDevice
     /// <summary>Lo que hay en esa ruta. Null si nada. De un enlace, el enlace.</summary>
     Item? Look(string path);
 
+    /// <summary>Lo que tiene dentro un fichero, para leerlo de principio a fin.</summary>
+    Stream Open(string path);
+
     /// <summary>Null si no lo dice.</summary>
     Space? Space();
 

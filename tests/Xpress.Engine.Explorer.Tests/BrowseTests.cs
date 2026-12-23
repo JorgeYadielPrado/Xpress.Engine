@@ -202,6 +202,7 @@ public sealed class BrowseTests
         }
 
         public Item? Look(string path) => null;
+        public Stream Open(string path) => throw new NotSupportedException();
         public Space? Space() => null;
         public IFileEditor Editor => throw new NotSupportedException();
     }

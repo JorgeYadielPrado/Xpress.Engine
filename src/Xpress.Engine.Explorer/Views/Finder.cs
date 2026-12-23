@@ -8,13 +8,26 @@ namespace Xpress.Engine.Explorer.Views;
 internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch watch, Walker walker)
 {
     private const int MostFound = 5_000;
+    private const int MostFlat = 100_000;
 
     public async Task<Found> SearchAsync(string query, string folder, SearchOptions options, CancellationToken cancel)
     {
-        var words = NameRules.Words(query);
-        if (words.Count == 0) throw new ArgumentException(Texts.Format(TextKey.SearchMissing), nameof(query));
-        folder = FilePath.Full(folder);
-        var limit = Math.Clamp(options.Limit, 1, MostFound);
+        var filter = new NameFilter(query);
+        if (filter.IsEmpty) throw new ArgumentException(Texts.Format(TextKey.SearchMissing), nameof(query));
+        var found = await CollectAsync(FilePath.Full(folder), filter, onlyFiles: false, options with { Limit = Math.Clamp(options.Limit, 1, MostFound) }, cancel).ConfigureAwait(false);
+        return found with { Entries = [.. found.Entries.OrderBy(e => e.Path, NaturalOrder.Instance)] };
+    }
+
+    /// <summary>Todos los ficheros de una carpeta y las de dentro, en una sola lista.</summary>
+    public async Task<Found> FlattenAsync(string folder, ViewOptions options, CancellationToken cancel)
+    {
+        var search = new SearchOptions { Limit = MostFlat, Hidden = options.Hidden, Skipped = options.Skipped };
+        var found = await CollectAsync(FilePath.Full(folder), new NameFilter(options.Filter), onlyFiles: true, search, cancel).ConfigureAwait(false);
+        return found with { Entries = ListingRules.Sort(found.Entries, options) };
+    }
+
+    private async Task<Found> CollectAsync(string folder, NameFilter filter, bool onlyFiles, SearchOptions options, CancellationToken cancel)
+    {
         var device = await ReadyAsync(folder).ConfigureAwait(false);
         var coming = await copies.UnderAsync(folder).ConfigureAwait(false);
         await watch.CatchUpAsync().ConfigureAwait(false);
@@ -22,15 +35,15 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
         List<Item> found = [];
         var unread = 0;
         // Los parciales de lo que se copia salen con el nombre de su fichero: de más, para no quedarse corto al quitarlos.
-        var enough = limit + 1 + coming.Count(c => c.IsLive);
+        var enough = options.Limit + 1 + coming.Count(c => c.IsLive);
         await foreach (var walked in walker.WalkAsync(device, folder, new Walk(Source(device), Enters), cancel).ConfigureAwait(false))
         {
             if (walked.Items is null) unread++;
-            else found.AddRange(walked.Items.Where(i => Shows(i) && NameRules.Matches(Path.GetFileName(i.Path), words)));
+            else found.AddRange(walked.Items.Where(i => Shows(i) && !(onlyFiles && i.IsFolder) && filter.Matches(Path.GetFileName(i.Path))));
             if (found.Count >= enough) break;
         }
-        List<Entry> entries = [.. ListingRules.Files(found, coming, options.Hidden, device.View.FromMemory).Where(e => NameRules.Matches(e.Name, words)).Take(limit + 1)];
-        return new Found([.. entries.Take(limit).OrderBy(e => e.Path, NaturalOrder.Instance)], entries.Count > limit, unread);
+        List<Entry> entries = [.. ListingRules.Files(found, coming, options.Hidden, device.View.FromMemory).Where(e => filter.Matches(e.Name)).Take(options.Limit + 1)];
+        return new Found([.. entries.Take(options.Limit)], entries.Count > options.Limit, unread);
 
         bool Shows(Item item) => options.Hidden || !item.IsHidden;
 

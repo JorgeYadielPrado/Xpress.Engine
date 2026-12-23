@@ -21,4 +21,6 @@
   <data name="NotDeleted" xml:space="preserve"><value>No se pudo borrar «{0}».</value></data>
   <data name="LinkNotCopied" xml:space="preserve"><value>«{0}» es un enlace a otra carpeta: no se copió.</value></data>
   <data name="InsideItself" xml:space="preserve"><value>«{0}» no puede ir dentro de sí misma.</value></data>
+  <data name="InvalidRule" xml:space="preserve"><value>La regla no es válida.</value></data>
+  <data name="NotChecksums" xml:space="preserve"><value>«{0}» no es una lista de sumas.</value></data>
 </root>

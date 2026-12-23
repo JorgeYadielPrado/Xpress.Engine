@@ -27,6 +27,9 @@ internal sealed class LocalDisk(string root, IFileEditor editor) : IFileDevice
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
+    // Aunque otro lo tenga abierto para escribir: solo se mira.
+    public Stream Open(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.SequentialScan);
+
     public Space? Space()
     {
         try

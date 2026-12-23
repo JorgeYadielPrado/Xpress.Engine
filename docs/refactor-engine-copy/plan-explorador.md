@@ -36,7 +36,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 | Cambiar | Carpeta nueva, renombrar, borrar (a la papelera o del todo) en segundo plano y cancelable | 2, hecho |
 | Pasar de un panel a otro | Copiar, cortar y pegar, duplicar; al instante dentro del mismo disco; si ya existe: reemplazar, saltar, guardar los dos | 3, hecho |
 | Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4, hecho |
-| Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5 |
+| Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5, hecho |
 | De la app | Quitar tirando, con vista previa | 6 |
 | Celular | Lo mismo por MTP; lo pendiente se ve y espera su turno | 7 |
 | Escala | Carpetas de decenas de miles, copiando a la vez, contra el viejo | 8 |
@@ -55,6 +55,7 @@ borrar mientras se copia sin cortar un fichero, y saber qué falta sin salir del
 | `Views/` | Mirar: juntar lo del disco con lo de la copia, ordenar, buscar |
 | `Copies/` | Lo único que habla con el motor |
 | `Changes/` | Cambiar: nombres, borrar, carpetas vacías y la lista de lo que se hace por detrás (`Operation`) |
+| `Tools/` | Las herramientas para muchos archivos (`FileExplorer.Tools`) |
 | `Devices/` | Lo único que toca un disco; cada clase de aparato, la suya |
 
 Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `Devices/`, ficheros cortos.
@@ -109,6 +110,19 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 - **Un panel se entera de lo que cambia otro** (`ReadChangesAsync`): una carpeta que cambia mil veces seguidas sale una.
 - **Una carpeta sin permiso ya no parece vacía**: se dice, al abrirla, al medir, al pegar y al borrar. Lo demás sigue.
 - No se recuerdan los parciales: en modo virtual, uno abandonado se ve solo la primera vez.
+
+## Las herramientas (paso 5)
+
+Lo que cambia algo se enseña antes y se puede retocar; lo que solo lee dice cómo va y se cancela.
+
+- **Renombrar muchos**: plantilla (`{name}`, `{n:000}`, `{date}`, `{folder}`), buscar y reemplazar, mayúsculas y extensión. Los que chocan se marcan.
+  Vale pasarse los nombres en redondo («a» por «b» y «b» por «a»), y lo que el motor entregó sigue contando.
+- **Comparar los dos paneles e igualarlos**: hacia un lado, hacia el otro o los dos. Por tamaño y fecha, o byte a byte. En lo dudoso propone no
+  tocar nada, y si en un lado no se pudo mirar no da por sobrante lo del otro. Lo que copia, lo copia el motor.
+- **Seleccionar, filtrar y buscar por patrón**: `*.mkv; *.avi | *muestra*`. Con palabras, como antes.
+- **Todo en una lista** (`FlattenAsync`), **repetidos** por su contenido y **sumas** (SHA-256, MD5…), también comprobar una lista guardada.
+- Leer un fichero va a trozos de 4 MB y cada uno espera su turno en el disco: borrar no espera a que se lea entero.
+- Al renombrar muchos en una carpeta, si uno se está copiando no cambia ninguno de esa carpeta.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Explorer.Changes;
 using Xpress.Engine.Explorer.Copies;
 using Xpress.Engine.Explorer.Devices;
+using Xpress.Engine.Explorer.Tools;
 using Xpress.Engine.Explorer.Views;
 
 namespace Xpress.Engine.Explorer;
@@ -38,7 +39,14 @@ internal sealed class FileExplorer : IAsyncDisposable
         _deleter = new Deleter(devices, guard, options.RecycleBin is { } bin ? bin.Recycle : null);
         _planner = new PastePlanner(devices, copies);
         _paster = new Paster(devices, guard, new CopySender(engine, options.TargetFor), _planner);
+        Tools = new FileTools(new BatchRenamer(devices, guard), new FolderComparer(devices), new Syncer(_deleter, _paster), new DuplicateFinder(devices, walker), new Checksummer(devices, walker))
+        {
+            Add = _operations.Add,
+        };
     }
+
+    /// <summary>Renombrar muchos, comparar e igualar carpetas, repetidos y sumas.</summary>
+    public FileTools Tools { get; }
 
     /// <summary>Un panel nuevo en esa carpeta. No la lee hasta que se le pide.</summary>
     public Panel OpenPanel(string folder) => new(_reader, folder);
@@ -65,6 +73,9 @@ internal sealed class FileExplorer : IAsyncDisposable
     /// </summary>
     public Task<Found> SearchAsync(string query, string folder, SearchOptions? options = null, CancellationToken cancel = default) =>
         _finder.SearchAsync(query, folder, options ?? new SearchOptions(), cancel);
+
+    /// <summary>Todos los ficheros de una carpeta y las de dentro en una sola lista (hasta 100.000), también lo que aún no ha llegado.</summary>
+    public Task<Found> FlattenAsync(string folder, ViewOptions? options = null, CancellationToken cancel = default) => _finder.FlattenAsync(folder, options ?? new ViewOptions(), cancel);
 
     /// <summary>Cuántos ficheros hay en unas cosas y cuánto ocupan, con todo lo de dentro. Tarda lo que tarde en recorrerse: se puede cancelar.</summary>
     /// <param name="progress">Cómo va la cuenta, para verla crecer.</param>

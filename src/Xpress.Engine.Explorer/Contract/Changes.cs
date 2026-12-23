@@ -31,6 +31,12 @@ internal enum OperationKind
     /// <summary>Mover.</summary>
     Move,
 
+    /// <summary>Cambiar muchos nombres.</summary>
+    Rename,
+
+    /// <summary>Igualar dos carpetas: copiar y borrar.</summary>
+    Sync,
+
     /// <summary>Leer carpetas por adelantado (<see cref="FileExplorer.Learn"/>). No cambia nada.</summary>
     Learn,
 }
