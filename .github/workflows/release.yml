@@ -1,0 +1,93 @@
+# El servidor del engine (xpress-engine-server) suelto, para usarlo desde otro proyecto: al subir una etiqueta v*,
+# un binario autocontenido por sistema (no hace falta .NET instalado) en la release de esa etiqueta, con su contrato
+# (openapi.json) y SHA256SUMS. Lanzado a mano, deja lo mismo en «Artifacts» sin crear release.
+# Los nombres son los que espera Tauri en externalBin: xpress-engine-server-<triple>[.exe].
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  server:
+    name: Servidor · ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            rid: win-x64
+            triple: x86_64-pc-windows-msvc
+            exe: .exe
+          - name: macOS Apple Silicon
+            os: macos-latest
+            rid: osx-arm64
+            triple: aarch64-apple-darwin
+          # Intel se compila en el mismo Mac (Apple Silicon): .NET lo hace sin un Mac Intel.
+          - name: macOS Intel
+            os: macos-latest
+            rid: osx-x64
+            triple: x86_64-apple-darwin
+          # 22.04: el binario funciona también en distribuciones algo más viejas.
+          - name: Linux
+            os: ubuntu-22.04
+            rid: linux-x64
+            triple: x86_64-unknown-linux-gnu
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Todo el historial: MinVer saca la versión de la etiqueta.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - name: Publicar el servidor
+        run: |
+          dotnet publish src/Xpress.Engine.Server -c Release -r ${{ matrix.rid }} --self-contained true \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out/server
+          mkdir -p dist
+          cp "out/server/Xpress.Engine.Server${{ matrix.exe }}" "dist/xpress-engine-server-${{ matrix.triple }}${{ matrix.exe }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: xpress-engine-server-${{ matrix.triple }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          pattern: xpress-engine-server-*
+          merge-multiple: true
+      - name: Contrato y sumas
+        run: |
+          cp src/Xpress.Engine.Server/openapi.json dist/
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Subir a Artifacts (lanzado a mano)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: xpress-engine-server
+          path: dist/*
+          if-no-files-found: error
+      - name: Crear la release de la etiqueta
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag

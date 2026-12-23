@@ -4,6 +4,22 @@ La única puerta a los motores, también para quien programa en .NET: `xpress-en
 (`http://127.0.0.1:5199`). El contrato exacto está en [`src/Xpress.Engine.Server/openapi.json`](../src/Xpress.Engine.Server/openapi.json),
 que sale del código. Para pedir copias desde un script, también está [el pipe de la shell](pipe.md).
 
+## Usarlo desde otro proyecto
+
+Se usa el binario, no el código: cada etiqueta `vX.Y.Z` publica en su release un `xpress-engine-server-<triple>[.exe]` por sistema
+(Windows x64, macOS Apple Silicon e Intel, Linux x64), autocontenido (no pide .NET instalado), más `openapi.json` y `SHA256SUMS`
+(`.github/workflows/release.yml`).
+
+```bash
+gh release download vX.Y.Z -R terranigma22/Xpress.Engine -p "xpress-engine-server-*" -p openapi.json -p SHA256SUMS
+```
+
+- Se fija la versión en el proyecto que lo usa: subir de versión es un cambio a propósito.
+- Los nombres son los que espera Tauri en `externalBin`, como lo lleva la demo.
+- Se arranca con `xpress-engine-server [--port 5199] [--data carpeta] [--parent pid]`; con `--parent`, se cierra solo al cerrarse
+  quien lo lanzó.
+- Se le habla solo por HTTP. Los tipos del cliente se generan de `openapi.json` (la demo: `node scripts/api-types.mjs`).
+
 ## Las reglas
 
 1. **Una carpeta por función, un fichero por ruta.** En ese fichero están su ruta, su petición, su respuesta, su validación y su lógica.
