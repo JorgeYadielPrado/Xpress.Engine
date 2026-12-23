@@ -29,7 +29,9 @@ public sealed class ReconnectScenarios
     {
         var path = Path.Combine(root, Assertions.SessionMarker);
         if (!File.Exists(path)) return null;
-        var lines = File.ReadAllLines(path);
+        string[] lines;
+        try { lines = File.ReadAllLines(path); }
+        catch (IOException) { return null; }   // se está escribiendo
         return lines.Length >= 2 && Guid.TryParse(lines[1], out var id) ? id : null;
     }
 
@@ -305,6 +307,7 @@ public sealed class ReconnectScenarios
     [Fact]
     public async Task A_partial_left_on_a_device_that_went_away_is_removed_when_it_comes_back()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows no deja mover una carpeta con un parcial abierto; allí lo prueba RealDisconnectScenarios.");
         using var src = new TempDir("src");
         using var b = new TempDir("b");
         var big = src.File("big.bin", 24 * 1024 * 1024, seed: 3);

@@ -50,7 +50,7 @@ public sealed class FavoriteTests : IDisposable
         var added = (await server.PostAsync("copy/favorites", new { device = Path.GetFileName(_usb.Path), folder = "Fotos/" })).Body!;
         Assert.Equal("Fotos", (string)added["folder"]!);
         await CopiedAsync(server, $"copy/favorites/{added["id"]}/copy", new { paths = new[] { _src.File("a.bin", 5) } });
-        Assert.Equal([Path.Combine("Fotos", "a.bin")], Assertions.Files(_usb.Path));
+        Assert.Equal(["Fotos/a.bin"], Assertions.Files(_usb.Path));
         Assert.Equal("FavoriteEmpty", (string)(await server.PostAsync("copy/favorites", new { })).Body!["code"]!);
         Assert.Equal("DeviceNotFound", (string)(await server.PostAsync("copy/favorites", new { device = "otro" })).Body!["code"]!);
     }

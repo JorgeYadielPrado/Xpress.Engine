@@ -64,7 +64,7 @@ public sealed class BrowseTests
     {
         using var dst = new TempDir("dst");
         dst.File("a.mkv.0a1b2c3d.xpart", 1_000);
-        dst.File(".oculto", 10);
+        dst.Hidden(".oculto", 10);
         dst.File(Assertions.SessionMarker, 0);
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         // El motor limpia los parciales suyos solo al copiar: aquí no se ha copiado nada.
@@ -105,7 +105,7 @@ public sealed class BrowseTests
         disk.File("a.zip", 10);
         disk.File("c.avi", 20);
         disk.File("Z/x", 1);
-        disk.File(".oculto", 5);
+        disk.Hidden(".oculto", 5);
         foreach (var (name, day) in new[] { ("b.txt", 1), ("a.zip", 3), ("c.avi", 2) }) File.SetLastWriteTimeUtc(In(disk.Path, name), new DateTime(2020, 1, day, 0, 0, 0, DateTimeKind.Utc));
         await using var engine = CopyEngine.Create();
         var explorer = new FileExplorer(engine);

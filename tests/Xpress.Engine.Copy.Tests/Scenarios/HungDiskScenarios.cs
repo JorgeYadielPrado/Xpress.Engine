@@ -186,7 +186,7 @@ public sealed class HungDiskScenarios
 
     private sealed class HangingVolumes(string dead, ManualResetEventSlim wake) : IFileFilter, IVolumes
     {
-        public string RootOf(string fullPath) => fullPath.StartsWith(dead, StringComparison.Ordinal) ? dead : "/";
+        public string RootOf(string fullPath) => fullPath.StartsWith(dead, StringComparison.Ordinal) ? dead : Path.GetPathRoot(fullPath)!;
         public bool IncludeFolder(string fullPath, FileAttributes attributes) => true;
         public bool IncludeFile(string fullPath, FileAttributes attributes, long length)
         {
@@ -215,7 +215,7 @@ public sealed class HungDiskScenarios
         var second = engine.Copy([after], [target]);
 
         var result = await first.Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal((1, 2), (result.Completed, result.Failed));
+        Assert.True((result.Completed, result.Failed) == (1, 2), $"{result}");
         Assert.Equal(1, (await second.Completion.WaitAsync(Timeout, Ct)).Completed);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
         wake.Set();

@@ -32,11 +32,11 @@ public sealed class DeviceTests : IDisposable
         var target = (int)(await UntilAsync(server, d => d[0]!["target"] is not null))[0]!["target"]!;
         var file = _src.File("show/a.bin", 10);
         await CopyAsync(new { paths = new[] { Path.GetDirectoryName(file) }, targets = new[] { target } });
-        Assert.Equal([Path.Combine("show", "a.bin")], Assertions.Files(_usb.Path));
+        Assert.Equal(["show/a.bin"], Assertions.Files(_usb.Path));
 
         // Como en un explorador: el fichero queda en la carpeta en la que se suelta.
         await CopyAsync(new { paths = new[] { _src.File("b.bin", 5) }, targets = new[] { target }, into = "Fotos" });
-        Assert.Contains(Path.Combine("Fotos", "b.bin"), Assertions.Files(_usb.Path));
+        Assert.Contains("Fotos/b.bin", Assertions.Files(_usb.Path));
 
         async Task CopyAsync(object request) => await server.FinishedAsync((long)(await server.PostAsync("copy/copies", request)).Body!["id"]!);
     }

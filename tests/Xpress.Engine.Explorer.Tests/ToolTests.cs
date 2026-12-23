@@ -243,7 +243,8 @@ public sealed class ToolTests
     public async Task Everything_inside_shows_in_one_list()
     {
         using var dir = new TempDir("disk");
-        foreach (var file in new[] { "b.txt", "x/a.txt", "x/y/c.avi", "x/.oculto" }) Put(dir, file, file);
+        foreach (var file in new[] { "b.txt", "x/a.txt", "x/y/c.avi" }) Put(dir, file, file);
+        dir.Hidden("x/.oculto", 5);
         await using var engine = TestDisk.Engine(dir);
         await using var explorer = TestDisk.Explorer(engine);
         Assert.Equal(["a.txt", "b.txt", "c.avi"], (await explorer.FlattenAsync(dir.Path, cancel: Ct)).Entries.Select(e => e.Name));

@@ -16,6 +16,13 @@ public sealed class HistoryScenarios
         return Path.Combine(src.Path, "Show");
     }
 
+    /// <summary>El motor lo tiene abierto para seguir escribiendo.</summary>
+    private static string ReadWhileOpen(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        return reader.ReadToEnd();
+    }
+
     private static async Task<IReadOnlyList<Noted>> HistoryAsync(IEngineUnderTest engine, string dir, int lines)
     {
         var limit = DateTime.UtcNow + TimeSpan.FromSeconds(20);
@@ -137,7 +144,7 @@ public sealed class HistoryScenarios
         await again.Copy([show], [await again.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
         var line = Assert.Single(await HistoryAsync(again, data.Path, 1));
         Assert.Equal(("Copied", In("e0.bin"), true), (line.Event, line.Path, line.IsRecopy));
-        Assert.Contains("ANA", File.ReadAllText(Directory.GetFiles(data.Path, "*.jsonl").Single()), StringComparison.Ordinal);   // lo que anotó la app del disco
+        Assert.Contains("ANA", ReadWhileOpen(Directory.GetFiles(data.Path, "*.jsonl").Single()), StringComparison.Ordinal);   // lo que anotó la app del disco
     }
 
     // Asegurar cada línea en el disco hacía la copia de pequeños trece veces más lenta.

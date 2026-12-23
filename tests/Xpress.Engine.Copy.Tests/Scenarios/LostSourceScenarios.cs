@@ -26,7 +26,17 @@ public sealed class LostSourceScenarios
             for (var i = 0; i < 4; i++) _pc.File($"F/Otra/{i}.bin", 500_000 + i, seed: 50 + i);
         }
 
-        public void Pull() { _gone = true; Directory.Move(E, E + "-fuera"); }
+        /// <summary>Windows no deja cambiar de nombre una carpeta con algo abierto dentro: se espera a que lo suelten, que ya nada se lee.</summary>
+        public void Pull()
+        {
+            _gone = true;
+            for (var attempt = 0; ; attempt++)
+            {
+                try { Directory.Move(E, E + "-fuera"); return; }
+                catch (IOException) when (attempt < 200) { Thread.Sleep(10); }
+            }
+        }
+
         public void PlugIn() { Directory.Move(E + "-fuera", E); _gone = false; }
 
         public EngineSetup Setup => new()
@@ -34,7 +44,7 @@ public sealed class LostSourceScenarios
             SharedChunk = 64 * 1024,
             SourceProbeEvery = TimeSpan.FromMilliseconds(100),
             DeviceProbeWindow = TimeSpan.FromMilliseconds(50),
-            VolumeOf = p => p.StartsWith(E, StringComparison.Ordinal) ? E : p.StartsWith(F, StringComparison.Ordinal) ? F : "/",
+            VolumeOf = p => p.StartsWith(E, StringComparison.Ordinal) ? E : p.StartsWith(F, StringComparison.Ordinal) ? F : Path.GetPathRoot(p)!,
             Tap = new IoTap
             {
                 BeforeWrite = () => Task.Delay(2, Ct),

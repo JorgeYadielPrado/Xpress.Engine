@@ -1,6 +1,8 @@
 using Microsoft.Win32.SafeHandles;
+using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Move;
 using Xpress.Engine.Copy.Features.Pipeline;
+using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Sync;
 using Xpress.Engine.Copy.Platforms;
 
@@ -58,6 +60,50 @@ public sealed class StubbornDiskTests
     [InlineData(false)]
     public void A_partial_that_stays_is_remembered(bool silent) =>
         Assert.False(new DiskWriter(new Stubborn(silent), Platform.Current).Discard("/x/a.bin.0123abcd.xpart"));
+
+    /// <summary>Como Windows: un fichero que aún se está asegurando no se deja borrar.</summary>
+    private sealed class BusyWhileFlushing(ManualResetEventSlim answers) : IDiskFiles
+    {
+        private int _flushing;
+        public long FlushEvery => long.MaxValue;
+        public SafeFileHandle Create(string path, long length, WriteMode mode) => File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
+        public void Flush(SafeFileHandle handle)
+        {
+            Volatile.Write(ref _flushing, 1);
+            answers.Wait(TimeSpan.FromSeconds(30));
+            Volatile.Write(ref _flushing, 0);
+        }
+        public void Secure(string path) => throw new NotSupportedException();
+        public bool DeleteFile(string path)
+        {
+            if (Volatile.Read(ref _flushing) == 1) throw new IOException("en uso");
+            File.Delete(path);
+            return true;
+        }
+        public bool DeleteEmptyFolder(string path) => throw new NotSupportedException();
+        public void Hide(string path) => throw new NotSupportedException();
+    }
+
+    // Asegurarlo se cuelga y se abandona: cuando el disco contesta, su parcial se va.
+    [Fact]
+    public async Task A_partial_left_by_a_hung_flush_goes_when_the_disk_answers()
+    {
+        using var dir = new TempDir();
+        using var answers = new ManualResetEventSlim();
+        var work = new BackgroundWork((_, _) => { });
+        var guard = new IoGuard(TimeSpan.FromMilliseconds(100), TimeProvider.System, work, CancellationToken.None);
+        var io = new PipelineContext(new Inbox(), null!, null!, null!, null, null!, guard, Disks.Everywhere(new BusyWhileFlushing(answers)), null!, new WriteMeter(TimeProvider.System), CancellationToken.None);
+        var writing = new FileWriting(io, new FileAddress(new TransferId(1), new TargetId(1), dir.Path, Path.Combine(dir.Path, "a.bin")), 100);
+        await writing.StartAsync(WriteMode.Buffered, DateTime.UtcNow);
+        await writing.WriteAsync(new byte[100], 0, CancellationToken.None);
+        await Assert.ThrowsAsync<AbandonedException>(writing.FinishAsync);
+        await writing.QuitAsync();
+        Assert.Single(Directory.GetFiles(dir.Path));
+
+        answers.Set();
+        for (var i = 0; i < 250 && Directory.GetFiles(dir.Path).Length > 0; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.Empty(Directory.GetFiles(dir.Path));
+    }
 
     // Antes de quitar el origen, todas sus copias tienen que estar aseguradas.
     [Fact]

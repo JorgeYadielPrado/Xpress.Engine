@@ -5,14 +5,17 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// <summary>Qué carpeta de otro disco tiene lo mismo (<see cref="MatchRules"/>), sin disco.</summary>
 public sealed class MatchRulesTests
 {
+    /// <summary>Con las barras del sistema, como las rutas de verdad.</summary>
+    private static string Here(string path) => path.Replace('/', Path.DirectorySeparatorChar);
+
     [Fact]
     public void The_common_folder_and_the_ones_above_up_to_the_disk() =>
-        Assert.Equal(["/v/D/Series/A", "/v/D/Series", "/v/D"], MatchRules.Above(["/v/D/Series/A/T1/x", "/v/D/Series/A/T2/y"], "/v/D"));
+        Assert.Equal([Here("/v/D/Series/A"), Here("/v/D/Series"), Here("/v/D")], MatchRules.Above([Here("/v/D/Series/A/T1/x"), Here("/v/D/Series/A/T2/y")], Here("/v/D")));
 
     // A y AB comparten letras, no carpeta.
     [Fact]
     public void Names_that_start_alike_are_not_the_same_folder() =>
-        Assert.Equal("/v/D", MatchRules.Above(["/v/D/A/x", "/v/D/AB/y"], "/v/D")[0]);
+        Assert.Equal(Here("/v/D"), MatchRules.Above([Here("/v/D/A/x"), Here("/v/D/AB/y")], Here("/v/D"))[0]);
 
     [Fact]
     public void The_chosen_folder_goes_first_then_the_ones_with_the_same_name() =>
@@ -26,5 +29,5 @@ public sealed class MatchRulesTests
     [InlineData("/D/A", "/H/A", "/D", "/G", "/G/A", "/H/A")]
     [InlineData("/D/A", "/H/A", "/D/B", "/G/B", null, null)]
     public void A_helper_follows_the_disk_it_helps(string helped, string helper, string from, string to, string? newFrom, string? newTo) =>
-        Assert.Equal(newFrom is null ? null : new FolderPair(newFrom, newTo!), MatchRules.Follow(new(helped, helper), new(from, to)));
+        Assert.Equal(newFrom is null ? null : new FolderPair(Here(newFrom), Here(newTo!)), MatchRules.Follow(new(Here(helped), Here(helper)), new(Here(from), Here(to))));
 }

@@ -175,7 +175,7 @@ public sealed class KnowTests
         using var dir = new TempDir("disk");
         dir.File("a/1.bin", 1_000);
         dir.File("a/b/2.bin", 500);
-        dir.File("a/b/.oculto", 7);
+        dir.Hidden("a/b/.oculto", 7);
         dir.File("suelto", 3);
         await using var engine = TestDisk.Engine(dir);
         var (explorer, _) = Open(engine, dir);

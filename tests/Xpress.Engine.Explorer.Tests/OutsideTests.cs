@@ -201,7 +201,8 @@ public sealed class OutsideTests(ITestOutputHelper output)
         await kit.Explorer.ListAsync(kit.Disk.Path);   // lo que dice el motor de esos dos cambios ya se apuntó
         kit.Told.Clear();
         await Task.Delay(1_200, Ct);
-        Assert.True(!kit.Told.Any(t => t.StartsWith("Show", StringComparison.Ordinal)), string.Join("|", kit.Told));
+        // Windows avisa también de que la carpeta cambió de fecha: es una noticia de la de encima, no de lo que hay en ella.
+        Assert.True(!kit.Told.Any(t => t.StartsWith("Show", StringComparison.Ordinal) && !(OperatingSystem.IsWindows() && t == "Show")), string.Join("|", kit.Told));
         Assert.Equal(2, await kit.DoneAsync());
         Assert.Equal("f2.bin:1000 g0.bin:1000", await kit.RememberedAsync(kit.At("Show", "lote")));
     }

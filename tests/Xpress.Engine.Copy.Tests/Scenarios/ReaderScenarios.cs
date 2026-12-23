@@ -296,10 +296,10 @@ public sealed class ReaderScenarios
             later.Add(engine.Copy(files, [await engine.AddTargetAsync(disks.Targets[t].Path, ByReader)]));
         }
         foreach (var job in later) Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        Assert.Contains(disks.Reads, p => p.StartsWith(Path.Combine(disks.G.Path, "Copias/A/n"), StringComparison.Ordinal));
+        Assert.Contains(disks.Reads, p => p.StartsWith(Path.Combine(disks.G.Path, "Copias", "A", "n"), StringComparison.Ordinal));
         engine.Resume(first);
         Assert.Equal(new Outcome(4, 0, 0, 0), await a.Completion.WaitAsync(Timeout, Ct));
-        Assert.DoesNotContain(disks.Reads, p => p == Path.Combine(disks.G.Path, "Copias/A/A0.bin"));
+        Assert.DoesNotContain(disks.Reads, p => p == Path.Combine(disks.G.Path, "Copias", "A", "A0.bin"));
     }
 
     // Lo lea quien lo lea, en el destino queda la fecha del original.
@@ -448,17 +448,20 @@ public sealed class ReaderScenarios
         disks.OnRead = path =>
         {
             if (disks.VolumeOf(path) != disks.D.Path) return;
-            if (Interlocked.Exchange(ref gone, 1) == 0) Directory.Move(disks.D.Path, disks.D.Path + "-fuera");
+            Volatile.Write(ref gone, 1);
             throw new IOException("La red se cortó (simulado).", OperatingSystem.IsWindows() ? unchecked((int)0x80070040) : OperatingSystem.IsMacOS() ? 50 : 100);
         };
-        await using var engine = Engines.Create(disks.Setup with { SourceProbeEvery = TimeSpan.FromMinutes(5) });
+        await using var engine = Engines.Create(disks.Setup with
+        {
+            SourceProbeEvery = TimeSpan.FromMinutes(5),
+            Unplugged = root => Volatile.Read(ref gone) == 1 && root == disks.D.Path,
+        });
         var target = await engine.AddTargetAsync(disks.Targets[0].Path, ByReader);
         var job = engine.Copy([Path.Combine(disks.D.Path, "A")], [target], new CopySetup { Retries = 0 });
         await WaitUntilAsync(() => Task.FromResult(engine.Seen.Any(e => e is { Kind: "SourceAvailability", Code: "Away" })), "sabe que se fue");
 
         Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
         Assert.Equal(new Outcome(4, 0, 0, 0), await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), Ct));
-        Directory.Move(disks.D.Path + "-fuera", disks.D.Path);
         Assertions.SameTree(Path.Combine(disks.D.Path, "A"), Path.Combine(disks.Targets[0].Path, "A"));
     }
 

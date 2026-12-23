@@ -14,7 +14,7 @@ internal sealed class TempDir : IDisposable
     /// <summary>Crea un fichero con contenido pseudoaleatorio reproducible.</summary>
     public string File(string relative, long size, int seed = 1)
     {
-        var full = System.IO.Path.Combine(Path, relative);
+        var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(Path, relative));   // con las barras del sistema
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
         var random = new Random(seed);
         var buffer = new byte[1024 * 1024];
@@ -26,6 +26,14 @@ internal sealed class TempDir : IDisposable
             stream.Write(buffer, 0, n);
             written += n;
         }
+        return full;
+    }
+
+    /// <summary>Uno oculto en cualquier sistema: en macOS y Linux lo oculta su punto; en Windows, su atributo.</summary>
+    public string Hidden(string relative, long size)
+    {
+        var full = File(relative, size);
+        if (OperatingSystem.IsWindows()) System.IO.File.SetAttributes(full, FileAttributes.Hidden);
         return full;
     }
 

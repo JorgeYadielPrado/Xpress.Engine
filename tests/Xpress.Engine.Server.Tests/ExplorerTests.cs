@@ -138,7 +138,7 @@ public sealed class ExplorerTests : IDisposable
         Assert.Equal((1, 10L, 1), ((int)plan["files"]!, (long)plan["bytes"]!, plan["different"]!.AsArray().Count));
         var removed = await server.EndedAsync(await server.PostAsync("copy/removals", drop));
         Assert.Equal(1, (int)removed["result"]!["files"]!);
-        Assert.Equal([Path.Combine("show", "b.bin"), Path.Combine("show", "mio.txt")], Assertions.Files(_dir.Path).Order());
+        Assert.Equal(["show/b.bin", "show/mio.txt"], Assertions.Files(_dir.Path).Order());
         Assert.Equal(0, (int)(await server.PostAsync("copy/removals", drop)).Body!["targets"]!);
     }
 

@@ -276,7 +276,8 @@ public sealed class WorkListScenarios
         // Llegan en este orden: lo que va solo a A, lo que va a A y B, y lo de C, que tiene más prioridad.
         var jobs = new[] { engine.Copy([solo], [ta]), engine.Copy([both], [ta, tb]), engine.Copy([high], [tc]) };
         await WaitUntilAsync(async () => await engine.WorkCountAsync(ta) == 15 && await engine.WorkCountAsync(tb) == 5
-            && await engine.WorkCountAsync(tc) == 3, "todo en cola");
+            && await engine.WorkCountAsync(tc) == 3
+            && new[] { a, b, c }.All(d => File.Exists(Path.Combine(d.Path, Assertions.SessionMarker))), "todo en cola, y los discos con su marca");
         engine.SetPriority(tc, 1);
         engine.ResumeAll();
         await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(Timeout, Ct);

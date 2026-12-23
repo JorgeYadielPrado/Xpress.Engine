@@ -45,6 +45,16 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
         foreach (var left in _part.Leftovers) io.Inbox.Post(new PartLeft(to.Target, left));
     }
 
+    /// <summary>
+    /// Contestó lo que se abandonó con el parcial abierto. Ese intento ya falló: el parcial se quita ahora, que mientras se usaba
+    /// Windows no deja borrarlo.
+    /// </summary>
+    private void QuitLate()
+    {
+        _part!.Discard();
+        Answered();
+    }
+
     /// <summary>Lo que se dio por colgado contestó: el destino vuelve a servir.</summary>
     private void Answered() => io.Inbox.Post(new LateAnswer(to.Target));
 
@@ -84,8 +94,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
             await io.Guard.RunAsync(PutAsync(), () =>
             {
                 late?.Invoke();
-                _part!.Discard();
-                Answered();
+                QuitLate();
             }, data.Length).ConfigureAwait(false);
         io.Meter.Wrote(to.Target, to.Id, data.Length, offset + data.Length);
         _unsecured += data.Length;
@@ -115,7 +124,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         var bytes = _unsecured;
         _unsecured = 0;
-        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure, Answered, bytes).ConfigureAwait(false);
+        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure, QuitLate, bytes).ConfigureAwait(false);
     }
 
     /// <summary>Le da su nombre.</summary>
