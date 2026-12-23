@@ -17,10 +17,11 @@ public sealed class IdleRamTests
     [Fact]
     public async Task Only_after_a_while_without_copying()
     {
-        var (time, routes, returned) = (new ManualTime(), new Routes(), 0);
+        var (time, routes, returned, trimmed) = (new ManualTime(), new Routes(), 0, 0);
         new IdleRam().Register(routes);
         routes.Request<Emit, bool>((e, turn) => { turn.Publish(e.Fact); return true; });
         routes.Effect<ReturnRam>(_ => Interlocked.Increment(ref returned));
+        routes.Effect<TrimRam>(_ => Interlocked.Increment(ref trimmed));
         await using var rig = new Rig(routes, time, (e, _) => throw e);
         Task Say(IFact fact) => rig.AskAsync(new Emit(fact));
         async Task Wait(TimeSpan by)
@@ -52,9 +53,71 @@ public sealed class IdleRamTests
         await Wait(IdleRam.After * 10);
         await Task.Delay(50, TestContext.Current.CancellationToken);
         Assert.Equal(1, returned);                    // una vez, no cada rato
+        Assert.InRange(trimmed, 1, 10);               // y mientras se copiaba, la que sobraba
     }
 
     private sealed record Nothing : IFact;
+
+    // Un disco lento llena la RAM, acaba, y otros siguen copiando: la suya vuelve sin esperar al final, y la copia casi no se para.
+    [Theory(Explicit = true)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_is_no_longer_used_goes_back_while_copying(bool native)
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        var slow = new Slow();
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new MemoryOptions { Blocks = native ? BlockMemory.Native : BlockMemory.Managed } },
+            new EngineServices { Throttle = slow, Volumes = new ByFolder(src.Path) });
+        var (one, two) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path, new TargetConfig { MaxRam = 40_000_000 }));
+        slow.Slowest = two.Id;
+        var before = Used();
+        var big = engine.Copy([src.File("one/a.bin", 300_000_000)], [one]);
+        var many = engine.Copy(Enumerable.Range(0, 12).Select(i => src.File($"two/{i:00}.bin", 40_000_000, seed: i)).ToList(), [two], new CopyOptions());
+        await big.Completion;
+        var top = Used();
+        await Task.Delay(IdleRam.TrimEvery * 2.2, TestContext.Current.CancellationToken);
+        var (after, inUse) = (Used(), (await engine.SnapshotAsync()).RamInUse / 1_000_000);
+        var copying = !many.Completion.IsCompleted;
+        var pauses = GC.GetGCMemoryInfo(GCKind.FullBlocking).PauseDurations[0].TotalMilliseconds;
+        many.Cancel();
+        TestContext.Current.TestOutputHelper?.WriteLine($"{(native ? "nativa" : "normal")}: antes {before} MB, lleno {top} MB, copiando aún ({copying}) {after} MB con {inUse} en uso, última parada {pauses:0.0} ms");
+        Assert.True(copying && after < before + inUse + 100, $"{top} → {after} MB, con {inUse} en uso");
+    }
+
+    // Uno aislado tiene sus trozos por fichero: los de cada uno que acaba vuelven mientras copia el siguiente.
+    [Theory(Explicit = true)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_isolated_one_does_not_pile_it_up(bool native)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        for (var i = 0; i < 12; i++) src.File($"Show/{i:00}.bin", 60_000_000, seed: i);
+        await using var engine = CopyEngine.Create(new EngineOptions { Memory = new MemoryOptions { Blocks = native ? BlockMemory.Native : BlockMemory.Managed } },
+            new EngineServices { Throttle = new Slow() });
+        var before = Used();
+        var job = engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path, new TargetConfig { Read = ReadMode.Isolated })]);
+        var seen = new List<long>();
+        while (!job.Completion.IsCompleted)
+        {
+            seen.Add(Used());
+            await Task.Delay(1_000, TestContext.Current.CancellationToken);
+        }
+        TestContext.Current.TestOutputHelper?.WriteLine($"{(native ? "nativa" : "normal")}, aislado: antes {before} MB, cada segundo {string.Join(' ', seen)}");
+    }
+
+    private sealed class ByFolder(string root) : IVolumes
+    {
+        public string RootOf(string fullPath) => Path.Combine(root, Path.GetRelativePath(root, fullPath).Split(Path.DirectorySeparatorChar)[0]);
+    }
+
+    private static long Used()
+    {
+        using var me = Process.GetCurrentProcess();
+        return me.WorkingSet64 / 1_000_000;
+    }
 
     // A mano: lo que ocupa el proceso antes, copiando y después, con un disco lento que lo deja todo en la RAM.
     [Theory(Explicit = true)]
@@ -79,17 +142,12 @@ public sealed class IdleRamTests
         await Task.Delay(IdleRam.After + TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         Assert.True(Used() < before + (top - before) / 3, $"Copiando {top} MB, en reposo {Used()} MB");
         TestContext.Current.TestOutputHelper?.WriteLine($"{(native ? "nativa" : "normal")}: antes {before} MB, copiando {top} MB, al acabar {end} MB, en reposo {Used()} MB");
-
-        static long Used()
-        {
-            using var me = Process.GetCurrentProcess();
-            return me.WorkingSet64 / 1_000_000;
-        }
     }
 
     private sealed class Slow : IIoThrottle
     {
+        public TargetId Slowest { get; set; }
         public Task BeforeReadAsync(string path, int size) => Task.CompletedTask;
-        public Task BeforeWriteAsync(TargetId target, int size) => Task.Delay(40);
+        public Task BeforeWriteAsync(TargetId target, int size) => Task.Delay(target == Slowest ? 400 : 40);
     }
 }

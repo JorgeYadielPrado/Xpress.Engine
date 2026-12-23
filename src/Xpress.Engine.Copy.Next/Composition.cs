@@ -138,7 +138,7 @@ internal sealed class Composition
         new IsolatedWorker(io, pages).Register(routes);
         new SharedReadWorker(io, blocks).Register(routes);
         new MemoryWorker(inbox, io.Memory).Register(routes);
-        new RamReturner(work, options.Memory.Blocks).Register(routes);
+        new RamReturner(work, blocks.Trim, blocks.Native).Register(routes);
         new NotifyWorker(targets, time, language, events).Register(routes);
         var history = services.History is null && options.HistoryDir is { } dir ? new FileHistorySink(dir, platform, time) : null;
         if ((services.History ?? history) is { } sink) new HistoryWorker(sink, time, language).Register(routes);
@@ -196,6 +196,7 @@ internal sealed class Composition
         }
         Events.Complete();
         Blocks.Clear();
+        RamReturner.Collect(compact: !Blocks.Native);   // cerrado el motor, nadie más la pediría
         Closing.Dispose();
         Journal.Dispose();
     }

@@ -113,4 +113,27 @@ public sealed class BlockPoolTests
         Assertions.SameTree(Path.Combine(src.Path, "Big"), Path.Combine(a.Path, "Big"));
         Assertions.SameTree(Path.Combine(src.Path, "Big"), Path.Combine(b.Path, "Big"));
     }
+
+    // Mientras se copia solo se suelta lo que no ha hecho falta desde la última vez.
+    [Fact]
+    public void Trimming_keeps_what_is_being_used()
+    {
+        var pool = new BlockPool(Chunk);
+        pool.ReadStarted();
+        var peak = Enumerable.Range(0, 10).Select(_ => pool.Rent()).ToList();
+        foreach (var buffer in peak) pool.Return(buffer);
+        Assert.Equal(0, pool.Trim(1));                          // acaban de usarse
+        for (var i = 0; i < 5; i++)
+        {
+            var (one, two) = (pool.Rent(), pool.Rent());
+            pool.Return(one);
+            pool.Return(two);
+        }
+        Assert.Equal(0, pool.Trim(9L * Chunk));                 // sobran 8: no compensa
+        for (var i = 0; i < 5; i++) pool.Return(pool.Rent());
+        Assert.Equal(9L * Chunk, pool.Trim(9L * Chunk));        // con uno basta
+        Assert.Equal((1, Chunk), (pool.Idle, pool.LiveBytes));
+        pool.ReadEnded();
+        Assert.Equal(0, pool.LiveBytes);
+    }
 }

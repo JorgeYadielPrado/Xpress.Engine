@@ -32,3 +32,9 @@ internal sealed record IdleDue : ICommand;
 
 /// <summary>Devolver al sistema la RAM que ya no se usa.</summary>
 internal sealed record ReturnRam : IEffect;
+
+/// <summary>Toca mirar si sobra RAM mientras se copia.</summary>
+internal sealed record TrimDue : ICommand;
+
+/// <summary>Devolver la guardada que no se ha usado últimamente.</summary>
+internal sealed record TrimRam : IEffect;

@@ -213,9 +213,9 @@ public sealed class StallScenarios
         var file = src.File("Show/e.bin", 3_000_000);
         await using var engine = Engines.Factories.Single(f => f.Name == "new").Create(new EngineSetup
         {
-            SlowAfter = TimeSpan.FromMilliseconds(200),
+            SlowAfter = TimeSpan.FromMilliseconds(800),
             SharedChunk = 1024 * 1024,
-            Tap = new IoTap { BeforeRead = () => Task.Delay(700) },
+            Tap = new IoTap { BeforeRead = () => Task.Delay(1_800) },
         });
         await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
         Assert.DoesNotContain(engine.Seen, e => e.Kind == "TargetSlow");

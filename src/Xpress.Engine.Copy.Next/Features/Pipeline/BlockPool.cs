@@ -18,6 +18,7 @@ internal sealed class BlockPool
     private readonly ConcurrentBag<BlockBuffer> _idle = [];
     private readonly IPages? _pages;
     private int _idleCount;
+    private int _spare;   // los que no han hecho falta desde la última vez que se miró
     private int _inUse;
     private int _reads;
     private long _liveBytes;
@@ -49,9 +50,10 @@ internal sealed class BlockPool
         Interlocked.Increment(ref _inUse);
         if (_idle.TryTake(out var buffer))
         {
-            Interlocked.Decrement(ref _idleCount);
+            Needed(Interlocked.Decrement(ref _idleCount));
             return buffer;
         }
+        Needed(0);
         Interlocked.Add(ref _liveBytes, Chunk);
         return BlockBuffer.Create(_pages, Chunk);
     }
@@ -76,6 +78,34 @@ internal sealed class BlockPool
     public void ReadEnded()
     {
         if (Interlocked.Decrement(ref _reads) == 0 && Volatile.Read(ref _inUse) == 0) Clear();
+    }
+
+    private void Needed(int left)
+    {
+        for (var spare = Volatile.Read(ref _spare); left < spare;)
+        {
+            var was = Interlocked.CompareExchange(ref _spare, left, spare);
+            if (was == spare) return;
+            spare = was;
+        }
+    }
+
+    /// <summary>
+    /// Mientras se copia: suelta lo guardado que no ha hecho falta desde la última vez, si llega a <paramref name="atLeast"/> bytes. Lo que
+    /// se usa se queda: volver a pedirlo frenaría. Contesta cuántos bytes soltó.
+    /// </summary>
+    public long Trim(long atLeast)
+    {
+        var spare = Interlocked.Exchange(ref _spare, Volatile.Read(ref _idleCount));
+        if ((long)spare * Chunk < atLeast) return 0;
+        var freed = 0L;
+        for (; spare > 0 && _idle.TryTake(out var buffer); spare--, freed += Chunk)
+        {
+            Interlocked.Decrement(ref _idleCount);
+            Free(buffer);
+        }
+        Volatile.Write(ref _spare, Volatile.Read(ref _idleCount));
+        return freed;
     }
 
     /// <summary>Suelta todo lo guardado.</summary>
