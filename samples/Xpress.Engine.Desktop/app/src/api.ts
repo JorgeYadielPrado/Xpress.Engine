@@ -23,6 +23,7 @@ export type MemoryPreset = Api.MemoryPreset;
 export type MemoryMode = Api.MemoryMode;
 export type MemoryPresets = Api.ListMemoryPresetsResponse;
 export type BlockMemory = Api.BlockMemory;
+export type RepeatedFiles = Api.RepeatedFiles;
 /** Cómo se quita el origen al mover: borrado o a la papelera. */
 export type MoveRemoval = NonNullable<AppSettings['general']['moveRemoval']>;
 

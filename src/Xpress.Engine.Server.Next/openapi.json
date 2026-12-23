@@ -5837,6 +5837,16 @@
           "autoRequeueNoRoom": {
             "type": "boolean",
             "default": true
+          },
+          "skipIdentical": {
+            "type": "boolean",
+            "default": true
+          },
+          "conflicts": {
+            "$ref": "#/components/schemas/PathConflicts"
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/RepeatedFiles"
           }
         }
       },
@@ -6818,6 +6828,13 @@
           }
         }
       },
+      "PathConflicts": {
+        "enum": [
+          "replace",
+          "keepFirst"
+        ],
+        "default": "replace"
+      },
       "PauseAt": {
         "enum": [
           "now",
@@ -7320,6 +7337,14 @@
             ]
           }
         }
+      },
+      "RepeatedFiles": {
+        "enum": [
+          "skipAcrossDrops",
+          "copyEveryPath",
+          "skipAlways"
+        ],
+        "default": "skipAcrossDrops"
       },
       "RequeueNoRoomRequest": {
         "type": "object",

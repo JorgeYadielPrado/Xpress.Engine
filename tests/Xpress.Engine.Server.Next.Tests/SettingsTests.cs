@@ -36,6 +36,43 @@ public sealed class SettingsTests
         Assert.Equal("That target does not exist.", (string)(await server.PostAsync("copy/targets/99/pause")).Body!["message"]!);
     }
 
+    // Lo que ya está: igual, otro con su nombre, y el mismo en otra carpeta.
+    [Fact]
+    public async Task What_is_already_there_is_copied_or_not_as_set()
+    {
+        using var usb = new TempDir("usb");
+        using var src = new TempDir("src");
+        await using var server = await TestServer.StartAsync();
+        var target = await server.AddTargetAsync(usb.Path);
+        var first = src.File("1/a.bin", 1_000, seed: 1);
+        var other = src.File("2/a.bin", 2_000, seed: 2);
+
+        await CopyAsync(first, "");
+        await CopyAsync(first, "");
+        Assert.Equal(0, await RecopiedAsync());
+        await server.PatchAsync("copy/settings", new { files = new { skipIdentical = false } });
+        await CopyAsync(first, "");
+        Assert.Equal(1, await RecopiedAsync());
+
+        await server.PatchAsync("copy/settings", new { files = new { conflicts = "keepFirst" } });
+        await CopyAsync(other, "");
+        Assert.Equal(1_000, new FileInfo(Path.Combine(usb.Path, "a.bin")).Length);
+        await server.PatchAsync("copy/settings", new { files = new { conflicts = "replace" } });
+        await CopyAsync(other, "");
+        Assert.Equal(2_000, new FileInfo(Path.Combine(usb.Path, "a.bin")).Length);
+
+        await CopyAsync(other, "x");
+        Assert.False(File.Exists(Path.Combine(usb.Path, "x", "a.bin")));
+        await server.PatchAsync("copy/settings", new { files = new { repeats = "copyEveryPath" } });
+        await CopyAsync(other, "x");
+        Assert.True(File.Exists(Path.Combine(usb.Path, "x", "a.bin")));
+
+        async Task CopyAsync(string path, string into) =>
+            await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { path }, targets = new[] { target }, into, structure = "noStructure" })).Body!["id"]!);
+
+        async Task<int> RecopiedAsync() => (int)(await server.GetAsync("copy/targets")).Body!.AsArray().Single(t => (int)t!["id"]! == target)!["files"]!["recopied"]!;
+    }
+
     [Fact]
     public async Task What_only_holds_at_start_says_so()
     {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, formatBytes, type Ahead, type AppSettings, type BlockMemory, type MemoryMode, type MemoryPreset, type MemoryPresets, type MoveRemoval, type SettingsChange, type Snapshot } from '../api';
+import { api, formatBytes, type Ahead, type AppSettings, type BlockMemory, type MemoryMode, type MemoryPreset, type MemoryPresets, type MoveRemoval, type RepeatedFiles, type SettingsChange, type Snapshot } from '../api';
 import { Confirm } from '../Confirm';
 import { Dropdown } from '../Dropdown';
 import { Icon, type IconName } from '../icons';
@@ -429,6 +429,15 @@ const blockMemories: { value: BlockMemory; label: string; hint: string }[] = [
   { value: 'native', label: 'Nativos', hint: 'Fuera del recolector: la RAM vuelve en el acto, sin pausas · al reiniciar' },
 ];
 
+const repeats: { value: RepeatedFiles; label: string; hint: string }[] = [
+  { value: 'skipAcrossDrops', label: 'No repetir', hint: 'Si ya se copió con otra tirada de esta sesión, se omite. Una carpeta tirada llega siempre entera' },
+  { value: 'copyEveryPath', label: 'Copiar en cada una', hint: 'Se copia en todas las carpetas donde caiga' },
+  { value: 'skipAlways', label: 'Una sola vez', hint: 'Una vez por dispositivo, también dentro de una misma carpeta tirada' },
+];
+
+/** Los minutos que se ofrecen (0: sin límite), con el que haya puesto. */
+const pauseLimits = (now: number | null) => [...new Set([0, 5, 15, 30, 60, 120, 240, now ?? 0])].sort((a, b) => a - b);
+
 const themes: { value: Theme; label: string; hint: string }[] = [
   { value: 'system', label: 'Del sistema', hint: 'Claro u oscuro, como el sistema' },
   { value: 'light', label: 'Claro', hint: 'Siempre claro' },
@@ -487,6 +496,26 @@ function GeneralTab({ settings, restartRequired, onSave }: { settings: AppSettin
         )}
       </div>
 
+      <h2 className="sp">Si ya está en el destino</h2>
+      <div className="devlist">
+        <Row icon="check" label="Fichero que ya está igual"
+          hint={files.skipIdentical ? 'Mismo tamaño y fecha: se omite, no hace falta copiarlo otra vez' : 'Se sobrescribe siempre, aunque sea el mismo'}>
+          <Dropdown label="Fichero que ya está igual" value={files.skipIdentical ? 'skip' : 'overwrite'} onChange={v => onSave({ files: { skipIdentical: v === 'skip' } })}
+            options={[{ value: 'skip', label: 'Omitir' }, { value: 'overwrite', label: 'Sobrescribir' }]} />
+        </Row>
+        <Row icon="file" label="Otro fichero con el mismo nombre y carpeta"
+          hint={files.conflicts === 'replace'
+            ? 'Queda el último que se tira'
+            : 'Si el que está se copió en esta sesión, se queda y el nuevo se omite. Lo que ya había de antes se sobrescribe'}>
+          <Dropdown label="Otro fichero con el mismo nombre y carpeta" value={files.conflicts} onChange={v => onSave({ files: { conflicts: v } })}
+            options={[{ value: 'replace', label: 'Sobrescribir' }, { value: 'keepFirst', label: 'Dejar el primero' }]} />
+        </Row>
+        <Row icon="files" label="El mismo fichero en otra carpeta" hint={repeats.find(r => r.value === files.repeats)?.hint ?? repeats[0].hint}>
+          <Dropdown label="El mismo fichero en otra carpeta" value={files.repeats} onChange={v => onSave({ files: { repeats: v } })}
+            options={repeats.map(r => ({ value: r.value, label: r.label }))} />
+        </Row>
+      </div>
+
       <h2 className="sp">Copia</h2>
       {restartRequired && <p className="mute note warn">Hay cambios que se aplican al reiniciar la app.</p>}
       <div className="devlist">
@@ -507,6 +536,17 @@ function GeneralTab({ settings, restartRequired, onSave }: { settings: AppSettin
             : 'Se para en el momento y sigue desde ahí, pero el celular queda ocupado mientras dura la pausa: Windows puede decir «en uso» y crear o borrar esperan'}>
           <Dropdown label="Pausar un celular (MTP)" value={devices.phonePause} onChange={v => onSave({ devices: { phonePause: v } })}
             options={[{ value: 'now', label: 'Al momento' }, { value: 'nextFile', label: 'Al terminar el fichero' }]} />
+        </Row>
+        <Row icon="clock" label="Límite de la pausa"
+          hint={general.pauseMinutes
+            ? 'Una pausa olvidada se quita sola al pasar ese tiempo, y la copia sigue'
+            : 'La pausa dura hasta que la quites'}>
+          <Dropdown label="Límite de la pausa" value={general.pauseMinutes ?? 0} onChange={v => onSave({ general: { pauseMinutes: v === 0 ? null : v } })}
+            options={pauseLimits(general.pauseMinutes).map(v => ({ value: v, label: v === 0 ? 'Sin límite' : v < 60 ? `${v} min` : `${v / 60} h` }))} />
+        </Row>
+        <Row icon="computer" label="Que el equipo no se duerma"
+          hint={`${general.keepAwake ? 'Sigue despierto mientras quede algo por copiar; la pantalla sí puede apagarse' : 'Se duerme cuando toque, también a mitad de una copia'} · al reiniciar`}>
+          {toggle(general.keepAwake, 'Que el equipo no se duerma', { general: { keepAwake: !general.keepAwake } })}
         </Row>
         <Row icon="retry" label="«No caben» entra solo" hint={files.autoRequeueNoRoom ? 'Lo que no cupo se copia en cuanto hay sitio' : 'Solo a mano, desde la lista «No caben»'}>
           {toggle(files.autoRequeueNoRoom, '«No caben» entra solo', { files: { autoRequeueNoRoom: !files.autoRequeueNoRoom } })}

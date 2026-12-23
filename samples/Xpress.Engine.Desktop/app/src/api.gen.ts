@@ -295,6 +295,9 @@ export interface FileSettings {
   smallFiles?: SmallFileCopy;
   smallFileLimit?: number;
   autoRequeueNoRoom?: boolean;
+  skipIdentical?: boolean;
+  conflicts?: PathConflicts;
+  repeats?: RepeatedFiles;
 }
 
 export interface FindDuplicatesRequest {
@@ -543,6 +546,8 @@ export interface PastePathsRequest {
   existing?: Existing;
 }
 
+export type PathConflicts = 'replace' | 'keepFirst';
+
 export type PauseAt = 'now' | 'nextFile';
 
 export interface PhoneViewSettings {
@@ -662,6 +667,8 @@ export interface RenameStepView {
   newName: string;
   problem?: string | null;
 }
+
+export type RepeatedFiles = 'skipAcrossDrops' | 'copyEveryPath' | 'skipAlways';
 
 export interface RequeueNoRoomRequest {
   ids?: number[] | null;
