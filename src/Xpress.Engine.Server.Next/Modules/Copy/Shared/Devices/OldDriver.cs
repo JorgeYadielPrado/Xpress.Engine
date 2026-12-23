@@ -1,9 +1,10 @@
+using Xpress.Engine.Copy.Next;
 using Old = Xpress.Engine.Copy;
 
-namespace Xpress.Engine.Copy.Next.Tests.Phones;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
 /// <summary>
-/// Un driver del motor viejo, usado en el nuevo: así el celular de mentira y el driver MTP de verdad son los mismos en los dos. No hay
+/// Un driver del motor viejo, usado en el nuevo: así el driver MTP es el mismo en los dos. No hay
 /// nada de copia aquí, solo pasar de un contrato al otro; en el corte, el driver MTP implementa el nuevo y esto se quita.
 /// </summary>
 internal sealed class OldDriver(Old.ITargetDriver old, bool phone = true) : ITargetDriver

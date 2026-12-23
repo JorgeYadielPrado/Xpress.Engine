@@ -67,6 +67,16 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public async Task Writing_without_cache_needs_a_chunk_that_fits()
+    {
+        await using var server = await TestServer.StartAsync();
+        var (status, error) = await server.PatchAsync("copy/settings", new { files = new { sharedChunk = 1_000_001 } });
+        Assert.Equal((400, "UnbufferedChunkAlignment"), (status, (string)error!["code"]!));
+        (status, error) = await server.PatchAsync("copy/settings", new { structure = new { customFolder = "../fuera" } });
+        Assert.Equal((400, "InvalidFolderName"), (status, (string)error!["code"]!));
+    }
+
+    [Fact]
     public async Task The_memory_levels_are_for_this_computer()
     {
         await using var server = await TestServer.StartAsync();

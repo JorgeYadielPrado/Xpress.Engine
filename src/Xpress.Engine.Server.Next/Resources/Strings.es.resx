@@ -17,5 +17,10 @@
   <data name="SessionNameExists" xml:space="preserve"><value>Ya hay una sesión con ese nombre.</value></data>
   <data name="SessionNameInvalid" xml:space="preserve"><value>Ese nombre no vale: hasta 80 caracteres, sin \ / : * ? " &lt; &gt; | y sin acabar en punto.</value></data>
   <data name="TargetNotFound" xml:space="preserve"><value>No existe ese destino.</value></data>
+  <data name="DeviceNotFound" xml:space="preserve"><value>Ese dispositivo no está conectado.</value></data>
+  <data name="LocalDisk" xml:space="preserve"><value>Disco local</value></data>
+  <data name="NetworkDrive" xml:space="preserve"><value>Unidad de red</value></data>
+  <data name="ThisComputer" xml:space="preserve"><value>Este equipo</value></data>
+  <data name="ThisMac" xml:space="preserve"><value>Este Mac</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo inesperado salió mal.</value></data>
 </root>

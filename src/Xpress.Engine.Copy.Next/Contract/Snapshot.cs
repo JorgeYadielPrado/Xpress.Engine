@@ -71,6 +71,7 @@ internal sealed record RunningFile(TransferId Id, string DestinationPath, long W
 /// <param name="Priority">Con más, su lector lo atiende antes.</param>
 /// <param name="PausesAtNextFile">Se pausó entre ficheros (<see cref="PauseAt.NextFile"/>).</param>
 /// <param name="IsSlow">Lleva un rato sin contestar a una escritura (<see cref="TargetSlow"/>).</param>
+/// <param name="Labels">Lo que el cliente anotó de él (<see cref="CopyTarget.SetLabels"/>).</param>
 internal sealed record TargetSnapshot(
     TargetId Id,
     string Root,
@@ -87,7 +88,8 @@ internal sealed record TargetSnapshot(
     ReadMode Read = ReadMode.Shared,
     int Priority = 0,
     bool PausesAtNextFile = false,
-    bool IsSlow = false)
+    bool IsSlow = false,
+    IReadOnlyDictionary<string, string>? Labels = null)
 {
     /// <summary>Pausado, pero aún acaba el fichero que tenía.</summary>
     public bool IsPausing => PausesAtNextFile && Running.Count > 0;

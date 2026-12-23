@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Copy.Next.Tests;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
 namespace Xpress.Engine.Server.Next.Tests;
 
@@ -27,13 +28,17 @@ internal sealed class TestServer : IAsyncDisposable
 
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
     /// <param name="data">Su carpeta de datos, para arrancar otro con lo que dejó este. Sin ella, una suya.</param>
-    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null)
+    /// <param name="devices">Los que hay conectados. Sin ellos, ninguno: nunca los del equipo.</param>
+    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null, DeviceSource? devices = null)
     {
         var own = data is null ? new TempDir("data") : null;
-        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path));
+        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source));
         before?.Invoke(app);
         await app.StartAsync(TestContext.Current.CancellationToken);
-        return new TestServer(app, own);
+        var server = new TestServer(app, own);
+        // Las carpetas de prueba reciben lo tirado tal cual; de serie, un disco conserva la ruta entera.
+        await server.PatchAsync("copy/settings", new { structure = new { disks = "noStructure" } });
+        return server;
     }
 
     /// <summary>El contrato, tal cual: es un documento, no una respuesta de la API.</summary>

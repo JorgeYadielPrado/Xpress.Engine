@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Settings;
 
 /// <summary>Los ajustes guardados. Un fichero roto no impide arrancar: valen los de serie.</summary>
 internal sealed class SettingsStore
@@ -30,7 +31,7 @@ internal sealed class SettingsStore
         try
         {
             var changed = changes.ApplyTo(Current, _json);
-            _ = (changed.ForEngine(), changed.ForTarget());   // el motor dice si valen
+            changed.Check();
             await JsonFile.WriteAsync(_path, changed, _json);
             return Current = changed;
         }

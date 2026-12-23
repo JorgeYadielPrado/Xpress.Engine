@@ -1,0 +1,42 @@
+using System.Collections.Concurrent;
+using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Devices;
+using Xpress.Engine.Server.Next.Shared;
+using DeviceKind = Xpress.Engine.Devices.DeviceKind;
+
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
+
+/// <summary>Los dispositivos que hay. Se miran en un solo sitio, cada poco; preguntar aquí no toca ninguno.</summary>
+internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, CopyEngine engine, CopyErrors errors)
+{
+    private readonly ConcurrentDictionary<string, Exception> _problems = new(StringComparer.OrdinalIgnoreCase);
+    private volatile IReadOnlyList<DeviceInfo> _found = [];
+
+    public IReadOnlyList<Device> Now => [.. _found.Select(Of)];
+
+    public Result<Device> Find(string id) => _found.FirstOrDefault(d => d.Id == id) is { } info ? Of(info) : errors.DeviceNotFound;
+
+    /// <summary>Qué es el dispositivo en el que está esa ruta; null, si no está en ninguno.</summary>
+    public DeviceKind? KindAt(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length)?.Kind;
+
+    /// <summary>Los que hay ahora. De uno que ya no está se olvida lo que le pasaba.</summary>
+    public void Found(IReadOnlyList<DeviceInfo> devices)
+    {
+        _found = devices;
+        foreach (var gone in _problems.Keys.Except(devices.Select(d => d.Root), StringComparer.OrdinalIgnoreCase)) _problems.TryRemove(gone, out _);
+    }
+
+    /// <summary>Por qué no se pudo usar como destino; null, ya se puede.</summary>
+    public void Problem(string root, Exception? why)
+    {
+        if (why is null) _problems.TryRemove(root, out _);
+        else _problems[root] = why;
+    }
+
+    private Device Of(DeviceInfo info)
+    {
+        var chosen = choices.Of(info.Id);
+        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, chosen.Alias, chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem,
+            _problems.TryGetValue(info.Root, out var why) ? engine.Describe(why) : null);
+    }
+}

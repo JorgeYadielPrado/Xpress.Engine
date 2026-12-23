@@ -1,13 +1,15 @@
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 
 /// <summary>Cómo está todo en un instante.</summary>
 /// <param name="IsPaused">La pausa general.</param>
+/// <param name="Devices">Los conectados, sean destinos o no.</param>
 /// <param name="RamInUse">Lo leído que espera a escribirse, en bytes.</param>
 /// <param name="Faults">Fallos del propio motor desde que arrancó: no los de los ficheros.</param>
-internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<TargetView> Targets, IReadOnlyList<SnapshotView.Reader> Readers, long RamInUse, long RamCapacity, int Faults)
+internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<DeviceView> Devices, IReadOnlyList<TargetView> Targets, IReadOnlyList<SnapshotView.Reader> Readers, long RamInUse, long RamCapacity, int Faults)
 {
     /// <summary>La lectura de un disco de origen.</summary>
     /// <param name="FilesLeft">Lo que le falta, contando cada fichero una vez por destino.</param>
@@ -21,10 +23,10 @@ internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<TargetView> Tar
     /// <param name="Targets">A qué destinos se lo da.</param>
     internal sealed record ReadingNow(string Volume, string Path, long Read, long Length, IReadOnlyList<int> Targets);
 
-    public static async Task<SnapshotView> TakeAsync(CopyEngine engine)
+    public static async Task<SnapshotView> TakeAsync(CopyEngine engine, SeenDevices devices)
     {
         var now = await engine.SnapshotAsync();
-        return new SnapshotView(now.IsPaused, [.. now.Targets.Select(TargetView.Of)], [.. now.Readers.Select(ReaderOf)], now.RamInUse, now.RamCapacity, now.Health.Faults);
+        return new SnapshotView(now.IsPaused, [.. devices.Now.Select(d => DeviceView.Of(d, now.Targets))], [.. now.Targets.Select(TargetView.Of)], [.. now.Readers.Select(ReaderOf)], now.RamInUse, now.RamCapacity, now.Health.Faults);
     }
 
     private static Reader ReaderOf(ReaderSnapshot r) => new(

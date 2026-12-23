@@ -56,12 +56,13 @@ internal sealed class PhotoTarget
     public SpeedInfo Speed { get; set; } = SpeedInfo.None;
     public IReadOnlyList<RunningFile> Running { get; set; } = [];
     public bool IsSlow { get; set; }
+    public IReadOnlyDictionary<string, string>? Labels { get; set; }
     public RamInfo Ram { get; set; } = RamInfo.None;
     public ReadMode Read { get; set; }
     public int Priority { get; set; }
     public bool PausesAtNextFile { get; set; }
 
-    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow);
+    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow, Labels);
 }
 
 /// <summary>Un disco de origen, mientras se toma la foto.</summary>

@@ -45,7 +45,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         routes.Command<SetLabels>((c, turn) => On(c.Target, t => Label(t, c.Labels, turn)));
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var (id, t) in targets.All) (f.Draft.Of(id).Root, f.Draft.Of(id).Alias) = (t.Device.Root, t.Alias);
+            foreach (var (id, t) in targets.All) (f.Draft.Of(id).Root, f.Draft.Of(id).Alias, f.Draft.Of(id).Labels) = (t.Device.Root, t.Alias, t.Labels);
         });
         routes.Request<SetWriteMode, TextKey?>((r, _) =>
         {

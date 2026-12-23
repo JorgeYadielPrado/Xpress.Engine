@@ -14,11 +14,11 @@ internal sealed class StartCopy : IEndpoint
         .WithName("startCopy").WithSummary("Copies or moves paths to some targets.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
-    private static async Task<Result<Response>> HandleAsync(CopyRequest request, CopyEngine engine, TargetFinder targets, RunningCopies running)
+    private static async Task<Result<Response>> HandleAsync(CopyRequest request, CopyEngine engine, TargetFinder targets, RunningCopies running, DropRules rules)
     {
         var to = await targets.FindAsync(request.Targets);
         if (!to.Ok) return to.Error;
-        var copy = engine.Copy(request.Paths, to.Data, request.ToOptions());
+        var copy = engine.Copy(request.Paths, to.Data, await rules.OptionsAsync(request));
         running.Add(copy);
         return new Response(copy.Id.Value);
     }

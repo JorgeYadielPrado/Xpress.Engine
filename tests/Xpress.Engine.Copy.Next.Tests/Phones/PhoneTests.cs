@@ -1,3 +1,4 @@
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Copy.Tests;
 using static Xpress.Engine.Copy.Next.Tests.Phones.PhoneKit;
 

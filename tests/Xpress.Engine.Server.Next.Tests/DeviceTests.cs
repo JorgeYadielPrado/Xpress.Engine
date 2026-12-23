@@ -1,0 +1,116 @@
+using System.Text.Json.Nodes;
+using Xpress.Engine.Copy.Next.Tests;
+using Xpress.Engine.Devices;
+
+namespace Xpress.Engine.Server.Next.Tests;
+
+/// <summary>Los dispositivos: se hacen destino solos, con lo que se eligió para cada uno.</summary>
+public sealed class DeviceTests : IDisposable
+{
+    private readonly TempDir _usb = new("usb");
+    private readonly TempDir _disk = new("disk");
+    private readonly TempDir _src = new("src");
+
+    [Fact]
+    public async Task Each_device_that_appears_is_a_target_by_itself()
+    {
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path, label: "CINE").Plug(_disk.Path, DeviceKind.External).Source);
+        var devices = await UntilAsync(server, d => d.All(x => x!["target"] is not null));
+        Assert.Equal(["CINE", Path.GetFileName(_disk.Path)], devices.Select(d => (string)d!["name"]!));
+        var targets = (await server.GetAsync("copy/targets")).Body!.AsArray();
+        Assert.Equal([("CINE", "memory", true), (Path.GetFileName(_disk.Path), "external", false)],
+            targets.Select(t => ((string)t!["name"]!, (string)t["kind"]!, (bool)t["isIsolated"]!)).OrderByDescending(t => t.Item2));
+        Assert.Equal(2, (await server.GetAsync("copy/snapshot")).Body!["devices"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public async Task What_is_dropped_goes_where_its_kind_says()
+    {
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path).Source);
+        var target = (int)(await UntilAsync(server, d => d[0]!["target"] is not null))[0]!["target"]!;
+        var file = _src.File("show/a.bin", 10);
+        await CopyAsync(new { paths = new[] { Path.GetDirectoryName(file) }, targets = new[] { target } });
+        Assert.Equal([Path.Combine("show", "a.bin")], Assertions.Files(_usb.Path));
+
+        // Como en un explorador: el fichero queda en la carpeta en la que se suelta.
+        await CopyAsync(new { paths = new[] { _src.File("b.bin", 5) }, targets = new[] { target }, into = "Fotos" });
+        Assert.Contains(Path.Combine("Fotos", "b.bin"), Assertions.Files(_usb.Path));
+
+        async Task CopyAsync(object request) => await server.FinishedAsync((long)(await server.PostAsync("copy/copies", request)).Body!["id"]!);
+    }
+
+    [Fact]
+    public async Task What_is_chosen_for_a_device_is_remembered()
+    {
+        using var data = new TempDir("data");
+        var devices = new FakeDevices().Plug(_usb.Path);
+        var id = Path.GetFileName(_usb.Path);
+        await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
+        {
+            await UntilAsync(server, d => d[0]!["target"] is not null);
+            Assert.Equal(200, (await server.PatchAsync($"copy/devices?id={id}", new { alias = "Ana", kind = "external", canDelete = false })).Status);
+            Assert.Equal(("ANA", "external"), ((string, string))((string)(await TargetAsync(server))["name"]!, (string)(await TargetAsync(server))["kind"]!));
+            Assert.Equal(404, (await server.PatchAsync("copy/devices?id=otro", new { alias = "x" })).Status);
+        }
+        await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
+        {
+            var device = (await UntilAsync(server, d => d[0]!["target"] is not null))[0]!;
+            Assert.Equal(("ANA", "external", "memory", false), ((string)device["alias"]!, (string)device["kind"]!, (string)device["detectedKind"]!, (bool)device["canDelete"]!));
+            Assert.False((bool)(await TargetAsync(server))["isIsolated"]!);   // ahora copia como un disco
+        }
+    }
+
+    [Fact]
+    public async Task The_one_of_the_computer_is_seen_but_is_not_a_target()
+    {
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_disk.Path, DeviceKind.Boot, system: true).Plug(_usb.Path).Source);
+        var devices = await UntilAsync(server, d => d[1]!["target"] is not null);
+        Assert.Equal((false, false, true), ((bool)devices[0]!["visible"]!, (bool)devices[0]!["canDelete"]!, (bool)devices[0]!["isSystem"]!));
+        Assert.Equal((string)devices[1]!["root"]!, (string)(await TargetAsync(server))["root"]!);
+    }
+
+    [Fact]
+    public async Task One_that_cannot_be_used_says_why_and_the_others_go_on()
+    {
+        var gone = Path.Combine(_usb.Path, "no-esta");
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(gone).Plug(_disk.Path).Source);
+        var devices = await UntilAsync(server, d => d[0]!["problem"] is not null && d[1]!["target"] is not null);
+        Assert.Null(devices[0]!["target"]);
+        Assert.NotEqual("", (string)devices[0]!["problem"]!);
+    }
+
+    [Fact]
+    public async Task One_that_comes_back_goes_on_with_its_copy()
+    {
+        var devices = new FakeDevices().Plug(_usb.Path);
+        await using var server = await TestServer.StartAsync(devices: devices.Source);
+        var target = (int)(await UntilAsync(server, d => d[0]!["target"] is not null))[0]!["target"]!;
+        await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { _src.File("a.bin", 10) }, targets = new[] { target } })).Body!["id"]!);
+
+        var away = _usb.Path + "-fuera";
+        devices.Unplug(_usb.Path);
+        Directory.Move(_usb.Path, away);
+        while ((bool)(await TargetAsync(server))["isConnected"]!) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Directory.Move(away, _usb.Path);
+        devices.Plug(_usb.Path);
+        while (!(bool)(await TargetAsync(server))["isConnected"]!) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.Equal((target, 1), ((int)(await TargetAsync(server))["id"]!, (int)(await TargetAsync(server))["files"]!["done"]!));
+    }
+
+    private static async Task<JsonNode> TargetAsync(TestServer server) => Assert.Single((await server.GetAsync("copy/targets")).Body!.AsArray())!;
+
+    /// <summary>Espera a que los dispositivos estén así.</summary>
+    private static async Task<JsonArray> UntilAsync(TestServer server, Func<JsonArray, bool> ready)
+    {
+        for (var limit = DateTime.UtcNow.AddSeconds(15); DateTime.UtcNow < limit; await Task.Delay(20, TestContext.Current.CancellationToken))
+            if ((await server.GetAsync("copy/devices")).Body!.AsArray() is { Count: > 0 } devices && ready(devices)) return devices;
+        throw new TimeoutException();
+    }
+
+    public void Dispose()
+    {
+        _usb.Dispose();
+        _disk.Dispose();
+        _src.Dispose();
+    }
+}

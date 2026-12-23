@@ -1,3 +1,4 @@
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Microsoft.Extensions.DependencyInjection;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Copy.Next.Tests;

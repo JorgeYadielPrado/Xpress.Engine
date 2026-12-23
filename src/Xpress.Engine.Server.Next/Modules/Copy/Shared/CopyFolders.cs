@@ -5,6 +5,9 @@ internal sealed record CopyFolders(string Root)
 {
     public string Settings => Path.Combine(Root, "settings.json");
 
+    /// <summary>Lo elegido para cada dispositivo.</summary>
+    public string Devices => Path.Combine(Root, "devices.json");
+
     /// <summary>Lo que se está copiando: lo escribe el motor.</summary>
     public string Session => Path.Combine(Root, "session.json");
 

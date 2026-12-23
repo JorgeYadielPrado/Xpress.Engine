@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History` y `Health`. El contrato está escrito en
+**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health` y `Devices`. El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -78,7 +78,7 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 | `POST /readers/{id}/pause` · `/resume` · `/cancel` · `/switch` | Un disco de origen |
 | `PATCH /readers/{id}` | Cuántos ficheros a la vez |
 | `POST /readers/{id}/helpers` · `DELETE /readers/{id}/helpers/{ayuda}` | Otro disco que ayuda a leer |
-| `GET /devices` · `PATCH /devices/{id}` | Los que hay; nombre, tipo, oculto, si deja borrar, si se lee por adelantado |
+| `GET /devices` · `PATCH /devices?id=…` | Los que hay (también van en la foto) y, si uno no se puede usar, por qué; nombre, tipo, oculto, si deja borrar. Se recuerda para cuando vuelva |
 | `GET /shares` · `POST /shares` · `DELETE /shares/{id}` | Carpetas de red |
 
 ### Explorador (`/explorer`)

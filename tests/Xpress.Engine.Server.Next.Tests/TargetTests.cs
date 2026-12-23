@@ -14,17 +14,17 @@ public sealed class TargetTests
         await using var server = await TestServer.StartAsync();
         var path = $"copy/targets/{await server.AddTargetAsync(dst.Path)}";
 
-        await server.PatchAsync(path, new { name = "Cliente", priority = 3 });
+        await server.PatchAsync(path, new { alias = "Cliente", priority = 3 });
         Assert.Equal(("CLIENTE", 3), await SeenAsync());
         Assert.Equal(200, (await server.PatchAsync(path, new { priority = 1, writeMode = "buffered" })).Status);
         Assert.Equal(("CLIENTE", 1), await SeenAsync());
-        await server.PatchAsync(path, new { name = "" });
+        await server.PatchAsync(path, new { alias = "" });
         Assert.Equal((null, 1), await SeenAsync());
 
         async Task<(string?, int)> SeenAsync()
         {
             var target = (await server.GetAsync("copy/targets")).Body![0]!;
-            return ((string?)target["name"], (int)target["priority"]!);
+            return ((string?)target["alias"], (int)target["priority"]!);
         }
     }
 

@@ -16,7 +16,7 @@ internal static class ServerApp
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, options.Port));
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services
-            .AddCopyModule(Path.Combine(options.DataFolder, "copy"))
+            .AddCopyModule(Path.Combine(options.DataFolder, "copy"), options.Devices)
             .AddJsonFormat()
             .AddContract()
             .AddErrorHandling(services => services.GetRequiredService<CopyEngine>().Culture);   // el último

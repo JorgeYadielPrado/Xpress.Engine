@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Next.Shared;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
@@ -31,11 +32,11 @@ internal sealed class WatchLive : IEndpoint
     public void Map(IEndpointRouteBuilder api) => api.MapGet("/live", Handle)
         .WithName("watchLive").WithSummary("A channel that stays open: the whole picture first, then only what changes.");
 
-    private static ServerSentEventsResult<Response> Handle(CopyEngine engine, IOptions<JsonOptions> json, IHostApplicationLifetime server, CancellationToken cancel) =>
-        TypedResults.ServerSentEvents(WatchAsync(engine, json.Value.SerializerOptions, server.ApplicationStopping, cancel));
+    private static ServerSentEventsResult<Response> Handle(CopyEngine engine, SeenDevices devices, IOptions<JsonOptions> json, IHostApplicationLifetime server, CancellationToken cancel) =>
+        TypedResults.ServerSentEvents(WatchAsync(engine, devices, json.Value.SerializerOptions, server.ApplicationStopping, cancel));
 
     private static async IAsyncEnumerable<Response> WatchAsync(
-        CopyEngine engine, JsonSerializerOptions json, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancel)
+        CopyEngine engine, SeenDevices devices, JsonSerializerOptions json, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancel)
     {
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stopping, cancel);   // el canal no puede retener al servidor que se cierra
         using var events = engine.OpenEvents();
@@ -43,7 +44,7 @@ internal sealed class WatchLive : IEndpoint
         while (!end.IsCancellationRequested)
         {
             var happened = await ReadAsync(engine, events);
-            var snapshot = await SnapshotView.TakeAsync(engine);
+            var snapshot = await SnapshotView.TakeAsync(engine, devices);
             var now = JsonSerializer.SerializeToUtf8Bytes(snapshot, json);
             var same = now.AsSpan().SequenceEqual(sent);
             sent = now;

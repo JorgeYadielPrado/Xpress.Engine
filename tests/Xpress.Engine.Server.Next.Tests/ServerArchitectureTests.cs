@@ -34,7 +34,7 @@ public sealed partial class ServerArchitectureTests
     [Fact]
     public void No_module_uses_another_and_the_base_knows_none()
     {
-        var crossed = Sources.All.Where(f => f.Name != "ServerApp.cs")   // él los monta
+        var crossed = Sources.All.Where(f => f.Name.Contains('/'))   // los de la raíz los montan
             .SelectMany(f => ModuleUse().Matches(f.Text).Select(m => (f.Name, Folder: $"Modules/{m.Groups[1].Value}/")))
             .Where(u => !u.Name.StartsWith(u.Folder, StringComparison.Ordinal));
         Assert.Empty(crossed);

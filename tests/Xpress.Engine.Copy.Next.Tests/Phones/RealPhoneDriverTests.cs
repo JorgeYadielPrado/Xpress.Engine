@@ -1,3 +1,4 @@
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using System.Collections.Concurrent;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Tests;

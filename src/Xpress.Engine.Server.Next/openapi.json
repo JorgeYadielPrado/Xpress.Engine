@@ -364,6 +364,86 @@
         }
       }
     },
+    "/v1/copy/devices": {
+      "get": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "The connected devices.",
+        "operationId": "listDevices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfDeviceView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "Changes the kind, the alias, or what is allowed on a device; it is remembered.",
+        "operationId": "updateDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/health": {
       "get": {
         "tags": [
@@ -1795,7 +1875,7 @@
         "tags": [
           "Copy/Targets"
         ],
-        "summary": "Changes the name, the priority or the way of writing of a target.",
+        "summary": "Changes the alias, the priority or the way of writing of a target.",
         "operationId": "updateTarget",
         "parameters": [
           {
@@ -2352,7 +2432,14 @@
             "$ref": "#/components/schemas/CopyMode"
           },
           "structure": {
-            "$ref": "#/components/schemas/StructureMode"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureMode"
+              }
+            ]
           },
           "customFolder": {
             "type": [
@@ -2386,115 +2473,24 @@
         "type": "object",
         "properties": {
           "general": {
-            "$ref": "#/components/schemas/CopySettingsGeneralGroup"
+            "$ref": "#/components/schemas/GeneralSettings"
           },
           "files": {
-            "$ref": "#/components/schemas/CopySettingsFilesGroup"
+            "$ref": "#/components/schemas/FileSettings"
+          },
+          "structure": {
+            "$ref": "#/components/schemas/StructureSettings"
+          },
+          "unbuffered": {
+            "$ref": "#/components/schemas/UnbufferedSettings"
+          },
+          "devices": {
+            "$ref": "#/components/schemas/DeviceSettings"
           },
           "memory": {
-            "$ref": "#/components/schemas/CopySettingsMemoryGroup"
+            "$ref": "#/components/schemas/MemorySettings"
           }
         }
-      },
-      "CopySettingsFilesGroup": {
-        "type": "object",
-        "properties": {
-          "copyEmptyFiles": {
-            "type": "boolean",
-            "default": false
-          },
-          "sharedChunk": {
-            "type": "integer",
-            "format": "int32",
-            "default": 7340032
-          },
-          "smallFiles": {
-            "$ref": "#/components/schemas/SmallFileCopy"
-          },
-          "smallFileLimit": {
-            "type": "integer",
-            "format": "int64",
-            "default": 1048576
-          },
-          "autoRequeueNoRoom": {
-            "type": "boolean",
-            "default": true
-          }
-        }
-      },
-      "CopySettingsGeneralGroup": {
-        "type": "object",
-        "properties": {
-          "language": {
-            "$ref": "#/components/schemas/CopySettingsTextLanguage"
-          },
-          "moveRemoval": {
-            "$ref": "#/components/schemas/SourceRemoval"
-          },
-          "sessionHours": {
-            "type": "integer",
-            "format": "uint16",
-            "default": 24
-          },
-          "pauseMinutes": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "uint16"
-          },
-          "keepAwake": {
-            "type": "boolean",
-            "default": true
-          }
-        }
-      },
-      "CopySettingsMemoryGroup": {
-        "type": "object",
-        "properties": {
-          "preset": {
-            "$ref": "#/components/schemas/MemoryPreset"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/MemoryMode"
-          },
-          "blocks": {
-            "$ref": "#/components/schemas/BlockMemory"
-          },
-          "sharedRam": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int64"
-          },
-          "processRam": {
-            "type": "integer",
-            "format": "int64",
-            "default": 536870912
-          },
-          "extraRam": {
-            "type": "integer",
-            "format": "int64",
-            "default": 268435456
-          },
-          "keepFreeRam": {
-            "type": "integer",
-            "format": "int64",
-            "default": 1073741824
-          },
-          "limitRam": {
-            "type": "boolean",
-            "default": false
-          }
-        }
-      },
-      "CopySettingsTextLanguage": {
-        "enum": [
-          "es",
-          "en"
-        ],
-        "default": "es"
       },
       "DaySummary": {
         "required": [
@@ -2549,6 +2545,7 @@
         "required": [
           "session",
           "name",
+          "kind",
           "root",
           "start",
           "end",
@@ -2569,6 +2566,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceKind"
+              }
+            ]
           },
           "root": {
             "type": "string"
@@ -2653,6 +2660,135 @@
           }
         }
       },
+      "DeviceBus": {
+        "enum": [
+          "unknown",
+          "usb",
+          "sata",
+          "nvme",
+          "sas",
+          "raid",
+          "scsi",
+          "ata",
+          "sdCard",
+          "thunderbolt",
+          "fireWire",
+          "appleFabric",
+          "spaces",
+          "virtual",
+          "network"
+        ],
+        "description": "Por dónde está conectado el disco físico. Es informativo: el tipo ya está en DeviceKind."
+      },
+      "DeviceKind": {
+        "enum": [
+          "boot",
+          "internal",
+          "external",
+          "memory",
+          "phone",
+          "network"
+        ],
+        "description": "Qué es un dispositivo para un copiador. Decide estructura, lectura y escritura; nunca se adivina por tamaño."
+      },
+      "DeviceSettings": {
+        "type": "object",
+        "properties": {
+          "autoMount": {
+            "type": "boolean",
+            "default": true
+          },
+          "phonePause": {
+            "$ref": "#/components/schemas/PauseAt"
+          }
+        }
+      },
+      "DeviceView": {
+        "required": [
+          "id",
+          "name",
+          "alias",
+          "root",
+          "totalBytes",
+          "freeBytes",
+          "format",
+          "isSystem",
+          "target",
+          "kind",
+          "detectedKind",
+          "bus",
+          "model",
+          "visible",
+          "canDelete",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "alias": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "root": {
+            "type": "string"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "freeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "format": {
+            "type": "string"
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DeviceKind"
+          },
+          "detectedKind": {
+            "$ref": "#/components/schemas/DeviceKind"
+          },
+          "bus": {
+            "$ref": "#/components/schemas/DeviceBus"
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "Error": {
         "required": [
           "code",
@@ -2674,6 +2810,32 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "FileSettings": {
+        "type": "object",
+        "properties": {
+          "copyEmptyFiles": {
+            "type": "boolean",
+            "default": false
+          },
+          "sharedChunk": {
+            "type": "integer",
+            "format": "int32",
+            "default": 7340032
+          },
+          "smallFiles": {
+            "$ref": "#/components/schemas/SmallFileCopy"
+          },
+          "smallFileLimit": {
+            "type": "integer",
+            "format": "int64",
+            "default": 1048576
+          },
+          "autoRequeueNoRoom": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -2700,6 +2862,33 @@
           "forgotten": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "GeneralSettings": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/TextLanguage"
+          },
+          "moveRemoval": {
+            "$ref": "#/components/schemas/SourceRemoval"
+          },
+          "sessionHours": {
+            "type": "integer",
+            "format": "uint16",
+            "default": 24
+          },
+          "pauseMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint16"
+          },
+          "keepAwake": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -3016,6 +3205,46 @@
         ],
         "default": "basic"
       },
+      "MemorySettings": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/MemoryPreset"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/MemoryMode"
+          },
+          "blocks": {
+            "$ref": "#/components/schemas/BlockMemory"
+          },
+          "sharedRam": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "processRam": {
+            "type": "integer",
+            "format": "int64",
+            "default": 536870912
+          },
+          "extraRam": {
+            "type": "integer",
+            "format": "int64",
+            "default": 268435456
+          },
+          "keepFreeRam": {
+            "type": "integer",
+            "format": "int64",
+            "default": 1073741824
+          },
+          "limitRam": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "MoveWorkRequest": {
         "required": [
           "ids"
@@ -3048,6 +3277,13 @@
             "type": "boolean"
           }
         }
+      },
+      "PauseAt": {
+        "enum": [
+          "now",
+          "nextFile"
+        ],
+        "default": "now"
       },
       "PreviewCopyPlan": {
         "required": [
@@ -3637,6 +3873,36 @@
                 "$ref": "#/components/schemas/ListMemoryPresetsResponse"
               }
             ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfDeviceView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DeviceView"
+            }
           },
           "error": {
             "oneOf": [
@@ -4269,6 +4535,7 @@
       "SnapshotView": {
         "required": [
           "isPaused",
+          "devices",
           "targets",
           "readers",
           "ramInUse",
@@ -4279,6 +4546,12 @@
         "properties": {
           "isPaused": {
             "type": "boolean"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceView"
+            }
           },
           "targets": {
             "type": "array",
@@ -4455,9 +4728,43 @@
           "keepFolder",
           "topFolder",
           "onlyFiles",
-          "customFolder"
-        ],
-        "default": "noStructure"
+          "customFolder",
+          null
+        ]
+      },
+      "StructureSettings": {
+        "type": "object",
+        "properties": {
+          "disks": {
+            "$ref": "#/components/schemas/StructureMode"
+          },
+          "memories": {
+            "$ref": "#/components/schemas/StructureMode"
+          },
+          "phones": {
+            "$ref": "#/components/schemas/StructureMode"
+          },
+          "customFolder": {
+            "type": "string",
+            "default": "Xpress_Copy"
+          },
+          "addDate": {
+            "type": "boolean",
+            "default": false
+          },
+          "disksInside": {
+            "type": "boolean",
+            "default": false
+          },
+          "memoriesInside": {
+            "type": "boolean",
+            "default": false
+          },
+          "phonesInside": {
+            "type": "boolean",
+            "default": false
+          }
+        }
       },
       "SwitchReaderRequest": {
         "required": [
@@ -4551,6 +4858,8 @@
           "id",
           "root",
           "name",
+          "alias",
+          "kind",
           "isIsolated",
           "isConnected",
           "isPaused",
@@ -4577,9 +4886,22 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "alias": {
             "type": [
               "null",
               "string"
+            ]
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceKind"
+              }
             ]
           },
           "isIsolated": {
@@ -4769,6 +5091,67 @@
           }
         }
       },
+      "TextLanguage": {
+        "enum": [
+          "es",
+          "en"
+        ],
+        "default": "es"
+      },
+      "UnbufferedSettings": {
+        "type": "object",
+        "properties": {
+          "internal": {
+            "type": "boolean",
+            "default": true
+          },
+          "network": {
+            "type": "boolean",
+            "default": true
+          },
+          "external": {
+            "type": "boolean",
+            "default": false
+          },
+          "memories": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "UpdateDeviceRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceKind"
+              }
+            ]
+          },
+          "alias": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visible": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canDelete": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UpdateReaderRequest": {
         "required": [
           "parallel"
@@ -4784,7 +5167,7 @@
       "UpdateTargetRequest": {
         "type": "object",
         "properties": {
-          "name": {
+          "alias": {
             "type": [
               "null",
               "string"
@@ -4875,6 +5258,9 @@
   "tags": [
     {
       "name": "Copy/Copies"
+    },
+    {
+      "name": "Copy/Devices"
     },
     {
       "name": "Copy/Health"
