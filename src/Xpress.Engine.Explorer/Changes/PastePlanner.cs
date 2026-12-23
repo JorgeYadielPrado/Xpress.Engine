@@ -1,0 +1,112 @@
+using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Explorer.Copies;
+using Xpress.Engine.Explorer.Devices;
+
+namespace Xpress.Engine.Explorer.Changes;
+
+/// <summary>Lo que hay que hacer para pegar en una carpeta.</summary>
+internal sealed class PastePlan
+{
+    /// <summary>Cada cosa y su sitio. Al mover dentro del disco puede ser una carpeta entera.</summary>
+    public List<(Item Item, string To)> Pieces { get; } = [];
+
+    /// <summary>Las carpetas vacías: nadie más las crea.</summary>
+    public List<string> EmptyFolders { get; } = [];
+
+    /// <summary>Las del origen por las que se pasó, de arriba abajo: al mover se quitan si quedan vacías.</summary>
+    public List<Item> SourceFolders { get; } = [];
+}
+
+/// <summary>Decide a dónde va cada cosa que se pega y con qué nombre. Mira los discos; no cambia nada.</summary>
+internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
+{
+    /// <param name="whole">Una carpeta que no está allí va entera, sin mirar dentro.</param>
+    /// <param name="tally">Donde se apunta lo que no se va a pegar.</param>
+    public async Task<PastePlan> PlanAsync(IReadOnlyList<string> sources, string folder, PasteOptions options, bool whole, Tally tally, CancellationToken cancel)
+    {
+        var plan = new PastePlan();
+        var open = new Queue<(Item Folder, string To, bool IsNew)>();
+        var there = await ThereAsync(folder).ConfigureAwait(false);
+        var names = new FreeNames(there.Keys);
+        foreach (var path in sources)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var isHere = Paths.Comparer.Equals(Path.GetDirectoryName(path), folder);
+            if (isHere && options.Move) continue;   // ya está donde se quiere
+            if (await devices.Of(path).LookAsync(path).ConfigureAwait(false) is not { } item)
+            {
+                tally.Expect(1);
+                tally.Failed(path, Texts.Format(TextKey.FileGone, Path.GetFileName(path)), files: 1);
+                continue;
+            }
+            var name = Path.GetFileName(path);
+            if (isHere || options.Existing == Existing.KeepBoth || !names.IsTaken(name)) Put(item, Path.Combine(folder, names.Take(name, item.IsFolder)), null);
+            else Put(item, Path.Combine(folder, name), Find(there, name));
+        }
+        while (open.TryDequeue(out var next))
+        {
+            cancel.ThrowIfCancellationRequested();
+            plan.SourceFolders.Add(next.Folder);
+            var inside = await devices.Of(next.Folder.Path).ListAsync(next.Folder.Path).ConfigureAwait(false) ?? [];
+            if (inside.Count == 0 && next.IsNew) plan.EmptyFolders.Add(next.To);
+            var already = next.IsNew ? [] : await ThereAsync(next.To).ConfigureAwait(false);
+            foreach (var item in inside.Where(i => !Paths.IsEngineFile(i.Path)))
+            {
+                var name = Path.GetFileName(item.Path);
+                Put(item, Path.Combine(next.To, name), Find(already, name));
+            }
+        }
+        return plan;
+
+        static Item? Find(Dictionary<string, Item> items, string name) => items.TryGetValue(Paths.Fold(name), out var item) ? item : null;
+
+        void Put(Item item, string to, Item? already)
+        {
+            var joins = item is { IsFolder: true, IsLink: false };
+            if (joins && already is { IsFolder: true, IsLink: false }) open.Enqueue((item, to, false));
+            else if (already is not null && options.Existing == Existing.Skip) tally.Skipped();
+            else if (already is { } other && (item.IsFolder || other.IsFolder)) NotPasted(item, TextKey.AlreadyExists);
+            else if (joins && !whole) open.Enqueue((item, to, true));
+            else if (item is { IsFolder: true, IsLink: true } && !whole) NotPasted(item, TextKey.LinkNotCopied);
+            else
+            {
+                plan.Pieces.Add((item, to));
+                tally.Expect(1, item.Length);
+            }
+        }
+
+        void NotPasted(Item item, TextKey why)
+        {
+            tally.Expect(1);
+            tally.Failed(item.Path, Texts.Format(why, Path.GetFileName(item.Path)), files: 1);
+        }
+    }
+
+    /// <summary>Lo que se quiere pegar y ya tiene allí a otro con su nombre.</summary>
+    public async Task<IReadOnlyList<Clash>> ClashesAsync(IReadOnlyList<string> sources, string folder)
+    {
+        List<Clash> clashes = [];
+        var there = await ThereAsync(folder).ConfigureAwait(false);
+        foreach (var path in sources.Where(p => !Paths.Comparer.Equals(Path.GetDirectoryName(p), folder)))
+            if (there.TryGetValue(Paths.Fold(Path.GetFileName(path)), out var other) && await devices.Of(path).LookAsync(path).ConfigureAwait(false) is { } item)
+                clashes.Add(new Clash(ToEntry(item), ToEntry(other)));
+        return clashes;
+
+        static Entry ToEntry(Item i) => new(i.Path, i.IsFolder, i.Length, i.LastWriteUtc, i.IsHidden);
+    }
+
+    /// <summary>Lo que hay en una carpeta y lo que va a llegar, por nombre. Lanza si no existe ni va a existir.</summary>
+    private async Task<Dictionary<string, Item>> ThereAsync(string folder)
+    {
+        var coming = await copies.InAsync(folder).ConfigureAwait(false);
+        var items = await devices.Of(folder).ListAsync(folder).ConfigureAwait(false);
+        if (items is null && !coming.IsComing) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
+        var there = new Dictionary<string, Item>(Paths.Comparer);
+        foreach (var file in coming.Files.Where(f => f.IsLive)) there[NameOf(file.Path)] = new Item(file.Path, false, file.Length, default, false);
+        foreach (var sub in coming.Folders.Where(f => f.Pending > 0)) there[Paths.Fold(sub.Name)] = new Item(Path.Combine(folder, sub.Name), true, 0, default, false);
+        foreach (var item in items ?? []) there[NameOf(item.Path)] = item;
+        return there;
+
+        static string NameOf(string path) => Paths.Fold(Path.GetFileName(path));
+    }
+}

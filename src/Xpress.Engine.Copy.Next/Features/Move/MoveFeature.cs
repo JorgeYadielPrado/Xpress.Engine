@@ -31,12 +31,8 @@ internal sealed class MoveFeature(ITargetPlaces places, ITargetWork work)
 
     public void Register(Routes routes)
     {
-        routes.Fact<PathsToPlan>((f, _) =>
-        {
-            if (f.Options.Move is not { } move) return;
-            if (_jobs.TryGetValue(f.Id, out var job)) job.RanOut = false;   // se le añadió algo
-            else _jobs[f.Id] = new MoveJob(move);
-        });
+        routes.Fact<PathsToPlan>((f, _) => Open(f.Id, f.Options));
+        routes.Fact<FixedToPlan>((f, _) => Open(f.Id, f.Options));
         routes.Fact<FilesAdmitted>(OnAdmitted);
         routes.Fact<TransfersQueued>((f, _) =>
         {
@@ -70,6 +66,13 @@ internal sealed class MoveFeature(ITargetPlaces places, ITargetWork work)
                     [.. e.Legs.Select(l => (l.Target, l.Relative, l.State == LegState.Done))]));
         });
         routes.Fact<JobEnded>((f, _) => _jobs.Remove(f.Id));
+    }
+
+    private void Open(JobId id, CopyOptions options)
+    {
+        if (options.Move is not { } move) return;
+        if (_jobs.TryGetValue(id, out var job)) job.RanOut = false;   // se le añadió algo
+        else _jobs[id] = new MoveJob(move);
     }
 
     private static string Key(TargetId target, string relative) => $"{target.Value}|{relative}";

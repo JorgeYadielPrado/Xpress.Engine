@@ -24,13 +24,12 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
         path = FilePath.Full(path);
         name = Requested.Name(name);
         var device = await ConnectedAsync(path).ConfigureAwait(false);
-        if (Path.GetDirectoryName(path) is not { } folder || Paths.Comparer.Equals(path, FilePath.Full(device.Root)))
-            throw new ArgumentException(Texts.Format(TextKey.WholeDisk, path), nameof(path));
-        var to = Path.Combine(folder, name);
+        Requested.NotWholeDisk(devices, path);
+        var to = Path.Combine(Path.GetDirectoryName(path)!, name);
         await using var permit = await guard.AskAsync([path, to], CancellationToken.None).ConfigureAwait(false);
         if (await device.LookAsync(path).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, path));
         if (!Paths.Comparer.Equals(path, to)) await FreeAsync(device, to).ConfigureAwait(false);   // si solo cambian las mayúsculas, es él mismo
-        await device.EditAsync(e => e.Move(item, to)).ConfigureAwait(false);
+        await device.EditAsync(e => e.Move(item, to, replace: false)).ConfigureAwait(false);
         permit.Renamed(path, to);
         return to;
     }

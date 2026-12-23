@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy.Next.Tests;
 using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Explorer.Tests;
@@ -10,9 +11,17 @@ namespace Xpress.Engine.Explorer.Tests;
 /// </summary>
 internal static class TestDisk
 {
+    /// <summary>Un motor para el que esas carpetas temporales son discos enteros: al pegar en una, el destino es ella y no el disco del equipo.</summary>
+    public static CopyEngine Engine(params TempDir[] disks) => CopyEngine.Create(services: new EngineServices { Volumes = new Disks([.. disks.Select(d => d.Path)]) });
+
+    private sealed class Disks(IReadOnlyList<string> roots) : IVolumes
+    {
+        public string RootOf(string path) => roots.FirstOrDefault(r => FilePath.IsIn(r, path)) ?? throw new InvalidOperationException($"No es un disco de la prueba: {path}");
+    }
+
     public static FileExplorer Explorer(CopyEngine engine, TestEditor? editor = null, Func<string, string>? rootOf = null, IRecycleBin? bin = null, TimeSpan? answer = null) =>
-        new(engine, new DeviceTable(rootOf ?? engine.VolumeOf,
-            root => new LocalDisk(root, new TestEditorOf(new LocalEditor(root, engine.TreeAt(root)!), editor ?? new TestEditor())), answer ?? TimeSpan.FromSeconds(30)), bin);
+        new(engine, new ExplorerOptions { RecycleBin = bin }, new DeviceTable(rootOf ?? engine.VolumeOf,
+            root => new LocalDisk(root, new TestEditorOf(new LocalEditor(root, engine.TreeAt(root)!), editor ?? new TestEditor())), answer ?? TimeSpan.FromSeconds(30)));
 
     public static void MustBeTemporary(string path)
     {
@@ -30,11 +39,11 @@ internal static class TestDisk
             disk.CreateFolder(path);
         }
 
-        public void Move(Item from, string to)
+        public void Move(Item from, string to, bool replace)
         {
             MustBeTemporary(from.Path);
             MustBeTemporary(to);
-            disk.Move(from, to);
+            disk.Move(from, to, replace);
         }
 
         public void Delete(Item item)

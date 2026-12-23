@@ -21,10 +21,14 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
     {
         progress ??= new ScanProgress();
         if (scan.Fixed is { Count: > 0 } items)
+        {
+            List<(FixedFile File, SourceFile Source)> found = [];
+            foreach (var file in items) if (LookAt(file, progress, stop) is { } source) found.Add((file, source));
             await WhileStoppedAsync(scan, progress, stop, () =>
             {
-                foreach (var file in items) ScanFixed(file, scan, progress, stop);
+                foreach (var same in found.GroupBy(f => f.Source.FullPath)) PlaceFixed([.. same], scan, progress, stop);
             }).ConfigureAwait(false);
+        }
         // Todo lo tirado, en un solo orden. Una carpeta, por lo que lleva dentro.
         foreach (var thrown in scan.Paths.OrderBy(p => PlaceOf(p, progress), NaturalOrder.Instance))
         {
@@ -45,24 +49,27 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         return files;
     }
 
-    private void ScanFixed(FixedFile file, ScanSources scan, ScanProgress progress, CancellationToken stop)
+    /// <summary>Null: no está, y no se sabe cómo era.</summary>
+    private SourceFile? LookAt(FixedFile file, ScanProgress progress, CancellationToken stop)
     {
         progress.Start(file.Source);
         var seen = devices.At(file.Source).Files.Look(file.Source);
         stop.ThrowIfCancellationRequested();
-        if (seen is null && file.Known is null)
-        {
-            progress.Failures.Enqueue(new ScanFailure(file.Source, ReasonCode.SourceMissing, null));
-            progress.Done[file.Source] = true;
-            return;
-        }
-        var source = seen is { } there
-            ? new SourceFile(file.Source, there.Length, there.LastWriteUtc ?? default, volumes.RootOf(file.Source))
-            : new SourceFile(file.Source, file.Known!.Length, file.Known.LastWriteUtc, file.Known.Volume ?? volumes.RootOf(file.Source));
-        var placed = scan.Targets.Where(t => file.Only?.Contains(t.Id) != false).Select(t => PlaceAt(t, file.Relative, scan.LookAtTargets, progress)).ToList();
-        stop.ThrowIfCancellationRequested();   // si se dejó por colgado, lo que diga ya no vale
-        progress.Files.Enqueue(new ScannedFile(source, placed));
+        if (seen is { } there) return new SourceFile(file.Source, there.Length, there.LastWriteUtc ?? default, volumes.RootOf(file.Source));
+        if (file.Known is { } known) return new SourceFile(file.Source, known.Length, known.LastWriteUtc, known.Volume ?? volumes.RootOf(file.Source));
+        progress.Failures.Enqueue(new ScanFailure(file.Source, ReasonCode.SourceMissing, null));
         progress.Done[file.Source] = true;
+        return null;
+    }
+
+    /// <summary>Todos los sitios de un mismo origen a la vez: si algo se cuelga a mitad, se repite entero o no se repite.</summary>
+    private void PlaceFixed(IReadOnlyList<(FixedFile File, SourceFile Source)> same, ScanSources scan, ScanProgress progress, CancellationToken stop)
+    {
+        List<ScannedFile> placed = [.. same.Select(s => new ScannedFile(s.Source,
+            [.. scan.Targets.Where(t => s.File.Only?.Contains(t.Id) != false).Select(t => PlaceAt(t, s.File.Relative, scan.LookAtTargets, progress))]))];
+        stop.ThrowIfCancellationRequested();   // si se dejó por colgado, lo que diga ya no vale
+        foreach (var file in placed) progress.Files.Enqueue(file);
+        progress.Done[same[0].File.Source] = true;
     }
 
     /// <summary>

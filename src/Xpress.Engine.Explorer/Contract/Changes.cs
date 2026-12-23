@@ -24,6 +24,12 @@ internal enum OperationKind
 
     /// <summary>Mandar a la papelera.</summary>
     Recycle,
+
+    /// <summary>Copiar.</summary>
+    Copy,
+
+    /// <summary>Mover.</summary>
+    Move,
 }
 
 /// <summary>Por dónde va una operación.</summary>
@@ -36,10 +42,11 @@ internal enum OperationState
 }
 
 /// <summary>Cómo va una operación.</summary>
-/// <param name="Files">Los ya vistos, también los que no se pudo. En la papelera, cada cosa pedida cuenta por una.</param>
+/// <param name="Files">Los ya vistos, también los que no se pudo. Lo que va entero a la papelera o cambia de carpeta cuenta por uno. Al copiar, uno por cada sitio.</param>
 /// <param name="Total">Los que son. Crece mientras se cuenta lo que hay dentro de las carpetas.</param>
-/// <param name="Bytes">Lo que ocupaban los hechos.</param>
-internal sealed record OperationProgress(int Files, int Total, long Bytes);
+/// <param name="Bytes">Lo que ocupan los hechos y lo escrito del que va a medias.</param>
+/// <param name="TotalBytes">Lo que ocupan todos.</param>
+internal sealed record OperationProgress(int Files, int Total, long Bytes, long TotalBytes);
 
 /// <summary>Cómo acabó una operación.</summary>
 /// <param name="Files">Los hechos.</param>

@@ -118,6 +118,16 @@ internal sealed class CopyEngine : IAsyncDisposable
     }
 
     /// <summary>
+    /// Copia cada fichero a un sitio que ya se decidió, sin recorrer carpetas ni aplicar estructura, filtro ni repetidos: también los ocultos
+    /// y los vacíos. Es para quien elige él los nombres (un explorador). Una ruta a la que ya va otro se omite.
+    /// </summary>
+    public CopyJob CopyFiles(IReadOnlyList<PlacedFile> files, CopyOptions? options = null)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return _starter.CopyFiles(files, options ?? new CopyOptions());
+    }
+
+    /// <summary>
     /// Lo que haría esa tirada en cada destino, sin tocar nada: qué se borraría, qué se movería y qué se
     /// copiaría. Para confirmar antes, porque borrar no se deshace.
     /// </summary>

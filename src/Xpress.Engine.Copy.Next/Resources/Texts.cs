@@ -45,6 +45,7 @@ internal enum TextKey
     MoveNeedsRecycleBin,
     CloneSourceIsTarget,
     CloneOnlyCopies,
+    PlacedOnlyCopies,
     CloneSourceEmpty,
     MoveOnlyCopies,
     TargetNotConnected,

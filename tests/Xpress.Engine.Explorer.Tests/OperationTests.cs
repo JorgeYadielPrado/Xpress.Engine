@@ -32,12 +32,12 @@ public sealed class OperationTests
         await using var explorer = TestDisk.Explorer(engine, editor);
 
         var first = explorer.Delete([In(disk.Path, "Lote")]);
-        await UntilAsync(() => first.Progress.Files == 5 && editor.Tries.Count == 6);
+        await UntilAsync(() => editor.Tries.Count == 6);
         var second = explorer.Delete([In(disk.Path, "Otra")]);
         var third = explorer.Delete([In(disk.Path, "Tres")]);
         Assert.Equal((OperationState.Running, OperationState.Waiting), (first.State, second.State));
         Assert.Equal([first, second, third], explorer.Operations);
-        Assert.Equal(new OperationProgress(5, 20, 5_000), first.Progress);
+        Assert.Equal(new OperationProgress(5, 20, 5_000, 20_000), await first.ProgressAsync());
         // Mientras, se sigue mirando y cambiando nombres.
         await explorer.CreateFolderAsync(disk.Path, "Nueva").WaitAsync(Timeout, Ct);
         Assert.Equal(["Lote", "Nueva", "Otra", "Tres"], (await explorer.ListAsync(disk.Path)).Entries.Select(e => e.Name));

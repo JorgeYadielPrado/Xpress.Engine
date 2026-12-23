@@ -25,7 +25,7 @@ internal sealed class Operation
 
     public OperationState State => Completion.IsCompleted ? OperationState.Done : _tally.Begun ? OperationState.Running : OperationState.Waiting;
 
-    public OperationProgress Progress => _tally.Progress;
+    public Task<OperationProgress> ProgressAsync() => _tally.ProgressAsync();
 
     /// <summary>Termina siempre, y nunca falla: lo que no se pudo lo dice el resultado.</summary>
     public Task<OperationResult> Completion { get; }

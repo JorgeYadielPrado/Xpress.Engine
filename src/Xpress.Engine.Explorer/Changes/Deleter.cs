@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Explorer.Copies;
 using Xpress.Engine.Explorer.Devices;
 
@@ -17,8 +16,7 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
     {
         if (options.ToTrash && recycle is null) throw new ArgumentException(Texts.Format(TextKey.NoTrash), nameof(options));
         var items = Requested.Outermost(paths);
-        if (items.FirstOrDefault(p => Paths.Comparer.Equals(p, FilePath.Full(devices.Of(p).Root))) is { } root)
-            throw new ArgumentException(Texts.Format(TextKey.WholeDisk, root), nameof(paths));
+        foreach (var item in items) Requested.NotWholeDisk(devices, item);
         var upTo = options.CleanUpTo is { } folder ? FilePath.Full(folder) : null;
         return new Operation(options.ToTrash ? OperationKind.Recycle : OperationKind.Delete, items, (tally, cancel) =>
             Task.WhenAll(items.GroupBy(devices.Of).Select(g => OnDeviceAsync(g.Key, [.. g], options.ToTrash, upTo, tally, cancel))));
@@ -79,7 +77,7 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
             else
             {
                 files.Add(item);
-                tally.Expect(1);
+                tally.Expect(1, item.Length);
             }
         }
     }

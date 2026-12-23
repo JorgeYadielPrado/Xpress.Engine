@@ -27,6 +27,9 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
         public ScanSources Scan { get; set; } = scan;
         public CopyOptions Options { get; } = options;
         public RepeatPolicy? Policy { get; } = policy;
+
+        /// <summary>Alguien decidió ya uno a uno qué se copia y a dónde: también lo vacío.</summary>
+        public bool IsPlaced { get; } = scan.Fixed is not null;
         public List<ScanFailure> Failures { get; } = [];
 
         /// <summary>Los discos que le faltan para seguir.</summary>
@@ -134,6 +137,6 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
     }
 
     private void Plan(OpenScan open, IReadOnlyList<ScannedFile> files, bool last, Turn turn, IReadOnlyList<ScannedFolder>? folders = null) =>
-        turn.Publish(new FilesPlanned(open.Scan.Job, PlanningRules.Decide(files, [.. open.Scan.Targets.Select(t => t.Id)], open.Options, copyEmptyFiles),
+        turn.Publish(new FilesPlanned(open.Scan.Job, PlanningRules.Decide(files, [.. open.Scan.Targets.Select(t => t.Id)], open.Options, copyEmptyFiles || open.IsPlaced),
             open.Scan.Scan, last, PlanningRules.SyncOrderFor(folders ?? [], open.Failures.Count > 0, open.Scan.Targets, open.Options), open.Policy));
 }

@@ -19,4 +19,6 @@
   <data name="NothingAsked" xml:space="preserve"><value>Nothing was selected.</value></data>
   <data name="NoTrash" xml:space="preserve"><value>There is no trash here.</value></data>
   <data name="NotDeleted" xml:space="preserve"><value>'{0}' could not be deleted.</value></data>
+  <data name="LinkNotCopied" xml:space="preserve"><value>'{0}' is a link to another folder: it was not copied.</value></data>
+  <data name="InsideItself" xml:space="preserve"><value>'{0}' cannot go inside itself.</value></data>
 </root>

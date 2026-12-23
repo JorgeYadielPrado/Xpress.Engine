@@ -44,10 +44,10 @@ internal sealed class CopyPermit : IAsyncDisposable
 
     public void Add(string root, TargetChange change) => _changes.Add((root, change));
 
-    /// <summary>Se cambió de nombre: lo que el motor entregó ahí sigue contando en su ruta nueva.</summary>
+    /// <summary>Se cambió de nombre o de carpeta: lo que el motor entregó ahí sigue contando en su ruta nueva, si es del mismo destino.</summary>
     public void Renamed(string from, string to)
     {
-        foreach (var (root, change) in _changes) change.Renamed(FilePath.Below(root, from), FilePath.Below(root, to));
+        foreach (var (root, change) in _changes.Where(c => FilePath.IsIn(c.Root, from) && FilePath.IsIn(c.Root, to))) change.Renamed(FilePath.Below(root, from), FilePath.Below(root, to));
     }
 
     public async ValueTask DisposeAsync()

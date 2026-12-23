@@ -19,4 +19,6 @@
   <data name="NothingAsked" xml:space="preserve"><value>No hay nada seleccionado.</value></data>
   <data name="NoTrash" xml:space="preserve"><value>Aquí no hay papelera.</value></data>
   <data name="NotDeleted" xml:space="preserve"><value>No se pudo borrar «{0}».</value></data>
+  <data name="LinkNotCopied" xml:space="preserve"><value>«{0}» es un enlace a otra carpeta: no se copió.</value></data>
+  <data name="InsideItself" xml:space="preserve"><value>«{0}» no puede ir dentro de sí misma.</value></data>
 </root>

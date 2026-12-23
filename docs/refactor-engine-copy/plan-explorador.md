@@ -34,7 +34,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 |---|---|---|
 | Mirar | Carpetas de cualquier disco, ordenar, ocultos, filtro rápido, buscar, atrás / adelante / subir, varios paneles | 1, hecho |
 | Cambiar | Carpeta nueva, renombrar, borrar (a la papelera o del todo) en segundo plano y cancelable | 2, hecho |
-| Pasar de un panel a otro | Copiar, cortar y pegar, duplicar; al instante dentro del mismo disco; si ya existe: reemplazar, saltar, guardar los dos | 3 |
+| Pasar de un panel a otro | Copiar, cortar y pegar, duplicar; al instante dentro del mismo disco; si ya existe: reemplazar, saltar, guardar los dos | 3, hecho |
 | Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4 |
 | Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5 |
 | De la app | Quitar tirando, con vista previa | 6 |
@@ -64,6 +64,8 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 - `CopyTarget.WorkInAsync(carpeta)`: su lista de trabajo en una carpeta, resumida. Traer la entera en cada vistazo no vale con miles en cola.
 - `CopyEngine.VolumeOf(ruta)`: en qué disco está. Ya lo sabía; ahora se le puede preguntar.
 - `CopyEngine.TreeAt(ruta)`: borrar en ese disco con sus rarezas ya resueltas. Sin permiso, en macOS ahora es «sin permiso» y no un error cualquiera.
+- `CopyEngine.CopyFiles(lista)`: copiar cada fichero a un sitio ya decidido. El motor ya lo hacía por dentro (clonar, seguir una sesión); ahora
+  también mueve, y mira los orígenes sin parar la escritura.
 - Falta, para el paso 6: dónde caería cada fichero de una tirada (la regla ya tiene dueño, Planning).
 
 ## Cómo cambia (paso 2)
@@ -79,6 +81,19 @@ Lo vigila `ExplorerArchitectureTests`: solo la API del motor, el disco solo en `
 - **Límite conocido:** la escritura solo espera si lo que se borra está dentro de un destino. Si el destino es una carpeta y se borra otra del
   mismo disco, van a la vez.
 - Las pruebas no pueden tocar nada fuera de la carpeta temporal: lo impide `TestDisk`.
+
+## Cómo se pega (paso 3)
+
+- **El explorador decide a dónde va cada cosa y con qué nombre; el motor copia.** Un explorador lo copia todo: lo oculto, lo vacío y las
+  carpetas sin nada, que tirando a un destino se omiten.
+- **Mover dentro del mismo disco es al momento.** A otro disco, el origen se quita cuando el destino lo tiene completo y asegurado.
+- **A varias carpetas a la vez** se lee una sola vez, y un disco lento o en pausa no frena a los demás.
+- **Si ya existe:** por defecto se guardan los dos («Fotos (2)»). También saltar o reemplazar: dos carpetas se juntan, y una carpeta nunca sustituye
+  a un fichero ni al revés. `ClashesAsync` dice antes qué choca, para preguntar.
+- **Reemplazar reemplaza:** solo se salta lo que tiene el mismo tamaño y la misma hora exacta.
+- **El disco en que se pega pasa a ser un destino del motor**, sin marca de sesión (`ExplorerOptions.TargetFor`), y sigue siéndolo.
+- Un enlace a otra carpeta no se copia, y se dice. Un disco entero no se pega: se pega lo de dentro.
+- Idea sin hacer: en APFS, duplicar un fichero grande podría ser instantáneo (el sistema comparte los datos). Hoy se copia.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

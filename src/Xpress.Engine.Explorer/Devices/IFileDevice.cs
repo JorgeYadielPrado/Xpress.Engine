@@ -33,8 +33,9 @@ internal interface IFileEditor
 
     void CreateFolder(string path);
 
-    /// <summary>Cambia de nombre o de carpeta, dentro del aparato. No pisa nada.</summary>
-    void Move(Item from, string to);
+    /// <summary>Cambia de nombre o de carpeta, dentro del aparato.</summary>
+    /// <param name="replace">Si allí hay otro fichero, lo sustituye. Sin esto, falla.</param>
+    void Move(Item from, string to, bool replace);
 
     /// <summary>Borra un fichero, un enlace (sin tocar a dónde lleva) o una carpeta vacía. Que ya no esté no es un fallo.</summary>
     void Delete(Item item);

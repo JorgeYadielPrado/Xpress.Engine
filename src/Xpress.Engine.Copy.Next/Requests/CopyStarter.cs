@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Changes;
 using Xpress.Engine.Copy.Next.Features.Inventory;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Planning;
@@ -17,6 +18,22 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
         var job = jobs.Open();
         inbox.Post(new StartJob(job.Id, full, [.. targets.Select(t => t.Id)], options));
         return job;
+    }
+
+    /// <summary>Cada fichero, a su sitio ya decidido. El que va al mismo sitio en varios destinos es uno.</summary>
+    public CopyJob CopyFiles(IReadOnlyList<PlacedFile> files, CopyOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        if (options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.PlacedOnlyCopies);
+        List<CopyTarget> targets = [.. files.Select(f => f.Target).Distinct()];
+        Check([.. files.Select(f => f.Source)], targets, options);
+        var placed = files.GroupBy(f => (Source: Path.GetFullPath(f.Source), To: Inside(f.Path))).Select(g =>
+            new FixedFile(g.Key.Source, g.Key.To, [.. g.Select(f => f.Target.Id).Distinct()], new KnownSource(g.First().Length, g.First().LastWriteUtc, Volume: null))).ToList();
+        var job = jobs.Open();
+        inbox.Post(new StartFixedJob(job.Id, placed, [.. targets.Select(t => t.Id)], options));
+        return job;
+
+        static string Inside(string path) => ChangeRules.Normalize(path) ?? throw Texts.Error(m => new ArgumentException(m, nameof(files)), TextKey.PathOutsideTarget, path);
     }
 
     /// <summary>Lo mismo que tiene un destino en la sesión, a otros, leído del origen original.</summary>

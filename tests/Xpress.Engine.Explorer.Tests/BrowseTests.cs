@@ -212,7 +212,7 @@ public sealed class BrowseTests
     {
         var disk = new FakeDisk();
         await using var engine = CopyEngine.Create();
-        var explorer = new FileExplorer(engine, new DeviceTable(p => Path.GetPathRoot(p)!, _ => disk, TimeSpan.FromMilliseconds(100)));
+        var explorer = new FileExplorer(engine, new ExplorerOptions(), new DeviceTable(p => Path.GetPathRoot(p)!, _ => disk, TimeSpan.FromMilliseconds(100)));
         var root = Path.GetPathRoot(Path.GetTempPath())!;
         Panel[] panels = [explorer.OpenPanel(In(root, "a")), explorer.OpenPanel(In(root, "b"))];
         disk.Answer.Reset();
