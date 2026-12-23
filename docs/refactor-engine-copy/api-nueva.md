@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health` y `Devices`. El contrato está escrito en
+**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health`, `Devices`, `Explorer`, `Operations` y `Removals`. El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -87,16 +87,17 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 |---|---|
 | `GET /list?path=…` | Una carpeta, con orden y filtro; `remembered=true` da al instante lo que se recuerda |
 | `GET /search` · `GET /flatten` · `POST /measure` | Buscar, ver todo junto, cuánto ocupa |
-| `PUT /watched` | Qué carpetas tiene abiertas la app: sus cambios llegan por el canal |
-| `POST /folders` · `POST /rename` | Crear carpeta, cambiar un nombre |
+| `PUT /watched` | Qué carpetas tiene abiertas la app: las que cambian llegan por el canal (`changedFolders`). Se pide antes de leerlas |
+| `POST /folders` · `POST /rename` | Crear carpeta, cambiar un nombre. En un celular ocupado espera al fichero en curso; mientras, sale marcado en la lista |
+| `POST /skip` | Unas carpetas pasan a saltarse en todos los de su tipo, o vuelven |
 | `POST /delete` · `/paste` · `/learn` | Operaciones |
 | `POST /paste/preview` | Qué choca antes de pegar |
 | `POST /tools/rename` · `/compare` · `/sync` · `/duplicates` · `/checksums` | Las herramientas, con su `/preview` cuando cambian algo |
 
 ### Operaciones (`/operations`)
 
-`GET /`, `GET /{id}`, `DELETE /{id}` (cancelar). Borrar, pegar, quitar, renombrar en grupo, comparar… **todas se siguen igual**: por el canal,
-y al acabar dicen qué no se pudo y por qué.
+`GET /`, `GET /{id}`, `DELETE /{id}` (cancelar). Borrar, pegar, quitar, renombrar en grupo, comparar… **todas se siguen igual**: mientras duran van en
+la foto, y al acabar `GET /{id}` dice qué no se pudo y por qué. `DELETE` sobre una terminada la quita de la lista.
 
 ### Lo demás
 

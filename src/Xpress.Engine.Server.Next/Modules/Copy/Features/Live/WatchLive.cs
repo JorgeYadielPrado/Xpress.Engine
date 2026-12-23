@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
+using Xpress.Engine.Explorer;
 using Xpress.Engine.Server.Next.Shared;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
@@ -23,7 +23,8 @@ internal sealed class WatchLive : IEndpoint
 
     /// <param name="Snapshot">Cómo está todo; no viene si sigue igual.</param>
     /// <param name="Happened">Lo que pasó desde el aviso anterior, en orden.</param>
-    internal sealed record Response(SnapshotView? Snapshot, IReadOnlyList<Happening> Happened);
+    /// <param name="ChangedFolders">Las carpetas que hay que volver a leer si se están enseñando.</param>
+    internal sealed record Response(SnapshotView? Snapshot, IReadOnlyList<Happening> Happened, IReadOnlyCollection<string> ChangedFolders);
 
     /// <param name="Kind">Qué fue (el nombre del evento del motor), para decidir.</param>
     /// <param name="Text">Su frase, para enseñarla.</param>
@@ -32,23 +33,25 @@ internal sealed class WatchLive : IEndpoint
     public void Map(IEndpointRouteBuilder api) => api.MapGet("/live", Handle)
         .WithName("watchLive").WithSummary("A channel that stays open: the whole picture first, then only what changes.");
 
-    private static ServerSentEventsResult<Response> Handle(CopyEngine engine, SeenDevices devices, IOptions<JsonOptions> json, IHostApplicationLifetime server, CancellationToken cancel) =>
-        TypedResults.ServerSentEvents(WatchAsync(engine, devices, json.Value.SerializerOptions, server.ApplicationStopping, cancel));
+    private static ServerSentEventsResult<Response> Handle(CopyEngine engine, SnapshotTaker snapshots, FileExplorer explorer, IOptions<JsonOptions> json, IHostApplicationLifetime server, CancellationToken cancel) =>
+        TypedResults.ServerSentEvents(WatchAsync(engine, snapshots, explorer, json.Value.SerializerOptions, server.ApplicationStopping, cancel));
 
     private static async IAsyncEnumerable<Response> WatchAsync(
-        CopyEngine engine, SeenDevices devices, JsonSerializerOptions json, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancel)
+        CopyEngine engine, SnapshotTaker snapshots, FileExplorer explorer, JsonSerializerOptions json, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancel)
     {
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stopping, cancel);   // el canal no puede retener al servidor que se cierra
         using var events = engine.OpenEvents();
+        await using var folders = new ChangedFolders(explorer);
         byte[] sent = [];
         while (!end.IsCancellationRequested)
         {
             var happened = await ReadAsync(engine, events);
-            var snapshot = await SnapshotView.TakeAsync(engine, devices);
+            var changed = folders.Take();
+            var snapshot = await snapshots.TakeAsync();
             var now = JsonSerializer.SerializeToUtf8Bytes(snapshot, json);
             var same = now.AsSpan().SequenceEqual(sent);
             sent = now;
-            if (!same || happened.Count > 0) yield return new Response(same ? null : snapshot, happened);
+            if (!same || happened.Count + changed.Count > 0) yield return new Response(same ? null : snapshot, happened, changed);
             await Task.Delay(Every, end.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }

@@ -1,6 +1,6 @@
 using Xpress.Engine.Copy.Next;
 
-namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Drops;
 
 /// <summary>Lo que se tira y a dónde: lo mismo para hacerlo que para ver antes qué haría.</summary>
 /// <param name="Paths">Ficheros o carpetas.</param>

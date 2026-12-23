@@ -19,6 +19,8 @@ internal sealed record CopySettings
 
     public MemorySettings Memory { get; init; } = new();
 
+    public ExplorerSettings Explorer { get; init; } = new();
+
     private CultureInfo Culture => CultureInfo.GetCultureInfo(General.Language == TextLanguage.En ? "en" : "es");
 
     private TimeSpan? PauseLimit => General.PauseMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
@@ -52,6 +54,12 @@ internal sealed record CopySettings
         WriteMode = Unbuffered.On(kind) ? WriteMode.Unbuffered : WriteMode.Buffered,
     };
 
+    /// <summary>
+    /// Con qué se pega en un disco que no es un destino. No se deja en él la marca de sesión: pegar no escribe nada que no se pidió.
+    /// </summary>
+    /// <param name="kind">Null, no es un dispositivo conocido.</param>
+    public TargetConfig ForPasting(DeviceKind? kind) => (kind is { } known ? ForDevice(known) : ForTarget()) with { SessionMarker = false, AutoRequeueNoRoom = false };
+
     /// <summary>Lanza si el motor no los acepta.</summary>
     public void Check()
     {
@@ -72,6 +80,7 @@ internal sealed record CopySettings
     /// <summary>Si hay algo que solo vale al arrancar y no es lo que había entonces.</summary>
     public bool NeedsRestart(CopySettings atStart) => OnlyAtStart != atStart.OnlyAtStart;
 
-    private (ushort, bool, bool, int, BlockMemory, long) OnlyAtStart =>
-        (General.SessionHours, General.KeepAwake, Files.CopyEmptyFiles, Files.SharedChunk, Memory.Blocks, Profile.SharedRam);
+    private (ushort, bool, bool, int, BlockMemory, long, bool, bool, bool) OnlyAtStart =>
+        (General.SessionHours, General.KeepAwake, Files.CopyEmptyFiles, Files.SharedChunk, Memory.Blocks, Profile.SharedRam,
+            Explorer.WatchOutside, Explorer.RecordOutsideDeletes, Explorer.RecordOutsideCopies);
 }

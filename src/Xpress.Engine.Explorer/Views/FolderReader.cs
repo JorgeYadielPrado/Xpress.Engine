@@ -15,8 +15,8 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await watch.CatchUpAsync().ConfigureAwait(false);
         var opened = await device.OpenAsync(folder).ConfigureAwait(false);
-        if (!opened.IsHere) throw new InvalidOperationException(Texts.Format(TextKey.NotConnected));
-        if (opened.Items is null && !coming.IsComing) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
+        if (!opened.IsHere) throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected);
+        if (opened.Items is null && !coming.IsComing) throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
         ahead.Opened(device, folder, opened.Items ?? []);
         return ToListing(device, folder, opened, coming, options);
     }

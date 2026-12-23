@@ -25,12 +25,14 @@ internal sealed class SettingsStore
     public CopySettings AtStart { get; }
 
     /// <summary>Cambia lo que venga y lo guarda. Si algo no vale, no cambia nada.</summary>
-    public async Task<CopySettings> ChangeAsync(Changes<CopySettings> changes)
+    public Task<CopySettings> ChangeAsync(Changes<CopySettings> changes) => ChangeAsync(now => changes.ApplyTo(now, _json));
+
+    public async Task<CopySettings> ChangeAsync(Func<CopySettings, CopySettings> change)
     {
         await _turn.WaitAsync();
         try
         {
-            var changed = changes.ApplyTo(Current, _json);
+            var changed = change(Current);
             changed.Check();
             await JsonFile.WriteAsync(_path, changed, _json);
             return Current = changed;

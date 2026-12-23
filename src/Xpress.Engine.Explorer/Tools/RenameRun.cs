@@ -57,8 +57,8 @@ internal sealed class RenameRun(Device device, CopyPermit permit, Tally tally)
     {
         try
         {
-            if (await device.CheckAsync(from).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, FilePath.Name(from)));
-            if (!Paths.Comparer.Equals(from, to) && await device.CheckAsync(to).ConfigureAwait(false) is not null) throw new IOException(Texts.Format(TextKey.AlreadyExists, FilePath.Name(to)));
+            if (await device.CheckAsync(from).ConfigureAwait(false) is not { } item) throw Texts.Error(m => new FileNotFoundException(m), TextKey.FileGone, FilePath.Name(from));
+            if (!Paths.Comparer.Equals(from, to) && await device.CheckAsync(to).ConfigureAwait(false) is not null) throw Texts.Error(m => new IOException(m), TextKey.AlreadyExists, FilePath.Name(to));
             await device.MoveAsync(item, to).ConfigureAwait(false);
             permit.Renamed(from, to);
             if (step is not null) tally.Done(0);

@@ -19,5 +19,7 @@
     <ProjectReference Include="../Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
     <ProjectReference Include="../Xpress.Engine.Observer/Xpress.Engine.Observer.csproj" />
     <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Next" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Next.Tests" />
   </ItemGroup>
 </Project>

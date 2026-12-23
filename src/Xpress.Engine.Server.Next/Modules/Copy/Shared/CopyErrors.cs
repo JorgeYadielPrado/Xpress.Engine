@@ -8,9 +8,16 @@ internal sealed class CopyErrors(ServerTexts texts)
 {
     public Error CopyNotFound => texts.NotFound(nameof(CopyNotFound));
 
+    public Error DeleteNotAllowed => texts.Error(StatusCodes.Status409Conflict, nameof(DeleteNotAllowed));
+
     public Error DeviceNotFound => texts.NotFound(nameof(DeviceNotFound));
 
+    /// <summary>De esa carpeta no se sabe nada aún.</summary>
+    public Error FolderNotRemembered => texts.NotFound(nameof(FolderNotRemembered));
+
     public Error NoUnfinishedCopy => texts.NotFound(nameof(NoUnfinishedCopy));
+
+    public Error OperationNotFound => texts.NotFound(nameof(OperationNotFound));
 
     public Error ReaderNotFound => texts.NotFound(nameof(ReaderNotFound));
 

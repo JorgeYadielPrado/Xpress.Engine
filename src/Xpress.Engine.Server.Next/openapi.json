@@ -444,6 +444,875 @@
         }
       }
     },
+    "/v1/copy/explorer/folders": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Creates a folder.",
+        "operationId": "createFolder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfCreateFolderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/delete": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Deletes files and folders in the background.",
+        "operationId": "deletePaths",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfOperationStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/flatten": {
+      "get": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Every file inside a folder, in one list; it stops when the request is aborted.",
+        "operationId": "flattenFolder",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "name",
+                "size",
+                "date",
+                "kind"
+              ]
+            }
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "skipped",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFoundView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/learn": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Reads a folder ahead, in the background.",
+        "operationId": "learnFolder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearnFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfOperationStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/list": {
+      "get": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "What a folder has, and what is about to arrive to it.",
+        "operationId": "listFolder",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "name",
+                "size",
+                "date",
+                "kind"
+              ]
+            }
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "skipped",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "remembered",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListFolderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/measure": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "How much some paths take; it stops when the request is aborted.",
+        "operationId": "measurePaths",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfMeasurePathsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/paste": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Copies or moves paths to some folders in the background.",
+        "operationId": "pastePaths",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfOperationStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/paste/preview": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "What already has another one with its name in that folder.",
+        "operationId": "previewPaste",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPasteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfPreviewPasteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/rename": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Renames a file or a folder.",
+        "operationId": "renamePath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenamePathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfRenamePathResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/search": {
+      "get": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Finds by name inside a folder; it stops when the request is aborted.",
+        "operationId": "searchFolder",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 500
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "skipped",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFoundView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/skip": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Adds folders to the ones skipped on every device of their kind, or takes them out.",
+        "operationId": "skipFolders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipFoldersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/explorer/watched": {
+      "put": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "The folders the app has open: their changes come through the live channel.",
+        "operationId": "watchFolders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchFoldersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/health": {
       "get": {
         "tags": [
@@ -700,6 +1569,109 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/operations/{id}": {
+      "delete": {
+        "tags": [
+          "Copy/Operations"
+        ],
+        "summary": "Stops an operation and answers once it has stopped; one that ended is forgotten.",
+        "operationId": "cancelOperation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Copy/Operations"
+        ],
+        "summary": "How an operation goes, or how it ended.",
+        "operationId": "getOperation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfOperationView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/operations": {
+      "get": {
+        "tags": [
+          "Copy/Operations"
+        ],
+        "summary": "What is being done in the background or waits its turn.",
+        "operationId": "listOperations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfOperationView"
                 }
               }
             }
@@ -1148,6 +2120,148 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/removals/preview": {
+      "post": {
+        "tags": [
+          "Copy/Removals"
+        ],
+        "summary": "What dropping these paths to remove them would take out of each target.",
+        "operationId": "previewRemoval",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfPreviewRemovalPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/removals": {
+      "post": {
+        "tags": [
+          "Copy/Removals"
+        ],
+        "summary": "Takes out of the targets what those paths left in them, in the background.",
+        "operationId": "startRemoval",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfStartRemovalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -2298,6 +3412,14 @@
           }
         }
       },
+      "Ahead": {
+        "enum": [
+          "off",
+          "root",
+          "two",
+          "full"
+        ]
+      },
       "BlockMemory": {
         "enum": [
           "managed",
@@ -2489,6 +3611,35 @@
           },
           "memory": {
             "$ref": "#/components/schemas/MemorySettings"
+          },
+          "explorer": {
+            "$ref": "#/components/schemas/ExplorerSettings"
+          }
+        }
+      },
+      "CreateFolderRequest": {
+        "required": [
+          "parent",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateFolderResponse": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
           }
         }
       },
@@ -2660,6 +3811,24 @@
           }
         }
       },
+      "DeletePathsRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "toTrash": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "DeviceBus": {
         "enum": [
           "unknown",
@@ -2720,6 +3889,8 @@
           "model",
           "visible",
           "canDelete",
+          "readsAhead",
+          "ahead",
           "problem"
         ],
         "type": "object",
@@ -2781,7 +3952,194 @@
           "canDelete": {
             "type": "boolean"
           },
+          "readsAhead": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "ahead": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceViewAheadNow"
+              }
+            ]
+          },
           "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DeviceViewAheadNow": {
+        "required": [
+          "depth",
+          "folders",
+          "pending"
+        ],
+        "type": "object",
+        "properties": {
+          "depth": {
+            "$ref": "#/components/schemas/Ahead"
+          },
+          "folders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DiskViewSettings": {
+        "type": "object",
+        "properties": {
+          "ahead": {
+            "$ref": "#/components/schemas/Ahead"
+          },
+          "fromMemory": {
+            "type": "boolean"
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hideSkipped": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EntryEdit": {
+        "enum": [
+          "none",
+          "creating",
+          "renaming",
+          "deleting",
+          null
+        ]
+      },
+      "EntryState": {
+        "enum": [
+          "none",
+          "delivered",
+          "copying",
+          "queued",
+          "failed",
+          "partial",
+          null
+        ]
+      },
+      "EntryView": {
+        "required": [
+          "name",
+          "path",
+          "isFolder",
+          "length",
+          "modified",
+          "isHidden",
+          "state",
+          "progress",
+          "pending",
+          "failed",
+          "items",
+          "isSkipped",
+          "edit",
+          "newName"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean"
+          },
+          "length": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "modified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isHidden": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntryState"
+              }
+            ]
+          },
+          "progress": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pending": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "failed": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "items": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isSkipped": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "edit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntryEdit"
+              }
+            ]
+          },
+          "newName": {
             "type": [
               "null",
               "string"
@@ -2810,6 +4168,52 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "Existing": {
+        "enum": [
+          "keepBoth",
+          "skip",
+          "replace"
+        ],
+        "default": "keepBoth"
+      },
+      "ExplorerSettings": {
+        "type": "object",
+        "properties": {
+          "disks": {
+            "$ref": "#/components/schemas/DiskViewSettings"
+          },
+          "memories": {
+            "$ref": "#/components/schemas/MemoryViewSettings"
+          },
+          "phones": {
+            "$ref": "#/components/schemas/PhoneViewSettings"
+          },
+          "watchOutside": {
+            "type": "boolean"
+          },
+          "recordOutsideDeletes": {
+            "type": "boolean"
+          },
+          "recordOutsideCopies": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Failure": {
+        "required": [
+          "path",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -2860,6 +4264,29 @@
         "type": "object",
         "properties": {
           "forgotten": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FoundView": {
+        "required": [
+          "entries",
+          "isTruncated",
+          "unread"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryView"
+            }
+          },
+          "isTruncated": {
+            "type": "boolean"
+          },
+          "unread": {
             "type": "integer",
             "format": "int32"
           }
@@ -3015,6 +4442,74 @@
           "deleted",
           "moved"
         ]
+      },
+      "LearnFolderRequest": {
+        "required": [
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "levels": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ListFolderResponse": {
+        "required": [
+          "folder",
+          "parent",
+          "entries",
+          "freeBytes",
+          "totalBytes",
+          "skippedCount",
+          "fromMemory"
+        ],
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryView"
+            }
+          },
+          "freeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "totalBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "skippedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fromMemory": {
+            "type": "boolean"
+          }
+        }
       },
       "ListMemoryPresetsLevel": {
         "required": [
@@ -3190,6 +4685,47 @@
           }
         }
       },
+      "MeasurePathsRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MeasurePathsResponse": {
+        "required": [
+          "files",
+          "folders",
+          "bytes",
+          "unread"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "folders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unread": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "MemoryMode": {
         "enum": [
           "throughput",
@@ -3245,6 +4781,26 @@
           }
         }
       },
+      "MemoryViewSettings": {
+        "type": "object",
+        "properties": {
+          "ahead": {
+            "$ref": "#/components/schemas/Ahead"
+          },
+          "fromMemory": {
+            "type": "boolean"
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hideSkipped": {
+            "type": "boolean"
+          }
+        }
+      },
       "MoveWorkRequest": {
         "required": [
           "ids"
@@ -3278,12 +4834,177 @@
           }
         }
       },
+      "OperationKind": {
+        "enum": [
+          "delete",
+          "recycle",
+          "copy",
+          "move",
+          "rename",
+          "sync",
+          "remove",
+          "learn"
+        ]
+      },
+      "OperationStarted": {
+        "required": [
+          "operation"
+        ],
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OperationState": {
+        "enum": [
+          "waiting",
+          "running",
+          "done"
+        ]
+      },
+      "OperationView": {
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "paths",
+          "files",
+          "total",
+          "bytes",
+          "totalBytes",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OperationKind"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OperationState"
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OperationViewOutcome"
+              }
+            ]
+          }
+        }
+      },
+      "OperationViewOutcome": {
+        "required": [
+          "files",
+          "bytes",
+          "failed",
+          "isCancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Failure"
+            }
+          },
+          "isCancelled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PastePathsRequest": {
+        "required": [
+          "paths",
+          "folders"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "move": {
+            "type": "boolean",
+            "default": false
+          },
+          "existing": {
+            "$ref": "#/components/schemas/Existing"
+          }
+        }
+      },
       "PauseAt": {
         "enum": [
           "now",
           "nextFile"
         ],
         "default": "now"
+      },
+      "PhoneViewSettings": {
+        "type": "object",
+        "properties": {
+          "ahead": {
+            "$ref": "#/components/schemas/Ahead"
+          },
+          "fromMemory": {
+            "type": "boolean"
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hideSkipped": {
+            "type": "boolean"
+          }
+        }
       },
       "PreviewCopyPlan": {
         "required": [
@@ -3336,6 +5057,92 @@
             ]
           },
           "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PreviewPasteRequest": {
+        "required": [
+          "paths",
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folder": {
+            "type": "string"
+          }
+        }
+      },
+      "PreviewPasteResponse": {
+        "required": [
+          "source",
+          "there"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/EntryView"
+          },
+          "there": {
+            "$ref": "#/components/schemas/EntryView"
+          }
+        }
+      },
+      "PreviewRemovalPlan": {
+        "required": [
+          "target",
+          "files",
+          "bytes",
+          "different",
+          "missing",
+          "inWork",
+          "unread",
+          "refused"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "different": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inWork": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unread": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Failure"
+            }
+          },
+          "refused": {
             "type": [
               "null",
               "string"
@@ -3460,6 +5267,32 @@
           "removed": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "RenamePathRequest": {
+        "required": [
+          "path",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RenamePathResponse": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
           }
         }
       },
@@ -3731,6 +5564,37 @@
           }
         }
       },
+      "ResultOfCreateFolderResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CreateFolderResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfDaySummary": {
         "required": [
           "ok"
@@ -3793,6 +5657,37 @@
           }
         }
       },
+      "ResultOfFoundView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FoundView"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfGetCopyResponse": {
         "required": [
           "ok"
@@ -3840,6 +5735,37 @@
               },
               {
                 "$ref": "#/components/schemas/GetHealthResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListFolderResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ListFolderResponse"
               }
             ]
           },
@@ -3976,6 +5902,36 @@
           }
         }
       },
+      "ResultOfListOfOperationView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OperationView"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListOfPreviewCopyPlan": {
         "required": [
           "ok"
@@ -3992,6 +5948,66 @@
             ],
             "items": {
               "$ref": "#/components/schemas/PreviewCopyPlan"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfPreviewPasteResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PreviewPasteResponse"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfPreviewRemovalPlan": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PreviewRemovalPlan"
             }
           },
           "error": {
@@ -4067,6 +6083,37 @@
           }
         }
       },
+      "ResultOfMeasurePathsResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MeasurePathsResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfMoveWorkResponse": {
         "required": [
           "ok"
@@ -4083,6 +6130,68 @@
               },
               {
                 "$ref": "#/components/schemas/MoveWorkResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfOperationStarted": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OperationStarted"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfOperationView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OperationView"
               }
             ]
           },
@@ -4176,6 +6285,37 @@
               },
               {
                 "$ref": "#/components/schemas/RemoveWorkResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfRenamePathResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RenamePathResponse"
               }
             ]
           },
@@ -4377,6 +6517,37 @@
           }
         }
       },
+      "ResultOfStartRemovalResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StartRemovalResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfSwitchReaderResponse": {
         "required": [
           "ok"
@@ -4525,6 +6696,24 @@
           }
         }
       },
+      "SkipFoldersRequest": {
+        "required": [
+          "paths",
+          "skip"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skip": {
+            "type": "boolean"
+          }
+        }
+      },
       "SmallFileCopy": {
         "enum": [
           "direct",
@@ -4538,6 +6727,7 @@
           "devices",
           "targets",
           "readers",
+          "operations",
           "ramInUse",
           "ramCapacity",
           "faults"
@@ -4563,6 +6753,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SnapshotViewReader"
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationView"
             }
           },
           "ramInUse": {
@@ -4718,6 +6914,26 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "StartRemovalResponse": {
+        "required": [
+          "operation",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "targets": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -5149,6 +7365,12 @@
               "null",
               "boolean"
             ]
+          },
+          "readsAhead": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -5192,6 +7414,20 @@
           }
         }
       },
+      "WatchFoldersRequest": {
+        "required": [
+          "folders"
+        ],
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "WatchLiveHappening": {
         "required": [
           "at",
@@ -5215,7 +7451,8 @@
       "WatchLiveResponse": {
         "required": [
           "snapshot",
-          "happened"
+          "happened",
+          "changedFolders"
         ],
         "type": "object",
         "properties": {
@@ -5233,6 +7470,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WatchLiveHappening"
+            }
+          },
+          "changedFolders": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -5263,6 +7506,9 @@
       "name": "Copy/Devices"
     },
     {
+      "name": "Copy/Explorer"
+    },
+    {
       "name": "Copy/Health"
     },
     {
@@ -5275,10 +7521,16 @@
       "name": "Copy/NoRoom"
     },
     {
+      "name": "Copy/Operations"
+    },
+    {
       "name": "Copy/Pause"
     },
     {
       "name": "Copy/Readers"
+    },
+    {
+      "name": "Copy/Removals"
     },
     {
       "name": "Copy/Sessions"

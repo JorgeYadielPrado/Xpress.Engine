@@ -11,7 +11,7 @@ internal static class FilePath
     /// <summary>La ruta como se guarda: completa y sin separador al final. Lanza si no es completa: el explorador no tiene «carpeta actual».</summary>
     public static string Full(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !IsFull(path)) throw new ArgumentException(Texts.Format(TextKey.PathNotFull, path), nameof(path));
+        if (string.IsNullOrWhiteSpace(path) || !IsFull(path)) throw Texts.Error(m => new ArgumentException(m), TextKey.PathNotFull, path);
         return DevicePath.IsAddress(path) ? path.TrimEnd('/') : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 

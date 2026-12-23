@@ -17,7 +17,12 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     public Result<Device> Find(string id) => _found.FirstOrDefault(d => d.Id == id) is { } info ? Of(info) : errors.DeviceNotFound;
 
     /// <summary>Qué es el dispositivo en el que está esa ruta; null, si no está en ninguno.</summary>
-    public DeviceKind? KindAt(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length)?.Kind;
+    public DeviceKind? KindAt(string path) => At(path)?.Kind;
+
+    /// <summary>Por qué no se puede borrar algo de ahí; null, se puede.</summary>
+    public Error? RefusesDelete(IEnumerable<string> paths) => paths.Any(p => At(p) is { CanDelete: false }) ? errors.DeleteNotAllowed : null;
+
+    private Device? At(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length);
 
     /// <summary>Los que hay ahora. De uno que ya no está se olvida lo que le pasaba.</summary>
     public void Found(IReadOnlyList<DeviceInfo> devices)
@@ -36,7 +41,7 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     private Device Of(DeviceInfo info)
     {
         var chosen = choices.Of(info.Id);
-        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, chosen.Alias, chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem,
+        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, chosen.Alias, chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem, chosen.ReadsAhead,
             _problems.TryGetValue(info.Root, out var why) ? engine.Describe(why) : null);
     }
 }

@@ -12,11 +12,11 @@ internal static partial class BadFields
         if (error.InnerException is not JsonException json) return null;
         if (json.Path is { } path && path.StartsWith("$.", StringComparison.Ordinal))
             return new Dictionary<string, string> { [path[2..]] = texts.Text(FieldProblem.FieldInvalid) };
-        // Los que faltan solo vienen en el mensaje. Si un día cambia, la app se queda sin el detalle, no sin el error.
+        // Los que faltan solo vienen en el mensaje. El separador depende del idioma. Si un día cambia, la app se queda sin el detalle, no sin el error.
         var missing = MissingList().Match(json.Message).Groups[1].Captures;
         return missing.Count == 0 ? null : missing.ToDictionary(m => m.Value, _ => texts.Text(FieldProblem.FieldMissing));
     }
 
-    [GeneratedRegex(@"missing required properties including: (?:'([^']+)'(?:, )?)+")]
+    [GeneratedRegex(@"missing required properties including: (?:'([^']+)'[^']*)+")]
     private static partial Regex MissingList();
 }

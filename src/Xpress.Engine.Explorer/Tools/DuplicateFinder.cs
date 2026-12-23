@@ -73,7 +73,7 @@ internal sealed class DuplicateFinder(DeviceTable devices, Walker walker)
         foreach (var folder in folders)
         {
             var device = devices.Of(folder);
-            if (await device.ListAsync(folder).ConfigureAwait(false) is null) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
+            if (await device.ListAsync(folder).ConfigureAwait(false) is null) throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
             await foreach (var walked in walker.WalkAsync(device, folder, new Walk(device.ListAsync, Shows), cancel).ConfigureAwait(false))
             {
                 if (walked.Why is { } why) search.Unread.Add(new ChangeFailure(walked.Folder, why));

@@ -1,11 +1,16 @@
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
+using Xpress.Engine.Explorer;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
+using Xpress.Engine.Server.Next.Modules.Copy.Features.Explorer;
+using Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Readers;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Sessions;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Drops;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Operations;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Settings;
+using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy;
 
@@ -18,6 +23,7 @@ internal static class CopyModule
         .AddSingleton(new CopyFolders(folder))
         .AddSingleton<SettingsStore>()
         .AddSingleton(CreateEngine)   // el servidor lo cierra al parar
+        .AddSingleton(CreateExplorer)   // depende del motor: se cierra antes
         .AddSingleton<RunningCopies>()
         .AddSingleton<TargetFinder>()
         .AddSingleton<ReaderFinder>()
@@ -35,7 +41,11 @@ internal static class CopyModule
         .AddHostedService(s => s.GetRequiredService<DeviceWatcher>())
         .AddHostedService<BufferedFallback>()
         .AddSingleton<DropRules>()
-        .AddExceptionHandler<CopyErrorHandler>();
+        .AddSingleton<RunningOperations>()
+        .AddSingleton<OpenFolders>()
+        .AddSingleton<SnapshotTaker>()
+        .AddExceptionHandler<CopyErrorHandler>()
+        .AddExceptionHandler<ExplorerErrorHandler>();
 
     private static CopyEngine CreateEngine(IServiceProvider services)
     {
@@ -43,5 +53,21 @@ internal static class CopyModule
         var options = services.GetRequiredService<SettingsStore>().Current.ForEngine();
         services.GetRequiredService<SavedSessions>().TakePrevious(options.SessionMarkerValidity);
         return CopyEngine.Create(options with { JournalPath = folders.Session, HistoryDir = folders.History }, new EngineServices { RecycleBin = new SystemRecycleBin() });
+    }
+
+    private static FileExplorer CreateExplorer(IServiceProvider services)
+    {
+        var (settings, devices) = (services.GetRequiredService<SettingsStore>(), services.GetRequiredService<SeenDevices>());
+        var explorer = settings.Current.Explorer;
+        return new FileExplorer(services.GetRequiredService<CopyEngine>(), new ExplorerOptions
+        {
+            RecycleBin = new SystemRecycleBin(),
+            Views = explorer.ToViews(),
+            TypeOf = root => devices.KindAt(root) switch { DeviceKind.Memory => DeviceType.Memory, DeviceKind.Phone => DeviceType.Phone, _ => DeviceType.Disk },
+            TargetFor = root => settings.Current.ForPasting(devices.KindAt(root)),
+            WatchOutside = explorer.WatchOutside,
+            RecordOutsideDeletes = explorer.RecordOutsideDeletes,
+            RecordOutsideCopies = explorer.RecordOutsideCopies,
+        });
     }
 }

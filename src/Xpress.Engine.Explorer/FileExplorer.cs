@@ -78,7 +78,13 @@ internal sealed class FileExplorer : IAsyncDisposable
     }
 
     /// <summary>Un panel nuevo en esa carpeta. No la lee hasta que se le pide.</summary>
-    public Panel OpenPanel(string folder) => new(_reader, folder, _observations is { } observations ? observations.OpenAsync : _ => Task.FromResult<IDisposable?>(null));
+    public Panel OpenPanel(string folder) => new(_reader, folder, ObserveAsync);
+
+    /// <summary>
+    /// Que lo que otros programas cambien en una carpeta salga en <see cref="ReadChangesAsync"/>, hasta que se suelte: para quien lleva sus paneles él.
+    /// Se pide antes de leerla. Null si no se puede, o ya se observa con todo su disco.
+    /// </summary>
+    public Task<IDisposable?> ObserveAsync(string folder) => _observations is { } observations ? observations.OpenAsync(FilePath.Full(folder)) : Task.FromResult<IDisposable?>(null);
 
     /// <summary>
     /// Lo que hay en una carpeta y lo que va a llegar a ella. Una que aún no existe se puede abrir si se copia algo dentro.
@@ -93,6 +99,9 @@ internal sealed class FileExplorer : IAsyncDisposable
     /// Lo que se sabe de una carpeta, al momento y sin mirar el disco: para enseñar algo mientras <see cref="ListAsync"/> lee. Null si nada.
     /// </summary>
     public Task<Listing?> RememberedAsync(string folder, ViewOptions? options = null) => _reader.RememberedAsync(folder, options ?? new ViewOptions());
+
+    /// <summary>La carpeta que contiene a otra. Null en lo más alto: por encima de un celular no hay carpetas.</summary>
+    public string? ParentOf(string path) => _reader.Above(FilePath.Full(path));
 
     /// <summary>Un fichero o una carpeta, como sale en su listado, también si está oculto. Null si no está ni va a llegar.</summary>
     public Task<Entry?> LookAsync(string path) => _reader.LookAsync(path);
@@ -134,7 +143,8 @@ internal sealed class FileExplorer : IAsyncDisposable
     /// Si del dispositivo de esa ruta se lee algo por adelantado. Cuánto, lo dice su tipo; si su tipo no lee nada, la raíz. Empieza ya, aunque
     /// nadie lo haya abierto.
     /// </summary>
-    public Task SetAheadAsync(string path, bool reads)
+    /// <param name="reads">Null, lo que diga su tipo.</param>
+    public Task SetAheadAsync(string path, bool? reads)
     {
         var device = _devices.Of(FilePath.Full(path));
         _devices.SetAhead(device, reads);
@@ -142,8 +152,11 @@ internal sealed class FileExplorer : IAsyncDisposable
         return _ahead.RestartAsync(device);
     }
 
-    /// <summary>Cómo va lo que se lee por adelantado, sin mirar el disco.</summary>
-    public AheadState AheadOf(string path) => _ahead.StateOf(_devices.Of(FilePath.Full(path)));
+    /// <summary>Cómo va lo que se lee por adelantado, sin preguntar nada al disco ni al sistema. Null si aún no se usa.</summary>
+    public AheadState? AheadOf(string path) => _devices.InUse(FilePath.Full(path)) is { } device ? _ahead.StateOf(device) : null;
+
+    /// <summary>El dispositivo de una ruta: su raíz y de qué tipo se mira.</summary>
+    public (string Root, DeviceType Type) DeviceOf(string path) => _devices.Of(FilePath.Full(path)) is var device ? (device.Root, device.Type) : default;
 
     public DiskView ViewOf(string path) => _devices.Of(FilePath.Full(path)).View;
 

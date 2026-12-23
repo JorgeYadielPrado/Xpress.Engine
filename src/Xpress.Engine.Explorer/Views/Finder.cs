@@ -13,7 +13,7 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
     public async Task<Found> SearchAsync(string query, string folder, SearchOptions options, CancellationToken cancel)
     {
         var filter = new NameFilter(query);
-        if (filter.IsEmpty) throw new ArgumentException(Texts.Format(TextKey.SearchMissing), nameof(query));
+        if (filter.IsEmpty) throw Texts.Error(m => new ArgumentException(m), TextKey.SearchMissing);
         var found = await CollectAsync(FilePath.Full(folder), filter, onlyFiles: false, options with { Limit = Math.Clamp(options.Limit, 1, MostFound) }, cancel).ConfigureAwait(false);
         return found with { Entries = [.. found.Entries.OrderBy(e => e.Path, NaturalOrder.Instance)] };
     }
@@ -61,7 +61,7 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
             var device = await ReadyAsync(path).ConfigureAwait(false);
             // La raíz de un disco no está dentro de nada: es una carpeta.
             var item = Paths.Comparer.Equals(path, device.Root) ? new Item(path, true, 0, default, false) : await device.LookAsync(path).ConfigureAwait(false);
-            if (item is not { } asked) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, path));
+            if (item is not { } asked) throw Texts.Error(m => new FileNotFoundException(m), TextKey.FileGone, path);
             if (asked is { IsFolder: false } or { IsLink: true })
             {
                 sum = sum with { Files = sum.Files + 1, Bytes = sum.Bytes + asked.Length };
@@ -80,6 +80,6 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
     private async Task<Device> ReadyAsync(string path)
     {
         var device = devices.Of(path);
-        return device.View.FromMemory || await device.IsHereAsync().ConfigureAwait(false) ? device : throw new InvalidOperationException(Texts.Format(TextKey.NotConnected));
+        return device.View.FromMemory || await device.IsHereAsync().ConfigureAwait(false) ? device : throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected);
     }
 }

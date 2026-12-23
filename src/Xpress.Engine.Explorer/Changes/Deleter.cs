@@ -21,7 +21,7 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
 
     public void CheckTrash(bool toTrash)
     {
-        if (toTrash && recycle is null) throw new ArgumentException(Texts.Format(TextKey.NoTrash), nameof(toTrash));
+        if (toTrash && recycle is null) throw Texts.Error(m => new ArgumentException(m), TextKey.NoTrash);
     }
 
     /// <summary>Lo que se va a borrar, sin repetir. Un disco entero, no.</summary>
@@ -46,7 +46,7 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
         try
         {
             tally.Begin();
-            if (!await device.IsHereAsync().ConfigureAwait(false)) throw new IOException(Texts.Format(TextKey.NotConnected));
+            if (!await device.IsHereAsync().ConfigureAwait(false)) throw Texts.Error(m => new IOException(m), TextKey.NotConnected);
             await using (await guard.AskAsync(paths, cancel).ConfigureAwait(false))
             {
                 var run = new DeleteRun(device, tally, toTrash ? recycle : null);
@@ -79,7 +79,7 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
         {
             cancel.ThrowIfCancellationRequested();
             // Dentro puede haber montado otro disco: lo suyo no se pidió.
-            if (devices.Of(folders[i].Path) != device) throw new InvalidOperationException(Texts.Format(TextKey.OtherDisk, folders[i].Path));
+            if (devices.Of(folders[i].Path) != device) throw Texts.Error(m => new InvalidOperationException(m), TextKey.OtherDisk, folders[i].Path);
             try { foreach (var item in await device.ListAsync(folders[i].Path).ConfigureAwait(false) ?? []) Sort(item); }
             catch (UnauthorizedAccessException e) { run.GiveUp(folders[i], e.Message); }
             catch (IOException e) when (e is not NoAnswerException) { continue; }   // puede que se arregle: al ir a quitarla se insiste

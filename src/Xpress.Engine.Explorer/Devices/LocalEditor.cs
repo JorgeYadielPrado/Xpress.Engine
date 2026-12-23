@@ -22,7 +22,7 @@ internal sealed class LocalEditor(string root, IDeviceTree tree) : IFileEditor
         {
             if (item is { IsFolder: true, IsLink: true }) Directory.Delete(item.Path);
             else if (!(item.IsFolder ? tree.DeleteIfEmpty(item.Path) || !Directory.Exists(item.Path) : tree.DeleteFile(item.Path, evenReadOnly: true)))
-                throw new IOException(Texts.Format(TextKey.NotDeleted, Path.GetFileName(item.Path)));
+                throw Texts.Error(m => new IOException(m), TextKey.NotDeleted, Path.GetFileName(item.Path));
         }
         catch (DirectoryNotFoundException) when (Directory.Exists(root))
         {

@@ -22,5 +22,9 @@
   <data name="NetworkDrive" xml:space="preserve"><value>Unidad de red</value></data>
   <data name="ThisComputer" xml:space="preserve"><value>Este equipo</value></data>
   <data name="ThisMac" xml:space="preserve"><value>Este Mac</value></data>
+  <data name="DeleteNotAllowed" xml:space="preserve"><value>No deja borrar: actívalo en Dispositivos.</value></data>
+  <data name="FolderNotRemembered" xml:space="preserve"><value>De esa carpeta aún no se sabe nada.</value></data>
+  <data name="OperationNotFound" xml:space="preserve"><value>No existe esa operación.</value></data>
+  <data name="AccessDenied" xml:space="preserve"><value>El sistema no da permiso para hacerlo.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo inesperado salió mal.</value></data>
 </root>

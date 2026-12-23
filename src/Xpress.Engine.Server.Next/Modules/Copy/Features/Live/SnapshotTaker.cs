@@ -1,0 +1,21 @@
+using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Explorer;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Operations;
+
+namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
+
+/// <summary>Junta la foto: lo que dice el motor, los dispositivos y las operaciones.</summary>
+internal sealed class SnapshotTaker(CopyEngine engine, SeenDevices devices, FileExplorer explorer, RunningOperations operations)
+{
+    public async Task<SnapshotView> TakeAsync()
+    {
+        var now = await engine.SnapshotAsync();
+        List<OperationView> open = [];
+        foreach (var operation in operations.Open) open.Add(await OperationView.OfAsync(operation));
+        return new SnapshotView(
+            now.IsPaused, [.. devices.Now.Select(d => DeviceView.Of(d, now.Targets, explorer))], [.. now.Targets.Select(TargetView.Of)], [.. now.Readers.Select(SnapshotView.ReaderOf)],
+            open, now.RamInUse, now.RamCapacity, now.Health.Faults);
+    }
+}

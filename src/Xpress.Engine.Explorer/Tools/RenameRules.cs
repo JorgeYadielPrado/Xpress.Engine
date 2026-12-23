@@ -26,7 +26,7 @@ internal sealed class RenameRules
         }
         catch (Exception e) when (e is ArgumentException or FormatException)
         {
-            throw new ArgumentException(Texts.Format(TextKey.InvalidRule), nameof(rule), e);
+            throw Texts.Error(m => new ArgumentException(m, e), TextKey.InvalidRule);
         }
     }
 

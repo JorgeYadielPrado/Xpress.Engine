@@ -13,5 +13,6 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Xpress.Engine.Server.Next/Xpress.Engine.Server.Next.csproj" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/TestFiles.cs" Link="TestFiles.cs" />
+    <Compile Include="../Xpress.Engine.Devices.Tests/FakeMtpPhone.cs" Link="FakeMtpPhone.cs" />
   </ItemGroup>
 </Project>

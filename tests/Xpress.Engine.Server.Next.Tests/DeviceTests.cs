@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Xpress.Engine.Copy.Next.Tests;
 using Xpress.Engine.Devices;
+using Xpress.Engine.Devices.Tests;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
 namespace Xpress.Engine.Server.Next.Tests;
 
@@ -95,6 +97,27 @@ public sealed class DeviceTests : IDisposable
         devices.Plug(_usb.Path);
         while (!(bool)(await TargetAsync(server))["isConnected"]!) await Task.Delay(20, TestContext.Current.CancellationToken);
         Assert.Equal((target, 1), ((int)(await TargetAsync(server))["id"]!, (int)(await TargetAsync(server))["files"]!["done"]!));
+    }
+
+    [Fact]
+    public async Task A_phone_is_a_target_and_is_explored_like_a_disk()
+    {
+        var phone = new FakeMtpPhone();
+        var phones = new MtpDeviceProvider(phone, phone) { InfoInterval = TimeSpan.Zero, RetryInterval = TimeSpan.Zero };
+        phones.Refresh();
+        phone.Put("Fotos/a.jpg", new byte[10]);
+        await using var server = await TestServer.StartAsync(devices: new DeviceSource(phones, root => DeviceSource.PhoneAt(phones, root)));
+        var device = (await UntilAsync(server, d => d[0]!["target"] is not null && d[0]!["ahead"] is not null))[0]!;
+        Assert.Equal(("phone", "root"), ((string)device["kind"]!, (string)device["ahead"]!["depth"]!));
+        var root = (string)device["root"]!;
+        var copied = await server.PostAsync("copy/copies", new { paths = new[] { _src.File("b.bin", 5) }, targets = new[] { (int)device["target"]! }, into = "Fotos" });
+        await server.FinishedAsync((long)copied.Body!["id"]!);
+        var seen = (await server.GetAsync($"copy/explorer/list?path={Uri.EscapeDataString(root + "Fotos")}")).Body!;
+        Assert.Equal(["a.jpg", "b.bin"], seen["entries"]!.AsArray().Select(e => (string)e!["name"]!));
+        Assert.Equal(root.TrimEnd('/'), (string)seen["parent"]!);
+        await server.PostAsync("copy/explorer/rename", new { path = root + "Fotos/a.jpg", name = "c.jpg" });
+        Assert.Contains("Fotos/c.jpg", phone.Files.Keys);
+        Assert.Empty(phone.Violations);
     }
 
     private static async Task<JsonNode> TargetAsync(TestServer server) => Assert.Single((await server.GetAsync("copy/targets")).Body!.AsArray())!;

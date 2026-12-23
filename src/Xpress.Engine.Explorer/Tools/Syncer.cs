@@ -26,7 +26,7 @@ internal sealed class Syncer(Deleter deleter, Paster paster)
         });
 
         IEnumerable<string> PathsOf(SyncAction action, Func<Difference, Entry?> side) => steps.Where(s => s.Action == action)
-            .Select(s => side(s.Difference)?.Path ?? throw new ArgumentException(Texts.Format(TextKey.FileGone, s.Difference.Path), nameof(steps)));
+            .Select(s => side(s.Difference)?.Path ?? throw Texts.Error(m => new ArgumentException(m), TextKey.FileGone, s.Difference.Path));
 
         // Por carpeta a la que van: se mira una vez cada una.
         IEnumerable<(IReadOnlyList<string>, string)> Copies(SyncAction action, Func<Difference, Entry?> side, string to) => PathsOf(action, side)

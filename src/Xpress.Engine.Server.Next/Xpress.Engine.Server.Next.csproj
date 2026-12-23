@@ -15,7 +15,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
-    <!-- La papelera y los dispositivos: hasta el corte hablan con el motor viejo (OldDriver, SystemRecycleBin). -->
+    <ProjectReference Include="../Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />
+    <!-- La papelera y los dispositivos: hasta el corte hablan con el motor viejo (OldDriver, PhoneDevice, SystemRecycleBin). -->
     <ProjectReference Include="../Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
     <ProjectReference Include="../Xpress.Engine.Platform/Xpress.Engine.Platform.csproj" />
     <InternalsVisibleTo Include="Xpress.Engine.Server.Next.Tests" />

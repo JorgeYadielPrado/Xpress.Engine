@@ -18,27 +18,29 @@ internal static class Requested
     public static IReadOnlyList<string> Each(IReadOnlyList<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        return paths.Count > 0 ? [.. paths.Select(FilePath.Full).Distinct(Paths.Comparer)] : throw new ArgumentException(Texts.Format(TextKey.NothingAsked), nameof(paths));
+        return paths.Count > 0 ? [.. paths.Select(FilePath.Full).Distinct(Paths.Comparer)] : throw Texts.Error(m => new ArgumentException(m), TextKey.NothingAsked);
     }
 
     /// <summary>Un disco entero no se borra, ni se mueve, ni se le cambia el nombre como a una carpeta.</summary>
     public static void NotWholeDisk(DeviceTable devices, string path)
     {
-        if (Paths.Comparer.Equals(path, FilePath.Full(devices.Of(path).Root))) throw new ArgumentException(Texts.Format(TextKey.WholeDisk, path), nameof(path));
+        if (Paths.Comparer.Equals(path, FilePath.Full(devices.Of(path).Root))) throw Texts.Error(m => new ArgumentException(m), TextKey.WholeDisk, path);
     }
 
     /// <summary>Un nombre que se le puede poner a algo, sin los espacios de alrededor.</summary>
     public static string Name(string? name)
     {
         name = name?.Trim() ?? "";
-        return NameProblem(name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : name;
+        return ProblemOf(name) is { } problem ? throw Texts.Error(m => new ArgumentException(m), problem, name) : name;
     }
 
     /// <summary>Por qué algo no se puede llamar así. Null si se puede.</summary>
-    public static string? NameProblem(string name)
+    public static string? NameProblem(string name) => ProblemOf(name) is { } problem ? Texts.Format(problem, name) : null;
+
+    private static TextKey? ProblemOf(string name)
     {
-        if (name.Length == 0) return Texts.Format(TextKey.NameMissing);
+        if (name.Length == 0) return TextKey.NameMissing;
         // Las dos barras en todos los sistemas: un disco pasa de un equipo a otro.
-        return name is "." or ".." || name.AsSpan().ContainsAny('/', '\\') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? Texts.Format(TextKey.InvalidName, name) : null;
+        return name is "." or ".." || name.AsSpan().ContainsAny('/', '\\') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? TextKey.InvalidName : null;
     }
 }

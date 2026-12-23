@@ -31,7 +31,7 @@ public sealed class AheadTests
         public async Task<string> KnownAsync(TempDir dir)
         {
             var until = DateTime.UtcNow.AddSeconds(30);
-            while (Explorer.AheadOf(dir.Path).Pending > 0)
+            while (Explorer.AheadOf(dir.Path) is not { Pending: 0 })
             {
                 Assert.True(DateTime.UtcNow < until, "no acaba");
                 await Task.Delay(10, Ct);

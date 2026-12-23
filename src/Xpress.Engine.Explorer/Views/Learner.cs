@@ -22,7 +22,7 @@ internal sealed class Learner(DeviceTable devices, CopyView copies, Walker walke
         {
             tally.Begin();
             var device = devices.Of(folder);
-            if (!await device.IsHereAsync().ConfigureAwait(false)) throw new IOException(Texts.Format(TextKey.NotConnected));
+            if (!await device.IsHereAsync().ConfigureAwait(false)) throw Texts.Error(m => new IOException(m), TextKey.NotConnected);
             var walk = new Walk(f => ReadAsync(device, f, cancel), item => !device.IsSkipped(item.Path), levels);
             await foreach (var walked in walker.WalkAsync(device, folder, walk, cancel).ConfigureAwait(false))
             {

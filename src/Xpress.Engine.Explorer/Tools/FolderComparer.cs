@@ -12,7 +12,7 @@ internal sealed class FolderComparer(DeviceTable devices)
     public async Task<Comparison> CompareAsync(string left, string right, CompareOptions options, IProgress<OperationProgress>? progress, CancellationToken cancel)
     {
         (left, right) = (FilePath.Full(left), FilePath.Full(right));
-        if (FilePath.IsIn(left, right) || FilePath.IsIn(right, left)) throw new ArgumentException(Texts.Format(TextKey.InsideItself, FilePath.Name(right)), nameof(right));
+        if (FilePath.IsIn(left, right) || FilePath.IsIn(right, left)) throw Texts.Error(m => new ArgumentException(m), TextKey.InsideItself, FilePath.Name(right));
         // Donde no se guarda la fecha, la que dice no significa nada.
         if (!devices.Of(left).Traits.KeepsDate || !devices.Of(right).Traits.KeepsDate) options = options with { IgnoreDates = true };
         List<Difference> all = [];
@@ -81,7 +81,7 @@ internal sealed class FolderComparer(DeviceTable devices)
                 return byName;
             }
             // Estaba en la de arriba y ya no: puede que se haya ido el disco entero. No es que esté vacía.
-            return folder.Length > 0 ? null : throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, path));
+            return folder.Length > 0 ? null : throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, path);
         }
         catch (Exception e) when (folder.Length > 0 && e is UnauthorizedAccessException or IOException and not NoAnswerException and not DirectoryNotFoundException) { return null; }
     }

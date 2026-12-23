@@ -69,7 +69,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         if (space is not null) Volatile.Write(ref _space, space);
         // Ocupado: lo que se sabe aquí está al día con lo que hizo la app; lo último que vio él, no tanto.
         if (isHere && (seen.IsOld || seen.IsBusy) && Remembered(folder) is { } last) return last;
-        if (isHere && seen.IsBusy) throw new BusyException(Texts.Format(TextKey.Busy));
+        if (isHere && seen.IsBusy) throw Texts.Error(m => new BusyException(m), TextKey.Busy);
         return new Opened(isHere, seen.Items, space, FromMemory: seen.IsOld);
     }
 
@@ -111,7 +111,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     /// <summary>Lo que tiene dentro un fichero. Hay que cerrarlo.</summary>
     /// <exception cref="IOException">El aparato no deja leer, o el fichero no se puede abrir.</exception>
     public async Task<Content> OpenContentAsync(string path) => Traits.LetsRead
-        ? new(this, calls, await calls.AskPatientlyAsync(() => files.Open(path)).ConfigureAwait(false)) : throw new IOException(Texts.Format(TextKey.CannotRead, FilePath.Name(path)));
+        ? new(this, calls, await calls.AskPatientlyAsync(() => files.Open(path)).ConfigureAwait(false)) : throw Texts.Error(m => new IOException(m), TextKey.CannotRead, FilePath.Name(path));
 
     /// <summary>Lo que conteste se recuerda, si lo miró ahora.</summary>
     private async Task<(bool IsHere, Glimpse Seen, Space? Space)> ReadAsync(FolderMemory.Reading reading, Task<(bool, Glimpse, Space?)> answer)

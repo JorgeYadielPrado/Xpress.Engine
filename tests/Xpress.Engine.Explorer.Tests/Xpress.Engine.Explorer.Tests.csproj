@@ -21,6 +21,7 @@
     <!-- El celular de mentira y su driver, por el mismo puente que en las pruebas del motor. -->
     <ProjectReference Include="../../src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/Phones/PhoneKit.cs" Link="Phones/PhoneKit.cs" />
+    <Compile Include="../../src/Xpress.Engine.Server.Next/Modules/Copy/Shared/Devices/PhoneDevice.cs" Link="Phones/PhoneDevice.cs" />
     <Compile Include="../../src/Xpress.Engine.Server.Next/Modules/Copy/Shared/Devices/OldDriver.cs" Link="Phones/OldDriver.cs" />
     <Compile Include="../Xpress.Engine.Devices.Tests/FakeMtpPhone.cs" Link="Phones/FakeMtpPhone.cs" />
   </ItemGroup>

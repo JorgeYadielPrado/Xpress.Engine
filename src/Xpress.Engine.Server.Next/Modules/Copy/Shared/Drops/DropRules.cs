@@ -1,9 +1,8 @@
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Settings;
 
-namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Copies;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Drops;
 
 /// <summary>Con qué opciones se hace lo que se pide: cada destino, con la estructura de su tipo.</summary>
 internal sealed class DropRules(CopyEngine engine, SettingsStore settings, SeenDevices devices)

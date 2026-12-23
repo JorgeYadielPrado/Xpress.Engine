@@ -34,7 +34,7 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
     private string RootOf(string path)
     {
         if (_connected.Keys.Where(root => FilePath.IsIn(root, path)).MaxBy(root => root.Length) is { } connected) return connected;
-        return DevicePath.IsAddress(path) ? throw new InvalidOperationException(Texts.Format(TextKey.NotConnected)) : FilePath.Full(rootOf(path));
+        return DevicePath.IsAddress(path) ? throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected) : FilePath.Full(rootOf(path));
     }
 
     /// <summary>La carpeta que lo contiene. Null si es lo de más arriba: por encima de un aparato con dirección no hay carpetas.</summary>
@@ -64,10 +64,11 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
         return changed;
     }
 
-    /// <summary>Si de este en concreto se lee algo por adelantado; cuánto, lo dice su tipo.</summary>
-    public void SetAhead(Device device, bool reads)
+    /// <summary>Si de este en concreto se lee algo por adelantado; cuánto, lo dice su tipo. Null, también si se lee.</summary>
+    public void SetAhead(Device device, bool? reads)
     {
-        _ahead[device.Root] = reads;
+        if (reads is { } own) _ahead[device.Root] = own;
+        else _ahead.TryRemove(device.Root, out _);
         device.SetView(ViewFor(device));
     }
 

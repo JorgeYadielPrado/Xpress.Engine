@@ -1,8 +1,9 @@
 using Xpress.Engine.Devices;
+using Xpress.Engine.Explorer;
 using Xpress.Engine.Explorer.Devices;
 using Old = Xpress.Engine.Copy;
 
-namespace Xpress.Engine.Explorer.Tests;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
 /// <summary>El driver MTP de verdad, del contrato viejo, como un aparato del explorador. En el corte lo implementa él y esto se quita.</summary>
 internal sealed class PhoneDevice(string root, MtpTargetDriver driver) : IFileDevice, IFileEditor

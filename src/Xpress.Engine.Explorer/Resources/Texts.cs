@@ -38,6 +38,19 @@ internal static class Texts
 {
     internal static ResourceManager Strings { get; } = new("Xpress.Engine.Explorer.Resources.Strings", typeof(Texts).Assembly);
 
+    private const string KeyData = "Xpress.Engine.Explorer.TextKey";
+
     public static string Format(TextKey key, params object?[] args) =>
         string.Format(CultureInfo.CurrentUICulture, Strings.GetString(key.ToString(), CultureInfo.CurrentUICulture) ?? key.ToString(), args);
+
+    /// <summary>Un error con el texto de una clave, que la guarda: quien lo coja decide por ella sin mirar el texto.</summary>
+    public static TException Error<TException>(Func<string, TException> create, TextKey key, params object?[] args) where TException : Exception
+    {
+        var error = create(Format(key, args));
+        error.Data[KeyData] = key.ToString();
+        return error;
+    }
+
+    /// <summary>La clave de un error. Null si no es del explorador.</summary>
+    public static string? CodeOf(Exception error) => error.Data[KeyData] as string;
 }

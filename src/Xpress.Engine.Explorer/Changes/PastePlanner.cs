@@ -116,7 +116,7 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await devices.Of(folder).Edits.CreatedAsync(folder).ConfigureAwait(false);
         var items = await devices.Of(folder).ListAsync(folder).ConfigureAwait(false);
-        if (items is null && !coming.IsComing) throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, folder));
+        if (items is null && !coming.IsComing) throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
         var there = new Dictionary<string, Item>(Paths.Comparer);
         foreach (var file in coming.Files.Where(f => f.IsLive)) there[NameOf(file.Path)] = new Item(file.Path, false, file.Length, default, false);
         foreach (var sub in coming.Folders.Where(f => f.Pending > 0)) there[Paths.Fold(sub.Name)] = new Item(FilePath.Join(folder, sub.Name), true, 0, default, false);

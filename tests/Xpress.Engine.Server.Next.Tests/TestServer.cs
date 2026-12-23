@@ -55,6 +55,8 @@ internal sealed class TestServer : IAsyncDisposable
 
     public Task<(int Status, JsonNode? Body)> PatchAsync(string path, object body) => SendAsync(HttpMethod.Patch, path, JsonContent.Create(body));
 
+    public Task<(int Status, JsonNode? Body)> PutAsync(string path, object body) => SendAsync(HttpMethod.Put, path, JsonContent.Create(body));
+
     public Task<(int Status, JsonNode? Body)> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path, null);
 
     public async Task<int> AddTargetAsync(string path) => (int)(await PostAsync("copy/targets", new { path })).Body!["id"]!;

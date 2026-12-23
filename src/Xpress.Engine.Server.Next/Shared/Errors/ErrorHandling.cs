@@ -15,10 +15,16 @@ internal static class ErrorHandling
 
     public static void UseErrorHandling(this WebApplication app)
     {
+        var texts = app.Services.GetRequiredService<ServerTexts>();
+        app.Use((context, next) =>
+        {
+            CultureInfo.CurrentUICulture = texts.Language;   // lo que se pide sigue por detrás en ese idioma
+            return next(context);
+        });
         app.UseExceptionHandler(_ => { });
         // Lo que ni siquiera llega a una ruta: no existe, o no se pide así.
         app.UseStatusCodePages(page => page.HttpContext.AnswerAsync(
-            page.HttpContext.RequestServices.GetRequiredService<ServerTexts>().Error(CodeOf(page.HttpContext.Response.StatusCode))));
+            texts.Error(CodeOf(page.HttpContext.Response.StatusCode))));
     }
 
     private static ErrorCode CodeOf(int status) => status switch

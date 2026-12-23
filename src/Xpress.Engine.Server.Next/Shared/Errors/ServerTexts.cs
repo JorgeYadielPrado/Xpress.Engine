@@ -27,6 +27,8 @@ internal sealed class ServerTexts(Func<CultureInfo> language)
 {
     private static readonly ResourceManager Strings = new("Xpress.Engine.Server.Next.Resources.Strings", typeof(ServerTexts).Assembly);
 
+    public CultureInfo Language => language();
+
     public Error Error(ErrorCode code) => new(StatusOf(code), code.ToString(), Find(code.ToString()));
 
     /// <summary>El de un módulo. Su texto está con los demás, con ese nombre.</summary>

@@ -57,7 +57,7 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
         if (near is not null) return (engine.Target(near.Id), near.Root);
         if (_drivers.FirstOrDefault(d => FilePath.IsIn(d.Key, folder)) is { Value: { } driver } own)
             return (await engine.AddTargetAsync(driver, targetFor(own.Key)).ConfigureAwait(false), own.Key);
-        if (DevicePath.IsAddress(folder)) throw new InvalidOperationException(Texts.Format(TextKey.CannotWrite));
+        if (DevicePath.IsAddress(folder)) throw Texts.Error(m => new InvalidOperationException(m), TextKey.CannotWrite);
         var root = engine.VolumeOf(folder);
         return (await engine.AddTargetAsync(root, targetFor(root)).ConfigureAwait(false), root);
     }

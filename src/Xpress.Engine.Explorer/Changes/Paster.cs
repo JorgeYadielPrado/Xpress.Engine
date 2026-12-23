@@ -16,7 +16,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         foreach (var item in items)
         {
             Requested.NotWholeDisk(devices, item);
-            if (to.Any(folder => FilePath.IsIn(item, folder))) throw new ArgumentException(Texts.Format(TextKey.InsideItself, FilePath.Name(item)), nameof(folders));
+            if (to.Any(folder => FilePath.IsIn(item, folder))) throw Texts.Error(m => new ArgumentException(m), TextKey.InsideItself, FilePath.Name(item));
         }
         return new Operation(options.Move ? OperationKind.Move : OperationKind.Copy, items, async (tally, cancel) =>
         {

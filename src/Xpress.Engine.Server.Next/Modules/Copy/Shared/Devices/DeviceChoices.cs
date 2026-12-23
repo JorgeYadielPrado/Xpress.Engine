@@ -7,7 +7,7 @@ using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 
 /// <summary>Lo que se eligió para un dispositivo. Lo que no, es lo suyo de serie.</summary>
-internal sealed record DeviceChoice(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null);
+internal sealed record DeviceChoice(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null, bool? ReadsAhead = null);
 
 /// <summary>Lo elegido para cada dispositivo, por su id: se recuerda al volver a conectarlo.</summary>
 internal sealed class DeviceChoices

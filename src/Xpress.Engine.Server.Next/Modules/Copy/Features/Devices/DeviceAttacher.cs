@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Devices;
+using Xpress.Engine.Explorer;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Settings;
@@ -11,7 +12,7 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 /// Hace destino a cada dispositivo visible que aparece. Uno que vuelve se registra otra vez y el motor lo reconoce. Cada uno va
 /// por su cuenta: el que no contesta no retiene a los demás.
 /// </summary>
-internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, SettingsStore settings, DeviceSource source)
+internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, SettingsStore settings, DeviceSource source, FileExplorer explorer)
 {
     /// <summary>Lo más que se espera en una vuelta a los que tardan.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
@@ -75,9 +76,16 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Settin
             Label = info.Label, Model = info.Model, Format = info.FileSystem, TotalBytes = info.TotalBytes,
         };
         var config = settings.Current.ForDevice(device.Kind);
-        var target = device.IsFolder ? await engine.AddTargetAsync(info.Root, config, data)
-            : await engine.AddTargetAsync(source.DriverFor(info.Root) ?? throw new ReasonException(ReasonCode.TargetDisconnected), config with { WriteMode = WriteMode.Buffered }, data);
+        CopyTarget target;
+        if (device.IsFolder) target = await engine.AddTargetAsync(info.Root, config, data);
+        else
+        {
+            var link = source.LinkTo(info.Root) ?? throw new ReasonException(ReasonCode.TargetDisconnected);
+            target = await engine.AddTargetAsync(link.Driver, config with { WriteMode = WriteMode.Buffered }, data);
+            explorer.Connect(info.Root, link.Files, link.Driver);
+        }
         target.SetLabels(DeviceLabels.Of(device));
         if (device.Alias is { } alias) target.SetAlias(alias);
+        await explorer.SetAheadAsync(info.Root, device.ReadsAhead);
     }
 }
