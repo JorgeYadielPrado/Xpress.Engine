@@ -39,7 +39,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 | Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5, hecho |
 | De la app | Quitar tirando, con vista previa | 6, hecho |
 | Celular | Lo mismo por MTP; lo pendiente se ve y espera su turno | 7, hecho |
-| Escala | Carpetas de decenas de miles, copiando a la vez, contra el viejo | 8 |
+| Escala | Carpetas de decenas de miles, copiando a la vez, contra el viejo | 8, hecho |
 
 **Lo que el motor añade y los demás no tienen:** pegar en varios discos a la vez leyendo una sola, seguir tras un apagón o un desenchufe,
 borrar mientras se copia sin cortar un fichero, y saber qué falta sin salir del panel.
@@ -143,6 +143,22 @@ Lo que cambia algo se enseña antes y se puede retocar; lo que solo lee dice có
   fichero es el mismo solo cuenta el tamaño.
 - Las rutas las parte y las une solo `FilePath`: el sistema no sabe partir una dirección. Lo vigila `ExplorerArchitectureTests`.
 - Sin probar con un celular de verdad ni en Windows.
+
+## La escala (paso 8)
+
+Con 20.000 ficheros en cola en ese disco (en pausa), en el SSD del Mac. Lo vigila `SpeedTests`: salta si se va por encima de vez y media el viejo.
+
+| | Viejo | Nuevo |
+|---|---|---|
+| Abrir una carpeta con 43.000 cosas | 91 ms | 155 ms |
+| Abrir una pequeña de dentro | 0,4 ms | 0,3 ms |
+| Buscar algo que no está | 115 ms | 161 ms |
+| Buscar algo que sale mucho (500) | 9 ms | 172 ms |
+| Borrar 5.000 | 233 ms | 260 ms |
+
+El nuevo lee el disco cada vez; el viejo contesta con su índice. En modo virtual, el nuevo abre 40.000 en unos 90 ms y busca en 15.000 carpetas en
+100 ms. Lo que se recuerda ocupa unos 36 MB por cada 100.000 ficheros. Renombrar 40.000 de una vez tarda 1 s en enseñar la vista previa.
+Sin medir en un disco mecánico: ahí leer cuesta mucho más, y ayudan el modo virtual y aprender por adelantado.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.
