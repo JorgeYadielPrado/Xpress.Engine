@@ -6,6 +6,7 @@
     <Project Path="src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
     <Project Path="src/Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />
     <Project Path="src/Xpress.Engine.Host/Xpress.Engine.Host.csproj" />
+    <Project Path="src/Xpress.Engine.Observer/Xpress.Engine.Observer.csproj" />
     <Project Path="src/Xpress.Engine.Platform/Xpress.Engine.Platform.csproj" />
     <Project Path="src/Xpress.Engine.Server/Xpress.Engine.Server.csproj" />
   </Folder>
@@ -15,6 +16,7 @@
     <Project Path="tests/Xpress.Engine.Devices.Tests/Xpress.Engine.Devices.Tests.csproj" />
     <Project Path="tests/Xpress.Engine.Explorer.Tests/Xpress.Engine.Explorer.Tests.csproj" />
     <Project Path="tests/Xpress.Engine.Host.Tests/Xpress.Engine.Host.Tests.csproj" />
+    <Project Path="tests/Xpress.Engine.Observer.Tests/Xpress.Engine.Observer.Tests.csproj" />
     <Project Path="tests/Xpress.Engine.Platform.Tests/Xpress.Engine.Platform.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">

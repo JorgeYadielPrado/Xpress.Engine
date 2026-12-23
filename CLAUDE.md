@@ -46,6 +46,7 @@ código del engine); la interfaz decide por `code`, nunca buscando palabras en `
 | `src/Xpress.Engine.Copy` | El engine (`net10.0` y `net11.0`), sin dependencias externas: solo BCL. Su `AGENTS.md` es la guía para quien lo usa (va en el paquete) |
 | `src/Xpress.Engine.Copy.Next` | **El motor nuevo en construcción** (`docs/refactor-engine-copy/plan-motor-nuevo.md`): coordinador único, features en `Features/<X>/` que reaccionan a hechos; lo de cada sistema, solo en `Platforms/<Sistema>/`. En la raíz solo están la entrada (`CopyEngine`) y quien la monta (`Composition`); lo que usa la app, en `Api/`, y quien atiende lo que pide, en `Requests/`. En el corte (F13) sustituye a `Xpress.Engine.Copy` |
 | `src/Xpress.Engine.Explorer` | **En construcción** (`docs/refactor-engine-copy/plan-explorador.md`): explorador de archivos sin interfaz, con varios paneles; copia con el motor nuevo, solo por su API. El motor no sabe que existe |
+| `src/Xpress.Engine.Observer` | **En construcción**: avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga. No conoce ni el motor ni el explorador; solo la BCL |
 | `src/Xpress.Engine.Copy.Testing` | Kit para quien escribe un driver: `TargetDriverContract.CheckAsync` comprueba un `ITargetDriver` |
 | `src/Xpress.Engine.Devices` | Dispositivos para cualquier app .NET: detección (tipo, bus, identidad) por sistema detrás de `IDeviceProvider`, `DeviceWatcher`, el auto-enganche `DeviceAttacher` y los celulares por MTP (Windows) con su driver `MtpTargetDriver` |
 | `src/Xpress.Engine.Platform` | Lo de cada sistema que el núcleo no lleva: la papelera (`RecycleBin.Default`) para mover y el pipe de la shell (`CopyPipe`) |
@@ -54,6 +55,7 @@ código del engine); la interfaz decide por `code`, nunca buscando palabras en `
 | `tests/Xpress.Engine.Copy.Tests` | Tests de integración, xunit v3, con carpetas temporales reales; `Recipes/` son los casos típicos de una app (documentación que compila) |
 | `tests/Xpress.Engine.Copy.Next.Tests` | Núcleo, arquitectura, puerta de rendimiento y el arnés diferencial (`Oracle/`): cada escenario corre en el motor viejo y en el nuevo; inventario en `docs/refactor-engine-copy/oraculo.md` |
 | `tests/Xpress.Engine.Explorer.Tests` | El explorador, con el del motor viejo como oráculo |
+| `tests/Xpress.Engine.Observer.Tests` | El observador, en carpetas temporales de verdad |
 | `tests/Xpress.Engine.Devices.Tests` | Auto-enganche y vigilancia con un proveedor falso (sin discos reales) |
 | `tests/Xpress.Engine.Platform.Tests` | La papelera de Linux en carpetas temporales y el pipe de la shell |
 | `tests/Xpress.Engine.Host.Tests` | El host en Kestrel con ajustes temporales y dispositivos falsos |

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Enterarse de lo que cambian otros programas en unas carpetas. No conoce ni el motor ni el explorador: solo la BCL. -->
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Observer</RootNamespace>
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Description>Avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Todo es interno hasta F14, como el motor. -->
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xpress.Engine.Explorer" />
+    <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Observer.Tests" />
+  </ItemGroup>
+</Project>
