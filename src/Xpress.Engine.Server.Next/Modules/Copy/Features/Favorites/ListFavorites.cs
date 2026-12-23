@@ -1,3 +1,4 @@
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Favorites;
 using Xpress.Engine.Server.Next.Shared;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Favorites;

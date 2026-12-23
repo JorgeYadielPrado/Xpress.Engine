@@ -6,9 +6,11 @@ using Xpress.Engine.Server.Next.Modules.Copy.Features.Favorites;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Live;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Readers;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Sessions;
+using Xpress.Engine.Server.Next.Modules.Copy.Features.Shell;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Drops;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Favorites;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Operations;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Settings;
 using DeviceKind = Xpress.Engine.Devices.DeviceKind;
@@ -18,10 +20,10 @@ namespace Xpress.Engine.Server.Next.Modules.Copy;
 /// <summary>Todo lo de copiar: su motor, lo que comparten sus funciones y sus errores. Sus rutas se encuentran solas.</summary>
 internal static class CopyModule
 {
-    /// <param name="folder">Dónde guarda lo suyo.</param>
-    /// <param name="devices">De dónde salen los dispositivos.</param>
-    public static IServiceCollection AddCopyModule(this IServiceCollection services, string folder, DeviceSource devices) => services
-        .AddSingleton(new CopyFolders(folder))
+    public static IServiceCollection AddCopyModule(this IServiceCollection services, CopyModuleOptions options) => services
+        .AddSingleton(options)
+        .AddSingleton(options.Devices)
+        .AddSingleton(new CopyFolders(options.Folder))
         .AddSingleton<SettingsStore>()
         .AddSingleton(CreateEngine)   // el servidor lo cierra al parar
         .AddSingleton(CreateExplorer)   // depende del motor: se cierra antes
@@ -32,7 +34,6 @@ internal static class CopyModule
         .AddSingleton<SavedSessions>()
         .AddSingleton<SessionContinuer>()
         .AddHostedService<ReturningDevices>()
-        .AddSingleton(devices)
         .AddSingleton<DeviceChoices>()
         .AddSingleton<DeviceNames>()
         .AddSingleton<SeenDevices>()
@@ -51,6 +52,8 @@ internal static class CopyModule
         .AddSingleton<NewFavorites>()
         .AddSingleton<RunningOperations>()
         .AddSingleton<OpenFolders>()
+        .AddSingleton<ShellRequests>()
+        .AddHostedService<ShellPipe>()
         .AddSingleton<SnapshotTaker>()
         .AddExceptionHandler<CopyErrorHandler>()
         .AddExceptionHandler<ExplorerErrorHandler>();
@@ -60,7 +63,11 @@ internal static class CopyModule
         var folders = services.GetRequiredService<CopyFolders>();
         var options = services.GetRequiredService<SettingsStore>().Current.ForEngine();
         services.GetRequiredService<SavedSessions>().TakePrevious(options.SessionMarkerValidity);
-        return CopyEngine.Create(options with { JournalPath = folders.Session, HistoryDir = folders.History }, new EngineServices { RecycleBin = new SystemRecycleBin() });
+        return CopyEngine.Create(options with { JournalPath = folders.Session, HistoryDir = folders.History }, new EngineServices
+        {
+            RecycleBin = new SystemRecycleBin(),
+            Throttle = services.GetRequiredService<CopyModuleOptions>().Throttle,
+        });
     }
 
     private static FileExplorer CreateExplorer(IServiceProvider services)

@@ -16,13 +16,15 @@ internal static class ServerApp
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, options.Port));
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services
-            .AddCopyModule(Path.Combine(options.DataFolder, "copy"), options.Devices)
+            .AddCopyModule(options.ForCopy)
+            .AddWebAccess()
             .AddJsonFormat()
             .AddContract()
             .AddErrorHandling(services => services.GetRequiredService<CopyEngine>().Culture);   // el último
 
         var app = builder.Build();
         app.Services.GetRequiredService<CopyEngine>();   // desde ya: se cierra aunque nadie pida nada
+        app.UseCors();
         app.UseErrorHandling();
         app.MapOpenApi("/v1/openapi.json");
         app.MapGroup("/v1").WithResultStatus().MapEndpoints();

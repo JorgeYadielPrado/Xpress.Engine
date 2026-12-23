@@ -924,6 +924,57 @@
         }
       }
     },
+    "/v1/copy/explorer/open": {
+      "post": {
+        "tags": [
+          "Copy/Explorer"
+        ],
+        "summary": "Opens a file or folder with this computer, or shows it in its folder.",
+        "operationId": "openPath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/explorer/paste": {
       "post": {
         "tags": [
@@ -6445,6 +6496,21 @@
           "sentence"
         ],
         "default": "keep"
+      },
+      "OpenPathRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reveal": {
+            "type": "boolean",
+            "default": false
+          }
+        }
       },
       "OperationStarted": {
         "required": [

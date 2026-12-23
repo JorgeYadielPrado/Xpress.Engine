@@ -1,4 +1,5 @@
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
+using Xpress.Engine.Server.Next.Modules.Copy.Shared.Favorites;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 

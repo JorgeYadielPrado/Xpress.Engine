@@ -91,6 +91,7 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 | `POST /folders` · `POST /rename` | Crear carpeta, cambiar un nombre. En un celular ocupado espera al fichero en curso; mientras, sale marcado en la lista |
 | `POST /skip` | Unas carpetas pasan a saltarse en todos los de su tipo, o vuelven |
 | `POST /delete` · `/paste` · `/learn` | Operaciones |
+| `POST /open` | Abrir un fichero o una carpeta en este equipo, o enseñarlo en su carpeta |
 | `POST /paste/preview` | Qué choca antes de pegar |
 
 ### Herramientas (`/tools`)
@@ -132,11 +133,10 @@ Xpress.Engine.Server/
   Modules/
     Copy/               todo lo de copiar
       CopyModule.cs     monta lo suyo: el motor, lo que comparten sus funciones y sus errores
-      Features/         Copies/  Targets/  Live/  …: un fichero por ruta
+      Features/         Copies/  Targets/  Live/  …: un fichero por ruta; en Shell/, el pipe, que pide lo mismo que POST /copies
       Shared/           lo que usan varias de sus funciones: encontrar un destino, cómo se ve, los errores de copiar
   Shared/               la base, que no sabe de ningún módulo: el resultado, encontrar las rutas, el JSON, el contrato
     Errors/             los manejadores globales y los textos
-  Shell/                el pipe de la shell: pide lo mismo que POST /copies
 ```
 
 Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Modules/Copy/Features/Copies/StartCopy.cs`. Es un `IEndpoint`

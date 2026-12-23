@@ -1,9 +1,8 @@
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
-using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Favorites;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Favorites;
 
 /// <summary>Un favorito: unas rutas que se copian a menudo, o un sitio al que se copia a menudo (un dispositivo y, si se eligió, una carpeta suya).</summary>
 internal sealed record Favorite(string Id, string Name, IReadOnlyList<string> Paths, string? Device = null, string? Folder = null, DateTime? LastUsed = null);

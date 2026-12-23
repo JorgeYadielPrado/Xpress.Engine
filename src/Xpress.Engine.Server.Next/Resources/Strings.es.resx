@@ -38,5 +38,14 @@
   <data name="SeveralPaths" xml:space="preserve"><value>{0} y {1} más</value></data>
   <data name="FolderOnDevice" xml:space="preserve"><value>{0} en {1}</value></data>
   <data name="RecentNotFound" xml:space="preserve"><value>Esa copia ya no está entre las recientes.</value></data>
+  <data name="PipeEmpty" xml:space="preserve"><value>Mensaje vacío o demasiado largo.</value></data>
+  <data name="PipeInvalidJson" xml:space="preserve"><value>JSON no válido.</value></data>
+  <data name="PipeNoSources" xml:space="preserve"><value>No hay orígenes.</value></data>
+  <data name="PipeSourceNotFound" xml:space="preserve"><value>No se encuentra el origen: {0}</value></data>
+  <data name="PipeNoTargets" xml:space="preserve"><value>No hay destinos activos.</value></data>
+  <data name="PipeNoDevice" xml:space="preserve"><value>No hay dispositivo para el destino: {0}</value></data>
+  <data name="ConsoleListening" xml:space="preserve"><value>xpress-engine-server escuchando en http://127.0.0.1:{0}</value></data>
+  <data name="ConsoleStopTimeout" xml:space="preserve"><value>xpress-engine-server: el cierre no terminó a tiempo; se sale igual.</value></data>
+  <data name="PathNotFound" xml:space="preserve"><value>No existe, o no se puede abrir desde aquí.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo inesperado salió mal.</value></data>
 </root>

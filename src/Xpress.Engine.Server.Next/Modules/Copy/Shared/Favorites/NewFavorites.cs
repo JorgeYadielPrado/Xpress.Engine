@@ -1,9 +1,8 @@
-using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Next.Shared;
 using Xpress.Engine.Server.Next.Shared.Errors;
 
-namespace Xpress.Engine.Server.Next.Modules.Copy.Features.Favorites;
+namespace Xpress.Engine.Server.Next.Modules.Copy.Shared.Favorites;
 
 /// <summary>Un favorito nuevo, con el nombre que se le dio o el de lo que guarda.</summary>
 internal sealed class NewFavorites(SeenDevices devices, CopyErrors errors, ServerTexts texts)

@@ -27,6 +27,8 @@ internal sealed class CopyErrors(ServerTexts texts)
 
     public Error OperationNotFound => texts.NotFound(nameof(OperationNotFound));
 
+    public Error PathNotFound => texts.NotFound(nameof(PathNotFound));
+
     public Error ReaderNotFound => texts.NotFound(nameof(ReaderNotFound));
 
     public Error RecentNotFound => texts.NotFound(nameof(RecentNotFound));

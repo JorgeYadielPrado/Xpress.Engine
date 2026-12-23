@@ -29,16 +29,24 @@ internal sealed class TestServer : IAsyncDisposable
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
     /// <param name="data">Su carpeta de datos, para arrancar otro con lo que dejó este. Sin ella, una suya.</param>
     /// <param name="devices">Los que hay conectados. Sin ellos, ninguno: nunca los del equipo.</param>
-    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null, DeviceSource? devices = null)
+    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null, DeviceSource? devices = null, string? pipe = null)
     {
         var own = data is null ? new TempDir("data") : null;
-        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source));
+        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source, pipe));
         before?.Invoke(app);
         await app.StartAsync(TestContext.Current.CancellationToken);
         var server = new TestServer(app, own);
         // Las carpetas de prueba reciben lo tirado tal cual; de serie, un disco conserva la ruta entera.
         await server.PatchAsync("copy/settings", new { structure = new { disks = "noStructure" } });
         return server;
+    }
+
+    /// <summary>Si una página de ahí puede leer lo que contesta.</summary>
+    public async Task<bool> AllowsAsync(string origin)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "copy/targets") { Headers = { { "Origin", origin } } };
+        using var response = await _http.SendAsync(request, TestContext.Current.CancellationToken);
+        return response.Headers.Contains("Access-Control-Allow-Origin");
     }
 
     /// <summary>El contrato, tal cual: es un documento, no una respuesta de la API.</summary>

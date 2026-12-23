@@ -31,7 +31,7 @@ public sealed class SessionTests : IDisposable
         await LeaveUnfinishedAsync(copyFirst: true);
         await using var server = await OpenAsync();
         await server.AddTargetAsync(_dst.Path);
-        for (var limit = DateTime.UtcNow.AddSeconds(20); Assertions.Files(_dst.Path).Count() < 3 && DateTime.UtcNow < limit;)
+        for (var limit = DateTime.UtcNow.AddSeconds(20); Assertions.Files(_dst.Path).Count(f => f.EndsWith(".bin", StringComparison.Ordinal)) < 3 && DateTime.UtcNow < limit;)
             await Task.Delay(20, TestContext.Current.CancellationToken);
         Assert.Equal(["a.bin", "b.bin", "first.bin"], Assertions.Files(_dst.Path));
         Assert.Null((await server.GetAsync("copy/sessions")).Body!["unfinished"]);
