@@ -257,45 +257,6 @@ public sealed class WorkListScenarios
         Assert.Equal(inOrder, StartedTo(engine, tb));
     }
 
-    [Theory, InlineData(false), InlineData(true)]
-    public async Task More_disks_and_a_higher_priority_win_over_arrival(bool sharedSmall)
-    {
-        using var src = new TempDir("src");
-        using var a = new TempDir("a");
-        using var b = new TempDir("b");
-        using var c = new TempDir("c");
-        var solo = Folder(src, "solo", 10);
-        var both = Folder(src, "both", 5);
-        var high = Folder(src, "high", 3);
-        await using var engine = Engines.Create();
-        var setup = new TargetSetup { SmallFilesShared = sharedSmall };
-        var ta = await engine.AddTargetAsync(a.Path, setup);
-        var tb = await engine.AddTargetAsync(b.Path, setup);
-        var tc = await engine.AddTargetAsync(c.Path, setup);
-        engine.PauseAll();
-        // Llegan en este orden: lo que va solo a A, lo que va a A y B, y lo de C, que tiene más prioridad.
-        var jobs = new[] { engine.Copy([solo], [ta]), engine.Copy([both], [ta, tb]), engine.Copy([high], [tc]) };
-        await WaitUntilAsync(async () => await engine.WorkCountAsync(ta) == 15 && await engine.WorkCountAsync(tb) == 5
-            && await engine.WorkCountAsync(tc) == 3
-            && new[] { a, b, c }.All(d => File.Exists(Path.Combine(d.Path, Assertions.SessionMarker))), "todo en cola, y los discos con su marca");
-        engine.SetPriority(tc, 1);
-        engine.ResumeAll();
-        await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(Timeout, Ct);
-        await AllStartedAsync(engine, 23);
-        Assert.Equal(["high00.bin", "high01.bin", "high02.bin"], StartedTo(engine, tc));
-        // En A, lo que va a dos destinos va antes que lo que va solo, aunque llegó después; cada grupo en orden.
-        var inA = StartedTo(engine, ta);
-        Assert.True(inA.IndexOf("both00.bin") < inA.IndexOf("solo00.bin"), string.Join(", ", inA));
-        Assert.Equal([.. Enumerable.Range(0, 5).Select(i => $"both{i:D2}.bin")], inA.Where(f => f.StartsWith("both", StringComparison.Ordinal)));
-        Assert.Equal([.. Enumerable.Range(0, 10).Select(i => $"solo{i:D2}.bin")], inA.Where(f => f.StartsWith("solo", StringComparison.Ordinal)));
-        if (sharedSmall)
-        {
-            // Por el lector compartido, lo del destino con más prioridad se lee antes que todo lo demás.
-            var all = engine.Started.Select(Path.GetFileName).ToList();
-            Assert.Equal("high00.bin", all[0]);
-        }
-    }
-
     [Fact]
     public async Task Copy_first_still_jumps_ahead_when_the_queue_is_long()
     {

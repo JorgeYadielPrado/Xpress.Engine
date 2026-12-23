@@ -118,6 +118,8 @@ public sealed class PasteTests
         Write(disk, "A/Show/Sub/y.txt", "viejo y");
         Write(disk, "A/Show/queda.txt", "queda");
         Write(disk, "A/suelto.txt", "viejo suelto");
+        // De ayer: con el mismo tamaño y la misma fecha sería el mismo fichero, y no se copiaría.
+        foreach (var old in Directory.GetFiles(In(disk.Path, "A"), "*", SearchOption.AllDirectories)) File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-1));
         Directory.CreateDirectory(In(disk.Path, "A", "tipo"));
         await using var engine = TestDisk.Engine(a, b);
         await using var explorer = TestDisk.Explorer(engine);
