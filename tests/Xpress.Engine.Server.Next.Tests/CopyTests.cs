@@ -63,6 +63,60 @@ public sealed class CopyTests
         Assert.Equal((409, "JobFinished"), (status, (string)error!["code"]!));
     }
 
+    [Fact]
+    public async Task A_mirror_says_before_what_it_would_delete()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        src.File("Serie/1.bin", 10);
+        dst.File("Serie/sobra.bin", 5);
+        await using var server = await TestServer.StartAsync();
+        var target = await server.AddTargetAsync(dst.Path);
+        var ask = new { paths = new[] { Path.Combine(src.Path, "Serie") }, targets = new[] { target }, mode = "mirror" };
+
+        var plan = Assert.Single((await server.PostAsync("copy/copies/preview", ask)).Body!.AsArray())!;
+        Assert.Equal(["Serie/sobra.bin"], plan["delete"]!.AsArray().Select(f => ((string)f!["path"]!).Replace('\\', '/')));
+        Assert.Equal(["Serie/1.bin"], plan["copy"]!.AsArray().Select(f => ((string)f!["path"]!).Replace('\\', '/')));
+        Assert.Equal(["Serie/sobra.bin"], Assertions.Files(dst.Path));
+
+        await server.FinishedAsync((long)(await server.PostAsync("copy/copies", ask)).Body!["id"]!);
+        Assert.Equal(["Serie/1.bin"], Assertions.Files(dst.Path));
+    }
+
+    [Fact]
+    public async Task A_target_is_cloned_from_the_originals()
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        await using var server = await TestServer.StartAsync();
+        var from = await server.AddTargetAsync(a.Path);
+        var to = await server.AddTargetAsync(b.Path);
+        await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { src.File("1.bin", 10) }, targets = new[] { from } })).Body!["id"]!);
+        await server.FinishedAsync((long)(await server.PostAsync("copy/copies/clone", new { from, targets = new[] { to } })).Body!["id"]!);
+        Assertions.SameTree(a.Path, b.Path);
+    }
+
+    [Fact]
+    public async Task With_everything_paused_a_single_file_is_cancelled()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        await using var server = await TestServer.StartAsync();
+        var target = await server.AddTargetAsync(dst.Path);
+        await server.PostAsync("copy/pause");
+        var copy = (long)(await server.PostAsync("copy/copies", new { paths = new[] { src.File("1.bin", 10), src.File("2.bin", 20) }, targets = new[] { target } })).Body!["id"]!;
+        System.Text.Json.Nodes.JsonArray work;
+        while ((work = (await server.GetAsync($"copy/targets/{target}/work")).Body!.AsArray()).Count < 2) await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True((bool)(await server.GetAsync("copy/snapshot")).Body!["isPaused"]!);
+        var file = (long)work[0]!["id"]!;
+        Assert.True((bool)(await server.DeleteAsync($"copy/files/{file}")).Body!["cancelled"]!);
+        Assert.False((bool)(await server.DeleteAsync($"copy/files/{file}")).Body!["cancelled"]!);
+        await server.PostAsync("copy/resume");
+        await server.FinishedAsync(copy);
+        Assert.Equal(["2.bin"], Assertions.Files(dst.Path));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -159,6 +159,160 @@
         }
       }
     },
+    "/v1/copy/files/{id}": {
+      "delete": {
+        "tags": [
+          "Copy/Copies"
+        ],
+        "summary": "Cancels a single file to its target.",
+        "operationId": "cancelFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfCancelFileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/copies/clone": {
+      "post": {
+        "tags": [
+          "Copy/Copies"
+        ],
+        "summary": "Gives some targets the same another one has.",
+        "operationId": "cloneTarget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloneTargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfCloneTargetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/copies/preview": {
+      "post": {
+        "tags": [
+          "Copy/Copies"
+        ],
+        "summary": "What a copy would do in each target, without doing it.",
+        "operationId": "previewCopy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfPreviewCopyPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/copies": {
       "post": {
         "tags": [
@@ -170,7 +324,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StartCopyRequest"
+                "$ref": "#/components/schemas/CopyRequest"
               }
             }
           },
@@ -383,6 +537,458 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResultOfRequeueNoRoomResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/pause": {
+      "post": {
+        "tags": [
+          "Copy/Pause"
+        ],
+        "summary": "Pauses everything.",
+        "operationId": "pauseAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/resume": {
+      "post": {
+        "tags": [
+          "Copy/Pause"
+        ],
+        "summary": "Takes the general pause off; each target goes back to what it had.",
+        "operationId": "resumeAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/readers/{id}/helpers": {
+      "post": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "Another disk with the same files helps to read.",
+        "operationId": "addHelper",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddHelperRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfAddHelperResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "A disk stops helping to read.",
+        "operationId": "removeHelper",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "volume",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfRemoveHelperResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/readers/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "Cancels what is left to read from a source disk.",
+        "operationId": "cancelReader",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfCancelReaderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/readers/{id}/pause": {
+      "post": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "Stops reading more from a source disk.",
+        "operationId": "pauseReader",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/readers/{id}/resume": {
+      "post": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "Reads from a source disk again.",
+        "operationId": "resumeReader",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/readers/{id}/switch": {
+      "post": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "Reads what is left from another disk with the same files.",
+        "operationId": "switchReader",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchReaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfSwitchReaderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/readers/{id}": {
+      "patch": {
+        "tags": [
+          "Copy/Readers"
+        ],
+        "summary": "How many files are read at once from a source disk: 1 to 5.",
+        "operationId": "updateReader",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReaderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
                 }
               }
             }
@@ -1179,6 +1785,42 @@
   },
   "components": {
     "schemas": {
+      "AddHelperRequest": {
+        "required": [
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          }
+        }
+      },
+      "AddHelperResponse": {
+        "required": [
+          "volume",
+          "folder",
+          "files",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "AddPathsRequest": {
         "required": [
           "paths"
@@ -1216,6 +1858,29 @@
           }
         }
       },
+      "CancelFileResponse": {
+        "required": [
+          "cancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CancelReaderResponse": {
+        "required": [
+          "cancelled"
+        ],
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ClearNoRoomResponse": {
         "required": [
           "removed"
@@ -1225,6 +1890,38 @@
           "removed": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "CloneTargetRequest": {
+        "required": [
+          "from",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "CloneTargetResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1263,6 +1960,60 @@
           "sync"
         ],
         "default": "copy"
+      },
+      "CopyRequest": {
+        "required": [
+          "paths",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CopyMode"
+          },
+          "structure": {
+            "$ref": "#/components/schemas/StructureMode"
+          },
+          "customFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "into": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "onlyFiles": {
+            "type": "boolean",
+            "default": false
+          },
+          "move": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SourceRemoval"
+              }
+            ]
+          }
+        }
       },
       "Error": {
         "required": [
@@ -1503,6 +2254,64 @@
           }
         }
       },
+      "PreviewCopyPlan": {
+        "required": [
+          "target",
+          "folders",
+          "delete",
+          "move",
+          "copy",
+          "refused",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "delete": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncFile"
+            }
+          },
+          "move": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncMove"
+            }
+          },
+          "copy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncFile"
+            }
+          },
+          "refused": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReaderState": {
         "enum": [
           "reading",
@@ -1585,6 +2394,17 @@
           }
         }
       },
+      "RemoveHelperResponse": {
+        "required": [
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        }
+      },
       "RemoveWorkRequest": {
         "required": [
           "ids"
@@ -1663,6 +2483,37 @@
           }
         }
       },
+      "ResultOfAddHelperResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddHelperResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfAddTargetResponse": {
         "required": [
           "ok"
@@ -1694,6 +2545,68 @@
           }
         }
       },
+      "ResultOfCancelFileResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CancelFileResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfCancelReaderResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CancelReaderResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfClearNoRoomResponse": {
         "required": [
           "ok"
@@ -1710,6 +2623,37 @@
               },
               {
                 "$ref": "#/components/schemas/ClearNoRoomResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfCloneTargetResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CloneTargetResponse"
               }
             ]
           },
@@ -1878,6 +2822,36 @@
           }
         }
       },
+      "ResultOfListOfPreviewCopyPlan": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PreviewCopyPlan"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListOfTargetView": {
         "required": [
           "ok"
@@ -1955,6 +2929,37 @@
               },
               {
                 "$ref": "#/components/schemas/RefreshTargetResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfRemoveHelperResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveHelperResponse"
               }
             ]
           },
@@ -2110,6 +3115,37 @@
               },
               {
                 "$ref": "#/components/schemas/StartCopyResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfSwitchReaderResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SwitchReaderResponse"
               }
             ]
           },
@@ -2310,60 +3346,6 @@
           null
         ]
       },
-      "StartCopyRequest": {
-        "required": [
-          "paths",
-          "targets"
-        ],
-        "type": "object",
-        "properties": {
-          "paths": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "targets": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "mode": {
-            "$ref": "#/components/schemas/CopyMode"
-          },
-          "structure": {
-            "$ref": "#/components/schemas/StructureMode"
-          },
-          "customFolder": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "into": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "onlyFiles": {
-            "type": "boolean",
-            "default": false
-          },
-          "move": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SourceRemoval"
-              }
-            ]
-          }
-        }
-      },
       "StartCopyResponse": {
         "required": [
           "id"
@@ -2386,6 +3368,93 @@
           "customFolder"
         ],
         "default": "noStructure"
+      },
+      "SwitchReaderRequest": {
+        "required": [
+          "folder"
+        ],
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "ignoreDates": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SwitchReaderResponse": {
+        "required": [
+          "switched",
+          "fromFolder",
+          "toFolder",
+          "files",
+          "bytes",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "switched": {
+            "type": "boolean"
+          },
+          "fromFolder": {
+            "type": "string"
+          },
+          "toFolder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SyncFile": {
+        "required": [
+          "path",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SyncMove": {
+        "required": [
+          "from",
+          "to",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "TargetView": {
         "required": [
@@ -2610,6 +3679,18 @@
           }
         }
       },
+      "UpdateReaderRequest": {
+        "required": [
+          "parallel"
+        ],
+        "type": "object",
+        "properties": {
+          "parallel": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "UpdateTargetRequest": {
         "type": "object",
         "properties": {
@@ -2710,6 +3791,12 @@
     },
     {
       "name": "Copy/NoRoom"
+    },
+    {
+      "name": "Copy/Pause"
+    },
+    {
+      "name": "Copy/Readers"
     },
     {
       "name": "Copy/Targets"

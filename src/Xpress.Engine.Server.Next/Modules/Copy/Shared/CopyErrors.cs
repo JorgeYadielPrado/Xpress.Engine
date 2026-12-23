@@ -8,5 +8,7 @@ internal sealed class CopyErrors(ServerTexts texts)
 {
     public Error CopyNotFound => texts.NotFound(nameof(CopyNotFound));
 
+    public Error ReaderNotFound => texts.NotFound(nameof(ReaderNotFound));
+
     public Error TargetNotFound => texts.NotFound(nameof(TargetNotFound));
 }

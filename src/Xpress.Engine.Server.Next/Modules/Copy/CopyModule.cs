@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Modules.Copy.Features.Readers;
 using Xpress.Engine.Server.Next.Modules.Copy.Shared;
 
 namespace Xpress.Engine.Server.Next.Modules.Copy;
@@ -10,6 +11,7 @@ internal static class CopyModule
         .AddSingleton(_ => engine)   // con factoría: el servidor lo cierra al parar
         .AddSingleton<RunningCopies>()
         .AddSingleton<TargetFinder>()
+        .AddSingleton<ReaderFinder>()
         .AddSingleton<CopyErrors>()
         .AddExceptionHandler<CopyErrorHandler>();
 }
