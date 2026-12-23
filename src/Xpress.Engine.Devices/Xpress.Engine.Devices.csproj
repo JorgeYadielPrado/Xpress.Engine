@@ -8,17 +8,16 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Todo es interno: la única puerta es la API del servidor. -->
     <NoWarn>$(NoWarn);CS1573</NoWarn>
-    <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
+    <ProjectReference Include="../Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Devices.Tests" />
-    <InternalsVisibleTo Include="Xpress.Engine.Copy.Next.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Copy.Tests" />
     <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
-    <InternalsVisibleTo Include="Xpress.Engine.Server.Next" />
-    <InternalsVisibleTo Include="Xpress.Engine.Server.Next.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Tests" />
   </ItemGroup>
 </Project>

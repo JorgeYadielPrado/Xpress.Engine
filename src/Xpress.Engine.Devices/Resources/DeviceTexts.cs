@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Resources;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 [assembly: NeutralResourcesLanguage("en")]
 

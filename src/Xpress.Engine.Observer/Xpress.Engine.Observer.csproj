@@ -6,9 +6,8 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Todo es interno hasta F14, como el motor. -->
+    <!-- Todo es interno, como el motor. -->
     <NoWarn>$(NoWarn);CS1573</NoWarn>
-    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Explorer" />

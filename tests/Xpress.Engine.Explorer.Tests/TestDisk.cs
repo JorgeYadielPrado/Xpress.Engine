@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Copy.Next.Tests;
+using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Tests;
 using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Explorer.Tests;

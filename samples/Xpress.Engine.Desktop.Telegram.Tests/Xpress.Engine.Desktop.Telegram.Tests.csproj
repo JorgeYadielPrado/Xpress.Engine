@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
     <AssemblyName>Xpress.Engine.Desktop.Telegram.Tests</AssemblyName>
     <RootNamespace>Xpress.Engine.Desktop.Telegram.Tests</RootNamespace>
   </PropertyGroup>

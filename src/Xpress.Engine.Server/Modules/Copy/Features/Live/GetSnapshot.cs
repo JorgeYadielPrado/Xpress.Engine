@@ -1,0 +1,12 @@
+using Xpress.Engine.Server.Shared;
+
+namespace Xpress.Engine.Server.Modules.Copy.Features.Live;
+
+/// <summary>La foto una vez, para quien no quiera el canal.</summary>
+internal sealed class GetSnapshot : IEndpoint
+{
+    public void Map(IEndpointRouteBuilder api) => api.MapGet("/snapshot", HandleAsync)
+        .WithName("getSnapshot").WithSummary("How everything is right now.");
+
+    private static async Task<Result<SnapshotView>> HandleAsync(SnapshotTaker snapshots) => await snapshots.TakeAsync();
+}

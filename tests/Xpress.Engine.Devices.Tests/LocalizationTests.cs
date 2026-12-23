@@ -2,7 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Tests;
 

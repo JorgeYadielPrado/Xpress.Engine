@@ -19,9 +19,9 @@ done
 
 echo "── Servidor del engine ($rid, self-contained: $self_contained)"
 out="$(mktemp -d)"
-dotnet publish ../../src/Xpress.Engine.Server.Next -c Release -r "$rid" --self-contained "$self_contained" -p:PublishSingleFile=true -o "$out" -v q -nologo
+dotnet publish ../../src/Xpress.Engine.Server -c Release -r "$rid" --self-contained "$self_contained" -p:PublishSingleFile=true -o "$out" -v q -nologo
 mkdir -p app/src-tauri/binaries
-cp "$out/Xpress.Engine.Server.Next" "app/src-tauri/binaries/xpress-engine-server-$triple"
+cp "$out/Xpress.Engine.Server" "app/src-tauri/binaries/xpress-engine-server-$triple"
 rm -rf "${out:?}"
 
 echo "── App ($triple)"

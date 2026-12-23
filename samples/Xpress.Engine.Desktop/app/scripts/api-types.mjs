@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const contractPath = here('../../../../src/Xpress.Engine.Server.Next/openapi.json');
+const contractPath = here('../../../../src/Xpress.Engine.Server/openapi.json');
 const outPath = here('../src/api.gen.ts');
 
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -64,7 +64,7 @@ function objectType(schema, indent) {
 }
 
 let out = `// GENERADO por scripts/api-types.mjs desde el openapi.json del servidor: no se edita a mano.
-// Para cambiarlo se cambia el servidor (Xpress.Engine.Server.Next), se pasa ContractTests y se ejecuta
+// Para cambiarlo se cambia el servidor (Xpress.Engine.Server), se pasa ContractTests y se ejecuta
 // «npm run api:types».
 `;
 for (const [name, schema] of Object.entries(schemas).sort(([a], [b]) => a.localeCompare(b))) {

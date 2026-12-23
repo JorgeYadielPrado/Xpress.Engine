@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- La API HTTP: la única puerta al motor, al explorador y a los dispositivos (docs/api.md). -->
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Server</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Deja crear «es» para pedir los textos en español. -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <!-- GC de estación: el de servidor retiene mucha más memoria. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Modules/Copy/Features/ClientPage/page.html" LogicalName="client-page.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
+    <ProjectReference Include="../Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />
+    <ProjectReference Include="../Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Tests" />
+  </ItemGroup>
+</Project>

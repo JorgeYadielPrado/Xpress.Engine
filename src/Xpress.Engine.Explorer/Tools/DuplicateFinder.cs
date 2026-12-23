@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Explorer.Views;
 

@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Tests;
 

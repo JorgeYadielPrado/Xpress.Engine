@@ -1,10 +1,10 @@
-using Xpress.Engine.Server.Next.Modules.Copy.Shared.Devices;
-using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Copy.Next.Tests;
-using Xpress.Engine.Copy.Next.Tests.Phones;
+using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
+using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Tests;
+using Xpress.Engine.Copy.Tests.Phones;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Tests;
-using static Xpress.Engine.Copy.Next.Tests.Phones.PhoneKit;
+using static Xpress.Engine.Copy.Tests.Phones.PhoneKit;
 
 namespace Xpress.Engine.Explorer.Tests;
 

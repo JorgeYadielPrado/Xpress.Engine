@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          # El motor se publica para net10 (LTS) y net11: hacen falta los dos entornos.
+          # El motor compila para net10 (LTS) y net11: hacen falta los dos entornos.
           dotnet-version: |
             10.0.x
             11.0.x
@@ -61,46 +61,21 @@ jobs:
       - name: Tests de dispositivos
         if: ${{ matrix.part == 'rest' }}
         run: dotnet test tests/Xpress.Engine.Devices.Tests --blame-hang --blame-hang-timeout 5m
-      - name: Tests del host
+      - name: Tests del explorador
         if: ${{ matrix.part == 'rest' && !cancelled() }}
-        run: dotnet test tests/Xpress.Engine.Host.Tests --blame-hang --blame-hang-timeout 5m
-      - name: Tests de la plataforma
+        run: dotnet test tests/Xpress.Engine.Explorer.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests del observador
         if: ${{ matrix.part == 'rest' && !cancelled() }}
-        run: dotnet test tests/Xpress.Engine.Platform.Tests --blame-hang --blame-hang-timeout 5m
+        run: dotnet test tests/Xpress.Engine.Observer.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests del servidor
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Server.Tests --blame-hang --blame-hang-timeout 5m
       - name: Desconexión real
         if: ${{ matrix.part == 'rest' && !cancelled() }}
         # Un VHD (diskpart; el runner es administrador) se desconecta a la fuerza a mitad de copia.
         env:
           XPRESS_REAL_DISCONNECT: "1"
-          XPRESS_DIAG_DIR: ${{ github.workspace }}/diag
-        run: dotnet test tests/Xpress.Engine.Copy.Tests --filter "FullyQualifiedName~RealDisconnect" --blame-crash --blame-hang --blame-hang-timeout 5m --logger "console;verbosity=detailed" --results-directory diag/results
-      - name: Subir la traza de la desconexión real
-        if: ${{ always() && matrix.part == 'rest' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: real-disconnect-diag
-          path: diag
-          if-no-files-found: ignore
-
-  # Los paquetes NuGet (Copy, Devices, Platform, Host) con sus símbolos. La versión sale
-  # de la última etiqueta vX.Y.Z (MinVer): hace falta el historial completo. Publicarlos es otro paso.
-  pack:
-    name: Paquetes NuGet
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '11.0.x'
-      - name: Empaquetar
-        run: dotnet pack Xpress.Engine.slnx -c Release -o artifacts/packages
-      - uses: actions/upload-artifact@v7
-        with:
-          name: nuget-packages
-          path: artifacts/packages
+        run: dotnet test tests/Xpress.Engine.Copy.Tests --filter "FullyQualifiedName~RealDisconnect" --blame-crash --blame-hang --blame-hang-timeout 5m
 
   # La app compila (TypeScript y Vite) antes de gastar 45 min en los instaladores. Falla en un minuto.
   app-check:
@@ -190,9 +165,9 @@ jobs:
       # .NET 11 + ASP.NET Core Runtime 11. Para el instalador de cliente, poner --self-contained true.
       - name: Publicar el servidor del engine
         run: |
-          dotnet publish src/Xpress.Engine.Server.Next -c Release -r ${{ matrix.rid }} --self-contained false -p:PublishSingleFile=true -o out/server
+          dotnet publish src/Xpress.Engine.Server -c Release -r ${{ matrix.rid }} --self-contained false -p:PublishSingleFile=true -o out/server
           mkdir -p samples/Xpress.Engine.Desktop/app/src-tauri/binaries
-          cp "out/server/Xpress.Engine.Server.Next${{ matrix.exe }}" "samples/Xpress.Engine.Desktop/app/src-tauri/binaries/xpress-engine-server-${{ matrix.triple }}${{ matrix.exe }}"
+          cp "out/server/Xpress.Engine.Server${{ matrix.exe }}" "samples/Xpress.Engine.Desktop/app/src-tauri/binaries/xpress-engine-server-${{ matrix.triple }}${{ matrix.exe }}"
 
       - name: Compilar la app y el instalador
         working-directory: samples/Xpress.Engine.Desktop/app

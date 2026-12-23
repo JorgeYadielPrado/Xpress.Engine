@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer.Changes;
 
 namespace Xpress.Engine.Explorer.Tools;

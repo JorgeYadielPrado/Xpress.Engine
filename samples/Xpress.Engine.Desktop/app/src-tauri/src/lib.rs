@@ -29,8 +29,8 @@ fn server_path() -> PathBuf {
     match installed {
         Some(path) if path.exists() => path,
         _ => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../../src/Xpress.Engine.Server.Next/bin/Debug/net11.0")
-            .join(format!("Xpress.Engine.Server.Next{suffix}")),
+            .join("../../../../src/Xpress.Engine.Server/bin/Debug/net11.0")
+            .join(format!("Xpress.Engine.Server{suffix}")),
     }
 }
 

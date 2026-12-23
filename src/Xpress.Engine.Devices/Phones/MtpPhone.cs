@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Phones;
 

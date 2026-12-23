@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Explorer.Devices.RecycleBins;
 

@@ -1,5 +1,5 @@
 using System.IO.Enumeration;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Explorer.Devices;
 

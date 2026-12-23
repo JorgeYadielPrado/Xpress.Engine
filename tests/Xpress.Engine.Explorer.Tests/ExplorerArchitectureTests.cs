@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Explorer.Tests;
 
@@ -60,7 +60,7 @@ public sealed partial class ExplorerArchitectureTests
     [GeneratedRegex(@"(?<!\w)Path\.(Combine|Join|GetDirectoryName|GetFileName|GetFullPath|GetRelativePath|GetPathRoot)\(")]
     private static partial Regex PathUse();
 
-    [GeneratedRegex(@"Xpress\.Engine\.Copy\.Next\.\w")]
+    [GeneratedRegex(@"Xpress\.Engine\.Copy\.\w")]
     private static partial Regex InnerNamespace();
 
     [GeneratedRegex(@"\b(CopyEngine|CopyTarget)\b")]

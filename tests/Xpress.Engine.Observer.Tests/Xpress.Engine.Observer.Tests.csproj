@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
     <TargetFramework Condition="'$(TestTfm)' != ''">$(TestTfm)</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
@@ -13,7 +12,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../Xpress.Engine.Copy.Next.Tests/TestFiles.cs" Link="TestFiles.cs" />
+    <Compile Include="../Xpress.Engine.Copy.Tests/TestFiles.cs" Link="TestFiles.cs" />
     <ProjectReference Include="../../src/Xpress.Engine.Observer/Xpress.Engine.Observer.csproj" />
   </ItemGroup>
 </Project>

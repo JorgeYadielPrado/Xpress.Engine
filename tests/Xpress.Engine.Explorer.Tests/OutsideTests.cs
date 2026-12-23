@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Copy.Next.Tests;
+using Xpress.Engine.Copy;
+using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
 

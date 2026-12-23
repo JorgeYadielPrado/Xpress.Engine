@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer.Changes;
 using Xpress.Engine.Explorer.Copies;
 using Xpress.Engine.Explorer.Devices;

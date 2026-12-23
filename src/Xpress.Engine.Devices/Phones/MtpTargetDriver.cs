@@ -1,5 +1,5 @@
 using System.Text;
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 using Xpress.Engine.Devices.Phones;
 
 namespace Xpress.Engine.Devices;

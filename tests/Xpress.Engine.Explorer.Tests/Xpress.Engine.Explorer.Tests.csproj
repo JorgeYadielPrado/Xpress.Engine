@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
     <TargetFramework Condition="'$(TestTfm)' != ''">$(TestTfm)</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
@@ -14,12 +13,12 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />
-    <Compile Include="../Xpress.Engine.Copy.Next.Tests/TestFiles.cs" Link="TestFiles.cs" />
-    <Compile Include="../Xpress.Engine.Copy.Next.Tests/ExFatDisk.cs" Link="ExFatDisk.cs" />
+    <Compile Include="../Xpress.Engine.Copy.Tests/TestFiles.cs" Link="TestFiles.cs" />
+    <Compile Include="../Xpress.Engine.Copy.Tests/ExFatDisk.cs" Link="ExFatDisk.cs" />
     <!-- El celular de mentira y su driver, y el aparato del explorador que lo junta el servidor. -->
     <ProjectReference Include="../../src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
-    <Compile Include="../Xpress.Engine.Copy.Next.Tests/Phones/PhoneKit.cs" Link="Phones/PhoneKit.cs" />
-    <Compile Include="../../src/Xpress.Engine.Server.Next/Modules/Copy/Shared/Devices/PhoneDevice.cs" Link="Phones/PhoneDevice.cs" />
+    <Compile Include="../Xpress.Engine.Copy.Tests/Phones/PhoneKit.cs" Link="Phones/PhoneKit.cs" />
+    <Compile Include="../../src/Xpress.Engine.Server/Modules/Copy/Shared/Devices/PhoneDevice.cs" Link="Phones/PhoneDevice.cs" />
     <Compile Include="../Xpress.Engine.Devices.Tests/FakeMtpPhone.cs" Link="Phones/FakeMtpPhone.cs" />
   </ItemGroup>
 </Project>

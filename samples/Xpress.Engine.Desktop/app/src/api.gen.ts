@@ -1,5 +1,5 @@
 // GENERADO por scripts/api-types.mjs desde el openapi.json del servidor: no se edita a mano.
-// Para cambiarlo se cambia el servidor (Xpress.Engine.Server.Next), se pasa ContractTests y se ejecuta
+// Para cambiarlo se cambia el servidor (Xpress.Engine.Server), se pasa ContractTests y se ejecuta
 // «npm run api:types».
 
 export interface AddFavoriteRequest {

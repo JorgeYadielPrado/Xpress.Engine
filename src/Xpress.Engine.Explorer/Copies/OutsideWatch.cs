@@ -1,4 +1,4 @@
-using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Observer;
 
@@ -43,7 +43,7 @@ internal sealed class OutsideWatch : IAsyncDisposable
         foreach (var lost in changes.Where(c => c.Kind == ChangeKind.Lost)) _devices.InUse(lost.Path)?.Doubt(lost.Path);
         var touched = changes.Where(c => c.Kind != ChangeKind.Lost).SelectMany(Paths)
             .Where(p => _devices.InUse(p.Path) is { } device && !device.Own.Has(p.Path, p.IsThere)).Select(p => p.Path);
-        foreach (var folder in touched.Distinct(Copy.Next.Paths.Comparer).GroupBy(p => FilePath.Parent(p) ?? p, Copy.Next.Paths.Comparer))
+        foreach (var folder in touched.Distinct(Copy.Paths.Comparer).GroupBy(p => FilePath.Parent(p) ?? p, Copy.Paths.Comparer))
             if (_devices.InUse(folder.Key) is { } device) await device.NoticeAsync(folder.Key, [.. folder]).ConfigureAwait(false);
 
         static IEnumerable<(string Path, bool IsThere)> Paths(Change change)

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Un explorador de archivos sin interfaz (docs/refactor-engine-copy/plan-explorador.md). Copia con el motor, solo por su API;
+  <!-- Un explorador de archivos sin interfaz. Copia con el motor, solo por su API;
        el motor no sabe que existe. -->
   <PropertyGroup>
     <RootNamespace>Xpress.Engine.Explorer</RootNamespace>
@@ -7,21 +7,20 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Explorador de archivos sin interfaz, con el motor de copia de Xpress.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Todo es interno hasta F14, como el motor. -->
+    <!-- Todo es interno, como el motor. -->
     <NoWarn>$(NoWarn);CS1573</NoWarn>
-    <IsPackable>false</IsPackable>
     <!-- Las papeleras de cada sistema (Devices/RecycleBins). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" PrivateAssets="all" />
-    <AdditionalFiles Include="../Xpress.Engine.Copy.Next/BannedSymbols.txt" />
+    <AdditionalFiles Include="../Xpress.Engine.Copy/BannedSymbols.txt" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../Xpress.Engine.Copy.Next/Xpress.Engine.Copy.Next.csproj" />
+    <ProjectReference Include="../Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
     <ProjectReference Include="../Xpress.Engine.Observer/Xpress.Engine.Observer.csproj" />
     <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
-    <InternalsVisibleTo Include="Xpress.Engine.Server.Next" />
-    <InternalsVisibleTo Include="Xpress.Engine.Server.Next.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server.Tests" />
   </ItemGroup>
 </Project>

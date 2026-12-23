@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Xpress.Engine.Copy.Next.Tests;
+using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
 

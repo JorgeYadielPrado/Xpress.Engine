@@ -1,4 +1,4 @@
-// Los tipos de lo que responde el servidor salen de su contrato (el openapi.json de Xpress.Engine.Server.Next) en
+// Los tipos de lo que responde el servidor salen de su contrato (el openapi.json de Xpress.Engine.Server) en
 // api.gen.ts, generado con «npm run api:types». Aquí solo se les dan los nombres que usa la app.
 import type * as Api from './api.gen';
 import { joinPath, relativeTo } from './paths';
