@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
+using Xpress.Engine.Server.Next.Shared.Errors;
 
 namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>Tira rutas a unos destinos. Vuelve al momento: la copia sigue sola.</summary>
-internal static class StartCopy
+internal sealed class StartCopy : IEndpoint
 {
     /// <param name="Paths">Ficheros o carpetas.</param>
     /// <param name="Targets">Los ids de los destinos.</param>
@@ -35,14 +35,16 @@ internal static class StartCopy
 
     internal sealed record Response(long Id);
 
-    public static void Map(RouteGroupBuilder copies) => copies.MapPost("/", HandleAsync)
+    public void Map(IEndpointRouteBuilder api) => api.MapPost("/copies", HandleAsync)
         .WithName("startCopy").WithSummary("Copies or moves paths to some targets.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
-    private static async Task<Accepted<Response>> HandleAsync(Request request, CopyEngine engine, TargetFinder targets, RunningCopies running)
+    private static async Task<Result<Response>> HandleAsync(Request request, CopyEngine engine, TargetFinder targets, RunningCopies running)
     {
-        var copy = engine.Copy(request.Paths, await targets.FindAsync(request.Targets), request.ToOptions());
+        var to = await targets.FindAsync(request.Targets);
+        if (!to.Ok) return to.Error;
+        var copy = engine.Copy(request.Paths, to.Data, request.ToOptions());
         running.Add(copy);
-        return TypedResults.Accepted($"/v1/copies/{copy.Id}", new Response(copy.Id.Value));
+        return new Response(copy.Id.Value);
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Builder;
 using Xpress.Engine.Copy.Next.Tests;
 
 namespace Xpress.Engine.Server.Next.Tests;
@@ -24,14 +25,27 @@ public sealed class ErrorTests
         await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies", new { paths, targets = here, mode = "nada" }));
         await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies", new { paths, targets = here, mode = 1 }));
         await FailsAsync(400, "InvalidRequest", null, server.PostAsync("copies"));
+        await FailsAsync(400, "InvalidRequest", null, server.PostTextAsync("copies", "{ roto", "application/json"));
+        await FailsAsync(400, "InvalidRequest", null, server.PostTextAsync("copies", "hola", "text/plain"));
+        await FailsAsync(404, "RouteNotFound", "Esa ruta no existe.", server.GetAsync("nada"));
+        await FailsAsync(405, "MethodNotAllowed", "Esa ruta no se pide así.", server.DeleteAsync("targets"));
         await FailsAsync(503, "TargetMissing", null, server.PostAsync("targets", new { path = Path.Combine(dst.Path, "falta") }));
+    }
+
+    [Fact]
+    public async Task What_nobody_expected_says_nothing_of_the_inside_and_the_server_goes_on()
+    {
+        await using var server = await TestServer.StartAsync(app => app.MapGet("/v1/broken", string () => throw new InvalidOperationException("secreto")));
+        await FailsAsync(500, "Unexpected", null, server.GetAsync("broken"));
+        Assert.DoesNotContain("secreto", (await server.GetAsync("broken")).Body!.ToJsonString());
+        Assert.Equal(200, (await server.GetAsync("targets")).Status);
     }
 
     private static async Task FailsAsync(int status, string code, string? text, Task<(int Status, System.Text.Json.Nodes.JsonNode? Body)> answer)
     {
         var (was, body) = await answer;
         Assert.Equal((status, code), (was, (string?)body?["code"]));
-        if (text is not null) Assert.Equal(text, (string)body!["error"]!);
-        else Assert.NotEmpty((string)body!["error"]!);
+        if (text is not null) Assert.Equal(text, (string)body!["message"]!);
+        else Assert.NotEmpty((string)body!["message"]!);
     }
 }

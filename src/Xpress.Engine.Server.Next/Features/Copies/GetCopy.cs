@@ -1,11 +1,11 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
+using Xpress.Engine.Server.Next.Shared.Errors;
 
 namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>Cómo va una copia, y cómo acabó.</summary>
-internal static class GetCopy
+internal sealed class GetCopy : IEndpoint
 {
     /// <param name="FilesDone">Los que ya acabaron, bien o mal.</param>
     /// <param name="IsPlanned">Ya se sabe cuánto hay que copiar.</param>
@@ -14,16 +14,17 @@ internal static class GetCopy
 
     internal sealed record Ending(int Completed, int Skipped, int Failed, int Cancelled, int NoRoom);
 
-    public static void Map(RouteGroupBuilder copies) => copies.MapGet("/{id:long}", HandleAsync)
+    public void Map(IEndpointRouteBuilder api) => api.MapGet("/copies/{id:long}", HandleAsync)
         .WithName("getCopy").WithSummary("How a copy is going, and how it ended.")
         .Fails(StatusCodes.Status404NotFound);
 
-    private static async Task<Ok<Response>> HandleAsync(long id, RunningCopies running)
+    private static async Task<Result<Response>> HandleAsync(long id, RunningCopies running)
     {
         var copy = running.Find(id);
-        var now = await copy.ProgressAsync();
-        var result = now.IsFinished ? EndingOf(await copy.Completion) : null;
-        return TypedResults.Ok(new Response(id, now.Files, now.Bytes, now.FilesSettled, now.BytesSettled + now.Writing, now.Percent, now.IsPlanned, result));
+        if (!copy.Ok) return copy.Error;
+        var now = await copy.Data.ProgressAsync();
+        var result = now.IsFinished ? EndingOf(await copy.Data.Completion) : null;
+        return new Response(id, now.Files, now.Bytes, now.FilesSettled, now.BytesSettled + now.Writing, now.Percent, now.IsPlanned, result);
     }
 
     private static Ending EndingOf(JobResult r) => new(r.Completed, r.Skipped, r.Failed, r.Cancelled, r.NoRoom);

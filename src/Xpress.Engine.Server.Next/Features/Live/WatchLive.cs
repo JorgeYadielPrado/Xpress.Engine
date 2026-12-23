@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Shared;
 
 namespace Xpress.Engine.Server.Next.Features.Live;
 
@@ -11,7 +12,7 @@ namespace Xpress.Engine.Server.Next.Features.Live;
 /// El canal en vivo: la app lo deja abierto y el servidor le avisa. Lo primero que llega es la foto entera; después, solo
 /// cuando algo cambia. Si se corta, se abre otra vez y la foto lo pone todo al día.
 /// </summary>
-internal static class WatchLive
+internal sealed class WatchLive : IEndpoint
 {
     /// <summary>Lo mínimo entre dos avisos: lo que la app tardaba en volver a preguntar.</summary>
     private static readonly TimeSpan Every = TimeSpan.FromMilliseconds(400);
@@ -27,7 +28,7 @@ internal static class WatchLive
     /// <param name="Text">Su frase, para enseñarla.</param>
     internal sealed record Happening(DateTimeOffset At, string Kind, string Text);
 
-    public static void Map(RouteGroupBuilder live) => live.MapGet("/live", Handle)
+    public void Map(IEndpointRouteBuilder api) => api.MapGet("/live", Handle)
         .WithName("watchLive").WithSummary("A channel that stays open: the whole picture first, then only what changes.");
 
     private static ServerSentEventsResult<Response> Handle(CopyEngine engine, IOptions<JsonOptions> json, IHostApplicationLifetime server, CancellationToken cancel) =>

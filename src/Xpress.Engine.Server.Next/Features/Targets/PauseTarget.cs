@@ -1,18 +1,20 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
+using Xpress.Engine.Server.Next.Shared.Errors;
 
 namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Pausa un destino: lo que escribe espera en el mismo byte. Los demás siguen.</summary>
-internal static class PauseTarget
+internal sealed class PauseTarget : IEndpoint
 {
-    public static void Map(RouteGroupBuilder targets) => targets.MapPost("/{id:int}/pause", HandleAsync)
+    public void Map(IEndpointRouteBuilder api) => api.MapPost("/targets/{id:int}/pause", HandleAsync)
         .WithName("pauseTarget").WithSummary("Pauses a target; the others go on.")
         .Fails(StatusCodes.Status404NotFound);
 
-    private static async Task<NoContent> HandleAsync(int id, TargetFinder targets)
+    private static async Task<Result> HandleAsync(int id, TargetFinder targets)
     {
-        (await targets.FindAsync(id)).Pause();
-        return TypedResults.NoContent();
+        var target = await targets.FindAsync(id);
+        if (!target.Ok) return target.Error;
+        target.Data.Pause();
+        return Result.Done;
     }
 }

@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Xpress.Engine.Copy.Next;
@@ -16,16 +18,26 @@ internal sealed class TestServer : IAsyncDisposable
 
     private TestServer(WebApplication app) => (_app, _http) = (app, new HttpClient { BaseAddress = new Uri(app.Urls.Single() + "/v1/") });
 
-    public static async Task<TestServer> StartAsync()
+    /// <param name="before">Lo que se le añade antes de arrancar.</param>
+    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null)
     {
         var app = ServerApp.Build(CopyEngine.Create(new EngineOptions { Culture = CultureInfo.GetCultureInfo("es") }), port: 0);
+        before?.Invoke(app);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return new TestServer(app);
     }
 
+    /// <summary>El contrato, tal cual: es un documento, no una respuesta de la API.</summary>
+    public async Task<JsonObject> ContractAsync() =>
+        JsonNode.Parse(await _http.GetStringAsync("openapi.json", TestContext.Current.CancellationToken))!.AsObject();
+
     public Task<(int Status, JsonNode? Body)> GetAsync(string path) => SendAsync(HttpMethod.Get, path, null);
 
-    public Task<(int Status, JsonNode? Body)> PostAsync(string path, object? body = null) => SendAsync(HttpMethod.Post, path, body);
+    public Task<(int Status, JsonNode? Body)> PostAsync(string path, object? body = null) =>
+        SendAsync(HttpMethod.Post, path, body is null ? null : JsonContent.Create(body));
+
+    public Task<(int Status, JsonNode? Body)> PostTextAsync(string path, string text, string type) =>
+        SendAsync(HttpMethod.Post, path, new StringContent(text, Encoding.UTF8, type));
 
     public Task<(int Status, JsonNode? Body)> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path, null);
 
@@ -46,12 +58,18 @@ internal sealed class TestServer : IAsyncDisposable
         throw new TimeoutException();
     }
 
-    private async Task<(int, JsonNode?)> SendAsync(HttpMethod method, string path, object? body)
+    /// <summary>Pide y comprueba que lo que llega es un resultado. Devuelve lo de dentro: los datos o el error.</summary>
+    private async Task<(int, JsonNode?)> SendAsync(HttpMethod method, string path, HttpContent? content)
     {
-        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, path) { Content = content };
         using var response = await _http.SendAsync(request, TestContext.Current.CancellationToken);
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        return ((int)response.StatusCode, text.Length == 0 ? null : JsonNode.Parse(text));
+        var result = JsonNode.Parse(text)!.AsObject();
+        var ok = (bool)result["ok"]!;
+        Assert.Equal(ok, response.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(ok, result["error"] is null);
+        Assert.Empty(result.Select(p => p.Key).Except(ok ? ["ok", "data"] : ["ok", "error"]));
+        return ((int)response.StatusCode, ok ? result["data"] : result["error"]);
     }
 
     /// <summary>Cierra el servidor como al salir de la app, con quien esté conectado.</summary>

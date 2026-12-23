@@ -25,7 +25,7 @@ public sealed partial class ServerArchitectureTests
     [Fact]
     public void No_feature_uses_another()
     {
-        var crossed = Sources.All.Where(f => f.Name != "ServerApp.cs")   // él las monta
+        var crossed = Sources.All.Where(f => f.Name != "ServerApp.cs")   // él pone sus servicios
             .SelectMany(f => FeatureUse().Matches(f.Text).Select(m => (f.Name, Feature: m.Groups[1].Value)))
             .Where(u => !u.Name.StartsWith($"Features/{u.Feature}/", StringComparison.Ordinal));
         Assert.Empty(crossed);
@@ -43,8 +43,17 @@ public sealed partial class ServerArchitectureTests
     }
 
     [Fact]
-    public void Only_the_error_handler_turns_an_error_into_an_answer() =>
-        Assert.Empty(Sources.All.Where(f => f.Name != "Shared/ErrorHandler.cs" && CatchUse().IsMatch(f.Text)).Select(f => f.Name));
+    public void Every_route_is_found_by_itself_and_answers_with_a_result()
+    {
+        var routes = Sources.All.Where(f => RouteUse().IsMatch(f.Text)).ToList();
+        Assert.NotEmpty(routes);
+        Assert.Empty(routes.Where(f => !f.Text.Contains(": IEndpoint", StringComparison.Ordinal)).Select(f => f.Name));
+        Assert.Equal(["Features/Live/WatchLive.cs"], routes.Where(f => !ResultUse().IsMatch(f.Text)).Select(f => f.Name));   // un canal, no una respuesta
+    }
+
+    [Fact]
+    public void Nobody_catches_an_error_nor_answers_in_another_way() =>
+        Assert.Empty(Sources.All.Where(f => CatchUse().IsMatch(f.Text)).Select(f => f.Name));
 
     [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.Features\.(\w+)")]
     private static partial Regex FeatureUse();
@@ -52,6 +61,9 @@ public sealed partial class ServerArchitectureTests
     [GeneratedRegex(@"\.Map(Get|Post|Put|Patch|Delete)\(")]
     private static partial Regex RouteUse();
 
-    [GeneratedRegex(@"\bcatch\b|TypedResults\.(BadRequest|NotFound|Conflict|Problem)")]
+    [GeneratedRegex(@"Task<Result(<.+>)?> HandleAsync\(")]
+    private static partial Regex ResultUse();
+
+    [GeneratedRegex(@"\bcatch\b|\bResults\.|TypedResults\.(?!ServerSentEvents)")]
     private static partial Regex CatchUse();
 }

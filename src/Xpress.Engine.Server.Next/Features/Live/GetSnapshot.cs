@@ -1,13 +1,13 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Copy.Next;
+using Xpress.Engine.Server.Next.Shared;
 
 namespace Xpress.Engine.Server.Next.Features.Live;
 
 /// <summary>La foto una vez, para quien no quiera el canal.</summary>
-internal static class GetSnapshot
+internal sealed class GetSnapshot : IEndpoint
 {
-    public static void Map(RouteGroupBuilder live) => live.MapGet("/snapshot", HandleAsync)
+    public void Map(IEndpointRouteBuilder api) => api.MapGet("/snapshot", HandleAsync)
         .WithName("getSnapshot").WithSummary("How everything is right now.");
 
-    private static async Task<Ok<SnapshotView>> HandleAsync(CopyEngine engine) => TypedResults.Ok(await SnapshotView.TakeAsync(engine));
+    private static async Task<Result<SnapshotView>> HandleAsync(CopyEngine engine) => await SnapshotView.TakeAsync(engine);
 }

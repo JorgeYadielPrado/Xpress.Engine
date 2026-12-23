@@ -23,9 +23,11 @@ Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.
 3. **La API no decide nada de la copia:** traduce, pide al motor o al explorador y contesta.
 4. **Contrato:** todo bajo `/v1`. Tipos con nombre, nunca objetos anónimos ni los del motor (salvo sus listas de opciones, como `mirror` o `sync`). `openapi.json` sale del código,
    y una prueba falla si cambia sin querer. De él se generan los tipos de la app.
-5. **Errores, siempre iguales:** `{ code, error }`. La app decide por `code`; `error` es el texto traducido.
-   400 petición mal hecha, 404 no existe, 409 ahora no se puede, 503 el dispositivo no está o no contesta.
-6. **Lo que tarda no hace esperar:** contesta 202 con su id, y se sigue por el canal.
+5. **Una sola respuesta para todo**, el `Result`: `{ ok: true, data }`, o `{ ok: true }` si no hay nada que dar, o
+   `{ ok: false, error: { code, message } }`. La app mira `ok` y decide por `code`; `message` es el texto traducido.
+   200 si va bien; 400 petición mal hecha, 404 no existe, 409 ahora no se puede, 500 algo que nadie previó, 503 el dispositivo no está o no contesta.
+   La única excepción es el canal `/live`: sus avisos van sin envolver.
+6. **Lo que tarda no hace esperar:** contesta con su id, y se sigue por el canal.
 7. **Fechas en UTC, tamaños en bytes, tiempos en milisegundos.** El formato lo pone la app.
 
 ## Las rutas
@@ -114,14 +116,16 @@ Xpress.Engine.Server/
     Copies/             StartCopy.cs  GetCopy.cs  AddPaths.cs  CancelCopy.cs  …
     Targets/            ListTargets.cs  AddTarget.cs  PauseTarget.cs  …
     Live/  History/  Readers/  Devices/  Shares/  Explorer/  Operations/  Settings/  Sessions/  Favorites/  Network/  ClientPage/
-  Shared/               un dueño por cada cosa que usan varias: errores, textos, encontrar un destino
+  Shared/               un dueño por cada cosa que usan varias: el resultado, encontrar las rutas, encontrar un destino
+    Errors/             los manejadores globales y los textos
   Shell/                el pipe de la shell: pide lo mismo que POST /copies
 ```
 
-Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Features/Copies/StartCopy.cs`. Ninguno atrapa errores: los lanza, y
-`Shared/ErrorHandler.cs` es el único que los convierte en respuesta.
+Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Features/Copies/StartCopy.cs`. Es un `IEndpoint`
+y el servidor lo encuentra solo al arrancar: añadir una ruta es añadir su fichero. Lo previsto (no existe ese destino) se devuelve
+como `Result`; nadie atrapa excepciones, y las que haya las contestan los manejadores globales de `Shared/Errors/`.
 
-Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, menos de 100 líneas, una función no usa otra, cada ruta
+Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, que contesta con `Result`, menos de 100 líneas, una función no usa otra, cada ruta
 tiene nombre y dice qué hace, y el contrato no cambia sin querer.
 
 ## Por decidir

@@ -7,8 +7,7 @@ using Microsoft.OpenApi;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Features.Copies;
 using Xpress.Engine.Server.Next.Shared;
-using Xpress.Engine.Server.Next.Features.Live;
-using Xpress.Engine.Server.Next.Features.Targets;
+using Xpress.Engine.Server.Next.Shared.Errors;
 
 namespace Xpress.Engine.Server.Next;
 
@@ -24,9 +23,7 @@ internal static class ServerApp
         builder.Services.AddSingleton(_ => engine);   // con factoría: el servidor lo cierra al parar
         builder.Services.AddSingleton<RunningCopies>();
         builder.Services.AddSingleton<TargetFinder>();
-        builder.Services.AddSingleton<ServerTexts>();
-        builder.Services.AddExceptionHandler<ErrorHandler>();
-        builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);   // una petición mal hecha también pasa por ErrorHandler
+        builder.Services.AddErrorHandling();
         builder.Services.ConfigureHttpJsonOptions(o => Configure(o.SerializerOptions));
         builder.Services.AddOpenApi(o =>
         {
@@ -40,18 +37,21 @@ internal static class ServerApp
 
         var app = builder.Build();
         app.Services.GetRequiredService<CopyEngine>();   // desde ya es suyo: se cierra aunque nadie pida nada
-        app.UseExceptionHandler(_ => { });
+        app.UseErrorHandling();
         app.MapOpenApi("/v1/openapi.json");
-        var api = app.MapGroup("/v1");
-        CopyRoutes.Map(api);
-        TargetRoutes.Map(api);
-        LiveRoutes.Map(api);
+        app.MapGroup("/v1").WithResultStatus().MapEndpoints();
         return app;
     }
 
-    /// <summary>«Request» de <c>StartCopy</c> sale en el contrato como «StartCopyRequest»: cada fichero llama a los suyos igual.</summary>
+    /// <summary>
+    /// «Request» de <c>StartCopy</c> sale en el contrato como «StartCopyRequest» (cada fichero llama a los suyos igual), y un
+    /// resultado con datos, como «ResultOf» y lo que trae.
+    /// </summary>
     private static string? SchemaName(JsonTypeInfo type) =>
-        type.Type is { IsNested: true, DeclaringType: { } owner } ? owner.Name + type.Type.Name : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+        type.Type.IsNested || type.Type.IsGenericType && type.Type.GetGenericTypeDefinition() == typeof(Result<>) ? NameOf(type.Type) : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+
+    private static string NameOf(Type type) =>
+        type.IsGenericType ? type.Name.Split('`')[0] + "Of" + string.Concat(type.GetGenericArguments().Select(NameOf)) : type.DeclaringType?.Name + type.Name;
 
     private static void Configure(JsonSerializerOptions json)
     {

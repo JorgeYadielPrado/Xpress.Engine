@@ -1,22 +1,23 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
+using Xpress.Engine.Server.Next.Shared.Errors;
 
 namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>
 /// Cancela lo que le queda a una copia en todos sus destinos. Contesta cuando es real: ya no se escribe nada de ella.
 /// </summary>
-internal static class CancelCopy
+internal sealed class CancelCopy : IEndpoint
 {
-    public static void Map(RouteGroupBuilder copies) => copies.MapDelete("/{id:long}", HandleAsync)
+    public void Map(IEndpointRouteBuilder api) => api.MapDelete("/copies/{id:long}", HandleAsync)
         .WithName("cancelCopy").WithSummary("Cancels a copy; answers when nothing of it is being written.")
         .Fails(StatusCodes.Status404NotFound);
 
-    private static async Task<NoContent> HandleAsync(long id, RunningCopies running, CancellationToken cancel)
+    private static async Task<Result> HandleAsync(long id, RunningCopies running, CancellationToken cancel)
     {
         var copy = running.Find(id);
-        copy.Cancel();
-        await copy.Completion.WaitAsync(cancel);
-        return TypedResults.NoContent();
+        if (!copy.Ok) return copy.Error;
+        copy.Data.Cancel();
+        await copy.Data.Completion.WaitAsync(cancel);
+        return Result.Done;
     }
 }

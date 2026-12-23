@@ -10,7 +10,7 @@ public sealed class ContractTests
     public async Task The_contract_is_the_written_one()
     {
         await using var server = await TestServer.StartAsync();
-        var document = (await server.GetAsync("openapi.json")).Body!.AsObject();
+        var document = await server.ContractAsync();
         document.Remove("servers");   // el puerto cambia
         var now = document.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
         var path = Path.Combine(Sources.Root, "openapi.json");
@@ -24,7 +24,7 @@ public sealed class ContractTests
     public async Task Every_route_has_a_name_and_says_what_it_does()
     {
         await using var server = await TestServer.StartAsync();
-        var routes = (await server.GetAsync("openapi.json")).Body!["paths"]!.AsObject()
+        var routes = (await server.ContractAsync())["paths"]!.AsObject()
             .SelectMany(p => p.Value!.AsObject().Select(o => (Route: $"{o.Key} {p.Key}", Operation: (JsonObject)o.Value!))).ToList();
         Assert.NotEmpty(routes);
         Assert.Empty(routes.Where(r => r.Operation["operationId"] is null || r.Operation["summary"] is null).Select(r => r.Route));
