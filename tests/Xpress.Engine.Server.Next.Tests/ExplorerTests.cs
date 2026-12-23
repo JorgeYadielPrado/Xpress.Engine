@@ -64,11 +64,11 @@ public sealed class ExplorerTests : IDisposable
         _other.File("b.txt", 9);
         var clash = Assert.Single((await server.PostAsync("copy/explorer/paste/preview", new { paths = new[] { file }, folder = _other.Path })).Body!.AsArray())!;
         Assert.Equal((5L, 9L), ((long)clash["source"]!["length"]!, (long)clash["there"]!["length"]!));
-        var pasted = await EndedAsync(server, await server.PostAsync("copy/explorer/paste", new { paths = new[] { file }, folders = new[] { _other.Path, folder }, existing = "keepBoth" }));
+        var pasted = await server.EndedAsync(await server.PostAsync("copy/explorer/paste", new { paths = new[] { file }, folders = new[] { _other.Path, folder }, existing = "keepBoth" }));
         Assert.Equal(("copy", 2), ((string)pasted["kind"]!, (int)pasted["result"]!["files"]!));
         Assert.Equal(["b (2).txt", "b.txt"], Assertions.Files(_other.Path).Order());
 
-        var deleted = await EndedAsync(server, await server.PostAsync("copy/explorer/delete", new { paths = new[] { folder } }));
+        var deleted = await server.EndedAsync(await server.PostAsync("copy/explorer/delete", new { paths = new[] { folder } }));
         Assert.Equal((1, 0), ((int)deleted["result"]!["files"]!, deleted["result"]!["failed"]!.AsArray().Count));
         Assert.False(Directory.Exists(folder));
         Assert.Empty((await server.GetAsync("copy/operations")).Body!.AsArray());
@@ -136,18 +136,10 @@ public sealed class ExplorerTests : IDisposable
 
         var plan = Assert.Single((await server.PostAsync("copy/removals/preview", drop)).Body!.AsArray())!;
         Assert.Equal((1, 10L, 1), ((int)plan["files"]!, (long)plan["bytes"]!, plan["different"]!.AsArray().Count));
-        var removed = await EndedAsync(server, await server.PostAsync("copy/removals", drop));
+        var removed = await server.EndedAsync(await server.PostAsync("copy/removals", drop));
         Assert.Equal(1, (int)removed["result"]!["files"]!);
         Assert.Equal([Path.Combine("show", "b.bin"), Path.Combine("show", "mio.txt")], Assertions.Files(_dir.Path).Order());
         Assert.Equal(0, (int)(await server.PostAsync("copy/removals", drop)).Body!["targets"]!);
-    }
-
-    private static async Task<JsonNode> EndedAsync(TestServer server, (int Status, JsonNode? Body) started)
-    {
-        Assert.Equal(200, started.Status);
-        for (var limit = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < limit; await Task.Delay(20, TestContext.Current.CancellationToken))
-            if ((await server.GetAsync($"copy/operations/{started.Body!["operation"]}")).Body is { } now && now["result"] is not null) return now;
-        throw new TimeoutException();
     }
 
     public void Dispose()

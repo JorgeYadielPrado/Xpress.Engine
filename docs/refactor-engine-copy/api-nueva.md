@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health`, `Devices`, `Explorer`, `Operations` y `Removals`. El contrato está escrito en
+**Hecho**, en `Modules/Copy/Features/`: `Copies`, `Targets`, `Work`, `NoRoom`, `Pause`, `Readers`, `Live`, `Settings`, `Sessions`, `History`, `Health`, `Devices`, `Explorer`, `Operations`, `Removals` y `Tools`. El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -92,7 +92,18 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 | `POST /skip` | Unas carpetas pasan a saltarse en todos los de su tipo, o vuelven |
 | `POST /delete` · `/paste` · `/learn` | Operaciones |
 | `POST /paste/preview` | Qué choca antes de pegar |
-| `POST /tools/rename` · `/compare` · `/sync` · `/duplicates` · `/checksums` | Las herramientas, con su `/preview` cuando cambian algo |
+
+### Herramientas (`/tools`)
+
+Se piden, se siguen como una operación y, al acabar, lo que encontraron se pregunta con el mismo id.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /rename/preview` · `POST /rename` | Cambiar muchos nombres: cómo quedarían, y hacerlo |
+| `POST /compare` · `GET /compare/{id}` | Comparar dos carpetas |
+| `POST /compare/{id}/preview` · `/compare/{id}/sync` | Igualarlas: qué se haría, y hacerlo |
+| `POST /duplicates` · `GET /duplicates/{id}` | Ficheros repetidos |
+| `POST /checksums` · `GET /checksums/{id}` · `POST /checksums/check` · `GET /checksums/check/{id}` | Sumas: calcularlas y comprobar una lista guardada |
 
 ### Operaciones (`/operations`)
 

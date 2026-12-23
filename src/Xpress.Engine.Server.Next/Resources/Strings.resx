@@ -24,6 +24,7 @@
   <data name="ThisMac" xml:space="preserve"><value>This Mac</value></data>
   <data name="DeleteNotAllowed" xml:space="preserve"><value>Deleting is not allowed: turn it on in Devices.</value></data>
   <data name="FolderNotRemembered" xml:space="preserve"><value>Nothing is known about that folder yet.</value></data>
+  <data name="OperationNotEnded" xml:space="preserve"><value>That operation has not ended.</value></data>
   <data name="OperationNotFound" xml:space="preserve"><value>There is no such operation.</value></data>
   <data name="AccessDenied" xml:space="preserve"><value>The system does not allow it.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Something unexpected went wrong.</value></data>

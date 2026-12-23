@@ -76,6 +76,15 @@ internal sealed class TestServer : IAsyncDisposable
         throw new TimeoutException();
     }
 
+    /// <summary>Espera a que una operación acabe y devuelve lo último que se dijo de ella.</summary>
+    public async Task<JsonNode> EndedAsync((int Status, JsonNode? Body) started)
+    {
+        Assert.Equal(200, started.Status);
+        for (var limit = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < limit; await Task.Delay(20, TestContext.Current.CancellationToken))
+            if ((await GetAsync($"copy/operations/{started.Body!["operation"]}")).Body is { } now && now["result"] is not null) return now;
+        throw new TimeoutException();
+    }
+
     /// <summary>Pide y comprueba que lo que llega es un resultado. Devuelve lo de dentro: los datos o el error.</summary>
     private async Task<(int, JsonNode?)> SendAsync(HttpMethod method, string path, HttpContent? content)
     {

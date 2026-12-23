@@ -17,6 +17,8 @@ internal sealed class CopyErrors(ServerTexts texts)
 
     public Error NoUnfinishedCopy => texts.NotFound(nameof(NoUnfinishedCopy));
 
+    public Error OperationNotEnded => texts.Error(StatusCodes.Status409Conflict, nameof(OperationNotEnded));
+
     public Error OperationNotFound => texts.NotFound(nameof(OperationNotFound));
 
     public Error ReaderNotFound => texts.NotFound(nameof(ReaderNotFound));

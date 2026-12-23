@@ -11,7 +11,7 @@ internal sealed record OperationStarted(long Operation);
 /// <param name="Total">Los que son; crece mientras se cuentan.</param>
 /// <param name="Result">Cómo acabó; no viene hasta entonces.</param>
 internal sealed record OperationView(
-    long Id, OperationKind Kind, OperationState State, IReadOnlyList<string> Paths, int Files, int Total, long Bytes, long TotalBytes, OperationView.Outcome? Result)
+    long Id, WorkKind Kind, OperationState State, IReadOnlyList<string> Paths, int Files, int Total, long Bytes, long TotalBytes, OperationView.Outcome? Result)
 {
     /// <param name="Files">Los hechos.</param>
     /// <param name="Failed">Lo que no se pudo; lo demás se hizo igual.</param>
