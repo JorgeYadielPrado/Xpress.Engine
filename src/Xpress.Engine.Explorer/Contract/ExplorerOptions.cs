@@ -11,6 +11,12 @@ internal sealed record ExplorerOptions
     /// <summary>Cuánto se espera a que un disco conteste. Por defecto 30 s, como el motor.</summary>
     public TimeSpan AnswerLimit { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Cuánto espera un cambio en un aparato que hace una sola cosa a la vez a que acabe el fichero que está subiendo. Por defecto 30 minutos: un
+    /// vídeo grande por USB 2.
+    /// </summary>
+    public TimeSpan BusyLimit { get; init; } = TimeSpan.FromMinutes(30);
+
     /// <summary>Cómo se mira cada disco, por su raíz. Se cambia después con <see cref="FileExplorer.SetView"/>. Por defecto, siempre del disco.</summary>
     public Func<string, DiskView> ViewOf { get; init; } = _ => new DiskView();
 

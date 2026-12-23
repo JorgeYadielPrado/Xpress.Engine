@@ -25,9 +25,14 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     public FolderMemory Memory => memory;
 
+    public DeviceTraits Traits => files.Traits;
+
+    /// <summary>Lo pedido y sin acabar.</summary>
+    public OpenEdits Edits { get; } = new(news);
+
     public void SetView(DiskView view)
     {
-        _skipped = [.. view.Skip.Select(s => FilePath.Full(Path.Combine(root, s.Replace('\\', '/').Trim('/').Replace('/', Path.DirectorySeparatorChar))))];
+        _skipped = [.. view.Skip.Select(s => FilePath.Full(FilePath.Join(root, s.Replace('\\', '/').Trim('/').Replace('/', Path.DirectorySeparatorChar))))];
         View = view;
     }
 
@@ -52,39 +57,58 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     {
         if (View.FromMemory && Remembered(folder) is { } known) return known;
         var reading = memory.Begin(folder);
-        return await ReadAsync(reading, () => (files.IsHere(), files.List(folder), files.Space()), seen =>
-        {
-            Volatile.Write(ref _space, seen.Item3);
-            return new Opened(seen.Item1, seen.Item2, seen.Item3, FromMemory: false);
-        }).ConfigureAwait(false);
+        var (isHere, seen, space) = await ReadAsync(reading, calls.AskAsync(() => files.IsHere() ? (true, files.Glance(folder), files.Space()) : (false, default, null))).ConfigureAwait(false);
+        if (space is not null) Volatile.Write(ref _space, space);
+        // Ocupado: lo que se sabe aquí está al día con lo que hizo la app; lo último que vio él, no tanto.
+        if (isHere && (seen.IsOld || seen.IsBusy) && Remembered(folder) is { } last) return last;
+        if (isHere && seen.IsBusy) throw new BusyException(Texts.Format(TextKey.Busy));
+        return new Opened(isHere, seen.Items, space, FromMemory: seen.IsOld);
+    }
+
+    /// <summary>Lo que tiene una carpeta, para buscar y contar. En modo virtual, solo lo que se sabe. Null si no se sabe o no existe.</summary>
+    public async Task<IReadOnlyList<Item>?> ScanAsync(string folder)
+    {
+        if (View.FromMemory) return memory.Find(folder);
+        return Traits.OneThingAtATime ? (await OpenAsync(folder).ConfigureAwait(false)).Items : await ListAsync(folder).ConfigureAwait(false);
     }
 
     /// <summary>Lo que se sabe de una carpeta, al momento. Null si nada.</summary>
     public Opened? Remembered(string folder) => memory.Find(folder) is { } items ? new Opened(true, items, Volatile.Read(ref _space), FromMemory: true) : null;
 
     /// <summary>Lo que hay en una ruta. Null si nada.</summary>
-    public Task<Item?> LookAsync(string path) => View.FromMemory && memory.TryLook(path, out var known) ? Task.FromResult(known) : CheckAsync(path);
+    /// <exception cref="BusyException">Está ocupado y no se sabe.</exception>
+    public async Task<Item?> LookAsync(string path)
+    {
+        if ((View.FromMemory || Traits.OneThingAtATime) && memory.TryLook(path, out var known)) return known;
+        if (!Traits.OneThingAtATime) return await CheckAsync(path).ConfigureAwait(false);
+        var there = await OpenAsync(FilePath.Parent(path) ?? root).ConfigureAwait(false);
+        return (there.Items ?? []).Where(i => Paths.Comparer.Equals(i.Path, path)).Select(i => (Item?)i).FirstOrDefault();
+    }
 
     // ───────── mirar de verdad ─────────
 
     public Task<bool> IsHereAsync() => calls.AskAsync(files.IsHere);
 
     /// <summary>Lo que hay ahora mismo en una ruta. Null si nada.</summary>
-    public Task<Item?> CheckAsync(string path) => calls.AskAsync(() => files.Look(path));
+    public Task<Item?> CheckAsync(string path) => calls.AskPatientlyAsync(() => files.Look(path));
 
     /// <summary>Lo que tiene ahora mismo una carpeta. Null si no existe.</summary>
-    public Task<IReadOnlyList<Item>?> ListAsync(string folder) => ReadAsync(memory.Begin(folder), () => (true, files.List(folder), (Space?)null), seen => seen.Item2);
+    public async Task<IReadOnlyList<Item>?> ListAsync(string folder) =>
+        (await ReadAsync(memory.Begin(folder), calls.AskPatientlyAsync(() => (true, new Glimpse(files.List(folder)), (Space?)null))).ConfigureAwait(false)).Seen.Items;
 
     /// <summary>Lo que tiene dentro un fichero. Hay que cerrarlo.</summary>
-    public async Task<Content> OpenContentAsync(string path) => new(this, calls, await calls.AskAsync(() => files.Open(path)).ConfigureAwait(false));
+    /// <exception cref="IOException">El aparato no deja leer, o el fichero no se puede abrir.</exception>
+    public async Task<Content> OpenContentAsync(string path) => Traits.LetsRead
+        ? new(this, calls, await calls.AskPatientlyAsync(() => files.Open(path)).ConfigureAwait(false)) : throw new IOException(Texts.Format(TextKey.CannotRead, FilePath.Name(path)));
 
-    private async Task<T> ReadAsync<T>(FolderMemory.Reading reading, Func<(bool IsHere, IReadOnlyList<Item>? Items, Space? Space)> read, Func<(bool, IReadOnlyList<Item>?, Space?), T> answer)
+    /// <summary>Lo que conteste se recuerda, si lo miró ahora.</summary>
+    private async Task<(bool IsHere, Glimpse Seen, Space? Space)> ReadAsync(FolderMemory.Reading reading, Task<(bool, Glimpse, Space?)> answer)
     {
         try
         {
-            var seen = await calls.AskAsync(read).ConfigureAwait(false);
-            if (seen.IsHere) memory.End(reading, seen.Items);
-            return answer(seen);
+            var (isHere, seen, space) = await answer.ConfigureAwait(false);
+            if (isHere && seen is { IsOld: false, IsBusy: false }) memory.End(reading, seen.Items);
+            return (isHere, seen, space);
         }
         finally
         {
@@ -98,6 +122,14 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     {
         await EditAsync(e => e.CreateFolder(path)).ConfigureAwait(false);
         Arrived(Item.NewFolder(path));
+    }
+
+    /// <summary>Que esté, con las de arriba que falten. Si ya está, nada.</summary>
+    public async Task EnsureFolderAsync(string path)
+    {
+        if (Paths.Comparer.Equals(path, root) || await CheckAsync(path).ConfigureAwait(false) is { IsFolder: true }) return;
+        if (FilePath.Parent(path) is { } above) await EnsureFolderAsync(above).ConfigureAwait(false);
+        await CreateFolderAsync(path).ConfigureAwait(false);
     }
 
     /// <summary>Cambia de nombre o de carpeta.</summary>
@@ -124,7 +156,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     {
         try
         {
-            await calls.AskAsync(() =>
+            await calls.AskPatientlyAsync(() =>
             {
                 change(files.Editor);
                 return true;
@@ -162,6 +194,6 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     private void Tell(string path)
     {
-        if (Path.GetDirectoryName(path) is { } folder) news.Tell(folder);
+        if (FilePath.Parent(path) is { } folder) news.Tell(folder);
     }
 }

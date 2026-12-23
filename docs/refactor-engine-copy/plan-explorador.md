@@ -38,7 +38,7 @@ La app de hoy trabaja con rutas dentro de un destino: las une y las comprueba el
 | Saber | Propiedades y tamaño de carpetas, memoria de lo visto, índice por adelantado, modo virtual, carpetas que se saltan | 4, hecho |
 | Herramientas | Renombrar muchos con una regla y vista previa; comparar los dos paneles y dejarlos iguales; seleccionar por patrón; todo lo de dentro en una lista; duplicados; sumas de comprobación | 5, hecho |
 | De la app | Quitar tirando, con vista previa | 6, hecho |
-| Celular | Lo mismo por MTP; lo pendiente se ve y espera su turno | 7 |
+| Celular | Lo mismo por MTP; lo pendiente se ve y espera su turno | 7, hecho |
 | Escala | Carpetas de decenas de miles, copiando a la vez, contra el viejo | 8 |
 
 **Lo que el motor añade y los demás no tienen:** pegar en varios discos a la vez leyendo una sola, seguir tras un apagón o un desenchufe,
@@ -130,6 +130,19 @@ Lo que cambia algo se enseña antes y se puede retocar; lo que solo lee dice có
 - Como en el viejo: solo se quita el que es el mismo (tamaño y fecha), lo que aún esperaba sale de la lista, lo que se copia se cancela, y las
   carpetas de la tirada se van si quedan vacías; en la que se soltó, no.
 - **Diferencia con el viejo:** si lo tirado está en el propio destino, el fichero es el original y se queda. El viejo, según su código, lo borraría (sin probar).
+
+## El celular (paso 7)
+
+- **Se conecta por su dirección** (`Connect("mtp://serie/almacén", aparato, driver)`) y desde ahí es un panel más: mirar, buscar, medir, crear,
+  renombrar, borrar, pegar en él y quitar tirando. Hoy el aparato es un puente de las pruebas sobre el driver MTP; en el corte lo implementa él.
+- **Mientras sube un fichero, mirar no espera**: enseña lo último que se sabe, o dice que está ocupado. Nunca corta el fichero.
+- **Lo que se le pide cambiar se hace al acabar ese fichero, antes del siguiente**, y mientras se ve ya en todos los paneles (`Entry.Edit`:
+  creándose, cambiando de nombre, borrándose). A una carpeta que aún se está creando se le puede cambiar el nombre: se crea y se renombra.
+- **Aprender espera** a que no se copie nada en él.
+- **Lo que no puede, se dice** (`DeviceTraits`): copiar desde él y mover algo de carpeta. Como no guarda la fecha del origen, para saber si un
+  fichero es el mismo solo cuenta el tamaño.
+- Las rutas las parte y las une solo `FilePath`: el sistema no sabe partir una dirección. Lo vigila `ExplorerArchitectureTests`.
+- Sin probar con un celular de verdad ni en Windows.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

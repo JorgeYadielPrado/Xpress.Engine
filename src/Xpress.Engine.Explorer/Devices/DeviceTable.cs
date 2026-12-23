@@ -9,11 +9,31 @@ namespace Xpress.Engine.Explorer.Devices;
 internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFileDevice> open, ExplorerOptions options)
 {
     private readonly ConcurrentDictionary<string, Lazy<Device>> _devices = new(Paths.Comparer);
+    private readonly ConcurrentDictionary<string, IFileDevice> _connected = new(Paths.Comparer);
 
     /// <summary>Lo que la app cambia en cualquiera de ellos.</summary>
     public FolderNews News { get; } = new();
 
-    public Device Of(string path) => _devices.GetOrAdd(FilePath.Full(rootOf(path)), root => new Lazy<Device>(() => Open(root), LazyThreadSafetyMode.PublicationOnly)).Value;
+    /// <summary>Uno que el sistema no enseña como un disco. Si ya estaba, lo cambia: volvió con otra conexión y de lo que se sabía no hay certeza.</summary>
+    public void Connect(string root, IFileDevice files)
+    {
+        root = FilePath.Full(root);
+        _connected[root] = files;
+        _devices.TryRemove(root, out _);
+        News.Tell(root);
+    }
+
+    /// <exception cref="InvalidOperationException">Es una dirección de un aparato que nadie ha conectado.</exception>
+    public Device Of(string path) => _devices.GetOrAdd(RootOf(path), root => new Lazy<Device>(() => Open(root), LazyThreadSafetyMode.PublicationOnly)).Value;
+
+    private string RootOf(string path)
+    {
+        if (_connected.Keys.Where(root => FilePath.IsIn(root, path)).MaxBy(root => root.Length) is { } connected) return connected;
+        return DevicePath.IsAddress(path) ? throw new InvalidOperationException(Texts.Format(TextKey.NotConnected)) : FilePath.Full(rootOf(path));
+    }
+
+    /// <summary>La carpeta que lo contiene. Null si es lo de más arriba: por encima de un aparato con dirección no hay carpetas.</summary>
+    public string? Above(string path) => _connected.ContainsKey(path) ? null : FilePath.Parent(path);
 
     /// <summary>De los que ya se usan, el de esa ruta: no abre ninguno ni le pregunta al sistema. Null si nadie lo ha mirado.</summary>
     public Device? InUse(string path) => All.Where(d => FilePath.IsIn(d.Root, path)).MaxBy(d => d.Root.Length);
@@ -23,7 +43,9 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
 
     private Device Open(string root)
     {
-        var device = new Device(root, open(root), new DeviceCalls(options.AnswerLimit), new FolderMemory(root, options.RememberedFolders), News);
+        var files = _connected.GetValueOrDefault(root) ?? open(root);
+        var calls = new DeviceCalls(options.AnswerLimit, files.Traits.OneThingAtATime ? options.BusyLimit : options.AnswerLimit);
+        var device = new Device(root, files, calls, new FolderMemory(root, options.RememberedFolders), News);
         device.SetView(options.ViewOf(root));
         return device;
     }

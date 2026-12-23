@@ -50,7 +50,7 @@ internal sealed class DeleteRun(Device device, Tally tally, Action<string>? recy
     {
         if (_staying.Contains(item.Path)) return;
         tally.Failed(item.Path, why, IsCounted(item) ? 1 : 0);
-        for (var folder = item.Path; folder is not null && _staying.Add(folder);) folder = Path.GetDirectoryName(folder);
+        for (var folder = item.Path; folder is not null && _staying.Add(folder);) folder = FilePath.Parent(folder);
     }
 
     /// <summary>Las carpetas que se vacían para borrarlas no se cuentan: se cuentan sus ficheros.</summary>

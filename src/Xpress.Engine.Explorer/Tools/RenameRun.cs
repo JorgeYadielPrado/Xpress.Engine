@@ -15,7 +15,7 @@ internal sealed class RenameRun(Device device, CopyPermit permit, Tally tally)
     public async Task RunAsync(string folder, IReadOnlyList<RenameStep> steps, string spare, CancellationToken cancel)
     {
         // Por el nombre que tienen ahora: dónde está cada uno, de quién se dice, y a dónde va.
-        var left = steps.ToDictionary(s => Paths.Fold(Path.GetFileName(s.Path)), s => (Now: s.Path, Step: s), Paths.Comparer);
+        var left = steps.ToDictionary(s => Paths.Fold(FilePath.Name(s.Path)), s => (Now: s.Path, Step: s), Paths.Comparer);
         var free = new Queue<string>(left.Where(s => !Waits(s.Key, s.Value.Step)).Select(s => s.Key));
         // A cada uno le espera como mucho otro: el que quiere su nombre.
         var next = left.Where(s => Waits(s.Key, s.Value.Step)).GroupBy(s => Paths.Fold(s.Value.Step.NewName), s => s.Key, Paths.Comparer).ToDictionary(g => g.Key, g => g.ToList(), Paths.Comparer);
@@ -26,7 +26,7 @@ internal sealed class RenameRun(Device device, CopyPermit permit, Tally tally)
             {
                 if (aside is null) cancel.ThrowIfCancellationRequested();   // con uno apartado se acaba la vuelta: nadie se queda con un nombre que no es suyo
                 if (!left.Remove(name, out var one)) continue;
-                var failed = await MoveAsync(one.Now, Path.Combine(folder, one.Step.NewName), one.Step).ConfigureAwait(false) is not null;
+                var failed = await MoveAsync(one.Now, FilePath.Join(folder, one.Step.NewName), one.Step).ConfigureAwait(false) is not null;
                 if (one.Now == aside)
                 {
                     if (failed) await MoveAsync(aside, one.Step.Path, null).ConfigureAwait(false);
@@ -42,8 +42,8 @@ internal sealed class RenameRun(Device device, CopyPermit permit, Tally tally)
             else
             {
                 aside = spare;
-                left[Path.GetFileName(aside)] = (aside, apart.Step);
-                next[Paths.Fold(apart.Step.NewName)].Add(Path.GetFileName(aside));   // su sitio lo deja libre el último de la vuelta: entonces va él
+                left[FilePath.Name(aside)] = (aside, apart.Step);
+                next[Paths.Fold(apart.Step.NewName)].Add(FilePath.Name(aside));   // su sitio lo deja libre el último de la vuelta: entonces va él
             }
             foreach (var waiting in next.GetValueOrDefault(key) ?? []) free.Enqueue(waiting);
         }
@@ -57,8 +57,8 @@ internal sealed class RenameRun(Device device, CopyPermit permit, Tally tally)
     {
         try
         {
-            if (await device.CheckAsync(from).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, Path.GetFileName(from)));
-            if (!Paths.Comparer.Equals(from, to) && await device.CheckAsync(to).ConfigureAwait(false) is not null) throw new IOException(Texts.Format(TextKey.AlreadyExists, Path.GetFileName(to)));
+            if (await device.CheckAsync(from).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, FilePath.Name(from)));
+            if (!Paths.Comparer.Equals(from, to) && await device.CheckAsync(to).ConfigureAwait(false) is not null) throw new IOException(Texts.Format(TextKey.AlreadyExists, FilePath.Name(to)));
             await device.MoveAsync(item, to).ConfigureAwait(false);
             permit.Renamed(from, to);
             if (step is not null) tally.Done(0);

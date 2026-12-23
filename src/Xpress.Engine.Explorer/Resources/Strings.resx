@@ -23,4 +23,8 @@
   <data name="InsideItself" xml:space="preserve"><value>'{0}' cannot go inside itself.</value></data>
   <data name="InvalidRule" xml:space="preserve"><value>The rule is not valid.</value></data>
   <data name="NotChecksums" xml:space="preserve"><value>'{0}' is not a list of checksums.</value></data>
+  <data name="Busy" xml:space="preserve"><value>The device is busy copying: it can be seen when the file ends.</value></data>
+  <data name="CannotRead" xml:space="preserve"><value>'{0}' cannot be read: this device does not allow copying from it.</value></data>
+  <data name="CannotMove" xml:space="preserve"><value>'{0}' was not moved: this device cannot move things between folders.</value></data>
+  <data name="CannotWrite" xml:space="preserve"><value>This device cannot be written to.</value></data>
 </root>

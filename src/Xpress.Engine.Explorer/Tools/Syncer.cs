@@ -30,7 +30,7 @@ internal sealed class Syncer(Deleter deleter, Paster paster)
 
         // Por carpeta a la que van: se mira una vez cada una.
         IEnumerable<(IReadOnlyList<string>, string)> Copies(SyncAction action, Func<Difference, Entry?> side, string to) => PathsOf(action, side)
-            .Zip(steps.Where(s => s.Action == action), (path, step) => (path, Folder: Path.GetDirectoryName(Path.Combine(to, step.Difference.Path))!))
+            .Zip(steps.Where(s => s.Action == action), (path, step) => (path, Folder: FilePath.Parent(FilePath.Join(to, step.Difference.Path))!))
             .GroupBy(p => p.Folder, Paths.Comparer).Select(g => ((IReadOnlyList<string>)[.. g.Select(p => p.path)], g.Key));
     }
 }

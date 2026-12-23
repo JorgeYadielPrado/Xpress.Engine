@@ -16,7 +16,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         foreach (var item in items)
         {
             Requested.NotWholeDisk(devices, item);
-            if (to.Any(folder => FilePath.IsIn(item, folder))) throw new ArgumentException(Texts.Format(TextKey.InsideItself, Path.GetFileName(item)), nameof(folders));
+            if (to.Any(folder => FilePath.IsIn(item, folder))) throw new ArgumentException(Texts.Format(TextKey.InsideItself, FilePath.Name(item)), nameof(folders));
         }
         return new Operation(options.Move ? OperationKind.Move : OperationKind.Copy, items, async (tally, cancel) =>
         {
@@ -35,7 +35,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         var plan = await planner.PlanAsync(items, folder, options, whole: true, tally, cancel).ConfigureAwait(false);
         if (plan.Pieces.Count == 0) return;
         await using var permit = await guard.AskAsync([.. items, .. plan.Pieces.Select(p => p.To)], cancel).ConfigureAwait(false);
-        if (await device.CheckAsync(folder).ConfigureAwait(false) is null) await device.CreateFolderAsync(folder).ConfigureAwait(false);
+        await device.EnsureFolderAsync(folder).ConfigureAwait(false);
         foreach (var (item, to) in plan.Pieces)
         {
             cancel.ThrowIfCancellationRequested();
@@ -74,7 +74,7 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         foreach (var empty in plans.SelectMany(p => p.EmptyFolders))
         {
             cancel.ThrowIfCancellationRequested();
-            try { await devices.Of(empty).CreateFolderAsync(empty).ConfigureAwait(false); }
+            try { await devices.Of(empty).EnsureFolderAsync(empty).ConfigureAwait(false); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
         }
         await sender.SendAsync([.. plans.SelectMany(p => p.Pieces)], options.Move, tally, cancel).ConfigureAwait(false);

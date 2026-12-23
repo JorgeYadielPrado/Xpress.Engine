@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Explorer.Changes;
 using Xpress.Engine.Explorer.Devices;
@@ -8,6 +9,11 @@ namespace Xpress.Engine.Explorer.Copies;
 /// <param name="targetFor">Cómo se copia a un disco que aún no es un destino.</param>
 internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> targetFor)
 {
+    private readonly ConcurrentDictionary<string, ITargetDriver> _drivers = new(Paths.Comparer);
+
+    /// <summary>Con quién se escribe en un aparato que no es una carpeta de este equipo.</summary>
+    public void Connect(string root, ITargetDriver driver) => _drivers[FilePath.Full(root)] = driver;
+
     /// <summary>Termina cuando todo acabó; al cancelar, cuando ya paró de verdad.</summary>
     public async Task SendAsync(IReadOnlyList<(Item Item, string To)> files, bool move, Tally tally, CancellationToken cancel)
     {
@@ -16,7 +22,7 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
         List<PlacedFile> placed = [];
         foreach (var (item, to) in files)
         {
-            var folder = Path.GetDirectoryName(to)!;
+            var folder = FilePath.Parent(to)!;
             if (!targets.TryGetValue(folder, out var at)) targets[folder] = at = await TargetOfAsync(folder).ConfigureAwait(false);
             placed.Add(new PlacedFile(item.Path, at.Target, FilePath.Below(at.Root, to), item.Length, item.LastWriteUtc));
         }
@@ -49,6 +55,9 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
     {
         var near = (await engine.SnapshotAsync().ConfigureAwait(false)).Targets.Where(t => t.IsConnected && FilePath.IsIn(t.Root, folder)).MaxBy(t => t.Root.Length);
         if (near is not null) return (engine.Target(near.Id), near.Root);
+        if (_drivers.FirstOrDefault(d => FilePath.IsIn(d.Key, folder)) is { Value: { } driver } own)
+            return (await engine.AddTargetAsync(driver, targetFor(own.Key)).ConfigureAwait(false), own.Key);
+        if (DevicePath.IsAddress(folder)) throw new InvalidOperationException(Texts.Format(TextKey.CannotWrite));
         var root = engine.VolumeOf(folder);
         return (await engine.AddTargetAsync(root, targetFor(root)).ConfigureAwait(false), root);
     }

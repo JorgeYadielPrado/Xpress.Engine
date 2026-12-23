@@ -14,5 +14,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Devices.Tests" />
     <InternalsVisibleTo Include="Xpress.Engine.Copy.Next.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
   </ItemGroup>
 </Project>

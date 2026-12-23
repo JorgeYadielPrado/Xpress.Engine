@@ -58,14 +58,14 @@ internal sealed class CopyWatch : IAsyncDisposable
         {
             case FileCompleted { Transfer: var file }:
                 if (file.LastWriteUtc is { } date) _devices.InUse(file.DestinationPath)?.Arrived(new Item(file.DestinationPath, false, file.Length, date, IsHidden(file.DestinationPath)));
-                else Doubt(Path.GetDirectoryName(file.DestinationPath)!);
+                else Doubt(FilePath.Parent(file.DestinationPath)!);
                 break;
             case FileDeleted e when roots.TryGetValue(e.TargetId, out var root):
-                Left(Path.Combine(root, e.Path));
+                Left(FilePath.Join(root, e.Path));
                 break;
             case FileMoved e when roots.TryGetValue(e.TargetId, out var root):
-                Left(Path.Combine(root, e.From));
-                Doubt(Path.GetDirectoryName(Path.Combine(root, e.To))!);
+                Left(FilePath.Join(root, e.From));
+                Doubt(FilePath.Parent(FilePath.Join(root, e.To))!);
                 break;
             case SourceRemoved e: Left(e.Path); break;
             // Se fue: lo que vuelva puede ser otro disco, o el mismo cambiado.
@@ -78,7 +78,7 @@ internal sealed class CopyWatch : IAsyncDisposable
     private void Doubt(string folder) => _devices.InUse(folder)?.Doubt(folder);
 
     /// <summary>En Windows lo oculto es un atributo, que el motor no copia.</summary>
-    private static bool IsHidden(string path) => !OperatingSystem.IsWindows() && Path.GetFileName(path).StartsWith('.');
+    private static bool IsHidden(string path) => !OperatingSystem.IsWindows() && FilePath.Name(path).StartsWith('.');
 
     public async ValueTask DisposeAsync()
     {

@@ -18,12 +18,12 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
         {
             Requested.NotWholeDisk(devices, all[i]);
             steps[i] = await devices.Of(all[i]).CheckAsync(all[i]).ConfigureAwait(false) is { } item ? Step(rules, item, i)
-                : new RenameStep(all[i], Path.GetFileName(all[i]), Texts.Format(TextKey.FileGone, Path.GetFileName(all[i])));
+                : new RenameStep(all[i], FilePath.Name(all[i]), Texts.Format(TextKey.FileGone, FilePath.Name(all[i])));
         }
-        foreach (var folder in Enumerable.Range(0, steps.Length).GroupBy(i => Path.GetDirectoryName(steps[i].Path)!, Paths.Comparer))
+        foreach (var folder in Enumerable.Range(0, steps.Length).GroupBy(i => FilePath.Parent(steps[i].Path)!, Paths.Comparer))
         {
             var there = await devices.Of(folder.Key).ListAsync(folder.Key).ConfigureAwait(false) ?? [];
-            MarkTaken(steps, [.. folder], there.Select(i => Path.GetFileName(i.Path)));
+            MarkTaken(steps, [.. folder], there.Select(i => FilePath.Name(i.Path)));
         }
         return steps;
     }
@@ -35,7 +35,7 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
             var name = rules.NameOf(item, index);
             return new RenameStep(item.Path, name, Requested.NameProblem(name));
         }
-        catch (RegexMatchTimeoutException) { return new RenameStep(item.Path, Path.GetFileName(item.Path), Texts.Format(TextKey.InvalidRule)); }
+        catch (RegexMatchTimeoutException) { return new RenameStep(item.Path, FilePath.Name(item.Path), Texts.Format(TextKey.InvalidRule)); }
     }
 
     /// <summary>Marca los que chocan con otro. Uno que no se puede se queda con su nombre, y eso puede chocar con el de otro: se repite hasta que cuadre.</summary>
@@ -45,7 +45,7 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
         for (var again = true; again;)
         {
             again = false;
-            var leaving = here.Where(Leaves).Select(i => Path.GetFileName(steps[i].Path)).ToHashSet(Paths.Comparer);
+            var leaving = here.Where(Leaves).Select(i => FilePath.Name(steps[i].Path)).ToHashSet(Paths.Comparer);
             var taken = new FreeNames(there.Where(n => !leaving.Contains(n)));
             foreach (var i in here.Where(Leaves))
             {
@@ -71,17 +71,17 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
             tally.Begin();
             tally.Expect(todo.Count);
             // De las carpetas más hondas a las de arriba: si se cambia también la que los contiene, su ruta aún vale.
-            foreach (var folder in todo.GroupBy(s => Path.GetDirectoryName(s.Path)!, Paths.Comparer).OrderByDescending(g => g.Key.Length))
+            foreach (var folder in todo.GroupBy(s => FilePath.Parent(s.Path)!, Paths.Comparer).OrderByDescending(g => g.Key.Length))
                 await RenameInAsync(folder.Key, [.. folder], tally, cancel).ConfigureAwait(false);
         });
     }
 
     private async Task RenameInAsync(string folder, List<RenameStep> steps, Tally tally, CancellationToken cancel)
     {
-        var (device, spare) = (devices.Of(folder), Path.Combine(folder, $"{Guid.NewGuid():N}"));
+        var (device, spare) = (devices.Of(folder), FilePath.Join(folder, $"{Guid.NewGuid():N}"));
         try
         {
-            await using var permit = await guard.AskAsync([spare, .. steps.Select(s => s.Path), .. steps.Select(s => Path.Combine(folder, s.NewName))], cancel).ConfigureAwait(false);
+            await using var permit = await guard.AskAsync([spare, .. steps.Select(s => s.Path), .. steps.Select(s => FilePath.Join(folder, s.NewName))], cancel).ConfigureAwait(false);
             await new RenameRun(device, permit, tally).RunAsync(folder, steps, spare, cancel).ConfigureAwait(false);
         }
         catch (InvalidOperationException e)

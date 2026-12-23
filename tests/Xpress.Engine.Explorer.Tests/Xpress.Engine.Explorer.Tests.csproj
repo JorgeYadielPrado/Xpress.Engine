@@ -18,5 +18,10 @@
     <ProjectReference Include="../../src/Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/TestFiles.cs" Link="TestFiles.cs" />
     <Compile Include="../Xpress.Engine.Copy.Next.Tests/ExFatDisk.cs" Link="ExFatDisk.cs" />
+    <!-- El celular de mentira y su driver, por el mismo puente que en las pruebas del motor. -->
+    <ProjectReference Include="../../src/Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
+    <Compile Include="../Xpress.Engine.Copy.Next.Tests/Phones/PhoneKit.cs" Link="Phones/PhoneKit.cs" />
+    <Compile Include="../Xpress.Engine.Copy.Next.Tests/Phones/OldDriver.cs" Link="Phones/OldDriver.cs" />
+    <Compile Include="../Xpress.Engine.Devices.Tests/FakeMtpPhone.cs" Link="Phones/FakeMtpPhone.cs" />
   </ItemGroup>
 </Project>

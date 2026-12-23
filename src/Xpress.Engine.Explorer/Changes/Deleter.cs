@@ -41,6 +41,7 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
 
     private async Task OnDeviceAsync(Device device, IReadOnlyList<string> paths, bool toTrash, string? upTo, Tally tally, CancellationToken cancel)
     {
+        using var pending = device.Edits.Begin([.. paths.Select(p => new OpenEdit(EntryEdit.Deleting, p))]);
         using var turn = await device.TurnAsync(cancel).ConfigureAwait(false);
         try
         {
@@ -98,5 +99,5 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
     }
 
     /// <summary>Los «._» de macOS se van solos con su fichero: al final, para no contar dos veces el mismo trabajo.</summary>
-    private static bool IsSidecar(Item item) => Path.GetFileName(item.Path).StartsWith("._", StringComparison.Ordinal);
+    private static bool IsSidecar(Item item) => FilePath.Name(item.Path).StartsWith("._", StringComparison.Ordinal);
 }

@@ -36,10 +36,10 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
         var unread = 0;
         // Los parciales de lo que se copia salen con el nombre de su fichero: de más, para no quedarse corto al quitarlos.
         var enough = options.Limit + 1 + coming.Count(c => c.IsLive);
-        await foreach (var walked in walker.WalkAsync(device, folder, new Walk(Source(device), Enters), cancel).ConfigureAwait(false))
+        await foreach (var walked in walker.WalkAsync(device, folder, new Walk(device.ScanAsync, Enters), cancel).ConfigureAwait(false))
         {
             if (walked.Items is null) unread++;
-            else found.AddRange(walked.Items.Where(i => Shows(i) && !(onlyFiles && i.IsFolder) && filter.Matches(Path.GetFileName(i.Path))));
+            else found.AddRange(walked.Items.Where(i => Shows(i) && !(onlyFiles && i.IsFolder) && filter.Matches(FilePath.Name(i.Path))));
             if (found.Count >= enough) break;
         }
         List<Entry> entries = [.. ListingRules.Files(found, coming, options.Hidden, device.View.FromMemory).Where(e => filter.Matches(e.Name)).Take(options.Limit + 1)];
@@ -67,7 +67,7 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
                 sum = sum with { Files = sum.Files + 1, Bytes = sum.Bytes + asked.Length };
                 continue;
             }
-            await foreach (var walked in walker.WalkAsync(device, path, new Walk(Source(device), _ => true), cancel).ConfigureAwait(false))
+            await foreach (var walked in walker.WalkAsync(device, path, new Walk(device.ScanAsync, _ => true), cancel).ConfigureAwait(false))
             {
                 var files = (walked.Items ?? []).Where(i => i is { IsFolder: false } or { IsLink: true }).ToList();
                 sum = new Measured(sum.Files + files.Count, sum.Folders + 1, sum.Bytes + files.Sum(f => f.Length), sum.Unread + (walked.Items is null ? 1 : 0));
@@ -76,8 +76,6 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
         }
         return sum;
     }
-
-    private static Func<string, Task<IReadOnlyList<Item>?>> Source(Device device) => device.View.FromMemory ? folder => Task.FromResult(device.Memory.Find(folder)) : device.ListAsync;
 
     private async Task<Device> ReadyAsync(string path)
     {

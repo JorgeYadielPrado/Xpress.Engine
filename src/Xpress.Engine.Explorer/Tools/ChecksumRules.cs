@@ -34,7 +34,7 @@ internal static class ChecksumRules
             var (name, value) = Bsd.Match(line) is { Success: true } b ? (b.Groups[1].Value, b.Groups[2].Value)
                 : Plain.Match(line) is { Success: true } p ? (p.Groups[2].Value, p.Groups[1].Value) : ("", "");
             ChecksumKind? kind = value.Length switch { 32 => ChecksumKind.Md5, 40 => ChecksumKind.Sha1, 64 => ChecksumKind.Sha256, 128 => ChecksumKind.Sha512, _ => null };
-            if (kind is { } known) sums.Add((FilePath.Full(Path.Combine(folder, name.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar))), value.ToLowerInvariant(), known));
+            if (kind is { } known) sums.Add((FilePath.Full(FilePath.Join(folder, name.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar))), value.ToLowerInvariant(), known));
         }
         return sums;
     }

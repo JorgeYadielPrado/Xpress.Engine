@@ -12,7 +12,9 @@ internal sealed class FolderComparer(DeviceTable devices)
     public async Task<Comparison> CompareAsync(string left, string right, CompareOptions options, IProgress<OperationProgress>? progress, CancellationToken cancel)
     {
         (left, right) = (FilePath.Full(left), FilePath.Full(right));
-        if (FilePath.IsIn(left, right) || FilePath.IsIn(right, left)) throw new ArgumentException(Texts.Format(TextKey.InsideItself, Path.GetFileName(right)), nameof(right));
+        if (FilePath.IsIn(left, right) || FilePath.IsIn(right, left)) throw new ArgumentException(Texts.Format(TextKey.InsideItself, FilePath.Name(right)), nameof(right));
+        // Donde no se guarda la fecha, la que dice no significa nada.
+        if (!devices.Of(left).Traits.KeepsDate || !devices.Of(right).Traits.KeepsDate) options = options with { IgnoreDates = true };
         List<Difference> all = [];
         List<(int Index, Item Left, Item Right)> toRead = [];
         var open = new Queue<string>([""]);
@@ -28,7 +30,7 @@ internal sealed class FolderComparer(DeviceTable devices)
             }
             foreach (var name in ones.Keys.Union(others.Keys, Paths.Comparer).Order(NaturalOrder.Instance))
             {
-                var path = Path.Combine(folder, name);
+                var path = FilePath.Join(folder, name);
                 Item? one = ones.TryGetValue(name, out var l) ? l : null, other = others.TryGetValue(name, out var r) ? r : null;
                 var kind = one is null ? DifferenceKind.OnlyRight : other is null ? DifferenceKind.OnlyLeft : SyncRules.Kind(l, r, options);
                 if (options.Contents && one is { IsFolder: false } && other is { IsFolder: false } && l.Length == r.Length) toRead.Add((all.Count, l, r));
@@ -68,14 +70,14 @@ internal sealed class FolderComparer(DeviceTable devices)
     /// <summary>Lo que hay en un lado, por nombre. Null si no se puede mirar; la primera, si no se puede, lanza.</summary>
     private async Task<Dictionary<string, Item>?> ListAsync(string root, string folder, CompareOptions options)
     {
-        var path = folder.Length == 0 ? root : Path.Combine(root, folder);
+        var path = folder.Length == 0 ? root : FilePath.Join(root, folder);
         var device = devices.Of(path);
         try
         {
             if (await device.ListAsync(path).ConfigureAwait(false) is { } items)
             {
                 var byName = new Dictionary<string, Item>(Paths.Comparer);
-                foreach (var item in items.Where(i => (options.Hidden || !i.IsHidden) && !Paths.IsEngineFile(i.Path))) byName[Paths.Fold(Path.GetFileName(item.Path))] = item;
+                foreach (var item in items.Where(i => (options.Hidden || !i.IsHidden) && !Paths.IsEngineFile(i.Path))) byName[Paths.Fold(FilePath.Name(item.Path))] = item;
                 return byName;
             }
             // Estaba en la de arriba y ya no: puede que se haya ido el disco entero. No es que esté vacía.

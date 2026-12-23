@@ -11,7 +11,7 @@ internal static class Requested
     {
         var all = Each(paths);
         var asked = all.ToHashSet(Paths.Comparer);
-        return [.. all.Where(p => Path.GetDirectoryName(p) is not { } above || !Paths.IsAt(asked.Contains, above))];
+        return [.. all.Where(p => FilePath.Parent(p) is not { } above || !FilePath.IsInAny(asked, above))];
     }
 
     /// <summary>Las rutas completas, sin repetir.</summary>

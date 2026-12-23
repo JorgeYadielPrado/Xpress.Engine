@@ -23,6 +23,7 @@ internal sealed class FileExplorer : IAsyncDisposable
     private readonly PastePlanner _planner;
     private readonly Paster _paster;
     private readonly DropRemover _remover;
+    private readonly CopySender _sender;
     private readonly OperationList _operations = new();
 
     public FileExplorer(CopyEngine engine, ExplorerOptions? options = null)
@@ -39,7 +40,8 @@ internal sealed class FileExplorer : IAsyncDisposable
         _namer = new Namer(devices, copies, guard);
         _deleter = new Deleter(devices, guard, options.RecycleBin is { } bin ? bin.Recycle : null);
         _planner = new PastePlanner(devices, copies);
-        _paster = new Paster(devices, guard, new CopySender(engine, options.TargetFor), _planner);
+        _sender = new CopySender(engine, options.TargetFor);
+        _paster = new Paster(devices, guard, _sender, _planner);
         _remover = new DropRemover(engine, devices, guard, _deleter);
         Tools = new FileTools(new BatchRenamer(devices, guard), new FolderComparer(devices), new Syncer(_deleter, _paster), new DuplicateFinder(devices, walker), new Checksummer(devices, walker))
         {
@@ -49,6 +51,18 @@ internal sealed class FileExplorer : IAsyncDisposable
 
     /// <summary>Renombrar muchos, comparar e igualar carpetas, repetidos y sumas.</summary>
     public FileTools Tools { get; }
+
+    /// <summary>
+    /// Un aparato que el sistema no enseña como un disco (un celular), por su dirección. Desde ya se mira y se cambia como cualquier otro. Si
+    /// vuelve con otra conexión, se conecta otra vez.
+    /// </summary>
+    /// <param name="driver">Con quién se escribe en él. Sin él no se puede pegar ahí, salvo que ya sea un destino del motor.</param>
+    public void Connect(string root, IFileDevice device, ITargetDriver? driver = null)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (driver is not null) _sender.Connect(root, driver);
+        _devices.Connect(root, device);
+    }
 
     /// <summary>Un panel nuevo en esa carpeta. No la lee hasta que se le pide.</summary>
     public Panel OpenPanel(string folder) => new(_reader, folder);

@@ -46,6 +46,17 @@ public sealed partial class ExplorerArchitectureTests
             .Where(t => t.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Any(c => c.GetParameters().Length > 5)).Select(t => t.Name));
     }
 
+    [Fact]
+    public void Only_file_path_splits_and_joins_paths()
+    {
+        // El sistema no sabe partir una dirección («mtp://…»): «Path» solo vale en un disco de este equipo.
+        var others = Sources("Xpress.Engine.Explorer").Where(f => f.Name != "FilePath.cs" && !f.Name.StartsWith("Devices/Local", StringComparison.Ordinal) && PathUse().IsMatch(f.Text)).Select(f => f.Name);
+        Assert.Empty(others);
+    }
+
+    [GeneratedRegex(@"(?<!\w)Path\.(Combine|Join|GetDirectoryName|GetFileName|GetFullPath|GetRelativePath|GetPathRoot)\(")]
+    private static partial Regex PathUse();
+
     [GeneratedRegex(@"Xpress\.Engine\.Copy\.Next\.\w")]
     private static partial Regex InnerNamespace();
 

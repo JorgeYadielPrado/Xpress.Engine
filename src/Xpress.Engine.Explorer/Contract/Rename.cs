@@ -54,5 +54,5 @@ internal enum NameCase
 internal sealed record RenameStep(string Path, string NewName, string? Problem = null)
 {
     /// <summary>Se queda como está.</summary>
-    public bool IsSame => System.IO.Path.GetFileName(Path) == NewName;
+    public bool IsSame => FilePath.Name(Path) == NewName;
 }

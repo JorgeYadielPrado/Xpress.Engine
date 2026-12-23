@@ -21,8 +21,8 @@ internal sealed class Checksummer(DeviceTable devices, Walker walker)
     public async Task<IReadOnlyList<CheckedFile>> CheckAsync(string list, IProgress<OperationProgress>? progress, CancellationToken cancel)
     {
         list = FilePath.Full(list);
-        var asked = ChecksumRules.Parse(await ReadTextAsync(list, cancel).ConfigureAwait(false), Path.GetDirectoryName(list)!);
-        if (asked.Count == 0) throw new ArgumentException(Texts.Format(TextKey.NotChecksums, Path.GetFileName(list)), nameof(list));
+        var asked = ChecksumRules.Parse(await ReadTextAsync(list, cancel).ConfigureAwait(false), FilePath.Parent(list)!);
+        if (asked.Count == 0) throw new ArgumentException(Texts.Format(TextKey.NotChecksums, FilePath.Name(list)), nameof(list));
         List<(string, long, string?)> files = [];
         foreach (var (path, _, _) in asked) files.Add(await devices.Of(path).CheckAsync(path).ConfigureAwait(false) is { IsFolder: false } i ? (path, i.Length, null) : (path, 0, Gone(path)));
         var sums = await SumAsync(files, i => asked[i].Kind, progress, cancel).ConfigureAwait(false);
@@ -78,5 +78,5 @@ internal sealed class Checksummer(DeviceTable devices, Walker walker)
         return count < bytes.Length ? Encoding.UTF8.GetString(bytes, 0, count) : "";
     }
 
-    private static string Gone(string path) => Texts.Format(TextKey.FileGone, Path.GetFileName(path));
+    private static string Gone(string path) => Texts.Format(TextKey.FileGone, FilePath.Name(path));
 }

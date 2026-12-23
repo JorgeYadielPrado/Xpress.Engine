@@ -23,4 +23,8 @@
   <data name="InsideItself" xml:space="preserve"><value>«{0}» no puede ir dentro de sí misma.</value></data>
   <data name="InvalidRule" xml:space="preserve"><value>La regla no es válida.</value></data>
   <data name="NotChecksums" xml:space="preserve"><value>«{0}» no es una lista de sumas.</value></data>
+  <data name="Busy" xml:space="preserve"><value>El dispositivo está ocupado copiando: podrá verse cuando acabe el fichero.</value></data>
+  <data name="CannotRead" xml:space="preserve"><value>«{0}» no se puede leer: este dispositivo no deja copiar desde él.</value></data>
+  <data name="CannotMove" xml:space="preserve"><value>«{0}» no se movió: este dispositivo no puede cambiar cosas de carpeta.</value></data>
+  <data name="CannotWrite" xml:space="preserve"><value>En este dispositivo no se puede escribir.</value></data>
 </root>

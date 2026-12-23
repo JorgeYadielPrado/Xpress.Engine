@@ -6,11 +6,12 @@ namespace Xpress.Engine.Explorer.Views;
 
 /// <summary>
 /// Lee carpetas por adelantado, para entrar en ellas al momento y saber cuánto ocupan antes. Es lo menos urgente: va de una en una, deja pasar
-/// lo que haya que borrar, y mientras se copia a ese disco va despacio.
+/// lo que haya que borrar, y mientras se copia a ese disco va despacio. Si es un celular, no le pregunta nada hasta que acabe.
 /// </summary>
 internal sealed class Learner(DeviceTable devices, CopyView copies, Walker walker)
 {
     private static readonly TimeSpan WhileCopying = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan WhileBusy = TimeSpan.FromSeconds(1);
 
     /// <param name="levels">Cuántas por debajo de esa.</param>
     public Operation Start(string folder, int levels)
@@ -35,8 +36,28 @@ internal sealed class Learner(DeviceTable devices, CopyView copies, Walker walke
     private async Task<IReadOnlyList<Item>?> ReadAsync(Device device, string folder, CancellationToken cancel)
     {
         if (device.Memory.Find(folder) is { } known) return known;
-        if ((await copies.WritingAsync().ConfigureAwait(false)).Any(root => devices.Of(root) == device)) await Task.Delay(WhileCopying, TimeProvider.System, cancel).ConfigureAwait(false);
+        if (device.Traits.OneThingAtATime) return await WhenIdleAsync(device, folder, cancel).ConfigureAwait(false);
+        if (await IsWritingAsync(device).ConfigureAwait(false)) await Task.Delay(WhileCopying, TimeProvider.System, cancel).ConfigureAwait(false);
         using var turn = await device.TurnAsync(cancel).ConfigureAwait(false);
         return await device.ListAsync(folder).ConfigureAwait(false);
     }
+
+    private async Task<IReadOnlyList<Item>?> WhenIdleAsync(Device device, string folder, CancellationToken cancel)
+    {
+        while (true)
+        {
+            if (!await IsWritingAsync(device).ConfigureAwait(false) && await TryReadAsync(device, folder, cancel).ConfigureAwait(false) is { FromMemory: false } read) return read.Items;
+            await Task.Delay(WhileBusy, TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Null si está ocupado.</summary>
+    private static async Task<Opened?> TryReadAsync(Device device, string folder, CancellationToken cancel)
+    {
+        using var turn = await device.TurnAsync(cancel).ConfigureAwait(false);
+        try { return await device.OpenAsync(folder).ConfigureAwait(false); }
+        catch (BusyException) { return null; }
+    }
+
+    private async Task<bool> IsWritingAsync(Device device) => (await copies.WritingAsync().ConfigureAwait(false)).Any(root => devices.Of(root) == device);
 }

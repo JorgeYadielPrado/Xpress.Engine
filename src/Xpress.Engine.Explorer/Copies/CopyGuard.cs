@@ -18,7 +18,7 @@ internal sealed class CopyGuard(CopyEngine engine)
             foreach (var target in (await engine.SnapshotAsync().ConfigureAwait(false)).Targets.Where(t => t.IsConnected))
             {
                 if (paths.FirstOrDefault(p => FilePath.IsIn(p, target.Root)) is { } over)
-                    throw new InvalidOperationException(Texts.Format(TextKey.TargetInside, Path.GetFileName(over)));
+                    throw new InvalidOperationException(Texts.Format(TextKey.TargetInside, FilePath.Name(over)));
                 List<string> inside = [.. paths.Where(p => FilePath.IsIn(target.Root, p)).Select(p => FilePath.Below(target.Root, p))];
                 if (inside.Count > 0) permit.Add(target.Root, await StartAsync(engine.Target(target.Id), inside, waitForOpen, cancel).ConfigureAwait(false));
             }

@@ -4,15 +4,30 @@ using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Explorer.Changes;
 
-/// <summary>Crear una carpeta y cambiar un nombre. Es un momento: no espera el turno del disco, se hace mientras borra o copia.</summary>
+/// <summary>
+/// Crear una carpeta y cambiar un nombre. Es un momento: no espera el turno del disco, se hace mientras borra o copia. Un aparato que hace una sola
+/// cosa a la vez lo hace al acabar el fichero que sube, antes del siguiente; mientras, los paneles ya lo enseñan.
+/// </summary>
 internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guard)
 {
     public async Task<string> CreateFolderAsync(string parent, string name)
     {
-        var path = Path.Combine(FilePath.Full(parent), Requested.Name(name));
-        var device = await ConnectedAsync(path).ConfigureAwait(false);
+        parent = FilePath.Full(parent);
+        var path = FilePath.Join(parent, Requested.Name(name));
+        var device = devices.Of(path);
+        // Se apunta antes de esperar a nada: quien le cambie el nombre enseguida espera a que esté.
+        var above = device.Edits.CreatedAsync(path);
+        using var pending = device.Edits.Begin(new OpenEdit(EntryEdit.Creating, path));
+        await above.ConfigureAwait(false);
+        await ConnectedAsync(device).ConfigureAwait(false);
+        if (device.Traits.OneThingAtATime)
+        {
+            // Con permiso del motor, para que lo haga entre un fichero y otro. Si el nombre está libre lo mira él: preguntarlo antes sería esperar otro turno.
+            await using (await guard.AskAsync([path], CancellationToken.None).ConfigureAwait(false)) await device.CreateFolderAsync(path).ConfigureAwait(false);
+            return path;
+        }
         // Una que aún no existe se puede tener abierta si le va a llegar algo.
-        if (await device.LookAsync(FilePath.Full(parent)).ConfigureAwait(false) is not { IsFolder: true } && !(await copies.InAsync(FilePath.Full(parent)).ConfigureAwait(false)).IsComing)
+        if (await device.LookAsync(parent).ConfigureAwait(false) is not { IsFolder: true } && !(await copies.InAsync(parent).ConfigureAwait(false)).IsComing)
             throw new DirectoryNotFoundException(Texts.Format(TextKey.FolderGone, parent));
         await FreeAsync(device, path).ConfigureAwait(false);
         await device.CreateFolderAsync(path).ConfigureAwait(false);
@@ -23,25 +38,28 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
     {
         path = FilePath.Full(path);
         name = Requested.Name(name);
-        var device = await ConnectedAsync(path).ConfigureAwait(false);
         Requested.NotWholeDisk(devices, path);
-        var to = Path.Combine(Path.GetDirectoryName(path)!, name);
+        var device = devices.Of(path);
+        using var pending = device.Edits.Begin(new OpenEdit(EntryEdit.Renaming, path, name));
+        await device.Edits.CreatedAsync(path).ConfigureAwait(false);
+        await ConnectedAsync(device).ConfigureAwait(false);
+        var to = FilePath.Join(FilePath.Parent(path)!, name);
         await using var permit = await guard.AskAsync([path, to], CancellationToken.None).ConfigureAwait(false);
         if (await device.CheckAsync(path).ConfigureAwait(false) is not { } item) throw new FileNotFoundException(Texts.Format(TextKey.FileGone, path));
-        if (!Paths.Comparer.Equals(path, to)) await FreeAsync(device, to).ConfigureAwait(false);   // si solo cambian las mayúsculas, es él mismo
+        // Si solo cambian las mayúsculas, es él mismo.
+        if (!Paths.Comparer.Equals(path, to) && !device.Traits.OneThingAtATime) await FreeAsync(device, to).ConfigureAwait(false);
         await device.MoveAsync(item, to).ConfigureAwait(false);
         permit.Renamed(path, to);
         return to;
     }
 
-    private async Task<Device> ConnectedAsync(string path)
+    private static async Task ConnectedAsync(Device device)
     {
-        var device = devices.Of(path);
-        return await device.IsHereAsync().ConfigureAwait(false) ? device : throw new InvalidOperationException(Texts.Format(TextKey.NotConnected));
+        if (!await device.IsHereAsync().ConfigureAwait(false)) throw new InvalidOperationException(Texts.Format(TextKey.NotConnected));
     }
 
     private static async Task FreeAsync(Device device, string path)
     {
-        if (await device.LookAsync(path).ConfigureAwait(false) is not null) throw new IOException(Texts.Format(TextKey.AlreadyExists, Path.GetFileName(path)));
+        if (await device.LookAsync(path).ConfigureAwait(false) is not null) throw new IOException(Texts.Format(TextKey.AlreadyExists, FilePath.Name(path)));
     }
 }

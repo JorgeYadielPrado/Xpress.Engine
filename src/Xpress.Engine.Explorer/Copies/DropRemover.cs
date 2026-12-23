@@ -30,21 +30,25 @@ internal sealed class DropRemover(CopyEngine engine, DeviceTable devices, CopyGu
         List<Entry> same = [], different = [];
         var missing = 0;
         // Dos ficheros de la tirada pueden caer en el mismo sitio («solo ficheros»): basta con que sea uno de ellos.
-        foreach (var folder in places.Files.GroupBy(f => Path.Combine(root, f.Path), Paths.Comparer).GroupBy(f => Path.GetDirectoryName(f.Key)!, Paths.Comparer))
+        foreach (var folder in places.Files.GroupBy(f => FilePath.Join(root, f.Path), Paths.Comparer).GroupBy(f => FilePath.Parent(f.Key)!, Paths.Comparer))
         {
             cancel.ThrowIfCancellationRequested();
-            var there = (await devices.Of(folder.Key).ListAsync(folder.Key).ConfigureAwait(false) ?? []).Where(i => !i.IsFolder).ToDictionary(i => Paths.Fold(i.Path), Paths.Comparer);
+            var device = devices.Of(folder.Key);
+            var there = (await device.ListAsync(folder.Key).ConfigureAwait(false) ?? []).Where(i => !i.IsFolder).ToDictionary(i => Paths.Fold(i.Path), Paths.Comparer);
             foreach (var file in folder)
             {
                 if (!there.TryGetValue(Paths.Fold(file.Key), out var item)) missing++;
                 // Tirado desde el propio destino: ese no lo dejó la tirada, es el original.
-                else (file.All(f => !Paths.Comparer.Equals(f.Source, file.Key)) && file.Any(f => new Stamp(f.Length, f.LastWriteUtc).IsSame(new Stamp(item.Length, item.LastWriteUtc), tolerance)) ? same : different)
+                else (file.All(f => !Paths.Comparer.Equals(f.Source, file.Key)) && file.Any(f => IsSame(f, item, device.Traits.KeepsDate)) ? same : different)
                     .Add(new Entry(item.Path, false, item.Length, item.LastWriteUtc, item.IsHidden));
             }
         }
+        bool IsSame(PlacedFile place, Item item, bool byDate) =>
+            byDate ? new Stamp(place.Length, place.LastWriteUtc).IsSame(new Stamp(item.Length, item.LastWriteUtc), tolerance) : place.Length == item.Length;
+
         var asked = places.Files.Select(f => f.Path).ToHashSet(Paths.Comparer);
-        var work = (await places.Target.WorkAsync().ConfigureAwait(false)).Where(w => w.State != WorkState.Done && asked.Contains(w.Path)).Select(w => new PendingCopy(w.Id, Path.Combine(root, w.Path)));
-        return new RemovalPlan(places.Target.Id, root, Path.Combine(root, places.Folder), same, different, missing, [.. work], [.. places.Unread.Select(u => new ChangeFailure(u.Path, u.Reason))]);
+        var work = (await places.Target.WorkAsync().ConfigureAwait(false)).Where(w => w.State != WorkState.Done && asked.Contains(w.Path)).Select(w => new PendingCopy(w.Id, FilePath.Join(root, w.Path)));
+        return new RemovalPlan(places.Target.Id, root, FilePath.Join(root, places.Folder), same, different, missing, [.. work], [.. places.Unread.Select(u => new ChangeFailure(u.Path, u.Reason))]);
     }
 
     /// <exception cref="InvalidOperationException">De alguno no se puede quitar nada.</exception>

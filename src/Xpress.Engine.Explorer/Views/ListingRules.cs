@@ -13,11 +13,23 @@ internal static class ListingRules
         var entries = Files(items, copies.Files, options.Hidden, fromMemory).ToDictionary(e => e.Path, Paths.Comparer);
         foreach (var inside in copies.Folders)
         {
-            var path = Path.Combine(folder, inside.Name);
+            var path = FilePath.Join(folder, inside.Name);
             entries[path] = (entries.GetValueOrDefault(path) ?? new Entry(path, true, 0, null)) with { Pending = inside.Pending, Failed = inside.Failed };
         }
         var filter = new NameFilter(options.Filter);
         return entries.Values.Where(e => filter.Matches(e.Name));
+    }
+
+    /// <summary>Encima, lo que se ha pedido cambiar y aún no está hecho.</summary>
+    public static IEnumerable<Entry> Edited(string folder, IReadOnlyList<Entry> entries, IReadOnlyList<OpenEdit> edits)
+    {
+        if (edits.Count == 0) return entries;
+        var here = entries.Select(e => e.Path).ToHashSet(Paths.Comparer);
+        var coming = edits.Where(e => e.Kind == EntryEdit.Creating && !here.Contains(e.Path) && FilePath.Parent(e.Path) is { } above && Paths.Comparer.Equals(above, folder));
+        return entries.Select(Mark).Concat(coming.Select(e => new Entry(e.Path, true, 0, null) { Edit = EntryEdit.Creating }));
+
+        Entry Mark(Entry entry) => edits.FirstOrDefault(e => e.Kind == EntryEdit.Deleting ? FilePath.IsIn(e.Path, entry.Path) : e.Kind == EntryEdit.Renaming && Paths.Comparer.Equals(e.Path, entry.Path))
+            is { } edit ? entry with { Edit = edit.Kind, NewName = edit.NewName } : entry;
     }
 
     /// <summary>Cada cosa con el estado de su copia, y después lo que va hacia ahí y aún no está.</summary>
@@ -29,7 +41,7 @@ internal static class ListingRules
         var seen = new HashSet<string>(Paths.Comparer);
         foreach (var item in items)
         {
-            if (item.IsHidden && !hidden || Path.GetFileName(item.Path).Equals(Paths.SessionMarker, StringComparison.OrdinalIgnoreCase)) continue;
+            if (item.IsHidden && !hidden || FilePath.Name(item.Path).Equals(Paths.SessionMarker, StringComparison.OrdinalIgnoreCase)) continue;
             var entry = new Entry(item.Path, item.IsFolder, item.Length, item.LastWriteUtc, item.IsHidden);
             if (!item.IsFolder && Paths.IsEngineFile(item.Path))
             {

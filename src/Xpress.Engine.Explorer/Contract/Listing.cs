@@ -22,6 +22,21 @@ internal enum EntryState
     Partial,
 }
 
+/// <summary>Un cambio pedido que aún no está hecho: un celular ocupado tarda en atenderlo.</summary>
+internal enum EntryEdit
+{
+    None,
+
+    /// <summary>Una carpeta que se va a crear: aún no está.</summary>
+    Creating,
+
+    /// <summary>Va a cambiar de nombre (<see cref="Entry.NewName"/>).</summary>
+    Renaming,
+
+    /// <summary>Se va a borrar, ella o la carpeta en la que está.</summary>
+    Deleting,
+}
+
 /// <summary>Un fichero o una carpeta.</summary>
 /// <param name="Path">Su ruta completa.</param>
 /// <param name="Length">Lo que ocupa (0 en una carpeta).</param>
@@ -37,7 +52,13 @@ internal enum EntryState
 internal sealed record Entry(string Path, bool IsFolder, long Length, DateTime? LastWriteUtc, bool IsHidden = false,
     EntryState State = EntryState.None, double Progress = 0, int Pending = 0, int Failed = 0, int? Items = null, long? Size = null, bool IsSkipped = false)
 {
-    public string Name => System.IO.Path.GetFileName(Path);
+    public string Name => FilePath.Name(Path);
+
+    /// <summary>Lo que se ha pedido hacerle y aún no está hecho.</summary>
+    public EntryEdit Edit { get; init; }
+
+    /// <summary>El nombre que tendrá.</summary>
+    public string? NewName { get; init; }
 }
 
 /// <summary>Una carpeta, para enseñarla.</summary>

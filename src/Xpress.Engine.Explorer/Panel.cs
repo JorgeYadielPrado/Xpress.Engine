@@ -30,7 +30,7 @@ internal sealed class Panel
     public bool CanGoForward { get { lock (_sync) return _forward.Count > 0; } }
 
     /// <summary>La carpeta que lo contiene. Null en la raíz.</summary>
-    public string? Parent => Path.GetDirectoryName(Folder);
+    public string? Parent => _reader.Above(Folder);
 
     /// <summary>Vuelve a leer donde está.</summary>
     public Task<Listing> RefreshAsync() => _reader.ListAsync(Folder, Options);

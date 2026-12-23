@@ -21,24 +21,24 @@ internal sealed class FolderMemory(string root, int maxFolders)
         public (long Files, List<string> Folders) Inside =>
             _inside ??= (Items.Where(i => !i.IsFolder).Sum(i => i.Length), [.. Items.Where(i => i is { IsFolder: true, IsLink: false }).Select(i => i.Path)]);
 
-        public Item? Find(string path) => ByName().TryGetValue(Path.GetFileName(path), out var item) ? item : null;
+        public Item? Find(string path) => ByName().TryGetValue(FilePath.Name(path), out var item) ? item : null;
 
         public void Put(Item item)
         {
-            ByName()[Path.GetFileName(item.Path)] = item;
+            ByName()[FilePath.Name(item.Path)] = item;
             _inside = null;
         }
 
         public void Remove(string path)
         {
-            if (ByName().Remove(Path.GetFileName(path))) _inside = null;
+            if (ByName().Remove(FilePath.Name(path))) _inside = null;
         }
 
         private Dictionary<string, Item> ByName()
         {
             if (_byName is not null) return _byName;
             _byName = new Dictionary<string, Item>(items.Count, Paths.Comparer);
-            foreach (var item in items) _byName[Path.GetFileName(item.Path)] = item;
+            foreach (var item in items) _byName[FilePath.Name(item.Path)] = item;
             return _byName;
         }
     }
@@ -69,7 +69,7 @@ internal sealed class FolderMemory(string root, int maxFolders)
         item = null;
         lock (_sync)
         {
-            if (Path.GetDirectoryName(path) is not { } parent || !_folders.TryGetValue(parent, out var folder)) return false;
+            if (FilePath.Parent(path) is not { } parent || !_folders.TryGetValue(parent, out var folder)) return false;
             item = folder.Find(path);
             return true;
         }
@@ -120,7 +120,7 @@ internal sealed class FolderMemory(string root, int maxFolders)
     {
         lock (_sync)
         {
-            for (var path = item.Path; Path.GetDirectoryName(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
+            for (var path = item.Path; FilePath.Parent(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
             {
                 Touch(parent);
                 if (!_folders.TryGetValue(parent, out var folder)) continue;
@@ -136,7 +136,7 @@ internal sealed class FolderMemory(string root, int maxFolders)
     {
         lock (_sync)
         {
-            if (Path.GetDirectoryName(path) is { } parent)
+            if (FilePath.Parent(path) is { } parent)
             {
                 Touch(parent);
                 if (_folders.TryGetValue(parent, out var folder)) folder.Remove(path);

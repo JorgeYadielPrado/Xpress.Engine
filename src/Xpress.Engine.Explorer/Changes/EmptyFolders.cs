@@ -37,11 +37,11 @@ internal sealed class EmptyFolders(CopyGuard guard)
     {
         var folders = new HashSet<string>(Paths.Comparer);
         foreach (var path in deleted)
-            for (var folder = Path.GetDirectoryName(path); folder is not null && FilePath.IsIn(upTo, folder) && !Paths.Comparer.Equals(upTo, folder);
-                 folder = Path.GetDirectoryName(folder))
+            for (var folder = FilePath.Parent(path); folder is not null && FilePath.IsIn(upTo, folder) && !Paths.Comparer.Equals(upTo, folder);
+                 folder = FilePath.Parent(folder))
                 if (!folders.Add(folder)) break;   // ya se subió por aquí
         return folders.OrderByDescending(f => f.Length);
     }
 
-    private static bool IsJunk(Item item) => item.IsHidden || Path.GetFileName(item.Path).StartsWith('.');
+    private static bool IsJunk(Item item) => item.IsHidden || FilePath.Name(item.Path).StartsWith('.');
 }

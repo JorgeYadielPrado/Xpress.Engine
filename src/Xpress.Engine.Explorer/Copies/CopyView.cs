@@ -82,7 +82,7 @@ internal sealed class CopyView(CopyEngine engine)
         {
             if (StateOf(item.State) is not { } state) continue;
             var progress = running.TryGetValue(item.Id, out var r) && r.Length > 0 ? Math.Clamp((double)r.Written / r.Length, 0, 1) : 0;
-            yield return new CopyAt(Path.Combine(target.Root, item.Path), item.Length, state, progress);
+            yield return new CopyAt(FilePath.Join(target.Root, item.Path), item.Length, state, progress);
         }
     }
 

@@ -35,7 +35,7 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
     {
         path = FilePath.Full(path);
         var device = devices.Of(path);
-        if (Path.GetDirectoryName(path) is not { } folder) return new Entry(path, true, 0, null);
+        if (Above(path) is not { } folder) return new Entry(path, true, 0, null);
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await watch.CatchUpAsync().ConfigureAwait(false);
         IReadOnlyList<Item> items = await device.LookAsync(path).ConfigureAwait(false) is { } item ? [item] : [];
@@ -43,9 +43,13 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
         return ToListing(device, folder, opened, coming, new ViewOptions { Hidden = true, Skipped = true }).Entries.FirstOrDefault(e => Paths.Comparer.Equals(e.Path, path));
     }
 
+    /// <summary>La carpeta que lo contiene. Null si no hay más arriba.</summary>
+    public string? Above(string path) => devices.Above(path);
+
     private static Listing ToListing(Device device, string folder, Opened opened, CopiesIn coming, ViewOptions options)
     {
         var entries = ListingRules.Merge(folder, opened.Items ?? [], coming, options, opened.FromMemory).Select(e => Known(device, e)).ToList();
+        entries = [.. ListingRules.Edited(folder, entries, device.Edits.All)];
         // Dentro de una que se salta se entró a propósito: ahí se ve todo. Y nunca se esconde lo que se está copiando.
         var hides = device.View.HideSkipped && !options.Skipped && !device.IsSkipped(folder);
         var hidden = hides ? entries.RemoveAll(e => e is { IsSkipped: true, Pending: 0 }) : 0;

@@ -12,7 +12,7 @@ internal sealed class Content(Device device, DeviceCalls calls, Stream stream) :
     public async Task<int> ReadAsync(byte[] into, CancellationToken cancel)
     {
         using var turn = await device.TurnAsync(cancel).ConfigureAwait(false);
-        return await calls.AskAsync(() => stream.ReadAtLeast(into, into.Length, throwOnEndOfStream: false)).ConfigureAwait(false);
+        return await calls.AskPatientlyAsync(() => stream.ReadAtLeast(into, into.Length, throwOnEndOfStream: false)).ConfigureAwait(false);
     }
 
     public void Dispose() => stream.Dispose();

@@ -22,7 +22,7 @@ internal sealed class RenameRules
         {
             if (rule.Find is { Length: > 0 } find)
                 _find = new Regex(rule.IsRegex ? find : Regex.Escape(find), RegexOptions.CultureInvariant | (rule.MatchCase ? 0 : RegexOptions.IgnoreCase), RegexLimit);
-            Fill("", default, 0);
+            Fill("", new Item("", false, 0, default, false), 0);
         }
         catch (Exception e) when (e is ArgumentException or FormatException)
         {
@@ -33,7 +33,7 @@ internal sealed class RenameRules
     /// <param name="index">Qué lugar ocupa en la lista, desde 0.</param>
     public string NameOf(Item item, int index)
     {
-        var name = Path.GetFileName(item.Path);
+        var name = FilePath.Name(item.Path);
         var extension = ExtensionOf(name, item.IsFolder);
         var stem = name[..^extension.Length];
         if (_find is not null) stem = _rule.IsRegex ? _find.Replace(stem, _rule.Replace) : _find.Replace(stem, _ => _rule.Replace);
@@ -52,7 +52,7 @@ internal sealed class RenameRules
         {
             "n" => (_rule.Start + (long)index * _rule.Step).ToString(format, CultureInfo.InvariantCulture),
             "date" => item.LastWriteUtc.ToLocalTime().ToString(format.Length > 0 ? format : "yyyy-MM-dd", CultureInfo.InvariantCulture),
-            "folder" => Path.GetFileName(Path.GetDirectoryName(item.Path) ?? ""),
+            "folder" => FilePath.Name(FilePath.Parent(item.Path) ?? ""),
             _ => name,
         };
     });
