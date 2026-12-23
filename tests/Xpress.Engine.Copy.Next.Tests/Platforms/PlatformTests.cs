@@ -23,6 +23,15 @@ public sealed class PlatformTests
         Assert.StartsWith(Path.TrimEndingDirectorySeparator(root), path, Platform.Current.PathComparison);
     }
 
+    [Fact]
+    public void The_space_of_a_disk_is_known()
+    {
+        var space = Platform.Current.SpaceOf(Path.GetTempPath());
+        Assert.NotNull(space);
+        Assert.InRange(space.Value.Free, 1, space.Value.Total);
+        Assert.Null(Platform.Current.SpaceOf(OperatingSystem.IsWindows() ? @"Q:\xpress-no-está" : "/xpress-no-está/a"));
+    }
+
     // Sin él, lo de un disco sin montar pasaría por ser del disco del sistema, que sí está: «no existe» en vez de esperarlo.
     [Fact]
     public void A_disk_that_is_not_mounted_is_still_a_disk()

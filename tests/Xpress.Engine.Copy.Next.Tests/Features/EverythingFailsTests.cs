@@ -118,9 +118,9 @@ public sealed class EverythingFailsTests
             };
         }
 
-        public bool RootExists(string root) => !Away.ContainsKey(root) && SystemDevices.Instance.RootExists(root);
-        public bool Responds(string root) => !Away.ContainsKey(root) && SystemDevices.Instance.Responds(root);
-        public long? FreeSpace(string root) => Away.ContainsKey(root) ? null : SystemDevices.Instance.FreeSpace(root);
+        public bool RootExists(string root) => !Away.ContainsKey(root) && Disks.Presence.RootExists(root);
+        public bool Responds(string root) => !Away.ContainsKey(root) && Disks.Presence.Responds(root);
+        public long? FreeSpace(string root) => Away.ContainsKey(root) ? null : Disks.Presence.FreeSpace(root);
     }
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)

@@ -4,10 +4,10 @@ namespace Xpress.Engine.Copy.Next.Platforms;
 /// Lo que cambia de un sistema a otro. Cada sistema lo implementa en su carpeta
 /// (<c>Platforms/Windows</c>, <c>Platforms/MacOS</c>, <c>Platforms/Linux</c>); fuera de
 /// <c>Platforms/</c> nadie pregunta en qué sistema corre. Cada pieza recibe solo la parte que usa
-/// (<see cref="IDiskFiles"/>, <see cref="IIoErrors"/>, <see cref="IVolumes"/>, <see cref="IMemoryProbe"/>, <see cref="IKeepAwake"/>,
+/// (<see cref="IDiskFiles"/>, <see cref="IIoErrors"/>, <see cref="IDiskSpace"/>, <see cref="IVolumes"/>, <see cref="IMemoryProbe"/>, <see cref="IKeepAwake"/>,
 /// <see cref="IPages"/>).
 /// </summary>
-internal interface IPlatform : IDiskFiles, IIoErrors, IVolumes, IMemoryProbe, IKeepAwake, IPages
+internal interface IPlatform : IDiskFiles, IIoErrors, IDiskSpace, IVolumes, IMemoryProbe, IKeepAwake, IPages
 {
     /// <summary>Cómo se comparan las rutas: sin distinguir mayúsculas donde el sistema no las distingue.</summary>
     StringComparer PathComparer { get; }

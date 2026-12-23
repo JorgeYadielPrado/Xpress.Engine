@@ -17,7 +17,7 @@ public sealed class KnowTests
     /// <summary>El disco de verdad, contando las carpetas que se le piden.</summary>
     private sealed class CountedDisk(string root, IFileEditor editor) : IFileDevice
     {
-        private readonly LocalDisk _disk = new(root, editor);
+        private readonly LocalDisk _disk = new(root, editor, _ => null);
         public int Reads;
 
         public bool IsHere() => _disk.IsHere();

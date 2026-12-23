@@ -14,7 +14,7 @@ internal sealed class NewEngine : IEngineUnderTest
             Memory = setup.Memory?.FreeRam is { } free ? new FixedFreeRam(free) : null,
             RecycleBin = setup.RecycleBin is { } bin ? new Bin(bin) : null,
             Throttle = setup.Tap is { } tap ? new Tapped(tap, id => _roots.GetValueOrDefault(id, "")) : null,
-            Devices = setup.Unplugged is null && setup.FreeSpace is null ? null : new Simulated(setup.Unplugged ?? (_ => false), setup.FreeSpace ?? SystemDevices.Instance.FreeSpace),
+            Devices = setup.Unplugged is null && setup.FreeSpace is null ? null : new Simulated(setup.Unplugged ?? (_ => false), setup.FreeSpace ?? Disks.Presence.FreeSpace),
         };
         var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
         if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
@@ -356,9 +356,9 @@ internal sealed class NewEngine : IEngineUnderTest
     {
         public long? FreeSpace(string root) => freeSpace(root);
 
-        public bool RootExists(string root) => !unplugged(root) && SystemDevices.Instance.RootExists(root);
+        public bool RootExists(string root) => !unplugged(root) && Disks.Presence.RootExists(root);
 
-        public bool Responds(string root) => !unplugged(root) && SystemDevices.Instance.Responds(root);
+        public bool Responds(string root) => !unplugged(root) && Disks.Presence.Responds(root);
     }
 
     private sealed class MappedVolume(Func<string, string> of) : IVolumes

@@ -68,6 +68,14 @@ internal sealed class WindowsPlatform : IPlatform
 
     public string RootOf(string fullPath) => Path.GetPathRoot(fullPath) ?? fullPath;
 
+    /// <summary>Preguntado a Windows y no con DriveInfo, que solo admite letras: vale también para uno sin letra y para una carpeta de red.</summary>
+    public DiskSpace? SpaceOf(string folder) =>
+        GetDiskFreeSpaceEx(Path.EndsInDirectorySeparator(folder) ? folder : folder + '\\', out var free, out var total, out _) ? new DiskSpace(free, total) : null;
+
+    [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceEx(string folder, out long free, out long total, out long totalFree);
+
     public IDisposable? Start(string reason) => WindowsKeepAwake.Start(reason);
 
     public nint TakePages(int length) => WindowsPages.Take(length);

@@ -27,9 +27,9 @@ public sealed class KeepAwakeTests
     private sealed class Away : IDeviceProbe
     {
         public volatile string? Root;
-        public bool RootExists(string root) => root != Root && SystemDevices.Instance.RootExists(root);
-        public bool Responds(string root) => root != Root && SystemDevices.Instance.Responds(root);
-        public long? FreeSpace(string root) => SystemDevices.Instance.FreeSpace(root);
+        public bool RootExists(string root) => root != Root && Disks.Presence.RootExists(root);
+        public bool Responds(string root) => root != Root && Disks.Presence.Responds(root);
+        public long? FreeSpace(string root) => Disks.Presence.FreeSpace(root);
     }
 
     [Fact]

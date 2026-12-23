@@ -1,3 +1,5 @@
+using Xpress.Engine.Copy.Next.Platforms;
+
 namespace Xpress.Engine.Copy.Next;
 
 /// <summary>
@@ -21,24 +23,11 @@ internal interface IDeviceProbe
 }
 
 /// <summary>La sonda de serie: el sistema de ficheros.</summary>
-internal sealed class SystemDevices : IDeviceProbe
+internal sealed class SystemDevices(IDiskSpace disks) : IDeviceProbe
 {
-    public static SystemDevices Instance { get; } = new();
-
-    private SystemDevices()
-    {
-    }
-
     public bool RootExists(string root) => Directory.Exists(root);
 
-    public long? FreeSpace(string root)
-    {
-        try { return new DriveInfo(root).AvailableFreeSpace; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null;   // una carpeta de red en Windows, o un disco que se va: no se sabe
-        }
-    }
+    public long? FreeSpace(string root) => disks.SpaceOf(root)?.Free;
 
     public bool Responds(string root)
     {

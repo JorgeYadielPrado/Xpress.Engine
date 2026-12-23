@@ -193,6 +193,9 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>En qué disco está una ruta completa: su raíz, como en <see cref="Reader"/>. El de uno que no está es donde se montaría.</summary>
     public string VolumeOf(string path) => _parts.Volumes.RootOf(path);
 
+    /// <summary>Lo que mide y le queda al disco de esa ruta. Null si no se sabe.</summary>
+    public DiskSpace? SpaceOf(string path) => _parts.Space.SpaceOf(path);
+
     /// <summary>
     /// Mover y borrar en el disco de esa ruta, con las rarezas de cada uno ya resueltas (en exFAT, un Mac no borra un nombre con acentos
     /// por el que él mismo lista). Null si ese aparato no se deja. No avisa a nadie: en un destino, dentro de <see cref="CopyTarget.ChangeAsync"/>.

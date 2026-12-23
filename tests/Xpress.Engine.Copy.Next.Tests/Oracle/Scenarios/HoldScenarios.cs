@@ -37,9 +37,9 @@ public sealed class HoldScenarios
             _written.AddOrUpdate(target, size, (_, before) => before + size);
         }
 
-        public bool RootExists(string root) => root != Away && SystemDevices.Instance.RootExists(root);
-        public bool Responds(string root) => root != Away && SystemDevices.Instance.Responds(root);
-        public long? FreeSpace(string root) => SystemDevices.Instance.FreeSpace(root);
+        public bool RootExists(string root) => root != Away && Disks.Presence.RootExists(root);
+        public bool Responds(string root) => root != Away && Disks.Presence.Responds(root);
+        public long? FreeSpace(string root) => Disks.Presence.FreeSpace(root);
     }
 
     private static CopyEngine Create(Counted io, long? ram = null, TimeSpan? stall = null) => CopyEngine.Create(new EngineOptions

@@ -55,9 +55,9 @@ public sealed class NeverFallsScenarios
     private sealed class BadProbe : IDeviceProbe, IMemoryProbe
     {
         public volatile bool Broken;
-        public bool RootExists(string root) => Broken ? throw new InvalidOperationException("raro") : SystemDevices.Instance.RootExists(root);
+        public bool RootExists(string root) => Broken ? throw new InvalidOperationException("raro") : Disks.Presence.RootExists(root);
         public bool Responds(string root) => RootExists(root);
-        public long? FreeSpace(string root) => RootExists(root) ? SystemDevices.Instance.FreeSpace(root) : null;
+        public long? FreeSpace(string root) => RootExists(root) ? Disks.Presence.FreeSpace(root) : null;
         public long? AvailableRam() => Broken ? throw new InvalidOperationException("raro") : null;
     }
 

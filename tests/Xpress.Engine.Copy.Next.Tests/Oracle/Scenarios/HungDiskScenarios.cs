@@ -38,9 +38,9 @@ public sealed class HungDiskScenarios
             _wake.Wait();
         }
 
-        public bool RootExists(string root) { Ask(root); return SystemDevices.Instance.RootExists(root); }
-        public bool Responds(string root) { Ask(root); return SystemDevices.Instance.Responds(root); }
-        public long? FreeSpace(string root) { Ask(root); return SystemDevices.Instance.FreeSpace(root); }
+        public bool RootExists(string root) { Ask(root); return Disks.Presence.RootExists(root); }
+        public bool Responds(string root) { Ask(root); return Disks.Presence.Responds(root); }
+        public long? FreeSpace(string root) { Ask(root); return Disks.Presence.FreeSpace(root); }
 
         public void Answer() { _answer.TrySetResult(); _wake.Set(); }
     }
@@ -163,8 +163,8 @@ public sealed class HungDiskScenarios
 
     private sealed class SlowRoom : IDeviceProbe
     {
-        public bool RootExists(string root) => SystemDevices.Instance.RootExists(root);
-        public bool Responds(string root) => SystemDevices.Instance.Responds(root);
+        public bool RootExists(string root) => Disks.Presence.RootExists(root);
+        public bool Responds(string root) => Disks.Presence.Responds(root);
         public long? FreeSpace(string root)
         {
             Thread.Sleep(300);

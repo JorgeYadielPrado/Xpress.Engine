@@ -31,7 +31,7 @@ internal sealed class FileExplorer : IAsyncDisposable
     private readonly OperationList _operations = new();
 
     public FileExplorer(CopyEngine engine, ExplorerOptions? options = null)
-        : this(engine, options ??= new ExplorerOptions(), new DeviceTable(engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, engine.TreeAt(root)!)), options)) { }
+        : this(engine, options ??= new ExplorerOptions(), new DeviceTable(engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, engine.TreeAt(root)!), engine.SpaceOf), options)) { }
 
     internal FileExplorer(CopyEngine engine, ExplorerOptions options, DeviceTable devices)
     {

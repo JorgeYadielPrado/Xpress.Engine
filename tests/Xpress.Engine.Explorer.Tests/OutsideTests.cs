@@ -268,7 +268,7 @@ public sealed class OutsideTests(ITestOutputHelper output)
         await using var kit = new Kit(null, ("A/B/x.bin", 1));
         var (inside, memory) = (kit.At("A", "B"), new Devices.FolderMemory(kit.Disk.Path, 100));
         foreach (var folder in new[] { kit.Disk.Path, kit.At("A"), inside })
-            memory.End(memory.Begin(folder), new Devices.LocalDisk(kit.Disk.Path, new Devices.LocalEditor(kit.Disk.Path, kit.Engine.TreeAt(kit.Disk.Path)!)).List(folder));
+            memory.End(memory.Begin(folder), new Devices.LocalDisk(kit.Disk.Path, new Devices.LocalEditor(kit.Disk.Path, kit.Engine.TreeAt(kit.Disk.Path)!), _ => null).List(folder));
         Assert.Equal([kit.Disk.Path, kit.At("A"), inside], memory.Forget(kit.Disk.Path));
         Assert.False(memory.Knows(inside));
     }

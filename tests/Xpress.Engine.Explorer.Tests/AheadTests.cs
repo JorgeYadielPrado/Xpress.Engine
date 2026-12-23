@@ -19,7 +19,7 @@ public sealed class AheadTests
             Disk.File("Sistema/X/f.bin", 10);
             Engine = TestDisk.Engine(Disk, Memory);
             var options = new ExplorerOptions { Views = views, TypeOf = root => root == Memory.Path ? DeviceType.Memory : DeviceType.Disk };
-            Explorer = new FileExplorer(Engine, options, new DeviceTable(Engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, Engine.TreeAt(root)!)), options));
+            Explorer = new FileExplorer(Engine, options, new DeviceTable(Engine.VolumeOf, root => new LocalDisk(root, new LocalEditor(root, Engine.TreeAt(root)!), Engine.SpaceOf), options));
         }
 
         public TempDir Disk { get; } = new("disk");

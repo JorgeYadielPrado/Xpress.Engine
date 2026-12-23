@@ -51,6 +51,7 @@ internal sealed class Composition
     public required DeviceCatalog Devices { get; init; }
     public required SourceFinder Finder { get; init; }
     public required IVolumes Volumes { get; init; }
+    public required IDiskSpace Space { get; init; }
     public required SyncPreview Preview { get; init; }
     public required DropPlacer Placer { get; init; }
     public required DiskCheck Disk { get; init; }
@@ -84,7 +85,7 @@ internal sealed class Composition
 
         new MemoryFeature(memory).Register(routes);
         new IdleRam().Register(routes);
-        var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? SystemDevices.Instance));
+        var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? new SystemDevices(platform)));
         var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter(), new MomentaryPause(inbox));
         var targets = new TargetRegistry();
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
@@ -173,6 +174,7 @@ internal sealed class Composition
             Devices = devices,
             Finder = finder,
             Volumes = volumes,
+            Space = platform,
             Preview = new SyncPreview(probes, scanner, devices, options.CopyEmptyFiles, language),
             Placer = new DropPlacer(inbox, scanner, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),

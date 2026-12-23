@@ -1,9 +1,10 @@
 using System.IO.Enumeration;
+using Xpress.Engine.Copy.Next;
 
 namespace Xpress.Engine.Explorer.Devices;
 
 /// <summary>Un volumen de este equipo: un disco, una memoria, un recurso de red montado.</summary>
-internal sealed class LocalDisk(string root, IFileEditor editor) : IFileDevice
+internal sealed class LocalDisk(string root, IFileEditor editor, Func<string, DiskSpace?> spaceOf) : IFileDevice
 {
     public IFileEditor Editor => editor;
 
@@ -30,18 +31,7 @@ internal sealed class LocalDisk(string root, IFileEditor editor) : IFileDevice
     // Aunque otro lo tenga abierto para escribir: solo se mira.
     public Stream Open(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.SequentialScan);
 
-    public Space? Space()
-    {
-        try
-        {
-            var drive = new DriveInfo(root);
-            return new Space(drive.AvailableFreeSpace, drive.TotalSize);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null;   // un recurso de red puede no decirlo
-        }
-    }
+    public Space? Space() => spaceOf(root) is { } space ? new Space(space.Free, space.Total) : null;
 
     private static FileSystemEnumerable<Item> Read(string folder) =>
         new(folder, ToItem, new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false });   // lo oculto se decide al enseñarlo
