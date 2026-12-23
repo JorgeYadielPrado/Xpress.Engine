@@ -86,7 +86,10 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         stop.ThrowIfCancellationRequested();
         if (!isThere)
         {
-            progress.Failures.Enqueue(new ScanFailure(thrown, ReasonCode.SourceMissing, null));
+            var disk = volumes.RootOf(thrown);
+            var away = devices.At(disk).Presence.RootExists(disk) ? null : disk;
+            stop.ThrowIfCancellationRequested();
+            progress.Failures.Enqueue(new ScanFailure(thrown, ReasonCode.SourceMissing, null, away));
             progress.Done[thrown] = true;
             return;
         }

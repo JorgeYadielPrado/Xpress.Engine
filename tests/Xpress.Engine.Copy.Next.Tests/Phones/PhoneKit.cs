@@ -58,9 +58,11 @@ internal static class PhoneKit
     public static ConcurrentQueue<CopyEvent> Log(CopyEngine engine)
     {
         var log = new ConcurrentQueue<CopyEvent>();
+        var events = engine.Events.GetAsyncEnumerator(Ct);
+        var next = events.MoveNextAsync().AsTask();   // apuntado ya, antes de volver
         _ = Task.Run(async () =>
         {
-            await foreach (var e in engine.Events) log.Enqueue(e);
+            for (; await next; next = events.MoveNextAsync().AsTask()) log.Enqueue(events.Current);
         }, Ct);
         return log;
     }

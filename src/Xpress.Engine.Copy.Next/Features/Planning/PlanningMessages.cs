@@ -18,7 +18,14 @@ internal sealed record Placement(TargetId Target, string Relative, string Destin
 internal sealed record ScannedFile(SourceFile Source, IReadOnlyList<Placement> Placements);
 
 /// <summary>Algo tirado que no se pudo recorrer.</summary>
-internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail);
+/// <param name="Away">El disco en el que está, que no responde: no es que no exista, y se espera a que vuelva.</param>
+internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail, string? Away = null);
+
+/// <summary>Empieza un recorrido de lo tirado (<paramref name="Drop"/>). Acaba con su último lote en la cola.</summary>
+internal sealed record ScanOpened(JobId Job, long Scan, IFact Drop) : IFact;
+
+/// <summary>Lo tirado está en un disco de origen que no está: hace falta que vuelva. O ya no hace falta.</summary>
+internal sealed record SourceWanted(string Volume, bool IsWanted) : IFact;
 
 /// <summary>Una carpeta tirada y su volumen.</summary>
 internal sealed record ScannedFolder(string Path, string Volume);

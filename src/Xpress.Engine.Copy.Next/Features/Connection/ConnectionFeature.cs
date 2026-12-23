@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Jobs;
 using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Targets;
 using Xpress.Engine.Copy.Next.Features.Transfers;
@@ -44,6 +45,11 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         {
             if (targets.Find(c.Target) is { } target && DevicePath.IsInside(target.Device.Root, c.Part))
                 target.Watch.Leftovers.Add(DevicePath.Relative(target.Device.Root, c.Part));
+        });
+        // Desde que se le tira algo: si todo se cae antes de su primer fichero, al volver se le reconoce por ella.
+        routes.Fact<PathsToPlan>((f, turn) =>
+        {
+            foreach (var id in f.Targets.Distinct()) EnsureMarker(id, turn);
         });
         routes.Fact<TransfersQueued>((f, turn) =>
         {

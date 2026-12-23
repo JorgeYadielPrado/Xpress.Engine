@@ -23,6 +23,17 @@ public sealed class PlatformTests
         Assert.StartsWith(Path.TrimEndingDirectorySeparator(root), path, Platform.Current.PathComparison);
     }
 
+    // Sin él, lo de un disco sin montar pasaría por ser del disco del sistema, que sí está: «no existe» en vez de esperarlo.
+    [Fact]
+    public void A_disk_that_is_not_mounted_is_still_a_disk()
+    {
+        var disk = OperatingSystem.IsWindows() ? @"Q:\" : OperatingSystem.IsMacOS() ? "/Volumes/xpress-no-montado" : "/mnt/xpress-no-montado";
+        if (Directory.Exists(disk)) return;
+        Assert.Equal(disk, Platform.Current.RootOf(Path.Combine(disk, "Show", "a.bin")));
+        Assert.Equal(disk, Platform.Current.RootOf(disk));
+        if (OperatingSystem.IsMacOS()) Assert.Equal("/", Platform.Current.RootOf("/Volumes"));
+    }
+
     [Fact]
     public void Flushing_a_written_file_works()
     {

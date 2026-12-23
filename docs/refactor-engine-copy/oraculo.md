@@ -828,7 +828,7 @@ sistema; en Windows y Linux, sin probar en un equipo real).
 - **Lo tirado sin recorrer también se apunta** (`SavedSession.Drops`, `UnplannedDrops`), con sus destinos, su estructura y sus opciones;
   en el viejo se pierde sin decirlo. Al volver se recorre otra vez, y lo que ya estaba o iba en camino no se repite. Por eso
   `RestoreAsync` da varias tiradas: la de lo que faltaba y una por cada cosa sin recorrer. Lo cancelado no vuelve.
-- **Límite:** si al volver no está el disco de algo sin recorrer, falla y se dice («no existe»). Lo que ya estaba en la cola sí lo espera.
+- Si al volver no está el disco de algo sin recorrer, se espera a que vuelva («El disco de lo tirado no está», más abajo).
 
 ## Todo falla a la vez (22-12-2026; solo el nuevo)
 
@@ -911,3 +911,13 @@ corta a mitad (`NewEngineNetworkTests`, en `Host.Tests`). Compartido o aislado, 
 
 Dos arreglos en ese driver, que valen ya para la app de hoy: **si el equipo no contesta, no se sabe si el disco es uno que vuelve** (antes
 entraba como nuevo y se perdía su sesión); y un corte a mitad de un fichero se dice como desconexión, no como fallo del fichero.
+
+## El disco de lo tirado no está (22-12-2026; solo el nuevo)
+
+Tras un reinicio, un disco externo puede montarse después de que la app se abra. En el viejo, lo tirado que no se llegó a recorrer falla
+con «no existe». Aquí se espera a que vuelva, sin límite, y se recorre entonces; lo de los demás discos sigue. Vale igual para algo que se
+tira. Un espejo no toca nada hasta ver el origen entero. Si el disco sí está y el fichero no, falla como siempre. `MissingSourceTests`.
+
+- El volumen de una ruta de un disco sin montar es donde se montaría (`/Volumes/X`), no el del sistema (`UnixVolumes`).
+- **La marca de sesión se deja al tirar**, no con el primer fichero en la cola: sin ella, un destino nuevo no se reconocía al volver si todo
+  se caía antes de copiar nada. Lo encontró esa prueba.

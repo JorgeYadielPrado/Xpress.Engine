@@ -11,33 +11,30 @@ namespace Xpress.Engine.Copy.Next.Features.Planning;
 /// </summary>
 internal sealed class UnplannedDrops
 {
-    // Por tirada, en el orden en que se pidió: así acaban también.
-    private readonly Dictionary<JobId, Queue<IFact>> _waiting = [];
+    // Por tirada, cada recorrido suyo.
+    private readonly Dictionary<JobId, SortedDictionary<long, IFact>> _waiting = [];
 
     public void Register(Routes routes)
     {
-        routes.Fact<PathsToPlan>((f, _) => Add(f.Id, f));
-        routes.Fact<FixedToPlan>((f, _) => Add(f.Id, f));
+        routes.Fact<ScanOpened>((f, _) =>
+        {
+            if (!_waiting.TryGetValue(f.Job, out var drops)) _waiting[f.Job] = drops = [];
+            drops[f.Scan] = f.Drop;
+        });
         routes.Fact<FilesTaken>((f, _) =>
         {
-            if (f.Last && _waiting.TryGetValue(f.Job, out var drops) && drops.TryDequeue(out var _) && drops.Count == 0) _waiting.Remove(f.Job);
+            if (f.Last && _waiting.TryGetValue(f.Job, out var drops) && drops.Remove(f.Scan) && drops.Count == 0) _waiting.Remove(f.Job);
         });
         routes.Fact<JobCancelled>((f, _) => _waiting.Remove(f.Job));
         routes.Fact<JobEnded>((f, _) => _waiting.Remove(f.Id));
         routes.Fact<Collecting>((f, _) =>
         {
-            foreach (var drop in _waiting.OrderBy(w => w.Key.Value).SelectMany(w => w.Value))
+            foreach (var drop in _waiting.OrderBy(w => w.Key.Value).SelectMany(w => w.Value.Values))
             {
                 if (drop is PathsToPlan paths) f.Draft.Drops.Add(new DraftDrop(paths.Paths, [.. paths.Targets.Distinct().Select(t => (t, paths.Options.StructureFor(t)))], paths.Options));
                 else if (drop is FixedToPlan files) Collect(files, f.Draft);
             }
         });
-    }
-
-    private void Add(JobId job, IFact drop)
-    {
-        if (!_waiting.TryGetValue(job, out var drops)) _waiting[job] = drops = new Queue<IFact>();
-        drops.Enqueue(drop);
     }
 
     /// <summary>De estos ya se sabe a dónde van: son pendientes como los demás.</summary>

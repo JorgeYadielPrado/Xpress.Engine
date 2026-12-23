@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Connection;
 using Xpress.Engine.Copy.Next.Features.Jobs;
+using Xpress.Engine.Copy.Next.Features.Planning;
 using Xpress.Engine.Copy.Next.Features.Progress;
 using Xpress.Engine.Copy.Next.Features.Transfers;
 using Xpress.Engine.Copy.Next.Features.Watchdog;
@@ -57,6 +58,7 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
             }
         });
         routes.Fact<AttemptFailed>(OnFailed);
+        routes.Fact<SourceWanted>((f, turn) => _sources.Want(f.Volume, f.IsWanted, turn));
         routes.Command<ProbeSourceDue>((c, turn) => _sources.ProbeAgain(c.Volume, turn));
         routes.Command<SourceProbed>((c, turn) =>
         {
