@@ -174,7 +174,9 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// Mira en el disco si sigue ahí todo lo que la sesión dejó, y contesta lo que hay: lo que otro programa borró
     /// deja de contar. El motor no lo mira solo; se pide cuando algo cambió por fuera.
     /// </summary>
-    public Task<InventoryTotals> RefreshAsync() => _disk.RunAsync(Id, null, []);
+    /// <param name="paths">Solo esas rutas (relativas) y lo de dentro. Null, todo.</param>
+    /// <param name="renames">De esas, las que cambiaron de nombre, en orden: siguen contando en la nueva.</param>
+    public Task<InventoryTotals> RefreshAsync(IReadOnlyList<string>? paths = null, IReadOnlyList<(string From, string To)>? renames = null) => _disk.RunAsync(Id, paths, renames ?? []);
 
     /// <summary>
     /// Quita de lo entregado esas rutas (o lo de dentro, si son carpetas) sin mirar ni tocar el disco: para lo que se sabe que ya no

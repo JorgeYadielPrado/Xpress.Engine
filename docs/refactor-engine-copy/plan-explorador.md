@@ -6,8 +6,8 @@
 - Hace **lo que hace un explorador de archivos**, y además lo particular de la app.
 - Sirve para **pantalla partida y varios paneles**, como RustyFiles, Total Commander o Directory Opus: herramientas para manejar archivos,
   con nuestro motor detrás como ventaja.
-- **Lo que pasa fuera de la app no es suyo.** Notar lo que otro programa borra, copia o renombra será otra librería o servicio que observe,
-  más adelante. Hasta entonces se ve al volver a leer.
+- **Notar lo que cambian otros programas es de otra librería** (`Xpress.Engine.Observer`), que no conoce ni el motor ni el explorador. El
+  explorador la escucha.
 
 ## La idea
 
@@ -161,6 +161,20 @@ Con 20.000 ficheros en cola en ese disco (en pausa), en el SSD del Mac. Lo vigil
 El nuevo lee el disco cada vez; el viejo contesta con su índice. En modo virtual, el nuevo abre 40.000 en unos 90 ms y busca en 15.000 carpetas en
 100 ms. Lo que se recuerda ocupa unos 36 MB por cada 100.000 ficheros. Renombrar 40.000 de una vez tarda 1 s en enseñar la vista previa.
 Sin medir en un disco mecánico: ahí leer cuesta mucho más, y ayudan el modo virtual y aprender por adelantado.
+
+Un destino del motor se observa entero, y ahí lo que se sabe vale: buscar ya no lee el disco. Con batería, en el mismo Mac, buscar algo que sale
+mucho pasó de 253 ms a 64 ms, y lo que no está tarda 59 ms (el viejo, 164 ms).
+
+## Lo que cambian otros
+
+- **Qué se observa:** los destinos conectados del motor, enteros, y las carpetas abiertas en un panel. Un panel que ya no se enseña se cierra
+  (`Dispose`). En modo virtual no se observa nada, y un celular no se puede.
+- **Qué pasa:** se mira solo lo que cambió, se apunta y se avisa por `ReadChangesAsync`. Si era algo que el motor entregó y se borró, deja de
+  contar; si cambió de nombre, sigue contando.
+- **Lo que hace la app no se toma por ajeno** (`OwnChanges`): el sistema avisa también de eso, y no se vuelve a mirar.
+- **Si el sistema pierde avisos** o el disco se va y vuelve, lo que se sabía deja de valer y el motor mira lo suyo entero.
+- **No frena la copia:** 6.000 ficheros pequeños, 2.421 ms sin observar y 2.432 ms observando. Lo vigila `OutsideTests`.
+- Se apaga con `ExplorerOptions.WatchOutside`. Probado en macOS; en Windows y Linux, no.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo
 del explorador de `MtpTargetDriverTests` y `PhoneExplorerTests`. Mismo escenario en los dos cuando el viejo también lo hace.

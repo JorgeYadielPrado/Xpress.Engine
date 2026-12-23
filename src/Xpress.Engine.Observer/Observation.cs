@@ -29,6 +29,9 @@ internal sealed class Observation : IDisposable
     /// <summary>Se está escuchando. Deja de estarlo si el dispositivo se va.</summary>
     public bool IsListening { get { lock (_sync) return _watcher is not null; } }
 
+    /// <summary>Ahí no se pudo escuchar nunca: insistir no sirve hasta que algo cambie.</summary>
+    public bool IsRefused { get; private set; }
+
     private void Start()
     {
         FileSystemWatcher? watcher = null;
@@ -56,7 +59,8 @@ internal sealed class Observation : IDisposable
             // Aquí no se puede escuchar. Quien preguntó lo sabe por «Started», y mira él cuando quiera.
         }
         watcher?.Dispose();
-        _started.TrySetResult(IsListening);
+        IsRefused = !IsListening;
+        _started.TrySetResult(!IsRefused);
     }
 
     private void Tell(ChangeKind kind, string? name)

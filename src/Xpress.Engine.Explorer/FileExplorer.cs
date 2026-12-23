@@ -4,6 +4,7 @@ using Xpress.Engine.Explorer.Copies;
 using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Explorer.Tools;
 using Xpress.Engine.Explorer.Views;
+using Xpress.Engine.Observer;
 
 namespace Xpress.Engine.Explorer;
 
@@ -15,6 +16,8 @@ internal sealed class FileExplorer : IAsyncDisposable
 {
     private readonly DeviceTable _devices;
     private readonly CopyWatch _watch;
+    private readonly Observations? _observations;
+    private readonly OutsideWatch? _outside;
     private readonly AheadReader _ahead;
     private readonly FolderReader _reader;
     private readonly Finder _finder;
@@ -34,6 +37,14 @@ internal sealed class FileExplorer : IAsyncDisposable
     {
         _devices = devices;
         _watch = new CopyWatch(engine, devices);
+        if (options.WatchOutside)
+        {
+            var observer = new DiskObserver(new ObserverOptions { Ignores = name => Paths.IsEngineFile(name) || name.StartsWith("._", StringComparison.Ordinal) });
+            _observations = new Observations(engine, devices, observer);
+            _outside = new OutsideWatch(engine, devices, observer, _watch);
+            devices.IsWatched = _observations.Covers;
+            _watch.TargetsChanged = _observations.LookAgain;
+        }
         var (copies, guard, walker) = (new CopyView(engine), new CopyGuard(engine), new Walker(devices));
         _finder = new Finder(devices, copies, _watch, walker);
         _learner = new Learner(devices, copies, walker);
@@ -67,7 +78,7 @@ internal sealed class FileExplorer : IAsyncDisposable
     }
 
     /// <summary>Un panel nuevo en esa carpeta. No la lee hasta que se le pide.</summary>
-    public Panel OpenPanel(string folder) => new(_reader, folder);
+    public Panel OpenPanel(string folder) => new(_reader, folder, _observations is { } observations ? observations.OpenAsync : _ => Task.FromResult<IDisposable?>(null));
 
     /// <summary>
     /// Lo que hay en una carpeta y lo que va a llegar a ella. Una que aún no existe se puede abrir si se copia algo dentro.
@@ -114,7 +125,9 @@ internal sealed class FileExplorer : IAsyncDisposable
     public Task SetViewAsync(DeviceType type, DiskView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return Task.WhenAll(_devices.SetView(type, view).Select(_ahead.RestartAsync));
+        var changed = _devices.SetView(type, view);
+        _observations?.LookAgain();   // en virtual no se observa
+        return Task.WhenAll(changed.Select(_ahead.RestartAsync));
     }
 
     /// <summary>
@@ -125,6 +138,7 @@ internal sealed class FileExplorer : IAsyncDisposable
     {
         var device = _devices.Of(FilePath.Full(path));
         _devices.SetAhead(device, reads);
+        _observations?.LookAgain();
         return _ahead.RestartAsync(device);
     }
 
@@ -134,8 +148,9 @@ internal sealed class FileExplorer : IAsyncDisposable
     public DiskView ViewOf(string path) => _devices.Of(FilePath.Full(path)).View;
 
     /// <summary>
-    /// Las carpetas que la app va cambiando, desde ya: lo que se pega en un panel se refresca en otro que mire lo mismo. Una que cambia muchas
-    /// veces seguidas sale una. Lo que cambien otros programas no sale. Termina al cerrar el explorador.
+    /// Las carpetas que van cambiando, desde ya: lo que se pega en un panel se refresca en otro que mire lo mismo. Una que cambia muchas
+    /// veces seguidas sale una. También lo que cambien otros programas donde se observa (<see cref="ExplorerOptions.WatchOutside"/>): las carpetas
+    /// abiertas en un panel y los destinos del motor. Termina al cerrar el explorador.
     /// </summary>
     public IAsyncEnumerable<string> ReadChangesAsync(CancellationToken cancel = default) => _devices.News.ListenAsync(cancel);
 
@@ -183,6 +198,8 @@ internal sealed class FileExplorer : IAsyncDisposable
     {
         await _operations.CloseAsync().ConfigureAwait(false);
         await _ahead.DisposeAsync().ConfigureAwait(false);
+        if (_outside is not null) await _outside.DisposeAsync().ConfigureAwait(false);
+        if (_observations is not null) await _observations.DisposeAsync().ConfigureAwait(false);
         await _watch.DisposeAsync().ConfigureAwait(false);
         _devices.News.Close();
     }

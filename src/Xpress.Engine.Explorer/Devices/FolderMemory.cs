@@ -145,13 +145,13 @@ internal sealed class FolderMemory(string root, int maxFolders)
         }
     }
 
-    /// <summary>De esa carpeta ya no se sabe nada, ni de lo de dentro: se vuelve a leer.</summary>
-    public void Forget(string folder)
+    /// <summary>De esa carpeta ya no se sabe nada, ni de lo de dentro: se vuelve a leer. Contesta las que se conocían.</summary>
+    public IReadOnlyList<string> Forget(string folder)
     {
         lock (_sync)
         {
             foreach (var reading in _reading.Where(r => FilePath.IsIn(folder, r.Folder))) reading.IsOld = true;
-            Drop(folder);
+            return Drop(folder);
         }
     }
 
@@ -176,18 +176,24 @@ internal sealed class FolderMemory(string root, int maxFolders)
 
     private static bool IsPartial(Item item) => !item.IsFolder && item.Path.EndsWith(Paths.PartExtension, StringComparison.OrdinalIgnoreCase);
 
-    private void Drop(string path)
+    private List<string> Drop(string path)
     {
+        List<string> dropped = [];
         if (_forgotSome)
         {
             // Puede faltar una de en medio y quedar las de dentro: hay que mirarlas todas.
-            foreach (var inside in _folders.Keys.Where(f => FilePath.IsIn(path, f)).ToList()) DropOne(inside);
-            return;
+            dropped.AddRange(_folders.Keys.Where(f => FilePath.IsIn(path, f)));
+            foreach (var inside in dropped) DropOne(inside);
+            return dropped;
         }
         var open = new Stack<string>([path]);
         while (open.TryPop(out var next))
-            if (DropOne(next) is { } folder)
-                foreach (var inside in folder.Inside.Folders) open.Push(inside);
+        {
+            if (DropOne(next) is not { } folder) continue;
+            dropped.Add(next);
+            foreach (var inside in folder.Inside.Folders) open.Push(inside);
+        }
+        return dropped;
     }
 
     private Folder? DropOne(string path)

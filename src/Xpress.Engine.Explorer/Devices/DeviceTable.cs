@@ -16,6 +16,9 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
     /// <summary>Lo que la app cambia en cualquiera de ellos.</summary>
     public FolderNews News { get; } = new();
 
+    /// <summary>Si se cuenta todo lo que otros cambian en esa carpeta. Lo dice quien observa; por defecto nadie.</summary>
+    public Func<string, bool> IsWatched { get; set; } = _ => false;
+
     /// <summary>Uno que el sistema no enseña como un disco. Si ya estaba, lo cambia: volvió con otra conexión y de lo que se sabía no hay certeza.</summary>
     public void Connect(string root, IFileDevice files, DeviceType type)
     {
@@ -47,7 +50,7 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
     {
         var (files, type) = _connected.TryGetValue(root, out var connected) ? connected : (open(root), options.TypeOf(root));
         var calls = new DeviceCalls(options.AnswerLimit, files.Traits.OneThingAtATime ? options.BusyLimit : options.AnswerLimit);
-        var device = new Device(root, files, calls, new FolderMemory(root, options.RememberedFolders), News) { Type = type };
+        var device = new Device(root, files, calls, new FolderMemory(root, options.RememberedFolders), News) { Type = type, IsWatched = folder => IsWatched(folder) };
         device.SetView(ViewFor(device));
         return device;
     }

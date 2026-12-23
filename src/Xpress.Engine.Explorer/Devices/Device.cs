@@ -13,6 +13,8 @@ internal sealed record Opened(bool IsHere, IReadOnlyList<Item>? Items, Space? Sp
 /// </summary>
 internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, FolderMemory memory, FolderNews news)
 {
+    private const int MostLooks = 50;   // con más, sale mejor leer la carpeta entera
+
     private readonly SemaphoreSlim _turn = new(1);
     private IReadOnlyList<string> _skipped = [];
     private Space? _space;
@@ -23,6 +25,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     /// <summary>Por su tipo se sabe cómo mirarlo.</summary>
     public required DeviceType Type { get; init; }
+
+    /// <summary>Si se cuenta todo lo que otros cambian en esa carpeta.</summary>
+    public required Func<string, bool> IsWatched { get; init; }
 
     public DiskView View { get; private set; } = new();
 
@@ -68,10 +73,11 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         return new Opened(isHere, seen.Items, space, FromMemory: seen.IsOld);
     }
 
-    /// <summary>Lo que tiene una carpeta, para buscar y contar. En modo virtual, solo lo que se sabe. Null si no se sabe o no existe.</summary>
+    /// <summary>Lo que tiene una carpeta, para buscar y contar. En modo virtual, solo lo que se sabe; si se observa, lo que se sabe vale. Null si no se sabe o no existe.</summary>
     public async Task<IReadOnlyList<Item>?> ScanAsync(string folder)
     {
         if (View.FromMemory) return memory.Find(folder);
+        if (IsWatched(folder) && memory.Find(folder) is { } known) return known;
         return Traits.OneThingAtATime ? (await OpenAsync(folder).ConfigureAwait(false)).Items : await ListAsync(folder).ConfigureAwait(false);
     }
 
@@ -174,9 +180,13 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     // ───────── lo que se sabe que cambió ─────────
 
+    /// <summary>Lo que la app acaba de hacer en él.</summary>
+    public OwnChanges Own { get; } = new();
+
     /// <summary>Algo está ahí: lo puso la app.</summary>
     public void Arrived(Item item)
     {
+        Own.Add(item.Path, isThere: true);
         memory.Put(item);
         Tell(item.Path);
     }
@@ -184,14 +194,44 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     /// <summary>Algo ya no está: lo quitó la app.</summary>
     public void Left(string path)
     {
+        Own.Add(path, isThere: false);
         memory.Remove(path);
         Tell(path);
     }
 
-    /// <summary>Algo cambió en una carpeta y no se sabe qué: lo que se sabía de ella no vale.</summary>
+    /// <summary>Otro programa pudo tocar eso, que está en una carpeta: se mira solo eso, y si cambió algo se apunta y se avisa.</summary>
+    public async Task NoticeAsync(string folder, IReadOnlyList<string> paths)
+    {
+        try
+        {
+            var isKnown = memory.Knows(folder);   // si no, no hay con qué comparar: se avisa y quien la enseñe la lee
+            if (isKnown && paths.Count > MostLooks) await ListAsync(folder).ConfigureAwait(false);
+            else if (isKnown && !await LookEachAsync(paths).ConfigureAwait(false)) return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { memory.Forget(folder); }
+        news.Tell(folder);
+    }
+
+    /// <summary>Contesta si algo no estaba como se sabía.</summary>
+    private async Task<bool> LookEachAsync(IReadOnlyList<string> paths)
+    {
+        var changed = false;
+        foreach (var path in paths)
+        {
+            var now = await CheckAsync(path).ConfigureAwait(false);
+            if (!memory.TryLook(path, out var known)) continue;
+            if (now is { } item) memory.Put(item);
+            else memory.Remove(path);
+            // La fecha de una carpeta cambia con cada cosa que se mueve dentro: eso ya se dice de ella.
+            changed |= now is not { IsFolder: true } || known is not { IsFolder: true } ? now != known : now.Value.IsHidden != known.Value.IsHidden;
+        }
+        return changed;
+    }
+
+    /// <summary>Algo cambió en una carpeta y no se sabe qué: lo que se sabía de ella y de las de dentro no vale.</summary>
     public void Doubt(string folder)
     {
-        memory.Forget(folder);
+        foreach (var inside in memory.Forget(folder)) news.Tell(inside);
         news.Tell(folder);
     }
 

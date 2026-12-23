@@ -14,12 +14,16 @@ internal sealed class CopyWatch : IAsyncDisposable
     private readonly EventFeed _events;
     private readonly SemaphoreSlim _one = new(1);
     private readonly Task _listening;
+    private readonly HashSet<TargetId> _known = [];
 
     public CopyWatch(CopyEngine engine, DeviceTable devices)
     {
         (_engine, _devices, _events) = (engine, devices, engine.OpenEvents());
         _listening = Task.Run(ListenAsync);
     }
+
+    /// <summary>Hay un destino nuevo, o uno que se fue o volvió.</summary>
+    public Action TargetsChanged { get; set; } = () => { };
 
     /// <summary>Apunta todo lo que ya pasó: quien vaya a mirar de memoria lo pide antes, y ve lo último que se copió.</summary>
     public async Task CatchUpAsync()
@@ -56,6 +60,11 @@ internal sealed class CopyWatch : IAsyncDisposable
     {
         switch (happened)
         {
+            case FileStarted { Transfer: var file }:
+                if (_known.Add(file.TargetId)) TargetsChanged();
+                _devices.InUse(file.DestinationPath)?.Own.Add(file.DestinationPath, isThere: true);
+                break;
+            case SessionFound or TargetReconnected: TargetsChanged(); break;
             case FileCompleted { Transfer: var file }:
                 if (file.LastWriteUtc is { } date) _devices.InUse(file.DestinationPath)?.Arrived(new Item(file.DestinationPath, false, file.Length, date, IsHidden(file.DestinationPath)));
                 else Doubt(FilePath.Parent(file.DestinationPath)!);
@@ -65,11 +74,16 @@ internal sealed class CopyWatch : IAsyncDisposable
                 break;
             case FileMoved e when roots.TryGetValue(e.TargetId, out var root):
                 Left(FilePath.Join(root, e.From));
-                Doubt(FilePath.Parent(FilePath.Join(root, e.To))!);
+                var to = FilePath.Join(root, e.To);
+                // Si lo movió el explorador, ya lo apuntó él.
+                if (_devices.InUse(to) is { } device && !(device.Memory.TryLook(to, out var known) && known is not null)) device.Doubt(FilePath.Parent(to)!);
                 break;
             case SourceRemoved e: Left(e.Path); break;
             // Se fue: lo que vuelva puede ser otro disco, o el mismo cambiado.
-            case TargetDisconnected e: Doubt(_devices.InUse(e.Root)?.Root ?? e.Root); break;
+            case TargetDisconnected e:
+                Doubt(_devices.InUse(e.Root)?.Root ?? e.Root);
+                TargetsChanged();
+                break;
         }
     }
 

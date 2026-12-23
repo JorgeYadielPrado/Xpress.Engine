@@ -4,18 +4,23 @@ namespace Xpress.Engine.Explorer;
 
 /// <summary>
 /// Una ventana a una carpeta: cada mitad de una pantalla partida, cada pestaña. Solo sabe dónde está, por dónde ha pasado y cómo se
-/// ordena; los discos y las copias son de todos. Hay tantos como quiera la interfaz.
+/// ordena; los discos y las copias son de todos. Hay tantos como quiera la interfaz; el que ya no se enseña se cierra.
 /// </summary>
-internal sealed class Panel
+internal sealed class Panel : IDisposable
 {
     private readonly FolderReader _reader;
     private readonly Lock _sync = new();
     private readonly Stack<string> _back = new();
     private readonly Stack<string> _forward = new();
+    private readonly Func<string, Task<IDisposable?>> _observe;
+    private IDisposable? _observed;
     private long _asked;
+    private bool _closed;
 
-    internal Panel(FolderReader reader, string folder)
+    /// <param name="observe">Que lo que otros cambien en esa carpeta se cuente, hasta que se cierre.</param>
+    internal Panel(FolderReader reader, string folder, Func<string, Task<IDisposable?>> observe)
     {
+        _observe = observe;
         _reader = reader;
         Folder = FilePath.Full(folder);
     }
@@ -33,7 +38,13 @@ internal sealed class Panel
     public string? Parent => _reader.Above(Folder);
 
     /// <summary>Vuelve a leer donde está.</summary>
-    public Task<Listing> RefreshAsync() => _reader.ListAsync(Folder, Options);
+    public async Task<Listing> RefreshAsync()
+    {
+        bool isFirst;
+        lock (_sync) isFirst = _observed is null;
+        if (isFirst) Keep(Folder, await _observe(Folder).ConfigureAwait(false));
+        return await _reader.ListAsync(Folder, Options).ConfigureAwait(false);
+    }
 
     /// <summary>Va a otra carpeta. Si no se puede abrir, lanza y se queda donde estaba.</summary>
     public Task<Listing> GoAsync(string folder) => MoveAsync(FilePath.Full(folder), () =>
@@ -67,14 +78,39 @@ internal sealed class Panel
     {
         long asked;
         lock (_sync) asked = ++_asked;
-        var listing = await _reader.ListAsync(folder, Options).ConfigureAwait(false);
+        var observed = await _observe(folder).ConfigureAwait(false);
+        Listing listing;
+        try { listing = await _reader.ListAsync(folder, Options).ConfigureAwait(false); }
+        catch
+        {
+            observed?.Dispose();
+            throw;
+        }
         lock (_sync)
         {
             // Si mientras se leía se pidió ir a otra, manda la última; y a donde ya está, no es ir.
-            if (asked != _asked || folder == Folder) return listing;
-            remember();
-            Folder = folder;
+            if (asked == _asked && folder != Folder)
+            {
+                remember();
+                Folder = folder;
+            }
         }
+        Keep(folder, observed);
         return listing;
+    }
+
+    /// <summary>Se observa donde está y nada más.</summary>
+    private void Keep(string folder, IDisposable? observed)
+    {
+        lock (_sync) if (!_closed && folder == Folder) (observed, _observed) = (_observed, observed);
+        observed?.Dispose();
+    }
+
+    /// <summary>Ya no se enseña: lo que otros cambien ahí deja de mirarse.</summary>
+    public void Dispose()
+    {
+        IDisposable? observed;
+        lock (_sync) (observed, _observed, _closed) = (_observed, null, true);
+        observed?.Dispose();
     }
 }

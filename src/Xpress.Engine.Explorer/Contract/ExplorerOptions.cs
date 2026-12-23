@@ -23,6 +23,12 @@ internal sealed record ExplorerOptions
     /// <summary>De qué tipo es el disco de una raíz: lo dice la app, que es quien los detecta. Por defecto, un disco.</summary>
     public Func<string, DeviceType> TypeOf { get; init; } = _ => DeviceType.Disk;
 
+    /// <summary>
+    /// Enterarse de lo que cambian otros programas (el Finder, el Explorador de Windows) en las carpetas abiertas y en los destinos del motor: los
+    /// paneles se ponen al día solos y lo que alguien borra deja de contar. En modo virtual, no. Por defecto sí.
+    /// </summary>
+    public bool WatchOutside { get; init; } = true;
+
     /// <summary>Cuántas carpetas se recuerdan de cada disco; al pasarse se olvidan las que llevan más sin leerse. Por defecto 20.000.</summary>
     public int RememberedFolders { get; init; } = 20_000;
 

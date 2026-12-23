@@ -30,6 +30,8 @@ explorador entre medias: el orden no puede ser ese.
 
 ## Lo demás del corte
 
+0. **Antes de conectarlo, `Devices` se ordena en carpetas y se revisa entero** (dicho por el usuario el 23-12-2026). Hoy casi todo está suelto en
+   la raíz.
 1. `Devices`, `Platform` y `Host` pasan a la API nueva. En la nueva casi todo es asíncrono y los destinos van por id.
 2. `MtpTargetDriver` y `RemoteTargetDriver` pasan al contrato nuevo de driver. Hoy se prueban con un puente (`OldDriver`), que se borra.
 3. El kit para quien escribe un driver: `DriverContract` pasa de las pruebas a `Xpress.Engine.Copy.Testing`.
@@ -51,3 +53,19 @@ La HTTP de hoy no se hereda. La nueva, como pidió:
 
 Falta diseñarla y enseñársela antes de escribirla. Propuesta de orden, sin decidir: hacerla antes de pasar la
 demo, para cambiar la demo una sola vez.
+
+## Menos proyectos (pedido por el usuario el 23-12-2026; propuesta, sin decidir)
+
+De 9 proyectos en `src` a 5, antes de pasar la app al motor nuevo. Cada uno, con sus pruebas al lado (de 7 a 5).
+
+| Hoy | Líneas | Propuesta |
+|---|---|---|
+| `Copy` y `Copy.Next` | 16.982 y 16.708 | Uno: el nuevo toma el nombre cuando el usuario dé por bueno el corte |
+| `Copy.Testing` | 234 | Fuera de `src`: a las pruebas. Los drivers son todos nuestros |
+| `Platform` | 450 | Desaparece: la papelera, al explorador; el pipe de la shell, al servidor |
+| `Host` y `Server` | 7.795 y 203 | Uno, `Server`, al hacer la API nueva |
+| `Devices` | 3.565 | Se queda, ordenado en carpetas y revisado |
+| `Explorer` | 4.468 | Se queda |
+| `Observer` | 257 | Se queda aparte: será la base del servicio en segundo plano |
+
+También: `NATIVEAOT-VS-RUST.md` de la raíz, a `docs/`; y borrar lo que quedó de `samples/Xpress.Engine.Copy.Tui` (solo restos de compilar).
