@@ -68,6 +68,8 @@
   <data name="CloneSourceEmpty" xml:space="preserve"><value>The target to clone has nothing in this session.</value></data>
   <data name="Reason_RootScope" xml:space="preserve"><value>It would delete at the root of the target: it is not touched.</value></data>
   <data name="Reason_SourceIncomplete" xml:space="preserve"><value>The source could not be read in full: nothing is deleted.</value></data>
+  <data name="Reason_DeletedOutside" xml:space="preserve"><value>Deleted outside the app</value></data>
+  <data name="Reason_CopiedOutside" xml:space="preserve"><value>Copied outside the app</value></data>
   <data name="Reason_DeleteFailed" xml:space="preserve"><value>Could not delete: {0}</value></data>
   <data name="Reason_MoveFailed" xml:space="preserve"><value>Could not move: {0}</value></data>
   <data name="Reason_TargetUnreadable" xml:space="preserve"><value>The target cannot be read: {0}</value></data>

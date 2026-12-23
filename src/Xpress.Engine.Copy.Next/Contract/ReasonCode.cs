@@ -116,4 +116,10 @@ internal enum ReasonCode
 
     /// <summary>El motor se cerró antes de terminar.</summary>
     EngineClosed,
+
+    /// <summary>En el historial: lo borró otro programa.</summary>
+    DeletedOutside,
+
+    /// <summary>En el historial: lo copió otro programa.</summary>
+    CopiedOutside,
 }

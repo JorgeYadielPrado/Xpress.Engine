@@ -50,6 +50,14 @@ internal static class FilePath
         return DevicePath.IsAddress(folder) ? DevicePath.Relative(folder, path) : path[(Path.EndsInDirectorySeparator(folder) ? folder.Length : folder.Length + 1)..];
     }
 
+    /// <summary>Si está en la papelera de un disco: lo que se manda ahí se fue, aunque para el sistema solo cambie de sitio.</summary>
+    public static bool IsInBin(string path)
+    {
+        for (var at = path; !string.IsNullOrEmpty(at); at = Parent(at))
+            if (Name(at) is var name && (name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase) || name is ".Trash" or ".Trashes" || name.StartsWith(".Trash-", StringComparison.Ordinal))) return true;
+        return false;
+    }
+
     /// <summary>El primer nombre por debajo de una carpeta.</summary>
     public static string FirstBelow(string folder, string path) => Below(folder, path).Split(Path.DirectorySeparatorChar, 2)[0];
 }

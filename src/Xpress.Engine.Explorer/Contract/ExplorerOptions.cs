@@ -29,6 +29,18 @@ internal sealed record ExplorerOptions
     /// </summary>
     public bool WatchOutside { get; init; } = true;
 
+    /// <summary>
+    /// Anotar en el historial del motor lo que otro programa borra en sus destinos, si se sabía que estaba. Lo que el motor entregó se anota
+    /// siempre. Por defecto sí.
+    /// </summary>
+    public bool RecordOutsideDeletes { get; init; } = true;
+
+    /// <summary>Anotar en el historial del motor lo que otro programa copia a sus destinos, cuando acaba. Por defecto sí.</summary>
+    public bool RecordOutsideCopies { get; init; } = true;
+
+    /// <summary>De lo que copia otro programa, lo más pequeño que esto no se anota: suele ser del sistema. Por defecto 1 MB.</summary>
+    public long OutsideCopyMinBytes { get; init; } = 1024 * 1024;
+
     /// <summary>Cuántas carpetas se recuerdan de cada disco; al pasarse se olvidan las que llevan más sin leerse. Por defecto 20.000.</summary>
     public int RememberedFolders { get; init; } = 20_000;
 

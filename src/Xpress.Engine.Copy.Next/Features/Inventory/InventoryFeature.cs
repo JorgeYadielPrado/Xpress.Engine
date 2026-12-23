@@ -37,7 +37,7 @@ internal sealed class InventoryFeature(TargetRegistry targets)
         routes.Fact<TargetSynced>((f, turn) =>
         {
             if (Of(f.Outcome.Target) is { } contents)
-                Tell(f.Outcome.Target, contents.Report(f.Outcome.Deleted.Select(d => d.Path), f.Outcome.Moved), outside: false, turn);
+                Tell(f.Outcome.Target, contents.Report(f.Outcome.Deleted.Select(d => d.Path), f.Outcome.Moved), ChangedBy.Job, turn);
         });
         routes.Fact<TargetRestored>((f, _) =>
         {
@@ -58,8 +58,12 @@ internal sealed class InventoryFeature(TargetRegistry targets)
         routes.Request<ReportDisk, InventoryTotals>((r, turn) =>
         {
             if (Of(r.Target) is { } contents)
-                Tell(r.Target, contents.Report([.. r.Gone.Select(g => (g.Relative, g.Version))], [.. r.Moved.Select(m => (m.What.Relative, m.What.Version, m.To))]), outside: true, turn);
+                Tell(r.Target, contents.Report([.. r.Gone.Select(g => (g.Relative, g.Version))], [.. r.Moved.Select(m => (m.What.Relative, m.What.Version, m.To))]), r.By, turn);
             return Totals(r.Target);
+        });
+        routes.Command<NoteOutside>((c, turn) =>
+        {
+            if (Of(c.Target) is { } contents) turn.Publish(new ChangedOutside(c.Target, [.. c.Gone.Where(g => contents.At(g.Path)?.State != KnownState.Delivered)], c.Arrived));
         });
         routes.Request<ForgetDelivered, int>(Forget);
         routes.Request<GetInventory, InventoryTotals>((r, _) => Totals(r.Target));
@@ -78,13 +82,13 @@ internal sealed class InventoryFeature(TargetRegistry targets)
         var wanted = request.Items.ToHashSet(Paths.Comparer);
         // Si se está copiando otra vez a esa ruta, manda la copia.
         List<string> gone = [.. contents.Delivered.Where(d => Paths.IsAt(wanted.Contains, d.Relative) && contents.At(d.Relative)?.State == KnownState.Delivered).Select(d => d.Relative)];
-        Tell(request.Target, contents.Report(gone, []), outside: true, turn);
+        Tell(request.Target, contents.Report(gone, []), ChangedBy.Others, turn);
         return gone.Count;
     }
 
-    private static void Tell(TargetId target, (IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved) changed, bool outside, Turn turn)
+    private static void Tell(TargetId target, (IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved) changed, ChangedBy by, Turn turn)
     {
-        if (changed.Gone.Count + changed.Moved.Count > 0) turn.Publish(new DeliveredChanged(target, changed.Gone, changed.Moved, outside));
+        if (changed.Gone.Count + changed.Moved.Count > 0) turn.Publish(new DeliveredChanged(target, changed.Gone, changed.Moved, by));
     }
 
     private void OnEnded(TransferEnded fact, Turn turn)

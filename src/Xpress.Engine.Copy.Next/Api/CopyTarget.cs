@@ -176,7 +176,10 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// </summary>
     /// <param name="paths">Solo esas rutas (relativas) y lo de dentro. Null, todo.</param>
     /// <param name="renames">De esas, las que cambiaron de nombre, en orden: siguen contando en la nueva.</param>
-    public Task<InventoryTotals> RefreshAsync(IReadOnlyList<string>? paths = null, IReadOnlyList<(string From, string To)>? renames = null) => _disk.RunAsync(Id, paths, renames ?? []);
+    public Task<InventoryTotals> RefreshAsync(IReadOnlyList<string>? paths = null, IReadOnlyList<(string From, string To)>? renames = null) => _disk.RunAsync(Id, paths, renames ?? [], ChangedBy.Others);
+
+    /// <summary>Anota en el historial lo que otro programa quitó o puso en él (rutas relativas). Lo entregado lo anota <see cref="RefreshAsync"/>.</summary>
+    public void NoteOutside(IReadOnlyList<SyncFile> gone, IReadOnlyList<SyncFile> arrived) => _inbox.Post(new NoteOutside(Id, [.. gone], [.. arrived]));
 
     /// <summary>
     /// Quita de lo entregado esas rutas (o lo de dentro, si son carpetas) sin mirar ni tocar el disco: para lo que se sabe que ya no

@@ -28,7 +28,7 @@ internal sealed record GetPresent(TargetId Target, IReadOnlyList<string>? Items)
 /// Se miró el disco: esto ya no está y esto está en otra ruta. Lo que se volvió a entregar mientras se miraba no
 /// se toca. Contesta lo que queda.
 /// </summary>
-internal sealed record ReportDisk(TargetId Target, IReadOnlyList<Present> Gone, IReadOnlyList<(Present What, string To)> Moved) : IRequest<InventoryTotals>;
+internal sealed record ReportDisk(TargetId Target, IReadOnlyList<Present> Gone, IReadOnlyList<(Present What, string To)> Moved, ChangedBy By) : IRequest<InventoryTotals>;
 
 /// <summary>Quien usa el motor dice que esas rutas de un destino (o lo de dentro) ya no están. Contesta cuántas había.</summary>
 internal sealed record ForgetDelivered(TargetId Target, IReadOnlyList<string> Items) : IRequest<int>;
@@ -37,5 +37,23 @@ internal sealed record ForgetDelivered(TargetId Target, IReadOnlyList<string> It
 /// De lo que la sesión dejó en un destino, esto ya no está y esto está en otra ruta, lo hiciera quien lo hiciera.
 /// Es el único aviso de eso: quien lleve algo de lo entregado escucha este, y no a quien borra.
 /// </summary>
-/// <param name="Outside">Lo hizo otro, no una tirada.</param>
-internal sealed record DeliveredChanged(TargetId Target, IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved, bool Outside) : IFact;
+internal sealed record DeliveredChanged(TargetId Target, IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncMove> Moved, ChangedBy By) : IFact;
+
+/// <summary>Quién cambió algo en un destino.</summary>
+internal enum ChangedBy
+{
+    /// <summary>Una tirada del motor (espejo, sincronizar): lo cuenta ella.</summary>
+    Job,
+
+    /// <summary>La app, con permiso (<see cref="CopyTarget.ChangeAsync"/>).</summary>
+    App,
+
+    /// <summary>Otro programa.</summary>
+    Others,
+}
+
+/// <summary>Otro programa quitó o puso esto en un destino. Lo vio quien usa el motor, que no lo mira solo.</summary>
+internal sealed record NoteOutside(TargetId Target, IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncFile> Arrived) : ICommand;
+
+/// <summary>Lo mismo, sin lo que la sesión entregó: eso lo dice <see cref="DeliveredChanged"/> al mirar el disco.</summary>
+internal sealed record ChangedOutside(TargetId Target, IReadOnlyList<SyncFile> Gone, IReadOnlyList<SyncFile> Arrived) : IFact;

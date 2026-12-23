@@ -15,7 +15,8 @@ internal sealed class DiskCheck(ProbeKit probes, IDevices devices, TimeSpan limi
 
     /// <param name="items">Las rutas que hay que mirar (null: todo lo que dejó).</param>
     /// <param name="renames">Lo que cambió de nombre, en orden.</param>
-    public async Task<InventoryTotals> RunAsync(TargetId target, IReadOnlyList<string>? items, IReadOnlyList<(string From, string To)> renames)
+    /// <param name="by">Quién pudo cambiarlo.</param>
+    public async Task<InventoryTotals> RunAsync(TargetId target, IReadOnlyList<string>? items, IReadOnlyList<(string From, string To)> renames, ChangedBy by)
     {
         var gone = new List<Present>();
         var moved = new List<(Present, string)>();
@@ -30,7 +31,7 @@ internal sealed class DiskCheck(ProbeKit probes, IDevices devices, TimeSpan limi
                 moved.AddRange(seen.Moved);
             }
         }
-        return await probes.Inbox.AskAsync(new ReportDisk(target, gone, moved)).ConfigureAwait(false);
+        return await probes.Inbox.AskAsync(new ReportDisk(target, gone, moved, by)).ConfigureAwait(false);
     }
 
     private sealed record Seen(List<Present> Gone, List<(Present What, string To)> Moved);

@@ -47,10 +47,15 @@ internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Langua
             Note(f.Transfer.TargetId, HistoryEvent.Copied, f.Relative, f.Transfer.SourcePath, f.Transfer.Length,
                 e => e with { IsRecopy = f.IsRecopy, Ms = Math.Max(0, (long)took.TotalMilliseconds) });
         });
-        routes.Observe<TargetSynced>(f => Changed(f.Outcome.Target, f.Outcome.Deleted, f.Outcome.Moved));
+        routes.Observe<TargetSynced>(f => Changed(f.Outcome.Target, f.Outcome.Deleted, f.Outcome.Moved, byOthers: false));
         routes.Observe<DeliveredChanged>(f =>
         {
-            if (f.Outside) Changed(f.Target, f.Gone, f.Moved);   // lo de una tirada ya lo contó ella
+            if (f.By != ChangedBy.Job) Changed(f.Target, f.Gone, f.Moved, f.By == ChangedBy.Others);   // lo de una tirada ya lo contó ella
+        });
+        routes.Observe<ChangedOutside>(f =>
+        {
+            Changed(f.Target, f.Gone, [], byOthers: true);
+            foreach (var file in f.Arrived) Note(f.Target, HistoryEvent.Copied, file.Path, "", file.Length, Because(ReasonCode.CopiedOutside));
         });
     }
 
@@ -59,11 +64,13 @@ internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Langua
         if (_devices.TryGetValue(id, out var device)) _devices[id] = change(device);
     }
 
-    private void Changed(TargetId target, IReadOnlyList<SyncFile> gone, IReadOnlyList<SyncMove> moved)
+    private void Changed(TargetId target, IReadOnlyList<SyncFile> gone, IReadOnlyList<SyncMove> moved, bool byOthers)
     {
-        foreach (var file in gone) Note(target, HistoryEvent.Deleted, file.Path, "", file.Length);
+        foreach (var file in gone) Note(target, HistoryEvent.Deleted, file.Path, "", file.Length, byOthers ? Because(ReasonCode.DeletedOutside) : null);
         foreach (var move in moved) Note(target, HistoryEvent.Moved, move.To, move.From, move.Length);
     }
+
+    private Func<HistoryEntry, HistoryEntry> Because(ReasonCode code) => e => e with { Reason = Texts.Reason(code, null, language.Current), Code = code };
 
     private void Note(TargetId target, HistoryEvent what, string path, string source, long size, Func<HistoryEntry, HistoryEntry>? more = null)
     {

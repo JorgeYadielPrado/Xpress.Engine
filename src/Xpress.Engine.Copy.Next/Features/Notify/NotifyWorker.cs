@@ -57,7 +57,7 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         routes.Observe<TargetSynced>(OnSynced);
         routes.Observe<DeliveredChanged>(f =>
         {
-            if (!f.Outside) return;   // lo de una tirada lo cuenta ella, con lo que no era de la sesión
+            if (f.By == ChangedBy.Job) return;   // lo de una tirada lo cuenta ella, con lo que no era de la sesión
             foreach (var m in f.Moved) hub.Publish(new FileMoved(Now, default, f.Target, m.From, m.To, m.Length));
             foreach (var d in f.Gone) hub.Publish(new FileDeleted(Now, default, f.Target, d.Path, d.Length));
         });

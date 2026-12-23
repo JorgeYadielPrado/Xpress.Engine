@@ -14,20 +14,24 @@ internal sealed class OutsideWatch : IAsyncDisposable
     private readonly DeviceTable _devices;
     private readonly DiskObserver _observer;
     private readonly CopyWatch _copies;
+    private readonly OutsideHistory _history;
     private readonly Task _reading;
 
-    public OutsideWatch(CopyEngine engine, DeviceTable devices, DiskObserver observer, CopyWatch copies)
+    public OutsideWatch(CopyEngine engine, DeviceTable devices, DiskObserver observer, CopyWatch copies, OutsideHistory history)
     {
-        (_engine, _devices, _observer, _copies) = (engine, devices, observer, copies);
+        (_engine, _devices, _observer, _copies, _history) = (engine, devices, observer, copies, history);
         _reading = Task.Run(ReadAsync);
     }
 
     private async Task ReadAsync()
     {
-        await foreach (var changes in _observer.ReadAsync().ConfigureAwait(false))
+        await foreach (var seen in _observer.ReadAsync().ConfigureAwait(false))
         {
+            // Lo que va a la papelera del disco se fue.
+            List<Change> changes = [.. seen.Select(c => c is { Kind: ChangeKind.Renamed, From: { } from } && FilePath.IsInBin(c.Path) ? new Change(c.Root, ChangeKind.Gone, from) : c)];
             // Primero lo que hizo el motor, para no tomarlo por ajeno.
             await _copies.CatchUpAsync().ConfigureAwait(false);
+            await _history.NoteAsync(changes).ConfigureAwait(false);
             await NoteAsync(changes).ConfigureAwait(false);
             try { await TellEngineAsync(changes).ConfigureAwait(false); }
             catch (Exception) { continue; }   // el motor se cerraba, o el destino se fue: al volver se mira entero
@@ -73,5 +77,6 @@ internal sealed class OutsideWatch : IAsyncDisposable
     {
         _observer.Dispose();
         await _reading.ConfigureAwait(false);
+        await _history.DisposeAsync().ConfigureAwait(false);
     }
 }

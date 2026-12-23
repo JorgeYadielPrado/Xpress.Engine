@@ -75,6 +75,20 @@ internal sealed class FolderMemory(string root, int maxFolders)
         }
     }
 
+    /// <summary>Los ficheros que se sabe que hay en una ruta: él mismo, o los de dentro si es una carpeta.</summary>
+    public List<Item> FilesAt(string path)
+    {
+        List<Item> files = [];
+        if (!TryLook(path, out var item) || item is not { } known) return files;
+        if (!known.IsFolder) return [known];
+        var open = new Stack<string>([path]);
+        while (open.TryPop(out var folder))
+            foreach (var inside in Find(folder) ?? [])
+                if (!inside.IsFolder) files.Add(inside);
+                else if (!inside.IsLink) open.Push(inside.Path);
+        return files;
+    }
+
     /// <summary>
     /// Cuántas cosas tiene una carpeta y cuánto ocupa con todo lo de dentro. El tamaño solo se sabe si se conocen todas las suyas.
     /// </summary>

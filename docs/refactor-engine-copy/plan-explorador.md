@@ -174,6 +174,10 @@ mucho pasó de 253 ms a 64 ms, y lo que no está tarda 59 ms (el viejo, 164 ms).
 - **Lo que hace la app no se toma por ajeno** (`OwnChanges`): el sistema avisa también de eso, y no se vuelve a mirar.
 - **Si el sistema pierde avisos** o el disco se va y vuelve, lo que se sabía deja de valer y el motor mira lo suyo entero.
 - **No frena la copia:** 6.000 ficheros pequeños, 2.421 ms sin observar y 2.432 ms observando. Lo vigila `OutsideTests`.
+- **En el historial del motor**, como en el viejo: lo que otro borra (`DeletedOutside`) si se sabía que estaba, y lo que otro copia
+  (`CopiedOutside`) cuando lleva 3 s sin crecer y pasa de 1 MB. Un cambio de nombre no se anota; ir a la papelera del disco es borrarse. Lo
+  entregado que se borra se anota siempre, una vez. Se ajusta con `RecordOutsideDeletes`, `RecordOutsideCopies` y `OutsideCopyMinBytes`.
+- **Falta, y el viejo lo hace:** anotar lo que borra la propia app cuando no lo entregó el motor en la sesión.
 - Se apaga con `ExplorerOptions.WatchOutside`. Probado en macOS; en Windows y Linux, no.
 
 **Oráculo**: `ExplorerTests`, `BrowserDriverTests`, `RemoveDroppedTests`, `DeleteWhileCopyingTests`, `DeleteCancelTests`, `DeviceNameTests`, lo

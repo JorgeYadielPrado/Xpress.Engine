@@ -105,6 +105,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     public async Task<IReadOnlyList<Item>?> ListAsync(string folder) =>
         (await ReadAsync(memory.Begin(folder), calls.AskPatientlyAsync(() => (true, new Glimpse(files.List(folder)), (Space?)null))).ConfigureAwait(false)).Seen.Items;
 
+    /// <summary>Lo mismo sin apuntarlo: para mirar algo que otro aún está copiando.</summary>
+    public async Task<IReadOnlyList<Item>> PeekAsync(string folder) => await calls.AskPatientlyAsync(() => files.List(folder)).ConfigureAwait(false) ?? [];
+
     /// <summary>Lo que tiene dentro un fichero. Hay que cerrarlo.</summary>
     /// <exception cref="IOException">El aparato no deja leer, o el fichero no se puede abrir.</exception>
     public async Task<Content> OpenContentAsync(string path) => Traits.LetsRead

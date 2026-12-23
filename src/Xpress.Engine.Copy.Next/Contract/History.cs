@@ -7,13 +7,13 @@ namespace Xpress.Engine.Copy.Next;
 /// <summary>Qué pasó con un fichero, en el historial.</summary>
 internal enum HistoryEvent
 {
-    /// <summary>Se copió entero a su destino.</summary>
+    /// <summary>Se copió entero a su destino. Con <see cref="ReasonCode.CopiedOutside"/>, lo copió otro programa.</summary>
     Copied,
 
     /// <summary>Falló del todo.</summary>
     Failed,
 
-    /// <summary>Ya no está en el destino: lo quitó una tirada (espejo, sincronizar, diferencias) u otro.</summary>
+    /// <summary>Ya no está en el destino: lo quitó una tirada (espejo, sincronizar, diferencias), la app u otro (<see cref="ReasonCode.DeletedOutside"/>).</summary>
     Deleted,
 
     /// <summary>Está en otra ruta del destino. <see cref="HistoryEntry.Source"/> es la de antes.</summary>
@@ -30,7 +30,7 @@ internal enum HistoryEvent
 /// <param name="Source">La ruta completa del origen (de lo movido, la de antes en el destino).</param>
 /// <param name="IsRecopy">Esa ruta ya se había copiado a ese destino en la sesión: no es una entrega nueva.</param>
 /// <param name="Ms">Lo que tardó en copiarse (0: no se sabe).</param>
-/// <param name="Reason">Por qué falló, en el idioma del motor.</param>
+/// <param name="Reason">Por qué falló, o que lo hizo otro programa, en el idioma del motor.</param>
 /// <param name="Code">Lo mismo, para decidir sin mirar el texto.</param>
 internal sealed record HistoryEntry(
     DateTimeOffset At,

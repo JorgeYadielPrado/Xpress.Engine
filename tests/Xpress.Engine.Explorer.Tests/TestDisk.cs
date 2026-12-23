@@ -12,7 +12,9 @@ namespace Xpress.Engine.Explorer.Tests;
 internal static class TestDisk
 {
     /// <summary>Un motor para el que esas carpetas temporales son discos enteros: al pegar en una, el destino es ella y no el disco del equipo.</summary>
-    public static CopyEngine Engine(params TempDir[] disks) => CopyEngine.Create(services: new EngineServices { Volumes = new Disks([.. disks.Select(d => d.Path)]) });
+    public static CopyEngine Engine(params TempDir[] disks) => Engine(new EngineOptions(), disks);
+
+    public static CopyEngine Engine(EngineOptions options, params TempDir[] disks) => CopyEngine.Create(options, new EngineServices { Volumes = new Disks([.. disks.Select(d => d.Path)]) });
 
     private sealed class Disks(IReadOnlyList<string> roots) : IVolumes
     {

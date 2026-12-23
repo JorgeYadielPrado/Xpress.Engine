@@ -58,7 +58,7 @@ internal sealed class TargetChange : IAsyncDisposable
         if (Interlocked.Exchange(ref _ended, 1) != 0) return await _inbox.AskAsync(new GetInventory(_ticket.Target)).ConfigureAwait(false);
         try
         {
-            return await _disk.RunAsync(_ticket.Target, _ticket.Items, _renames).ConfigureAwait(false);
+            return await _disk.RunAsync(_ticket.Target, _ticket.Items, _renames, ChangedBy.App).ConfigureAwait(false);
         }
         finally
         {

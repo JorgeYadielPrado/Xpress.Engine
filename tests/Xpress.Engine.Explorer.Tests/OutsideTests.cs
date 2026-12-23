@@ -20,7 +20,7 @@ public sealed class OutsideTests(ITestOutputHelper output)
         public Kit(ExplorerOptions? options = null, params (string Path, int Length)[] files)
         {
             foreach (var (path, length) in files) Disk.File(path, length);
-            Engine = TestDisk.Engine(Source, Disk);
+            Engine = TestDisk.Engine(new EngineOptions { HistoryDir = History.Path }, Source, Disk);
             Explorer = new FileExplorer(Engine, options ?? new ExplorerOptions());
             var told = Explorer.ReadChangesAsync();
             _hearing = Task.Run(async () => { await foreach (var folder in told) Told.Enqueue(Path.GetRelativePath(Disk.Path, folder)); });
@@ -28,6 +28,7 @@ public sealed class OutsideTests(ITestOutputHelper output)
 
         public TempDir Source { get; } = new("src");
         public TempDir Disk { get; } = new("disk");
+        public TempDir History { get; } = new("history");
         public CopyEngine Engine { get; }
         public FileExplorer Explorer { get; }
         public ConcurrentQueue<string> Told { get; } = new();
@@ -69,7 +70,13 @@ public sealed class OutsideTests(ITestOutputHelper output)
             await Engine.DisposeAsync();
             Source.Dispose();
             Disk.Dispose();
+            History.Dispose();
         }
+
+        public IReadOnlyList<HistoryEntry> Noted() => DayHistory.Read(History.Path, DateOnly.FromDateTime(DateTime.Now));
+
+        /// <summary>Lo que se anotó como hecho por otro, en orden de nombre.</summary>
+        public string Outside(ReasonCode code) => string.Join(' ', Noted().Where(e => e.Code == code).Select(e => $"{e.Path.Replace('\\', '/')}:{e.Size}").Order(StringComparer.Ordinal));
     }
 
     private static async Task Until(Func<Task<bool>> isSo, string what)
@@ -197,6 +204,61 @@ public sealed class OutsideTests(ITestOutputHelper output)
         Assert.True(!kit.Told.Any(t => t.StartsWith("Show", StringComparison.Ordinal)), string.Join("|", kit.Told));
         Assert.Equal(2, await kit.DoneAsync());
         Assert.Equal("f2.bin:1000 g0.bin:1000", await kit.RememberedAsync(kit.At("Show", "lote")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_others_delete_goes_to_the_history_but_not_renames_nor_what_the_app_deletes(bool records)
+    {
+        await using var kit = new Kit(new ExplorerOptions { RecordOutsideDeletes = records },
+            ("Mio/a.bin", 1_000), ("Mio/b.bin", 2_000), ("Mio/app.bin", 4_000), ("Mio/T1/x.bin", 500), ("Mio/T2/z.bin", 700), ("Mio/bin.bin", 300));
+        await kit.DeliverAsync(3);
+        foreach (var folder in new[] { "Mio", "Mio/T1", "Mio/T2" }) await kit.Explorer.ListAsync(kit.At(folder.Split('/')));
+        await kit.Explorer.Delete([kit.At("Mio", "app.bin"), kit.At("Show", "lote", "f2.bin")]).Completion.WaitAsync(Timeout, Ct);
+        File.Delete(kit.At("Mio", "a.bin"));
+        File.Move(kit.At("Mio", "b.bin"), kit.At("Mio", "b2.bin"));
+        Directory.Delete(kit.At("Mio", "T1"), recursive: true);
+        Directory.Move(kit.At("Mio", "T2"), kit.At("Mio", "T3"));
+        Directory.CreateDirectory(kit.At(".Trashes"));
+        File.Move(kit.At("Mio", "bin.bin"), kit.At(".Trashes", "bin.bin"));
+        File.Move(kit.At("Show", "lote", "f1.bin"), kit.At(".Trashes", "f1.bin"));
+        File.Delete(kit.At("Show", "lote", "f0.bin"));   // entregado: se anota siempre, y una sola vez
+
+        var delivered = "Show/lote/f0.bin:1000 Show/lote/f1.bin:1000";
+        var expected = records ? "Mio/T1/x.bin:500 Mio/a.bin:1000 Mio/bin.bin:300 " + delivered : delivered;
+        await Until(() => Task.FromResult(kit.Outside(ReasonCode.DeletedOutside) == expected), "anotado");
+        await Task.Delay(800, Ct);
+        Assert.Equal(expected, kit.Outside(ReasonCode.DeletedOutside));
+        Assert.Equal(0, await kit.DoneAsync());
+        Assert.Equal(["f2.bin"], kit.Noted().Where(e => e.Event == HistoryEvent.Deleted && e.Code is null).Select(e => Path.GetFileName(e.Path)));
+    }
+
+    [Fact]
+    public async Task What_others_copy_goes_to_the_history_when_it_stops_growing()
+    {
+        await using var kit = new Kit(null, ("Fotos/vieja.jpg", 3_000_000));
+        for (var i = 0; i < 3; i++) kit.Source.File($"Show/g{i}.bin", 2_000_000, seed: i);
+        await kit.DeliverAsync(3);
+        await using (var stream = File.Create(kit.At("Fotos", "video.mp4")))
+            for (var i = 0; i < 4; i++)
+            {
+                stream.Write(new byte[1_000_000]);
+                stream.Flush();
+                await Task.Delay(400, Ct);
+            }
+        File.WriteAllText(kit.At("Fotos", "mini.txt"), "x");
+        File.Move(kit.At("Fotos", "vieja.jpg"), kit.At("Fotos", "renombrada.jpg"));
+        kit.Disk.File("Pelis/Nueva/peli.mkv", 2_000_000);
+        kit.Disk.File("Pelis/cancelada.mkv", 2_000_000);
+        await Task.Delay(1_000, Ct);
+        File.Delete(kit.At("Pelis", "cancelada.mkv"));
+
+        const string expected = "Fotos/video.mp4:4000000 Pelis/Nueva/peli.mkv:2000000";
+        await Until(() => Task.FromResult(kit.Outside(ReasonCode.CopiedOutside) == expected), "anotado");
+        await Task.Delay(4_000, Ct);   // nada más llega tarde
+        Assert.Equal(expected, kit.Outside(ReasonCode.CopiedOutside));
+        Assert.DoesNotContain(kit.Noted(), e => e.Event == HistoryEvent.Deleted && !e.Path.Contains("cancelada"));
     }
 
     /// <summary>Si se pierden avisos se olvida todo el disco: hay que saber qué carpetas, para avisar a quien las enseña.</summary>

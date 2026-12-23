@@ -41,7 +41,7 @@ internal sealed class FileExplorer : IAsyncDisposable
         {
             var observer = new DiskObserver(new ObserverOptions { Ignores = name => Paths.IsEngineFile(name) || name.StartsWith("._", StringComparison.Ordinal) });
             _observations = new Observations(engine, devices, observer);
-            _outside = new OutsideWatch(engine, devices, observer, _watch);
+            _outside = new OutsideWatch(engine, devices, observer, _watch, new OutsideHistory(engine, devices, options));
             devices.IsWatched = _observations.Covers;
             _watch.TargetsChanged = _observations.LookAgain;
         }

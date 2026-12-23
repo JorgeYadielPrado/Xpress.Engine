@@ -68,6 +68,8 @@
   <data name="CloneSourceEmpty" xml:space="preserve"><value>El destino que se quiere clonar no tiene nada en esta sesión.</value></data>
   <data name="Reason_RootScope" xml:space="preserve"><value>Borraría en la raíz del destino: no se toca.</value></data>
   <data name="Reason_SourceIncomplete" xml:space="preserve"><value>El origen no se pudo leer entero: no se borra nada.</value></data>
+  <data name="Reason_DeletedOutside" xml:space="preserve"><value>Borrado fuera de la app</value></data>
+  <data name="Reason_CopiedOutside" xml:space="preserve"><value>Copiado fuera de la app</value></data>
   <data name="Reason_DeleteFailed" xml:space="preserve"><value>No se pudo borrar: {0}</value></data>
   <data name="Reason_MoveFailed" xml:space="preserve"><value>No se pudo mover: {0}</value></data>
   <data name="Reason_TargetUnreadable" xml:space="preserve"><value>No se puede leer el destino: {0}</value></data>
