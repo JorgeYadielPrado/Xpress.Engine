@@ -6,6 +6,11 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
 /// <summary>Los errores previstos de copiar. Los que da el motor van por <see cref="CopyErrorHandler"/>.</summary>
 internal sealed class CopyErrors(ServerTexts texts)
 {
+    public Error ClientPageAddressUnknown => texts.Error(StatusCodes.Status400BadRequest, nameof(ClientPageAddressUnknown));
+
+    /// <summary>No se pudo escuchar en ese puerto.</summary>
+    public Error ClientPageNotOpen(int port) => new(StatusCodes.Status409Conflict, nameof(ClientPageNotOpen), texts.Text(nameof(ClientPageNotOpen), port));
+
     public Error CopyNotFound => texts.NotFound(nameof(CopyNotFound));
 
     public Error DeleteNotAllowed => texts.Error(StatusCodes.Status409Conflict, nameof(DeleteNotAllowed));

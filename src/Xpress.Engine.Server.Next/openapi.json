@@ -5,6 +5,117 @@
     "version": "v1"
   },
   "paths": {
+    "/v1/copy/client-page": {
+      "get": {
+        "tags": [
+          "Copy/ClientPage"
+        ],
+        "summary": "The page where customers follow the copy.",
+        "operationId": "getClientPage",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfClientPageView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Copy/ClientPage"
+        ],
+        "summary": "Turns the customer page on or off, or changes what it shows.",
+        "operationId": "updateClientPage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientPageSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfClientPageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/client-page/open": {
+      "post": {
+        "tags": [
+          "Copy/ClientPage"
+        ],
+        "summary": "Opens the customer page in this computer, turning it on if needed.",
+        "operationId": "openClientPage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenClientPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfClientPageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/copies/{id}/paths": {
       "post": {
         "tags": [
@@ -4750,6 +4861,57 @@
           }
         }
       },
+      "ClientPageSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "showFiles": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "ClientPageView": {
+        "required": [
+          "enabled",
+          "showFiles",
+          "running",
+          "port",
+          "addresses",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "showFiles": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CloneTargetRequest": {
         "required": [
           "from",
@@ -6497,6 +6659,17 @@
         ],
         "default": "keep"
       },
+      "OpenClientPageRequest": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "OpenPathRequest": {
         "required": [
           "path"
@@ -7339,6 +7512,37 @@
               },
               {
                 "$ref": "#/components/schemas/ClearNoRoomResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfClientPageView": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClientPageView"
               }
             ]
           },
@@ -9756,6 +9960,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Copy/ClientPage"
+    },
     {
       "name": "Copy/Copies"
     },

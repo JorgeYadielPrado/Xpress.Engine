@@ -1,5 +1,6 @@
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Server.Next.Modules.Copy.Features.ClientPage;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Devices;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Explorer;
 using Xpress.Engine.Server.Next.Modules.Copy.Features.Favorites;
@@ -55,6 +56,9 @@ internal static class CopyModule
         .AddSingleton<ShellRequests>()
         .AddHostedService<ShellPipe>()
         .AddSingleton<SnapshotTaker>()
+        .AddSingleton<ProgressTaker>()
+        .AddSingleton<ClientPageServer>()
+        .AddHostedService(s => s.GetRequiredService<ClientPageServer>())
         .AddExceptionHandler<CopyErrorHandler>()
         .AddExceptionHandler<ExplorerErrorHandler>();
 

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Estado de la copia</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #fff; --text: #1b1b1a; --mute: #5f5f5b; --line: #dcdcd7;
+    --accent: #1f5fbf; --ok: #2c7a3f; --warn: #8a5a0a; --bad: #b3261e; --track: #e6e6e1;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px; line-height: 1.45; color: var(--text); background: var(--bg);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --panel: #1f1f1e; --text: #ececea; --mute: #a3a39e; --line: #353533;
+      --accent: #7fa8f0; --ok: #79c38a; --warn: #e0b056; --bad: #f08a80; --track: #343432;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 16px; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  #summary { margin: 2px 0 0; color: var(--mute); }
+  #conn { display: inline-flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--mute); }
+  #conn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mute); }
+  #conn.ok .dot { background: var(--ok); animation: pulse 2s ease-in-out infinite; }
+  #conn.bad { color: var(--bad); font-weight: 600; }
+  #conn.bad .dot { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #paused { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: .8125rem; font-weight: 600; color: var(--mute); }
+  tr.dev.open td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .name { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+  .name:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+  .chev { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--mute); border-bottom: 2px solid var(--mute);
+    transform: rotate(-45deg); transition: transform .15s; }
+  .open .chev { transform: rotate(45deg); }
+  .kind { display: block; font-weight: 400; font-size: .8125rem; color: var(--mute); }
+
+  .state { font-weight: 600; white-space: nowrap; }
+  .s-copy { color: var(--accent); } .s-done { color: var(--ok); } .s-errors, .s-off, .s-cancelled { color: var(--bad); }
+  .s-paused, .s-queued { color: var(--warn); }
+
+  .prog { display: flex; align-items: center; gap: 10px; min-width: 140px; }
+  .prog b { width: 3.4em; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); }
+  .s-done-row .bar span { background: var(--ok); }
+
+  tr.detail td { padding: 4px 14px 16px 32px; }
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 20px; margin: 0; }
+  dt { font-size: .8125rem; color: var(--mute); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .warn { color: var(--warn); } .bad { color: var(--bad); }
+
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+  .tools input { flex: 1 1 200px; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--panel); color: var(--text); font: inherit; }
+  .tools input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Barra segmentada: una pieza, compacta, que nunca se parte en dos líneas. */
+  .seg { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--track); }
+  .seg button { flex: 1 1 auto; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent;
+    color: var(--mute); font: inherit; font-size: .8125rem; white-space: nowrap; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+  .seg button small { margin-left: 3px; color: var(--mute); font-weight: 400; font-variant-numeric: tabular-nums; }
+  #empty { margin: 0; padding: 32px 16px; text-align: center; color: var(--mute); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  footer { margin-top: 16px; font-size: .8125rem; color: var(--mute); }
+
+  /* En el móvil: dispositivo, estado y progreso; lo demás, en los detalles. */
+  @media (max-width: 640px) {
+    .wide { display: none; }
+    .tools { gap: 8px; }
+    .tools input { flex-basis: 100%; height: 34px; }
+    .seg { width: 100%; }
+    .seg button { padding: 0 4px; font-size: .75rem; }
+    th, td { padding: 10px; }
+    tr.detail td { padding: 4px 10px 14px 28px; }
+    .prog { min-width: 90px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } #conn.ok .dot { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Estado de la copia</h1>
+      <p id="summary" aria-live="polite">Cargando…</p>
+    </div>
+    <span id="conn" role="status"><span class="dot" aria-hidden="true"></span><span id="connText">Conectando…</span></span>
+  </header>
+  <div class="tools" id="tools" hidden>
+    <input id="q" type="search" placeholder="Buscar dispositivo" aria-label="Buscar dispositivo" autocomplete="off" spellcheck="false">
+    <div class="seg" role="group" aria-label="Filtrar por estado" id="seg"></div>
+  </div>
+  <p id="paused" hidden>La copia está en pausa. Sigue donde se quedó al reanudarla.</p>
+  <table id="list" hidden>
+    <thead>
+      <tr>
+        <th scope="col">Dispositivo</th>
+        <th scope="col">Estado</th>
+        <th scope="col">Progreso</th>
+        <th scope="col" class="num wide">Ficheros</th>
+        <th scope="col" class="num wide">Tiempo restante</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p id="empty" hidden></p>
+  <footer>Toca un dispositivo para ver sus detalles. Solo lectura: desde aquí no se puede cambiar nada.</footer>
+</div>
+<script>
+(() => {
+  'use strict';
+  const KINDS = { boot: 'Disco del sistema', internal: 'Disco interno', external: 'Disco externo', memory: 'Memoria', phone: 'Celular', network: 'Disco en red' };
+  const STATES = { copy: 'Copiando', queued: 'En cola', paused: 'En pausa', done: 'Terminado', errors: 'Con errores', cancelled: 'Cancelado', off: 'Desconectado' };
+  // Primero lo que se mueve; lo terminado, después. Dentro de cada grupo, el orden de la app.
+  const RANK = { copy: 0, paused: 1, queued: 2, off: 3, errors: 4, cancelled: 5, done: 6 };
+
+  const dec = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
+  const int = new Intl.NumberFormat('es-ES', { useGrouping: 'always' });
+  const bytes = b => {
+    if (!b || b < 0) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    while (b >= 1000 && i < u.length - 1) { b /= 1000; i++; }
+    return `${i === 0 ? int.format(b) : dec.format(b >= 100 ? Math.round(b) : b)} ${u[i]}`;
+  };
+  const eta = s => {
+    if (s == null || s < 0) return null;
+    if (s < 60) return `${Math.max(1, Math.round(s))} s`;
+    const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+    if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
+    return `${Math.max(1, m)} min`;
+  };
+  const plural = (n, one, many) => `${int.format(n)} ${n === 1 ? one : many}`;
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
+  // Solo se toca el DOM si cambia: la página puede quedarse abierta horas en una tele o un móvil.
+  const set = (e, prop, v) => { if (e[prop] !== v) e[prop] = v; };
+  const show = (e, on) => { if (e.hidden === on) e.hidden = !on; };
+
+  // Filtros: por estado (grupos sencillos) y por nombre. Se pintan de nuevo al cambiar, sin esperar.
+  const FILTERS = [
+    ['all', 'Todos', () => true],
+    ['copy', 'Copiando', st => st === 'copy' || st === 'queued' || st === 'paused'],
+    ['done', 'Listos', st => st === 'done'],
+    ['problems', 'Problemas', st => st === 'errors' || st === 'off' || st === 'cancelled'],
+  ];
+  let filter = 'all';
+  let last = null;
+  const seg = $('seg');
+  const buttons = FILTERS.map(([key, label]) => {
+    const b = el('button', null, seg);
+    b.type = 'button';
+    b.dataset.label = label;
+    b.addEventListener('click', () => { filter = key; if (last) paint(last); });
+    return b;
+  });
+  $('q').addEventListener('input', () => { if (last) paint(last); });
+
+  const open = new Set();
+  const rows = new Map();
+
+  function row(id) {
+    let r = rows.get(id);
+    if (r) return r;
+    const tr = el('tr', 'dev');
+    const detail = el('tr', 'detail');
+    const dcell = el('td', null, detail);
+    dcell.colSpan = 5;
+    dcell.id = `d${id}`;
+    r = { tr, detail, rowState: '' };
+    r.btn = el('button', 'name', el('td', null, tr));
+    r.btn.type = 'button';
+    r.btn.setAttribute('aria-controls', dcell.id);
+    el('span', 'chev', r.btn).setAttribute('aria-hidden', 'true');
+    const who = el('span', null, r.btn);
+    r.name = el('span', null, who);
+    r.kind = el('span', 'kind', who);
+    r.state = el('span', 'state', el('td', null, tr));
+    const prog = el('div', 'prog', el('td', null, tr));
+    r.bar = el('div', 'bar', prog);
+    r.bar.setAttribute('role', 'progressbar');
+    r.bar.setAttribute('aria-valuemin', '0');
+    r.bar.setAttribute('aria-valuemax', '100');
+    r.fill = el('span', null, r.bar);
+    r.pct = el('b', null, prog);
+    r.files = el('td', 'num wide', tr);
+    r.eta = el('td', 'num wide', tr);
+    const dl = el('dl', null, dcell);
+    const item = label => { const d = el('div', null, dl); el('dt', null, d).textContent = label; return { d, dd: el('dd', null, d) }; };
+    r.d = {
+      files: item('Ficheros copiados'), bytes: item('Datos copiados'), speed: item('Velocidad'), eta: item('Tiempo restante'),
+      file: item('Copiando ahora'), failed: item('No se pudieron copiar'), noRoom: item('No caben'),
+    };
+    r.d.failed.dd.className = 'bad';
+    r.d.noRoom.dd.className = 'warn';
+    r.btn.addEventListener('click', () => { if (open.has(id)) open.delete(id); else open.add(id); paintOpen(r, id); });
+    rows.set(id, r);
+    return r;
+  }
+
+  function paintOpen(r, id) {
+    const on = open.has(id);
+    set(r.tr, 'className', `dev ${r.rowState}${on ? ' open' : ''}`);
+    r.btn.setAttribute('aria-expanded', String(on));
+    show(r.detail, on);
+  }
+
+  function paintRow(t, st, r) {
+    r.rowState = `s-${st}-row`;
+    paintOpen(r, t.id);
+    set(r.name, 'textContent', t.name);
+    set(r.kind, 'textContent', KINDS[t.kind] || '');
+    set(r.state, 'textContent', STATES[st] || st);
+    set(r.state, 'className', `state s-${st}`);
+    const pct = st === 'done' ? 100 : Math.max(0, Math.min(100, t.percent || 0));
+    const whole = Math.floor(pct);
+    r.fill.style.width = `${pct}%`;
+    r.bar.setAttribute('aria-valuenow', String(whole));
+    r.bar.setAttribute('aria-label', `Progreso de ${t.name}`);
+    set(r.pct, 'textContent', `${whole} %`);
+    const files = `${int.format(t.filesDone)} de ${int.format(t.filesTotal)}`;
+    set(r.files, 'textContent', files);
+    const left = (st === 'copy' || st === 'queued') ? (eta(t.etaSeconds) ?? 'Calculando…') : '—';
+    set(r.eta, 'textContent', left);
+
+    const d = r.d;
+    set(d.files.dd, 'textContent', files);
+    set(d.bytes.dd, 'textContent', `${bytes(t.bytesDone)} de ${bytes(t.bytesTotal)}`);
+    set(d.speed.dd, 'textContent', st === 'copy' && t.speed > 0 ? `${bytes(t.speed)}/s` : '—');
+    set(d.eta.dd, 'textContent', left);
+    show(d.file.d, !!t.file && st === 'copy');
+    if (t.file) set(d.file.dd, 'textContent', `${t.file.name} (${Math.floor(t.file.percent)} %)`);
+    show(d.failed.d, t.filesFailed > 0);
+    set(d.failed.dd, 'textContent', plural(t.filesFailed, 'fichero', 'ficheros'));
+    show(d.noRoom.d, t.filesNoRoom > 0);
+    set(d.noRoom.dd, 'textContent', `${plural(t.filesNoRoom, 'fichero', 'ficheros')}: falta espacio`);
+  }
+
+  function paint(state) {
+    last = state;
+    // Solo los dispositivos con copia en esta sesión: los demás no le dicen nada a quien espera.
+    const all = [];
+    state.targets.forEach((t, i) => {
+      const worked = t.bytesTotal > 0 || t.filesTotal > 0 || t.filesNoRoom > 0;
+      if (!worked || t.state === 'idle') return;
+      const st = state.paused && (t.state === 'copy' || t.state === 'queued') ? 'paused' : t.state;
+      all.push({ t, st, i });
+    });
+    all.sort((a, b) => (RANK[a.st] ?? 9) - (RANK[b.st] ?? 9) || a.i - b.i);
+
+    const query = $('q').value.trim().toLocaleLowerCase('es');
+    const named = all.filter(a => !query || a.t.name.toLocaleLowerCase('es').includes(query));
+    FILTERS.forEach(([key, , test], i) => {
+      const n = named.filter(a => test(a.st)).length;
+      const html = `${buttons[i].dataset.label} <small>${n}</small>`;
+      set(buttons[i], 'innerHTML', html);
+      buttons[i].setAttribute('aria-pressed', String(filter === key));
+    });
+    const test = FILTERS.find(f => f[0] === filter)[2];
+    const list = named.filter(a => test(a.st));
+
+    const body = $('rows');
+    const seen = new Set();
+    let at = 0;
+    for (const { t, st } of list) {
+      seen.add(t.id);
+      const r = row(t.id);
+      paintRow(t, st, r);
+      if (body.children[at] !== r.tr) body.insertBefore(r.tr, body.children[at] || null);
+      if (body.children[at + 1] !== r.detail) body.insertBefore(r.detail, body.children[at + 1] || null);
+      at += 2;
+    }
+    for (const [id, r] of rows) if (!seen.has(id)) { r.tr.remove(); r.detail.remove(); rows.delete(id); open.delete(id); }
+    show($('tools'), all.length > 1);
+    show($('list'), list.length > 0);
+    show($('empty'), list.length === 0);
+    set($('empty'), 'textContent', all.length === 0 ? 'Ahora no hay ninguna copia. Esta página se actualiza sola.'
+      : 'Ningún dispositivo con ese nombre o ese estado.');
+    show($('paused'), !!state.paused && all.length > 0);
+
+    const count = s => all.filter(a => a.st === s).length;
+    const parts = [];
+    if (count('copy')) parts.push(`${count('copy')} copiando`);
+    if (count('queued')) parts.push(`${count('queued')} en cola`);
+    if (count('paused')) parts.push(`${count('paused')} en pausa`);
+    if (count('off')) parts.push(plural(count('off'), 'desconectado', 'desconectados'));
+    if (count('errors')) parts.push(`${count('errors')} con errores`);
+    if (count('done')) parts.push(plural(count('done'), 'terminado', 'terminados'));
+    set($('summary'), 'textContent', parts.length ? parts.join(' · ') : 'Sin copias');
+  }
+
+  let failures = 0;
+  async function tick() {
+    try {
+      const r = await fetch('state', { cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+      paint(await r.json());
+      failures = 0;
+      set($('conn'), 'className', 'ok');
+      set($('connText'), 'textContent', 'En vivo');
+      $('conn').title = `Actualizado a las ${new Date().toLocaleTimeString('es-ES')}`;
+    } catch {
+      if (++failures >= 2) {
+        set($('conn'), 'className', 'bad');
+        set($('connText'), 'textContent', 'Sin conexión');
+        $('conn').title = 'No responde el equipo que copia';
+      }
+    }
+    setTimeout(tick, document.hidden ? 5000 : 1500);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>

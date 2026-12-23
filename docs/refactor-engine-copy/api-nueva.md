@@ -120,7 +120,7 @@ la foto, y al acabar `GET /{id}` dice qué no se pudo y por qué. `DELETE` sobre
 | `Favorites` | `GET` y `POST /favorites`, `PATCH` y `DELETE /favorites/{id}`; `POST /favorites/{id}/copy`: copia lo que guarda, o copia unas rutas al sitio que guarda |
 | `Recent` | `GET /recent`, `DELETE /recent/{id}`: las últimas tiradas. Repetir una es pedirla otra vez con `POST /copies` |
 | `Network` | Equipos enlazados: código, enlazar, quitar |
-| `ClientPage` | La página para los clientes: encender, apagar, abrir |
+| `ClientPage` | `GET` y `PATCH /client-page`, `POST /client-page/open`: la página para los clientes. Se sirve en su propio puerto, donde no hay nada más |
 
 Entre dos equipos se habla por `/agent/v1`, en su puerto con TLS, como hoy. Es otro contrato, porque lo usa otro equipo y no la app.
 

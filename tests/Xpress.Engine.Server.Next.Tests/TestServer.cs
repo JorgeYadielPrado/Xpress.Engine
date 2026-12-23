@@ -32,7 +32,7 @@ internal sealed class TestServer : IAsyncDisposable
     public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null, DeviceSource? devices = null, string? pipe = null)
     {
         var own = data is null ? new TempDir("data") : null;
-        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source, pipe));
+        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source, new IPEndPoint(IPAddress.Loopback, 0), pipe));
         before?.Invoke(app);
         await app.StartAsync(TestContext.Current.CancellationToken);
         var server = new TestServer(app, own);

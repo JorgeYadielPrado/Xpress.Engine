@@ -47,5 +47,7 @@
   <data name="ConsoleListening" xml:space="preserve"><value>xpress-engine-server escuchando en http://127.0.0.1:{0}</value></data>
   <data name="ConsoleStopTimeout" xml:space="preserve"><value>xpress-engine-server: el cierre no terminó a tiempo; se sale igual.</value></data>
   <data name="PathNotFound" xml:space="preserve"><value>No existe, o no se puede abrir desde aquí.</value></data>
+  <data name="ClientPageAddressUnknown" xml:space="preserve"><value>Este equipo no tiene esa dirección.</value></data>
+  <data name="ClientPageNotOpen" xml:space="preserve"><value>No se pudo abrir el puerto {0}: puede que lo use otro programa.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo inesperado salió mal.</value></data>
 </root>
