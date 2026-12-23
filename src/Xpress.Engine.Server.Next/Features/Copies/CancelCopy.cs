@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Copies;
+namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>
 /// Cancela lo que le queda a una copia en todos sus destinos. Contesta cuando es real: ya no se escribe nada de ella.

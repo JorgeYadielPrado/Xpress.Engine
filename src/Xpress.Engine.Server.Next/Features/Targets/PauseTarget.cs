@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Targets;
+namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Pausa un destino: lo que escribe espera en el mismo byte. Los demás siguen.</summary>
 internal static class PauseTarget

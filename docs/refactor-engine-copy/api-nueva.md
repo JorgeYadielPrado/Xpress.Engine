@@ -2,7 +2,7 @@
 
 Del 23-12-2026. No hereda la de `Host`. Se escribe en `src/Xpress.Engine.Server.Next` y en el corte toma el nombre de `Server`.
 
-**Hecho:** copiar (`Copies/`) y lo básico de los destinos (`Targets/`: ver, añadir, pausar, seguir, cancelar). El contrato está escrito en
+**Hecho:** copiar (`Features/Copies/`) y lo básico de los destinos (`Features/Targets/`: ver, añadir, pausar, seguir, cancelar). El contrato está escrito en
 `src/Xpress.Engine.Server.Next/openapi.json`. Lo demás de abajo es la propuesta.
 
 ## Qué cambia respecto a la de hoy
@@ -109,15 +109,16 @@ Entre dos equipos se habla por `/agent/v1`, en su puerto con TLS, como hoy. Es o
 ```
 Xpress.Engine.Server/
   Program.cs            arranque, puertos, cierre
-  Copies/               StartCopy.cs  PreviewCopy.cs  GetCopy.cs  AddPaths.cs  CancelCopy.cs  Clone.cs
-  Targets/              ListTargets.cs  AddTarget.cs  ChangeTarget.cs  PauseTarget.cs  …
-  Live/                 LiveChannel.cs  GetSnapshot.cs
-  History/  Readers/  Devices/  Shares/  Explorer/  Operations/  Settings/  Sessions/  Favorites/  Network/  ClientPage/
-  Shared/               un dueño por cada cosa que usan varias: errores, ids, nombre de un dispositivo, notas del registro
+  ServerApp.cs          monta el motor, el JSON, los errores y las features
+  Features/
+    Copies/             StartCopy.cs  GetCopy.cs  AddPaths.cs  CancelCopy.cs  …
+    Targets/            ListTargets.cs  AddTarget.cs  PauseTarget.cs  …
+    Live/  History/  Readers/  Devices/  Shares/  Explorer/  Operations/  Settings/  Sessions/  Favorites/  Network/  ClientPage/
+  Shared/               un dueño por cada cosa que usan varias: errores, textos, encontrar un destino
   Shell/                el pipe de la shell: pide lo mismo que POST /copies
 ```
 
-Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Copies/StartCopy.cs`. Ninguno atrapa errores: los lanza, y
+Un fichero trae su ruta, su petición, su respuesta y su lógica: por ejemplo, `Features/Copies/StartCopy.cs`. Ninguno atrapa errores: los lanza, y
 `Shared/ErrorHandler.cs` es el único que los convierte en respuesta.
 
 Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, menos de 100 líneas, una función no usa otra, cada ruta

@@ -5,9 +5,9 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Xpress.Engine.Copy.Next;
-using Xpress.Engine.Server.Next.Copies;
+using Xpress.Engine.Server.Next.Features.Copies;
 using Xpress.Engine.Server.Next.Shared;
-using Xpress.Engine.Server.Next.Targets;
+using Xpress.Engine.Server.Next.Features.Targets;
 
 namespace Xpress.Engine.Server.Next;
 

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Targets;
+namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Cancela todo lo que le falta a un destino. Lo ya copiado se queda.</summary>
 internal static class CancelTarget

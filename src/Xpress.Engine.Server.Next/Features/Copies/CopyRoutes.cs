@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Server.Next.Copies;
+namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>Las rutas de las copias: cada una, en su fichero.</summary>
 internal static class CopyRoutes

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Targets;
+namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Un destino en pausa sigue por donde iba.</summary>
 internal static class ResumeTarget

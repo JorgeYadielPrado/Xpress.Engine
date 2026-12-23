@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Copies;
+namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>Cómo va una copia, y cómo acabó.</summary>
 internal static class GetCopy

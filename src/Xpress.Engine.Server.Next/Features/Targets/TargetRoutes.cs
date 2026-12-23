@@ -1,4 +1,4 @@
-namespace Xpress.Engine.Server.Next.Targets;
+namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Las rutas de los destinos: cada una, en su fichero.</summary>
 internal static class TargetRoutes

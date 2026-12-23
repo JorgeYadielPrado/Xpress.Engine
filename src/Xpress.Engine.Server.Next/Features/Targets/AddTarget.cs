@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Copy.Next;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Targets;
+namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Añade una carpeta o un disco como destino. Si ya lo era, es el mismo.</summary>
 internal static class AddTarget

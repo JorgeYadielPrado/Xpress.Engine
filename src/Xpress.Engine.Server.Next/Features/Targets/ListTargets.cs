@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Copy.Next;
 
-namespace Xpress.Engine.Server.Next.Targets;
+namespace Xpress.Engine.Server.Next.Features.Targets;
 
 /// <summary>Los destinos que hay, y cómo va cada uno.</summary>
 internal static class ListTargets

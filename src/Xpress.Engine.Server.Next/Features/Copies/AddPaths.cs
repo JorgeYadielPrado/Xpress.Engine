@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Xpress.Engine.Server.Next.Shared;
 
-namespace Xpress.Engine.Server.Next.Copies;
+namespace Xpress.Engine.Server.Next.Features.Copies;
 
 /// <summary>Añade rutas a una copia que sigue en marcha: a los mismos destinos y con las mismas opciones.</summary>
 internal static class AddPaths

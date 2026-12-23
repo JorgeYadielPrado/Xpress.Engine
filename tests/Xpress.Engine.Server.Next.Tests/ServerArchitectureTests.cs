@@ -25,16 +25,20 @@ public sealed partial class ServerArchitectureTests
     [Fact]
     public void No_feature_uses_another()
     {
-        var crossed = Sources.All.Where(f => f.Name.Contains('/'))
+        var crossed = Sources.All.Where(f => f.Name != "ServerApp.cs")   // él las monta
             .SelectMany(f => FeatureUse().Matches(f.Text).Select(m => (f.Name, Feature: m.Groups[1].Value)))
-            .Where(u => u.Feature is not ("Shared" or "Resources") && u.Feature != u.Name.Split('/')[0]);
+            .Where(u => !u.Name.StartsWith($"Features/{u.Feature}/", StringComparison.Ordinal));
         Assert.Empty(crossed);
     }
 
     [Fact]
+    public void Every_route_is_in_its_feature() =>
+        Assert.Empty(Sources.All.Where(f => RouteUse().IsMatch(f.Text) && !f.Name.StartsWith("Features/", StringComparison.Ordinal)).Select(f => f.Name));
+
+    [Fact]
     public void One_route_per_file_and_no_file_grows()
     {
-        Assert.Empty(Sources.All.Where(f => f.Name != "ServerApp.cs" && RouteUse().Count(f.Text) > 1).Select(f => f.Name));
+        Assert.Empty(Sources.All.Where(f => RouteUse().Count(f.Text) > 1).Select(f => f.Name));
         Assert.Empty(Sources.All.Where(f => f.Text.Count(c => c == '\n') > 100).Select(f => f.Name));
     }
 
@@ -42,7 +46,7 @@ public sealed partial class ServerArchitectureTests
     public void Only_the_error_handler_turns_an_error_into_an_answer() =>
         Assert.Empty(Sources.All.Where(f => f.Name != "Shared/ErrorHandler.cs" && CatchUse().IsMatch(f.Text)).Select(f => f.Name));
 
-    [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.(\w+)")]
+    [GeneratedRegex(@"Xpress\.Engine\.Server\.Next\.Features\.(\w+)")]
     private static partial Regex FeatureUse();
 
     [GeneratedRegex(@"\.Map(Get|Post|Put|Patch|Delete)\(")]
