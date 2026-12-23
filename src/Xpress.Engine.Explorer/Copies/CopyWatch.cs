@@ -66,7 +66,7 @@ internal sealed class CopyWatch : IAsyncDisposable
                 break;
             case SessionFound or TargetReconnected: TargetsChanged(); break;
             case FileCompleted { Transfer: var file }:
-                if (file.LastWriteUtc is { } date) _devices.InUse(file.DestinationPath)?.Arrived(new Item(file.DestinationPath, false, file.Length, date, IsHidden(file.DestinationPath)));
+                if (file.LastWriteUtc is { } date) _devices.InUse(file.DestinationPath)?.Arrived(new Item(file.DestinationPath, false, file.Length, date, Paths.IsHiddenByName(file.DestinationPath)));
                 else Doubt(FilePath.Parent(file.DestinationPath)!);
                 break;
             case FileDeleted e when roots.TryGetValue(e.TargetId, out var root):
@@ -90,9 +90,6 @@ internal sealed class CopyWatch : IAsyncDisposable
     private void Left(string path) => _devices.InUse(path)?.Left(path);
 
     private void Doubt(string folder) => _devices.InUse(folder)?.Doubt(folder);
-
-    /// <summary>En Windows lo oculto es un atributo, que el motor no copia.</summary>
-    private static bool IsHidden(string path) => !OperatingSystem.IsWindows() && FilePath.Name(path).StartsWith('.');
 
     public async ValueTask DisposeAsync()
     {

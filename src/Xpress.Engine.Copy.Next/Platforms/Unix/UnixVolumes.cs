@@ -30,10 +30,7 @@ internal static class UnixVolumes
     {
         foreach (var mount in Mounts())
         {
-            var root = Path.TrimEndingDirectorySeparator(mount);
-            if (mount == "/" || fullPath.Equals(root, StringComparison.Ordinal)
-                || fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                return mount;
+            if (Paths.Comparer.Equals(Path.TrimEndingDirectorySeparator(mount), fullPath) || Paths.IsUnder(mount, fullPath)) return mount;
         }
         return "/";
     }

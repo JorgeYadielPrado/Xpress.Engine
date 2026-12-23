@@ -159,22 +159,6 @@ internal sealed class UnbufferedPart(IDiskFiles system, IIoErrors errors, PartFi
     }
 }
 
-/// <summary>Cómo se llaman los parciales.</summary>
-internal static class PartNames
-{
-    /// <summary>Un parcial nuevo para <paramref name="destination"/>, propio de este intento.</summary>
-    public static string For(string destination) =>
-        $"{destination}.{Guid.NewGuid().ToString("N")[..8]}{Paths.PartExtension}";
-
-    /// <summary>Si es un parcial con el nombre que les da el motor (nunca un <c>.xpart</c> cualquiera del usuario).</summary>
-    public static bool IsOurs(string path)
-    {
-        if (!path.EndsWith(Paths.PartExtension, StringComparison.Ordinal)) return false;
-        var tag = Path.GetExtension(path.AsSpan(0, path.Length - Paths.PartExtension.Length));
-        return tag.Length == 9 && tag[1..].IndexOfAnyExcept("0123456789abcdef") < 0;
-    }
-}
-
 /// <summary>
 /// Las carpetas de destino en las que ya se escribió. La primera vez que se entra en una que ya existía se
 /// quitan los parciales huérfanos: los que dejó un apagón o un cierre a la fuerza. Cada intento usa un nombre
@@ -213,7 +197,7 @@ internal sealed class PartFolders(IDiskFiles system)
         }
         try
         {
-            foreach (var part in Directory.EnumerateFiles(folder, "*" + Paths.PartExtension))
+            foreach (var part in Directory.EnumerateFiles(folder, PartNames.Pattern))
                 if (PartNames.IsOurs(part) && !InUse(part)) DiskWriter.Quit(system, part);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

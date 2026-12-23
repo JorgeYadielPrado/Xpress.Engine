@@ -10,6 +10,8 @@ internal sealed class LinuxPlatform : IPlatform
 
     public StringComparison PathComparison => StringComparison.Ordinal;
 
+    public bool HidesByName => true;
+
     /// <summary>
     /// Linux acepta gigas en su caché al instante y luego tarda en vaciarla de golpe (con varios destinos
     /// a la vez, mucho); volcando cada 16 MB, el ritmo es el del disco.

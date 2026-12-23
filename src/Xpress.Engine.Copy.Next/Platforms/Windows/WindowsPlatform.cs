@@ -10,6 +10,8 @@ internal sealed class WindowsPlatform : IPlatform
 
     public StringComparison PathComparison => StringComparison.OrdinalIgnoreCase;
 
+    public bool HidesByName => false;
+
     /// <summary>Windows ya frena la escritura él solo: se vuelca solo al final.</summary>
     public long FlushEvery => long.MaxValue;
 

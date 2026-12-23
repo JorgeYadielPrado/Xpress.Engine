@@ -19,9 +19,7 @@ internal interface IFileFilter
 /// </summary>
 internal sealed class HiddenAndSystemFilter : IFileFilter
 {
-    private const FileAttributes Skipped = FileAttributes.Hidden | FileAttributes.System;
+    public bool IncludeFolder(string fullPath, FileAttributes attributes) => (attributes & Paths.Hidden) == 0;
 
-    public bool IncludeFolder(string fullPath, FileAttributes attributes) => (attributes & Skipped) == 0;
-
-    public bool IncludeFile(string fullPath, FileAttributes attributes, long length) => (attributes & Skipped) == 0;
+    public bool IncludeFile(string fullPath, FileAttributes attributes, long length) => (attributes & Paths.Hidden) == 0;
 }

@@ -85,7 +85,8 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
             catch (IOException e) when (e is not NoAnswerException) { continue; }   // puede que se arregle: al ir a quitarla se insiste
         }
         folders.Reverse();
-        return [.. files.OrderBy(IsSidecar), .. folders];
+        // Los «._» se van solos con su fichero: al final, para no contar dos veces el mismo trabajo.
+        return [.. files.OrderBy(f => FilePath.IsSidecar(f.Path)), .. folders];
 
         void Sort(Item item)
         {
@@ -97,7 +98,4 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
             }
         }
     }
-
-    /// <summary>Los «._» de macOS se van solos con su fichero: al final, para no contar dos veces el mismo trabajo.</summary>
-    private static bool IsSidecar(Item item) => FilePath.Name(item.Path).StartsWith("._", StringComparison.Ordinal);
 }

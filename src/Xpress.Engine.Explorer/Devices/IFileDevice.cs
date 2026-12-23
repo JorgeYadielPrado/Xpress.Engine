@@ -1,3 +1,5 @@
+using Xpress.Engine.Copy.Next;
+
 namespace Xpress.Engine.Explorer.Devices;
 
 /// <summary>Lo que hay en un aparato, tal como lo dice él, con rutas completas. Cada clase de aparato, la suya: un disco, un celular…</summary>
@@ -53,5 +55,5 @@ internal interface IFileEditor
 internal readonly record struct Item(string Path, bool IsFolder, long Length, DateTime LastWriteUtc, bool IsHidden, bool IsLink = false)
 {
     /// <summary>Una carpeta que se acaba de crear.</summary>
-    public static Item NewFolder(string path) => new(path, true, 0, TimeProvider.System.GetUtcNow().UtcDateTime, IsHidden: FilePath.Name(path).StartsWith('.'));
+    public static Item NewFolder(string path) => new(path, true, 0, TimeProvider.System.GetUtcNow().UtcDateTime, IsHidden: Paths.IsHiddenByName(path));
 }

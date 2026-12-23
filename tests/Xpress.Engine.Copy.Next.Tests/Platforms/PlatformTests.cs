@@ -32,6 +32,17 @@ public sealed class PlatformTests
         Assert.Null(Platform.Current.SpaceOf(OperatingSystem.IsWindows() ? @"Q:\xpress-no-está" : "/xpress-no-está/a"));
     }
 
+    [Fact]
+    public void A_folder_whose_name_starts_with_two_dots_is_inside()
+    {
+        var root = Path.GetFullPath(Path.GetTempPath());
+        Assert.True(Paths.IsUnder(root, Path.Combine(root, "..mías", "a.txt")));
+        Assert.True(Paths.IsUnder(Path.GetPathRoot(root)!, root));
+        Assert.False(Paths.IsUnder(Path.Combine(root, "a"), Path.Combine(root, "ab")));
+        Assert.False(Paths.IsUnder(Path.Combine(root, "a"), Path.Combine(root, "a")));
+        Assert.False(Paths.IsUnder(Path.Combine(root, "a"), root));
+    }
+
     // Sin él, lo de un disco sin montar pasaría por ser del disco del sistema, que sí está: «no existe» en vez de esperarlo.
     [Fact]
     public void A_disk_that_is_not_mounted_is_still_a_disk()

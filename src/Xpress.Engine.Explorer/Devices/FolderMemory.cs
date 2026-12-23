@@ -188,7 +188,7 @@ internal sealed class FolderMemory(string root, int maxFolders)
         }
     }
 
-    private static bool IsPartial(Item item) => !item.IsFolder && item.Path.EndsWith(Paths.PartExtension, StringComparison.OrdinalIgnoreCase);
+    private static bool IsPartial(Item item) => !item.IsFolder && PartNames.IsPart(item.Path);
 
     private List<string> Drop(string path)
     {

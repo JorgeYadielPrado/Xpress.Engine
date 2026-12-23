@@ -50,6 +50,9 @@ internal static class FilePath
         return DevicePath.IsAddress(folder) ? DevicePath.Relative(folder, path) : path[(Path.EndsInDirectorySeparator(folder) ? folder.Length : folder.Length + 1)..];
     }
 
+    /// <summary>Un «._nombre» de macOS: guarda lo que el disco no sabe guardar de su fichero, y va y viene con él.</summary>
+    public static bool IsSidecar(string path) => Name(path).StartsWith("._", StringComparison.Ordinal);
+
     /// <summary>Si está en la papelera de un disco: lo que se manda ahí se fue, aunque para el sistema solo cambie de sitio.</summary>
     public static bool IsInBin(string path)
     {

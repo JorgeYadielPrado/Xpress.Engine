@@ -10,7 +10,7 @@ internal sealed class DiskTree(IDiskFiles system) : IDeviceTree
     {
         RecurseSubdirectories = true,
         IgnoreInaccessible = look != TreeLook.EverythingOrFail,
-        AttributesToSkip = look == TreeLook.Visible ? FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint : 0,
+        AttributesToSkip = look == TreeLook.Visible ? Paths.Hidden | FileAttributes.ReparsePoint : 0,
     };
 
     public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null)

@@ -39,5 +39,5 @@ internal sealed class LocalDisk(string root, IFileEditor editor, Func<string, Di
     private static Item ToItem(ref FileSystemEntry e) => ToItem(e.ToSpecifiedFullPath(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.UtcDateTime, e.Attributes);
 
     private static Item ToItem(string path, bool isFolder, long length, DateTime lastWriteUtc, FileAttributes attributes) =>
-        new(path, isFolder, length, lastWriteUtc, (attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0, attributes.HasFlag(FileAttributes.ReparsePoint));
+        new(path, isFolder, length, lastWriteUtc, (attributes & Paths.Hidden) != 0, attributes.HasFlag(FileAttributes.ReparsePoint));
 }

@@ -41,12 +41,12 @@ internal static class ListingRules
         var seen = new HashSet<string>(Paths.Comparer);
         foreach (var item in items)
         {
-            if (item.IsHidden && !hidden || FilePath.Name(item.Path).Equals(Paths.SessionMarker, StringComparison.OrdinalIgnoreCase)) continue;
+            if (item.IsHidden && !hidden || Paths.IsMarker(item.Path)) continue;
             var entry = new Entry(item.Path, item.IsFolder, item.Length, item.LastWriteUtc, item.IsHidden);
             if (!item.IsFolder && Paths.IsEngineFile(item.Path))
             {
                 // El parcial de una copia viva se ve como su fichero.
-                if (byPath.TryGetValue(FileOf(item.Path), out var own) && own.IsLive) continue;
+                if (byPath.TryGetValue(PartNames.FileOf(item.Path), out var own) && own.IsLive) continue;
                 yield return entry with { State = EntryState.Partial };
                 continue;
             }
@@ -61,9 +61,6 @@ internal static class ListingRules
         foreach (var copy in byPath.Values)
             if ((copy.IsLive || fromMemory && copy.State == EntryState.Delivered) && !seen.Contains(copy.Path)) yield return new Entry(copy.Path, false, copy.Length, null, State: copy.State, Progress: copy.Progress);
     }
-
-    /// <summary>El fichero de un parcial: «a.mkv» de «a.mkv.0a1b2c3d.xpart».</summary>
-    private static string FileOf(string part) => Path.ChangeExtension(part[..^Paths.PartExtension.Length], null);
 
     public static IReadOnlyList<Entry> Sort(IEnumerable<Entry> entries, ViewOptions options)
     {

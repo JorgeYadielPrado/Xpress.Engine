@@ -47,15 +47,11 @@ internal static class StructureRules
         var current = Path.TrimEndingDirectorySeparator(path);
         for (var i = 0; i < levels; i++)
         {
-            if (!IsBelow(current, root)) return root;
+            if (!Paths.IsUnder(root, current)) return root;
             current = Path.GetDirectoryName(current) ?? root;
         }
-        return IsBelow(current, root) || string.Equals(current, root, Paths.Comparison) ? current : root;
+        return Paths.IsUnder(root, current) || string.Equals(current, root, Paths.Comparison) ? current : root;
     }
-
-    private static bool IsBelow(string path, string root) =>
-        path.Length > root.Length && path.StartsWith(root, Paths.Comparison)
-        && (root.EndsWith(Path.DirectorySeparatorChar) || path[root.Length] == Path.DirectorySeparatorChar);
 
     private static string Below(string folder, string file) => Path.GetRelativePath(folder, file);
 }

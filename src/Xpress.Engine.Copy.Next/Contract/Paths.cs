@@ -21,14 +21,20 @@ internal static class Paths
     /// <summary>La marca de sesión del motor en la raíz de un destino: nunca se copia ni se pisa.</summary>
     public const string SessionMarker = ".xpress-session";
 
-    /// <summary>Extensión de los parciales: un fichero a medio escribir.</summary>
-    public const string PartExtension = ".xpart";
+    /// <summary>Si es la marca de sesión.</summary>
+    public static bool IsMarker(string path) => Path.GetFileName(path).Equals(SessionMarker, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Los atributos con que el sistema oculta algo.</summary>
+    public const FileAttributes Hidden = FileAttributes.Hidden | FileAttributes.System;
+
+    /// <summary>Si nace oculto solo por su nombre, sin mirar el disco: en macOS y Linux, con un punto delante; en Windows, nunca.</summary>
+    public static bool IsHiddenByName(string path) => Platforms.Platform.Current.HidesByName && Path.GetFileName(path).StartsWith('.');
 
     /// <summary>¿Está <paramref name="path"/> dentro de <paramref name="root"/>?</summary>
     public static bool IsUnder(string root, string path)
     {
         var relative = Path.GetRelativePath(root, path);
-        return relative != "." && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+        return relative != "." && relative.Split(Path.DirectorySeparatorChar, 2)[0] != ".." && !Path.IsPathRooted(relative);
     }
 
     /// <summary>Si <paramref name="path"/>, o alguna carpeta que la contiene, es de esas.</summary>
@@ -39,10 +45,5 @@ internal static class Paths
     }
 
     /// <summary>¿Es algo que el motor nunca copia (parciales y marcas)?</summary>
-    public static bool IsEngineFile(string path)
-    {
-        var name = Path.GetFileName(path);
-        return name.EndsWith(PartExtension, StringComparison.OrdinalIgnoreCase)
-            || name.Equals(SessionMarker, StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsEngineFile(string path) => PartNames.IsPart(path) || IsMarker(path);
 }
