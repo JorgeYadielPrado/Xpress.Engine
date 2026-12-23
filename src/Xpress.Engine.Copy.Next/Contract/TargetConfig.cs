@@ -110,7 +110,13 @@ internal sealed record TargetConfig
     }
 
     /// <summary>La de un destino en ese dispositivo: lo que no se dijo, como es él.</summary>
-    public TargetConfig On(IDevice device) => Read is null ? this with { Read = device.Read } : this;
+    public TargetConfig On(IDevice device) => this with { Read = Read ?? device.Read, SmallFiles = device.Can.IsFolder ? SmallFiles : SmallFileCopy.Shared };
+
+    /// <summary>Por qué no se puede copiar así en ese dispositivo; null, se puede.</summary>
+    public TextKey? Refuses(IDevice device, WriteMode mode, int sharedChunk) =>
+        device.Can.OnlyIsolated && Read == ReadMode.Shared ? TextKey.DeviceOnlyIsolated
+        : mode == WriteMode.Unbuffered && !device.Can.Unbuffered ? TextKey.DeviceNotUnbuffered
+        : CanWrite(mode, sharedChunk) ? null : TextKey.UnbufferedChunkAlignment;
 
     /// <summary>Con ese modo, cómo se escribe un fichero de este tamaño: uno pequeño sin caché paga más de lo que gana.</summary>
     public WriteMode ModeFor(WriteMode mode, long length) => length <= SmallFileLimit ? WriteMode.Buffered : mode;

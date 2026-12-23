@@ -43,6 +43,8 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         routes.Observe<FileDelivered>(f => Send(f.Transfer.JobId, new FileCompleted(Now, f.Transfer, f.IsRecopy)));
         routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
             new FileRequeued(Now, f.Transfer, ReasonCode.SourceUnavailable, Texts.Reason(ReasonCode.SourceUnavailable, null, language.Current))));
+        routes.Observe<WaitingForTurn>(f => Send(f.Transfer.JobId,
+            new FileRequeued(Now, f.Transfer, ReasonCode.DeviceBusy, Texts.Reason(ReasonCode.DeviceBusy, null, language.Current))));
         // Lo cortado porque su destino se fue vuelve a la cola: se avisa por qué.
         routes.Observe<TransferRequeued>(f =>
         {

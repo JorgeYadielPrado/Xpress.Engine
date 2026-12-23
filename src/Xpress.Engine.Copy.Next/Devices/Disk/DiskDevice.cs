@@ -7,6 +7,7 @@ internal abstract class MountedDevice(string root, DeviceData data, DiskParts pa
 {
     public abstract ReadMode Read { get; }
 
+    public DeviceAbilities Can => DeviceAbilities.All;
     public DeviceData Data { get; } = data;
     public string Root { get; private set; } = root;
     public IDeviceProbe Presence => parts.Presence;

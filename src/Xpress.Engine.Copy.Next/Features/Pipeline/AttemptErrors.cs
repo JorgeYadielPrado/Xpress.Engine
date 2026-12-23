@@ -20,6 +20,9 @@ internal sealed class AttemptErrors(IDevices devices)
         if (e is OperationCanceledException) return new WriteFailed(id, ReasonCode.Other, null, Cancelled: true);
         if (e is ReasonException { Code: ReasonCode.HelperMismatch }) return new WriteFailed(id, ReasonCode.HelperMismatch, null, Cancelled: true);
         if (e is SourceStalledException stalled) return new WriteFailed(id, stalled.Code, stalled.Detail, Cancelled: false, Network: true);   // antes de nada, se mira el origen
+        // El propio aparato dice que no es cosa del fichero: está ocupado, o ya no atiende.
+        if (paths.Select(p => devices.At(p).Errors.Of(e)).FirstOrDefault(f => f.Kind is FaultKind.Busy or FaultKind.Gone) is { Kind: not FaultKind.Other } said)
+            return new WriteFailed(id, said.Code, null, Cancelled: false, Device: said.Kind);
         if (e is ReasonException reason) return new WriteFailed(id, reason.Code, reason.Detail, Cancelled: false, Permanent: reason.Code == ReasonCode.UnbufferedNotSupported);
         var fault = paths.Select(p => devices.At(p).Errors.Of(e)).FirstOrDefault(f => f.Kind != FaultKind.Other);
         return fault.Kind == FaultKind.Permanent ? new WriteFailed(id, fault.Code, null, Cancelled: false, Permanent: true)

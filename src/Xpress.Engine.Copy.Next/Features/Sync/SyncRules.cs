@@ -21,7 +21,7 @@ internal static class SyncRules
         [.. files.Where(f => f.Target == view.Target).Select(f => new ExpectedFile(f.Relative, f.Source.Length, f.Source.LastWriteUtc, f.Skip is null))],
         view.Open, order.Folders);
 
-    public static (IReadOnlyList<SyncFile> Delete, IReadOnlyList<SyncMove> Move) Compute(SyncRequest request, IReadOnlyList<PresentFile> present)
+    public static (IReadOnlyList<SyncFile> Delete, IReadOnlyList<SyncMove> Move) Compute(SyncRequest request, IReadOnlyList<PresentFile> present, bool canMove = true)
     {
         // Un disco puede listar un nombre con otros acentos o mayúsculas: comparado tal cual, un fichero bueno
         // parecería que sobra y se borraría.
@@ -30,7 +30,7 @@ internal static class SyncRules
         var extra = present.Where(p => !keep.Contains(Paths.Fold(p.Relative))
             && !request.Protected.Any(folder => Paths.IsUnder(folder, DevicePath.Join(request.Root, p.Relative)))).ToList();
         var moves = new List<SyncMove>();
-        if (request.Mode == CopyMode.Sync)
+        if (request.Mode == CopyMode.Sync && canMove)
         {
             // Lo que falta y ya está en otro sitio se mueve. Solo si es el mismo: nombre, tamaño y fecha. Dos
             // fotos de tarjetas distintas pueden llamarse igual y medir lo mismo.

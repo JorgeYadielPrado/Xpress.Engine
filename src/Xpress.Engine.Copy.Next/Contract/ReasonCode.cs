@@ -105,6 +105,9 @@ internal enum ReasonCode
     /// <summary>Su destino no contesta: ya se colgó en varios ficheros seguidos, y este no se intentó.</summary>
     TargetHung,
 
+    /// <summary>El dispositivo está ocupado con otra cosa: el fichero espera su turno, sin gastar intentos.</summary>
+    DeviceBusy,
+
     /// <summary>El dispositivo no dejó leer su marca de sesión (ocupado): no se sabe si es uno que vuelve. Se vuelve a intentar.</summary>
     MarkerUnreadable,
 

@@ -47,7 +47,7 @@ internal sealed class SyncPreview(ProbeKit kit, SourceScanner scanner, IDevices 
         var request = SyncRules.RequestFor(order, view, files);
         try
         {
-            var (delete, move) = SyncRules.Compute(request, new SyncDisk(devices).List(request, () => { }));
+            var (delete, move) = SyncRules.Compute(request, new SyncDisk(devices).List(request, () => { }), new SyncDisk(devices).CanMove(request));
             return new SyncPlan(view.Target, request.Scopes, delete, move, ToCopy(SyncRules.Remaining(mode, files, refused: false, move)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

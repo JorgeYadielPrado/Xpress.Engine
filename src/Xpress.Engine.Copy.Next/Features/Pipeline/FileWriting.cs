@@ -31,15 +31,19 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     }
 
     /// <summary>Empieza su parcial. El motor nunca crea la raíz de un destino: si no está, el aparato no está.</summary>
-    public async Task StartAsync(WriteMode mode) => _part = await io.Guard.RunAsync(() =>
+    public async Task StartAsync(WriteMode mode, DateTime lastWriteUtc)
     {
-        CheckRoot();
-        return _device.Writer.Start(to.Destination, expected, mode);
-    }, late =>
-    {
-        late.Discard();
-        Answered();
-    }).ConfigureAwait(false);
+        _part = await io.Guard.RunAsync(() =>
+        {
+            CheckRoot();
+            return _device.Writer.Start(to.Destination, expected, mode, lastWriteUtc);
+        }, late =>
+        {
+            late.Discard();
+            Answered();
+        }).ConfigureAwait(false);
+        foreach (var left in _part.Leftovers) io.Inbox.Post(new PartLeft(to.Target, left));
+    }
 
     /// <summary>Lo que se dio por colgado contestó: el destino vuelve a servir.</summary>
     private void Answered() => io.Inbox.Post(new LateAnswer(to.Target));
@@ -122,7 +126,7 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
         {
             stillGood?.Invoke();
             _part!.Seal(lastWriteUtc);
-        }, () => _part!.Discard()).ConfigureAwait(false);
+        }, () => _part!.Discard(), _part!.LeftToSeal).ConfigureAwait(false);
         io.Tokens.Close(to.Id);
         io.Inbox.Post(new WriteFinished(to.Id, expected));
     }

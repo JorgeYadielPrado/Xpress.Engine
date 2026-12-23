@@ -32,6 +32,9 @@
   <data name="MaxRamPositive" xml:space="preserve"><value>La RAM de un destino tiene que ser mayor que 0.</value></data>
   <data name="IsolatedChunkOutOfRange" xml:space="preserve"><value>Lectura aislada: el trozo está fuera de rango.</value></data>
   <data name="IsolatedChunkTooBig" xml:space="preserve"><value>Lectura aislada: el trozo no cabe en su RAM.</value></data>
+  <data name="DeviceOnlyIsolated" xml:space="preserve"><value>Este dispositivo hace una sola cosa a la vez: solo copia aislado.</value></data>
+  <data name="DeviceNotUnbuffered" xml:space="preserve"><value>Este dispositivo no sabe escribir sin caché.</value></data>
+  <data name="Reason_DeviceBusy" xml:space="preserve"><value>El dispositivo está ocupado con otra cosa: el fichero espera su turno sin gastar reintentos.</value></data>
   <data name="UnbufferedChunkAlignment" xml:space="preserve"><value>Escribir sin caché: el trozo tiene que ser múltiplo de 4096 bytes.</value></data>
   <data name="Reason_UnbufferedNotSupported" xml:space="preserve"><value>El dispositivo no admite escribir sin caché: hay que escribir en él con caché.</value></data>
   <data name="Reason_MarkerUnreadable" xml:space="preserve"><value>No se pudo leer la marca de sesión de «{0}» (el dispositivo está ocupado): vuelve a intentarlo.</value></data>

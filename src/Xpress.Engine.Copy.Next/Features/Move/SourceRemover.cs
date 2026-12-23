@@ -13,15 +13,16 @@ internal sealed class SourceRemover(IDevices devices, IRecycleBin? recycleBin, I
     /// </summary>
     public ReasonCode? Check(MovedSource source)
     {
-        var origin = devices.At(source.Path).Files;
-        if (origin.Look(source.Path) is not { } now) return ReasonCode.SourceMissing;
+        if (devices.At(source.Path).Files.Look(source.Path) is not { } now) return ReasonCode.SourceMissing;
         if (!IsUntouched(source, now)) return ReasonCode.SourceChangedBeforeRemoval;
         foreach (var destination in source.Destinations)
         {
-            if (devices.At(destination).Files.Look(destination) is not { } there || !there.CanBe(new Stamp(source.Length, source.LastWriteUtc), DateTolerance))
+            var target = devices.At(destination).Files;
+            if (target.Look(destination) is not { } there || !there.CanBe(new Stamp(source.Length, source.LastWriteUtc), DateTolerance))
                 return ReasonCode.MoveIncomplete;
-            // El «destino» es el propio origen visto por otro camino: quitarlo sería perder el único.
-            if (origin.IsAlso(source.Path, destination)) return ReasonCode.MoveIncomplete;
+            // El «destino» es el propio origen visto por otro camino: quitarlo sería perder el único. Lo dice el destino, que es quien sabe si es una
+            // carpeta de este equipo.
+            if (target.IsAlso(destination, source.Path)) return ReasonCode.MoveIncomplete;
         }
         // Los pequeños no se aseguran al copiarlos: un apagón tras quitar el origen lo dejaría sin copia.
         foreach (var destination in source.Destinations)

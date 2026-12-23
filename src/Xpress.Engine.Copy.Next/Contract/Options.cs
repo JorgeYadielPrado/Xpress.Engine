@@ -311,6 +311,9 @@ internal sealed record EngineTimings
     /// <summary>Tras un error de escritura, cuánto se vigila el destino antes de contarlo como intento. Por defecto 2 s.</summary>
     public TimeSpan DeviceProbeWindow { get; init; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>Con el dispositivo ocupado con otra cosa, cuánto espera el fichero antes de volver a la cola. Por defecto 3 s.</summary>
+    public TimeSpan BusyPause { get; init; } = TimeSpan.FromSeconds(3);
+
     /// <summary>Durante esa vigilancia, cada cuánto se le pregunta. Por defecto 200 ms.</summary>
     public TimeSpan DeviceProbeEvery { get; init; } = TimeSpan.FromMilliseconds(200);
 

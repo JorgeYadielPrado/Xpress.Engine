@@ -17,6 +17,9 @@ internal sealed record GaveUp(TransferId Id, ReasonCode Code, string? Detail, bo
 /// <summary>El origen de esta transferencia no responde: espera a que vuelva, sin gastar intentos.</summary>
 internal sealed record WaitingForSource(TransferInfo Transfer) : IFact;
 
+/// <summary>Su destino está ocupado con otra cosa: espera su turno, sin gastar intentos. Se avisa una vez.</summary>
+internal sealed record WaitingForTurn(TransferInfo Transfer) : IFact;
+
 /// <summary>
 /// Un disco de origen no está: no se le pide nada hasta que vuelva. O volvió, o ya nadie quiere nada de él
 /// (<paramref name="Forgotten"/>).

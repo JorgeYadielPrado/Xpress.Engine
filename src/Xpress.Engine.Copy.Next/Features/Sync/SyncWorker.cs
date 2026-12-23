@@ -44,7 +44,7 @@ internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, Ca
         void Beat() => Interlocked.Increment(ref beats);
         var running = Task.Run(() =>
         {
-            var (delete, move) = SyncRules.Compute(request, disk.List(request, Beat));
+            var (delete, move) = SyncRules.Compute(request, disk.List(request, Beat), disk.CanMove(request));
             disk.Apply(request, delete, move, done, Beat, token);
         }, CancellationToken.None);
         while (true)

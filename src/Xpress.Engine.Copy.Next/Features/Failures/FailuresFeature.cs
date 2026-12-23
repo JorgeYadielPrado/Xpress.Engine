@@ -24,6 +24,9 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     private readonly Dictionary<JobId, (int Retries, IReadOnlyList<TimeSpan> Delays)> _policies = [];
     private readonly Dictionary<TransferId, int> _attempts = [];
 
+    // De los que ya se avisó que esperan a que su destino acabe otra cosa.
+    private readonly HashSet<TransferId> _busy = [];
+
     // Los que esperan su próximo intento.
     private readonly HashSet<TransferId> _retrying = [];
 
@@ -73,7 +76,7 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         routes.Command<RetryDue>((c, turn) =>
         {
             _retrying.Remove(c.Id);
-            if (_attempts.ContainsKey(c.Id)) turn.Publish(new RetryReady(c.Id));
+            if (_attempts.ContainsKey(c.Id) || _busy.Contains(c.Id)) turn.Publish(new RetryReady(c.Id));
         });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PhotoTaken>((f, _) =>
@@ -91,6 +94,12 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     {
         if (!places.IsConnected(fact.Transfer.TargetId)) WaitForDevice(fact, turn);   // se fue: su error, sea el que sea, no es del fichero
         else if (fact.Permanent) Count(fact, turn);
+        else if (fact.Device == FaultKind.Busy) WaitForTurn(fact.Transfer, turn);
+        else if (fact.Device == FaultKind.Gone)
+        {
+            turn.Publish(new DeviceGone(fact.Transfer.TargetId));
+            WaitForDevice(fact, turn);
+        }
         // Un disco que se saca puede dar cualquier error: siempre se mira el origen, y si está, el destino.
         else if (fact.Code == ReasonCode.TargetDisconnected || !_sources.Check(fact, turn)) Doubt(fact, turn);
     }
@@ -124,12 +133,19 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     /// <summary>Vuelve a la cola sin gastar nada; su destino no empieza hasta que vuelva (el aviso sale al reencolarse).</summary>
     private static void WaitForDevice(AttemptFailed fact, Turn turn) => turn.Publish(new RetryReady(fact.Transfer.Id));
 
+    private void WaitForTurn(TransferInfo info, Turn turn)
+    {
+        if (_busy.Add(info.Id)) turn.Publish(new WaitingForTurn(info));
+        _retrying.Add(info.Id);
+        turn.After(timings.BusyPause, new RetryDue(info.Id), new RetryKey(info.Id));
+    }
+
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var info = fact.Transfer;
         if (fact.Ending == Ending.Completed) _targets.Works(info.TargetId);
         _retrying.Remove(info.Id);
-        if (_attempts.Remove(info.Id)) turn.CancelTimer(new RetryKey(info.Id));
+        if (_attempts.Remove(info.Id) | _busy.Remove(info.Id)) turn.CancelTimer(new RetryKey(info.Id));
         if (_inDoubt.TryGetValue(info.TargetId, out var doubted)) doubted.RemoveAll(f => f.Transfer.Id == info.Id);
         _sources.Leave(info.Id, turn);
         _last.Ends(info);

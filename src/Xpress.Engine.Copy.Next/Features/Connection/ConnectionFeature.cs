@@ -31,6 +31,10 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         {
             if (targets.Find(f.Id) is { } target && target.IsConnected) Offline(target, turn);
         });
+        routes.Fact<DeviceGone>((f, turn) =>
+        {
+            if (targets.Find(f.Target) is { IsConnected: true } target) Offline(target, turn);
+        });
         routes.Fact<TargetReclaimed>((f, turn) =>
         {
             if (targets.Find(f.Id) is { } target && !target.IsConnected) Back(target, f.Root, f.How, turn);

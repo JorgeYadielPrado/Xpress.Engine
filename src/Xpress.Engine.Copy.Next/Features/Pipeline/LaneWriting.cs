@@ -27,7 +27,7 @@ internal sealed class LaneWriting(PipelineContext io)
             {
                 if (spec.From > 0) throw new ReasonException(ReasonCode.IncompleteWrite);   // su parcial ya no está
                 writing = new FileWriting(io, to, now.Length);
-                await lane.WhenOpenAsync(() => writing.StartAsync(spec.Write)).ConfigureAwait(false);
+                await lane.WhenOpenAsync(() => writing.StartAsync(spec.Write, now.LastWriteUtc)).ConfigureAwait(false);
             }
             else if (now != kept!.Source || writing.Written != spec.From) throw new ReasonException(ReasonCode.SourceChanged);
             await foreach (var block in lane.ReadAllAsync(token).ConfigureAwait(false))

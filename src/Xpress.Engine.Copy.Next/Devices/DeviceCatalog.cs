@@ -16,6 +16,14 @@ internal sealed class DeviceCatalog(DiskParts disk) : IDevices
 {
     private readonly ConcurrentDictionary<string, IDevice> _known = new(Paths.Comparer);
 
+    /// <summary>El cliente trae con qué se le habla. Sustituye al de antes: puede ser otra conexión al mismo aparato.</summary>
+    public IDevice Add(ITargetDriver driver, DeviceData data)
+    {
+        var device = new DriverDevice(driver, data, disk.Errors);
+        Add(device);
+        return device;
+    }
+
     /// <summary>El cliente dice qué hay ahí.</summary>
     public void Add(IDevice device) => _known[device.Root] = device;
 

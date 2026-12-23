@@ -16,6 +16,9 @@ internal interface IDevice
     /// <summary>Cómo se copia en él mientras el cliente no diga otra cosa (<see cref="TargetConfig.Read"/>).</summary>
     ReadMode Read { get; }
 
+    /// <summary>Lo que sabe hacer.</summary>
+    DeviceAbilities Can { get; }
+
     /// <summary>Lo volvieron a conectar, quizá en otro sitio.</summary>
     void IsNowAt(string root);
 
@@ -37,6 +40,25 @@ internal interface IDevice
 
     /// <summary>Qué significa un error suyo.</summary>
     IDeviceErrors Errors { get; }
+}
+
+/// <summary>Lo que sabe hacer un aparato. Lo que se le pide y no sabe se rechaza al darlo de alta.</summary>
+internal sealed record DeviceAbilities
+{
+    /// <summary>Lo que el sistema monta como una carpeta lo sabe todo.</summary>
+    public static DeviceAbilities All { get; } = new();
+
+    /// <summary>El sistema lo monta como una carpeta: los pequeños los puede copiar él, enteros.</summary>
+    public bool IsFolder { get; init; } = true;
+
+    /// <summary>Escribir sin la caché del sistema.</summary>
+    public bool Unbuffered { get; init; } = true;
+
+    /// <summary>Hacer otra cosa con un fichero a medias. Si no, antes de borrar algo en él acaba el que escribe.</summary>
+    public bool StopsMidFile { get; init; } = true;
+
+    /// <summary>Solo copia por su cuenta.</summary>
+    public bool OnlyIsolated { get; init; }
 }
 
 /// <summary>Qué es un aparato que el sistema monta como una carpeta. Lo dice el cliente, que lo detecta: el motor no adivina.</summary>
@@ -90,7 +112,8 @@ internal interface IDeviceMarker
 
 /// <summary>Un fichero, visto sin abrirlo.</summary>
 /// <param name="LastWriteUtc">Su fecha. Null: el aparato no la sabe decir.</param>
-internal readonly record struct FileSeen(long Length, DateTime? LastWriteUtc)
+/// <param name="DateMayLie">Puede no ser la que se le puso: hay celulares que ponen la suya.</param>
+internal readonly record struct FileSeen(long Length, DateTime? LastWriteUtc, bool DateMayLie = false)
 {
     /// <summary>Se sabe que es ese: mismo tamaño y misma fecha. Sin fecha, no se sabe.</summary>
     public bool Is(Stamp stamp, TimeSpan tolerance) => LastWriteUtc is { } date && new Stamp(Length, date).IsSame(stamp, tolerance);
@@ -98,7 +121,7 @@ internal readonly record struct FileSeen(long Length, DateTime? LastWriteUtc)
     /// <summary>
     /// Puede ser ese, y nada dice que no: para lo que se copió ahí y solo se comprueba que sigue. Sin fecha, basta el tamaño.
     /// </summary>
-    public bool CanBe(Stamp stamp, TimeSpan tolerance) => LastWriteUtc is null ? Length == stamp.Length : Is(stamp, tolerance);
+    public bool CanBe(Stamp stamp, TimeSpan tolerance) => LastWriteUtc is null || DateMayLie ? Length == stamp.Length : Is(stamp, tolerance);
 }
 
 /// <summary>Mirar ficheros y carpetas de un aparato.</summary>
@@ -147,6 +170,9 @@ internal interface IDeviceTree
     /// <summary>Las carpetas que tiene justo dentro. Vacío si no se puede.</summary>
     IReadOnlyList<string> Folders(string folder);
 
+    /// <summary>Sabe cambiar un fichero de carpeta. Si no, lo que está en otro sitio se borra y se copia.</summary>
+    bool CanMove => true;
+
     /// <summary>Cambia un fichero de sitio dentro del aparato, creando las carpetas que falten. No pisa otro.</summary>
     void Move(string from, string to);
 
@@ -186,7 +212,8 @@ internal interface IDeviceWriter
 {
     /// <summary>Empieza un parcial para <paramref name="destination"/>, creando las carpetas que falten (nunca la raíz).</summary>
     /// <param name="length">Lo que va a medir.</param>
-    IPart Start(string destination, long length, WriteMode mode);
+    /// <param name="lastWriteUtc">La fecha del origen: hay aparatos que la piden al empezar.</param>
+    IPart Start(string destination, long length, WriteMode mode, DateTime lastWriteUtc = default);
 
     /// <summary>Copia de una vez un fichero pequeño de este equipo a un parcial.</summary>
     Task<IPart> CopyAsync(string source, string destination, long length, CancellationToken cancel);
@@ -207,6 +234,12 @@ internal interface IPart
 
     /// <summary>Asegura en el aparato lo escrito hasta ahora.</summary>
     void Secure();
+
+    /// <summary>Bytes que aún tiene que guardar al sellarlo: con más, más plazo.</summary>
+    long LeftToSeal => 0;
+
+    /// <summary>Parciales de antes que no pudo quitar al empezar: hay que quitarlos cuando se pueda.</summary>
+    IReadOnlyList<string> Leftovers => [];
 
     /// <summary>Está entero: comprueba su tamaño, le pone la fecha (si sabe) y le da su nombre, en lugar del que hubiera.</summary>
     void Seal(DateTime lastWriteUtc);
@@ -229,6 +262,9 @@ internal enum FaultKind
 
     /// <summary>Está ocupado con otra cosa: se espera, sin contar un intento.</summary>
     Busy,
+
+    /// <summary>Ya no atiende, aunque el sistema aún lo vea: se da por desconectado.</summary>
+    Gone,
 }
 
 internal readonly record struct DeviceFault(FaultKind Kind, ReasonCode Code = ReasonCode.Other);

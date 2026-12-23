@@ -84,6 +84,16 @@ internal sealed class CopyEngine : IAsyncDisposable
         return Target(await _recognizer.AddAsync(root, config ?? new TargetConfig(), data ?? DeviceData.Unknown).ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// Registra un destino que no es una carpeta de este equipo (un celular, un disco de otro equipo) con quien sabe hablarle. Si vuelve
+    /// con otra conexión, se registra otra vez: es el mismo destino.
+    /// </summary>
+    public async Task<CopyTarget> AddTargetAsync(ITargetDriver driver, TargetConfig? config = null, DeviceData? data = null)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+        return Target(await _recognizer.AddAsync(driver, config ?? new TargetConfig(), data ?? DeviceData.Unknown).ConfigureAwait(false));
+    }
+
     /// <summary>Los destinos registrados, en orden de alta (sin los retirados).</summary>
     public async Task<IReadOnlyList<CopyTarget>> TargetsAsync() =>
         [.. (await _parts.Inbox.AskAsync(new ListTargets()).ConfigureAwait(false)).Select(Target)];

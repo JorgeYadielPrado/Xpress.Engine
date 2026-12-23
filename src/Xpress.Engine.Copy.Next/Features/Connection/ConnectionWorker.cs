@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Next.Features.Connection;
 /// (<see cref="EngineTimings.ProbeTimeout"/>): lo colgado cuenta como «no se sabe» (o «no responde») y
 /// se sigue vigilando aparte (<see cref="ProbeKit.Abandoned"/>), que cerrar el motor no espera.
 /// </summary>
-internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
+internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan patience)
 {
     public void Register(Routes routes)
     {
@@ -76,7 +76,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
             {
                 return false;
             }
-        }).ConfigureAwait(false);
+        }, patience).ConfigureAwait(false);   // no es mirar: se asegura en el aparato, y uno lento tarda. Sin marca no se le reconocería
         kit.Inbox.Post(new MarkerWritten(write.Target, answered && written));
     }
 }

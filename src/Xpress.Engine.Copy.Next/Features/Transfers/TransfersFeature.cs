@@ -220,7 +220,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             // Cancelado mientras fallaba: termina como cancelado, sin reintentos.
             if (_state.Cancelling.Contains(failed.Id)) End(failed.Id, Ending.Cancelled, null, null, turn);
             else if (_state.Replaced.Contains(failed.Id)) End(failed.Id, Ending.Skipped, ReasonCode.Replaced, null, turn);
-            else turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network));
+            else turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network, failed.Device));
             return;
         }
         // Cortada: al cerrar o porque alguien la canceló, termina; si no, la cortó una pausa y vuelve a la cola.

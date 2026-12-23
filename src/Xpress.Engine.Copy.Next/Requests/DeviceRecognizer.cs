@@ -10,12 +10,23 @@ namespace Xpress.Engine.Copy.Next;
 /// </summary>
 internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int sharedChunk)
 {
-    public async Task<TargetId> AddAsync(string root, TargetConfig config, DeviceData data)
+    public Task<TargetId> AddAsync(string root, TargetConfig config, DeviceData data)
     {
         var full = devices.Existing(root);
-        var device = devices.Make(full, data);
+        return AddAsync(devices.Make(full, data), full, config);
+    }
+
+    /// <summary>Uno al que se le habla con un driver.</summary>
+    public Task<TargetId> AddAsync(ITargetDriver driver, TargetConfig config, DeviceData data)
+    {
+        var device = devices.Add(driver, data);
+        return AddAsync(device, devices.Existing(device.Root), config);
+    }
+
+    private async Task<TargetId> AddAsync(IDevice device, string full, TargetConfig config)
+    {
         config = config.On(device);
-        if (!config.CanWrite(config.WriteMode, sharedChunk)) throw Texts.Error(m => new ArgumentException(m), TextKey.UnbufferedChunkAlignment);
+        if (config.Refuses(device, config.WriteMode, sharedChunk) is { } why) throw Texts.Error(m => new ArgumentException(m), why);
         var (read, marker, damaged) = device.Marker.Look(full);
         if (!read) throw new ReasonException(ReasonCode.MarkerUnreadable, full);
         var moved = marker is { } session && await HasMovedAsync(session, full).ConfigureAwait(false);

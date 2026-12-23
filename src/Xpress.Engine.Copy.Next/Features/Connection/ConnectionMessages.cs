@@ -63,6 +63,9 @@ internal sealed record WriteMarker(TargetId Target, string Root, Guid Session) :
 /// <summary>Se intentó dejar la marca: si quedó.</summary>
 internal sealed record MarkerWritten(TargetId Target, bool Written) : ICommand;
 
+/// <summary>El propio destino dijo que ya no atiende, aunque el sistema aún lo vea.</summary>
+internal sealed record DeviceGone(TargetId Target) : IFact;
+
 /// <summary>Un parcial de este destino no se pudo quitar (el dispositivo se fue con él): se quita cuando vuelva.</summary>
 internal sealed record PartLeft(TargetId Target, string Part) : ICommand;
 

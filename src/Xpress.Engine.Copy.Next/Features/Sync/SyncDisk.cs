@@ -24,6 +24,9 @@ internal sealed class SyncDisk(IDevices devices)
         return [.. present.Values];
     }
 
+    /// <summary>Sabe cambiar un fichero de carpeta. Si no, se borra y se copia.</summary>
+    public bool CanMove(SyncRequest request) => TreeOf(request).CanMove;
+
     /// <summary>Primero se mueve y luego se borra; al final, las carpetas que quedaron vacías dentro del alcance.</summary>
     public void Apply(SyncRequest request, IReadOnlyList<SyncFile> delete, IReadOnlyList<SyncMove> move, SyncProgress done, Action beat, CancellationToken stop)
     {

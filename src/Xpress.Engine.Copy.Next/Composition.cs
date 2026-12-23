@@ -135,7 +135,7 @@ internal sealed class Composition
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new PlanningWorker(probes, scanner, options.PlanBatch, options.StallTimeout, closing.Token).Register(routes);
         new FailuresWorker(probes, devices).Register(routes);
-        new ConnectionWorker(probes, devices).Register(routes);
+        new ConnectionWorker(probes, devices, options.StallTimeout).Register(routes);
         var finder = new SourceFinder(probes, volumes, devices, options.StallTimeout);
         new ReadersWorker(probes, finder).Register(routes);
         new AlreadyThereWorker(probes, devices, options.StallTimeout).Register(routes);

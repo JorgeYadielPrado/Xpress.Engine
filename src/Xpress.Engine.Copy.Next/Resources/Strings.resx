@@ -32,6 +32,9 @@
   <data name="MaxRamPositive" xml:space="preserve"><value>The RAM of a target must be greater than 0.</value></data>
   <data name="IsolatedChunkOutOfRange" xml:space="preserve"><value>Isolated read: the chunk is out of range.</value></data>
   <data name="IsolatedChunkTooBig" xml:space="preserve"><value>Isolated read: the chunk does not fit in its RAM.</value></data>
+  <data name="DeviceOnlyIsolated" xml:space="preserve"><value>This device does one thing at a time: it can only copy isolated.</value></data>
+  <data name="DeviceNotUnbuffered" xml:space="preserve"><value>This device cannot write unbuffered.</value></data>
+  <data name="Reason_DeviceBusy" xml:space="preserve"><value>The device is busy with something else: the file waits its turn without using a retry.</value></data>
   <data name="UnbufferedChunkAlignment" xml:space="preserve"><value>Unbuffered writing: the chunk must be a multiple of 4096 bytes.</value></data>
   <data name="Reason_UnbufferedNotSupported" xml:space="preserve"><value>The device does not support unbuffered writing: it has to be written with buffering.</value></data>
   <data name="Reason_MarkerUnreadable" xml:space="preserve"><value>Could not read the session mark of '{0}' (the device is busy): try again.</value></data>

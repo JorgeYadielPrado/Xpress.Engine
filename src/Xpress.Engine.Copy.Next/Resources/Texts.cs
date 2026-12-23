@@ -28,6 +28,8 @@ internal enum TextKey
     IsolatedChunkOutOfRange,
     IsolatedChunkTooBig,
     UnbufferedChunkAlignment,
+    DeviceOnlyIsolated,
+    DeviceNotUnbuffered,
     RetriesNegative,
     RetryDelaysNegative,
     PlanBatchPositive,

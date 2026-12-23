@@ -19,7 +19,7 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine, f.Config.SessionMarker), turn, force: true)], turn));
+        routes.Fact<TargetRegistered>((f, turn) => Publish([Set(f.Id, PauseRules.Running(_engine, f.Config.SessionMarker, targets.Find(f.Id) is { Device.Can.StopsMidFile: false }), turn, force: true)], turn));
         routes.Fact<TargetReadiness>((f, turn) => Change(f.Target, p => p.WithReadiness(f.Online, f.Marked), turn));
         routes.Fact<ChangeStarted>((f, turn) => Change(f.Target, p => p.WithChange(1), turn));
         routes.Fact<ChangeEnded>((f, turn) => Change(f.Target, p => p.WithChange(-1), turn));

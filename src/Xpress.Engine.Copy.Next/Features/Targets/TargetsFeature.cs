@@ -50,7 +50,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         routes.Request<SetWriteMode, TextKey?>((r, _) =>
         {
             if (targets.Find(r.Target) is not { } target) return TextKey.UnknownTarget;
-            if (!target.Config.CanWrite(r.Mode, sharedChunk)) return TextKey.UnbufferedChunkAlignment;
+            if (target.Config.Refuses(target.Device, r.Mode, sharedChunk) is { } why) return why;
             target.WriteMode = r.Mode;
             return null;
         });
@@ -92,8 +92,10 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         switch (decision.Arrival)
         {
             case Arrival.Same:
-                return decision.Target!.Value;
+                targets.Find(decision.Target!.Value)?.Arrives(command.Device);
+                return decision.Target.Value;
             case Arrival.Back:
+                targets.Find(decision.Target!.Value)?.Arrives(command.Device);
                 turn.Publish(new TargetReclaimed(decision.Target!.Value, root, decision.How));
                 return decision.Target.Value;
         }

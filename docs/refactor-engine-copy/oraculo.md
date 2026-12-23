@@ -883,3 +883,23 @@ app no pone su propio orden (`IPriorityStrategy` no se trae): en compartido elig
 `CopyTarget.MoveInWorkAsync`: uno o varios ficheros que esperan, delante de otro o al final. Solo en aislados; en compartido elige el
 lector y «copiar primero» sigue valiendo en los dos. Lo que llega después va detrás, y el orden se guarda con la sesión.
 `ReorderScenarios`.
+
+## Celulares y destinos con driver (22-12-2026, F12)
+
+Un destino que no es una carpeta trae con qué hablarle (`ITargetDriver`) y el motor lo ve como un aparato más (`DriverDevice`). Las
+pruebas usan, por un puente (`OldDriver`), el celular de mentira del motor viejo y el **driver MTP de verdad** sobre un teléfono
+simulado que contesta como Windows. `PhoneTests` y `RealPhoneDriverTests`.
+
+| Motor viejo | Aquí |
+|---|---|
+| `TargetDriverTests`, `PhoneSessionTests`, `MtpRootTests` | `PhoneTests` |
+| `MtpTargetDriverTests` (lo que es de copiar) | `RealPhoneDriverTests` |
+| `MtpTargetDriverTests` (explorador e índice) | con la librería del explorador (F15) |
+
+- **Siempre aislado.** Pedirlo compartido se rechaza al añadirlo; en el viejo se podía.
+- **Ocupado** (`DeviceBusy`): el fichero espera su turno, sin gastar intentos y con un solo aviso. **Dejó de atender**
+  (`TargetDisconnected`): se da por desconectado, aunque el sistema aún lo vea. Las dos, como el viejo.
+- **La pausa interna** espera a que acabe el fichero: con uno a medias, un celular no puede hacer otra cosa.
+- **Espejo y sincronizar** funcionan si el driver sabe recorrer (`Tree`); no mueve entre carpetas: copia y borra, como el viejo.
+- **Colgado:** se trata como un disco colgado (se reintenta y, si no, falla y se copia al volver). En el viejo se daba por desconectado.
+- Falta un celular de verdad en Windows.

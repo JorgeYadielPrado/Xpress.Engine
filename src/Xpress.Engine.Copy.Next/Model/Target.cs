@@ -8,7 +8,7 @@ namespace Xpress.Engine.Copy.Next;
 internal sealed class Target(TargetId id, IDevice device, TargetConfig config, Guid session, bool connected = true)
 {
     public TargetId Id { get; } = id;
-    public IDevice Device { get; } = device;
+    public IDevice Device { get; private set; } = device;
 
     /// <summary>La que dio el cliente; lo que no dijo, como es el aparato.</summary>
     public TargetConfig Config { get; } = config.On(device);
@@ -70,6 +70,15 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     {
         IsConnected = false;
         Mark.Missing = 0;
+    }
+
+    /// <summary>
+    /// Es este mismo, por otra conexión: desde ahora se le habla por ella. Lo que el sistema monta como una carpeta no lo necesita: se le
+    /// habla siempre igual.
+    /// </summary>
+    public void Arrives(IDevice device)
+    {
+        if (!device.Can.IsFolder && Paths.Comparer.Equals(device.Root, Device.Root)) Device = device;
     }
 
     public void ComeBack(string root)

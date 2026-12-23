@@ -58,14 +58,15 @@ internal sealed record TransferResized(TransferInfo Transfer, long Before) : IFa
 
 /// <summary>El intento de escritura falló (o se canceló); el parcial ya se quitó.</summary>
 /// <param name="Permanent">El error es definitivo: repetir fallaría igual.</param>
+/// <param name="Device">Si el destino dijo que está ocupado o que ya no atiende: no es cosa del fichero.</param>
 /// <param name="Network">El camino al fichero se cortó (error de red, o desapareció de golpe): antes de gastar un intento se mira si se cayó el origen.</param>
-internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled, bool Permanent = false, bool Network = false) : ICommand;
+internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detail, bool Cancelled, bool Permanent = false, bool Network = false, FaultKind Device = FaultKind.Other) : ICommand;
 
 /// <summary>
 /// Un intento falló sin que nadie lo cortara. La transferencia sigue abierta y fuera de toda cola: quien
 /// lleva los reintentos decide si vuelve (<c>RetryReady</c>) o se da por fallida (<c>GaveUp</c>).
 /// </summary>
-internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent, bool Network = false) : IFact;
+internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent, bool Network = false, FaultKind Device = FaultKind.Other) : IFact;
 
 /// <summary>
 /// Dejó de copiarse sin que nadie la cancelara (su destino se fue, o está parado y estorbaba): vuelve a la cola en su sitio,

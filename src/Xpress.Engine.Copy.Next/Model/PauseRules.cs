@@ -10,9 +10,10 @@ namespace Xpress.Engine.Copy.Next;
 /// <param name="Offline">Desconectado: una pausa forzada en el acto, que no se ve como pausa.</param>
 /// <param name="Unmarked">Aún sin su marca de sesión: no empieza nada hasta que quede.</param>
 /// <param name="Changing">La pausa interna: cuántos hacen algo en él ahora (comprobar, borrar, renombrar, mover). Mientras, no se escribe.</param>
-internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Offline = false, bool Unmarked = false, int Changing = 0)
+/// <param name="EndsFile">No puede hacer otra cosa con un fichero a medias: en la pausa interna acaba el que escribe y no empieza otro.</param>
+internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Offline = false, bool Unmarked = false, int Changing = 0, bool EndsFile = false)
 {
-    public static PauseRules Running(bool enginePaused, bool unmarked = false) => new(false, false, enginePaused, Unmarked: unmarked);
+    public static PauseRules Running(bool enginePaused, bool unmarked = false, bool endsFile = false) => new(false, false, enginePaused, Unmarked: unmarked, EndsFile: endsFile);
 
     /// <summary>Puede empezar un fichero nuevo.</summary>
     public bool CanStartFile => !Engine && !Now && !NextFile && !Offline && !Unmarked && Changing == 0;
@@ -24,7 +25,7 @@ internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Off
     /// Lo que está escribiendo espera donde está, en el mismo byte (en pausa, mientras no estorbe a los demás). También si además se
     /// desconecta: lo que se corta no sigue antes.
     /// </summary>
-    public bool MustHold => Engine || Now || Changing > 0;
+    public bool MustHold => Engine || Now || (Changing > 0 && !EndsFile);
 
     /// <summary>Pausado por él (no solo por la general).</summary>
     public bool ByItself => Now || NextFile;
