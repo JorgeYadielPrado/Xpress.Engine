@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, formatBytes, type Favorite, type SyncPreview, type TargetView } from './api';
+import { api, formatBytes, type Favorite, type SyncPreview, type Target } from './api';
 import type { CopySource } from './favoriteText';
 import { Icon } from './icons';
 import { deviceName } from './model';
@@ -11,7 +11,7 @@ import { deviceName } from './model';
 export function CopySheet({ source, targets, selection, onDone, fail }: {
   source: CopySource;
   /** Los destinos de este equipo. */
-  targets: TargetView[];
+  targets: Target[];
   /** Los seleccionados en Destinos: salen ya marcados. Sin selección, todos los conectados. */
   selection: number[];
   onDone: () => void;
@@ -38,7 +38,7 @@ export function CopySheet({ source, targets, selection, onDone, fail }: {
     if (!ids) return;
     let alive = true;
     source.preview(ids.split(',').map(Number))
-      .then(list => { if (alive) setPlans(new Map(list.map(p => [p.targetId, p]))); })
+      .then(list => { if (alive) setPlans(new Map(list.map(p => [p.target, p]))); })
       .catch(e => { if (alive) fail(e); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -46,13 +46,13 @@ export function CopySheet({ source, targets, selection, onDone, fail }: {
   }, [source.key, ids, fail]);
 
   const toggle = (id: number) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
-  const needing = picked.filter(id => (plans.get(id)?.copyCount ?? 1) > 0 && !plans.get(id)?.refused);
-  const status = (t: TargetView) => {
+  const needing = picked.filter(id => (plans.get(id)?.copy.length ?? 1) > 0 && !plans.get(id)?.refused);
+  const status = (t: Target) => {
     const plan = plans.get(t.id);
     if (!plan) return loading ? 'Mirando…' : '';
-    if (plan.refused) return plan.refused;
-    if (plan.copyCount === 0) return 'Ya lo tiene todo';
-    return `Faltan ${plan.copyCount} fichero${plan.copyCount === 1 ? '' : 's'} · ${formatBytes(plan.copyBytes)}`;
+    if (plan.refused) return plan.reason ?? 'No se puede';
+    if (plan.copy.length === 0) return 'Ya lo tiene todo';
+    return `Faltan ${plan.copy.length} fichero${plan.copy.length === 1 ? '' : 's'} · ${formatBytes(plan.copy.reduce((n, f) => n + f.length, 0))}`;
   };
   const copy = () => {
     setBusy(true);
@@ -71,7 +71,7 @@ export function CopySheet({ source, targets, selection, onDone, fail }: {
             <div className="ftargets" role="group" aria-label="Destinos">
               {connected.map(t => {
                 const plan = plans.get(t.id);
-                const full = plan != null && !plan.refused && plan.copyCount === 0;
+                const full = plan != null && !plan.refused && plan.copy.length === 0;
                 return (
                   <label key={t.id} className={full ? 'full' : plan?.refused ? 'refused' : ''}>
                     <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} />

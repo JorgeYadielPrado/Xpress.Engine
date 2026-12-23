@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { formatBytes, type TargetView } from './api';
+import { formatBytes, type Target } from './api';
 import { Icon } from './icons';
 import { deviceIcon, deviceName } from './model';
 
@@ -8,7 +8,7 @@ import { deviceIcon, deviceName } from './model';
  * en cola), en la misma ruta y leído de los originales. Un icono; al pulsarlo, de quién clonar.
  */
 export function CloneButton({ targets, selection, open, onOpen, onClone }: {
-  targets: TargetView[];
+  targets: Target[];
   selection: number[];
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -25,7 +25,7 @@ export function CloneButton({ targets, selection, open, onOpen, onClone }: {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open, onOpen]);
 
-  const sources = targets.filter(t => t.filesTotal > 0 && !selection.includes(t.id));
+  const sources = targets.filter(t => t.files.total > 0 && !selection.includes(t.id));
   const n = selection.length;
   return (
     <div className="msel" ref={root}>
@@ -41,7 +41,7 @@ export function CloneButton({ targets, selection, open, onOpen, onClone }: {
           {sources.map(t => (
             <button key={t.id} role="menuitem" onClick={() => { onClone(t.id); onOpen(false); }}>
               <Icon name={deviceIcon(t)} size={14} />
-              <span><b>{deviceName(t)}</b><small>{t.filesTotal} fichero{t.filesTotal === 1 ? '' : 's'} · {formatBytes(t.bytesTotal)}</small></span>
+              <span><b>{deviceName(t)}</b><small>{t.files.total} fichero{t.files.total === 1 ? '' : 's'} · {formatBytes(t.files.bytesTotal)}</small></span>
             </button>
           ))}
         </div>

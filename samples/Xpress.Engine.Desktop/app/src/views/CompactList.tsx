@@ -3,12 +3,11 @@ import { formatEta, formatSpeed, shownSpeed, speedTip } from '../api';
 import { StructureTag } from './StructureTag';
 import { DeletingTag } from './DeletingTag';
 import { PriorityTag } from './PriorityTag';
-import { RemoteTag } from './RemoteTag';
 import { IndexPulse, iconTip } from './IndexPulse';
 import { NoRoomCount } from './NoRoomCount';
 import { Icon } from '../icons';
 import { revealTip } from '../platform';
-import { deliveredTip, ramTip, deviceIcon, deviceName, itemClass, itemProps, nowText, deviceTip, shownFiles, stateColor, type ViewProps } from '../model';
+import { deliveredTip, ramTip, deviceIcon, deviceName, itemClass, itemProps, nowText, deviceTip, currentFile, stateColor, type ViewProps } from '../model';
 
 /** Una línea por dispositivo: caben más, con lo justo a la vista. */
 export function CompactList(p: ViewProps) {
@@ -19,6 +18,7 @@ export function CompactList(p: ViewProps) {
       <tbody>
         {p.targets.map(t => {
           const dropping = p.dropIds?.includes(t.id);
+          const current = currentFile(t);
           return (
             
               <tr key={t.id} className={itemClass(t, p, '')} {...itemProps(t, p)}>
@@ -29,25 +29,24 @@ export function CompactList(p: ViewProps) {
                     <IndexPulse t={t} /><Icon name={deviceIcon(t)} size={15} />
                   </button>
                     <span className="name" data-tip={deviceTip(t)}>{deviceName(t)}</span>
-                <RemoteTag t={t} />
                 <DeletingTag t={t} />
                     <PriorityTag t={t} />
                     <StructureTag t={t} p={p} />
-                    {!(t.state === 'copy' && t.current && !dropping) &&
+                    {!(t.state === 'copy' && current && !dropping) &&
                       <span className={`now${dropping ? ' acc' : ''}`}>{dropping ? 'Soltar aquí' : nowText(t)}</span>}
                   </div>
                 </td>
-                <td className="cnow"><NowFile current={t.state === 'copy' && !dropping ? t.current : null} queued={t.queued} color={stateColor[t.state]} /></td>
+                <td className="cnow"><NowFile current={t.state === 'copy' && !dropping ? current : null} color={stateColor[t.state]} /></td>
                 <td>
                   <div className="pbar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(t.percent)}>
-                    <i style={{ width: `${t.bytesTotal > 0 ? t.percent : 0}%`, background: stateColor[t.state] }} />
-                    <b>{t.bytesTotal > 0 ? `${Math.floor(t.percent)}%` : ''}</b>
+                    <i style={{ width: `${t.files.bytesTotal > 0 ? t.percent : 0}%`, background: stateColor[t.state] }} />
+                    <b>{t.files.bytesTotal > 0 ? `${Math.floor(t.percent)}%` : ''}</b>
                   </div>
                 </td>
-                <td className="cram" data-tip={ramTip(t)}><RamRing used={t.ramInUse} limit={t.ramLimit} /></td>
+                <td className="cram" data-tip={ramTip(t)}><RamRing used={t.ram.inUse} limit={t.ram.limit} /></td>
                 <td className="r" data-tip={speedTip(t)}>{formatSpeed(shownSpeed(t))}</td>
-                <td className="r">{t.state === 'copy' ? formatEta(t.etaSeconds) : '—'}</td>
-                <td className="r"><span data-tip={deliveredTip(t)}>{t.filesTotal ? `${shownFiles(t).done}/${shownFiles(t).total}` : '—'}</span>{t.filesNoRoom > 0 && <> · <NoRoomCount t={t} /></>}</td>
+                <td className="r">{t.state === 'copy' ? formatEta(t.secondsLeft) : '—'}</td>
+                <td className="r"><span data-tip={deliveredTip(t)}>{t.files.total ? `${t.files.done}/${t.files.total}` : '—'}</span>{t.files.noRoom > 0 && <> · <NoRoomCount t={t} /></>}</td>
               </tr>
             
           );

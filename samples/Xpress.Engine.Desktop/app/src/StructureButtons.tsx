@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppSettings, StructureMode } from './api';
 import { Icon } from './icons';
-import { structureCategories, structureOf, structures, type StructureKey } from './model';
+import { customFolderToday, deviceGroups, structureOf, structures, type GroupKey } from './model';
 
 /**
  * Estructura por categoría en un desplegable: cerrado es un solo botón; abierto, una fila de modos
@@ -9,7 +9,7 @@ import { structureCategories, structureOf, structures, type StructureKey } from 
  */
 export function StructureButtons({ settings, onChange }: {
   settings?: AppSettings;
-  onChange: (key: StructureKey, mode: StructureMode) => void;
+  onChange: (key: GroupKey, mode: StructureMode) => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -24,25 +24,25 @@ export function StructureButtons({ settings, onChange }: {
   }, [open]);
 
   if (!settings) return null;
-  const summary = structureCategories.map(c => `${c.label}\t${structureOf(settings[c.key]).label}`).join('\n');
+  const summary = deviceGroups.map(c => `${c.label}\t${structureOf(settings.structure[c.key]).label}`).join('\n');
 
   return (
     <div className="ssel" ref={root}>
       <button className={`folder${open ? ' editing' : ''}`} aria-haspopup="dialog" aria-expanded={open}
         data-tip={open ? undefined : `Estructura\n${summary}`} data-tip-up="" onClick={() => setOpen(o => !o)}>
-        {structureCategories.map(c => (
+        {deviceGroups.map(c => (
           <span className="spair" key={c.key}>
             <span className="scat-i"><Icon name={c.icon} size={11} /></span>
-            <Icon name={structureOf(settings[c.key]).icon} size={14} />
+            <Icon name={structureOf(settings.structure[c.key]).icon} size={14} />
           </span>
         ))}
         <Icon name="chevronDown" size={12} />
       </button>
       {open && (
         <div className="smenu" role="dialog" aria-label="Estructura por categoría">
-          {structureCategories.map(c => {
-            const s = structureOf(settings[c.key]);
-            const folder = s.mode === 'customFolder' ? ` · ${settings.customFolderToday ?? settings.customFolder}` : '';
+          {deviceGroups.map(c => {
+            const s = structureOf(settings.structure[c.key]);
+            const folder = s.mode === 'customFolder' ? ` · ${customFolderToday(settings.structure)}` : '';
             return (
               <div className="srow" key={c.key}>
                 <span className="scat"><Icon name={c.icon} size={14} />{c.label}</span>

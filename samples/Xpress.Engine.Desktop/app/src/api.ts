@@ -1,304 +1,226 @@
-// Los tipos de lo que responde el servidor salen de su contrato (docs/site/openapi.json) en
+// Los tipos de lo que responde el servidor salen de su contrato (el openapi.json de Xpress.Engine.Server.Next) en
 // api.gen.ts, generado con «npm run api:types». Aquí solo se les dan los nombres que usa la app.
 import type * as Api from './api.gen';
+import { joinPath, relativeTo } from './paths';
 
-// Cliente de la API local del engine (proceso .NET en 127.0.0.1:5199).
-const BASE = 'http://127.0.0.1:5199/api';
-// El publicador de Telegram de la demo es otro proceso .NET (xpress-copy-telegram, 127.0.0.1:5201):
-// no forma parte del motor y solo existe en esta app.
-const TELEGRAM_BASE = 'http://127.0.0.1:5201/api';
+/** La API local del motor. */
+export const BASE = 'http://127.0.0.1:5199/v1/copy';
 
-/** Tipo de dispositivo, como en el Copier (lo decide la app, no el engine). */
-export type DeviceKind = Api.Device['kind'];
-/** Modos de estructura, los del Copier. */
-export type StructureMode = Api.SettingsView['diskStructure'];
-/** Modos de indexado del explorador: no, solo la raíz, dos niveles o todo. */
-export type IndexDepthMode = Api.Device['indexDepth'];
+export type DeviceKind = Api.DeviceKind;
+export type DeviceBus = Api.DeviceBus;
+export type Device = Api.DeviceView;
+export type StructureMode = Exclude<Api.StructureMode, null>;
+/** Cuánto se lee por adelantado de un dispositivo: nada, la raíz, dos niveles o todo. */
+export type Ahead = Api.Ahead;
 
-export type AppSettings = Api.SettingsView;
-/** Nivel de memoria que define el engine. */
-export type MemoryPreset = Api.MemoryPresetView['id'];
-export type MemoryPresetInfo = Api.MemoryPresetView;
-export type MemoryInfo = Api.MemoryInfoView;
-export type BlockMemory = Api.SettingsView['blockMemory'];
+/** Todo con valor: los ajustes llegan siempre enteros; en el contrato son opcionales porque se pueden mandar a trozos. */
+type Whole<T> = T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]-?: Whole<T[K]> } : T;
+/** Lo que cambia, por grupos. Un null vuelve al valor de serie. */
+type Change<T> = T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]?: Change<T[K]> | null } : T;
+export type AppSettings = Whole<Api.CopySettings>;
+export type SettingsChange = Change<AppSettings>;
+export type MemoryPreset = Api.MemoryPreset;
+export type MemoryMode = Api.MemoryMode;
+export type MemoryPresets = Api.ListMemoryPresetsResponse;
+export type BlockMemory = Api.BlockMemory;
 /** Cómo se quita el origen al mover: borrado o a la papelera. */
-export type MoveRemoval = Api.SettingsView['moveRemoval'];
+export type MoveRemoval = NonNullable<AppSettings['general']['moveRemoval']>;
 
-/** Copiar, o dejar el destino igual que lo tirado. */
-export type CopyMode = 'copy' | 'differences' | 'mirror' | 'sync';
+export type CopyMode = Api.CopyMode;
 /** Lo que hace una tirada: copiar en uno de sus modos, mover o quitar lo tirado (de la lista y del dispositivo). */
 export type DropMode = CopyMode | 'move' | 'remove';
-export type SyncPreview = Api.SyncPreview;
+/** Una tirada: qué, a dónde y cómo. La misma para hacerla que para ver antes qué haría. */
+export type Drop = Api.CopyRequest;
+export type SyncPreview = Api.PreviewCopyPlan;
 /** Lo que quitaría de un destino una tirada con Ctrl (quitar tirando). */
-export type RemovePreview = Api.RemovePreview;
+export type RemovePreview = Api.PreviewRemovalPlan;
 
-export type Device = Api.Device;
-export type DeviceIndexView = Api.DeviceIndexState;
-/** Una carpeta de red registrada (\\servidor\\recurso o una carpeta montada). */
-export type NetworkShare = Api.NetworkShareStatus;
-/** Lo que otro equipo copia (o acaba de copiar) a un disco de este. */
-export type NetworkIncoming = Api.NetworkIncoming;
-/** La app en otros equipos de la red. */
-export type NetworkStatus = Api.NetworkStatus;
-/** La página en vivo para los clientes: solo lectura, en su propio puerto (5202), apagada de fábrica. */
-export type LiveStatus = Api.LiveStatus;
+export type Share = Api.ShareView;
+/** La página para los clientes: solo lectura, en su propio puerto, apagada de fábrica. */
+export type ClientPage = Api.ClientPageView;
 
 export type Snapshot = Api.SnapshotView;
-export type TargetView = Api.TargetView;
-export type TargetState = Api.TargetView['state'];
-/** Un lector: el compartido de un volumen de origen, o el propio de un destino aislado. */
-export type ReaderView = Api.ReaderView;
-export type ReaderState = Api.ReaderView['state'];
-export type ReaderHelperView = Api.ReaderHelperView;
-export type ReaderHelperResult = Api.ReaderHelperResult;
-/** Cambiar lector: si no se cambió, por qué y qué falta en el nuevo. */
-export type SwitchReaderResult = Api.SwitchReaderView;
-export type ProcessMemoryView = Api.ProcessMemoryView;
-export type EngineMemoryView = Api.HealthMemoryView;
-export type EngineHealthView = Api.EngineHealthView;
-export type FeedItem = Api.FeedItem;
-export type SessionView = Api.SessionView;
+export type LiveNews = Api.WatchLiveResponse;
+export type TargetState = Api.TargetState;
+/** Un destino con lo que la app junta de la foto: su dispositivo y lo que se borra en él. */
+export interface Target extends Api.TargetView {
+  /** El conectado; no está si se fue o si es una carpeta añadida a mano. */
+  device?: Device;
+  deleting?: { files: number; total: number; queued: number; operations: number[] };
+}
+/** La lectura de un disco de origen. */
+export type Reader = Api.SnapshotViewReader;
+export type ReaderHelper = Api.SnapshotViewHelper;
+export type ReaderState = Api.ReaderState;
+export type SwitchReaderResult = Api.SwitchReaderResponse;
+export type OperationOutcome = Api.OperationViewOutcome;
+export type Session = Api.SessionView;
+export type SavedSession = Api.ListSessionsNamed;
 
-/** Estado de un fichero del destino para el engine en esta sesión. */
-export type EntryState = Api.BrowseEntryView['state'];
-export type BrowseEntry = Api.BrowseEntryView;
-export type FolderListing = Api.FolderListingView;
-export type SearchResult = Api.SearchView;
-/** Un fichero de la lista de trabajo de un destino (GET /api/targets/{id}/work). */
-export type WorkItem = Api.WorkItemView;
-export type WorkState = Api.WorkItemView['state'];
-/** Lo hecho hoy (GET /api/today). Fechas en UTC. */
-export type DayView = Api.DayView;
-export type DayDevice = Api.DayDevice;
-/** Algo que se copia a menudo (de origen) o a dónde (de destino). Copiar con él nunca borra. */
+/** Un fichero o una carpeta del explorador. `path`, dentro del destino. */
+export type Entry = Api.EntryView;
+export type FolderListing = Api.ListFolderResponse;
+export type SearchResult = Api.FoundView;
+/** Un fichero de la lista de trabajo de un destino. */
+export type WorkItem = Api.ListWorkItem;
+export type WorkState = Api.WorkState;
+/** Lo hecho en un día. */
+export type DayView = Api.DaySummary;
+export type DayDevice = Api.DaySummaryDevice;
+/** Algo que se copia a menudo (con `paths`) o a dónde (con `device`). Copiar con él nunca borra. */
 export type Favorite = Api.FavoriteView;
 /** Una tirada reciente, tal como se pidió. */
-export type Recent = Api.RecentView;
+export type Recent = Api.ListRecentResponse;
 
-/** Trabajadores de un lector, como mucho. */
+/** Ficheros que lee a la vez un lector, como mucho. */
 export const maxReaderWorkers = 5;
 
-/**
- * Telegram: publicar en un canal cómo va cada dispositivo. Lo lleva el proceso de la demo
- * (xpress-copy-telegram), no el engine; el token nunca vuelve del proceso.
- */
-export interface TelegramStatus {
-  /** El publicador está en marcha y puede hablar con Telegram. */
-  available: boolean;
-  enabled: boolean;
-  hasToken: boolean;
-  /** El @usuario del bot (sin la arroba), si hay token. */
-  bot?: string | null;
-  /** @canal o el número del chat. */
-  chat: string;
-  /** Cada cuántos segundos se actualiza el canal. */
-  interval: number;
-  /** El último error de Telegram, en claro. */
-  error?: string | null;
-  lastSent?: string | null;
-}
-
-/**
- * Error de la API: el texto (en el idioma del servidor) solo se enseña; para decidir se usa
- * `code`, fijo en cualquier idioma (la clave del texto en el servidor, p. ej. `PeerNotResponding`).
- */
+/** El texto solo se enseña; para decidir se usa `code`, fijo en cualquier idioma. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
-  constructor(message: string, status: number, code?: string) { super(message); this.status = status; this.code = code ?? undefined; }
+  constructor(message: string, status: number, code?: string) { super(message); this.status = status; this.code = code; }
 }
 
-async function callAt<T>(base: string, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(base + path, {
-    ...init,
-    headers: init?.body ? { 'content-type': 'application/json' } : undefined,
+/** Todo contesta igual: { ok, data } o { ok, error }. */
+interface Answer<T> { ok: boolean; data?: T; error?: Api.Error }
+
+async function call<T = void>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const response = await fetch(BASE + path, {
+    ...init, method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new ApiError(body?.error ?? `Error ${response.status}`, response.status, body?.code);
+  const answer = await response.json().catch(() => null) as Answer<T> | null;
+  if (!answer?.ok) {
+    const fields = Object.values(answer?.error?.fields ?? {}).join(' ');
+    throw new ApiError([answer?.error?.message ?? `Error ${response.status}`, fields].filter(Boolean).join(' '), response.status, answer?.error?.code);
   }
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return answer.data as T;
 }
 
-const call = <T,>(path: string, init?: RequestInit): Promise<T> => callAt(BASE, path, init);
-const callTelegram = <T,>(path: string, init?: RequestInit): Promise<T> => callAt(TELEGRAM_BASE, path, init);
+const get = <T>(path: string, init?: RequestInit) => call<T>('GET', path, undefined, init);
+const post = <T = void>(path: string, body?: unknown) => call<T>('POST', path, body);
+const patch = <T = void>(path: string, body: unknown) => call<T>('PATCH', path, body);
+const remove = <T = void>(path: string) => call<T>('DELETE', path);
+const query = (values: Record<string, string | number | boolean | undefined>) =>
+  Object.entries(values).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(v!)}`).join('&');
 
-/**
- * Otro equipo emparejado, manejado desde aquí: lo mismo que la pantalla de Destinos, pedido a su
- * app a través de la nuestra (que reenvía por TLS). Lo que no está aquí no se puede hacer allí.
- */
-export const peerApi = (peer: string) => ({
-  snapshot: () => call<Snapshot>(`/peers/${peer}/snapshot`),
-  pause: () => call<void>(`/peers/${peer}/pause`, { method: 'POST' }),
-  resume: () => call<void>(`/peers/${peer}/resume`, { method: 'POST' }),
-  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'priority' | 'unpriority' | 'retry', delta?: number) =>
-    call<void>(`/peers/${peer}/targets/${id}/${action}`, { method: 'POST', body: JSON.stringify({ delta: delta ?? 1 }) }),
-});
+/** Las rutas de lo encontrado, dentro del destino: así las usa la pantalla. */
+const inside = (root: string, entries: Entry[]) => entries.map(e => ({ ...e, path: relativeTo(root, e.path) }));
+
+/** Espera a que acabe una operación, dice cómo fue y la quita de la lista. */
+async function finish(id: number): Promise<OperationOutcome> {
+  for (;;) {
+    const operation = await get<Api.OperationView>(`/operations/${id}`);
+    if (operation.result) {
+      void remove(`/operations/${id}`).catch(() => undefined);
+      return operation.result;
+    }
+    await new Promise(done => setTimeout(done, 400));
+  }
+}
 
 export const api = {
-  /** Abre la documentación en el navegador del sistema, en la página indicada (la servida por el propio servidor, sin conexión). */
-  openDocs: (page = 'index') => call<Api.UrlResult>(`/docs/open?page=${encodeURIComponent(page)}`, { method: 'POST' }),
-  health: () => call<Api.HealthView>('/health'),
-  devices: () => call<Device[]>('/devices'),
-  /** Carpetas de red registradas a mano y si responden. */
-  networkShares: () => call<NetworkShare[]>('/network-shares'),
-  addNetworkShare: (path: string) =>
-    call<NetworkShare[]>('/network-shares', { method: 'POST', body: JSON.stringify({ path }) }),
-  removeNetworkShare: (path: string) =>
-    call<NetworkShare[]>(`/network-shares?path=${encodeURIComponent(path)}`, { method: 'DELETE' }),
-  /** La red: este equipo, los que se ven y los emparejados. */
-  network: () => call<NetworkStatus>('/network'),
-  live: () => call<LiveStatus>('/live'),
-  setLive: (change: { enabled?: boolean; showFiles?: boolean }) =>
-    call<LiveStatus>('/live', { method: 'POST', body: JSON.stringify(change) }),
-  /** Abre la página en vivo en el navegador de este equipo (la enciende si está apagada). */
-  /** Abre la página en vivo en el navegador por esa dirección (o la más a mano); la enciende si hace falta. */
-  openLive: (address?: string) => call<LiveStatus>('/live/open', { method: 'POST', body: JSON.stringify({ address: address ?? null }) }),
-  telegram: () => callTelegram<TelegramStatus>('/telegram'),
-  /** Token vacío lo borra; uno nuevo se comprueba con Telegram antes de guardarlo. */
-  setTelegram: (change: { token?: string; chat?: string; enabled?: boolean; interval?: number }) =>
-    callTelegram<TelegramStatus>('/telegram', { method: 'POST', body: JSON.stringify(change) }),
-  /** Manda un mensaje de prueba al canal. */
-  testTelegram: () => callTelegram<TelegramStatus>('/telegram/test', { method: 'POST' }),
-  /** Crea un código para que otro equipo se empareje con este. */
-  networkCode: () => call<NetworkStatus>('/network/code', { method: 'POST' }),
-  /** Busca la app en esa IP y la añade a la lista. */
-  networkProbe: (address: string) =>
-    call<NetworkStatus>('/network/probe', { method: 'POST', body: JSON.stringify({ address }) }),
-  /** Empareja con el equipo de esa IP usando el código que enseña su pantalla. */
-  networkPair: (address: string, port: number, code: string) =>
-    call<NetworkStatus>('/network/pair', { method: 'POST', body: JSON.stringify({ address, port, code }) }),
-  networkUnpair: (id: string) => call<NetworkStatus>(`/network/peers/${id}`, { method: 'DELETE' }),
-  snapshot: () => call<Snapshot>('/snapshot'),
-  events: (after: number) => call<FeedItem[]>(`/events?after=${after}`),
-  /** Guarda en Descargas un .zip con el resumen, el registro, el historial, los ajustes y las sesiones, y lo muestra en el Finder. */
-  exportLog: () => call<Api.PathResult>('/log/export', { method: 'POST' }),
-  /** Abre la carpeta del registro en el Finder / Explorador, con el fichero de hoy señalado. */
-  openLogFolder: () => call<Api.PathResult>('/log/open', { method: 'POST' }),
-  /** Muestra u oculta dispositivos (se recuerda). Uno visible se activa como destino. */
-  setDevicesVisible: (ids: string[], visible: boolean) =>
-    call<Device[]>('/devices/visible', { method: 'POST', body: JSON.stringify({ ids, visible }) }),
-  /** Deja o no borrar desde el explorador en esos dispositivos (se recuerda). */
-  setDevicesCanDelete: (ids: string[], allowed: boolean) =>
-    call<Device[]>('/devices/delete-allowed', { method: 'POST', body: JSON.stringify({ ids, allowed }) }),
-  /** Profundidad de indexado de esos dispositivos; null vuelve a la de su categoría. */
-  setDevicesIndex: (ids: string[], depth: IndexDepthMode | null) =>
-    call<Device[]>('/devices/index', { method: 'POST', body: JSON.stringify({ ids, depth }) }),
-  settings: () => call<AppSettings>('/settings'),
-  /** Cambia el tipo de un dispositivo; null vuelve al detectado. */
-  setDeviceKind: (id: string, kind: DeviceKind | null) =>
-    call<Device[]>('/devices/kind', { method: 'POST', body: JSON.stringify({ id, kind }) }),
-  /** Pone o quita (null o vacío) el alias de un dispositivo: se muestra en Destinos y en la página en vivo. */
-  setDeviceAlias: (id: string, alias: string | null) =>
-    call<Device[]>('/devices/alias', { method: 'POST', body: JSON.stringify({ id, alias }) }),
+  pause: () => post('/pause'),
+  resume: () => post('/resume'),
+
+  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'retry' | 'new-session') => post(`/targets/${id}/${action}`),
+  setPriority: (id: number, priority: number) => patch(`/targets/${id}`, { priority }),
+
+  setDevice: (id: string, change: Api.UpdateDeviceRequest) => patch(`/devices?${query({ id })}`, change),
+  shares: () => get<Share[]>('/shares'),
+  addShare: (path: string) => post<Share[]>('/shares', { path }),
+  removeShare: (path: string) => remove<Share[]>(`/shares?${query({ path })}`),
+
+  settings: () => get<{ settings: AppSettings; restartRequired: boolean }>('/settings'),
   /** Guarda solo lo que se pasa; devuelve los ajustes completos. */
-  saveSettings: (change: Partial<AppSettings>) => call<AppSettings>('/settings', { method: 'POST', body: JSON.stringify(change) }),
-  targetAction: (id: number, action: 'pause' | 'resume' | 'cancel' | 'priority' | 'unpriority' | 'open' | 'retry' | 'new-session', delta?: number) =>
-    call<void>(`/targets/${id}/${action}`, { method: 'POST', body: JSON.stringify({ delta: delta ?? 1 }) }),
-  /** Abre en el Finder / Explorador la raíz, una carpeta del destino, o señala un fichero en la suya. */
-  reveal: (id: number, path = '') => call<void>(`/targets/${id}/open`, { method: 'POST', body: JSON.stringify({ path }) }),
-  /** Abre un fichero del destino con su aplicación. */
-  launch: (id: number, path: string) => call<void>(`/targets/${id}/launch`, { method: 'POST', body: JSON.stringify({ path }) }),
-  /** Explorador interno: una carpeta del destino con el estado de cada fichero. */
-  browse: (id: number, path: string, all = false) => call<FolderListing>(`/targets/${id}/browse?path=${encodeURIComponent(path)}${all ? '&all=true' : ''}`),
-  /** ¿Cambió la carpeta desde esa versión? No lee el disco. */
-  changed: (id: number, path: string, since: number) =>
-    call<Api.FolderChanged>(`/targets/${id}/changed?path=${encodeURIComponent(path)}&since=${since}`),
-  /** Busca por nombre en la carpeta y todo lo de dentro (sin mayúsculas ni tildes). */
-  search: (id: number, path: string, q: string, signal?: AbortSignal, all = false) =>
-    call<SearchResult>(`/targets/${id}/search?path=${encodeURIComponent(path)}&q=${encodeURIComponent(q)}${all ? '&all=true' : ''}`, { signal }),
-  /** Esas carpetas dejan de indexarse (y de verse, si su tipo oculta) en su tipo de dispositivo, o vuelven. */
-  indexSkip: (id: number, paths: string[], skip: boolean) =>
-    call<Api.IndexSkipResult>(`/targets/${id}/index-skip`, { method: 'POST', body: JSON.stringify({ paths, skip }) }),
-  /** Abre el explorador: en un celular, la copia se para entre ficheros mientras está abierto. */
-  exploreOpen: (id: number) => call<Api.ExploreOpened>(`/targets/${id}/explore`, { method: 'POST' }),
-  /** Cierra el explorador: el celular sigue copiando. Sale aunque se esté cerrando la ventana. */
-  exploreClose: (id: number) => call<void>(`/targets/${id}/explore`, { method: 'DELETE', keepalive: true }),
-  /** Con pending, espera su turno (el celular termina un fichero) y se ve en la lista. */
-  createFolder: (id: number, path: string, name: string) =>
-    call<Api.EditResult>(`/targets/${id}/folder`, { method: 'POST', body: JSON.stringify({ path, name }) }),
-  rename: (id: number, path: string, name: string) =>
-    call<Api.EditResult>(`/targets/${id}/rename`, { method: 'POST', body: JSON.stringify({ path, name }) }),
-  work: (id: number) => call<WorkItem[]>(`/targets/${id}/work`),
-  cancelWork: (id: number, ids: number[]) =>
-    call<Api.CancelledCount>(`/targets/${id}/work/cancel`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  removeWork: (id: number, ids: number[]) =>
-    call<Api.RemovedCount>(`/targets/${id}/work/remove`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  /** Lo copiado que no se puede borrar (dispositivo desconectado): sale de la lista sin tocar el dispositivo. */
-  forgetWork: (id: number, paths: string[]) =>
-    call<Api.ForgottenCount>(`/targets/${id}/work/forget`, { method: 'POST', body: JSON.stringify({ paths }) }),
+  saveSettings: (change: SettingsChange) => patch<{ settings: AppSettings; restartRequired: boolean }>('/settings', change),
+  memoryPresets: () => get<MemoryPresets>('/settings/memory-presets'),
+
+  clientPage: () => get<ClientPage>('/client-page'),
+  /** La abre en el navegador por esa dirección; la enciende si hace falta. */
+  openClientPage: (address: string) => post<ClientPage>('/client-page/open', { address }),
+
+  copy: (drop: Drop) => post<Api.CopyStarted>('/copies', drop),
+  /** Lo que haría en cada destino, sin tocar nada. */
+  copyPreview: (drop: Drop) => post<SyncPreview[]>('/copies/preview', drop),
+  /** Los destinos reciben lo que tiene el origen, en la misma ruta. */
+  clone: (from: number, targets: number[]) => post<Api.CloneTargetResponse>('/copies/clone', { from, targets }),
+  /** Quitar tirando: lo que se quitaría de cada destino, sin tocar nada. */
+  removePreview: (drop: Drop) => post<RemovePreview[]>('/removals/preview', drop),
+  remove: async (drop: Drop) => {
+    const { operation } = await post<Api.StartRemovalResponse>('/removals', drop);
+    return operation == null ? undefined : finish(operation);
+  },
+
+  /** Abre un fichero o una carpeta de un destino en este equipo. */
+  open: (root: string, path = '') => post('/explorer/open', { path: joinPath(root, path) }),
+  /** Lo enseña señalado en su carpeta. */
+  reveal: (root: string, path: string) => post('/explorer/open', { path: joinPath(root, path), reveal: true }),
+  /** Una carpeta de un destino con el estado de cada fichero. */
+  browse: async (root: string, path: string, skipped = false): Promise<FolderListing> => {
+    const listing = await get<FolderListing>(`/explorer/list?${query({ path: joinPath(root, path), skipped })}`);
+    return { ...listing, entries: inside(root, listing.entries) };
+  },
+  /** Busca por nombre en la carpeta y todo lo de dentro. */
+  search: async (root: string, path: string, text: string, signal: AbortSignal, skipped = false): Promise<SearchResult> => {
+    const found = await get<SearchResult>(`/explorer/search?${query({ path: joinPath(root, path), text, skipped })}`, { signal });
+    return { ...found, entries: inside(root, found.entries) };
+  },
+  /** Las carpetas que se están enseñando: las que cambien llegan por el canal en vivo. */
+  watch: (folders: string[]) => call('PUT', '/explorer/watched', { folders }),
+  /** Esas carpetas dejan de leerse por adelantado en los dispositivos de su tipo, o vuelven. */
+  skip: (root: string, paths: string[], skip: boolean) => post('/explorer/skip', { paths: paths.map(p => joinPath(root, p)), skip }),
+  createFolder: async (root: string, path: string, name: string) =>
+    relativeTo(root, (await post<Api.CreateFolderResponse>('/explorer/folders', { parent: joinPath(root, path), name })).path),
+  rename: async (root: string, path: string, name: string) =>
+    relativeTo(root, (await post<Api.RenamePathResponse>('/explorer/rename', { path: joinPath(root, path), name })).path),
+  /** Borra por detrás; contesta cuando acaba. El progreso va en la foto. */
+  deleteEntries: async (root: string, paths: string[]) =>
+    finish((await post<Api.OperationStarted>('/explorer/delete', { paths: paths.map(p => joinPath(root, p)) })).operation),
+  cancelOperations: (ids: number[]) => Promise.all(ids.map(id => remove(`/operations/${id}`))),
+
+  work: (id: number) => get<WorkItem[]>(`/targets/${id}/work`),
+  /** Lo que espera o se copia, además, se cancela. */
+  removeWork: (id: number, ids: number[]) => post<Api.RemoveWorkResponse>(`/targets/${id}/work/remove`, { ids }),
+  /** Lo copiado sale de la lista sin tocar el dispositivo. */
+  forgetWork: (id: number, paths: string[]) => post<Api.ForgetWorkResponse>(`/targets/${id}/work/forget`, { paths }),
+  firstWork: (id: number, ids: number[]) => post<Api.CopyFirstResponse>(`/targets/${id}/work/first`, { ids }),
   /** «No caben»: encolar otra vez los elegidos (todos si no se pasa ninguno). Lo que siga sin caber vuelve a la lista. */
-  requeueNoRoom: (id: number, ids?: number[]) =>
-    call<Api.RequeuedCount>(`/targets/${id}/work/requeue`, { method: 'POST', body: JSON.stringify({ ids: ids ?? [] }) }),
-  /** Vacía «No caben». */
-  clearNoRoom: (id: number) => call<Api.ClearedCount>(`/targets/${id}/work/clear-noroom`, { method: 'POST' }),
-  firstWork: (id: number, ids: number[]) =>
-    call<Api.FirstCount>(`/targets/${id}/work/first`, { method: 'POST', body: JSON.stringify({ ids }) }),
-  /** `keep`: la carpeta abierta en el explorador; las demás que se queden vacías se quitan. */
-  /** Cancela el borrado en curso de ese destino y los que esperan: lo ya borrado se queda borrado. */
-  cancelDelete: (id: number) => call<Api.DeleteCancelled>(`/targets/${id}/delete/cancel`, { method: 'POST' }),
-  deleteEntries: (id: number, paths: string[], keep?: string) =>
-    call<Api.DeleteResultView>(`/targets/${id}/delete`, { method: 'POST', body: JSON.stringify({ paths, path: keep }) }),
-  pause: () => call<void>('/pause', { method: 'POST' }),
-  resume: () => call<void>('/resume', { method: 'POST' }),
-  /** Clonar lista: los destinos reciben lo que tiene el origen, en la misma ruta. */
-  clone: (fromId: number, toIds: number[]) =>
-    call<Api.JobStarted>('/clone', { method: 'POST', body: JSON.stringify({ fromId, toIds }) }),
-  /** La copia sin terminar de la vez anterior (apagón, cierre), si la hay. */
-  recovery: () => call<SessionView | undefined>('/recovery'),
-  continueRecovery: () => call<void>('/recovery/continue', { method: 'POST' }),
-  discardRecovery: () => call<void>('/recovery/discard', { method: 'POST' }),
-  saveRecovery: (name: string, replace = false) =>
-    call<void>('/recovery/save', { method: 'POST', body: JSON.stringify({ name, replace }) }),
-  sessions: () => call<SessionView[]>('/sessions'),
-  loadSession: (name: string) => call<void>(`/sessions/${encodeURIComponent(name)}/load`, { method: 'POST' }),
-  deleteSession: (name: string) => call<void>(`/sessions/${encodeURIComponent(name)}`, { method: 'DELETE' }),
-  /** Lo hecho hoy, del historial del engine. */
-  favorites: () => call<Favorite[]>('/favorites'),
-  addFavorite: (body: { kind: 'source'; paths: string[]; name?: string } | { kind: 'target'; targetId: number; folder?: string; name?: string }) =>
-    call<Favorite>('/favorites', { method: 'POST', body: JSON.stringify(body) }),
-  updateFavorite: (id: string, change: { name?: string; index?: number }) =>
-    call<Favorite>(`/favorites/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) }),
-  deleteFavorite: (id: string) => call<void>(`/favorites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  /** De origen: a esos destinos (sin ellos, a los activos). De destino: esas rutas a él. */
-  copyFavorite: (id: string, body: { targetIds?: number[]; paths?: string[] }) =>
-    call<Api.JobStarted>(`/favorites/${encodeURIComponent(id)}/copy`, { method: 'POST', body: JSON.stringify(body) }),
-  previewFavorite: (id: string, targetIds: number[]) =>
-    call<SyncPreview[]>(`/favorites/${encodeURIComponent(id)}/preview`, { method: 'POST', body: JSON.stringify({ targetIds }) }),
-  recent: (limit = 20) => call<Recent[]>(`/recent?limit=${limit}`),
-  deleteRecent: (id: string) => call<void>(`/recent/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  today: () => call<DayView>('/today'),
-  /** Guarda el día en un HTML en Descargas y lo muestra en el Finder / Explorador. */
-  switchReader: (root: string, to: string) =>
-    call<SwitchReaderResult>('/readers/switch', { method: 'POST', body: JSON.stringify({ root, to }) }),
-  setReaderWorkers: (root: string, value: number) =>
-    call<Api.ReaderParallel>('/readers/parallel', { method: 'POST', body: JSON.stringify({ root, value }) }),
-  helpReader: (root: string, folder: string) =>
-    call<ReaderHelperResult>('/readers/help', { method: 'POST', body: JSON.stringify({ root, folder }) }),
-  unhelpReader: (root: string, folder: string) =>
-    call<void>('/readers/unhelp', { method: 'POST', body: JSON.stringify({ root, folder }) }),
-  pauseReader: (root: string) => call<void>('/readers/pause', { method: 'POST', body: JSON.stringify({ root }) }),
-  resumeReader: (root: string) => call<void>('/readers/resume', { method: 'POST', body: JSON.stringify({ root }) }),
-  cancelReader: (root: string) =>
-    call<Api.CancelledCount>('/readers/cancel', { method: 'POST', body: JSON.stringify({ root }) }),
-  exportToday: () => call<Api.PathResult>('/today/export', { method: 'POST' }),
-  /** «explorer»: soltado en el explorador de un destino, en «folder» (vacía: la raíz). */
-  copy: (paths: string[], targetIds?: number[], onlyFiles?: boolean, mode: CopyMode = 'copy', folder?: string, explorer?: boolean, move?: MoveRemoval) =>
-    call<Api.JobStarted>('/copy', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode, folder, explorer, move }) }),
-  /** Quitar tirando (Ctrl al soltar): lo que se quitaría de cada destino, sin tocar nada. */
-  removePreview: (paths: string[], targetIds: number[] | undefined, onlyFiles: boolean, folder?: string, explorer?: boolean) =>
-    call<RemovePreview[]>('/remove/preview', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode: 'copy', folder, explorer }) }),
-  /** Quitar tirando: quita de verdad (en segundo plano; el resultado va al registro). */
-  remove: (paths: string[], targetIds: number[] | undefined, onlyFiles: boolean, folder?: string, explorer?: boolean) =>
-    call<Api.RemovalStarted>('/remove', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode: 'copy', folder, explorer }) }),
-  /** Lo que haría una tirada en cada destino, sin tocar nada. */
-  copyPreview: (paths: string[], targetIds: number[] | undefined, onlyFiles: boolean, mode: CopyMode) =>
-    call<SyncPreview[]>('/copy/preview', { method: 'POST', body: JSON.stringify({ paths, targetIds, onlyFiles, mode }) }),
+  requeueNoRoom: (id: number, ids?: number[]) => post<Api.RequeueNoRoomResponse>(`/targets/${id}/no-room/requeue`, { ids }),
+  clearNoRoom: (id: number) => remove<Api.ClearNoRoomResponse>(`/targets/${id}/no-room`),
+
+  switchReader: (id: string, folder: string) => post<SwitchReaderResult>(`/readers/${id}/switch`, { folder }),
+  setReaderWorkers: (id: string, parallel: number) => patch(`/readers/${id}`, { parallel }),
+  helpReader: (id: string, folder: string) => post<Api.AddHelperResponse>(`/readers/${id}/helpers`, { folder }),
+  unhelpReader: (id: string, volume: string) => remove<Api.RemoveHelperResponse>(`/readers/${id}/helpers?${query({ volume })}`),
+  readerAction: (id: string, action: 'pause' | 'resume' | 'cancel') => post(`/readers/${id}/${action}`),
+
+  /** La copia sin terminar de la vez anterior (apagón, cierre), si la hay, y las guardadas. */
+  sessions: () => get<Api.ListSessionsResponse>('/sessions'),
+  continueUnfinished: () => post<Api.SessionContinuerContinued>('/unfinished/continue'),
+  discardUnfinished: () => remove('/unfinished'),
+  saveUnfinished: (name: string, replace = false) => post('/unfinished/save', { name, replace }),
+  continueSession: (name: string) => post<Api.SessionContinuerContinued>(`/sessions/${encodeURIComponent(name)}/continue`),
+  deleteSession: (name: string) => remove(`/sessions/${encodeURIComponent(name)}`),
+
+  favorites: () => get<Favorite[]>('/favorites'),
+  /** Con `paths`, algo que se copia; con `device`, un sitio al que se copia. */
+  addFavorite: (favorite: Api.AddFavoriteRequest) => post<Favorite>('/favorites', favorite),
+  updateFavorite: (id: string, change: Api.UpdateFavoriteRequest) => patch<Favorite>(`/favorites/${id}`, change),
+  deleteFavorite: (id: string) => remove(`/favorites/${id}`),
+  /** Copia lo que guarda a esos destinos, o esas rutas al sitio que guarda. */
+  copyFavorite: (id: string, body: Api.CopyFavoriteRequest) => post<Api.CopyStarted>(`/favorites/${id}/copy`, body),
+  recent: () => get<Recent[]>('/recent'),
+  deleteRecent: (id: string) => remove(`/recent/${id}`),
+
+  /** Un día, como «2026-12-23». */
+  day: (day: string) => get<DayView>(`/history/${day}`),
 };
 
 /**
- * El único formateador de tamaños. Base 1024, como Windows y el Copier: 10 × 1024³ bytes son «10.0 GB».
+ * El único formateador de tamaños. Base 1024, como Windows: 10 × 1024³ bytes son «10.0 GB».
  * El engine solo da bytes; las unidades son cosa de la interfaz.
  */
 export function formatBytes(bytes: number): string {
@@ -311,15 +233,15 @@ export function formatBytes(bytes: number): string {
 
 /** Copiando se ve la velocidad del momento (últimos 3 s); si no, la media de la sesión. */
 // Copiando, la del momento; en pausa no pasa nada en el dispositivo: 0 (la media sigue en el tooltip).
-export const shownSpeed = (t: { state: string; speed: number; currentSpeed: number }) =>
-  t.state === 'copy' ? t.currentSpeed : t.state === 'paused' ? 0 : t.speed;
+export const shownSpeed = (t: Target) =>
+  t.state === 'copy' ? t.speed.current : t.state === 'paused' ? 0 : t.speed.average;
 
-export const speedTip = (t: { state: string; speed: number; currentSpeed: number; elapsedSeconds?: number; etaSeconds?: number | null }) =>
+export const speedTip = (t: Target) =>
   ['Velocidad',
-    ...(t.state === 'copy' ? [`Ahora (últimos 3 s)\t${formatSpeed(t.currentSpeed)}`] : []),
-    `Media de la sesión\t${formatSpeed(t.speed)}`,
-    ...(t.elapsedSeconds ? [`Tiempo trabajando\t${formatClock(t.elapsedSeconds)}`] : []),
-    ...(t.state === 'copy' && t.etaSeconds != null ? [`Queda\t${formatEta(t.etaSeconds)}`] : []),
+    ...(t.state === 'copy' ? [`Ahora (últimos 3 s)\t${formatSpeed(t.speed.current)}`] : []),
+    `Media de la sesión\t${formatSpeed(t.speed.average)}`,
+    ...(t.speed.secondsWorking ? [`Tiempo trabajando\t${formatClock(t.speed.secondsWorking)}`] : []),
+    ...(t.state === 'copy' && t.secondsLeft != null ? [`Queda\t${formatEta(t.secondsLeft)}`] : []),
   ].join('\n');
 
 export function formatSpeed(bytesPerSecond: number): string {
@@ -335,7 +257,7 @@ export function formatEta(seconds?: number | null): string {
 }
 
 
-/** Reloj como el Copier: 00:20:25. */
+/** Reloj: 00:20:25. */
 export function formatClock(seconds?: number): string {
   if (seconds == null) return '—';
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;

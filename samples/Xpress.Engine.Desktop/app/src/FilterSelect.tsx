@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DeviceKind, TargetState, TargetView } from './api';
+import type { DeviceKind, TargetState, Target } from './api';
 import { Icon, type IconName } from './icons';
 import { counters, isWriter, kinds, matches, noFilter, stateColor, stateLabel, type DeviceFilter } from './model';
 
 /**
- * Filtro múltiple (como el del Copier): tipos de dispositivo y estados.
+ * Filtro múltiple: tipos de dispositivo y estados.
  * Cerrado enseña el icono del filtro y cuántos destinos se ven; el tooltip dice qué está marcado.
  */
 export function FilterSelect({ targets, readers, reading, value, onChange }: {
-  targets: TargetView[];
+  targets: Target[];
   /** Cuántos lectores compartidos hay ahora. */
   readers: number;
   /** Destinos que se están leyendo (están en un volumen que se lee). */

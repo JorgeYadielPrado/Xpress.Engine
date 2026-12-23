@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api, formatTime, type FeedItem, type SessionView } from '../api';
-import { systemExplorer } from '../platform';
+import { formatTime, type SavedSession } from '../api';
+import type { FeedItem } from '../live';
 import { Icon } from '../icons';
 import { SavedSessions } from '../Recovery';
 import { FilterMenu } from '../FilterMenu';
@@ -18,13 +18,12 @@ const kinds: { key: 'all' | 'bad' | 'warn' | 'ok'; label: string; icon: 'list' |
 /** Las sesiones guardadas (si hay) y lo que va pasando, lo más reciente arriba. */
 export function LogView({ feed, sessions, onSessionsChange, fail }: {
   feed: FeedItem[];
-  sessions: SessionView[];
+  sessions: SavedSession[];
   onSessionsChange: () => void;
   fail: (e: unknown) => void;
 }) {
   const [kind, setKind] = useState<(typeof kinds)[number]['key']>('all');
   const [query, setQuery] = useState('');
-  const [exporting, setExporting] = useState(false);
   const levels = kinds.find(k => k.key === kind)?.levels;
   const q = query.trim().toLowerCase();
   const shown = feed.filter(f => (!levels || levels.includes(f.level)) && (!q || f.text.toLowerCase().includes(q)));
@@ -35,13 +34,6 @@ export function LogView({ feed, sessions, onSessionsChange, fail }: {
       <SavedSessions sessions={sessions} onChange={onSessionsChange} fail={fail} />
       <div className={`loghead${sessions.length > 0 ? ' sp' : ''}`}>
         <h2>Registro</h2>
-        <button className="dbtn export" data-tip={`Abre en ${systemExplorer} la carpeta del registro,\ncon el fichero de hoy señalado`}
-          onClick={() => { api.openLogFolder().catch(fail); }}><Icon name="folder" size={15} />Abrir carpeta</button>
-        <button className="dbtn export" data-tip={`Guarda en Descargas un .zip para enviarlo si hay problemas\ny lo muestra en ${systemExplorer}. Incluye el registro y lo copiado\nde los últimos 7 días (con nombres de ficheros y rutas) y los ajustes`}
-          data-tip-end="" disabled={exporting} onClick={() => {
-            setExporting(true);
-            api.exportLog().catch(fail).finally(() => setExporting(false));
-          }}><Icon name="download" size={15} />Exportar</button>
       </div>
       <div className="logbar" role="group" aria-label="Filtrar el registro">
         <FilterMenu label="Mostrar" value={kind} onChange={setKind}

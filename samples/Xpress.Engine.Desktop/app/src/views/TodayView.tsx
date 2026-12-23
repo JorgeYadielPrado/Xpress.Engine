@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { api, ApiError, formatBytes, formatTime, formatSpeed, type DayDevice, type DayView, type DeviceKind } from '../api';
+import { api, formatBytes, formatTime, formatSpeed, type DayDevice, type DayView } from '../api';
 import { Icon, type IconName } from '../icons';
 import { kindIcon, kindName } from '../model';
 
+/** Hoy, en la hora de este equipo: «2026-12-23». */
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 const time = (iso: string) => formatTime(iso);
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 const folderOf = (path: string) => path.split(/[\\/]/).slice(0, -1).join('/');
@@ -11,7 +13,7 @@ const folderOf = (path: string) => path.split(/[\\/]/).slice(0, -1).join('/');
 type Tab = 'copied' | 'deleted';
 type DayFile = DayDevice['items'][number];
 /** Hecho fuera de la app (copiado o borrado desde el Finder, el teléfono…): lleva un punto delante. */
-const outsideApp = (f: DayFile) => !f.failed && !!f.reason;
+const outsideApp = (f: DayFile) => f.what !== 'failed' && !!f.reason;
 
 type SortKey = 'time' | 'name' | 'files' | 'size' | 'speed';
 interface Sort { key: SortKey; desc: boolean }
@@ -26,7 +28,7 @@ function savedSort(): Sort {
 
 /** Lo de un dispositivo en una pestaña: sus ficheros y los números de su fila. */
 function viewOf(d: DayDevice, tab: Tab) {
-  const items = d.items.filter(f => (tab === 'deleted') === f.deleted);
+  const items = d.items.filter(f => (tab === 'deleted') === (f.what === 'deleted'));
   return tab === 'copied'
     ? { items, files: d.files, bytes: d.bytes, speed: d.speed, at: d.end }
     : { items, files: d.deleted, bytes: d.deletedBytes, speed: 0, at: items.length > 0 ? items[items.length - 1].at : d.end };
@@ -57,22 +59,17 @@ export function TodayView() {
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('copied');
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(savedSort);
   useEffect(() => localStorage.setItem('todaySort', JSON.stringify(sort)), [sort]);
   const sortBy = (key: SortKey) => setSort(s => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }));
 
   useEffect(() => {
     let alive = true;
-    const load = () => api.today()
+    const load = () => api.day(today())
       .then(d => { if (alive) { setDay(d); setError(null); } })
       .catch((e: unknown) => {
         if (!alive) return;
-        // 404: el engine en marcha es de antes de esta página (se arregla al reiniciar la app).
-        setError(e instanceof ApiError && e.status === 404
-          ? 'El engine en marcha no lleva historial: reinicia la app.'
-          : `No se pudo leer lo de hoy: ${e instanceof Error ? e.message : String(e)}`);
+        setError(`No se pudo leer lo de hoy: ${e instanceof Error ? e.message : String(e)}`);
       });
     load();
     const timer = setInterval(load, 5000);
@@ -84,13 +81,13 @@ export function TodayView() {
   const devices = useMemo(() => inTab.filter(d => !q
     || d.name.toLowerCase().includes(q) || viewOf(d, tab).items.some(f => f.path.toLowerCase().includes(q))), [inTab, q, tab]);
   const sorted = useMemo(() => sortDevices(devices, tab, sort), [devices, tab, sort]);
-  const t = day?.totals;
+  const t = day;
   const copiedDevices = (day?.devices ?? []).filter(d => viewOf(d, 'copied').items.length > 0).length;
   const deletedDevices = (day?.devices ?? []).filter(d => d.deleted > 0).length;
   const sum = (pick: (f: DayFile) => boolean) => (day?.devices ?? []).flatMap(d => d.items).filter(pick)
     .reduce((a, f) => ({ count: a.count + 1, bytes: a.bytes + f.size }), { count: 0, bytes: 0 });
-  const outCopied = sum(f => !f.deleted && outsideApp(f));
-  const outDeleted = sum(f => f.deleted && outsideApp(f));
+  const outCopied = sum(f => f.what !== 'deleted' && outsideApp(f));
+  const outDeleted = sum(f => f.what === 'deleted' && outsideApp(f));
   const columns = [['time', 'Hora', ''], ['name', 'Dispositivo', ''], ['files', tab === 'copied' ? 'Ficheros' : 'Borrados', 'r'],
     ['size', 'Tamaño', 'r'], ...(tab === 'copied' ? [['speed', 'Media', 'r'] as const] : [])] as const;
   const pick = (next: Tab) => { setTab(next); setOpen(null); };
@@ -113,20 +110,12 @@ export function TodayView() {
               {query && <button className="clear" aria-label="Borrar la búsqueda" data-tip="Borrar la búsqueda" onMouseDown={e => e.preventDefault()}
                 onClick={() => { setQuery(''); setSearching(false); }}><Icon name="x" size={13} /></button>}</div>
           : <button className="ib" data-tip="Buscar" aria-label="Buscar" onClick={() => setSearching(true)}><Icon name="search" size={15} /></button>}
-        {exportError && <span className="chip bad exporterr" role="alert">{exportError}</span>}
-        <button className="dbtn export" aria-label="Exportar el día" data-tip={`Exportar: guarda el día (lo copiado y lo borrado)\nen un HTML en Descargas`} data-tip-end=""
-          disabled={exporting || !day} onClick={() => {
-            setExporting(true); setExportError(null);
-            api.exportToday()
-              .catch((e: unknown) => setExportError(`No se pudo exportar: ${e instanceof Error ? e.message : String(e)}`))
-              .finally(() => setExporting(false));
-          }}><Icon name="download" size={16} /></button>
       </div>
       <Stats cards={tab === 'copied' ? [
         { icon: 'copying', label: 'Copiado', value: formatBytes(t?.bytes ?? 0), sub: `${t?.files ?? 0} fichero${t?.files === 1 ? '' : 's'}`, tone: 'main' },
         { icon: 'devices', label: 'Dispositivos', value: String(copiedDevices), sub: 'atendidos' },
         { label: 'Fuera de la app', value: String(outCopied.count), sub: formatBytes(outCopied.bytes), tone: outCopied.count > 0 ? 'ok' : undefined, dot: 'ok' },
-        { icon: 'alert', label: 'Con error', value: String(t?.errors ?? 0), sub: 'sin copiar', tone: t && t.errors > 0 ? 'bad' : undefined },
+        { icon: 'alert', label: 'Con error', value: String(t?.failed ?? 0), sub: 'sin copiar', tone: t && t.failed > 0 ? 'bad' : undefined },
       ] : [
         { icon: 'trash', label: 'Borrado', value: formatBytes(t?.deletedBytes ?? 0), sub: `${t?.deleted ?? 0} fichero${t?.deleted === 1 ? '' : 's'}`, tone: 'bad' },
         { icon: 'devices', label: 'Dispositivos', value: String(deletedDevices), sub: 'con algo borrado' },
@@ -174,7 +163,7 @@ export function TodayView() {
 function Device({ d, tab, open, query, onToggle }: { d: DayDevice; tab: Tab; open: boolean; query: string; onToggle: () => void }) {
   const v = viewOf(d, tab);
   const items = query && !d.name.toLowerCase().includes(query) ? v.items.filter(f => f.path.toLowerCase().includes(query)) : v.items;
-  const kind = d.kind ? kindName(d.kind as DeviceKind) : '';
+  const kind = d.kind ? kindName(d.kind) : '';
   const outside = v.items.filter(outsideApp).length;
   return (
     <Fragment>
@@ -183,9 +172,9 @@ function Device({ d, tab, open, query, onToggle }: { d: DayDevice; tab: Tab; ope
         <td>
           <div className="cname">
             <Icon name={open ? 'chevronDown' : 'chevron'} size={12} />
-            <Icon name={d.kind ? kindIcon(d.kind as DeviceKind) : 'disk'} size={14} />
+            <Icon name={d.kind ? kindIcon(d.kind) : 'disk'} size={14} />
             <span className="name" data-tip={`${kind}${kind ? ' · ' : ''}${time(d.start)} → ${time(d.end)} · ${d.root}`}>{d.name}</span>
-            {tab === 'copied' && d.errors > 0 && <span className="now bad">{d.errors} con error</span>}
+            {tab === 'copied' && d.failed > 0 && <span className="now bad">{d.failed} con error</span>}
             {outside > 0 && <span className={`now ${tab === 'deleted' ? 'bad' : 'mute'}`} data-tip={`${outside} ${tab === 'copied' ? 'copiados' : 'borrados'} fuera de la app`}><i className={`who${tab === 'copied' ? ' ok' : ''}`} />{outside}</span>}
           </div>
         </td>
@@ -200,11 +189,11 @@ function Device({ d, tab, open, query, onToggle }: { d: DayDevice; tab: Tab; ope
 
 function CopiedFile({ f }: { f: DayFile }) {
   return (
-    <tr className={`tfile${f.failed ? ' bad' : ''}`}>
+    <tr className={`tfile${f.what === 'failed' ? ' bad' : ''}`}>
       <td className="mute">{time(f.at)}</td>
       <td><span className="fname" data-tip={outsideApp(f) ? `${f.path}\nCopiado fuera de la app` : f.reason ?? f.path}>
         {outsideApp(f) && <i className="who ok" aria-label="Fuera de la app" />}{fileName(f.path)}</span>
-        {f.failed ? <span className="now bad"> error</span> : null}</td>
+        {f.what === 'failed' ? <span className="now bad"> error</span> : null}</td>
       <td />
       <td className="r mute">{formatBytes(f.size)}</td>
       <td />

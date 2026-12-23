@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -6,42 +6,32 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, RunEvent, WebviewWindow, WindowEvent};
 
-/// Los dos procesos .NET de la demo: el engine y el publicador de Telegram. La app los arranca al
-/// abrirse y los cierra al salir.
+/// El proceso .NET de la demo, el servidor del engine: la app lo arranca al abrirse y lo cierra al salir.
 struct Processes {
     server: Mutex<Option<Child>>,
-    telegram: Mutex<Option<Child>>,
     /// La app se está cerrando: el servidor ya no se vuelve a arrancar.
     closing: AtomicBool,
 }
 
 const SERVER_NAME: &str = "xpress-engine-server";
-const TELEGRAM_NAME: &str = "xpress-copy-telegram";
 
-/// Dónde está un proceso auxiliar, en este orden:
-/// 1. su variable de entorno (para pruebas);
+/// Dónde está el servidor, en este orden:
+/// 1. la variable de entorno `XPRESS_ENGINE_SERVER` (para pruebas);
 /// 2. junto al ejecutable de la app (la app instalada: el instalador lo deja ahí);
-/// 3. la ruta de desarrollo (el binario compilado por `dotnet build`).
+/// 3. la ruta de desarrollo (el binario compilado por `dotnet build`, con el nombre de su proyecto).
 /// Siempre con la extensión del sistema (`.exe` en Windows).
-fn sidecar_path(env: &str, name: &str, dev_dir: &str) -> PathBuf {
-    if let Ok(path) = std::env::var(env) {
+fn server_path() -> PathBuf {
+    if let Ok(path) = std::env::var("XPRESS_ENGINE_SERVER") {
         return PathBuf::from(path);
     }
-    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    if let Some(next_to_app) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(&file))) {
-        if next_to_app.exists() {
-            return next_to_app;
-        }
+    let suffix = std::env::consts::EXE_SUFFIX;
+    let installed = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(format!("{SERVER_NAME}{suffix}"))));
+    match installed {
+        Some(path) if path.exists() => path,
+        _ => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../src/Xpress.Engine.Server.Next/bin/Debug/net11.0")
+            .join(format!("Xpress.Engine.Server.Next{suffix}")),
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(dev_dir).join(file)
-}
-
-fn server_path() -> PathBuf {
-    sidecar_path("XPRESS_ENGINE_SERVER", SERVER_NAME, "../../../../src/Xpress.Engine.Server/bin/Debug/net11.0")
-}
-
-fn telegram_path() -> PathBuf {
-    sidecar_path("XPRESS_TELEGRAM", TELEGRAM_NAME, "../../../../samples/Xpress.Engine.Desktop.Telegram/bin/Debug/net11.0")
 }
 
 fn start_server() -> Option<Child> {
@@ -106,32 +96,6 @@ fn keep_server_alive(processes: &Processes, every: Duration, start: impl Fn() ->
         }
         *server = start();
         started = Instant::now();
-    }
-}
-
-/// El publicador de Telegram de la demo (solo lee /api/snapshot y escribe en el canal).
-fn start_telegram(data_dir: Option<&Path>) -> Option<Child> {
-    let path = telegram_path();
-    let parent = std::process::id().to_string();
-    let mut command = Command::new(&path);
-    command.args(["--port", "5201", "--engine", "http://127.0.0.1:5199/", "--parent", parent.as_str()]);
-    if let Some(dir) = data_dir {
-        command.arg("--data-dir").arg(dir);
-    }
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-
-    match command.spawn() {
-        Ok(child) => Some(child),
-        Err(error) => {
-            eprintln!("No se pudo arrancar el publicador de Telegram ({}): {error}", path.display());
-            None
-        }
     }
 }
 
@@ -411,7 +375,7 @@ fn modifiers() -> Modifiers {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        .manage(Processes { server: Mutex::new(None), telegram: Mutex::new(None), closing: AtomicBool::new(false) })
+        .manage(Processes { server: Mutex::new(None), closing: AtomicBool::new(false) })
         .manage(WindowMemory { state: Mutex::new(None), changes: AtomicU64::new(0) })
         .invoke_handler(tauri::generate_handler![modifiers])
         .on_window_event(|window, event| {
@@ -430,14 +394,9 @@ pub fn run() {
                         .build(),
                 )?;
             }
-            let data_dir = app.path().app_data_dir().map(|dir| dir.join("telegram")).ok();
-            if let Some(dir) = data_dir.as_deref() {
-                let _ = std::fs::create_dir_all(dir);
-            }
             *app.state::<Processes>().server.lock().unwrap() = start_server();
             let handle = app.handle().clone();
             std::thread::spawn(move || keep_server_alive(&handle.state::<Processes>(), WATCH_EVERY, start_server));
-            *app.state::<Processes>().telegram.lock().unwrap() = start_telegram(data_dir.as_deref());
             if let Some(window) = app.get_webview_window("main") {
                 restore_window(&window);
             }
@@ -456,11 +415,9 @@ pub fn run() {
         if let RunEvent::Exit = event {
             let processes = handle.state::<Processes>();
             processes.closing.store(true, Ordering::SeqCst);
-            for slot in [&processes.server, &processes.telegram] {
-                if let Some(mut process) = slot.lock().unwrap().take() {
-                    let _ = process.kill();
-                    let _ = process.wait();
-                }
+            if let Some(mut server) = processes.server.lock().unwrap().take() {
+                let _ = server.kill();
+                let _ = server.wait();
             }
         }
     });
@@ -474,7 +431,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn el_servidor_caido_vuelve_y_al_cerrar_no() {
-        let processes = Processes { server: Mutex::new(None), telegram: Mutex::new(None), closing: AtomicBool::new(false) };
+        let processes = Processes { server: Mutex::new(None), closing: AtomicBool::new(false) };
         let starts = AtomicU64::new(0);
         // Los dos primeros se caen nada más empezar; el tercero aguanta.
         let start = || {

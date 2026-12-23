@@ -12,7 +12,7 @@ export function KindMenuItems({ device, onDone, fail }: {
   fail: (e: unknown) => void;
 }) {
   const pick = (kind: DeviceKind) => {
-    api.setDeviceKind(device.id, kind === device.detectedKind ? null : kind).catch(fail);
+    api.setDevice(device.id, { kind }).catch(fail);
     onDone();
   };
   return (

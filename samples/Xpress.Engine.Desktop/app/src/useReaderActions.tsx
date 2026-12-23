@@ -1,29 +1,30 @@
 import { useState, type ReactNode } from 'react';
-import { api, type Device, type ReaderHelperView, type ReaderView, type SwitchReaderResult } from './api';
+import { api, type Device, type Reader, type ReaderHelper, type SwitchReaderResult } from './api';
 import { Confirm } from './Confirm';
+import { deviceName, volumeName } from './model';
 
 /**
  * Las acciones de lector que comparten los botones de abajo y el menú contextual de la lista de
  * lectores: cambiar de lector y ayudantes, con sus avisos si el engine dice que no.
  */
-export function useReaderActions(fail: (e: unknown) => void) {
+export function useReaderActions(devices: Device[], fail: (e: unknown) => void) {
+  const nameOf = (r: Reader) => volumeName(devices, r.volume);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ reader: string; to: string; result: SwitchReaderResult } | null>(null);
   const [helpRefused, setHelpRefused] = useState<string | null>(null);
 
-  const switchTo = (r: ReaderView, d: Device) => {
+  const switchTo = (r: Reader, d: Device) => {
     setBusy(true);
-    api.switchReader(r.root, d.root)
-      .then(result => { if (!result.switched) setRefused({ reader: r.name, to: d.name, result }); })
+    api.switchReader(r.id, d.root)
+      .then(result => { if (!result.switched) setRefused({ reader: nameOf(r), to: deviceName(d), result }); })
       .catch(fail)
       .finally(() => setBusy(false));
   };
-  const help = (r: ReaderView, d: Device) => {
-    api.helpReader(r.root, d.root)
-      .then(res => { if (!res.added) setHelpRefused(`${d.name} no puede ayudar a ${r.name}: ${res.error ?? 'no se pudo.'}`); })
-      .catch(fail);
+  const help = (r: Reader, d: Device) => {
+    api.helpReader(r.id, d.root)
+      .catch(e => setHelpRefused(`${deviceName(d)} no puede ayudar a ${nameOf(r)}: ${e instanceof Error ? e.message : String(e)}`));
   };
-  const unhelp = (r: ReaderView, h: ReaderHelperView) => { api.unhelpReader(r.root, h.folder).catch(fail); };
+  const unhelp = (r: Reader, h: ReaderHelper) => { api.unhelpReader(r.id, h.volume).catch(fail); };
 
   const dialogs: ReactNode = <>
     {helpRefused && (
@@ -33,9 +34,7 @@ export function useReaderActions(fail: (e: unknown) => void) {
     {refused && (
       <Confirm info
         text="No se cambió el lector"
-        detail={refused.result.missingCount > 0
-          ? `En ${refused.to} faltan ${refused.result.missingCount} de los ficheros pendientes (o tienen otro tamaño). Sigue leyendo de ${refused.reader}.`
-          : `${refused.result.error ?? 'No se pudo cambiar.'} Sigue leyendo de ${refused.reader}.`}
+        detail={`En ${refused.to} faltan ${refused.result.missing.length} de los ficheros pendientes (o tienen otro tamaño). Sigue leyendo de ${refused.reader}.`}
         yes="Entendido"
         onYes={() => setRefused(null)}
         onNo={() => setRefused(null)} />

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { Favorite, NetworkStatus, Recent } from './api';
-import { favoriteIcon, favoriteTip, recentTip, when, recentLine, recentProblem } from './favoriteText';
+import type { Favorite, Recent } from './api';
+import { favoriteIcon, favoriteTip, recentTip, when, recentLine, recentName, recentProblem, isPlace } from './favoriteText';
 import { Icon, type IconName } from './icons';
 import { savedFolded, savedSidebarWidth, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_TEXT_MIN_WIDTH, useSidebarTexts, useWideWindow, useRecentCount, RECENT_COUNTS } from './sidebarPrefs';
 
-export type Page = 'targets' | 'today' | 'log' | 'settings' | 'network' | 'config';
-type Peer = NetworkStatus['peers'][number];
+export type Page = 'targets' | 'today' | 'log' | 'settings' | 'clients' | 'config';
 
 /**
  * Barra lateral: la de iconos (por defecto) o, si se eligió y la ventana es ancha, la de iconos y
@@ -13,14 +12,9 @@ type Peer = NetworkStatus['peers'][number];
  */
 export function Sidebar(p: {
   page: Page;
-  onPeerPage: boolean;
-  peer: string | null;
-  peers: Peer[];
   goTo: (page: Page) => void;
-  openPeer: (id: string) => void;
   online: boolean;
   newBad: number;
-  onDocs: () => void;
   favorites: Favorite[];
   recents: Recent[];
   onFavorite: (f: Favorite) => void;
@@ -85,7 +79,7 @@ export function Sidebar(p: {
     window.addEventListener('mouseup', up);
   };
 
-  const on = (page: Page) => p.page === page && !(page === 'targets' && p.onPeerPage);
+  const on = (page: Page) => p.page === page;
   const toggleTip = !wide
     ? `Ensancha la ventana (al menos ${SIDEBAR_TEXT_MIN_WIDTH} px) para ver los textos`
     : texts ? 'Solo iconos' : 'Mostrar textos';
@@ -102,12 +96,6 @@ export function Sidebar(p: {
       <nav className="rail" aria-label="Secciones">
         {toggle}
         <button className={on('targets') ? 'on' : ''} data-tip="Destinos" data-tip-right="" aria-label="Destinos" onClick={() => p.goTo('targets')}><Icon name="stack" size={17} /></button>
-        {/* Cada equipo emparejado: su página de Destinos, como si se estuviera en él. */}
-        {p.peers.map(peer => (
-          <button key={peer.id} className={`peer${p.onPeerPage && p.peer === peer.id ? ' on' : ''}${peer.online ? '' : ' away'}`}
-            data-tip={peer.online ? peer.name : `${peer.name} · sin conexión`} data-tip-right="" aria-label={`Destinos de ${peer.name}`}
-            onClick={() => p.openPeer(peer.id)}><Icon name="computer" size={17} /></button>
-        ))}
         <button className={on('today') ? 'on' : ''} data-tip="Hoy" data-tip-right="" aria-label="Hoy" onClick={() => p.goTo('today')}><Icon name="chart" size={17} /></button>
         {/* Solo lo del medio (recientes y favoritos) se desplaza; Destinos y lo de abajo se quedan quietos. */}
         <div className="rmid">
@@ -121,8 +109,8 @@ export function Sidebar(p: {
         {(p.favorites.length > 0 || p.dropZone) && (
           <div className={`rfavs${p.dropZone && !p.dropFav ? ' drop' : ''}`} data-fav-zone="" aria-label="Favoritos">
             {p.favorites.map(f => (
-              <button key={f.id} className={`${f.available ? '' : 'away'}${p.dropFav === f.id ? ' drop' : ''}`}
-                data-fav={f.kind === 'target' ? f.id : undefined} data-tip={favoriteTip(f)} data-tip-right="" aria-label={f.name}
+              <button key={f.id} className={`${f.isAvailable ? '' : 'away'}${p.dropFav === f.id ? ' drop' : ''}`}
+                data-fav={isPlace(f) ? f.id : undefined} data-tip={favoriteTip(f)} data-tip-right="" aria-label={f.name}
                 onClick={() => p.onFavorite(f)}
                 onContextMenu={e => { e.preventDefault(); p.onFavoriteMenu(f, e.clientX, e.clientY); }}>
                 <Icon name={favoriteIcon(f)} size={17} />
@@ -132,31 +120,30 @@ export function Sidebar(p: {
           </div>
         )}
         </div>
-        {!p.online && <span className="offline" data-tip="Sin conexión con el engine" data-tip-right="" />}
+        {!p.online && <span className="offline" data-tip="Sin conexión con el motor" data-tip-right="" />}
         <button className={on('log') ? 'on' : ''} data-tip="Registro" data-tip-right="" aria-label="Registro" onClick={() => p.goTo('log')}>
           <Icon name="history" size={17} />
           {p.newBad > 0 && <span className="badge">{p.newBad}</span>}
         </button>
         <button className={on('settings') ? 'on' : ''} data-tip="Dispositivos" data-tip-right="" aria-label="Dispositivos" onClick={() => p.goTo('settings')}><Icon name="devices" size={17} /></button>
-        <button className={on('network') ? 'on' : ''} data-tip="Red" data-tip-right="" aria-label="Red" onClick={() => p.goTo('network')}><Icon name="net" size={17} /></button>
-        <button data-tip="Ayuda" data-tip-right="" aria-label="Ayuda" onClick={p.onDocs}><Icon name="book" size={17} /></button>
+        <button className={on('clients') ? 'on' : ''} data-tip="Página para clientes" data-tip-right="" aria-label="Página para clientes" onClick={() => p.goTo('clients')}><Icon name="qr" size={17} /></button>
         <button className={on('config') ? 'on' : ''} data-tip="Configuración" data-tip-right="" aria-label="Configuración" onClick={() => p.goTo('config')}><Icon name="gear" size={17} /></button>
         {recentOpen && (
           <div className="menu rlist" role="menu" style={{ left: recentOpen.x, top: recentOpen.y }} onMouseDown={e => e.stopPropagation()}>
             <div className="menu-title">Recientes</div>
             {/* Sin tooltips: a dónde fue y si se puede repetir se leen en la propia fila. */}
             {p.recents.slice(0, recentCount).map(r => (
-              <button key={r.id} role="menuitem" className={`${recentPicked === r.id ? 'on' : ''}${recentProblem(r) ? ' blocked' : ''}`}
+              <button key={r.drop.id} role="menuitem" className={`${recentPicked === r.drop.id ? 'on' : ''}${recentProblem(r) ? ' blocked' : ''}`}
                 onClick={e => {
                   // El menú de la reciente sale a su lado, como un submenú; el desplegable no se cierra.
                   e.stopPropagation();
                   const at = e.currentTarget.getBoundingClientRect();
-                  setRecentPicked(r.id);
+                  setRecentPicked(r.drop.id);
                   p.onRecent(r, at.right + 4, at.top - 4);
                 }}>
-                <Icon name={r.moved ? 'modeMove' : 'files'} size={13} />
+                <Icon name={r.drop.moved ? 'modeMove' : 'files'} size={13} />
                 <span className="rtext">
-                  <span className="rname"><b>{r.name}</b><small>{when(r.at)}</small></span>
+                  <span className="rname"><b>{recentName(r)}</b><small>{when(r.drop.at)}</small></span>
                   <small className="rsub">{recentProblem(r) ?? recentLine(r)}</small>
                 </span>
               </button>
@@ -198,21 +185,19 @@ export function Sidebar(p: {
 
   return (
     <nav className="side" aria-label="Secciones" style={{ width }}>
-      {/* Destinos, los equipos y Hoy se quedan quietos; solo Favoritos y Recientes se desplazan. */}
+      {/* Destinos y Hoy se quedan quietos; solo Favoritos y Recientes se desplazan. */}
       <div className="stop">
         {toggle}
         <div className="ssec">
           {item('targets', 'stack', 'Destinos', on('targets'), () => p.goTo('targets'))}
-          {p.peers.map(peer => item(`peer-${peer.id}`, 'computer', peer.name, p.onPeerPage && p.peer === peer.id, () => p.openPeer(peer.id),
-            peer.online ? undefined : <small>sin conexión</small>, peer.online ? '' : ' away'))}
           {item('today', 'chart', 'Hoy', on('today'), () => p.goTo('today'))}
         </div>
       </div>
       <div className="sscroll">
         {section('favorites', 'Favoritos', <>
           {p.favorites.map(f => (
-            <button key={f.id} className={`sitem${f.available ? '' : ' away'}${p.dropFav === f.id ? ' drop' : ''}`}
-              data-fav={f.kind === 'target' ? f.id : undefined} data-tip={favoriteTip(f)} data-tip-right=""
+            <button key={f.id} className={`sitem${f.isAvailable ? '' : ' away'}${p.dropFav === f.id ? ' drop' : ''}`}
+              data-fav={isPlace(f) ? f.id : undefined} data-tip={favoriteTip(f)} data-tip-right=""
               onClick={() => p.onFavorite(f)}
               onContextMenu={e => { e.preventDefault(); p.onFavoriteMenu(f, e.clientX, e.clientY); }}>
               <Icon name={favoriteIcon(f)} size={15} /><span className="slabel">{f.name}</span>
@@ -222,11 +207,11 @@ export function Sidebar(p: {
         </>, true)}
         {p.recents.length > 0 && section('recent', 'Recientes', <>
           {p.recents.slice(0, recentCount).map(r => (
-            <button key={r.id} className={`sitem${r.available && !r.moved ? '' : ' away'}`} data-tip={recentTip(r)} data-tip-right=""
+            <button key={r.drop.id} className={`sitem${r.isAvailable && !r.drop.moved ? '' : ' away'}`} data-tip={recentTip(r)} data-tip-right=""
               // Sin que el clic llegue a la ventana: allí cierra los menús, también el que se acaba de abrir.
               onClick={e => { e.stopPropagation(); p.onRecent(r, e.clientX, e.clientY); }}
               onContextMenu={e => { e.preventDefault(); p.onRecent(r, e.clientX, e.clientY); }}>
-              <Icon name={r.moved ? 'modeMove' : 'files'} size={15} /><span className="slabel">{r.name}</span><small>{when(r.at)}</small>
+              <Icon name={r.drop.moved ? 'modeMove' : 'files'} size={15} /><span className="slabel">{recentName(r)}</span><small>{when(r.drop.at)}</small>
             </button>
           ))}
           {p.recents.length > recentCount && <button className="sitem more" onClick={() => p.goTo('today')}><span className="slabel">Ver todo en Hoy</span></button>}
@@ -240,11 +225,10 @@ export function Sidebar(p: {
           </button>)}
       </div>
       <div className="ssec sfoot">
-        {!p.online && <p className="soff"><span className="offline" />Sin conexión con el engine</p>}
+        {!p.online && <p className="soff"><span className="offline" />Sin conexión con el motor</p>}
         {item('log', 'history', 'Registro', on('log'), () => p.goTo('log'), p.newBad > 0 ? <span className="badge">{p.newBad}</span> : undefined)}
         {item('settings', 'devices', 'Dispositivos', on('settings'), () => p.goTo('settings'))}
-        {item('network', 'net', 'Red', on('network'), () => p.goTo('network'))}
-        {item('docs', 'book', 'Ayuda', false, p.onDocs)}
+        {item('clients', 'qr', 'Página para clientes', on('clients'), () => p.goTo('clients'))}
         {item('config', 'gear', 'Configuración', on('config'), () => p.goTo('config'))}
       </div>
       {countMenu && (

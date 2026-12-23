@@ -1,974 +1,1239 @@
-// GENERADO por scripts/api-types.mjs desde docs/site/openapi.json: no se edita a mano.
-// Para cambiarlo se cambia el servidor (Xpress.Engine.Host), se pasa OpenApiTests y se ejecuta
+// GENERADO por scripts/api-types.mjs desde el openapi.json del servidor: no se edita a mano.
+// Para cambiarlo se cambia el servidor (Xpress.Engine.Server.Next), se pasa ContractTests y se ejecuta
 // «npm run api:types».
 
-/** Usar un dispositivo como destino a mano, por su raíz. */
-export interface AddTargetRequest {
-  root: string;
+export interface AddFavoriteRequest {
+  paths?: string[] | null;
+  device?: string | null;
+  folder?: string | null;
+  name?: string | null;
 }
 
-/** Una entrada del explorador, con lo que espera su turno sobre ella. */
-export interface BrowseEntryView {
-  name: string;
+export interface AddHelperRequest {
+  folder: string;
+}
+
+export interface AddHelperResponse {
+  volume: string;
+  folder: string;
+  files: number;
+  bytes: number;
+}
+
+export interface AddPathsRequest {
+  paths: string[];
+}
+
+export interface AddShareRequest {
   path: string;
-  isFolder: boolean;
-  length: number;
-  modified?: string | null;
-  state: 'none' | 'delivered' | 'copying' | 'queued' | 'failed' | 'partial';
-  progress: number;
-  pending: number;
-  failed: number;
-  items?: number | null;
-  size?: number | null;
-  skipped?: boolean | null;
-  edit?: 'create' | 'rename' | 'delete' | null;
-  newName?: string | null;
 }
 
-/** Un error de un destino ocupado (409): un celular terminando un fichero. Se podrá al acabarlo. */
-export interface BusyError {
-  error: string;
-  code: string;
-  busy: boolean;
-  file: string;
+export interface AddTargetRequest {
+  path: string;
 }
 
-/** Cuántos se cancelaron. */
-export interface CancelledCount {
+export interface AddTargetResponse {
+  id: number;
+}
+
+export type Ahead = 'off' | 'root' | 'two' | 'full';
+
+export type BlockMemory = 'managed' | 'native';
+
+export interface CalculateChecksumsRequest {
+  paths: string[];
+  kind?: ChecksumKind;
+}
+
+export interface CancelFileResponse {
+  cancelled: boolean;
+}
+
+export interface CancelReaderResponse {
   cancelled: number;
 }
 
-/** Cuántos de «No caben» se quitaron. */
-export interface ClearedCount {
-  cleared: number;
+export interface CheckChecksumsRequest {
+  list: string;
 }
 
-/** Clonar la lista de un destino en otros. */
-export interface CloneRequest {
-  fromId: number;
-  toIds?: number[] | null;
+export type ChecksumKind = 'sha256' | 'md5' | 'sha1' | 'sha512';
+
+export interface ClearNoRoomResponse {
+  removed: number;
 }
 
-/**
- * Una tirada. Explorer: soltado en el explorador (en Folder, o
- * en la raíz si no viene): como un explorador, o con la estructura de la categoría si el ajuste lo pide.
- * Move: mover en vez de copiar; `delete` borra el origen y `recycle` lo
- * manda a la papelera, cuando todos los destinos lo tienen completo.
- */
-export interface CopyRequest {
+export interface ClientPageSettings {
+  enabled?: boolean;
+  showFiles?: boolean;
+}
+
+export interface ClientPageView {
+  enabled: boolean;
+  showFiles: boolean;
+  running: boolean;
+  port: number;
+  addresses: string[];
+  problem: string | null;
+}
+
+export interface CloneTargetRequest {
+  from: number;
+  targets: number[];
+}
+
+export interface CloneTargetResponse {
+  id: number;
+}
+
+export interface CompareFoldersRequest {
+  left: string;
+  right: string;
+  deep?: boolean;
+  contents?: boolean;
+  ignoreDates?: boolean;
+  toleranceMs?: number;
+  hidden?: boolean;
+}
+
+export interface CopyFavoriteRequest {
+  targets?: number[] | null;
   paths?: string[] | null;
-  targetIds?: number[] | null;
-  onlyFiles?: boolean | null;
-  mode?: string | null;
-  folder?: string | null;
-  explorer?: boolean | null;
-  move?: string | null;
 }
 
-/** El fichero que se escribe ahora en un destino: su nombre (sin carpeta) y cuánto lleva. */
-export interface CurrentFile {
+export interface CopyFirstRequest {
+  ids: number[];
+}
+
+export interface CopyFirstResponse {
+  moved: number;
+}
+
+export type CopyMode = 'copy' | 'differences' | 'mirror' | 'sync';
+
+export interface CopyRequest {
+  paths: string[];
+  targets: number[];
+  mode?: CopyMode;
+  structure?: StructureMode | null;
+  customFolder?: string | null;
+  into?: string | null;
+  onlyFiles?: boolean;
+  move?: SourceRemoval | null;
+}
+
+export interface CopySettings {
+  general?: GeneralSettings;
+  files?: FileSettings;
+  structure?: StructureSettings;
+  unbuffered?: UnbufferedSettings;
+  devices?: DeviceSettings;
+  memory?: MemorySettings;
+  explorer?: ExplorerSettings;
+}
+
+export interface CopyStarted {
+  id: number;
+}
+
+export interface CreateFolderRequest {
+  parent: string;
   name: string;
-  percent: number;
 }
 
-export interface DayDevice {
+export interface CreateFolderResponse {
+  path: string;
+}
+
+export interface DaySummary {
+  day: string;
+  files: number;
+  bytes: number;
+  recopied: number;
+  failed: number;
+  deleted: number;
+  deletedBytes: number;
+  devices: DaySummaryDevice[];
+}
+
+export interface DaySummaryDevice {
   session: string;
   name: string;
-  kind: string;
+  kind: DeviceKind | null;
   root: string;
   start: string;
   end: string;
   files: number;
   bytes: number;
-  recopies: number;
-  errors: number;
-  speed: number;
-  items: DayFile[];
+  recopied: number;
+  failed: number;
   deleted: number;
   deletedBytes: number;
+  speed: number;
+  items: DaySummaryItem[];
 }
 
-export interface DayFile {
+export interface DaySummaryItem {
   path: string;
   size: number;
   at: string;
+  what: HistoryEvent;
   isRecopy: boolean;
-  failed: boolean;
-  reason?: string | null;
-  /** Borrado del dispositivo (no copiado). */
-  deleted: boolean;
+  reason: string | null;
 }
 
-export interface DayTotals {
-  devices: number;
-  files: number;
-  bytes: number;
-  recopies: number;
-  errors: number;
-  /** Ficheros borrados del dispositivo y lo que ocupaban. */
-  deleted: number;
-  deletedBytes: number;
+export interface DeletePathsRequest {
+  paths: string[];
+  toTrash?: boolean;
 }
 
-export interface DayView {
-  date: string;
-  totals: DayTotals;
-  devices: DayDevice[];
+/** Por dónde está conectado el disco físico. Es informativo: el tipo ya está en DeviceKind. */
+export type DeviceBus = 'unknown' | 'usb' | 'sata' | 'nvme' | 'sas' | 'raid' | 'scsi' | 'ata' | 'sdCard' | 'thunderbolt' | 'fireWire' | 'appleFabric' | 'spaces' | 'virtual' | 'network';
+
+/** Qué es un dispositivo para un copiador. Decide estructura, lectura y escritura; nunca se adivina por tamaño. */
+export type DeviceKind = 'boot' | 'internal' | 'external' | 'memory' | 'phone' | 'network';
+
+export interface DeviceSettings {
+  autoMount?: boolean;
+  phonePause?: PauseAt;
 }
 
-/** Si había un borrado que cancelar. */
-export interface DeleteCancelled {
-  cancelled: boolean;
+export interface DeviceView {
+  id: string;
+  name: string;
+  alias: string | null;
+  root: string;
+  totalBytes: number;
+  freeBytes: number;
+  format: string;
+  isSystem: boolean;
+  target: number | null;
+  kind: DeviceKind;
+  detectedKind: DeviceKind;
+  bus: DeviceBus;
+  model: string | null;
+  visible: boolean;
+  canDelete: boolean;
+  readsAhead: boolean | null;
+  ahead: DeviceViewAheadNow | null;
+  problem: string | null;
 }
 
-/** Un fichero que no se pudo borrar y por qué. */
-export interface DeleteFailure {
+export interface DeviceViewAheadNow {
+  depth: Ahead;
+  folders: number;
+  pending: number;
+}
+
+export type DifferenceKind = 'same' | 'onlyLeft' | 'onlyRight' | 'leftNewer' | 'rightNewer' | 'different' | 'clash' | 'unread';
+
+export interface DiskViewSettings {
+  ahead?: Ahead;
+  fromMemory?: boolean;
+  skip?: string[];
+  hideSkipped?: boolean;
+}
+
+export type EntryEdit = 'none' | 'creating' | 'renaming' | 'deleting' | null;
+
+export type EntryState = 'none' | 'delivered' | 'copying' | 'queued' | 'failed' | 'partial' | null;
+
+export interface EntryView {
+  name: string;
+  path: string;
+  isFolder: boolean;
+  length: number | null;
+  modified: string | null;
+  isHidden: boolean | null;
+  state: EntryState | null;
+  progress: number | null;
+  pending: number | null;
+  failed: number | null;
+  items: number | null;
+  isSkipped: boolean | null;
+  edit: EntryEdit | null;
+  newName: string | null;
+}
+
+export interface Error {
+  code: string;
+  message: string;
+  fields?: Record<string, string> | null;
+}
+
+export type Existing = 'keepBoth' | 'skip' | 'replace';
+
+export interface ExplorerSettings {
+  disks?: DiskViewSettings;
+  memories?: MemoryViewSettings;
+  phones?: PhoneViewSettings;
+  watchOutside?: boolean;
+  recordOutsideDeletes?: boolean;
+  recordOutsideCopies?: boolean;
+}
+
+export interface Failure {
   path: string;
   reason: string;
 }
 
-/** Cómo acabó un borrado, o que sigue en segundo plano (`running`). */
-export interface DeleteResultView {
-  files: number;
-  bytes: number;
-  cancelled?: boolean | null;
-  running: boolean;
-  queued: number;
-  failed: DeleteFailure[];
-}
-
-/** Un destino borrando en segundo plano: cuántos ficheros de cuántos y cuántos borrados esperan. */
-export interface DeletingView {
-  files: number;
-  total: number;
-  queued: number;
-}
-
-/** Un dispositivo montado que se puede usar como destino. */
-export interface Device {
-  /** Identificador estable del volumen (para recordar el tipo elegido a mano). */
-  id: string;
-  /** Nombre para enseñar: la etiqueta del volumen o, sin ella, el de su tipo. */
-  name: string;
-  /** Raíz montada. */
-  root: string;
-  /** Capacidad. */
-  totalBytes: number;
-  /** Espacio libre. */
-  freeBytes: number;
-  /** Sistema de ficheros (NTFS, APFS, exFAT…). */
-  format: string;
-  /** El disco del propio equipo: se lista, pero nunca se activa solo (suele ser el origen). */
-  isSystem: boolean;
-  /** El destino del engine que lo usa, si está activado. */
-  targetId?: number | null;
-  /** Tipo efectivo, como en el Copier: boot, hdd, external, memory, cell, network. */
-  kind: 'boot' | 'hdd' | 'external' | 'memory' | 'cell' | 'network';
-  /** El tipo que detectó el sistema; distinto de Kind si se cambió a mano. */
-  detectedKind: 'boot' | 'hdd' | 'external' | 'memory' | 'cell' | 'network';
-  /** Conexión del disco: USB, SATA, NVMe, SAS, RAID... */
-  bus: string;
-  /** Modelo del dispositivo, si se sabe. */
-  model?: string | null;
-  /** Sale en Destinos y recibe copias. Oculto: ni se activa solo ni se le tira nada. */
-  visible: boolean;
-  /** Desde el explorador se puede borrar en él. */
-  canDelete: boolean;
-  /** Cuánto indexa: off, root, two o full (lo elegido para este dispositivo o su categoría). */
-  indexDepth: 'off' | 'root' | 'two' | 'full';
-  /** Profundidad de su categoría: lo que se aplica al encender la casilla sin override. */
-  indexCategory: 'off' | 'root' | 'two' | 'full';
-  index?: DeviceIndexState | null;
-  /** Alias que le puso el usuario; si lo tiene, se enseña en lugar de Name. */
-  alias?: string | null;
-}
-
-/** Alias de un dispositivo (Pepe, Ana…); null o vacío lo quita. */
-export interface DeviceAliasRequest {
-  id: string;
-  alias?: string | null;
-}
-
-/** Dejar o no borrar desde el explorador en esos dispositivos. */
-export interface DeviceDeleteRequest {
-  ids?: string[] | null;
-  allowed: boolean;
-}
-
-/** Profundidad de indexado de esos dispositivos (null: la de su categoría). */
-export interface DeviceIndexRequest {
-  ids?: string[] | null;
-  depth?: string | null;
-}
-
-/** Progreso del indexado de un dispositivo. */
-export interface DeviceIndexState {
-  depth: 'off' | 'root' | 'two' | 'full';
-  folders: number;
-  pending: number;
-  complete: boolean;
-  reads: number;
-}
-
-/** Cambiar el tipo de un dispositivo (null: el detectado). */
-export interface DeviceKindRequest {
-  id: string;
-  kind?: string | null;
-}
-
-/** Mostrar u ocultar dispositivos. */
-export interface DeviceVisibleRequest {
-  ids?: string[] | null;
-  visible: boolean;
-}
-
-/** Crear carpeta o renombrar: la ruta que tiene (o tendrá) y si aún espera su turno. */
-export interface EditResult {
-  path?: string | null;
-  pending?: boolean | null;
-}
-
-/** Salud de los servicios de fondo del engine. */
-export interface EngineHealthView {
-  state: 'Healthy' | 'Degraded' | 'Recovering' | 'Stopped';
-  component?: string | null;
-  reason?: string | null;
-  faults: number;
-}
-
-/** Abrir el explorador: si para la copia mientras está abierto (un celular). */
-export interface ExploreOpened {
-  pausesCopy: boolean;
-}
-
-/** Carpeta nueva, renombrar y borrar desde el explorador. */
-export interface ExplorerRequest {
-  path?: string | null;
-  name?: string | null;
-  paths?: string[] | null;
-}
-
-/**
- * Copiar con un favorito. De origen: a TargetIds (sin ellos, a los destinos activos,
- * como al soltar). De destino: Paths a ese dispositivo o carpeta.
- */
-export interface FavoriteCopyRequest {
-  targetIds?: number[] | null;
-  paths?: string[] | null;
-}
-
-/**
- * Guardar un favorito. De origen: Paths. De destino: TargetId (el
- * destino activo cuyo dispositivo se guarda) o DeviceId, y Folder
- * si es una carpeta suya (relativa a su raíz).
- */
-export interface FavoriteRequest {
-  kind?: 'source' | 'target';
-  paths?: string[] | null;
-  targetId?: number | null;
-  deviceId?: string | null;
-  folder?: string | null;
-  name?: string | null;
-}
-
-/** Renombrar un favorito o cambiarlo de sitio (Index: su nueva posición). */
-export interface FavoriteUpdate {
-  name?: string | null;
-  index?: number | null;
-}
-
-/**
- * Un favorito. De origen (`source`): carpetas o ficheros que se copian a menudo; copiar nunca
- * borra, y cada destino recibe solo lo que le falta o cambió. De destino (`target`): un
- * dispositivo y, si se eligió, una carpeta suya.
- */
 export interface FavoriteView {
-  /** Su identificador. */
   id: string;
-  /** Nombre para enseñar (lo elige el usuario). */
   name: string;
-  /** De origen o de destino. */
-  kind: 'source' | 'target';
-  /** De origen: las rutas que se copian. */
   paths: string[];
-  /** De destino: el identificador estable del dispositivo (string Device.Id). */
-  deviceId?: string | null;
-  /** De destino: la carpeta dentro del dispositivo, o null para el dispositivo entero. */
-  folder?: string | null;
-  /** Se puede usar ya: las rutas de origen existen, o el dispositivo está conectado. */
-  available: boolean;
-  /** De origen: las rutas que ya no existen. */
+  device: string | null;
+  folder: string | null;
+  isAvailable: boolean;
   missing: string[];
-  /** De destino: el destino activo de ese dispositivo, si lo está. */
-  targetId?: number | null;
-  /** La última vez que se copió con él (UTC). */
-  lastUsed?: string | null;
+  target: number | null;
+  lastUsed: string | null;
 }
 
-/** Un evento ya redactado para la interfaz. */
-export interface FeedItem {
-  seq: number;
-  at: string;
-  level: 'ok' | 'bad' | 'warn' | 'mute' | 'acc';
-  text: string;
+export interface FileSettings {
+  copyEmptyFiles?: boolean;
+  sharedChunk?: number;
+  smallFiles?: SmallFileCopy;
+  smallFileLimit?: number;
+  autoRequeueNoRoom?: boolean;
 }
 
-/** Cuántos pasan a copiarse primero. */
-export interface FirstCount {
-  first: number;
+export interface FindDuplicatesRequest {
+  folders: string[];
+  minLength?: number;
+  hidden?: boolean;
 }
 
-/** ¿Cambió la carpeta desde la versión que tiene la interfaz? */
-export interface FolderChanged {
-  version: number;
-  changed: boolean;
-  watching: boolean;
+export interface ForgetWorkRequest {
+  paths: string[];
 }
 
-/** Una carpeta de un destino con el estado de cada fichero. */
-export interface FolderListingView {
-  version: number;
-  watching: boolean;
-  fromCache: boolean;
-  asOf?: string | null;
-  folder: string;
-  free: number;
-  total: number;
-  hiddenCount: number;
-  entries: BrowseEntryView[];
-}
-
-/** Cuántos entregados se olvidaron. */
-export interface ForgottenCount {
+export interface ForgetWorkResponse {
   forgotten: number;
 }
 
-/** Un equipo con la app, visto en la red o añadido a mano por su IP. */
-export interface FoundPeer {
-  id: string;
+export interface FoundView {
+  entries: EntryView[];
+  isTruncated: boolean;
+  unread: number;
+}
+
+export interface GeneralSettings {
+  language?: TextLanguage;
+  moveRemoval?: SourceRemoval;
+  sessionHours?: number;
+  pauseMinutes?: number | null;
+  keepAwake?: boolean;
+}
+
+export interface GetCheckedFilesResponse {
+  path: string;
+  isRight: boolean;
+  problem: string | null;
+}
+
+export interface GetChecksumsResponse {
+  sums: GetChecksumsSum[];
+  text: string | null;
+}
+
+export interface GetChecksumsSum {
+  path: string;
+  value: string | null;
+  problem: string | null;
+}
+
+export interface GetComparisonItem {
+  path: string;
+  kind: DifferenceKind;
+  left: EntryView | null;
+  right: EntryView | null;
+}
+
+export interface GetComparisonResponse {
+  left: string;
+  right: string;
+  all: GetComparisonItem[];
+}
+
+export interface GetCopyEnding {
+  completed: number;
+  skipped: number;
+  failed: number;
+  cancelled: number;
+  noRoom: number;
+}
+
+export interface GetCopyResponse {
+  id: number;
+  files: number;
+  bytes: number;
+  filesDone: number;
+  bytesDone: number;
+  percent: number;
+  isPlanned: boolean;
+  result: GetCopyEnding | null;
+}
+
+export interface GetDuplicatesGroup {
+  length: number;
+  spare: number;
+  files: EntryView[];
+}
+
+export interface GetDuplicatesResponse {
+  groups: GetDuplicatesGroup[];
+  unread: Failure[];
+}
+
+export interface GetHealthResponse {
+  faults: number;
+  last: string | null;
+  lastAt: string | null;
+  processMemory: number;
+}
+
+export type HistoryEvent = 'copied' | 'failed' | 'deleted' | 'moved';
+
+export interface LearnFolderRequest {
+  folder: string;
+  levels?: number | null;
+}
+
+export interface ListFolderResponse {
+  folder: string;
+  parent: string | null;
+  entries: EntryView[];
+  freeBytes: number | null;
+  totalBytes: number | null;
+  skippedCount: number;
+  fromMemory: boolean;
+}
+
+export interface ListMemoryPresetsLevel {
+  preset: MemoryPreset;
+  mode: MemoryMode;
+  sharedRam: number;
+  processRam: number;
+  extraRam: number;
+  keepFreeRam: number;
+  limitRam: boolean;
+}
+
+export interface ListMemoryPresetsResponse {
+  machineRam: number;
+  recommended: MemoryPreset;
+  presets: ListMemoryPresetsLevel[];
+}
+
+export interface ListNoRoomItem {
+  id: number;
+  path: string;
+  source: string;
+  length: number;
+}
+
+export interface ListRecentResponse {
+  drop: RecentDrop;
+  targets: number[];
+  isAvailable: boolean;
+}
+
+export interface ListSessionsNamed {
   name: string;
-  address: string;
-  port: number;
-  manual: boolean;
-  seenUtc: string;
+  session: SessionView;
 }
 
-/** La memoria en `/api/health`: la contabilidad del engine y la del proceso. */
-export interface HealthMemoryView {
-  mode: 'bounded' | 'throughput';
-  blockMemory: 'managed' | 'native';
-  nativeLive: number;
-  sharedRamInUse: number;
-  sharedRamCapacity: number;
-  sharedRamRetained: number;
-  sharedRamAuto: boolean;
-  process: ProcessMemoryView;
+export interface ListSessionsResponse {
+  unfinished: SessionView | null;
+  saved: ListSessionsNamed[];
 }
 
-/** `/api/health`: el engine sigue vivo y cómo va su memoria. */
-export interface HealthView {
+export interface ListWorkItem {
+  id: number;
+  path: string;
+  length: number;
+  state: WorkState;
+  first: boolean;
+  code: ReasonCode | null;
+  reason: string | null;
+}
+
+export interface MeasurePathsRequest {
+  paths: string[];
+}
+
+export interface MeasurePathsResponse {
+  files: number;
+  folders: number;
+  bytes: number;
+  unread: number;
+}
+
+export type MemoryMode = 'throughput' | 'bounded';
+
+export type MemoryPreset = 'basic' | 'balanced' | 'advanced';
+
+export interface MemorySettings {
+  preset?: MemoryPreset;
+  mode?: MemoryMode;
+  blocks?: BlockMemory;
+  sharedRam?: number | null;
+  processRam?: number;
+  extraRam?: number;
+  keepFreeRam?: number;
+  limitRam?: boolean;
+}
+
+export interface MemoryViewSettings {
+  ahead?: Ahead;
+  fromMemory?: boolean;
+  skip?: string[];
+  hideSkipped?: boolean;
+}
+
+export interface MoveWorkRequest {
+  ids: number[];
+  before?: number | null;
+}
+
+export interface MoveWorkResponse {
+  moved: boolean;
+}
+
+export type NameCase = 'keep' | 'lower' | 'upper' | 'title' | 'sentence';
+
+export interface OpenClientPageRequest {
+  address?: string | null;
+}
+
+export interface OpenPathRequest {
+  path: string;
+  reveal?: boolean;
+}
+
+export interface OperationStarted {
+  operation: number;
+}
+
+export type OperationState = 'waiting' | 'running' | 'done';
+
+export interface OperationView {
+  id: number;
+  kind: WorkKind;
+  state: OperationState;
+  paths: string[];
+  files: number;
+  total: number;
+  bytes: number;
+  totalBytes: number;
+  result: OperationViewOutcome | null;
+}
+
+export interface OperationViewOutcome {
+  files: number;
+  bytes: number;
+  failed: Failure[];
+  isCancelled: boolean;
+}
+
+export interface PastePathsRequest {
+  paths: string[];
+  folders: string[];
+  move?: boolean;
+  existing?: Existing;
+}
+
+export type PauseAt = 'now' | 'nextFile';
+
+export interface PhoneViewSettings {
+  ahead?: Ahead;
+  fromMemory?: boolean;
+  skip?: string[];
+  hideSkipped?: boolean;
+}
+
+export interface PreviewCopyPlan {
+  target: number;
+  folders: string[];
+  delete: SyncFile[];
+  move: SyncMove[];
+  copy: SyncFile[];
+  refused: ReasonCode | null;
+  reason: string | null;
+}
+
+export interface PreviewPasteRequest {
+  paths: string[];
+  folder: string;
+}
+
+export interface PreviewPasteResponse {
+  source: EntryView;
+  there: EntryView;
+}
+
+export interface PreviewRemovalPlan {
+  target: number;
+  files: number;
+  bytes: number;
+  different: string[];
+  missing: number;
+  inWork: number;
+  unread: Failure[];
+  refused: string | null;
+}
+
+export interface PreviewRenamesRequest {
+  paths: string[];
+  template?: string;
+  find?: string | null;
+  replace?: string;
+  isRegex?: boolean;
+  matchCase?: boolean;
+  case?: NameCase;
+  extension?: string | null;
+  start?: number;
+  step?: number;
+}
+
+export interface PreviewSyncRequest {
+  way: SyncWay;
+  deleteExtra?: boolean;
+}
+
+export type ReaderState = 'reading' | 'waitingWriters' | 'waitingTargets' | 'finished' | 'paused' | 'away';
+
+export type ReasonCode = 'other' | 'emptyFile' | 'sameFile' | 'alreadyQueued' | 'alreadyThere' | 'sourceMissing' | 'sourceChanged' | 'incompleteWrite' | 'diskFull' | 'fileTooLarge' | 'invalidName' | 'pathTooLong' | 'noRoom' | 'sourceUnavailable' | 'stalled' | 'targetDisconnected' | 'alreadyOnTarget' | 'pathTaken' | 'replaced' | 'rootScope' | 'sourceIncomplete' | 'deleteFailed' | 'moveFailed' | 'targetUnreadable' | 'movedInPlace' | 'sourceMoved' | 'moveIncomplete' | 'moveCancelled' | 'sourceChangedBeforeRemoval' | 'removeFailed' | 'sourceSwitched' | 'helperMismatch' | 'targetHung' | 'deviceBusy' | 'markerUnreadable' | 'unbufferedNotSupported' | 'engineClosed' | 'deletedOutside' | 'copiedOutside' | null;
+
+export interface RecentDrop {
+  id: string;
+  at: string;
+  paths: string[];
+  targets: RecentTarget[];
+  mode: CopyMode;
+  onlyFiles: boolean;
+  moved: boolean;
+  structure?: StructureMode | null;
+  customFolder?: string | null;
+  into?: string | null;
+}
+
+export interface RecentTarget {
+  name: string;
+  device?: string | null;
+}
+
+export interface ReconnectTargetRequest {
+  path: string;
+}
+
+export interface RefreshTargetResponse {
+  files: number;
+  bytes: number;
+}
+
+export interface RemoveHelperResponse {
+  removed: boolean;
+}
+
+export interface RemoveWorkRequest {
+  ids: number[];
+}
+
+export interface RemoveWorkResponse {
+  removed: number;
+}
+
+export interface RenamePathRequest {
+  path: string;
+  name: string;
+}
+
+export interface RenamePathResponse {
+  path: string;
+}
+
+export interface RenamePathsRequest {
+  steps: RenameStepView[];
+}
+
+export interface RenameStepView {
+  path: string;
+  newName: string;
+  problem?: string | null;
+}
+
+export interface RequeueNoRoomRequest {
+  ids?: number[] | null;
+}
+
+export interface RequeueNoRoomResponse {
+  copy: number | null;
+}
+
+export interface Result {
   ok: boolean;
-  engine?: EngineHealthView | null;
-  memory: HealthMemoryView;
+  error?: Error | null;
 }
 
-/**
- * Un error para la interfaz: el texto, en el idioma del servidor, para enseñarlo tal cual, y su
- * código fijo, para decidir qué hacer. El código nunca cambia con el idioma: la interfaz compara
- * el código, jamás el texto. Es la clave del texto en `Resources/Strings*.resx` (por ejemplo
- * `PeerNotResponding`), o el MessageCode/ReasonCode si viene del
- * engine. Null solo si el error no es nuestro (el mensaje del sistema, tal cual).
- */
-export interface HostError {
-  /** El texto, para enseñarlo. */
-  error: string;
-  /** El código fijo, para decidir. */
-  code?: string | null;
+export interface ResultOfAddHelperResponse {
+  ok: boolean;
+  data?: AddHelperResponse | null;
+  error?: Error | null;
 }
 
-/** Carpetas del explorador que pasan a no indexarse (`Skip`) o vuelven a indexarse. */
-export interface IndexSkipRequest {
+export interface ResultOfAddTargetResponse {
+  ok: boolean;
+  data?: AddTargetResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCancelFileResponse {
+  ok: boolean;
+  data?: CancelFileResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCancelReaderResponse {
+  ok: boolean;
+  data?: CancelReaderResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfClearNoRoomResponse {
+  ok: boolean;
+  data?: ClearNoRoomResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfClientPageView {
+  ok: boolean;
+  data?: ClientPageView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCloneTargetResponse {
+  ok: boolean;
+  data?: CloneTargetResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCopyFirstResponse {
+  ok: boolean;
+  data?: CopyFirstResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCopyStarted {
+  ok: boolean;
+  data?: CopyStarted | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCreateFolderResponse {
+  ok: boolean;
+  data?: CreateFolderResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfDaySummary {
+  ok: boolean;
+  data?: DaySummary | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFavoriteView {
+  ok: boolean;
+  data?: FavoriteView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfForgetWorkResponse {
+  ok: boolean;
+  data?: ForgetWorkResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFoundView {
+  ok: boolean;
+  data?: FoundView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfGetChecksumsResponse {
+  ok: boolean;
+  data?: GetChecksumsResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfGetComparisonResponse {
+  ok: boolean;
+  data?: GetComparisonResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfGetCopyResponse {
+  ok: boolean;
+  data?: GetCopyResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfGetDuplicatesResponse {
+  ok: boolean;
+  data?: GetDuplicatesResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfGetHealthResponse {
+  ok: boolean;
+  data?: GetHealthResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListFolderResponse {
+  ok: boolean;
+  data?: ListFolderResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListMemoryPresetsResponse {
+  ok: boolean;
+  data?: ListMemoryPresetsResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfDeviceView {
+  ok: boolean;
+  data?: DeviceView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfFavoriteView {
+  ok: boolean;
+  data?: FavoriteView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfGetCheckedFilesResponse {
+  ok: boolean;
+  data?: GetCheckedFilesResponse[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfListNoRoomItem {
+  ok: boolean;
+  data?: ListNoRoomItem[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfListRecentResponse {
+  ok: boolean;
+  data?: ListRecentResponse[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfListWorkItem {
+  ok: boolean;
+  data?: ListWorkItem[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfOperationView {
+  ok: boolean;
+  data?: OperationView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfPreviewCopyPlan {
+  ok: boolean;
+  data?: PreviewCopyPlan[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfPreviewPasteResponse {
+  ok: boolean;
+  data?: PreviewPasteResponse[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfPreviewRemovalPlan {
+  ok: boolean;
+  data?: PreviewRemovalPlan[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfRenameStepView {
+  ok: boolean;
+  data?: RenameStepView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfShareView {
+  ok: boolean;
+  data?: ShareView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfSyncStepView {
+  ok: boolean;
+  data?: SyncStepView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfTargetView {
+  ok: boolean;
+  data?: TargetView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListSessionsResponse {
+  ok: boolean;
+  data?: ListSessionsResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfMeasurePathsResponse {
+  ok: boolean;
+  data?: MeasurePathsResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfMoveWorkResponse {
+  ok: boolean;
+  data?: MoveWorkResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfOperationStarted {
+  ok: boolean;
+  data?: OperationStarted | null;
+  error?: Error | null;
+}
+
+export interface ResultOfOperationView {
+  ok: boolean;
+  data?: OperationView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfRefreshTargetResponse {
+  ok: boolean;
+  data?: RefreshTargetResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfRemoveHelperResponse {
+  ok: boolean;
+  data?: RemoveHelperResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfRemoveWorkResponse {
+  ok: boolean;
+  data?: RemoveWorkResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfRenamePathResponse {
+  ok: boolean;
+  data?: RenamePathResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfRequeueNoRoomResponse {
+  ok: boolean;
+  data?: RequeueNoRoomResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfRetryTargetResponse {
+  ok: boolean;
+  data?: RetryTargetResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfSessionContinuerContinued {
+  ok: boolean;
+  data?: SessionContinuerContinued | null;
+  error?: Error | null;
+}
+
+export interface ResultOfSettingsView {
+  ok: boolean;
+  data?: SettingsView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfSnapshotView {
+  ok: boolean;
+  data?: SnapshotView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfStartRemovalResponse {
+  ok: boolean;
+  data?: StartRemovalResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfSwitchReaderResponse {
+  ok: boolean;
+  data?: SwitchReaderResponse | null;
+  error?: Error | null;
+}
+
+export interface RetryTargetResponse {
+  copy: number | null;
+}
+
+export interface SaveUnfinishedRequest {
+  name: string;
+  replace?: boolean;
+}
+
+export interface SessionContinuerContinued {
+  copies: number[];
+}
+
+export interface SessionView {
+  savedAt: string;
+  files: number;
+  bytes: number;
+  devices: SessionViewDevice[];
+}
+
+export interface SessionViewDevice {
+  root: string;
+  name: string | null;
+  files: number;
+  bytes: number;
+}
+
+export interface SettingsView {
+  settings: CopySettings;
+  restartRequired: boolean;
+}
+
+export interface ShareView {
+  path: string;
+  isConnected: boolean;
+  checkedAt: string | null;
+  problem: string | null;
+}
+
+export interface SkipFoldersRequest {
   paths: string[];
   skip: boolean;
 }
 
-/** Dejar de indexar una carpeta (o volver a hacerlo) en los dispositivos de su tipo. */
-export interface IndexSkipResult {
-  kind: string;
-  count: number;
-  hidden: boolean;
-}
+export type SmallFileCopy = 'direct' | 'shared';
 
-/** Una tirada que empezó: su trabajo en el engine. */
-export interface JobStarted {
-  jobId: number;
-}
-
-/** Cómo está la página en vivo, para la interfaz local. */
-export interface LiveStatus {
-  /** Este host puede abrirla (tiene XpressLiveOptions). */
-  available: boolean;
-  enabled: boolean;
-  showFiles: boolean;
-  /** Escuchando ahora. */
-  running: boolean;
-  port: number;
-  /** Las IPv4 de este equipo en la red: la URL es `http://ip:puerto/`. */
-  addresses: string[];
-  /** Por qué no se pudo abrir (puerto ocupado…), o null. */
-  error?: string | null;
-}
-
-/** Los niveles de memoria y su reparto para este equipo. */
-export interface MemoryInfoView {
-  preset: 'basic' | 'balanced' | 'advanced';
-  recommended: 'basic' | 'balanced' | 'advanced';
-  systemRamTotal: number;
-  restartRequired: boolean;
-  presets: MemoryPresetView[];
-}
-
-/** Un nivel de memoria. Avanzado no impone valores: los suyos van a null. */
-export interface MemoryPresetView {
-  id: 'basic' | 'balanced' | 'advanced';
-  label: string;
-  targetPcRamGb: number;
-  nominalSharedRamMb: number;
-  mode?: 'bounded' | 'throughput' | null;
-  sharedRamMb?: number | null;
-  processRamMb?: number | null;
-  extraRamMb?: number | null;
-  freeRamGb?: number | null;
-  limitRam?: boolean | null;
-}
-
-export type MessageCode = number;
-
-export interface NetworkCode {
-  code: string;
-  expires: string;
-}
-
-/** Lo que otro equipo está copiando (o acaba de copiar) a un disco de este. */
-export interface NetworkIncoming {
-  /** Id del disco de este equipo. */
-  device: string;
-  /** Su nombre. */
-  deviceName: string;
-  /** El fichero que llega ahora, o null. */
-  file?: string | null;
-  /** Lo que ya llegó de ese fichero. */
-  fileBytes: number;
-  /** Su tamaño. */
-  fileLength: number;
-  /** Ficheros completos en esta tanda. */
-  files: number;
-  /** Bytes recibidos en esta tanda. */
-  bytes: number;
-  /** Está llegando algo ahora. */
-  active: boolean;
-  /** Lo último que llegó. */
-  lastUtc: string;
-}
-
-export interface NetworkPeer {
-  id: string;
-  name: string;
-  address: string;
-  port: number;
-  online: boolean;
-  error?: string | null;
-  devices: number;
-  checkedUtc?: string | null;
-  /** El código fijo de string? NetworkPeer.Error (string? HostError.Code): la interfaz decide por él, nunca por el texto. */
-  errorCode?: string | null;
-  /** Lo que ese equipo está copiando (o acaba de copiar) a los discos de este. */
-  incoming: NetworkIncoming[];
-}
-
-export interface NetworkSelf {
-  id: string;
-  name: string;
-  port: number;
-  addresses: string[];
-}
-
-/** Registrar una carpeta de red (`\\servidor\recurso` o una carpeta montada). */
-export interface NetworkShareRequest {
-  path?: string | null;
-}
-
-/** Cómo está una carpeta de red registrada. */
-export interface NetworkShareStatus {
-  /** La carpeta. */
-  path: string;
-  /** Respondió en la última revisión. */
-  online: boolean;
-  /** Cuándo se revisó por última vez; null si aún no. */
-  checkedUtc?: string | null;
-  /** Por qué no responde, si se sabe. */
-  error?: string | null;
-}
-
-/** Este equipo y lo que hay alrededor, para la interfaz. */
-export interface NetworkStatus {
-  enabled: boolean;
-  self?: NetworkSelf | null;
-  code?: NetworkCode | null;
-  found: FoundPeer[];
-  peers: NetworkPeer[];
-}
-
-/** Una ruta: el fichero exportado, la carpeta del registro… */
-export interface PathResult {
-  path: string;
-}
-
-/** Cuerpo de las acciones de un destino: cuánto sube la prioridad o qué ruta abrir. */
-export interface PriorityRequest {
-  delta?: number | null;
-  path?: string | null;
-}
-
-/** Memoria real del proceso (lo que ve el sistema). */
-export interface ProcessMemoryView {
-  workingSet: number;
-  privateBytes: number;
-  gcHeap: number;
-  committed: number;
-}
-
-/** Otra carpeta que ayuda a un lector. */
-export interface ReaderHelperRequest {
-  root: string;
-  folder: string;
-}
-
-/** Resultado de añadir un ayudante: cuántos de los pendientes tiene. */
-export interface ReaderHelperResult {
-  added: boolean;
-  errorCode?: MessageCode | null;
-  error?: string | null;
-  folder?: string | null;
-  files: number;
-  bytes: number;
-}
-
-/** Otro disco con la misma información que ayuda a un lector. */
-export interface ReaderHelperView {
-  name: string;
-  folder: string;
-  volume: string;
-  reading: number;
-  filesRead: number;
-  bytesRead: number;
-  speed: number;
-}
-
-/** Cuántos ficheros lee a la vez el lector. */
-export interface ReaderParallel {
-  parallel: number;
-}
-
-/** Cuántos ficheros lee a la vez un lector. */
-export interface ReaderParallelRequest {
-  root: string;
-  value: number;
-}
-
-/** Un lector, por la raíz del volumen que lee. */
-export interface ReaderRequest {
-  root: string;
-}
-
-/** Un lector activo: un volumen de origen que se está leyendo. */
-export interface ReaderView {
-  id: string;
-  root: string;
-  name: string;
-  previous?: string | null;
-  reading: number;
-  parallel: number;
-  paused: boolean;
-  helpers: ReaderHelperView[];
-  isIsolated: boolean;
-  targetId?: number | null;
-  file?: string | null;
-  fileLength: number;
-  fileRead: number;
-  bytesRead: number;
-  filesRead: number;
-  bytesTotal: number;
-  filesTotal: number;
-  speed: number;
-  state: 'reading' | 'waitingFreeRam' | 'waitingWriters' | 'waitingPaused' | 'finished' | 'paused' | 'idle';
-  targetIds: number[];
-  sourceOfTargetIds: number[];
-}
-
-/** Un destino de una tirada reciente. */
-export interface RecentTargetView {
-  /** El dispositivo (string Device.Id), si se sabe. */
-  deviceId?: string | null;
-  /** Su nombre cuando se tiró. */
-  name: string;
-  /** El destino activo de ese dispositivo ahora, si lo está. */
-  targetId?: number | null;
-}
-
-/** Una tirada reciente, tal como se pidió. */
-export interface RecentView {
-  /** Su identificador. */
-  id: string;
-  /** Cuándo (UTC). */
-  at: string;
-  /** Lo tirado, para enseñarlo (el nombre de lo único tirado, o cuántas cosas). */
-  name: string;
-  /** Las rutas tiradas. */
-  paths: string[];
-  /** A qué dispositivos. */
-  targets: RecentTargetView[];
-  /** copy, differences, mirror o sync. */
-  mode: 'copy' | 'differences' | 'mirror' | 'sync';
-  /** Con «solo ficheros». */
-  onlyFiles: boolean;
-  /** Soltado en esa carpeta del explorador. */
-  folder?: string | null;
-  /** Soltado en el explorador. */
-  explorer: boolean;
-  /** Fue mover: el origen ya no está, no se puede repetir. */
-  moved: boolean;
-  /** Las rutas siguen ahí. */
-  available: boolean;
-}
-
-/** Cuántos destinos empezaron a quitar. */
-export interface RemovalStarted {
-  started: number;
-}
-
-/** Cuántos se quitaron de la lista. */
-export interface RemovedCount {
-  removed: number;
-}
-
-/** Lo que se quitaría de un destino, sin tocar nada. */
-export interface RemovePreview {
-  targetId: number;
-  name: string;
-  refused?: string | null;
-  removeCount: number;
-  removeBytes: number;
-  differentCount: number;
-  different: string[];
-  missing: number;
-  inWork: number;
-}
-
-/** Cuántos de «No caben» se encolaron otra vez y su trabajo. */
-export interface RequeuedCount {
-  requeued: number;
-  jobId?: number | null;
-}
-
-/** Guardar la copia sin terminar con un nombre. */
-export interface SaveSessionRequest {
-  name?: string | null;
-  replace?: boolean | null;
-}
-
-/** Lo encontrado al buscar por nombre. */
-export interface SearchView {
-  truncated: boolean;
-  entries: BrowseEntryView[];
-}
-
-export interface SessionDeviceView {
-  root: string;
-  name: string;
-  files: number;
-  bytes: number;
-}
-
-/** Resumen de una sesión sin terminar o guardada, para enseñarla. */
-export interface SessionView {
-  name?: string | null;
-  savedAt: string;
-  devices: SessionDeviceView[];
-  files: number;
-  bytes: number;
-}
-
-/** Lo que se puede cambiar de los ajustes (lo que no venga, no se toca). */
-export interface SettingsRequest {
-  diskStructure?: string | null;
-  memoryStructure?: string | null;
-  cellStructure?: string | null;
-  customFolder?: string | null;
-  addDateToCustomFolder?: boolean | null;
-  unbufferedInternal?: boolean | null;
-  unbufferedNetwork?: boolean | null;
-  unbufferedExternal?: boolean | null;
-  unbufferedMemory?: boolean | null;
-  limitRam?: boolean | null;
-  processRamMb?: number | null;
-  extraRamMb?: number | null;
-  freeRamGb?: number | null;
-  sharedRamMb?: number | null;
-  memoryMode?: string | null;
-  memoryPreset?: string | null;
-  indexDisk?: string | null;
-  indexMemory?: string | null;
-  indexCell?: string | null;
-  explorerStructureDisk?: boolean | null;
-  explorerStructureMemory?: boolean | null;
-  explorerStructureCell?: boolean | null;
-  moveRemoval?: string | null;
-  copyEmptyFiles?: boolean | null;
-  sharedChunkMb?: number | null;
-  sessionValidityHours?: number | null;
-  watchFolders?: boolean | null;
-  recordOutsideDeletes?: boolean | null;
-  recordOutsideCopies?: boolean | null;
-  smallFiles?: string | null;
-  smallFileLimitKb?: number | null;
-  verifySize?: boolean | null;
-  autoRequeueNoRoom?: boolean | null;
-  language?: string | null;
-  indexCellSkip?: string[] | null;
-  virtualDisk?: boolean | null;
-  virtualMemory?: boolean | null;
-  virtualCell?: boolean | null;
-  hideSkipDisk?: boolean | null;
-  hideSkipMemory?: boolean | null;
-  hideSkipCell?: boolean | null;
-  indexDiskSkip?: string[] | null;
-  indexMemorySkip?: string[] | null;
-  blockMemory?: string | null;
-  autoMount?: boolean | null;
-  mtpPause?: string | null;
-}
-
-/** Los ajustes de la app (`/api/settings`). */
-export interface SettingsView {
-  diskStructure: 'preserve' | 'keepFolder' | 'onlyFiles' | 'customFolder' | 'noStructure' | 'topFolder';
-  memoryStructure: 'preserve' | 'keepFolder' | 'onlyFiles' | 'customFolder' | 'noStructure' | 'topFolder';
-  cellStructure: 'preserve' | 'keepFolder' | 'onlyFiles' | 'customFolder' | 'noStructure' | 'topFolder';
-  customFolder: string;
-  addDateToCustomFolder: boolean;
-  customFolderToday: string;
-  unbufferedInternal: boolean;
-  unbufferedNetwork: boolean;
-  unbufferedExternal: boolean;
-  unbufferedMemory: boolean;
-  limitRam: boolean;
-  processRamMb: number;
-  extraRamMb: number;
-  freeRamGb: number;
-  sharedRamMb: number;
-  memoryMode: 'bounded' | 'throughput';
-  memoryPreset: 'basic' | 'balanced' | 'advanced';
-  memory: MemoryInfoView;
-  indexDisk: 'off' | 'root' | 'two' | 'full';
-  indexMemory: 'off' | 'root' | 'two' | 'full';
-  indexCell: 'off' | 'root' | 'two' | 'full';
-  virtualDisk: boolean;
-  virtualMemory: boolean;
-  virtualCell: boolean;
-  hideSkipDisk: boolean;
-  hideSkipMemory: boolean;
-  hideSkipCell: boolean;
-  indexDiskSkip: string[];
-  indexMemorySkip: string[];
-  indexCellSkip: string[];
-  indexDiskSkipDefault: string[];
-  indexMemorySkipDefault: string[];
-  indexCellSkipDefault: string[];
-  explorerStructureDisk: boolean;
-  explorerStructureMemory: boolean;
-  explorerStructureCell: boolean;
-  moveRemoval: 'delete' | 'recycle';
-  language: string;
-  autoMount: boolean;
-  copyEmptyFiles: boolean;
-  sharedChunkMb: number;
-  blockMemory: 'managed' | 'native';
-  sessionValidityHours: number;
-  watchFolders: boolean;
-  recordOutsideDeletes: boolean;
-  recordOutsideCopies: boolean;
-  smallFiles: 'direct' | 'shared';
-  smallFileLimitKb: number;
-  verifySize: boolean;
-  autoRequeueNoRoom: boolean;
-  mtpPause: 'now' | 'file';
-  copyRestartRequired: boolean;
-}
-
-/** La foto del estado para pintar la interfaz (`/api/snapshot`). */
 export interface SnapshotView {
+  isPaused: boolean;
+  devices: DeviceView[];
   targets: TargetView[];
-  readers: ReaderView[];
-  sharedRamInUse: number;
-  sharedRamCapacity: number;
-  sharedRamRetained: number;
-  sharedRamAuto: boolean;
-  memoryMode: 'bounded' | 'throughput';
-  memoryPreset: 'basic' | 'balanced' | 'advanced';
-  process: ProcessMemoryView;
-  health?: EngineHealthView | null;
-  systemRamTotal: number;
-  systemRamAvailable?: number | null;
-  paused: boolean;
-  sessionBytes: number;
-  sessionFiles: number;
-  sessionPercent: number;
-  startedAt: string;
+  readers: SnapshotViewReader[];
+  operations: OperationView[];
+  ramInUse: number;
+  ramCapacity: number;
+  faults: number;
 }
 
-/** Cambiar de lector: lo pendiente de Root pasa a leerse de To. */
+export interface SnapshotViewHelper {
+  volume: string;
+  folder: string;
+}
+
+export interface SnapshotViewReader {
+  id: string;
+  volume: string;
+  previous: string | null;
+  state: ReaderState;
+  isPaused: boolean;
+  parallel: number;
+  filesLeft: number;
+  bytesLeft: number;
+  filesRead: number;
+  bytesRead: number;
+  speed: number;
+  helpers: SnapshotViewHelper[];
+  reading: SnapshotViewReadingNow[];
+}
+
+export interface SnapshotViewReadingNow {
+  volume: string;
+  path: string;
+  read: number;
+  length: number;
+  targets: number[];
+}
+
+export type SourceRemoval = 'delete' | 'recycle' | null;
+
+export interface StartRemovalResponse {
+  operation: number | null;
+  targets: number;
+}
+
+export type StructureMode = 'noStructure' | 'preserve' | 'keepFolder' | 'topFolder' | 'onlyFiles' | 'customFolder' | null;
+
+export interface StructureSettings {
+  disks?: StructureMode;
+  memories?: StructureMode;
+  phones?: StructureMode;
+  customFolder?: string;
+  addDate?: boolean;
+  disksInside?: boolean;
+  memoriesInside?: boolean;
+  phonesInside?: boolean;
+}
+
 export interface SwitchReaderRequest {
-  root: string;
-  to: string;
+  folder: string;
+  ignoreDates?: boolean;
 }
 
-/** Cambiar de lector: qué pasó al otro disco y lo que no está en él. */
-export interface SwitchReaderView {
+export interface SwitchReaderResponse {
   switched: boolean;
-  error?: string | null;
-  fromFolder?: string | null;
+  fromFolder: string;
   toFolder: string;
   files: number;
   bytes: number;
   missing: string[];
-  missingCount: number;
 }
 
-/** Un fichero de una vista previa de sincronización (ruta dentro del destino). */
+export type SyncAction = 'leave' | 'copyToRight' | 'copyToLeft' | 'deleteLeft' | 'deleteRight';
+
 export interface SyncFile {
   path: string;
   length: number;
 }
 
-/** Lo que haría una tirada en un destino, sin tocar nada. */
-export interface SyncPreview {
-  targetId: number;
-  name: string;
-  refused?: string | null;
-  scopes: string[];
-  delete: SyncFile[];
-  deleteCount: number;
-  deleteBytes: number;
-  moveCount: number;
-  copyCount: number;
-  copyBytes: number;
+export interface SyncFoldersRequest {
+  steps: SyncStepView[];
+  toTrash?: boolean;
 }
 
-/** El destino que se activó a mano. */
-export interface TargetAdded {
-  id: number;
+export interface SyncMove {
+  from: string;
+  to: string;
+  length: number;
 }
 
-/** El dispositivo de un destino, si se conoce. */
-export interface TargetDeviceView {
-  id: string;
-  name: string;
-  alias?: string | null;
-  format: string;
-  freeBytes: number;
-  totalBytes: number;
-  kind: 'boot' | 'hdd' | 'external' | 'memory' | 'cell' | 'network';
-  detectedKind: 'boot' | 'hdd' | 'external' | 'memory' | 'cell' | 'network';
-  bus: string;
+export interface SyncStepView {
+  path: string;
+  action: SyncAction;
 }
 
-/** Cómo va el indexado del explorador de un destino. */
-export interface TargetIndexView {
-  depth: 'off' | 'root' | 'two' | 'full';
-  folders: number;
-  pending: number;
-  complete: boolean;
-  diskReads: number;
-}
+export type SyncWay = 'toRight' | 'toLeft' | 'both';
 
-/** Un destino en la foto (`/api/snapshot`). El orden de las propiedades es el del JSON. */
+export type TargetState = 'idle' | 'copy' | 'queued' | 'paused' | 'done' | 'errors' | 'cancelled' | 'off';
+
 export interface TargetView {
   id: number;
   root: string;
-  /** Lo que se enseña: el alias si lo tiene; si no, el nombre del dispositivo. */
   name: string;
-  /** El alias (Target.Alias), o null. */
-  alias?: string | null;
-  /** El nombre del dispositivo, con alias o sin él. */
-  deviceName: string;
-  /** isolated o shared. */
-  mode: 'isolated' | 'shared';
-  /** off, cancelled, paused, copy, queued, errors, done o idle. */
-  state: 'off' | 'cancelled' | 'paused' | 'copy' | 'queued' | 'errors' | 'done' | 'idle';
-  isPaused: boolean;
-  /** Pausado entre ficheros y aún terminando el que tiene en curso (luego, en pausa). */
-  isPausing: boolean;
-  /** En pausa porque se está explorando su celular: sigue solo al cerrar el explorador. */
-  exploring: boolean;
+  alias: string | null;
+  kind: DeviceKind | null;
+  state: TargetState;
+  isIsolated: boolean;
   isConnected: boolean;
-  workCount: number;
-  deleting?: DeletingView | null;
-  index?: TargetIndexView | null;
+  isPaused: boolean;
+  isPausing: boolean;
+  isSlow: boolean;
   priority: number;
-  bytesDone: number;
-  bytesTotal: number;
   percent: number;
-  filesDone: number;
-  filesTotal: number;
-  filesFailed: number;
-  /** La lista «No caben»: no cuenta en Files*\/Bytes*. */
-  filesNoRoom: number;
-  bytesNoRoom: number;
-  /** Lo que aún falta por escribir en el dispositivo. */
-  bytesRemaining: number;
-  /**
-   * El libre de ahora según el engine: medido con el destino quieto y, entre muestras, esa medida
-   * menos lo escrito. No baila mientras copia; null si el dispositivo no dice su libre.
-   */
-  freeBytes?: number | null;
-  /** El libre que le quedará al terminar su trabajo; null si el dispositivo no dice su libre. */
-  freeAfter?: number | null;
-  filesSkipped: number;
-  filesRecopied: number;
-  unbuffered: boolean;
-  filesRecopying: number;
-  filesCancelled: number;
-  filesCancelledRecent: number;
-  progressDone: number;
-  progressTotal: number;
-  elapsedSeconds: number;
-  device?: TargetDeviceView | null;
-  speed: number;
-  currentSpeed: number;
-  ramInUse: number;
-  ramLimit: number;
-  etaSeconds?: number | null;
-  current?: CurrentFile | null;
-  queued: number;
+  files: TargetViewFileTotals;
+  speed: TargetViewSpeedNow;
+  free: number | null;
+  freeAfter: number | null;
+  bytesLeft: number;
+  secondsLeft: number | null;
+  ram: TargetViewRamNow;
+  copying: TargetViewCopyingFile[];
 }
 
-/** La dirección que se abrió en el navegador. */
-export interface UrlResult {
-  url: string;
-}
-
-/** Un fichero de la lista de trabajo de un destino. */
-export interface WorkItemView {
+export interface TargetViewCopyingFile {
   id: number;
   path: string;
-  length: number;
-  state: 'queued' | 'copying' | 'done' | 'failed' | 'noroom' | 'cancelled';
   written: number;
-  first: boolean;
-  reason?: string | null;
+  length: number;
 }
 
-/** Ficheros de la lista de trabajo de un destino, por su id. */
-export interface WorkRequest {
-  ids: number[];
+export interface TargetViewFileTotals {
+  done: number;
+  total: number;
+  failed: number;
+  skipped: number;
+  cancelled: number;
+  recopied: number;
+  noRoom: number;
+  bytesDone: number;
+  bytesTotal: number;
+  bytesNoRoom: number;
 }
+
+export interface TargetViewRamNow {
+  inUse: number;
+  limit: number;
+}
+
+export interface TargetViewSpeedNow {
+  average: number;
+  current: number;
+  secondsWorking: number;
+}
+
+export type TextLanguage = 'es' | 'en';
+
+export interface UnbufferedSettings {
+  internal?: boolean;
+  network?: boolean;
+  external?: boolean;
+  memories?: boolean;
+}
+
+export interface UpdateDeviceRequest {
+  kind?: DeviceKind | null;
+  alias?: string | null;
+  visible?: boolean | null;
+  canDelete?: boolean | null;
+  readsAhead?: boolean | null;
+}
+
+export interface UpdateFavoriteRequest {
+  name?: string | null;
+  index?: number | null;
+}
+
+export interface UpdateReaderRequest {
+  parallel: number;
+}
+
+export interface UpdateTargetRequest {
+  alias?: string | null;
+  priority?: number | null;
+  writeMode?: WriteMode | null;
+}
+
+export interface WatchFoldersRequest {
+  folders: string[];
+}
+
+export interface WatchLiveHappening {
+  at: string;
+  kind: string;
+  text: string;
+}
+
+export interface WatchLiveResponse {
+  snapshot: SnapshotView | null;
+  happened: WatchLiveHappening[];
+  changedFolders: string[];
+}
+
+export type WorkKind = 'delete' | 'recycle' | 'copy' | 'move' | 'rename' | 'sync' | 'remove' | 'learn' | 'compare' | 'duplicates' | 'checksums' | 'check';
+
+export type WorkState = 'queued' | 'copying' | 'done' | 'failed' | 'noRoom';
+
+export type WriteMode = 'buffered' | 'unbuffered' | null;

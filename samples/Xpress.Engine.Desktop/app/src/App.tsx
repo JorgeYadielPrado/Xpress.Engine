@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, formatBytes, peerApi, type AppSettings, type CopyMode, type DropMode, type Device, type Favorite, type FeedItem, type MoveRemoval, type Recent, type RemovePreview, type SessionView, type Snapshot, type SyncPreview, type TargetView } from './api';
+import { api, formatBytes, type AppSettings, type CopyMode, type Drop, type DropMode, type Favorite, type MoveRemoval, type OperationOutcome, type Recent, type RemovePreview, type SavedSession, type Session, type SettingsChange, type Snapshot, type SyncPreview } from './api';
+import { useLive, useTargets } from './live';
 import { Sidebar, type Page } from './Sidebar';
 import { CopySheet, RenameFavorite } from './FavoriteSheet';
-import { favoriteSource, recentLine, recentProblem, recentSource, type CopySource } from './favoriteText';
+import { favoriteSource, isPlace, recentLine, recentName, recentProblem, recentSource, type CopySource } from './favoriteText';
 import { Icon } from './icons';
 import { Confirm } from './Confirm';
 import { FilterSelect } from './FilterSelect';
@@ -13,12 +14,12 @@ import { DropChoice, type DropAsk } from './DropChoice';
 import { CloneButton } from './CloneButton';
 import { ViewButton } from './ViewButton';
 import { Tooltip } from './Tooltip';
-import { categoryOf, defaultSort, deviceName, isRemote, isEmptyFilter, matches, moveInOrder, noFilter, orderKey, sortTargets, structureOf, type DeviceFilter, type DeviceSort, type ViewKind, type ViewProps } from './model';
+import { defaultSort, deviceName, groupOf, isEmptyFilter, matches, moveInOrder, noFilter, orderKey, sortTargets, structureOf, type DeviceFilter, type DeviceSort, type ViewKind, type ViewProps } from './model';
 import { CompactList } from './views/CompactList';
 import { ConfigView } from './views/ConfigView';
 import { DetailedList } from './views/DetailedList';
 import { LogView } from './views/LogView';
-import { NetworkView } from './views/NetworkView';
+import { ClientPageView } from './views/ClientPageView';
 import { SettingsView } from './views/SettingsView';
 import { AliasDialog } from './AliasDialog';
 import { KindMenuItems } from './KindMenu';
@@ -33,48 +34,51 @@ const removeKey = (k: Keys) => (isMac ? k.meta : k.ctrl);
 import { RecoveryBar } from './Recovery';
 import { TodayView } from './views/TodayView';
 import { ExplorerView } from './views/ExplorerView';
+import { samePath } from './paths';
 import { useMarquee } from './useMarquee';
 import { Marquee } from './Marquee';
 
 type Action = 'pause' | 'resume' | 'cancel' | 'priority' | 'priorityDown' | 'unpriority' | 'retry';
 
-// Un destino que es un disco de otro equipo: no sale en tus Destinos, sino en la página de su equipo.
-const isRemoteTarget = (t: TargetView) => (t.device ? isRemote(t.device) : t.root.includes('xpress-remote'));
-// Con trabajo de este equipo: su ficha en la página del otro enseña esta copia.
-const busy = (t: TargetView) => t.state === 'copy' || t.state === 'queued' || t.state === 'paused';
+/** Los ajustes con lo cambiado puesto, para verlo al instante. Lo que vuelve a su valor de serie lo dirá el servidor. */
+function merged<T extends object>(now: T, change: object): T {
+  const next = { ...now } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(change)) {
+    if (value === null && key !== 'sharedRam') continue;
+    next[key] = value !== null && typeof value === 'object' && !Array.isArray(value) ? merged(next[key] as object, value) : value;
+  }
+  return next as T;
+}
 
-
-function usePoll<T>(load: () => Promise<T>, ms: number): [T | undefined, boolean] {
+function usePoll<T>(load: () => Promise<T>, ms: number): T | undefined {
   const [value, setValue] = useState<T>();
-  const [online, setOnline] = useState(true);
   useEffect(() => {
     let alive = true;
     // La siguiente petición sale cuando llega la respuesta (nunca dos a la vez): si el servidor tarda,
     // la UI no amontona peticiones que luego llegan todas juntas.
     let timer: number | undefined;
     const tick = async () => {
-      try { const v = await load(); if (alive) { setValue(v); setOnline(true); } }
-      catch { if (alive) setOnline(false); }
+      try { const v = await load(); if (alive) setValue(v); }
+      catch { /* sin servidor aún: la siguiente vez */ }
       if (alive) timer = window.setTimeout(tick, ms);
     };
     void tick();
     return () => { alive = false; clearTimeout(timer); };
   }, [load, ms]);
-  return [value, online];
+  return value;
 }
 
 export default function App() {
-  const [snapshot, online] = usePoll<Snapshot>(api.snapshot, 400);
-  const [devices] = usePoll<Device[]>(api.devices, 1500);
-  const [feed, setFeed] = useState<FeedItem[]>([]);
-  const [network] = usePoll(api.network, 3000);
+  const { snapshot, feed, online } = useLive();
+  const targets = useTargets(snapshot);
+  const devices = useMemo(() => snapshot?.devices ?? [], [snapshot]);
   // Favoritos y recientes: cambiar el contador los pide en el acto (tras añadir, copiar o quitar).
   const [favTick, setFavTick] = useState(0);
   const reloadFavorites = useCallback(() => setFavTick(n => n + 1), []);
   const loadFavorites = useCallback(() => { void favTick; return api.favorites(); }, [favTick]);
-  const loadRecents = useCallback(() => { void favTick; return api.recent(20); }, [favTick]);
-  const [favorites] = usePoll<Favorite[]>(loadFavorites, 3000);
-  const [recents] = usePoll<Recent[]>(loadRecents, 3000);
+  const loadRecents = useCallback(() => { void favTick; return api.recent(); }, [favTick]);
+  const favorites = usePoll<Favorite[]>(loadFavorites, 3000);
+  const recents = usePoll<Recent[]>(loadRecents, 3000);
   // Copiar un favorito de origen (la ventanita de destinos), su menú, renombrarlo y el menú de una reciente.
   const [copySheet, setCopySheet] = useState<CopySource | null>(null);
   const [favMenu, setFavMenu] = useState<{ favorite: Favorite; x: number; y: number } | null>(null);
@@ -83,7 +87,7 @@ export default function App() {
   // Siempre se abre en Destinos, no donde se dejó.
   const [page, setPage] = useState<Page>('targets');
   // Claves de cuando se recordaba dónde se cerró: ya no se usan.
-  useEffect(() => { for (const k of ['page', 'explore', 'peer']) localStorage.removeItem(k); }, []);
+  useEffect(() => { for (const k of ['page', 'explore', 'configTab']) localStorage.removeItem(k); }, []);
   const [view, setView] = useState<ViewKind>(() => localStorage.getItem('view') === 'compact' ? 'compact' : 'detailed');
   const [selection, setSelection] = useState<number[]>([]);
   // Lector elegido: uno a la vez. Los botones de lector actúan sobre él.
@@ -102,6 +106,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [settings, setSettings] = useState<AppSettings>();
+  const [restartRequired, setRestartRequired] = useState(false);
   // «Ficheros» forzado en la próxima tirada. También vale tener Alt pulsada al soltar.
   const [onlyNext, setOnlyNext] = useState(false);
   const [mode, setMode] = useState<DropMode>('copy');
@@ -111,11 +116,11 @@ export default function App() {
   // Quitar tirando (⌘ en Mac, Ctrl en Windows, al soltar): lo que se quitaría, para confirmar.
   // Empezar otra sesión en un dispositivo: se confirma (lo copiado antes deja de contar).
   const [newSessionFor, setNewSessionFor] = useState<{ id: number; name: string } | null>(null);
-  const [removeAsk, setRemoveAsk] = useState<{ paths: string[]; ids?: number[]; only: boolean; folder?: string; explorer?: boolean; plans: RemovePreview[] } | null>(null);
+  const [removeAsk, setRemoveAsk] = useState<{ drop: Drop; plans: RemovePreview[] } | null>(null);
   // Lo soltado con el botón derecho, esperando a que se elija qué hacer.
   const [dropAsk, setDropAsk] = useState<DropAsk | null>(null);
   const closeDropAsk = useCallback(() => setDropAsk(null), []);
-  const [syncAsk, setSyncAsk] = useState<{ paths: string[]; ids?: number[]; only: boolean; mode: CopyMode; plans: SyncPreview[] } | null>(null);
+  const [syncAsk, setSyncAsk] = useState<{ drop: Drop; mode: CopyMode; plans: SyncPreview[] } | null>(null);
   const onlyNextRef = useRef(false);
   const altRef = useRef(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -124,66 +129,21 @@ export default function App() {
   const [drag, setDrag] = useState<{ over?: number; folder?: string; remove?: boolean; fav?: string; favZone?: boolean } | null>(null);
   const [error, setError] = useState<string>();
   const [ask, setAsk] = useState<{ ids: number[] } | null>(null);
-  const [recovery, setRecovery] = useState<SessionView>();
+  const [recovery, setRecovery] = useState<Session>();
   // Explorador interno abierto (sustituye a la lista): el destino y la carpeta. Al abrir la app, cerrado:
   // se empieza en la lista de Destinos. Con la raíz: el mismo número puede ser otro dispositivo.
-  // `peer`: el equipo de ese disco.
-  const [explore, setExplore] = useState<{ id: number; root: string; path: string; peer?: string } | null>(null);
+  const [explore, setExplore] = useState<{ id: number; root: string; path: string } | null>(null);
   const exploreRef = useRef(explore);
   // En Dispositivos, lo que se suelta no se copia: son carpetas de red que se registran.
   const pageRef = useRef(page);
   pageRef.current = page;
-  const [sessions, setSessions] = useState<SessionView[]>([]);
-  // El equipo emparejado en cuya página de Destinos se está (null: la de este). Al abrir, la de este.
-  const [peer, setPeer] = useState<string | null>(null);
-  const peers = network?.peers ?? [];
-  const peerInfo = peers.find(p => p.id === peer);
-  // Mientras no llega la lista de equipos, se da por bueno (así no parpadea la propia al abrir).
-  const onPeer = page === 'targets' && peer != null && (network == null || peerInfo != null);
-  const peerName = peerInfo?.name ?? 'el otro equipo';
-  // Su foto, cada segundo, solo mientras se está en su página.
-  const wanted = onPeer ? peer : null;
-  const [peerError, setPeerError] = useState<{ text: string; code?: string }>();
-  const loadPeer = useCallback(async () => {
-    if (!wanted) return undefined;
-    try {
-      const snap = await peerApi(wanted).snapshot();
-      setPeerError(undefined);
-      return { peer: wanted, snap };
-    } catch (e) {
-      setPeerError(e instanceof ApiError ? { text: e.message, code: e.code } : { text: e instanceof Error ? e.message : String(e) });
-      throw e;
-    }
-  }, [wanted]);
-  const [peerShot, peerOnline] = usePoll(loadPeer, 1000);
-  const peerSnap = onPeer && peerShot?.peer === peer ? peerShot.snap : undefined;
-  const lastSeq = useRef(0);
-
-  // El registro, encadenado como la foto: nunca dos peticiones a la vez (con el mismo lastSeq,
-  // las dos traerían las mismas líneas).
-  useEffect(() => {
-    let alive = true;
-    let timer: number | undefined;
-    const tick = async () => {
-      try {
-        const items = await api.events(lastSeq.current);
-        if (alive && items.length > 0) {
-          lastSeq.current = items[items.length - 1].seq;
-          setFeed(prev => [...items.reverse(), ...prev].slice(0, 300));
-        }
-      } catch { /* el servidor aún no está */ }
-      if (alive) timer = window.setTimeout(tick, 500);
-    };
-    void tick();
-    return () => { alive = false; clearTimeout(timer); };
-  }, []);
-
+  const [sessions, setSessions] = useState<SavedSession[]>([]);
   // Los ajustes se piden hasta conseguirlos: al arrancar, el servidor puede no estar listo todavía.
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
     const load = () => api.settings()
-      .then(s => { if (alive) setSettings(s); })
+      .then(s => { if (alive) { setSettings(s.settings); setRestartRequired(s.restartRequired); } })
       .catch(() => { if (alive) timer = window.setTimeout(load, 1000); });
     void load();
     return () => { alive = false; clearTimeout(timer); };
@@ -194,17 +154,17 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
-    const load = () => api.recovery()
-      .then(r => {
+    const load = () => api.sessions()
+      .then(({ unfinished: r }) => {
         if (!alive) return;
-        setRecovery(prev => (r && prev && prev.savedAt === r.savedAt ? prev : r));
+        setRecovery(prev => (r && prev && prev.savedAt === r.savedAt ? prev : r ?? undefined));
         if (r) timer = window.setTimeout(load, 1500);
       })
       .catch(() => { if (alive) timer = window.setTimeout(load, 1000); });
     void load();
     return () => { alive = false; clearTimeout(timer); };
   }, []);
-  const loadSessions = useCallback(() => { api.sessions().then(setSessions).catch(() => { /* sin servidor aún */ }); }, []);
+  const loadSessions = useCallback(() => { api.sessions().then(s => setSessions(s.saved)).catch(() => { /* sin servidor aún */ }); }, []);
   useEffect(loadSessions, [loadSessions]);
   const afterRecovery = () => { setRecovery(undefined); loadSessions(); };
   useEffect(() => { onlyNextRef.current = onlyNext; }, [onlyNext]);
@@ -228,38 +188,14 @@ export default function App() {
     setTimeout(() => setError(undefined), 4000);
   }, []);
 
-  // En tu página, solo lo que maneja esta app. En la de otro equipo, sus destinos; si este equipo le
-  // está copiando a uno de sus discos, su ficha enseña esa copia (y sus acciones van a este equipo).
-  // `local`: de cada id que se ve, el destino de este equipo que escribe en ese disco.
-  const { targets, local } = useMemo(() => {
-    const mine = snapshot?.targets ?? [];
-    if (!onPeer) return { targets: mine.filter(t => !isRemoteTarget(t)), local: new Map<number, { id: number; busy: boolean }>() };
-    const prefix = `agent:${peer!.replaceAll('-', '')}|`;
-    const theirs = mine.filter(t => t.device?.id.startsWith(prefix));
-    const local = new Map<number, { id: number; busy: boolean }>();
-    const shown: TargetView[] = (peerSnap?.targets ?? []).map(t => {
-      const l = theirs.find(x => x.device!.id === prefix + t.device?.id);
-      if (!l) return t;
-      local.set(t.id, { id: l.id, busy: busy(l) });
-      return busy(l) ? { ...l, id: t.id, name: t.name, root: t.root, device: t.device } : t;
-    });
-    // Discos a los que este equipo copia y que allí no son destino (el interno, por ejemplo).
-    for (const l of theirs)
-      if (busy(l) && ![...local.values()].some(x => x.id === l.id)) {
-        local.set(-l.id, { id: l.id, busy: true });
-        shown.push({ ...l, id: -l.id, name: l.name.replace(` · ${peerName}`, '') });
-      }
-    return { targets: shown, local };
-  }, [snapshot, onPeer, peer, peerSnap, peerName]);
-  const readers = useMemo(() => (onPeer ? [] : snapshot?.readers ?? []), [snapshot, onPeer]);
+  const readers = useMemo(() => snapshot?.readers ?? [], [snapshot]);
   // Siempre hay un lector seleccionado (si hay alguno): el elegido o, si no, el primero. Va aparte de los destinos.
-  const shared = readers.filter(r => !r.isIsolated);
-  const readerSel = shared.find(r => r.id === pickedReader)?.id ?? shared[0]?.id ?? null;
+  const readerSel = readers.find(r => r.id === pickedReader)?.id ?? readers[0]?.id ?? null;
   // Destinos que además son origen de una lectura: los marca el filtro «Lectores».
-  const reading = useMemo(() => new Set(readers.filter(r => !r.isIsolated).flatMap(r => r.sourceOfTargetIds)), [readers]);
+  const reading = useMemo(() => new Set(targets.filter(t => readers.some(r => samePath(r.volume, t.root))).map(t => t.id)), [readers, targets]);
   const sorted = useMemo(() => sortTargets(targets, sort, manual), [targets, sort, manual]);
   const visible = sorted.filter(t =>
-    matches(t, filter, reading) && (!query || t.name.toLowerCase().includes(query.toLowerCase())));
+    matches(t, filter, reading) && (!query || deviceName(t).toLowerCase().includes(query.toLowerCase())));
 
   // Coloca `ids` antes (o después) del destino `to` en el orden manual.
   const reorder = (ids: number[], to: number, after: boolean) => {
@@ -293,14 +229,7 @@ export default function App() {
   };
   const chosen = targets.filter(t => selection.includes(t.id));
   // Si ese destino ya no está (cancelado, o tras reiniciar), se ve la lista.
-  const exploredTile = explore && (onPeer ? explore.peer === peer : !explore.peer)
-    ? targets.find(t => t.id === explore.id && t.root === explore.root) : undefined;
-  // En otro equipo, su disco se explora por el destino de este equipo que escribe en él: lo que se ve,
-  // se crea, renombra o borra va por la red, y lo que se suelta dentro se copia allí.
-  const exploredLocal = onPeer && exploredTile ? snapshot?.targets.find(t => t.id === local.get(exploredTile.id)?.id) : undefined;
-  const explored = onPeer && !exploredLocal ? undefined : exploredTile;
-  const explorerTarget = explored && exploredLocal
-    ? { ...explored, id: exploredLocal.id, root: exploredLocal.root, isConnected: exploredLocal.isConnected } : explored;
+  const explored = explore ? targets.find(t => t.id === explore.id && t.root === explore.root) : undefined;
   const explorePath = useCallback((path: string) => setExplore(e => (e ? { ...e, path } : e)), []);
   const closeExplorer = useCallback(() => setExplore(null), []);
 
@@ -381,41 +310,28 @@ export default function App() {
     return true;
   };
 
-  // Al soltar en la página de otro equipo: los destinos de este equipo que escriben en sus discos.
-  // `explorer`: con el explorador de uno de sus discos abierto, el destino de este equipo que escribe en él.
-  const peerDrop = useRef<{ name: string; explorer?: number; ids: (ids?: number[]) => number[] | null } | null>(null);
-  peerDrop.current = !onPeer ? null : {
-    name: peerName,
-    explorer: exploredLocal?.id,
-    ids: ids => {
-      const wantedIds = ids ?? targets.map(t => t.id);
-      const mapped = wantedIds.map(id => local.get(id)?.id);
-      if (wantedIds.length === 0 || mapped.some(id => id == null)) return null;
-      return mapped as number[];
-    },
-  };
   const visibleRef = useRef(visible);
   const targetsRef = useRef(targets);
   const selectionRef = useRef(selection);
   useEffect(() => { visibleRef.current = visible; targetsRef.current = targets; selectionRef.current = selection; });
   // Cómo quita el origen «Mover» (Configuración › General); la tirada lo lee al soltar.
   const moveRemovalRef = useRef<MoveRemoval>('recycle');
-  moveRemovalRef.current = settings?.moveRemoval ?? 'recycle';
+  moveRemovalRef.current = settings?.general.moveRemoval ?? 'recycle';
 
-  // Inicio: desde cualquier otra página (o desde un equipo emparejado) vuelve a Destinos. En Destinos
-  // no hace nada, así el explorador y las listas siguen usando Inicio para ir al principio.
+  // Inicio: desde cualquier otra página vuelve a Destinos. En Destinos no hace nada, así
+  // el explorador y las listas siguen usando Inicio para ir al principio.
   useEffect(() => {
-    if (page === 'targets' && peer === null) return;
+    if (page === 'targets') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Home' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const el = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable) return;
       e.preventDefault();
-      setPeer(null); setSelection([]); setPage('targets');
+      setSelection([]); setPage('targets');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [page, peer]);
+  }, [page]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -436,7 +352,6 @@ export default function App() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('click', close); };
   }, []);
 
-  // Con selección, todo va SOLO a la selección. Sin ella: sobre un destino, a ese; fuera, a todos.
   // A qué destinos va una tirada: los seleccionados o, sin selección, el que está debajo. Nunca a todos
   // sin pedirlo: sin selección y fuera de un destino, no se tira nada.
   const dropTargets = (over: number | undefined, sel: number[]) =>
@@ -483,57 +398,19 @@ export default function App() {
         if (modeRef.current !== 'copy') setMode('copy');
         if (onlyNextRef.current) setOnlyNext(false);
       };
-      // En la página de otro equipo: este equipo copia por la red a sus discos (solo copiar, de momento).
-      const remote = peerDrop.current;
-      if (remote) {
-        if (remove || removeKey(keys) || m !== 'copy') { fail(new Error(`En ${remote.name}, de momento solo se copia.`)); done(); return; }
-        const into = exploreRef.current;
-        if (into && remote.explorer != null) {
-          api.copy(paths, [remote.explorer], only, 'copy', (at.folder ?? into.path) || undefined, true).catch(fail);
-          done();
-          return;
-        }
-        const wanted = dropTargets(at.over, selectionRef.current);
-        if (!wanted) { fail(noTargets()); return; }
-        const ids = remote.ids(wanted);
-        if (!ids) { fail(new Error(`Ese disco de ${remote.name} no está disponible desde este equipo.`)); return; }
-        api.copy(paths, ids, only).catch(fail);
-        done();
-        return;
-      }
       const into = exploreRef.current;
       const inExplorer = !!into && targetsRef.current.some(t => t.id === into.id && t.root === into.root);
       // ⌘/Ctrl al soltar (o «Quitar lo tirado» en el menú del botón derecho): quitar del dispositivo lo que se tira (solo lo que es el mismo fichero), siempre confirmado.
-      if (remove || m === 'remove' || removeKey(keys)) {
-        const ids = inExplorer ? [into!.id] : dropTargets(at.over, selectionRef.current);
-        if (!ids) { fail(noTargets()); return; }
-        const folder = inExplorer ? (at.folder ?? into!.path) || undefined : undefined;
-        api.removePreview(paths, ids, only, folder, inExplorer ? true : undefined)
-          .then(plans => setRemoveAsk({ paths, ids, only, folder, explorer: inExplorer ? true : undefined, plans }))
-          .catch(fail);
-        done();
-        return;
-      }
-      // En el explorador: a ese destino, dentro de la carpeta de la lista que estaba debajo o, si no, de la abierta.
-      if (inExplorer) {
-        const folder = at.folder ?? into!.path;
-        const move = m === 'move' ? moveRemovalRef.current : undefined;
-        api.copy(paths, [into!.id], only, m === 'move' ? 'copy' : m, folder || undefined, true, move).catch(fail);
-        done();
-        return;
-      }
-      const ids = dropTargets(at.over, selectionRef.current);
+      const taking = remove || m === 'remove' || removeKey(keys);
+      const ids = inExplorer ? [into!.id] : dropTargets(at.over, selectionRef.current);
       if (!ids) { fail(noTargets()); return; }
-      if (m === 'copy') api.copy(paths, ids, only).catch(fail);
+      // En el explorador: dentro de la carpeta de la lista que estaba debajo o, si no, de la abierta.
+      const what: Drop = { paths, targets: ids, onlyFiles: only, ...(inExplorer ? { into: at.folder ?? into!.path } : {}) };
+      if (taking) api.removePreview(what).then(plans => setRemoveAsk({ drop: what, plans })).catch(fail);
+      else if (m === 'copy') api.copy(what).catch(fail);
       // Mover: el origen se quita (papelera o borrado, según Configuración) cuando todos los destinos lo tienen completo.
-      else if (m === 'move') api.copy(paths, ids, only, 'copy', undefined, undefined, moveRemovalRef.current).catch(fail);
-      else {
-        // Los modos que borran se confirman con lo que se hará; si no hay nada que borrar, van directos.
-        api.copyPreview(paths, ids, only, m).then(plans => {
-          if (plans.some(x => x.deleteCount > 0 || x.refused)) setSyncAsk({ paths, ids, only, mode: m, plans });
-          else return api.copy(paths, ids, only, m);
-        }).catch(fail);
-      }
+      else if (m === 'move') api.copy({ ...what, move: moveRemovalRef.current }).catch(fail);
+      else askSync({ ...what, mode: m }, fail, setSyncAsk);
       done();
     };
     import('@tauri-apps/api/webview').then(async ({ getCurrentWebview }) => {
@@ -550,7 +427,7 @@ export default function App() {
           if (fav) { setDrag(null); api.copyFavorite(fav, { paths: p.paths }).then(reloadFavorites).catch(fail); return; }
           if (favZoneAt(p.position.x, p.position.y)) {
             setDrag(null);
-            api.addFavorite({ kind: 'source', paths: p.paths }).then(reloadFavorites).catch(fail);
+            api.addFavorite({ paths: p.paths }).then(reloadFavorites).catch(fail);
             return;
           }
         }
@@ -578,7 +455,7 @@ export default function App() {
           if (right && !removeKey(keys)) {
             setDropAsk({
               x: p.position.x / ratio, y: p.position.y / ratio, count: p.paths.length,
-              peer: peerDrop.current?.name, mode: modeRef.current, only: onlyNextRef.current,
+              mode: modeRef.current, only: onlyNextRef.current,
               run: (mode, only, remove) => drop(p.paths, keys, at, mode, only, remove),
             });
             return;
@@ -591,15 +468,14 @@ export default function App() {
     return () => { cancelled = true; unlisten?.(); };
   }, [fail, reloadFavorites]);
 
-  // Cada acción va a quien hace el trabajo: este equipo, o el otro en su página (salvo la copia que
-  // este equipo le está haciendo a ese disco, que se maneja aquí).
-  const targetAction = (id: number, action: Exclude<Action, 'priorityDown'>, delta?: number) => {
-    if (!onPeer) return api.targetAction(id, action, delta);
-    const mine = local.get(id);
-    return mine?.busy ? api.targetAction(mine.id, action, delta) : peerApi(peer!).targetAction(id, action, delta);
-  };
   const run = (ids: number[], action: Action) =>
-    Promise.all(ids.map(id => action === 'priorityDown' ? targetAction(id, 'priority', -1) : targetAction(id, action))).catch(fail);
+    Promise.all(ids.map(id => {
+      const priority = targets.find(t => t.id === id)?.priority ?? 0;
+      return action === 'priority' ? api.setPriority(id, priority + 1)
+        : action === 'priorityDown' ? api.setPriority(id, priority - 1)
+        : action === 'unpriority' ? api.setPriority(id, 0)
+        : api.targetAction(id, action);
+    })).catch(fail);
 
   const act = (ids: number[], action: Action) => {
     setMenu(null);
@@ -607,9 +483,9 @@ export default function App() {
     void run(ids, action);
   };
 
-  const saveSettings = (change: Partial<AppSettings>) => {
-    if (settings) setSettings({ ...settings, ...change });   // se ve al instante
-    api.saveSettings(change).then(setSettings).catch(fail);
+  const saveSettings = (change: SettingsChange) => {
+    if (settings) setSettings(merged(settings, change));   // se ve al instante
+    api.saveSettings(change).then(s => { setSettings(s.settings); setRestartRequired(s.restartRequired); }).catch(fail);
   };
 
   const dropIds = drag ? dropTargets(drag.over, selection) : undefined;
@@ -624,31 +500,31 @@ export default function App() {
     : onlyNext ? `${dropLabel} · solo ficheros` : dropLabel;
   const badCount = feed.filter(f => f.level === 'bad').length;
   const newBad = page === 'log' ? 0 : Math.max(0, badCount - seenBad);
-  const goTo = (p: Page) => { if (p === 'targets') { setPeer(null); setSelection([]); } setPage(p); if (p === 'log') { setSeenBad(badCount); loadSessions(); } };
+  const goTo = (p: Page) => { if (p === 'targets') { setSelection([]); } setPage(p); if (p === 'log') { setSeenBad(badCount); loadSessions(); } };
   const allPaused = chosen.length > 0 && chosen.every(t => t.isPaused);
-  const paused = (onPeer ? peerSnap?.paused : snapshot?.paused) ?? false;
-  const maxPriority = 5;   // el servidor no deja pasar de aquí
+  const paused = snapshot?.isPaused ?? false;
+  const maxPriority = 5;
   // Los botones del pie actúan sobre lo seleccionado; dentro del explorador, sobre ese dispositivo.
   const footSelection = page === 'targets' && explored ? [explored.id] : selection;
   const footChosen = targets.filter(t => footSelection.includes(t.id));
   const canRaise = footChosen.some(t => t.priority < maxPriority);
   const scope = footChosen.length === 0 ? 'todo' : footChosen.length === 1 ? deviceName(footChosen[0]) : `${footChosen.length} seleccionados`;
 
+  const openTarget = (id: number) => { const t = targets.find(x => x.id === id); if (t) api.open(t.root).catch(fail); };
   const viewProps: ViewProps = {
     targets: visible, selection, dropIds,
     structureFor: t => {
       if (!settings) return undefined;
-      const c = categoryOf(t.device?.kind);
-      const s = structureOf(settings[c.key]);
+      const c = groupOf(t.kind);
+      const s = structureOf(settings.structure[c.key]);
       return { icon: s.icon, label: s.label, category: c.label };
     },
     onSelect: select,
     onExplore: id => {
-      if (onPeer && !local.has(id)) { fail(new Error(`Ese disco de ${peerName} no está disponible desde este equipo.`)); return; }
       const t = targets.find(x => x.id === id);
-      if (t) { setMenu(null); setExplore({ id, root: t.root, path: '', peer: onPeer ? peer! : undefined }); }
+      if (t) { setMenu(null); setExplore({ id, root: t.root, path: '' }); }
     },
-    onReveal: id => (onPeer ? fail(new Error(`Un disco de ${peerName} no se abre en este equipo.`)) : api.reveal(id).catch(fail)),
+    onReveal: id => openTarget(id),
     onMenu: (id, e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -659,44 +535,34 @@ export default function App() {
 
   // Clic en un favorito: de origen, la ventanita para elegir destinos; de destino, abrirlo en el explorador.
   const openFavorite = (f: Favorite) => {
-    if (f.kind === 'source') {
-      if (!f.available) { fail(new Error(`Ya no existe: ${f.missing.join(', ')}`)); return; }
+    if (!isPlace(f)) {
+      if (!f.isAvailable) { fail(new Error(`Ya no existe: ${f.missing.join(', ')}`)); return; }
       setCopySheet(favoriteSource(f));
       return;
     }
-    const t = f.targetId != null ? targets.find(x => x.id === f.targetId) : undefined;
+    const t = f.target != null ? targets.find(x => x.id === f.target) : undefined;
     if (!t) { fail(new Error(`${f.name} no está conectado.`)); return; }
-    setPeer(null);
     setPage('targets');
     setExplore({ id: t.id, root: t.root, path: f.folder ?? '' });
+  };
+  const nameOfTarget = (id: number) => { const t = targets.find(x => x.id === id); return t ? deviceName(t) : `#${id}`; };
+  /** Lo que no se pudo de algo que se hizo por detrás. */
+  const told = (done?: OperationOutcome) => {
+    if (done?.failed.length) fail(new Error(done.failed.length === 1 ? `${done.failed[0].path}: ${done.failed[0].reason}` : `${done.failed.length} sin quitar: ${done.failed[0].reason}`));
   };
   const addFavorite = (body: Parameters<typeof api.addFavorite>[0]) => api.addFavorite(body).then(reloadFavorites).catch(fail);
   // Repetir una reciente: las mismas rutas a los mismos dispositivos que sigan conectados, como se tiró.
   const repeatRecent = (r: Recent) => {
-    const ids = r.targets.map(t => t.targetId).filter((id): id is number => id != null);
-    if (ids.length === 0) { fail(new Error('Ninguno de sus destinos está conectado.')); return; }
-    const mode = r.mode as CopyMode;
-    if (r.explorer && ids.length === 1) {
-      api.copy(r.paths, ids, r.onlyFiles, mode, r.folder ?? undefined, true).then(reloadFavorites).catch(fail);
-      return;
-    }
-    if (mode === 'copy') { api.copy(r.paths, ids, r.onlyFiles).then(reloadFavorites).catch(fail); return; }
-    // Los modos que borran se confirman con lo que se hará, como al soltar.
-    api.copyPreview(r.paths, ids, r.onlyFiles, mode).then(plans => {
-      if (plans.some(x => x.deleteCount > 0 || x.refused)) setSyncAsk({ paths: r.paths, ids, only: r.onlyFiles, mode, plans });
-      else return api.copy(r.paths, ids, r.onlyFiles, mode).then(reloadFavorites);
-    }).catch(fail);
+    if (r.targets.length === 0) { fail(new Error('Ninguno de sus destinos está conectado.')); return; }
+    const { paths, onlyFiles, mode, structure, customFolder, into } = r.drop;
+    const drop: Drop = { paths, targets: r.targets, onlyFiles, mode, structure, customFolder, into };
+    if (mode === 'copy') api.copy(drop).then(reloadFavorites).catch(fail);
+    else askSync(drop, fail, setSyncAsk, reloadFavorites);
   };
-
-  // La ayuda abre la página de la vista en la que se está.
-  const docsPage = page === 'targets' ? (explore && explored ? 'app-explorador' : 'app-destinos')
-    : page === 'config' ? 'app-ajustes' : 'app-hoy';
 
   return (
     <div className="window">
-      <Sidebar page={page} onPeerPage={onPeer} peer={peer} peers={peers} goTo={goTo}
-        openPeer={id => { if (peer !== id) setSelection([]); setPeer(id); setPage('targets'); }}
-        online={online} newBad={newBad} onDocs={() => api.openDocs(docsPage).catch(fail)}
+      <Sidebar page={page} goTo={goTo} online={online} newBad={newBad}
         favorites={favorites ?? []} recents={recents ?? []}
         onFavorite={openFavorite}
         onFavoriteMenu={(favorite, x, y) => setFavMenu({ favorite, x: Math.min(x, window.innerWidth - 220), y: Math.min(y, window.innerHeight - 160) })}
@@ -707,14 +573,14 @@ export default function App() {
         {(drag?.remove || (drag && mode === 'remove')) && <div className="removehint"><Icon name="trash" size={13} />Soltar para quitarlo de la lista y del dispositivo (lo que es el mismo fichero)</div>}
         <div className="rslot">{recovery && <RecoveryBar recovery={recovery} onDone={afterRecovery} fail={fail} />}</div>
         {page === 'targets' && explore && explored && (
-          <ExplorerView target={explorerTarget!} path={explore.path} onPath={explorePath} onBack={closeExplorer} fail={fail} dropping={!!drag} dropFolder={drag?.folder}
-            onFavorite={onPeer ? undefined : f => void addFavorite(f.kind === 'source' ? f : { kind: 'target', targetId: explorerTarget!.id, folder: f.folder })}
-            canDelete={devices?.find(d => d.targetId === explorerTarget!.id)?.canDelete ?? true}
+          <ExplorerView target={explored} path={explore.path} onPath={explorePath} onBack={closeExplorer} fail={fail} dropping={!!drag} dropFolder={drag?.folder}
+            onFavorite={f => void addFavorite('paths' in f ? f : { device: explored.device?.id, folder: f.folder })}
+            canDelete={explored.device?.canDelete ?? true}
             device={<DetailedList {...viewProps} targets={[explored]} dropIds={undefined} onExplore={closeExplorer} />} />
         )}
         {page === 'targets' && !(explore && explored) && <>
           <header className="counters">
-            <FilterSelect targets={targets} readers={readers.filter(r => !r.isIsolated).length} reading={reading} value={filter} onChange={setFilter} />
+            <FilterSelect targets={targets} readers={readers.length} reading={reading} value={filter} onChange={setFilter} />
             <SortSelect value={sort} onChange={changeSort} />
             {/* Abierta, la búsqueda ocupa todo el hueco hasta el filtro. */}
             {!(searching || query) && <span className="grow" />}
@@ -734,15 +600,8 @@ export default function App() {
 
           <main className="list" ref={listRef} onMouseDown={e => { if (!startReorder(e)) marquee.onMouseDown(e); }} onClick={e => e.target === e.currentTarget && setSelection([])}>
             <Marquee box={marquee.box} />
-            {(isEmptyFilter(filter) || filter.readers) && <ReaderList readers={readers} targets={targets} devices={devices ?? []} selected={readerSel} onSelect={setReaderSel} fail={fail} />}
-            {onPeer && <div className="lhead"><Icon name="computer" size={12} />Destinos de {peerName}<span>{visible.length}</span></div>}
-            {onPeer && !peerOnline && (
-              <div className="blank"><Icon name="computer" size={22} />
-                <b>{peerError?.code && peerError.code !== 'PeerNotResponding' ? peerError.text : `${peerName} no responde`}</b>
-                <span>{peerError?.code === 'PeerOldVersion' ? 'Cuando tenga la última versión, sus destinos salen aquí.' : '¿Está su app abierta y en la misma red?'}</span>
-              </div>
-            )}
-            {!onPeer && (isEmptyFilter(filter) || filter.readers) && readers.some(r => !r.isIsolated) && visible.length > 0 && (
+            {(isEmptyFilter(filter) || filter.readers) && <ReaderList readers={readers} targets={targets} devices={devices} selected={readerSel} onSelect={setReaderSel} fail={fail} />}
+            {(isEmptyFilter(filter) || filter.readers) && readers.length > 0 && visible.length > 0 && (
               <div className="lhead"><Icon name="devices" size={12} />Destinos<span>{visible.length}</span></div>
             )}
             {view === 'detailed' && <DetailedList {...viewProps} />}
@@ -753,13 +612,7 @@ export default function App() {
                 <button className="link" style={{ pointerEvents: 'auto' }} onClick={() => setFilter(noFilter)}>Quitar filtro</button>
               </div>
             )}
-            {onPeer && peerOnline && peerSnap && targets.length === 0 && (
-              <div className="blank"><Icon name="computer" size={22} />
-                <b>{peerName} no tiene destinos</b>
-                <span>Cuando conecte una memoria o un disco, aparece aquí.</span>
-              </div>
-            )}
-            {!onPeer && targets.length === 0 && (
+            {targets.length === 0 && (
               <div className="blank"><Icon name="drag" size={22} />
                 <b>Conecta una memoria o un disco</b>
                 <span>Aparece aquí solo. Después arrastra ficheros o carpetas desde el Finder.</span>
@@ -769,31 +622,30 @@ export default function App() {
         </>}
         {page === 'today' && <TodayView />}
         {page === 'log' && <main className="list"><LogView feed={feed} sessions={sessions} onSessionsChange={loadSessions} fail={fail} /></main>}
-        {page === 'config' && <main className="list"><ConfigView settings={settings} onSave={saveSettings} snapshot={snapshot} /></main>}
-        {page === 'settings' && <main className="list"><SettingsView devices={(devices ?? []).filter(d => !isRemote(d))} fail={fail} /></main>}
-        {page === 'network' && <main className="list"><NetworkView devices={devices ?? []} fail={fail} /></main>}
+        {page === 'config' && <main className="list"><ConfigView settings={settings} restartRequired={restartRequired} onSave={saveSettings} snapshot={snapshot} /></main>}
+        {page === 'settings' && <main className="list"><SettingsView devices={devices} fail={fail} /></main>}
+        {page === 'clients' && <main className="list"><ClientPageView fail={fail} /></main>}
 
         <footer className="actions">
           <div className="meters">
-            <RamMeter snapshot={snapshot} kind="system" />
-            <RamMeter snapshot={snapshot} kind="copy" />
+            <RamMeter snapshot={snapshot} />
           </div>
           <div className="arow">
             {/* Los mismos iconos siempre: con selección actúan solo sobre ella; sin selección, pausar y continuar van a todos. */}
             {/* Pausa general: un solo botón, cambia de icono. Pausar solo lo seleccionado va en el clic derecho. */}
             <button className={`ib${paused ? ' paused' : ''}`} aria-pressed={paused} aria-label={paused ? 'Continuar todo' : 'Pausar todo'}
               data-tip={paused ? 'Continuar todo\n(los pausados a mano siguen en pausa)' : 'Pausar todo el trabajo'} data-tip-up=""
-              onClick={() => { const to = onPeer ? peerApi(peer!) : api; (paused ? to.resume() : to.pause()).catch(fail); }}><Icon name={paused ? 'play' : 'pause'} size={15} /></button>
+              onClick={() => { (paused ? api.resume() : api.pause()).catch(fail); }}><Icon name={paused ? 'play' : 'pause'} size={15} /></button>
             <button className="ib" disabled={!canRaise} data-tip={!footChosen.length ? 'Subir prioridad (selecciona antes)' : !canRaise ? `Prioridad al máximo (${maxPriority})` : `Subir prioridad: ${scope}\nSu lector lo atiende antes (clic derecho para bajarla o quitarla)`} data-tip-up=""
               aria-label="Subir prioridad" onClick={() => act(footChosen.filter(t => t.priority < maxPriority).map(t => t.id), 'priority')}><Icon name="up" size={15} /></button>
             <button className="ib danger" disabled={!footChosen.length} data-tip={footChosen.length ? `Cancelar lo pendiente: ${scope}` : 'Cancelar (selecciona antes)'} data-tip-up=""
               aria-label="Cancelar" onClick={() => act(footSelection, 'cancel')}><Icon name="x" size={15} /></button>
-            {!onPeer && <CloneButton targets={targets} selection={footSelection} open={cloneOpen} onOpen={setCloneOpen}
-              onClone={from => api.clone(from, footSelection).catch(fail)} />}
+            <CloneButton targets={targets} selection={footSelection} open={cloneOpen} onOpen={setCloneOpen}
+              onClone={from => api.clone(from, footSelection).catch(fail)} />
             <span className="asep" />
-            {!onPeer && <ReaderButtons reader={readers.find(r => r.id === readerSel && !r.isIsolated)} devices={devices ?? []} fail={fail} />}
+            <ReaderButtons reader={readers.find(r => r.id === readerSel)} devices={devices} fail={fail} />
             <span className="grow" />
-            <StructureButtons settings={settings} onChange={(key, mode) => saveSettings({ [key]: mode })} />
+            <StructureButtons settings={settings} onChange={(key, mode) => saveSettings({ structure: { [key]: mode } })} />
           </div>
         </footer>
       </div>
@@ -810,17 +662,17 @@ export default function App() {
             <button role="menuitem" onClick={() => { nudge(selection, 'first'); setMenu(null); }}><Icon name="up" size={13} />Mover al principio</button>
             <button role="menuitem" onClick={() => { nudge(selection, 'last'); setMenu(null); }}><Icon name="down" size={13} />Mover al final</button>
           </>}
-          {chosen.length === 1 && <button role="menuitem" disabled={onPeer} data-tip={onPeer ? `Un disco de ${peerName} no se abre en este equipo` : undefined}
-            onClick={() => { api.targetAction(chosen[0].id, 'open').catch(fail); setMenu(null); }}><Icon name="folder" size={13} />Abrir carpeta</button>}
-          {!onPeer && chosen.length === 1 && chosen[0].device && <button role="menuitem" data-tip="Para soltarle cosas desde la barra lateral"
-            onClick={() => { void addFavorite({ kind: 'target', targetId: chosen[0].id }); setMenu(null); }}><Icon name="star" size={13} />Añadir a favoritos</button>}
-          {!onPeer && chosen.length === 1 && chosen[0].device && <button role="menuitem" onClick={() => { setAliasFor(chosen[0].device!); setMenu(null); }}>
+          {chosen.length === 1 && <button role="menuitem"
+            onClick={() => { openTarget(chosen[0].id); setMenu(null); }}><Icon name="folder" size={13} />Abrir carpeta</button>}
+          {chosen.length === 1 && chosen[0].device && <button role="menuitem" data-tip="Para soltarle cosas desde la barra lateral"
+            onClick={() => { void addFavorite({ device: chosen[0].device!.id }); setMenu(null); }}><Icon name="star" size={13} />Añadir a favoritos</button>}
+          {chosen.length === 1 && chosen[0].device && <button role="menuitem" onClick={() => { setAliasFor(chosen[0].device!); setMenu(null); }}>
             <Icon name="edit" size={13} />{chosen[0].alias ? 'Cambiar alias…' : 'Poner alias…'}</button>}
-          {!onPeer && chosen.length === 1 && chosen[0].device && <><hr /><KindMenuItems device={chosen[0].device} onDone={() => setMenu(null)} fail={fail} /></>}
-          <button role="menuitem" disabled={onPeer} data-tip={onPeer ? 'Llega en el siguiente paso' : undefined}
+          {chosen.length === 1 && chosen[0].device && <><hr /><KindMenuItems device={chosen[0].device} onDone={() => setMenu(null)} fail={fail} /></>}
+          <button role="menuitem"
             onClick={() => { setMenu(null); setCloneOpen(true); }}><Icon name="clone" size={13} />Clonar lista desde…</button>
-          {chosen.some(t => t.filesFailed > 0) && <button role="menuitem" onClick={() => act(chosen.filter(t => t.filesFailed > 0).map(t => t.id), 'retry')}><Icon name="retry" size={13} />Copiar ficheros con errores</button>}
-          {!onPeer && chosen.length === 1 && <button role="menuitem" data-tip="Lo copiado antes deja de contar (los ficheros siguen en el dispositivo)"
+          {chosen.some(t => t.files.failed > 0) && <button role="menuitem" onClick={() => act(chosen.filter(t => t.files.failed > 0).map(t => t.id), 'retry')}><Icon name="retry" size={13} />Copiar ficheros con errores</button>}
+          {chosen.length === 1 && <button role="menuitem" data-tip="Lo copiado antes deja de contar (los ficheros siguen en el dispositivo)"
             onClick={() => { setNewSessionFor({ id: chosen[0].id, name: deviceName(chosen[0]) }); setMenu(null); }}><Icon name="retry" size={13} />Empezar sesión nueva</button>}
           <hr />
           <button role="menuitem" className="danger" onClick={() => act(selection, 'cancel')}><Icon name="x" size={13} />Cancelar{chosen.length > 1 ? ` (${chosen.length})` : ''}</button>
@@ -837,15 +689,15 @@ export default function App() {
 
       {aliasFor && <AliasDialog device={aliasFor} onDone={() => setAliasFor(null)} fail={fail} />}
 
-      {copySheet && <CopySheet source={copySheet} targets={snapshot?.targets.filter(t => !isRemoteTarget(t)) ?? []} selection={onPeer ? [] : selection}
+      {copySheet && <CopySheet source={copySheet} targets={targets} selection={selection}
         onDone={() => { setCopySheet(null); reloadFavorites(); }} fail={fail} />}
       {renaming && <RenameFavorite favorite={renaming} onDone={() => { setRenaming(null); reloadFavorites(); }} fail={fail} />}
       {favMenu && (
         <div className="menu" style={{ left: favMenu.x, top: favMenu.y }} role="menu" onClick={e => e.stopPropagation()} onMouseLeave={() => undefined}>
           <div className="menu-title">{favMenu.favorite.name}</div>
-          {favMenu.favorite.kind === 'source'
-            ? <button role="menuitem" disabled={!favMenu.favorite.available} onClick={() => { setFavMenu(null); openFavorite(favMenu.favorite); }}><Icon name="modeCopy" size={13} />Copiar a…</button>
-            : <button role="menuitem" disabled={!favMenu.favorite.available} onClick={() => { setFavMenu(null); openFavorite(favMenu.favorite); }}><Icon name="folder" size={13} />Abrir</button>}
+          {!isPlace(favMenu.favorite)
+            ? <button role="menuitem" disabled={!favMenu.favorite.isAvailable} onClick={() => { setFavMenu(null); openFavorite(favMenu.favorite); }}><Icon name="modeCopy" size={13} />Copiar a…</button>
+            : <button role="menuitem" disabled={!favMenu.favorite.isAvailable} onClick={() => { setFavMenu(null); openFavorite(favMenu.favorite); }}><Icon name="folder" size={13} />Abrir</button>}
           {(favorites?.length ?? 0) > 1 && <>
             <button role="menuitem" onClick={() => { const f = favMenu.favorite; setFavMenu(null); api.updateFavorite(f.id, { index: 0 }).then(reloadFavorites).catch(fail); }}><Icon name="up" size={13} />Mover arriba del todo</button>
             <button role="menuitem" onClick={() => { const f = favMenu.favorite; setFavMenu(null); api.updateFavorite(f.id, { index: 9999 }).then(reloadFavorites).catch(fail); }}><Icon name="down" size={13} />Mover abajo del todo</button>
@@ -857,26 +709,27 @@ export default function App() {
       )}
       {recentMenu && (() => {
         const r = recentMenu.recent;
-        const to = r.targets.filter(t => t.targetId != null).length;
+        const { paths, onlyFiles } = r.drop;
+        const to = r.targets.length;
         const close = () => setRecentMenu(null);
         return (
           <div className="menu" style={{ left: recentMenu.x, top: recentMenu.y }} role="menu" onClick={e => e.stopPropagation()}>
-            <div className="menu-title">{r.name} {recentLine(r)}</div>
+            <div className="menu-title">{recentName(r)} {recentLine(r)}</div>
             <div className="menu-note">
-              {r.paths.slice(0, 3).map(path => <span key={path}>{path}</span>)}
-              {r.paths.length > 3 && <span>y {r.paths.length - 3} más</span>}
+              {paths.slice(0, 3).map(path => <span key={path}>{path}</span>)}
+              {paths.length > 3 && <span>y {paths.length - 3} más</span>}
               {recentProblem(r) && <span className="warn">{recentProblem(r)}</span>}
             </div>
-            <button role="menuitem" disabled={r.moved || !r.available || to === 0}
-              onClick={() => { close(); repeatRecent(r); }}><Icon name="retry" size={13} />Repetir{to > 0 && to < r.targets.length ? ` (${to} de ${r.targets.length} conectados)` : ''}</button>
-            {!onPeer && selection.length > 0 && <button role="menuitem" disabled={!r.available}
-              onClick={() => { close(); api.copy(r.paths, selection, r.onlyFiles).then(reloadFavorites).catch(fail); }}>
+            <button role="menuitem" disabled={r.drop.moved || !r.isAvailable || to === 0}
+              onClick={() => { close(); repeatRecent(r); }}><Icon name="retry" size={13} />Repetir{to > 0 && to < r.drop.targets.length ? ` (${to} de ${r.drop.targets.length} conectados)` : ''}</button>
+            {selection.length > 0 && <button role="menuitem" disabled={!r.isAvailable}
+              onClick={() => { close(); api.copy({ paths, targets: selection, onlyFiles }).then(reloadFavorites).catch(fail); }}>
               <Icon name="modeCopy" size={13} />Copiar a {selection.length === 1 ? (n => n ? deviceName(n) : 'el seleccionado')(targets.find(t => t.id === selection[0])) : `los ${selection.length} seleccionados`}</button>}
-            <button role="menuitem" disabled={!r.available}
+            <button role="menuitem" disabled={!r.isAvailable}
               onClick={() => { close(); setCopySheet(recentSource(r)); }}><Icon name="modeCopy" size={13} />Copiar a…</button>
-            <button role="menuitem" disabled={!r.available} onClick={() => { close(); void addFavorite({ kind: 'source', paths: r.paths }); }}><Icon name="folderStar" size={13} />Guardar como favorito</button>
+            <button role="menuitem" disabled={!r.isAvailable} onClick={() => { close(); void addFavorite({ paths }); }}><Icon name="folderStar" size={13} />Guardar como favorito</button>
             <hr />
-            <button role="menuitem" onClick={() => { close(); api.deleteRecent(r.id).then(reloadFavorites).catch(fail); }}><Icon name="x" size={13} />Quitar de Recientes</button>
+            <button role="menuitem" onClick={() => { close(); api.deleteRecent(r.drop.id).then(reloadFavorites).catch(fail); }}><Icon name="x" size={13} />Quitar de Recientes</button>
           </div>
         );
       })()}
@@ -889,14 +742,14 @@ export default function App() {
       {error && <div className="banner" role="alert">{error}</div>}
       {removeAsk && (() => {
         const plans = removeAsk.plans;
-        const total = plans.filter(x => !x.refused).reduce((n, x) => n + x.removeCount + (x.inWork ?? 0), 0);
+        const total = plans.filter(x => !x.refused).reduce((n, x) => n + x.files + x.inWork, 0);
         const lines = plans.map(x => x.refused
-          ? `${x.name}: no se toca. ${x.refused}`
-          : [`${x.name}: se quitan ${x.removeCount} fichero${x.removeCount === 1 ? '' : 's'} (${formatBytes(x.removeBytes)})`,
+          ? `${nameOfTarget(x.target)}: no se toca. ${x.refused}`
+          : [`${nameOfTarget(x.target)}: se quitan ${x.files} fichero${x.files === 1 ? '' : 's'} (${formatBytes(x.bytes)})`,
             x.inWork > 0 ? `${x.inWork} sale${x.inWork === 1 ? '' : 'n'} de la lista de trabajo` : '',
-            x.differentCount > 0 ? `${x.differentCount} distinto${x.differentCount === 1 ? '' : 's'} se deja${x.differentCount === 1 ? '' : 'n'}` : '',
+            x.different.length > 0 ? `${x.different.length} distinto${x.different.length === 1 ? '' : 's'} se deja${x.different.length === 1 ? '' : 'n'}` : '',
             x.missing > 0 ? `${x.missing} no está${x.missing === 1 ? '' : 'n'}` : ''].filter(Boolean).join(', '));
-        const different = plans.flatMap(x => x.different.map(d => `${x.name}: ${d}`));
+        const different = plans.flatMap(x => x.different.map(d => `${nameOfTarget(x.target)}: ${d}`));
         const done = () => setRemoveAsk(null);
         return total === 0 ? (
           <Confirm info text="No hay nada que quitar" yes="Entendido"
@@ -908,7 +761,7 @@ export default function App() {
             detail={`${lines.join('\n')}\nDe la lista sale todo lo tirado, se esté copiando o no. Del dispositivo, solo lo que es el mismo fichero que se tira; lo distinto se deja. Las carpetas que se queden vacías, también se quitan. No se puede deshacer.`}
             list={different.length > 0 ? different : undefined}
             yes="Quitar"
-            onYes={() => { api.remove(removeAsk.paths, removeAsk.ids, removeAsk.only, removeAsk.folder, removeAsk.explorer).catch(fail); done(); }}
+            onYes={() => { api.remove(removeAsk.drop).then(told).catch(fail); done(); }}
             onNo={done} />
         );
       })()}
@@ -917,10 +770,10 @@ export default function App() {
       {syncAsk && (() => {
         const verb = { copy: 'Copiar', differences: 'Eliminar diferencias', mirror: 'Espejo', sync: 'Sincronizar' }[syncAsk.mode];
         const lines = syncAsk.plans.map(x => x.refused
-          ? `${x.name}: no se toca. ${x.refused}`
-          : [`${x.name}: se borrarán ${x.deleteCount} fichero${x.deleteCount === 1 ? '' : 's'} (${formatBytes(x.deleteBytes)})`,
-            x.moveCount > 0 ? `se moverán ${x.moveCount}` : '',
-            syncAsk.mode !== 'differences' ? `se copiarán ${x.copyCount} (${formatBytes(x.copyBytes)})` : ''].filter(Boolean).join(', '));
+          ? `${nameOfTarget(x.target)}: no se toca. ${x.reason ?? ''}`
+          : [`${nameOfTarget(x.target)}: se borrarán ${x.delete.length} fichero${x.delete.length === 1 ? '' : 's'} (${formatBytes(bytes(x.delete))})`,
+            x.move.length > 0 ? `se moverán ${x.move.length}` : '',
+            syncAsk.mode !== 'differences' ? `se copiarán ${x.copy.length} (${formatBytes(bytes(x.copy))})` : ''].filter(Boolean).join(', '));
         const go = syncAsk.plans.some(x => !x.refused);
         const done = () => setSyncAsk(null);
         return (
@@ -928,7 +781,7 @@ export default function App() {
             text={`${verb}: ¿borrar lo que no está en lo tirado?`}
             detail={`${lines.join('\n')}\nSolo dentro de la carpeta de lo tirado. Borrar no se puede deshacer.`}
             yes={go ? 'Hacer' : 'Entendido'}
-            onYes={() => { if (go) api.copy(syncAsk.paths, syncAsk.ids, syncAsk.only, syncAsk.mode).catch(fail); done(); }}
+            onYes={() => { if (go) api.copy(syncAsk.drop).catch(fail); done(); }}
             onNo={done} />
         );
       })()}
@@ -949,51 +802,26 @@ export default function App() {
   );
 }
 
-function RamMeter({ snapshot, kind }: { snapshot?: Snapshot; kind: 'system' | 'copy' }) {
-  const total = snapshot?.systemRamTotal ?? 0;
+const bytes = (files: { length: number }[]) => files.reduce((n, f) => n + f.length, 0);
 
-  if (kind === 'copy') {
-    const cap = snapshot?.sharedRamCapacity ?? 0;
-    const inUse = snapshot?.sharedRamInUse ?? 0;
-    const used = cap > 0 ? Math.min(100, (inUse / cap) * 100) : 0;
-    const tip = snapshot
-      ? [
-          snapshot.sharedRamAuto ? 'Techo de la copia (automático)' : 'Techo de la copia',
-          `Reservado\t${formatBytes(cap)}`,
-          `En uso\t${formatBytes(inUse)} (${Math.round(used)}%)`,
-          `Búferes libres\t${formatBytes(snapshot.sharedRamRetained)}`,
-          'Proceso',
-          `Working set\t${formatBytes(snapshot.process.workingSet)}`,
-          `Privada\t${formatBytes(snapshot.process.privateBytes)}`,
-          `Heap tras GC\t${formatBytes(snapshot.process.gcHeap)}`,
-          `Comprometida\t${formatBytes(snapshot.process.committed)}`,
-        ].join('\n')
-      : '';
-    // La mitad derecha del pie: cuánto del total reservado para la copia está en uso.
-    return (
-      <div className="overall" data-tip={tip} data-tip-up="" role="meter" aria-label="RAM reservada para la copia"
-        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
-        <i style={{ width: `${used}%`, background: 'var(--accent)' }} />
-      </div>
-    );
-  }
+/** Los modos que borran se confirman con lo que se hará; si no hay nada que borrar, van directos. */
+function askSync(drop: Drop, fail: (e: unknown) => void, ask: (x: { drop: Drop; mode: CopyMode; plans: SyncPreview[] }) => void, then?: () => void) {
+  api.copyPreview(drop).then(plans => {
+    if (plans.some(x => x.delete.length > 0 || x.refused)) ask({ drop, mode: drop.mode ?? 'copy', plans });
+    else return api.copy(drop).then(then);
+  }).catch(fail);
+}
 
-  const free = snapshot?.systemRamAvailable;
-  const used = free != null && total > 0 ? Math.min(100, (1 - free / total) * 100) : 0;
-  const tone = free == null ? 'var(--mute)' : used > 90 ? 'var(--bad)' : used > 75 ? 'var(--warn)' : 'var(--ok)';
-  const tip = !snapshot
-    ? ''
-    : [
-        'RAM del sistema',
-        `Total\t${formatBytes(total)}`,
-        free != null ? `Libre\t${formatBytes(free)}` : null,
-        free != null ? `En uso\t${formatBytes(total - free)} (${Math.round(used)}%)` : null,
-      ].filter((line): line is string => line != null).join('\n');
-  // La mitad izquierda del pie: lo ocupado de la RAM del sistema.
+/** Cuánta de la RAM reservada para la copia está en uso. */
+function RamMeter({ snapshot }: { snapshot?: Snapshot }) {
+  const capacity = snapshot?.ramCapacity ?? 0;
+  const inUse = snapshot?.ramInUse ?? 0;
+  const used = capacity > 0 ? Math.min(100, (inUse / capacity) * 100) : 0;
+  const tip = ['RAM de la copia', `Reservado\t${formatBytes(capacity)}`, `En uso\t${formatBytes(inUse)} (${Math.round(used)}%)`].join('\n');
   return (
-    <div className="overall" data-tip={tip} data-tip-up="" role="meter" aria-label="RAM del sistema en uso"
+    <div className="overall" data-tip={snapshot ? tip : ''} data-tip-up="" role="meter" aria-label="RAM reservada para la copia"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
-      <i style={{ width: `${used}%`, background: tone }} />
+      <i style={{ width: `${used}%`, background: 'var(--accent)' }} />
     </div>
   );
 }

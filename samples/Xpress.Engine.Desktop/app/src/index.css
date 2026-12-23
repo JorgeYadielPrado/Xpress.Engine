@@ -58,7 +58,6 @@ button:disabled{opacity:.4;cursor:default}
 .rail button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .rail button.on{background:var(--accent-soft);color:var(--accent)}
 .rail .badge{position:absolute;top:1px;right:0;min-width:14px;height:14px;border-radius:7px;background:var(--bad);color:#fff;font-size:9px;font-weight:700;line-height:14px;padding:0 3px}
-.rail button.peer.away{opacity:.45}
 .rail .offline{width:8px;height:8px;border-radius:50%;background:var(--bad);margin-bottom:6px}
 /* Con poca altura solo el medio (recientes y favoritos) se desplaza, sin barra visible. */
 .rail{width:40px;min-height:0}
@@ -192,7 +191,6 @@ button.chip:hover{border-color:var(--accent)}
 .nowfile{display:inline-flex;align-items:center;flex:none}
 /* Hueco fijo delante de cada barra (con o sin círculo): ni la barra ni la fila cambian de tamaño. */
 .nowslot{flex:none;width:48px;height:14px;display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;overflow:hidden}
-.queued{flex:none;font-size:10px;line-height:1;color:var(--mute);font-variant-numeric:tabular-nums}
 .tline{display:flex;align-items:center;gap:6px;height:14px}
 .tline .track{flex:1}
 
@@ -263,9 +261,6 @@ button.chip:hover{border-color:var(--accent)}
 .loghead{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .loghead.sp{margin-top:18px}
 .loghead h2{margin:0}
-.loghead .export:first-of-type{margin-left:auto}
-.loghead .export{height:32px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;border-radius:8px}
-.loghead .export:disabled{opacity:.5}
 .logbar .search:focus-within{border-color:var(--accent)}
 .loglist{display:flex;flex-direction:column;gap:3px;user-select:text;font-variant-numeric:tabular-nums}
 .logrow{display:flex;gap:10px}
@@ -294,8 +289,6 @@ button.chip:hover{border-color:var(--accent)}
 .devtable td.r small{display:block}
 .usage{width:90px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}
 .usage span{display:block;height:100%;background:var(--accent)}
-.paircode{font-size:13px}
-.paircode b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;letter-spacing:2px;color:var(--accent)}
 .devtable{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;margin-top:6px}
 .devtable .c-check{width:64px}.devtable .c-index{width:72px}
 .devtable th{vertical-align:bottom;text-align:left;font-size:11px;font-weight:500;color:var(--mute);padding:4px 8px;border-bottom:1px solid var(--line)}
@@ -340,14 +333,13 @@ button.chip:hover{border-color:var(--accent)}
 .switch[aria-checked=true]::after{transform:translateX(12px)}
 .switch:disabled{opacity:1;cursor:default}
 
-/* estructura por categoría (como los tres botones del Copier) */
+/* estructura por categoría */
 .ssel{position:relative;flex:0 1 auto;min-width:0;display:flex}
 .spair{display:inline-flex;align-items:center;gap:2px}
 .spair + .spair{margin-left:4px;padding-left:5px;border-left:1px solid var(--line-2)}
 .scat-i{color:var(--mute);display:grid}
 .prio{flex:none;display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;line-height:16px;font-variant-numeric:tabular-nums}
 .nroom{color:var(--warn);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.rtag{flex:none;display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--mute);font-size:11px;font-weight:600;line-height:16px;white-space:nowrap}
 .stag{display:inline-flex;align-items:center;gap:3px;height:16px;color:var(--accent);font-size:11px;flex:none;align-self:center}
 .stag .ic{color:var(--accent)}
 .smenu{position:absolute;z-index:30;bottom:calc(100% + 6px);right:0;width:330px;background:var(--pop);border-radius:9px;box-shadow:var(--shadow);padding:6px}
@@ -376,12 +368,12 @@ button.chip:hover{border-color:var(--accent)}
 .dev select,.txtin{font:inherit;font-size:12px;border:1px solid var(--line-2);border-radius:6px;background:var(--win);color:var(--ink);padding:3px 6px;flex:none}
 .txtin{width:150px;user-select:text}
 
-/* barra de acciones (como el Converter) con el progreso general encima (como el Copier) */
+/* barra de acciones (como el Converter) con el progreso general encima */
 .actions{border-top:1px solid var(--line);background:var(--side)}
 .overall{height:6px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .overall i{display:block;height:100%;background:var(--accent);transition:width .4s linear}
 /* El pie parte la barra general en dos: RAM del sistema (izquierda) y techo de la copia (derecha). */
-.meters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.meters{display:grid}
 .meters .overall{background:color-mix(in srgb,var(--ink) 13%,transparent)}
 .arow{display:flex;align-items:center;gap:4px;padding:5px 8px;min-width:0;overflow-x:clip}
 .arow .folder{height:34px;padding:0 10px;border-radius:8px}
@@ -497,15 +489,10 @@ button.folder:hover{border-color:var(--accent)}
 /* explorador interno del dispositivo: ocupa el sitio de la cabecera y la lista */
 .today-page{grid-row:2 / 4;display:grid;grid-template-rows:auto auto minmax(0,1fr);min-width:0;min-height:0}
 .today-page > .tabs{position:static;align-items:center}
-.today-page > .tabs .export{margin-left:6px;margin-bottom:4px;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:8px;border:1px solid var(--line-2);color:var(--ink);font-weight:400}
-.today-page > .tabs .export:hover{border-color:var(--accent);color:var(--ink)}
-.today-page > .tabs .export:disabled{opacity:.5}
-.today-page > .tabs .exporterr{margin-bottom:4px}
 .today-page > .tabs > .search{margin-bottom:4px;height:30px;border-radius:8px;flex:0 1 260px;width:auto}
 .today-page > .tabs > .search.open input{font-size:14px}
 .today-page > .tabs > .ib{margin-bottom:4px;border-radius:6px;padding:0;border:0}
 .today-page > .tabs > .grow{flex:1}
-.today-page > .tabs .exporterr + .export{margin-left:6px}
 .explorer{grid-row:2 / 4;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;min-width:0;min-height:0;outline:none}
 .crumbs{display:flex;align-items:center;min-width:0;overflow:hidden;gap:1px;font-size:14px}
 .crumbs > span{display:flex;align-items:center;min-width:0}
@@ -534,7 +521,6 @@ button.folder:hover{border-color:var(--accent)}
 .etable .num{color:var(--mute);font-size:11px;padding-right:4px}
 .etable th.num{padding-right:4px}
 .estate > b{font-weight:500;min-width:4ch;text-align:right}
-.enote{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border-bottom:1px solid var(--line)}
 .etable tr.pending td{opacity:.6}
 .etable tr.skipped td{opacity:.55}
 .efoot{display:flex;gap:14px;padding:4px 10px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);font-variant-numeric:tabular-nums}

@@ -1,5 +1,5 @@
 // Genera src/api.gen.ts con los tipos de la API a partir del contrato del servidor
-// (docs/site/openapi.json, que OpenApiTests mantiene igual al que sirve /api/openapi.json).
+// (openapi.json del servidor, que ContractTests mantiene igual al que sirve /v1/openapi.json).
 // Sin dependencias: openapi-typescript necesita la API de compilador de TypeScript 5 y esta app usa la 7.
 //
 //   node scripts/api-types.mjs          escribe src/api.gen.ts
@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const contractPath = here('../../../../docs/site/openapi.json');
+const contractPath = here('../../../../src/Xpress.Engine.Server.Next/openapi.json');
 const outPath = here('../src/api.gen.ts');
 
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
@@ -63,8 +63,8 @@ function objectType(schema, indent) {
   return `{\n${props.join('\n')}\n${indent}}`;
 }
 
-let out = `// GENERADO por scripts/api-types.mjs desde docs/site/openapi.json: no se edita a mano.
-// Para cambiarlo se cambia el servidor (Xpress.Engine.Host), se pasa OpenApiTests y se ejecuta
+let out = `// GENERADO por scripts/api-types.mjs desde el openapi.json del servidor: no se edita a mano.
+// Para cambiarlo se cambia el servidor (Xpress.Engine.Server.Next), se pasa ContractTests y se ejecuta
 // «npm run api:types».
 `;
 for (const [name, schema] of Object.entries(schemas).sort(([a], [b]) => a.localeCompare(b))) {
@@ -79,7 +79,7 @@ if (process.argv.includes('--check')) {
   // En Windows git puede dejar el fichero con CRLF: se compara el contenido, no los finales de línea.
   const current = existsSync(outPath) ? readFileSync(outPath, 'utf8').replaceAll('\r\n', '\n') : '';
   if (current !== out) {
-    console.error('src/api.gen.ts no está al día con docs/site/openapi.json: ejecuta «npm run api:types».');
+    console.error('src/api.gen.ts no está al día con el openapi.json del servidor: ejecuta «npm run api:types».');
     process.exit(1);
   }
 } else {

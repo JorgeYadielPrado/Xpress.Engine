@@ -3,23 +3,21 @@ import { Icon } from '../icons';
 import { NowFile, RamRing } from '../FileRing';
 import { StructureTag } from './StructureTag';
 import { PriorityTag } from './PriorityTag';
-import { RemoteTag } from './RemoteTag';
 import { IndexPulse, iconTip } from './IndexPulse';
 import { NoRoomCount } from './NoRoomCount';
 import { DeletingTag } from './DeletingTag';
 import { revealTip } from '../platform';
-import { deliveredTip, ramTip, shownFree, spaceTip, targetFree, targetSpace, deviceDescription, deviceIcon, deviceName, itemClass, itemProps, nowText, deviceTip, shownBytes, shownFiles, stateColor, type ViewProps } from '../model';
+import { deliveredTip, ramTip, shownFree, spaceTip, targetFree, targetSpace, deviceDescription, deviceIcon, deviceName, itemClass, itemProps, nowText, deviceTip, busName, currentFile, stateColor, type ViewProps } from '../model';
 
-/** Dos líneas por dispositivo, como el Copier y el Converter. */
+/** Dos líneas por dispositivo. */
 export function DetailedList(p: ViewProps) {
   return (
     <div className="dlist" role="listbox" aria-multiselectable="true" aria-label="Destinos">
       {p.targets.map(t => {
         const color = stateColor[t.state];
         const dropping = p.dropIds?.includes(t.id);
-        const worked = t.bytesTotal > 0 || t.filesTotal > 0;   // sin trabajo aún: nada de ceros
-        const bytes = shownBytes(t);
-        const files = shownFiles(t);
+        const worked = t.files.bytesTotal > 0 || t.files.total > 0;   // sin trabajo aún: nada de ceros
+        const current = currentFile(t);
         const free = shownFree(t);
         return (
           <div key={t.id} role="option" className={itemClass(t, p, 'drow')} {...itemProps(t, p)}>
@@ -30,37 +28,36 @@ export function DetailedList(p: ViewProps) {
             <div className="dmain">
               <div className="l1">
                 <span className="name" data-tip={deviceTip(t)}>{deviceName(t)}</span>
-                <RemoteTag t={t} />
                 <DeletingTag t={t} />
                 {worked && t.device && free && <span className="mute" data-tip={free.after ? `Lo que quedará libre al terminar lo que tiene en cola\nAhora: ${formatBytes(targetFree(t) ?? 0)} libres` : undefined}>
-                  {[t.device.bus, t.device.format].filter(Boolean).join(' · ')} · {formatBytes(free.bytes)} {free.after ? 'libres al terminar' : 'libres'}</span>}
+                  {[busName(t.device.bus), t.device.format].filter(Boolean).join(' · ')} · {formatBytes(free.bytes)} {free.after ? 'libres al terminar' : 'libres'}</span>}
                 <PriorityTag t={t} />
                 <StructureTag t={t} p={p} />
               </div>
               <div className="l2">
                 {worked && <>
-                  <span data-tip={deliveredTip(t)}>{formatBytes(bytes.done)}/{formatBytes(bytes.total)}</span>
-                  <span data-tip={deliveredTip(t)}>{files.done}/{files.total}</span>
-                  <span data-tip={speedTip(t)}>{formatClock(t.elapsedSeconds)}</span>
+                  <span data-tip={deliveredTip(t)}>{formatBytes(t.files.bytesDone)}/{formatBytes(t.files.bytesTotal)}</span>
+                  <span data-tip={deliveredTip(t)}>{t.files.done}/{t.files.total}</span>
+                  <span data-tip={speedTip(t)}>{formatClock(t.speed.secondsWorking)}</span>
                 </>}
                 <NoRoomCount t={t} />
                 {/* Sin trabajo aún: qué es el dispositivo, en vez de una línea vacía. */}
                 {!worked && !dropping && !nowText(t) && <span className="now">{t.device ? deviceDescription(t.device) : 'Listo para copiar'}</span>}
-                {!(t.state === 'copy' && t.current && !dropping) && (worked || dropping || nowText(t)) &&
+                {!(t.state === 'copy' && current && !dropping) && (worked || dropping || nowText(t)) &&
                   <span className={`now${dropping ? ' acc' : ''}`}>{dropping ? 'Soltar aquí' : nowText(t)}</span>}
               </div>
             </div>
             {worked ? <div className="dside">
               <div className="nums">
                 <span data-tip={speedTip(t)}>{formatSpeed(shownSpeed(t))}</span>
-                <span data-tip={speedTip(t)}>{t.state === 'copy' ? formatEta(t.etaSeconds) : '—'}</span>
+                <span data-tip={speedTip(t)}>{t.state === 'copy' ? formatEta(t.secondsLeft) : '—'}</span>
                 <b>{Math.floor(t.percent)}%</b>
                 <span className="spd" data-tip={ramTip(t)}>
-                  <RamRing used={t.ramInUse} limit={t.ramLimit} />
+                  <RamRing used={t.ram.inUse} limit={t.ram.limit} />
                 </span>
               </div>
               <div className="tline">
-                <NowFile current={t.state === 'copy' ? t.current : null} queued={t.queued} color={color} />
+                <NowFile current={t.state === 'copy' ? current : null} color={color} />
                 <div className="track"><i style={{ width: `${t.percent}%`, background: color }} /></div>
               </div>
             </div> : (() => {

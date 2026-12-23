@@ -8,8 +8,6 @@ export interface DropAsk {
   x: number;
   y: number;
   count: number;
-  /** En la página de otro equipo, su nombre: allí solo se copia. */
-  peer?: string;
   mode: DropMode;
   only: boolean;
   /** `remove`: quitar del dispositivo lo tirado, como al soltar con ⌘/Ctrl. */
@@ -50,14 +48,10 @@ export function DropChoice({ ask, onClose }: { ask: DropAsk; onClose: () => void
       ? { key: `${m}-only`, icon: 'file', label: `${d.label} solo ficheros`, short: short[`${m}-only`], hint: 'Todo suelto, sin sus carpetas', mode: m, only: true, cur: ask.mode === m && ask.only }
       : { key: m, icon: d.icon, label: d.label, short: short[m], hint: d.hint, mode: m, only: false, cur: ask.mode === m && !ask.only };
   };
-  const top: Choice[] = ask.peer
-    ? [plain('copy', false), plain('copy', true)]
-    : [plain('copy', false), plain('copy', true), plain('move', false), plain('move', true),
+  const top: Choice[] = [plain('copy', false), plain('copy', true), plain('move', false), plain('move', true),
       { key: 'remove', icon: 'trash', label: 'Quitar lo tirado', short: 'De la lista y del destino', hint: 'Como soltar con ⌘/Ctrl: lo saca de la lista de trabajo (se esté copiando o no) y quita del dispositivo lo que es el mismo fichero (se confirma)', mode: 'remove', only: ask.only, remove: true, cur: ask.mode === 'remove' }];
-  const erase: Choice[] = ask.peer ? [] : (['differences', 'mirror', 'sync'] as DropMode[])
+  const erase: Choice[] = (['differences', 'mirror', 'sync'] as DropMode[])
     .map(m => ({ ...plain(m, false), only: ask.only, cur: ask.mode === m }));
-  // Si lo puesto no está entre las opciones (otro equipo), sale marcado Copiar.
-  if (![...top, ...erase].some(c => c.cur)) top[0].cur = true;
 
   // Que quepa en la ventana.
   useEffect(() => {
@@ -88,9 +82,9 @@ export function DropChoice({ ask, onClose }: { ask: DropAsk; onClose: () => void
   return (
     <div className="mmenu dropchoice" role="menu" ref={root} style={{ left: pos.left, top: pos.top }}
       aria-label={`Qué hacer con ${ask.count === 1 ? 'lo soltado' : `los ${ask.count} soltados`}`}>
-      <div className="mhead">{ask.peer ? `A ${ask.peer}: ` : ''}{ask.count === 1 ? 'Lo soltado' : `${ask.count} elementos`}</div>
+      <div className="mhead">{ask.count === 1 ? 'Lo soltado' : `${ask.count} elementos`}</div>
       {top.map(item)}
-      {erase.length > 0 && <hr />}
+      <hr />
       {erase.map(item)}
     </div>
   );

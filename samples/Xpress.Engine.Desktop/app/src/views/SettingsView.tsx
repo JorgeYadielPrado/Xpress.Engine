@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api, type Device, type IndexDepthMode, type NetworkShare } from '../api';
+import { api, type Device, type Share } from '../api';
 import { Icon } from '../icons';
 import { AliasDialog } from '../AliasDialog';
 import { KindMenuItems } from '../KindMenu';
-import { deviceDescription, kindIcon } from '../model';
+import { deviceDescription, kindIcon, readsAhead } from '../model';
 
 /**
- * Dispositivos, como en la configuración del Copier: una fila por dispositivo y una casilla por
+ * Dispositivos: una fila por dispositivo y una casilla por
  * opción. «Visible»: sale en Destinos y recibe copias. «Eliminar»: el explorador puede borrar en él.
  * «Indexar»: el explorador conoce ese dispositivo por adelantado; cuánto se indexa se elige por
  * categoría en Configuración › Indexado. Clic derecho: alias y tipo.
@@ -29,7 +29,7 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
     setPending(p => ({ ...p, ...Object.fromEntries(list.map(d => [d.id, value])) }));
     // Lo marcado se queda tal cual: si se soltara al responder, la lectura de dispositivos (que va
     // un poco por detrás) lo devolvería al valor anterior un instante y parpadearía.
-    api.setDevicesVisible(list.map(d => d.id), value).catch(e => {
+    Promise.all(list.map(d => api.setDevice(d.id, { visible: value }))).catch(e => {
       setPending(p => { const next = { ...p }; list.forEach(d => delete next[d.id]); return next; });
       fail(e);
     });
@@ -39,7 +39,7 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
   const canDelete = (d: Device) => pendingDelete[d.id] ?? d.canDelete;
   const setCanDelete = (list: Device[], value: boolean) => {
     setPendingDelete(p => ({ ...p, ...Object.fromEntries(list.map(d => [d.id, value])) }));
-    api.setDevicesCanDelete(list.map(d => d.id), value).catch(e => {
+    Promise.all(list.map(d => api.setDevice(d.id, { canDelete: value }))).catch(e => {
       setPendingDelete(p => { const next = { ...p }; list.forEach(d => delete next[d.id]); return next; });
       fail(e);
     });
@@ -52,29 +52,21 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
   // «Indexar»: el explorador conoce el dispositivo por adelantado. Solo sí o no; la profundidad se
   // elige por categoría en Configuración › Indexado.
   const [pendingIndex, setPendingIndex] = useState<Record<string, boolean>>({});
-  const indexing = (d: Device) => pendingIndex[d.id] ?? d.indexDepth !== 'off';
+  const indexing = (d: Device) => pendingIndex[d.id] ?? readsAhead(d);
   const setIndex = (list: Device[], on: boolean) => {
     setPendingIndex(p => ({ ...p, ...Object.fromEntries(list.map(d => [d.id, on])) }));
-    // Al encender, cada uno usa la profundidad de su categoría (la raíz si su categoría no indexa).
-    // El servidor solo guarda un override si difiere, así que se manda una vez por profundidad.
-    const groups = new Map<IndexDepthMode, Device[]>();
-    for (const d of list) {
-      const depth = on ? (d.indexCategory === 'off' ? 'root' : d.indexCategory) : 'off';
-      groups.set(depth, [...(groups.get(depth) ?? []), d]);
-    }
-    for (const [depth, group] of groups)
-      api.setDevicesIndex(group.map(d => d.id), depth).catch(e => {
-        setPendingIndex(p => { const next = { ...p }; group.forEach(d => delete next[d.id]); return next; });
-        fail(e);
-      });
+    Promise.all(list.map(d => api.setDevice(d.id, { readsAhead: on }))).catch(e => {
+      setPendingIndex(p => { const next = { ...p }; list.forEach(d => delete next[d.id]); return next; });
+      fail(e);
+    });
   };
   // Cómo va el índice, sin esperar al disco: se enseña al pasar por encima.
   const indexTip = (d: Device) => {
     if (!indexing(d)) return 'Sin índice';
-    if (!d.index || d.index.depth === 'off') return 'Preparando…';
-    return d.index.complete
-      ? `${d.index.folders} ${d.index.folders === 1 ? 'carpeta' : 'carpetas'}`
-      : `${d.index.folders} · ${d.index.pending} por leer`;
+    if (!d.ahead || d.ahead.depth === 'off') return 'Preparando…';
+    return d.ahead.pending === 0
+      ? `${d.ahead.folders} ${d.ahead.folders === 1 ? 'carpeta' : 'carpetas'}`
+      : `${d.ahead.folders} · ${d.ahead.pending} por leer`;
   };
   const indexCount = devices.filter(indexing).length;
   const allIndex = devices.length > 0 && indexCount === devices.length;
@@ -119,6 +111,7 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
                   <div>
                     <b>{d.alias || d.name}</b>
                     <small>{d.alias ? `${d.name} · ` : ''}{deviceDescription(d)}{d.isSystem ? ' · carpeta personal' : ''}</small>
+                    {d.problem && <small className="bad">{d.problem}</small>}
                   </div>
                 </div>
               </td>
@@ -159,7 +152,7 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
  * queda desconectado y sigue al volver.
  */
 function NetworkShares({ fail }: { fail: (e: unknown) => void }) {
-  const [shares, setShares] = useState<NetworkShare[]>([]);
+  const [shares, setShares] = useState<Share[]>([]);
   const [path, setPath] = useState('');
   const [busy, setBusy] = useState(false);
   const isWindows = navigator.userAgent.includes('Windows');
@@ -174,7 +167,7 @@ function NetworkShares({ fail }: { fail: (e: unknown) => void }) {
       const paths = (e as CustomEvent<string[]>).detail;
       void (async () => {
         for (const p of paths) {
-          try { setShares(await api.addNetworkShare(p)); } catch (err) { fail(err); }
+          try { setShares(await api.addShare(p)); } catch (err) { fail(err); }
         }
       })();
     };
@@ -185,7 +178,7 @@ function NetworkShares({ fail }: { fail: (e: unknown) => void }) {
 
   useEffect(() => {
     let alive = true;
-    const load = () => api.networkShares().then(s => { if (alive) setShares(s); }).catch(() => { /* el servidor ya avisa en el registro */ });
+    const load = () => api.shares().then(s => { if (alive) setShares(s); }).catch(() => { /* el servidor ya avisa en el registro */ });
     load();
     const timer = window.setInterval(load, 3000);
     return () => { alive = false; window.clearInterval(timer); };
@@ -195,7 +188,7 @@ function NetworkShares({ fail }: { fail: (e: unknown) => void }) {
     const clean = path.trim();
     if (!clean || busy) return;
     setBusy(true);
-    api.addNetworkShare(clean).then(s => { setShares(s); setPath(''); }).catch(fail).finally(() => setBusy(false));
+    api.addShare(clean).then(s => { setShares(s); setPath(''); }).catch(fail).finally(() => setBusy(false));
   };
 
   return (
@@ -212,11 +205,11 @@ function NetworkShares({ fail }: { fail: (e: unknown) => void }) {
         <ul className="netlist">
           {shares.map(s => (
             <li key={s.path}>
-              <span className={`dot ${s.online ? 'ok' : s.checkedUtc ? 'bad' : 'mute'}`} aria-hidden="true">●</span>
+              <span className={`dot ${s.isConnected ? 'ok' : s.checkedAt ? 'bad' : 'mute'}`} aria-hidden="true">●</span>
               <span className="p" title={s.path}>{s.path}</span>
-              <span className="mute">{s.online ? 'Responde' : s.checkedUtc ? (s.error ?? 'No responde') : 'Revisando…'}</span>
+              <span className="mute">{s.isConnected ? 'Responde' : s.checkedAt ? (s.problem ?? 'No responde') : 'Revisando…'}</span>
               <button className="chip" aria-label={`Quitar ${s.path}`} data-tip="Quitar de la lista. Lo copiado se queda en la carpeta."
-                onClick={() => api.removeNetworkShare(s.path).then(setShares).catch(fail)}><Icon name="x" size={12} />Quitar</button>
+                onClick={() => api.removeShare(s.path).then(setShares).catch(fail)}><Icon name="x" size={12} />Quitar</button>
             </li>
           ))}
         </ul>

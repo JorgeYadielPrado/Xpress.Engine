@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Xpress Engine Demo para macOS: el .app y el .dmg. De momento los dos procesos .NET van
+# Xpress Engine Demo para macOS: el .app y el .dmg. De momento el servidor .NET va
 # framework-dependent: el Mac de pruebas necesita .NET 11 + ASP.NET Core Runtime 11.
 #   ./build-mac.sh                  → Apple Silicon (M1, M2…)
 #   ./build-mac.sh --intel          → Mac con Intel (necesita: rustup target add x86_64-apple-darwin)
@@ -19,22 +19,16 @@ done
 
 echo "── Servidor del engine ($rid, self-contained: $self_contained)"
 out="$(mktemp -d)"
-dotnet publish ../../src/Xpress.Engine.Server -c Release -r "$rid" --self-contained "$self_contained" -p:PublishSingleFile=true -o "$out" -v q -nologo
+dotnet publish ../../src/Xpress.Engine.Server.Next -c Release -r "$rid" --self-contained "$self_contained" -p:PublishSingleFile=true -o "$out" -v q -nologo
 mkdir -p app/src-tauri/binaries
-cp "$out/xpress-engine-server" "app/src-tauri/binaries/xpress-engine-server-$triple"
+cp "$out/Xpress.Engine.Server.Next" "app/src-tauri/binaries/xpress-engine-server-$triple"
 rm -rf "${out:?}"
-
-echo "── Publicador de Telegram de la demo ($rid, self-contained: $self_contained)"
-tg="$(mktemp -d)"
-dotnet publish ../Xpress.Engine.Desktop.Telegram -c Release -r "$rid" --self-contained "$self_contained" -p:PublishSingleFile=true -o "$tg" -v q -nologo
-cp "$tg/xpress-copy-telegram" "app/src-tauri/binaries/xpress-copy-telegram-$triple"
-rm -rf "${tg:?}"
 
 echo "── App ($triple)"
 cd app
 [[ -d node_modules ]] || npm ci --silent   # sin tocar los de la app en desarrollo
-# Los dos procesos solo se meten al construir (en tauri.macos.conf.json, «tauri dev» los exigiría en cada clon).
-npx tauri build --target "$triple" --config '{"bundle":{"externalBin":["binaries/xpress-engine-server","binaries/xpress-copy-telegram"]}}'
+# El servidor solo se mete al construir (en tauri.macos.conf.json, «tauri dev» lo exigiría en cada clon).
+npx tauri build --target "$triple" --config '{"bundle":{"externalBin":["binaries/xpress-engine-server"]}}'
 
 echo "── Listo:"
 ls -1d "src-tauri/target/$triple/release/bundle/macos/"*.app "src-tauri/target/$triple/release/bundle/dmg/"*.dmg

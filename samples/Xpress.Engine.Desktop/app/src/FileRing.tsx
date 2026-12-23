@@ -15,18 +15,15 @@ export function FileRing({ percent, color = 'var(--accent)', label }: { percent:
 }
 
 /**
- * El fichero que se escribe (o se lee) ahora: un solo círculo (el nombre y el %, en el tooltip) y,
- * delante, cuántos ficheros ya leídos esperan su turno. Siempre ocupa el mismo hueco, haya círculo
+ * El fichero que se escribe (o se lee) ahora: un solo círculo (el nombre y el %, en el tooltip). Siempre ocupa el mismo hueco, haya círculo
  * o no: así la barra de al lado nunca cambia de tamaño.
  */
-export function NowFile({ current, queued = 0, color }: {
+export function NowFile({ current, color }: {
   current?: { name: string; percent: number } | null;
-  queued?: number;
   color?: string;
 }) {
   return (
     <span className="nowslot">
-      {current && queued > 0 && <span className="queued" data-tip={`${queued} ${queued === 1 ? 'fichero leído espera' : 'ficheros leídos esperan'} su turno`}>+{queued}</span>}
       {current && <span className="nowfile" data-tip={`${current.name} · ${Math.floor(current.percent)}%`}>
         <FileRing percent={current.percent} color={color} label={current.name} />
       </span>}

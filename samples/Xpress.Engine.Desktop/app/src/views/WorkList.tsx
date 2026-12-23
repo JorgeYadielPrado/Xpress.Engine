@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatBytes, type TargetView, type WorkItem, type WorkState } from '../api';
+import { api, formatBytes, type Target, type WorkItem, type WorkState } from '../api';
 import { Confirm } from '../Confirm';
 import { FileRing } from '../FileRing';
 import { Icon } from '../icons';
@@ -14,7 +14,7 @@ const filters: { key: WorkState | 'all'; label: string; icon: 'files' | 'clock' 
   { key: 'copying', label: 'Copiando', icon: 'copying' },
   { key: 'done', label: 'Copiado', icon: 'check' },
   { key: 'failed', label: 'Con error', icon: 'alert' },
-  { key: 'noroom', label: 'No caben', icon: 'hdd' },
+  { key: 'noRoom', label: 'No caben', icon: 'hdd' },
 ];
 
 /** Una fila de la lista con su clave fija. */
@@ -39,16 +39,16 @@ function keyed(next: WorkItem[]): Row[] {
 }
 
 /**
- * Lista virtualizada, como el ListView del Copier: solo se pintan las filas que se ven (más un margen),
+ * Lista virtualizada, para que aguante cualquier tamaño: solo se pintan las filas que se ven (más un margen),
  * aunque la lista tenga decenas de miles. La altura de fila se mide en la primera que se pinta.
  */
 const defaultRowHeight = 33;
 const overscan = 12;
 
-function StateCell({ w }: { w: WorkItem }) {
+function StateCell({ w, written }: { w: WorkItem; written: number }) {
   switch (w.state) {
     case 'copying': {
-      const pct = w.length > 0 ? (100 * w.written) / w.length : 0;
+      const pct = w.length > 0 ? (100 * written) / w.length : 0;
       return <span className="estate acc"><FileRing percent={pct} label={`Copiando ${w.path}`} /><b>{Math.floor(pct)}%</b></span>;
     }
     case 'queued': return w.first
@@ -56,18 +56,17 @@ function StateCell({ w }: { w: WorkItem }) {
       : <span className="estate mute">Por copiar</span>;
     case 'done': return <span className="estate ok"><Icon name="check" size={13} />Copiado</span>;
     case 'failed': return <span className="estate bad" data-tip={w.reason ?? undefined}><Icon name="alert" size={13} />Error</span>;
-    case 'noroom': return <span className="estate warn" data-tip={w.reason ?? 'No cabe en el espacio libre del dispositivo'}><Icon name="hdd" size={13} />No cabe</span>;
-    default: return <span className="estate mute"><Icon name="x" size={13} />Cancelado</span>;
+    case 'noRoom': return <span className="estate warn" data-tip={w.reason ?? 'No cabe en el espacio libre del dispositivo'}><Icon name="hdd" size={13} />No cabe</span>;
   }
 }
 
 /**
  * La lista de trabajo del destino, en el explorador: lo que copia, lo que espera (en el orden en que se
- * copiará), lo fallido, lo que no cabe, lo cancelado y lo entregado. Se cancela un fichero o se pide
+ * copiará), lo fallido, lo que no cabe y lo entregado. Se cancela un fichero o se pide
  * copiarlo primero; lo que no cabe se encola otra vez, se quita o se vacía.
  */
 export function WorkList({ target, canDelete, onBack, fail }: {
-  target: TargetView;
+  target: Target;
   /** El dispositivo deja borrar (se elige en Dispositivos). */
   canDelete: boolean;
   onBack: () => void;
@@ -113,7 +112,7 @@ export function WorkList({ target, canDelete, onBack, fail }: {
   });
 
   // Cada segundo mientras se mira (el orden y el % cambian). La siguiente petición sale cuando llega
-  // la respuesta, nunca dos a la vez (como el temporizador del Copier, que no se solapa).
+  // la respuesta, nunca dos a la vez.
   useEffect(() => {
     let alive = true;
     let timer: number | undefined;
@@ -139,17 +138,19 @@ export function WorkList({ target, canDelete, onBack, fail }: {
   const canFirst = chosen.filter(w => w.state === 'queued' && w.id > 0);
   const canCancel = chosen.filter(w => (w.state === 'queued' || w.state === 'copying') && w.id > 0);
   // «No caben»: lo elegido de ahí, o toda la lista si no se elige nada de ella.
-  const canRequeue = chosen.filter(w => w.state === 'noroom');
-  const noRoom = counts.noroom ?? 0;
+  const canRequeue = chosen.filter(w => w.state === 'noRoom');
+  const noRoom = counts.noRoom ?? 0;
   const [askClear, setAskClear] = useState(false);
-  // Eliminar: lo que falta, lo fallido y lo cancelado sale de la lista (lo que espera no se copia);
+  // Eliminar: lo que falta, y lo fallido sale de la lista (lo que espera no se copia);
   // lo ya copiado se borra del dispositivo, si deja borrar.
   const toRemove = chosen.filter(w => w.state !== 'done' && w.id > 0);
   // Desconectado no se puede borrar: lo copiado sale de la lista sin tocar el dispositivo.
   const toForget = !target.isConnected ? chosen.filter(w => w.state === 'done') : [];
   const toDelete = canDelete && target.isConnected ? chosen.filter(w => w.state === 'done') : [];
   const toEliminate = toRemove.length + toDelete.length + toForget.length;
-  const pendingBytes = useMemo(() => (items ?? []).reduce((n, { w }) => (w.state === 'queued' || w.state === 'copying' ? n + w.length - w.written : n), 0), [items]);
+  const pendingBytes = useMemo(() => (items ?? []).reduce((n, { w }) => (w.state === 'queued' || w.state === 'copying' ? n + w.length : n), 0) - target.copying.reduce((n, c) => n + c.written, 0), [items, target.copying]);
+  // Lo escrito de cada uno de los que se copian, de la foto.
+  const written = useMemo(() => new Map(target.copying.map(c => [c.id, c.written])), [target.copying]);
   // Las filas que se ven, con un margen arriba y abajo.
   const start = Math.max(0, Math.floor(view.top / rowHeight) - overscan);
   const end = Math.min(shown.length, Math.ceil((view.top + view.height) / rowHeight) + overscan);
@@ -221,10 +222,10 @@ export function WorkList({ target, canDelete, onBack, fail }: {
     setSelection([]);
     if (forgetting.length) api.forgetWork(target.id, forgetting).then(() => setTick(t => t + 1)).catch(fail);
     if (removing.length) api.removeWork(target.id, removing).then(() => setTick(t => t + 1)).catch(fail);
-    if (deleting.length) api.deleteEntries(target.id, deleting)
+    if (deleting.length) api.deleteEntries(target.root, deleting)
       .then(r => {
         setTick(t => t + 1);
-        if (!r.running && r.failed.length) fail(new Error(r.failed.length === 1 ? `${r.failed[0].path}: ${r.failed[0].reason}` : `${r.failed.length} sin borrar: ${r.failed[0].reason}`));
+        if (r.failed.length) fail(new Error(r.failed.length === 1 ? `${r.failed[0].path}: ${r.failed[0].reason}` : `${r.failed.length} sin borrar: ${r.failed[0].reason}`));
       })
       .catch(fail);
   };
@@ -239,7 +240,7 @@ export function WorkList({ target, canDelete, onBack, fail }: {
   };
   const cancel = () => {
     setAskCancel(false);
-    api.cancelWork(target.id, canCancel.map(w => w.id)).then(() => { setSelection([]); setTick(t => t + 1); }).catch(fail);
+    api.removeWork(target.id, canCancel.map(w => w.id)).then(() => { setSelection([]); setTick(t => t + 1); }).catch(fail);
   };
 
   return <>
@@ -258,7 +259,7 @@ export function WorkList({ target, canDelete, onBack, fail }: {
       <button className="ib" data-tip="Copiar primero lo seleccionado" aria-label="Copiar primero" disabled={!canFirst.length} onClick={first}><Icon name="up" size={15} /></button>
       <button className="ib danger" data-tip="Cancelar lo seleccionado que falta por copiar" aria-label="Cancelar" disabled={!canCancel.length} onClick={() => setAskCancel(true)}><Icon name="x" size={15} /></button>
       <button className="ib danger" aria-label="Eliminar" disabled={!toEliminate} onClick={() => setAskDelete(true)}
-        data-tip={`Eliminar lo seleccionado:\nlo que falta por copiar, con error, que no cabe o cancelado sale de la lista${canDelete ? '\ny lo ya copiado se borra del dispositivo' : '\n(lo ya copiado no: este dispositivo no deja borrar)'}`}>
+        data-tip={`Eliminar lo seleccionado:\nlo que falta por copiar, con error o que no cabe sale de la lista${canDelete ? '\ny lo ya copiado se borra del dispositivo' : '\n(lo ya copiado no: este dispositivo no deja borrar)'}`}>
         <Icon name="trash" size={15} /></button>
     </header>
 
@@ -281,7 +282,7 @@ export function WorkList({ target, canDelete, onBack, fail }: {
                   setMenu({ x: Math.min(ev.clientX, window.innerWidth - 220), y: Math.min(ev.clientY, window.innerHeight - 120) });
                 }}>
                 <td><div className="ename"><Icon name="file" size={16} /><span className={w.state === 'queued' ? 'mute' : ''} data-tip={w.path}>{w.path}</span></div></td>
-                <td><StateCell w={w} /></td>
+                <td><StateCell w={w} written={written.get(w.id) ?? 0} /></td>
                 <td className="r">{formatBytes(w.length)}</td>
               </tr>
             ))}

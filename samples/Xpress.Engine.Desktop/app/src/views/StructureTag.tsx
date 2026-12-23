@@ -1,9 +1,9 @@
-import type { TargetView } from '../api';
+import type { Target } from '../api';
 import { Icon } from '../icons';
 import type { ViewProps } from '../model';
 
 /** La estructura que se le aplicará a este dispositivo (la de su categoría). */
-export function StructureTag({ t, p, withLabel }: { t: TargetView; p: ViewProps; withLabel?: boolean }) {
+export function StructureTag({ t, p, withLabel }: { t: Target; p: ViewProps; withLabel?: boolean }) {
   const s = p.structureFor?.(t);
   if (!s) return null;
   return (
