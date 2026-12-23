@@ -9496,6 +9496,18 @@
           "both"
         ]
       },
+      "TargetState": {
+        "enum": [
+          "idle",
+          "copy",
+          "queued",
+          "paused",
+          "done",
+          "errors",
+          "cancelled",
+          "off"
+        ]
+      },
       "TargetView": {
         "required": [
           "id",
@@ -9503,6 +9515,7 @@
           "name",
           "alias",
           "kind",
+          "state",
           "isIsolated",
           "isConnected",
           "isPaused",
@@ -9546,6 +9559,9 @@
                 "$ref": "#/components/schemas/DeviceKind"
               }
             ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/TargetState"
           },
           "isIsolated": {
             "type": "boolean"

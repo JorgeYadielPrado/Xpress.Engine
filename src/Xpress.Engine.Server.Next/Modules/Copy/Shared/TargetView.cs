@@ -9,13 +9,14 @@ namespace Xpress.Engine.Server.Next.Modules.Copy.Shared;
 /// <param name="Name">El de su dispositivo, o el de la carpeta.</param>
 /// <param name="Alias">El que se le puso.</param>
 /// <param name="Kind">Qué dispositivo es; no viene si es una carpeta añadida a mano.</param>
+/// <param name="State">Cómo está, en una palabra.</param>
 /// <param name="IsPausing">En pausa, pero aún acaba el fichero que tenía a medias.</param>
 /// <param name="IsSlow">Lleva un rato sin contestar.</param>
 /// <param name="Free">Lo que le queda libre; no viene si no se sabe.</param>
 /// <param name="FreeAfter">Lo que le quedará al acabar.</param>
 /// <param name="SecondsLeft">Lo que le falta; no viene si no se sabe.</param>
 internal sealed record TargetView(
-    int Id, string Root, string Name, string? Alias, DeviceKind? Kind, bool IsIsolated, bool IsConnected, bool IsPaused, bool IsPausing, bool IsSlow, int Priority, double Percent,
+    int Id, string Root, string Name, string? Alias, DeviceKind? Kind, TargetState State, bool IsIsolated, bool IsConnected, bool IsPaused, bool IsPausing, bool IsSlow, int Priority, double Percent,
     TargetView.FileTotals Files, TargetView.SpeedNow Speed, long? Free, long? FreeAfter, long BytesLeft, int? SecondsLeft, TargetView.RamNow Ram, IReadOnlyList<TargetView.CopyingFile> Copying)
 {
     /// <param name="Total">Los que hay y los que faltan.</param>
@@ -31,7 +32,7 @@ internal sealed record TargetView(
     internal sealed record CopyingFile(long Id, string Path, long Written, long Length);
 
     public static TargetView Of(TargetSnapshot t) => new(
-        t.Id.Value, t.Root, DeviceLabels.NameIn(t.Labels, t.Root), t.Alias, DeviceLabels.KindIn(t.Labels), t.Read == ReadMode.Isolated, t.IsConnected, t.IsPaused, t.IsPausing, t.IsSlow, t.Priority, Math.Round(t.Percent, 1),
+        t.Id.Value, t.Root, DeviceLabels.NameIn(t.Labels, t.Root), t.Alias, DeviceLabels.KindIn(t.Labels), TargetStates.StateOf(t), t.Read == ReadMode.Isolated, t.IsConnected, t.IsPaused, t.IsPausing, t.IsSlow, t.Priority, Math.Round(t.Percent, 1),
         new FileTotals(t.Files.FilesDone, t.Files.FilesTotal, t.FilesFailed, t.Endings.Skipped, t.Endings.Cancelled, t.Endings.Recopied, t.Room.NoRoomFiles,
             t.Files.BytesDone, t.Files.BytesTotal, t.Room.NoRoomBytes),
         new SpeedNow(Math.Round(t.Speed.Average), Math.Round(t.Speed.Current), (int)t.Speed.Working.TotalSeconds),
