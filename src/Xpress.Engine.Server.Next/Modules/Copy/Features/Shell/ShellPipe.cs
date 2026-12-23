@@ -17,12 +17,13 @@ internal sealed class ShellPipe(CopyModuleOptions options, ShellRequests request
     {
         if (options.Pipe is not { } name) return;
         List<Task> serving = [];
+        NamedPipeServerStream? next = null;
         while (!stopping.IsCancellationRequested)
         {
             try
             {
-                if (Path.IsPathRooted(name)) Directory.CreateDirectory(Path.GetDirectoryName(name)!);
-                var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                var pipe = next ?? Open(name);
+                next = null;
                 try { await pipe.WaitForConnectionAsync(stopping); }
                 catch
                 {
@@ -30,7 +31,8 @@ internal sealed class ShellPipe(CopyModuleOptions options, ShellRequests request
                     throw;
                 }
                 serving.RemoveAll(s => s.IsCompleted);
-                serving.Add(ServeAsync(pipe, stopping));   // la siguiente shell no espera a esta
+                try { next = Open(name); }   // antes de atender a esta: siempre hay alguien escuchando, y la que llega ahora no se pierde
+                finally { serving.Add(ServeAsync(pipe, stopping)); }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -39,7 +41,14 @@ internal sealed class ShellPipe(CopyModuleOptions options, ShellRequests request
             }
             catch (OperationCanceledException) { break; }
         }
+        if (next is not null) await next.DisposeAsync();
         await Task.WhenAll(serving);
+    }
+
+    private static NamedPipeServerStream Open(string name)
+    {
+        if (Path.IsPathRooted(name)) Directory.CreateDirectory(Path.GetDirectoryName(name)!);
+        return new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
     }
 
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken stopping)

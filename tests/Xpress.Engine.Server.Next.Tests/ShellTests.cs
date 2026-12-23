@@ -32,6 +32,14 @@ public sealed class ShellTests : IDisposable
         Assert.Equal("JSON no válido.", (string)(await SendAsync("{ roto"))["error"]!);
     }
 
+    // Una detrás de otra, sin respiro: ninguna cae en el hueco entre atender a una y volver a escuchar.
+    [Fact]
+    public async Task No_request_in_a_row_is_lost()
+    {
+        await using var server = await TestServer.StartAsync(pipe: _pipe);
+        for (var i = 0; i < 300; i++) Assert.Equal("JSON no válido.", (string)(await SendAsync("{ roto"))["error"]!);
+    }
+
     [Theory]
     [InlineData("tauri://localhost", true)]
     [InlineData("http://localhost:5173", true)]
