@@ -6,6 +6,9 @@ namespace Xpress.Engine.Copy.Next.Core;
 /// </summary>
 internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWork Abandoned, EngineTimings Timings, TimeProvider Time)
 {
+    /// <summary>Para hacer algo pesado en un destino sin que se escriba en él a la vez.</summary>
+    public MomentaryPause Pause { get; } = new(Inbox);
+
     private readonly System.Collections.Concurrent.ConcurrentDictionary<object, Task> _asked = new();
 
     /// <summary>

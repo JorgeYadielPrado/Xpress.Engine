@@ -9,6 +9,7 @@ internal sealed class AlreadyThereWorker(ProbeKit kit, IDevices devices, TimeSpa
 
     private async Task CheckAsync(CheckThere check)
     {
+        using var stopped = await kit.Pause.StopAsync([.. check.Checks.Select(c => c.Target).Distinct()]).ConfigureAwait(false);
         // Cada destino por su lado: uno colgado no deja sin respuesta a los demás.
         var there = await Task.WhenAll(check.Checks.GroupBy(c => c.Target).Select(async g =>
             (await kit.TryAsync(() => Look(devices, [.. g], check.Tolerance), limit).ConfigureAwait(false)).Value ?? [])).ConfigureAwait(false);

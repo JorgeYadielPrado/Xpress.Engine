@@ -26,7 +26,7 @@ internal sealed class TargetChains(BackgroundWork work, IInbox inbox, TimeSpan l
         {
             foreach (var (id, line) in _lines) f.Draft.Of(id).Ram = f.Draft.Of(id).Ram with { InUse = line.Ram.Used };
         });
-        routes.Effect<WhenQuiet>(when => work.Track(TellAsync(Of(when.Target).Hold.Quiet, when.Reached)));
+        routes.Effect<WhenQuiet>(when => work.Track(TellAsync(Task.WhenAll(when.Targets.Select(t => Of(t).Hold.Quiet).ToList()), when.Reached)));
         routes.Effect<ForgetTarget>(forget => _lines.Remove(forget.Target));
     }
 

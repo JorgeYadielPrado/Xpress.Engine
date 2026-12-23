@@ -23,6 +23,12 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
         routes.Fact<TargetReadiness>((f, turn) => Change(f.Target, p => p.WithReadiness(f.Online, f.Marked), turn));
         routes.Fact<ChangeStarted>((f, turn) => Change(f.Target, p => p.WithChange(1), turn));
         routes.Fact<ChangeEnded>((f, turn) => Change(f.Target, p => p.WithChange(-1), turn));
+        routes.Command<StopAMoment>((c, turn) =>
+        {
+            Touch(c.Targets, 1, turn);
+            turn.Run(new WhenQuiet(c.Targets, c.Quiet));
+        });
+        routes.Command<GoOn>((c, turn) => Touch(c.Targets, -1, turn));
         routes.Fact<PhotoTaken>((f, _) =>
         {
             f.Draft.IsPaused = _engine;
@@ -62,6 +68,10 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
         else turn.CancelTimer(new Clock(null));
         Publish([.. targets.All.ToList().Select(t => Set(t.Key, t.Value.Gate.WithEngine(paused), turn, force: false))], turn);
     }
+
+    /// <summary>La pausa interna, de todos a la vez.</summary>
+    private void Touch(IReadOnlyCollection<TargetId> ids, int more, Turn turn) => Publish(
+        [.. ids.Select(id => targets.Find(id) is { } target ? Set(id, target.Gate.WithChange(more), turn, force: false) : null)], turn);
 
     private void Resume(TargetId id, Turn turn)
     {

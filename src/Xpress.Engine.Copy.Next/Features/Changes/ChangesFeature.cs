@@ -20,7 +20,7 @@ internal sealed class ChangesFeature(TargetRegistry targets)
     {
         routes.Fact<TargetWentOffline>((f, turn) => TryAgain(f.Target, turn));   // quien esperaba se entera de que no está
         routes.Fact<TransferEnded>((f, turn) => TryAgain(f.Transfer.TargetId, turn));
-        routes.Fact<ChangeUnderway>((f, turn) => turn.Run(new WhenQuiet(f.Ticket.Target, () => f.Ticket.Reply(null))));
+        routes.Fact<ChangeUnderway>((f, turn) => turn.Run(new WhenQuiet([f.Ticket.Target], () => f.Ticket.Reply(null))));
         routes.Command<StartChange>((c, turn) => Start(c.Ticket, turn));
         routes.Command<EndChange>((c, turn) =>
         {

@@ -74,7 +74,7 @@ internal sealed class PlanningWorker(ProbeKit kit, SourceScanner scanner, int? b
     {
         using var quit = CancellationTokenSource.CreateLinkedTokenSource(closing);
         var token = quit.Token;
-        var running = Task.Run(() => scanner.Scan(scan, scan.Strict ? null : batch, send, token, progress), token);
+        var running = Task.Run(() => scanner.ScanAsync(scan, scan.Strict ? null : batch, send, token, progress), token);
         while (true)
         {
             var before = progress.Beats;
@@ -87,6 +87,7 @@ internal sealed class PlanningWorker(ProbeKit kit, SourceScanner scanner, int? b
             {
                 if (progress.Beats != before) continue;   // tarda, pero avanza
                 await quit.CancelAsync().ConfigureAwait(false);
+                progress.Stopped?.Dispose();   // no va a soltarlos él
                 kit.Abandoned.Track(running);
                 return false;
             }

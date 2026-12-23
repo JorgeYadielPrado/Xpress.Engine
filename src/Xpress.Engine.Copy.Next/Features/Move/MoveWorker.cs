@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Xpress.Engine.Copy.Next.Core;
+using Xpress.Engine.Copy.Next.Features.Targets;
 
 namespace Xpress.Engine.Copy.Next.Features.Move;
 
@@ -7,7 +8,7 @@ namespace Xpress.Engine.Copy.Next.Features.Move;
 /// Lleva la E/S de mover (<see cref="SourceRemover"/>): unos pocos orígenes a la vez y con plazo
 /// (<paramref name="limit"/>). Contesta siempre. Lo que no se puede comprobar no se quita.
 /// </summary>
-internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, TimeSpan limit, CancellationToken closing)
+internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, IVolumes volumes, TimeSpan limit, CancellationToken closing)
 {
     private const int AtOnce = 4;
 
@@ -41,6 +42,16 @@ internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, TimeSpan l
         kit.Inbox.Post(new MovedVerified(verify.Entry, answered && keep is not null ? keep.Keep : ReasonCode.MoveIncomplete));
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _volumes = new(Paths.Comparer);
+
+    /// <summary>Los destinos que están en ese disco.</summary>
+    private async Task<IReadOnlyCollection<TargetId>> OnDiskAsync(string volume)
+    {
+        var roots = await kit.Inbox.AskAsync(new GetRoots()).ConfigureAwait(false);
+        return (await kit.TryAsync(() => roots.Where(r => Paths.Comparer.Equals(_volumes.GetOrAdd(r.Root, volumes.RootOf), volume)).Select(r => r.Target).ToList())
+            .ConfigureAwait(false)).Value ?? [];
+    }
+
     private sealed record Answer(ReasonCode? Keep, string? Detail = null);
 
     private async Task RemoveAsync(RemoveSource remove)
@@ -50,6 +61,8 @@ internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, TimeSpan l
             kit.Inbox.Post(new SourceRemovalDone(remove.Entry, ReasonCode.EngineClosed, null));
             return;
         }
+        // Si en ese disco además se está copiando, espera: es un momento.
+        using var stopped = await kit.Pause.StopAsync(await OnDiskAsync(remove.Source.Volume).ConfigureAwait(false)).ConfigureAwait(false);
         var recycle = remove.Options.Removal == SourceRemoval.Recycle;
         var (answered, done) = await kit.TryAsync(() =>
         {

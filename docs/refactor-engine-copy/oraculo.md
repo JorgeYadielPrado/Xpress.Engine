@@ -860,3 +860,14 @@ empezaba de cero.
 - **Pausa manual:** espera igual, pero si estorba (el lector o la RAM), se corta y se copia entero después. Decisión del usuario.
 - **Quien borra** empieza cuando acaba el trozo que se escribe; una escritura colgada no lo retiene más que `StallTimeout`.
 - Con el parcial esperando se puede cancelar, cerrar, cambiar el origen o irse el disco. `HoldScenarios`, `PauseRulesTests`.
+
+## Una sola cosa pesada por disco (22-12-2026, pedido por el usuario; solo el nuevo)
+
+La pausa interna (`MomentaryPause`) la pide cualquier pieza que vaya a hacer algo pesado en un destino. La escritura espera en su byte y
+sigue; no se ve en la foto y nunca corta un fichero. En discos mecánicos y memorias, las dos cosas a la vez van lentas las dos.
+
+- **Al tirar:** mientras se mira qué hay ya en los destinos (y en la vista previa). Recorrer el origen va antes y no para a nadie.
+- **Espejo, sincronizar y diferencias:** mientras se recorre, se mueve y se borra. **Mover:** al quitar un origen de un disco en el que
+  además se copia. El viejo no para en ninguno de estos.
+- Paran y siguen todos juntos, y durante un segundo el lector los espera: si no, el siguiente fichero se leería otra vez para ellos.
+- Se espera un segundo como mucho a que acabe el trozo en curso; un disco colgado no la retiene. `HoldScenarios`, `MomentaryPauseTests`.

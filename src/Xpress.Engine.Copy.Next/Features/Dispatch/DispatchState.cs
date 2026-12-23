@@ -40,6 +40,9 @@ internal sealed class TargetSlot(TargetConfig config, Func<bool> canStart)
     /// <summary>Copiando un fichero por su cuenta (directa o aislada): no empieza otro.</summary>
     public bool Busy { get; set; }
 
+    /// <summary>Parado por la pausa interna desde hace nada: seguirá en un momento.</summary>
+    public bool IsBrief { get; set; }
+
     /// <summary>Está en una lectura en curso: no entra en otra hasta que acabe.</summary>
     public bool InRead { get; set; }
 
@@ -110,7 +113,7 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     public bool IsTouched(TargetId id) => places.IsTouched(id);
 
     /// <summary>En un momento podrá empezar.</summary>
-    public bool IsAboutToStart(TargetId id) => places.IsAboutToStart(id);
+    public bool IsAboutToStart(TargetId id) => places.IsAboutToStart(id) || Targets[id].IsBrief;
 
     public MemoryProfile Memory { get; set; } = memory;
 

@@ -83,7 +83,7 @@ internal sealed class Composition
         new MemoryFeature(memory).Register(routes);
         new IdleRam().Register(routes);
         var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? SystemDevices.Instance));
-        var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter());
+        var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter(), new MomentaryPause(inbox));
         var targets = new TargetRegistry();
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
@@ -143,7 +143,7 @@ internal sealed class Composition
         var journal = new JournalWorker(probes, store);
         journal.Register(routes);
         new SyncWorker(probes, new SyncDisk(devices), options.StallTimeout, closing.Token).Register(routes);
-        new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), options.StallTimeout, closing.Token).Register(routes);
+        new MoveWorker(probes, new SourceRemover(devices, services.RecycleBin, services.Throttle), volumes, options.StallTimeout, closing.Token).Register(routes);
         var io = new PipelineContext(inbox, chains, tokens, kept, services.Throttle, services.Memory ?? platform, guard, devices, new AttemptErrors(devices), meter, closing.Token);
         new SmallFileWorker(io).Register(routes);
         new IsolatedWorker(io, pages).Register(routes);
@@ -170,7 +170,7 @@ internal sealed class Composition
             Language = language,
             Devices = devices,
             Finder = finder,
-            Preview = new SyncPreview(inbox, scanner, devices, options.CopyEmptyFiles, language),
+            Preview = new SyncPreview(probes, scanner, devices, options.CopyEmptyFiles, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
             Coordinator = new Coordinator(inbox, routes, time, faults.Add),
             Work = work,

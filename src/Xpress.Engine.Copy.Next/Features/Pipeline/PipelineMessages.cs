@@ -60,8 +60,8 @@ internal sealed record MakeWay(TargetId Target, bool Always, bool Keep) : IEffec
 /// <param name="Report">Contestar con <c>WriteFailed</c> cancelado cuando ya no esté.</param>
 internal sealed record DropKept(TransferId Id, bool Report = false) : IEffect;
 
-/// <summary>Avisar cuando en un destino parado ya no se esté escribiendo nada. Un disco colgado no lo retiene más que su plazo.</summary>
-internal sealed record WhenQuiet(TargetId Target, Action Reached) : IEffect;
+/// <summary>Avisar cuando en unos destinos parados ya no se esté escribiendo nada. Un disco colgado no lo retiene más que su plazo.</summary>
+internal sealed record WhenQuiet(IReadOnlyCollection<TargetId> Targets, Action Reached) : IEffect;
 
 /// <summary>
 /// Quien escribía en ese destino se perdió y no va a contestar: lo siguiente no espera por él. Su RAM vuelve si algún día vuelve.

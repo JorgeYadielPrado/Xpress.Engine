@@ -29,6 +29,7 @@ internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, Ca
 
     private async Task RunAsync(SyncTargets sync, CancellationTokenSource stop)
     {
+        using var stopped = await kit.Pause.StopAsync([.. sync.Targets.Select(t => t.Target)]).ConfigureAwait(false);
         var outcomes = await Task.WhenAll(sync.Targets.Select(t => SyncAsync(t, stop.Token))).ConfigureAwait(false);
         _running.TryRemove(sync.Scan, out _);
         kit.Inbox.Post(new TargetsSynced(sync.Scan, outcomes));

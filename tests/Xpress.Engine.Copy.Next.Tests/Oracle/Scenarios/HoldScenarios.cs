@@ -192,6 +192,34 @@ public sealed class HoldScenarios
         }
     }
 
+    // Se tiran más cosas mientras se copia: al comprobar qué hay ya, el disco espera un momento. Ni se corta nada, ni se lee dos veces.
+    [Fact]
+    public async Task Dropping_more_while_copying_checks_without_cutting_or_reading_twice()
+    {
+        using var src = new TempDir("src");
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        for (var i = 0; i < 6; i++) src.File($"Show/{i}.mkv", Big + i, seed: i);
+        for (var i = 0; i < 300; i++) src.File($"Old/{i:000}.bin", 100, seed: i);
+        var io = new Counted(writeMs: 2);
+        await using var engine = Create(io);
+        var (one, two) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
+        await engine.Copy([Path.Combine(src.Path, "Old")], [one, two]).Completion.WaitAsync(Timeout, Ct);
+        var (read, first) = (io.Read, io.Of(one));
+        var job = engine.Copy([Path.Combine(src.Path, "Show")], [one, two]);
+        var more = new List<CopyJob>();
+        for (var i = 0; i < 8; i++)
+        {
+            await Task.Delay(60, Ct);
+            more.Add(engine.Copy([Path.Combine(src.Path, "Old")], [i % 2 == 0 ? one : two]));   // ya están: solo se comprueba
+        }
+        Assert.Equal(12, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        foreach (var again in more) Assert.Equal(300, (await again.Completion.WaitAsync(Timeout, Ct)).Skipped);
+        var total = 6L * Big + 15;
+        Assert.Equal((total, total), (io.Of(one) - first, io.Read - read));
+        Assert.DoesNotContain((await engine.SnapshotAsync()).Targets, t => t.IsPaused);
+    }
+
     // Quien borra empieza cuando ya no se escribe nada; una escritura colgada no lo retiene más que su plazo.
     [Theory]
     [InlineData(false)]

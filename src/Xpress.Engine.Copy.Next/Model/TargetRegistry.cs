@@ -20,6 +20,9 @@ internal interface ITargetPlaces
     /// <summary>Alguien borra o renombra en él: es un momento, y su fichero no se corta por nada.</summary>
     bool IsTouched(TargetId id);
 
+    /// <summary>Solo lo para la pausa interna: sin ella podría empezar.</summary>
+    bool IsBrieflyStopped(TargetId id);
+
     /// <summary>Solo le falta que se acabe de escribir su marca: en un momento podrá empezar.</summary>
     bool IsAboutToStart(TargetId id);
 }
@@ -72,6 +75,8 @@ internal sealed class TargetRegistry : ITargetPlaces, ITargetWork, ITargetConten
     public bool IsHeld(TargetId id) => Find(id) is { Gate.MustHold: true };
 
     public bool IsTouched(TargetId id) => Find(id) is { Gate.Changing: > 0 };
+
+    public bool IsBrieflyStopped(TargetId id) => Find(id) is { Gate: { Changing: > 0 } gate } && (gate with { Changing = 0 }).CanStartFile;
 
     public bool IsAboutToStart(TargetId id) => Find(id) is { Mark.IsWriting: true } target && (target.Gate with { Unmarked = false }).CanStartFile;
 

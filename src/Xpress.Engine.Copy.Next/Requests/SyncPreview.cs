@@ -9,27 +9,29 @@ namespace Xpress.Engine.Copy.Next;
 /// La vista previa de una tirada: qué se borraría, movería y copiaría en cada destino, con las mismas reglas
 /// que la de verdad. Solo lee, y no espera a las tiradas en cola: dice cómo está todo ahora.
 /// </summary>
-internal sealed class SyncPreview(IInbox inbox, SourceScanner scanner, IDevices devices, bool copyEmptyFiles, Language language)
+internal sealed class SyncPreview(ProbeKit kit, SourceScanner scanner, IDevices devices, bool copyEmptyFiles, Language language)
 {
     public async Task<IReadOnlyList<SyncPlan>> PlanAsync(IReadOnlyList<string> paths, IReadOnlyList<TargetId> targets, CopyOptions options, CancellationToken cancel)
     {
-        var views = await inbox.AskAsync(new GetSyncViews(targets)).ConfigureAwait(false);
+        var views = await kit.Inbox.AskAsync(new GetSyncViews(targets)).ConfigureAwait(false);
         var sync = options.Mode != CopyMode.Copy;
-        var (files, order) = await Task.Run(() =>
+        var (files, order) = await Task.Run(async () =>
         {
             ScanTarget[] scanned = [.. views.Select(v => new ScanTarget(v.Target, v.Root, options.StructureFor(v.Target)))];
-            var scan = scanner.Scan(
-                new ScanSources(default, 0, paths, scanned, options.OnlyFiles, options.SkipIdentical || sync, Strict: sync), null, _ => { }, cancel);
+            var scan = await scanner.ScanAsync(
+                new ScanSources(default, 0, paths, scanned, options.OnlyFiles, options.SkipIdentical || sync, Strict: sync), null, _ => { }, cancel).ConfigureAwait(false);
             return ((IReadOnlyList<PlannedFile>)PlanningRules.Decide(scan.Files, targets, options, copyEmptyFiles),
                 PlanningRules.SyncOrderFor(scan.Folders, scan.Failures.Count > 0, scanned, options));
         }, cancel).ConfigureAwait(false);
         if (!sync)
         {
             var policy = RepeatPolicy.Of(options);
-            var checks = await inbox.AskAsync(new PreviewChecks(files, policy)).ConfigureAwait(false);
+            var checks = await kit.Inbox.AskAsync(new PreviewChecks(files, policy)).ConfigureAwait(false);
+            using var stopped = await kit.Pause.StopAsync([.. checks.Select(c => c.Target).Distinct()]).ConfigureAwait(false);
             var there = await Task.Run(() => AlreadyThereWorker.Look(devices, checks, policy.Tolerance).ToHashSet(), cancel).ConfigureAwait(false);
-            files = await inbox.AskAsync(new PreviewSift(files, policy, there)).ConfigureAwait(false);
+            files = await kit.Inbox.AskAsync(new PreviewSift(files, policy, there)).ConfigureAwait(false);
         }
+        using var listing = await kit.Pause.StopAsync(sync ? [.. views.Where(v => v.Online).Select(v => v.Target)] : []).ConfigureAwait(false);
         return await Task.Run<IReadOnlyList<SyncPlan>>(() =>
             [.. views.Select(v => PlanFor(v, [.. files.Where(f => f.Target == v.Target)], order, options.Mode))], cancel).ConfigureAwait(false);
     }

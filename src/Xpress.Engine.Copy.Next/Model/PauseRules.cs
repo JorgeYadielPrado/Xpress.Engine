@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Next;
 /// <param name="Engine">Pausa general del motor.</param>
 /// <param name="Offline">Desconectado: una pausa forzada en el acto, que no se ve como pausa.</param>
 /// <param name="Unmarked">Aún sin su marca de sesión: no empieza nada hasta que quede.</param>
-/// <param name="Changing">Cuántos lo están tocando por fuera (borran, renombran): mientras, no se escribe en él.</param>
+/// <param name="Changing">La pausa interna: cuántos hacen algo en él ahora (comprobar, borrar, renombrar, mover). Mientras, no se escribe.</param>
 internal sealed record PauseRules(bool Now, bool NextFile, bool Engine, bool Offline = false, bool Unmarked = false, int Changing = 0)
 {
     public static PauseRules Running(bool enginePaused, bool unmarked = false) => new(false, false, enginePaused, Unmarked: unmarked);

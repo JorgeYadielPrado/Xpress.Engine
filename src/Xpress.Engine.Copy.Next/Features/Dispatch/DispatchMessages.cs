@@ -23,6 +23,9 @@ internal sealed record ReadEnded(long Read, bool Worked) : IFact;
 /// <summary>Un lector espera a un destino que está parado.</summary>
 internal sealed record InTheWay(TargetId Target) : ICommand;
 
+/// <summary>La pausa interna de esos destinos ya no es un momento: los demás no los esperan más.</summary>
+internal sealed record BriefDue(IReadOnlyList<TargetId> Targets) : ICommand;
+
 /// <summary>Pasó el margen: si sigue parado, deja paso a los demás.</summary>
 /// <param name="ForRam">Lo que falta es la RAM que ocupa.</param>
 internal sealed record MakeWayDue(TargetId Target, bool ForRam) : ICommand;

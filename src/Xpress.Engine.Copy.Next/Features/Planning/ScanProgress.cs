@@ -23,6 +23,9 @@ internal sealed class ScanProgress
     /// <summary>Se vio en un intento anterior de recorrer lo mismo: no se cuenta otra vez.</summary>
     public IReadOnlySet<string> Before { get; init; } = new HashSet<string>();
 
+    /// <summary>Los destinos que se miran, parados mientras tanto. Lo suelta quien recorre o, si se le deja por colgado, quien lo vigila.</summary>
+    public volatile IDisposable? Stopped;
+
     /// <summary>Lo tirado que se está recorriendo.</summary>
     public volatile string? Path;
 

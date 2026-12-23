@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy.Next.Core;
 using Xpress.Engine.Copy.Next.Features.Jobs;
 
 
@@ -10,23 +11,27 @@ internal sealed record Scanned(IReadOnlyList<ScannedFile> Files, IReadOnlyList<S
 /// Recorre lo tirado y mira qué hay ya en los destinos. Solo lee. Lo usan la planificación (en su cola) y la
 /// vista previa.
 /// </summary>
-internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFilter filter)
+internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFilter filter, MomentaryPause pause)
 {
     public string VolumeOf(string path) => volumes.RootOf(path);
 
     /// <param name="batch">Cada cuántos ficheros se entrega un lote a <paramref name="flush"/> (null: todo al final).</param>
     /// <param name="progress">Dónde se apunta lo visto; null, si nadie lo vigila.</param>
-    public Scanned Scan(ScanSources scan, int? batch, Action<IReadOnlyList<ScannedFile>> flush, CancellationToken stop, ScanProgress? progress = null)
+    public async Task<Scanned> ScanAsync(ScanSources scan, int? batch, Action<IReadOnlyList<ScannedFile>> flush, CancellationToken stop, ScanProgress? progress = null)
     {
         progress ??= new ScanProgress();
-        foreach (var file in scan.Fixed ?? []) ScanFixed(file, scan, progress, stop);
+        if (scan.Fixed is { Count: > 0 } items)
+            await WhileStoppedAsync(scan, progress, stop, () =>
+            {
+                foreach (var file in items) ScanFixed(file, scan, progress, stop);
+            }).ConfigureAwait(false);
         // Todo lo tirado, en un solo orden. Una carpeta, por lo que lleva dentro.
         foreach (var thrown in scan.Paths.OrderBy(p => PlaceOf(p, progress), NaturalOrder.Instance))
         {
-            ScanPath(thrown, scan, progress, stop, () =>
+            await ScanPathAsync(thrown, scan, progress, stop, () =>
             {
                 if (batch is { } size && progress.Files.Count >= size) flush(Take(progress));
-            });
+            }).ConfigureAwait(false);
         }
         progress.Path = null;
         return new Scanned(Take(progress), [.. progress.Failures], [.. progress.Folders]);
@@ -60,7 +65,19 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         progress.Done[file.Source] = true;
     }
 
-    private void ScanPath(string thrown, ScanSources scan, ScanProgress progress, CancellationToken stop, Action added)
+    /// <summary>
+    /// Mira en los destinos con la escritura parada en ellos. Solo eso: recorrer el origen, que puede ser largo, va antes y no para a nadie.
+    /// </summary>
+    private async Task WhileStoppedAsync(ScanSources scan, ScanProgress progress, CancellationToken stop, Action look)
+    {
+        List<TargetId> looked = scan.LookAtTargets ? [.. scan.Targets.Where(t => t.Online).Select(t => t.Id)] : [];
+        using var stopped = await pause.StopAsync(looked, progress.Beat).ConfigureAwait(false);
+        progress.Stopped = stopped;
+        stop.ThrowIfCancellationRequested();
+        look();
+    }
+
+    private async Task ScanPathAsync(string thrown, ScanSources scan, ScanProgress progress, CancellationToken stop, Action added)
     {
         progress.Start(thrown);
         var device = devices.At(thrown).Files;
@@ -76,15 +93,18 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         var volume = volumes.RootOf(thrown);
         try
         {
-            foreach (var source in Expand(thrown, isFolder, volume, scan.Strict, progress))
+            List<SourceFile> found = [.. Expand(thrown, isFolder, volume, scan.Strict, progress).Where(s => !progress.Before.Contains(s.FullPath))];
+            await WhileStoppedAsync(scan, progress, stop, () =>
             {
-                if (progress.Before.Contains(source.FullPath)) continue;
-                var placed = scan.Targets.Select(t => Place(t, scan, volume, thrown, isFolder, source, progress)).ToList();
-                stop.ThrowIfCancellationRequested();
-                progress.Files.Enqueue(new ScannedFile(source, placed));
-                progress.SeenHere.Enqueue(source.FullPath);
-                added();
-            }
+                foreach (var source in found)
+                {
+                    var placed = scan.Targets.Select(t => Place(t, scan, volume, thrown, isFolder, source, progress)).ToList();
+                    stop.ThrowIfCancellationRequested();
+                    progress.Files.Enqueue(new ScannedFile(source, placed));
+                    progress.SeenHere.Enqueue(source.FullPath);
+                    added();
+                }
+            }).ConfigureAwait(false);
         }
         catch (Exception e) when (scan.Strict && e is IOException or UnauthorizedAccessException)
         {

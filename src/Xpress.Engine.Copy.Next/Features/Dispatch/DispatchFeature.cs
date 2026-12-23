@@ -101,8 +101,22 @@ internal sealed class DispatchFeature
             }
         });
         routes.Fact<FreeRamChanged>((f, _) => _state.FreeRam = f.Bytes);
+        routes.Command<BriefDue>((c, turn) =>
+        {
+            foreach (var id in c.Targets) if (_state.Targets.TryGetValue(id, out var slot)) slot.IsBrief = false;
+            Dispatch(turn);
+        });
         routes.Fact<TargetGatesChanged>((f, turn) =>
         {
+            // Quien para un momento vuelve enseguida: leer sin él sería leer el fichero otra vez para él.
+            var brief = new List<TargetId>();
+            foreach (var gate in f.Gates)
+            {
+                if (!_state.Targets.TryGetValue(gate.Target, out var slot)) continue;
+                slot.IsBrief = _places.IsBrieflyStopped(gate.Target);
+                if (slot.IsBrief) brief.Add(gate.Target);
+            }
+            if (brief.Count > 0) turn.After(Grace, new BriefDue(brief));
             if (f.Gates.Any(g => g.CanStart)) Dispatch(turn);
         });
         routes.Fact<TransferRequeued>(OnRequeued);
