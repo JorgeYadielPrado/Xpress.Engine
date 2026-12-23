@@ -13,8 +13,8 @@ public sealed partial class MtpTargetDriver
     public TimeSpan BrowseWait { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Lo que esperan crear, renombrar, borrar y buscar a que termine el fichero en curso. Por
-    /// defecto, 30 min (un vídeo grande por USB 2).
+    /// Lo que esperan crear, renombrar, borrar y buscar a que termine el fichero en curso, y lo que
+    /// aguantan que el teléfono diga que está ocupado. Por defecto, 30 min (un vídeo grande por USB 2).
     /// </summary>
     public TimeSpan EditWait { get; init; } = TimeSpan.FromMinutes(30);
 
@@ -51,7 +51,7 @@ public sealed partial class MtpTargetDriver
     public IReadOnlyList<TargetEntry>? List(string folder, bool recursive = false, bool hidden = false)
     {
         var where = Need();
-        using var lease = _phone.Enter(where.PnpId, EditWait);
+        using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         return ListWith(lease, where, folder, recursive);
     }
 
@@ -61,7 +61,7 @@ public sealed partial class MtpTargetDriver
         // La raíz siempre está: no hace falta coger el teléfono (ni esperar a que termine un fichero).
         if (path.Length == 0) return new TargetEntry("", true, 0, DateTime.MinValue);
         var where = Need();
-        using var lease = _phone.Enter(where.PnpId, EditWait);
+        using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         var (folderPath, name) = Split(path);
         var folder = lease.Folder(where.StorageId, folderPath, create: false);
         return folder is not null && lease.List(folder).TryGetValue(name, out var entry) && Shown(entry) ? ToEntry(folderPath, entry) : null;
@@ -75,20 +75,20 @@ public sealed partial class MtpTargetDriver
     public void CreateFolder(string path)
     {
         var where = Need();
-        using var lease = _phone.Enter(where.PnpId, EditWait);
+        using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         var (folderPath, name) = Split(path);
         var parent = lease.Folder(where.StorageId, folderPath, create: false)
             ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, folderPath);
         if (lease.List(parent).ContainsKey(name)) throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, name);
         string id;
-        try { id = lease.Run(s => s.CreateFolder(parent, name), EditWait); }
+        try { id = lease.Run(s => s.CreateFolder(parent, name)); }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneCreateFailed, name, e.Message);
         }
         // Nunca se da por creada una carpeta que el teléfono no enseña: se le pregunta por ella sola, no
         // se vuelve a leer la carpeta de arriba entera (con miles de fotos, tarda).
-        var made = lease.Run(s => s.Entry(id), EditWait);
+        var made = lease.Run(s => s.Entry(id));
         if (made is not { IsFolder: true })
             throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneFolderNotCreated, name);
         lease.Added(parent, made);
@@ -103,7 +103,7 @@ public sealed partial class MtpTargetDriver
         // MTP renombra; mover a otra carpeta sería copiar y borrar.
         if (!string.Equals(fromFolder, toFolder, StringComparison.OrdinalIgnoreCase))
             throw EngineErrors.Message(m => new NotSupportedException(m), MessageCode.PhoneRenameSameFolder);
-        using var lease = _phone.Enter(where.PnpId, EditWait);
+        using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         var parent = lease.Folder(where.StorageId, fromFolder, create: false)
             ?? throw EngineErrors.Reason(m => new DirectoryNotFoundException(m), ReasonCode.PhoneFolderMissing, fromFolder);
         var entries = lease.List(parent);
@@ -111,7 +111,7 @@ public sealed partial class MtpTargetDriver
         // Solo cambia mayúsculas: es el mismo; si no, no se pisa a otro.
         if (!string.Equals(fromName, toName, StringComparison.OrdinalIgnoreCase) && entries.ContainsKey(toName))
             throw EngineErrors.Reason(m => new IOException(m), ReasonCode.PhoneNameTaken, toName);
-        try { lease.Run(s => s.Rename(entry.Id, toName), EditWait); }
+        try { lease.Run(s => s.Rename(entry.Id, toName)); }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             throw EngineErrors.Reason(m => new IOException(m, e), ReasonCode.PhoneRenameFailed, fromName, e.Message);
@@ -126,7 +126,7 @@ public sealed partial class MtpTargetDriver
     {
         if (path.Length == 0) throw EngineErrors.Message(m => new InvalidOperationException(m), MessageCode.PhoneRootNotDeletable);
         var where = Need();
-        using var lease = _phone.Enter(where.PnpId, EditWait);
+        using var lease = _phone.Enter(where.PnpId, EditWait, EditWait);
         // Hay teléfonos que a veces dicen que no, o que sí y no lo borran: se vuelve a probar unas veces,
         // con una pausa corta, antes de darlo por fallido.
         for (var attempt = 1; ; attempt++)
@@ -160,7 +160,7 @@ public sealed partial class MtpTargetDriver
         if (!lease.List(parent).TryGetValue(name, out var entry)) return;   // ya no está
         try
         {
-            try { lease.Run(s => s.Delete(entry.Id), EditWait); }   // con lo de dentro (DeleteWithRecursion)
+            try { lease.Run(s => s.Delete(entry.Id)); }   // con lo de dentro (DeleteWithRecursion)
             catch (Exception e) when (entry.IsFolder && IsDeviceError(e) && !MtpPhone.IsBusy(e))
             {
                 // Hay teléfonos que no borran una carpeta con cosas dentro: se vacía y se vuelve a probar.
@@ -168,7 +168,7 @@ public sealed partial class MtpTargetDriver
             if (entry.IsFolder && StillThere())
             {
                 DeleteInside(lease, entry.Id);
-                lease.Run(s => s.Delete(entry.Id), EditWait);
+                lease.Run(s => s.Delete(entry.Id));
             }
         }
         catch (System.Runtime.InteropServices.COMException e)
@@ -197,7 +197,7 @@ public sealed partial class MtpTargetDriver
         foreach (var child in lease.List(folderId).Values.ToList())
         {
             if (child.IsFolder) DeleteInside(lease, child.Id);
-            lease.Run(s => s.Delete(child.Id), EditWait);
+            lease.Run(s => s.Delete(child.Id));
         }
         lease.Forget(folderId);
     }

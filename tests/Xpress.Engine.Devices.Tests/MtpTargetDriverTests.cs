@@ -295,6 +295,24 @@ public sealed class MtpTargetDriverTests
         Assert.Null(browser.Entry("Show"));
     }
 
+    // Tras crear una carpeta el teléfono puede estar un rato ocupado: mirar aguanta lo mismo que borrar.
+    [Fact]
+    public void A_busy_phone_does_not_fail_what_the_user_asks_when_it_looks_first()
+    {
+        const int Many = 7;   // más de lo que aguanta una operación normal
+        var phone = new FakeMtpPhone();
+        var (_, driver) = Connect(phone);
+        var browser = Assert.IsAssignableFrom<ITargetBrowser>(driver);
+        phone.Put("Fotos/a.jpg", [1]);
+        browser.CreateFolder("Show");
+        phone.BusyReads = Many;
+        browser.Delete("Show");
+        Assert.Equal(0, phone.BusyReads);
+        phone.BusyReads = Many;
+        Assert.Single(browser.List("Fotos", recursive: false, hidden: false)!);   // aún no se había mirado
+        Assert.Equal(0, phone.BusyReads);
+    }
+
     [Fact]
     public async Task A_file_already_on_the_phone_is_replaced_by_the_new_copy()
     {

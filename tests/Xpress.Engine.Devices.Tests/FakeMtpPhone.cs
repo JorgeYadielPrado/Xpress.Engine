@@ -64,6 +64,9 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Cuántas veces más contestará «ocupado» al borrar.</summary>
     public int BusyDeletes { get; set; }
 
+    /// <summary>Las próximas veces que se mire una carpeta contesta «ocupado».</summary>
+    public int BusyReads { get; set; }
+
     /// <summary>Como algunos teléfonos: no borra una carpeta con cosas dentro (contesta S_FALSE).</summary>
     public bool NoRecursiveDelete { get; set; }
 
@@ -206,6 +209,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         {
             // Un teléfono real tarda en listar: mientras, está ocupado (con el candado del falso cogido).
             if (phone.ListDelay > TimeSpan.Zero) Thread.Sleep(phone.ListDelay);
+            if (phone.BusyReads > 0)
+            {
+                phone.BusyReads--;
+                throw Busy();
+            }
             if (parentId != StorageId) Interlocked.Increment(ref phone._folderLists);
             if (phone.ComListFailures > 0)
             {

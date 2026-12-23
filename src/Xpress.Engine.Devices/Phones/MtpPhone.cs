@@ -128,12 +128,15 @@ internal sealed class MtpPhone(IMtpConnector connector)
         return new Lease(this, pnpId);
     }
 
-    /// <summary>Lo mismo, sin esperar más de <paramref name="timeout"/> (las sondas).</summary>
-    public Lease Enter(string pnpId, TimeSpan timeout)
+    /// <summary>
+    /// Lo mismo, sin esperar más de <paramref name="timeout"/> (las sondas). Con <paramref name="patience"/>, después
+    /// aguanta eso el «ocupado» del propio teléfono (<see cref="Lease.Patience"/>).
+    /// </summary>
+    public Lease Enter(string pnpId, TimeSpan timeout, TimeSpan? patience = null)
     {
         // Ocupado: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
         if (!Wait(timeout)) throw EngineErrors.Reason(ReasonCode.DeviceBusy);
-        return new Lease(this, pnpId);
+        return new Lease(this, pnpId) { Patience = patience };
     }
 
     /// <summary>«Ocupado» de WPD (ERROR_BUSY, 0x800700AA): otro está usando el teléfono ahora.</summary>
@@ -155,6 +158,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
     private const int BusyAttempts = 5;
     private static readonly TimeSpan BusyPause = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan LongestBusyPause = TimeSpan.FromSeconds(1);
 
     /// <summary>Lo coge solo si está libre ahora mismo; si no, null (está copiando).</summary>
     public Lease? TryEnter(string pnpId) => _gate.Wait(0) ? new Lease(this, pnpId) : null;
@@ -199,44 +203,32 @@ internal sealed class MtpPhone(IMtpConnector connector)
         }
 
         /// <summary>
+        /// Lo que aguanta el «ocupado» del teléfono en todo lo que se haga con él cogido, mirar incluido. Lo que pide el usuario
+        /// (crear, borrar) no falla porque el teléfono esté un rato atareado: tras crear o borrar, Android vuelve a mirar su
+        /// almacenamiento. Null: unos pocos intentos.
+        /// </summary>
+        public TimeSpan? Patience { get; init; }
+
+        /// <summary>
         /// Hace una operación que se puede repetir (mirar, crear carpeta, abrir subida, renombrar,
         /// borrar, leer). Si el teléfono contesta «ocupado» (otro programa lo está usando), espera un
-        /// poco y la repite unas veces antes de darla por fallida.
+        /// poco y la repite antes de darla por fallida: hasta <see cref="Patience"/>.
         /// </summary>
         public T Run<T>(Func<IMtpSession, T> operation)
         {
+            var until = DateTime.UtcNow + Patience;
             for (var attempt = 1; ; attempt++)
             {
                 try { return Once(operation); }
-                catch (Exception e) when (IsBusy(e) && attempt < BusyAttempts)
+                catch (Exception e) when (IsBusy(e) && (until is { } limit ? DateTime.UtcNow < limit : attempt < BusyAttempts))
                 {
-                    Thread.Sleep(BusyPause * attempt);   // breve: el otro suelta el teléfono enseguida
+                    var pause = BusyPause * attempt;
+                    Thread.Sleep(pause < LongestBusyPause ? pause : LongestBusyPause);
                 }
             }
         }
 
         public void Run(Action<IMtpSession> operation) => Run(s => { operation(s); return true; });
-
-        /// <summary>
-        /// Como <see cref="Run{T}(Func{IMtpSession, T})"/>, pero aguanta el «ocupado» hasta
-        /// <paramref name="patience"/>: lo que pide el usuario (borrar desde el explorador) no falla porque
-        /// el teléfono esté un rato atareado (tras borrar mucho, Android vuelve a mirar su almacenamiento).
-        /// </summary>
-        public void Run(Action<IMtpSession> operation, TimeSpan patience) => Run(s => { operation(s); return true; }, patience);
-
-        /// <inheritdoc cref="Run(Action{IMtpSession}, TimeSpan)"/>
-        public T Run<T>(Func<IMtpSession, T> operation, TimeSpan patience)
-        {
-            var until = DateTime.UtcNow + patience;
-            for (var attempt = 1; ; attempt++)
-            {
-                try { return Once(operation); }
-                catch (Exception e) when (IsBusy(e) && DateTime.UtcNow < until)
-                {
-                    Thread.Sleep(TimeSpan.FromTicks(Math.Min((BusyPause * attempt).Ticks, TimeSpan.FromSeconds(1).Ticks)));
-                }
-            }
-        }
 
         /// <summary>
         /// Hace una operación una sola vez, con plazo: las de una subida en curso (escribir, confirmar,

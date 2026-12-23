@@ -259,7 +259,7 @@
             <summary>How long viewing a folder waits for the phone to finish a short operation (a probe, another folder). If it is uploading a file, it does not wait: it shows the last thing it saw. Default: 5 s.</summary>
         </member>
         <member name="P:Xpress.Engine.Devices.MtpTargetDriver.EditWait">
-            <summary>How long create, rename, delete and search wait for the current file to finish. Default: 30 min (a large video over USB 2).</summary>
+            <summary>How long create, rename, delete and search wait for the current file to finish, and how long they put up with the phone saying it is busy. Default: 30 min (a large video over USB 2).</summary>
         </member>
         <member name="P:Xpress.Engine.Devices.MtpTargetDriver.ChecksNames">
             <summary>Create and rename check the name with the phone already taken: nobody asks first.</summary>
