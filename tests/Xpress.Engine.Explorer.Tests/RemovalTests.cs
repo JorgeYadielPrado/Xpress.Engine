@@ -1,3 +1,4 @@
+using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
@@ -17,9 +18,9 @@ public sealed class RemovalTests
         return In(src.Path, "Show");
     }
 
-    /// <summary>Lo que hay, sin la marca de la sesión.</summary>
+    /// <summary>Lo que hay, sin la marca de la sesión, tampoco a medio escribir.</summary>
     private static string Left(string folder) => string.Join(' ', Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories)
-        .Select(e => Path.GetRelativePath(folder, e).Replace('\\', '/')).Where(e => e != Assertions.SessionMarker).Order(StringComparer.Ordinal));
+        .Select(e => Path.GetRelativePath(folder, e).Replace('\\', '/')).Where(e => !Paths.IsMarker(e)).Order(StringComparer.Ordinal));
 
     [Fact]
     public async Task What_was_thrown_goes_away_with_its_folders_and_can_be_thrown_again()

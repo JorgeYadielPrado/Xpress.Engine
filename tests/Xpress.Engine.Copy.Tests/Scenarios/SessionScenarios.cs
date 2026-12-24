@@ -61,10 +61,11 @@ public sealed class SessionScenarios
         engine.Copy([show], targets, setup);
         await WaitUntilAsync(() =>
         {
-            if (File.Exists(journal))
+            try
             {
                 File.Copy(journal, cut, overwrite: true);
             }
+            catch (IOException) { }   // aún no está, o Windows lo está cambiando por el nuevo: se mira otra vez
 
             return Task.FromResult(engine.ReadJournal(cut) is { } s && s.Delivered >= done);
         }, "el diario recoge lo entregado");
