@@ -32,7 +32,11 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         {
             cancel.ThrowIfCancellationRequested();
             var isHere = Paths.Comparer.Equals(FilePath.Parent(path), folder);
-            if (isHere && options.Move) continue;   // ya está donde se quiere
+            if (isHere && options.Move)
+            {
+                continue;   // ya está donde se quiere
+            }
+
             if (await devices.Of(path).CheckAsync(path).ConfigureAwait(false) is not { } item)
             {
                 tally.Expect(1);
@@ -45,22 +49,35 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
                 NotPasted(item, refusal);
                 continue;
             }
-            if (isHere || options.Existing == Existing.KeepBoth || !names.IsTaken(name)) Put(item, FilePath.Join(folder, names.Take(name, item.IsFolder)), null);
-            else Put(item, FilePath.Join(folder, name), Find(there, name));
+            if (isHere || options.Existing == Existing.KeepBoth || !names.IsTaken(name))
+            {
+                Put(item, FilePath.Join(folder, names.Take(name, item.IsFolder)), null);
+            }
+            else
+            {
+                Put(item, FilePath.Join(folder, name), Find(there, name));
+            }
         }
         while (open.TryDequeue(out var next))
         {
             cancel.ThrowIfCancellationRequested();
             plan.SourceFolders.Add(next.Folder);
             IReadOnlyList<Item> inside;
-            try { inside = await devices.Of(next.Folder.Path).ListAsync(next.Folder.Path).ConfigureAwait(false) ?? []; }
+            try
+            {
+                inside = await devices.Of(next.Folder.Path).ListAsync(next.Folder.Path).ConfigureAwait(false) ?? [];
+            }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException and not NoAnswerException)
             {
                 tally.Expect(1);
                 tally.Failed(next.Folder.Path, e.Message, files: 1);   // esa no; las demás sí
                 continue;
             }
-            if (inside.Count == 0 && next.IsNew) plan.EmptyFolders.Add(next.To);
+            if (inside.Count == 0 && next.IsNew)
+            {
+                plan.EmptyFolders.Add(next.To);
+            }
+
             var already = next.IsNew ? [] : await ThereAsync(next.To).ConfigureAwait(false);
             foreach (var item in inside.Where(i => !Paths.IsEngineFile(i.Path)))
             {
@@ -75,11 +92,26 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         void Put(Item item, string to, Item? already)
         {
             var joins = item is { IsFolder: true, IsLink: false };
-            if (joins && already is { IsFolder: true, IsLink: false }) open.Enqueue((item, to, false));
-            else if (already is not null && options.Existing == Existing.Skip) tally.Skipped();
-            else if (already is { } other && (item.IsFolder || other.IsFolder)) NotPasted(item, TextKey.AlreadyExists);
-            else if (joins && !whole) open.Enqueue((item, to, true));
-            else if (item is { IsFolder: true, IsLink: true } && !whole) NotPasted(item, TextKey.LinkNotCopied);
+            if (joins && already is { IsFolder: true, IsLink: false })
+            {
+                open.Enqueue((item, to, false));
+            }
+            else if (already is not null && options.Existing == Existing.Skip)
+            {
+                tally.Skipped();
+            }
+            else if (already is { } other && (item.IsFolder || other.IsFolder))
+            {
+                NotPasted(item, TextKey.AlreadyExists);
+            }
+            else if (joins && !whole)
+            {
+                open.Enqueue((item, to, true));
+            }
+            else if (item is { IsFolder: true, IsLink: true } && !whole)
+            {
+                NotPasted(item, TextKey.LinkNotCopied);
+            }
             else
             {
                 plan.Pieces.Add((item, to));
@@ -103,8 +135,13 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         List<Clash> clashes = [];
         var there = await ThereAsync(folder).ConfigureAwait(false);
         foreach (var path in sources.Where(p => !Paths.Comparer.Equals(FilePath.Parent(p), folder)))
+        {
             if (there.TryGetValue(Paths.Fold(FilePath.Name(path)), out var other) && await devices.Of(path).CheckAsync(path).ConfigureAwait(false) is { } item)
+            {
                 clashes.Add(new Clash(ToEntry(item), ToEntry(other)));
+            }
+        }
+
         return clashes;
 
         static Entry ToEntry(Item i) => new(i.Path, i.IsFolder, i.Length, i.LastWriteUtc, i.IsHidden);
@@ -116,11 +153,27 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await devices.Of(folder).Edits.CreatedAsync(folder).ConfigureAwait(false);
         var items = await devices.Of(folder).ListAsync(folder).ConfigureAwait(false);
-        if (items is null && !coming.IsComing) throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
+        if (items is null && !coming.IsComing)
+        {
+            throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
+        }
+
         var there = new Dictionary<string, Item>(Paths.Comparer);
-        foreach (var file in coming.Files.Where(f => f.IsLive)) there[NameOf(file.Path)] = new Item(file.Path, false, file.Length, default, false);
-        foreach (var sub in coming.Folders.Where(f => f.Pending > 0)) there[Paths.Fold(sub.Name)] = new Item(FilePath.Join(folder, sub.Name), true, 0, default, false);
-        foreach (var item in items ?? []) there[NameOf(item.Path)] = item;
+        foreach (var file in coming.Files.Where(f => f.IsLive))
+        {
+            there[NameOf(file.Path)] = new Item(file.Path, false, file.Length, default, false);
+        }
+
+        foreach (var sub in coming.Folders.Where(f => f.Pending > 0))
+        {
+            there[Paths.Fold(sub.Name)] = new Item(FilePath.Join(folder, sub.Name), true, 0, default, false);
+        }
+
+        foreach (var item in items ?? [])
+        {
+            there[NameOf(item.Path)] = item;
+        }
+
         return there;
 
         static string NameOf(string path) => Paths.Fold(FilePath.Name(path));

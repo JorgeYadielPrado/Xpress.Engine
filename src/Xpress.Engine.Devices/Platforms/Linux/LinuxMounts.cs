@@ -14,7 +14,10 @@ internal static class LinuxMounts
     /// <summary>Vacío si no se puede leer.</summary>
     public static IReadOnlyList<LinuxMount> Read(string path = File)
     {
-        try { return [.. Parse(System.IO.File.ReadLines(path))]; }
+        try
+        {
+            return [.. Parse(System.IO.File.ReadLines(path))];
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 

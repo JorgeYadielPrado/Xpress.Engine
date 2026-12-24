@@ -10,7 +10,7 @@ namespace Xpress.Engine.Copy.Features.Move;
 /// </summary>
 internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, IVolumes volumes, TimeSpan limit, CancellationToken closing)
 {
-    private const int AtOnce = 4;
+    private const int _atOnce = 4;
 
     private readonly Channel<Func<Task>> _queue = Channel.CreateUnbounded<Func<Task>>();
 
@@ -18,7 +18,10 @@ internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, IVolumes v
     {
         routes.Effect<VerifyMoved>(verify => _queue.Writer.TryWrite(() => VerifyAsync(verify)));
         routes.Effect<RemoveSource>(remove => _queue.Writer.TryWrite(() => RemoveAsync(remove)));
-        for (var i = 0; i < AtOnce; i++) kit.Work.Track(RunAsync());
+        for (var i = 0; i < _atOnce; i++)
+        {
+            kit.Work.Track(RunAsync());
+        }
     }
 
     private async Task RunAsync()
@@ -26,7 +29,10 @@ internal sealed class MoveWorker(ProbeKit kit, SourceRemover sources, IVolumes v
         await Task.Yield();   // fuera del hilo del coordinador
         try
         {
-            await foreach (var next in _queue.Reader.ReadAllAsync(closing).ConfigureAwait(false)) await next().ConfigureAwait(false);
+            await foreach (var next in _queue.Reader.ReadAllAsync(closing).ConfigureAwait(false))
+            {
+                await next().ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (closing.IsCancellationRequested)
         {

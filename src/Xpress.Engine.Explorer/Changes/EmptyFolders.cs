@@ -16,7 +16,10 @@ internal sealed class EmptyFolders(CopyGuard guard)
             try
             {
                 // Con permiso del motor: puede que aún vaya a llegar algo a ella, o que sea la de un destino.
-                await using (await guard.AskAsync([folder], cancel).ConfigureAwait(false)) await RemoveIfEmptyAsync(device, folder).ConfigureAwait(false);
+                await using (await guard.AskAsync([folder], cancel).ConfigureAwait(false))
+                {
+                    await RemoveIfEmptyAsync(device, folder).ConfigureAwait(false);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
@@ -27,9 +30,21 @@ internal sealed class EmptyFolders(CopyGuard guard)
 
     private static async Task RemoveIfEmptyAsync(Device device, string folder)
     {
-        if (await device.CheckAsync(folder).ConfigureAwait(false) is not { IsFolder: true, IsLink: false } item) return;
-        if (await device.ListAsync(folder).ConfigureAwait(false) is not { } inside || inside.Any(i => i.IsFolder || !IsJunk(i))) return;
-        foreach (var junk in inside) await device.DeleteAsync(junk).ConfigureAwait(false);
+        if (await device.CheckAsync(folder).ConfigureAwait(false) is not { IsFolder: true, IsLink: false } item)
+        {
+            return;
+        }
+
+        if (await device.ListAsync(folder).ConfigureAwait(false) is not { } inside || inside.Any(i => i.IsFolder || !IsJunk(i)))
+        {
+            return;
+        }
+
+        foreach (var junk in inside)
+        {
+            await device.DeleteAsync(junk).ConfigureAwait(false);
+        }
+
         await device.DeleteAsync(item).ConfigureAwait(false);
     }
 
@@ -37,9 +52,17 @@ internal sealed class EmptyFolders(CopyGuard guard)
     {
         var folders = new HashSet<string>(Paths.Comparer);
         foreach (var path in deleted)
+        {
             for (var folder = FilePath.Parent(path); folder is not null && FilePath.IsIn(upTo, folder) && !Paths.Comparer.Equals(upTo, folder);
                  folder = FilePath.Parent(folder))
-                if (!folders.Add(folder)) break;   // ya se subió por aquí
+            {
+                if (!folders.Add(folder))
+                {
+                    break;   // ya se subió por aquí
+                }
+            }
+        }
+
         return folders.OrderByDescending(f => f.Length);
     }
 

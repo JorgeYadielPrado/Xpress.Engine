@@ -16,9 +16,16 @@ internal sealed class DeviceCalls(TimeSpan limit, TimeSpan patience)
 
     private async Task<T> AskAsync<T>(Func<T> question, TimeSpan wait)
     {
-        if (Volatile.Read(ref _unanswered) is { IsCompleted: false }) throw NoAnswer();
+        if (Volatile.Read(ref _unanswered) is { IsCompleted: false })
+        {
+            throw NoAnswer();
+        }
+
         var answer = Task.Run(question);
-        try { return await answer.WaitAsync(wait).ConfigureAwait(false); }
+        try
+        {
+            return await answer.WaitAsync(wait).ConfigureAwait(false);
+        }
         catch (TimeoutException) when (!answer.IsCompleted)
         {
             Volatile.Write(ref _unanswered, answer);

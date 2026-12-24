@@ -18,7 +18,11 @@ internal sealed class DeletePaths : IEndpoint
 
     private static Task<Result<OperationStarted>> HandleAsync(Request request, FileExplorer explorer, SeenDevices devices, RunningOperations operations)
     {
-        if (devices.RefusesDelete(request.Paths) is { } refused) return Task.FromResult<Result<OperationStarted>>(refused);
+        if (devices.RefusesDelete(request.Paths) is { } refused)
+        {
+            return Task.FromResult<Result<OperationStarted>>(refused);
+        }
+
         return Task.FromResult<Result<OperationStarted>>(operations.Add(explorer.Delete(request.Paths, new DeleteOptions { ToTrash = request.ToTrash })));
     }
 }

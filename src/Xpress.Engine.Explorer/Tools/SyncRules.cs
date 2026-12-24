@@ -7,10 +7,22 @@ internal static class SyncRules
 {
     public static DifferenceKind Kind(Item left, Item right, CompareOptions options)
     {
-        if (left.IsFolder != right.IsFolder) return DifferenceKind.Clash;
-        if (left.IsFolder) return DifferenceKind.Same;
+        if (left.IsFolder != right.IsFolder)
+        {
+            return DifferenceKind.Clash;
+        }
+
+        if (left.IsFolder)
+        {
+            return DifferenceKind.Same;
+        }
+
         var apart = left.LastWriteUtc - right.LastWriteUtc;
-        if (options.IgnoreDates || apart.Duration() <= options.Tolerance) return left.Length == right.Length ? DifferenceKind.Same : DifferenceKind.Different;
+        if (options.IgnoreDates || apart.Duration() <= options.Tolerance)
+        {
+            return left.Length == right.Length ? DifferenceKind.Same : DifferenceKind.Different;
+        }
+
         return apart > TimeSpan.Zero ? DifferenceKind.LeftNewer : DifferenceKind.RightNewer;
     }
 

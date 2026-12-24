@@ -14,7 +14,10 @@ public sealed class NetworkShareTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_dir, recursive: true); }
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* temporal */ }
     }
 
@@ -25,7 +28,11 @@ public sealed class NetworkShareTests : IDisposable
         while (true)
         {
             var list = provider.List();
-            if (done(list)) return list;
+            if (done(list))
+            {
+                return list;
+            }
+
             Assert.True(DateTime.UtcNow < deadline, "La lista no llegó al estado esperado.");
             await Task.Delay(20, TestContext.Current.CancellationToken);
         }

@@ -28,7 +28,9 @@ internal static class TestDisk
     public static void MustBeTemporary(string path)
     {
         if (!FilePath.IsIn(Path.TrimEndingDirectorySeparator(Path.GetTempPath()), path) || Path.GetFullPath(path) != path)
+        {
             throw new InvalidOperationException($"Una prueba quiso tocar {path}");
+        }
     }
 
     private sealed class TestEditorOf(IFileEditor disk, TestEditor says) : IFileEditor

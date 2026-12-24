@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Xpress.Engine.Devices. Inglés (cultura neutra). Cada clave existe en los dos ficheros con los mismos marcadores {n} (lo comprueba LocalizationTests). -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="ToolsMissing" xml:space="preserve"><value>Falta FFmpeg: sin él no se puede convertir nada.</value></data>
+  <data name="SourceMissing" xml:space="preserve"><value>El fichero ya no está.</value></data>
+  <data name="NotMedia" xml:space="preserve"><value>No es un vídeo ni un audio, o está roto.</value></data>
+  <data name="NoVideo" xml:space="preserve"><value>No tiene imagen.</value></data>
+  <data name="NoAudio" xml:space="preserve"><value>No tiene sonido.</value></data>
+  <data name="NoSubtitles" xml:space="preserve"><value>No tiene subtítulos de texto.</value></data>
+  <data name="TrackMissing" xml:space="preserve"><value>Esa pista no está en el fichero.</value></data>
+  <data name="CodecNotInFormat" xml:space="preserve"><value>Ese formato no admite ese códec.</value></data>
+  <data name="WatermarkMissing" xml:space="preserve"><value>La imagen de la marca no está.</value></data>
+  <data name="OutputExists" xml:space="preserve"><value>Ya hay un fichero con ese nombre.</value></data>
+  <data name="OutputIsSource" xml:space="preserve"><value>Se escribiría encima del original.</value></data>
+  <data name="OutputTaken" xml:space="preserve"><value>Otro trabajo ya va a escribir ese fichero.</value></data>
+  <data name="OutputNotWritable" xml:space="preserve"><value>No se pudo escribir el resultado ahí.</value></data>
+  <data name="NoRoom" xml:space="preserve"><value>No cabe en el disco.</value></data>
+  <data name="Stalled" xml:space="preserve"><value>Dejó de avanzar. Puede que el disco no conteste.</value></data>
+  <data name="ToolFailed" xml:space="preserve"><value>FFmpeg no pudo convertirlo.</value></data>
+  <data name="Incomplete" xml:space="preserve"><value>El resultado dura menos que el original y se descartó. Puede que el original esté cortado.</value></data>
+  <data name="TracksLost" xml:space="preserve"><value>Al resultado le falta la imagen o el sonido y se descartó.</value></data>
+  <data name="Unexpected" xml:space="preserve"><value>Algo salió mal.</value></data>
+</root>

@@ -3,7 +3,7 @@ namespace Xpress.Engine.Observer;
 /// <summary>Una carpeta que se observa, hasta que se cierra. Solo escucha al sistema: no lee ni recorre nada.</summary>
 internal sealed class Observation : IDisposable
 {
-    private const int Buffer = 64 * 1024;   // el mayor que admite un recurso de red en Windows
+    private const int _buffer = 64 * 1024;   // el mayor que admite un recurso de red en Windows
 
     private readonly Action<Change> _tell;
     private readonly Func<string, bool> _ignores;
@@ -27,7 +27,16 @@ internal sealed class Observation : IDisposable
     public Task<bool> Started => _started.Task;
 
     /// <summary>Se está escuchando. Deja de estarlo si el dispositivo se va.</summary>
-    public bool IsListening { get { lock (_sync) return _watcher is not null; } }
+    public bool IsListening
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _watcher is not null;
+            }
+        }
+    }
 
     /// <summary>Ahí no se pudo escuchar nunca: insistir no sirve hasta que algo cambie.</summary>
     public bool IsRefused { get; private set; }
@@ -41,7 +50,7 @@ internal sealed class Observation : IDisposable
             {
                 IncludeSubdirectories = IsDeep,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite,
-                InternalBufferSize = Buffer,
+                InternalBufferSize = _buffer,
             };
             watcher.Created += (_, e) => Tell(ChangeKind.Appeared, e.Name);
             watcher.Changed += (_, e) => Tell(ChangeKind.Changed, e.Name);
@@ -51,7 +60,10 @@ internal sealed class Observation : IDisposable
             watcher.EnableRaisingEvents = true;
             lock (_sync)
             {
-                if (!_closed) (_watcher, watcher) = (watcher, null);
+                if (!_closed)
+                {
+                    (_watcher, watcher) = (watcher, null);
+                }
             }
         }
         catch (Exception)
@@ -65,15 +77,27 @@ internal sealed class Observation : IDisposable
 
     private void Tell(ChangeKind kind, string? name)
     {
-        if (IsCounted(name)) _tell(new Change(Folder, kind, Path.Combine(Folder, name!)));
+        if (IsCounted(name))
+        {
+            _tell(new Change(Folder, kind, Path.Combine(Folder, name!)));
+        }
     }
 
     /// <summary>Muchos programas guardan con otro nombre y lo cambian al final: si uno de los dos no se cuenta, el otro aparece o se va.</summary>
     private void Renamed(string? from, string? to)
     {
-        if (!IsCounted(from)) Tell(ChangeKind.Appeared, to);
-        else if (!IsCounted(to)) Tell(ChangeKind.Gone, from);
-        else _tell(new Change(Folder, ChangeKind.Renamed, Path.Combine(Folder, to!), Path.Combine(Folder, from!)));
+        if (!IsCounted(from))
+        {
+            Tell(ChangeKind.Appeared, to);
+        }
+        else if (!IsCounted(to))
+        {
+            Tell(ChangeKind.Gone, from);
+        }
+        else
+        {
+            _tell(new Change(Folder, ChangeKind.Renamed, Path.Combine(Folder, to!), Path.Combine(Folder, from!)));
+        }
     }
 
     private bool IsCounted(string? name) => !string.IsNullOrEmpty(name) && Path.GetFileName(name) is { Length: > 0 } last && !_ignores(last);
@@ -81,20 +105,35 @@ internal sealed class Observation : IDisposable
     /// <summary>Hubo más de lo que cabe, y sigue escuchando; o el dispositivo se fue, y ya no.</summary>
     private void Failed(Exception error)
     {
-        if (error is not InternalBufferOverflowException) Stop();
+        if (error is not InternalBufferOverflowException)
+        {
+            Stop();
+        }
+
         _tell(new Change(Folder, ChangeKind.Lost, Folder));
     }
 
     private void Stop()
     {
         FileSystemWatcher? watcher;
-        lock (_sync) (watcher, _watcher) = (_watcher, null);
-        if (watcher is not null) _ = Task.Run(watcher.Dispose);   // desde su propio aviso no se puede cerrar, y un disco colgado tarda
+        lock (_sync)
+        {
+            (watcher, _watcher) = (_watcher, null);
+        }
+
+        if (watcher is not null)
+        {
+            _ = Task.Run(watcher.Dispose);   // desde su propio aviso no se puede cerrar, y un disco colgado tarda
+        }
     }
 
     public void Dispose()
     {
-        lock (_sync) _closed = true;
+        lock (_sync)
+        {
+            _closed = true;
+        }
+
         Stop();
         _started.TrySetResult(false);
     }

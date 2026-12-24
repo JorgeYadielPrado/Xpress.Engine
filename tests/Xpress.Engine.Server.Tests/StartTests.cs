@@ -27,7 +27,10 @@ public sealed class StartTests
         Assert.False(app.Lifetime.ApplicationStopping.IsCancellationRequested);
         parent.Kill();
         for (var limit = DateTime.UtcNow.AddSeconds(5); !app.Lifetime.ApplicationStopping.IsCancellationRequested && DateTime.UtcNow < limit;)
+        {
             await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         Assert.True(app.Lifetime.ApplicationStopping.IsCancellationRequested);
     }
 }

@@ -6,19 +6,29 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class JobOrderScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(120);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string Big(TempDir src)
     {
         for (var d = 0; d < 20; d++)
-            for (var i = 0; i < 100; i++) src.File($"Big/d{d:D2}/f{i:D3}.bin", 16, seed: d * 100 + i);
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                src.File($"Big/d{d:D2}/f{i:D3}.bin", 16, seed: d * 100 + i);
+            }
+        }
+
         return Path.Combine(src.Path, "Big");
     }
 
     private static string Small(TempDir src, string name)
     {
-        for (var i = 0; i < 3; i++) src.File($"{name}/{name}{i}.bin", 16, seed: i);
+        for (var i = 0; i < 3; i++)
+        {
+            src.File($"{name}/{name}{i}.bin", 16, seed: i);
+        }
+
         return Path.Combine(src.Path, name);
     }
 
@@ -43,7 +53,7 @@ public sealed class JobOrderScenarios
 
         // Tres tiradas seguidas, sin esperar a nada: la grande se recorre la última en acabar si van a la vez.
         var jobs = new[] { engine.Copy([big], [target]), engine.Copy([first], [target]), engine.Copy([second], [target]) };
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (await engine.WorkCountAsync(target) < 2006)
         {
             Assert.True(DateTime.UtcNow < limit, "No se encoló todo.");
@@ -54,7 +64,11 @@ public sealed class JobOrderScenarios
         Assert.Equal([.. Enumerable.Repeat("Big", 2000), .. Enumerable.Repeat("Then", 3), .. Enumerable.Repeat("Last", 3)], order);
 
         engine.ResumeAll();
-        foreach (var job in jobs) await job.Completion.WaitAsync(Timeout, Ct);
+        foreach (var job in jobs)
+        {
+            await job.Completion.WaitAsync(_timeout, Ct);
+        }
+
         Assertions.SameTree(big, Path.Combine(dst.Path, "Big"));
         Assertions.SameTree(second, Path.Combine(dst.Path, "Last"));
     }

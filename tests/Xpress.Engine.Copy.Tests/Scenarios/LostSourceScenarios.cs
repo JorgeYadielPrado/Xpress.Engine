@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class LostSourceScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Dos discos de origen en carpetas, y el primero se puede sacar. Sus lecturas fallan como en un disco que se saca.</summary>
@@ -22,8 +22,15 @@ public sealed class LostSourceScenarios
 
         public World()
         {
-            for (var i = 0; i < 8; i++) _pc.File($"E/Show/{i}.bin", 600_000 + i, seed: i);
-            for (var i = 0; i < 4; i++) _pc.File($"F/Otra/{i}.bin", 500_000 + i, seed: 50 + i);
+            for (var i = 0; i < 8; i++)
+            {
+                _pc.File($"E/Show/{i}.bin", 600_000 + i, seed: i);
+            }
+
+            for (var i = 0; i < 4; i++)
+            {
+                _pc.File($"F/Otra/{i}.bin", 500_000 + i, seed: 50 + i);
+            }
         }
 
         /// <summary>Windows no deja cambiar de nombre una carpeta con algo abierto dentro: se espera a que lo suelten, que ya nada se lee.</summary>
@@ -32,7 +39,11 @@ public sealed class LostSourceScenarios
             _gone = true;
             for (var attempt = 0; ; attempt++)
             {
-                try { Directory.Move(E, E + "-fuera"); return; }
+                try
+                {
+                    Directory.Move(E, E + "-fuera");
+                    return;
+                }
                 catch (IOException) when (attempt < 200) { Thread.Sleep(10); }
             }
         }
@@ -50,8 +61,16 @@ public sealed class LostSourceScenarios
                 BeforeWrite = () => Task.Delay(2, Ct),
                 BeforeReadOf = path =>
                 {
-                    if (!path.StartsWith(E, StringComparison.Ordinal)) return Task.CompletedTask;
-                    if (!_gone) return Task.Delay(20, Ct);   // que dé tiempo a sacarlo
+                    if (!path.StartsWith(E, StringComparison.Ordinal))
+                    {
+                        return Task.CompletedTask;
+                    }
+
+                    if (!_gone)
+                    {
+                        return Task.Delay(20, Ct);   // que dé tiempo a sacarlo
+                    }
+
                     Interlocked.Increment(ref _reads);
                     throw new IOException("error de E/S");   // no dice que sea de red: al sacar un disco, cualquiera
                 },
@@ -78,14 +97,14 @@ public sealed class LostSourceScenarios
         var tried = w.FailedReads;
 
         var other = engine.Copy([Path.Combine(w.F, "Otra")], [target]);
-        Assert.Equal(4, (await other.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(4, (await other.Completion.WaitAsync(_timeout, Ct)).Completed);
         await Task.Delay(1_500, Ct);                              // quince veces lo que tarda en mirarlo
         Assert.False(lost.Completion.IsCompleted);
         Assert.InRange(w.FailedReads - tried, 0, 2);              // no se le pide nada más
         Assert.True((await ((EngineUnderTest)engine).SnapshotAsync()).Readers.Single(r => r.Volume == w.E).IsAway);
 
         w.PlugIn();
-        Assert.Equal(new Outcome(8, 0, 0, 0), await lost.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(8, 0, 0, 0), await lost.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(Path.Combine(w.E, "Show"), Path.Combine(w.Dst.Path, "Show"));
         Assert.Equal(["Away", "Back"], engine.Seen.Where(e => e.Kind == "SourceAvailability").Select(e => e.Code));
     }
@@ -104,7 +123,7 @@ public sealed class LostSourceScenarios
         job.Cancel();
         Assert.True((await job.Completion.WaitAsync(TimeSpan.FromSeconds(5), Ct)).Cancelled > 0);
         w.PlugIn();
-        await engine.Copy([Path.Combine(w.E, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(w.E, "Show")], [target]).Completion.WaitAsync(_timeout, Ct);
         Assertions.SameTree(Path.Combine(w.E, "Show"), Path.Combine(w.Dst.Path, "Show"));
     }
 
@@ -117,7 +136,11 @@ public sealed class LostSourceScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        for (var i = 0; i < 12; i++) src.File($"Show/{i:00}.bin", 400_000 + i, seed: i);
+        for (var i = 0; i < 12; i++)
+        {
+            src.File($"Show/{i:00}.bin", 400_000 + i, seed: i);
+        }
+
         var tries = 0;
         IEngineUnderTest? engine = null;
         TargetRef? target = null;
@@ -125,9 +148,17 @@ public sealed class LostSourceScenarios
         {
             BeforeReadOf = async path =>
             {
-                if (Path.GetFileName(path) is not ("03.bin" or "04.bin")) { await Task.Delay(30, Ct); return; }
+                if (Path.GetFileName(path) is not ("03.bin" or "04.bin"))
+                {
+                    await Task.Delay(30, Ct);
+                    return;
+                }
                 var others = (await engine!.DeliveredAsync(target!)).Count;
-                if (passes && others >= 10) return;   // lo que estorbaba ya no está
+                if (passes && others >= 10)
+                {
+                    return;   // lo que estorbaba ya no está
+                }
+
                 Interlocked.Increment(ref tries);
                 throw new IOException("ocupado");
             },
@@ -135,10 +166,16 @@ public sealed class LostSourceScenarios
         await using (engine = Engines.Create(new EngineSetup { Tap = tap, DeviceProbeWindow = TimeSpan.FromMilliseconds(20) }))
         {
             target = await engine.AddTargetAsync(a.Path);
-            var result = await engine.Copy([Path.Combine(src.Path, "Show")], [target], new CopySetup { Retries = 1, RetryDelays = [TimeSpan.Zero] }).Completion.WaitAsync(Timeout, Ct);
+            var result = await engine.Copy([Path.Combine(src.Path, "Show")], [target], new CopySetup { Retries = 1, RetryDelays = [TimeSpan.Zero] }).Completion.WaitAsync(_timeout, Ct);
             Assert.Equal(passes ? new Outcome(12, 0, 0, 0) : new Outcome(10, 0, 2, 0), result);
-            if (passes) Assert.InRange(tries, 2, 4);
-            else Assert.Equal(6, tries);     // dos cada uno y la última vuelta: una sola
+            if (passes)
+            {
+                Assert.InRange(tries, 2, 4);
+            }
+            else
+            {
+                Assert.Equal(6, tries);     // dos cada uno y la última vuelta: una sola
+            }
         }
     }
 
@@ -149,7 +186,11 @@ public sealed class LostSourceScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        for (var i = 0; i < 4; i++) src.File($"Show/{i}.bin", 300_000 + i, seed: i);
+        for (var i = 0; i < 4; i++)
+        {
+            src.File($"Show/{i}.bin", 300_000 + i, seed: i);
+        }
+
         var fails = 0;
         await using var engine = Engines.Create(new EngineSetup
         {
@@ -163,12 +204,12 @@ public sealed class LostSourceScenarios
         await UntilAsync(async () => (await engine.DeliveredAsync(fine)).Count == 4, "acaba lo suyo");
         Assert.False(job.Completion.IsCompleted);
         engine.Resume(paused);
-        Assert.Equal(8, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(8, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
     }
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {what}");

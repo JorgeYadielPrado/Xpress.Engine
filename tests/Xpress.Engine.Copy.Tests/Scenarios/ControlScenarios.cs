@@ -3,23 +3,31 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>Controlar lo que se copia: pausar un disco o todo, cancelar un disco o la tirada, y añadir mientras copia.</summary>
 public sealed class ControlScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(90);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private const int Chunk = 256 * 1024;
-    private const int Big = 3 * 1024 * 1024 + 17;
+    private const int _chunk = 256 * 1024;
+    private const int _big = 3 * 1024 * 1024 + 17;
 
     /// <summary>Cuatro ficheros pequeños (los copia cada disco él mismo).</summary>
     private static string Small(TempDir src, string name = "Show", int count = 4)
     {
-        for (var i = 0; i < count; i++) src.File($"{name}/s1/e{i}.bin", 200_000, seed: i);
+        for (var i = 0; i < count; i++)
+        {
+            src.File($"{name}/s1/e{i}.bin", 200_000, seed: i);
+        }
+
         return Path.Combine(src.Path, name);
     }
 
     /// <summary>Tres grandes (pasan por el lector compartido).</summary>
     private static string Large(TempDir src, string name = "Movies", int count = 3)
     {
-        for (var i = 0; i < count; i++) src.File($"{name}/m{i}.mkv", Big + i, seed: 10 + i);
+        for (var i = 0; i < count; i++)
+        {
+            src.File($"{name}/m{i}.mkv", _big + i, seed: 10 + i);
+        }
+
         return Path.Combine(src.Path, name);
     }
 
@@ -27,12 +35,12 @@ public sealed class ControlScenarios
     private static (IEngineUnderTest Engine, IoTap Tap) Slow(int writeMs = 4)
     {
         var tap = new IoTap { BeforeWrite = () => Task.Delay(writeMs, Ct) };
-        return (Engines.Create(new EngineSetup { SharedChunk = Chunk, Tap = tap }), tap);
+        return (Engines.Create(new EngineSetup { SharedChunk = _chunk, Tap = tap }), tap);
     }
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {what}");
@@ -66,7 +74,7 @@ public sealed class ControlScenarios
         Assert.False(job.Completion.IsCompleted);
 
         engine.ResumeAll();
-        Assert.Equal(new Outcome(8, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(8, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.False(await engine.IsPausedAsync());
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
     }
@@ -94,7 +102,7 @@ public sealed class ControlScenarios
         Assert.Empty(await engine.DeliveredAsync(tb));
 
         engine.Resume(tb);
-        Assert.Equal(8, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(8, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
     }
 
     // Pausar un disco en el acto. El otro no se frena. Lo que escribía
@@ -121,7 +129,7 @@ public sealed class ControlScenarios
             Assert.False(job.Completion.IsCompleted);
 
             engine.Resume(tb);
-            Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+            Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
             Assertions.SameTree(movies, Path.Combine(b.Path, "Movies"));
             Assertions.NoPartials(b.Path);
         }
@@ -155,7 +163,7 @@ public sealed class ControlScenarios
             Assertions.NoPartials(b.Path);
 
             engine.Resume(tb);
-            Assert.Equal(new Outcome(60, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+            Assert.Equal(new Outcome(60, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
             Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         }
     }
@@ -177,13 +185,16 @@ public sealed class ControlScenarios
             await WaitUntilAsync(() => Task.FromResult(tap.Writes > 4), "empieza a escribir");
 
             engine.Cancel(tb);
-            var outcome = await job.Completion.WaitAsync(Timeout, Ct);
+            var outcome = await job.Completion.WaitAsync(_timeout, Ct);
 
             Assert.Equal(6, outcome.Completed + outcome.Cancelled);
             Assert.InRange(outcome.Cancelled, 1, 3);
             Assertions.SameTree(movies, Path.Combine(a.Path, "Movies"));
             Assertions.NoPartials(b.Path);
-            foreach (var landed in Assertions.Files(b.Path)) Assertions.SameFile(Path.Combine(src.Path, landed), Path.Combine(b.Path, landed));
+            foreach (var landed in Assertions.Files(b.Path))
+            {
+                Assertions.SameFile(Path.Combine(src.Path, landed), Path.Combine(b.Path, landed));
+            }
         }
     }
 
@@ -204,14 +215,17 @@ public sealed class ControlScenarios
             await WaitUntilAsync(() => Task.FromResult(tap.Writes > 4), "empieza a escribir");
 
             job.Cancel();
-            var outcome = await job.Completion.WaitAsync(Timeout, Ct);
+            var outcome = await job.Completion.WaitAsync(_timeout, Ct);
 
             Assert.Equal(6, outcome.Completed + outcome.Cancelled);
             Assert.True(outcome.Cancelled > 0);
             foreach (var dst in new[] { a, b })
             {
                 Assertions.NoPartials(dst.Path);
-                foreach (var landed in Assertions.Files(dst.Path)) Assertions.SameFile(Path.Combine(src.Path, landed), Path.Combine(dst.Path, landed));
+                foreach (var landed in Assertions.Files(dst.Path))
+                {
+                    Assertions.SameFile(Path.Combine(src.Path, landed), Path.Combine(dst.Path, landed));
+                }
             }
         }
     }
@@ -233,7 +247,7 @@ public sealed class ControlScenarios
 
             await job.AddAsync([show]);
 
-            Assert.Equal(new Outcome(7, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+            Assert.Equal(new Outcome(7, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
             Assertions.SameTree(movies, Path.Combine(a.Path, "Movies"));
             Assertions.SameTree(show, Path.Combine(a.Path, "Show"));
         }
@@ -248,7 +262,7 @@ public sealed class ControlScenarios
         var show = Small(src);
         await using var engine = Engines.Create();
         var job = engine.Copy([show], [await engine.AddTargetAsync(a.Path)]);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => job.AddAsync([show]));
     }

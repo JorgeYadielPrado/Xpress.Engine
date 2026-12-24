@@ -21,9 +21,17 @@ internal sealed class RequeueNoRoom : IEndpoint
     private static async Task<Result<Response>> HandleAsync(int id, Request request, RunningCopies running, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         var copy = await target.Data.NoRoom.RequeueAsync(request.Ids?.Select(i => new TransferId(i)));
-        if (copy is not null) running.Add(copy);
+        if (copy is not null)
+        {
+            running.Add(copy);
+        }
+
         return new Response(copy?.Id.Value);
     }
 }

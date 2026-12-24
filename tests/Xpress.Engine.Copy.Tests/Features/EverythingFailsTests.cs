@@ -7,8 +7,8 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class EverythingFailsTests
 {
-    private const int Files = 40;
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private const int _files = 40;
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -25,7 +25,11 @@ public sealed class EverythingFailsTests
         var dirs = Enumerable.Range(0, 4).Select(i => new TempDir($"dst{i}")).ToList();
         try
         {
-            for (var i = 0; i < Files; i++) src.File($"Show/{i:00}.bin", i % 3 == 0 ? 1_200_000 + i : 60_000 + i, seed: seed * 100 + i);
+            for (var i = 0; i < _files; i++)
+            {
+                src.File($"Show/{i:00}.bin", i % 3 == 0 ? 1_200_000 + i : 60_000 + i, seed: seed * 100 + i);
+            }
+
             var show = Path.Combine(src.Path, "Show");
             var faults = new Faults(seed, src.Path);
             await using var engine = CopyEngine.Create(new EngineOptions
@@ -35,8 +39,10 @@ public sealed class EverythingFailsTests
                 Memory = new MemoryOptions { SharedRam = 1024 * 1024 },
                 Timings = new EngineTimings
                 {
-                    DeviceProbeWindow = TimeSpan.FromMilliseconds(20), ProbeTimeout = TimeSpan.FromMilliseconds(200),
-                    ProbeBackoff = TimeSpan.FromMilliseconds(200), SourceProbeEvery = TimeSpan.FromMilliseconds(100),
+                    DeviceProbeWindow = TimeSpan.FromMilliseconds(20),
+                    ProbeTimeout = TimeSpan.FromMilliseconds(200),
+                    ProbeBackoff = TimeSpan.FromMilliseconds(200),
+                    SourceProbeEvery = TimeSpan.FromMilliseconds(100),
                 },
             }, new EngineServices { Throttle = faults, Devices = faults, Volumes = new OneVolume(src.Path) });
             var targets = new List<CopyTarget>();
@@ -53,27 +59,50 @@ public sealed class EverythingFailsTests
             {
                 await Task.Delay(random.Next(20, 120), Ct);
                 var root = random.Next(4) == 0 ? src.Path : dirs[random.Next(dirs.Count)].Path;
-                if (random.Next(2) == 0) faults.Away[root] = true;
-                else faults.Away.TryRemove(root, out _);
+                if (random.Next(2) == 0)
+                {
+                    faults.Away[root] = true;
+                }
+                else
+                {
+                    faults.Away.TryRemove(root, out _);
+                }
             }
             faults.Away.Clear();
             faults.On = false;
 
-            var result = await job.Completion.WaitAsync(Timeout, Ct);
-            Assert.Equal(Files * dirs.Count, result.Completed + result.Skipped + result.Failed);
+            var result = await job.Completion.WaitAsync(_timeout, Ct);
+            Assert.Equal(_files * dirs.Count, result.Completed + result.Skipped + result.Failed);
             Assert.Equal(0, result.Cancelled + result.NoRoom);
 
             TestContext.Current.TestOutputHelper?.WriteLine($"{result}");
             // Con su nombre final, entero. Lo que se dio por fallido se reintenta, y ya no falta nada.
             foreach (var dir in dirs)
+            {
                 foreach (var file in Assertions.Files(dir.Path).Where(f => f.EndsWith(".bin", StringComparison.Ordinal)))
+                {
                     Assertions.SameFile(Path.Combine(src.Path, file), Path.Combine(dir.Path, file));
+                }
+            }
+
             foreach (var target in targets)
-                if (await target.RetryFailedAsync() is { } again) await again.Completion.WaitAsync(Timeout, Ct);
+            {
+                if (await target.RetryFailedAsync() is { } again)
+                {
+                    await again.Completion.WaitAsync(_timeout, Ct);
+                }
+            }
+
             await UntilAsync(async () =>
             {
                 foreach (var target in targets)
-                    if ((await target.InventoryAsync()).Files != Files || (await target.WorkAsync()).Any(w => w.State != WorkState.Done)) return false;
+                {
+                    if ((await target.InventoryAsync()).Files != _files || (await target.WorkAsync()).Any(w => w.State != WorkState.Done))
+                    {
+                        return false;
+                    }
+                }
+
                 return true;
             }, "queda todo");
             foreach (var dir in dirs)
@@ -85,7 +114,10 @@ public sealed class EverythingFailsTests
         }
         finally
         {
-            foreach (var dir in dirs) dir.Dispose();
+            foreach (var dir in dirs)
+            {
+                dir.Dispose();
+            }
         }
     }
 
@@ -103,10 +135,22 @@ public sealed class EverythingFailsTests
 
         private Task MayFail(string root)
         {
-            if (Away.ContainsKey(root)) throw new IOException("no está");
-            if (!On) return Task.CompletedTask;
+            if (Away.ContainsKey(root))
+            {
+                throw new IOException("no está");
+            }
+
+            if (!On)
+            {
+                return Task.CompletedTask;
+            }
+
             int n;
-            lock (_random) n = _random.Next(150);
+            lock (_random)
+            {
+                n = _random.Next(150);
+            }
+
             return n switch
             {
                 0 => throw new IOException("raro"),
@@ -125,7 +169,7 @@ public sealed class EverythingFailsTests
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, "No llegó: " + what);

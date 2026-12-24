@@ -7,8 +7,8 @@ namespace Xpress.Engine.Copy.Platforms.MacOS;
 /// <summary>macOS: rutas sin mayúsculas, <c>fsync</c> en vez de <c>F_FULLFSYNC</c>, volcado cada 16 MB y la RAM libre de Mach.</summary>
 internal sealed class MacPlatform : IPlatform
 {
-    private const int HostVmInfo64 = 4;
-    private const int HostVmInfo64Count = 38;   // sizeof(vm_statistics64) / sizeof(int)
+    private const int _hostVmInfo64 = 4;
+    private const int _hostVmInfo64Count = 38;   // sizeof(vm_statistics64) / sizeof(int)
 
     public StringComparer PathComparer { get; } = new MacPathComparer();
 
@@ -25,7 +25,11 @@ internal sealed class MacPlatform : IPlatform
     public SafeFileHandle Create(string path, long length, WriteMode mode)
     {
         var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
-        if (mode == WriteMode.Buffered) return handle;
+        if (mode == WriteMode.Buffered)
+        {
+            return handle;
+        }
+
         try
         {
             MacCache.TurnOff(handle);
@@ -52,11 +56,16 @@ internal sealed class MacPlatform : IPlatform
         try
         {
             if (fsync((int)handle.DangerousGetHandle()) < 0)
+            {
                 throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+            }
         }
         finally
         {
-            if (added) handle.DangerousRelease();
+            if (added)
+            {
+                handle.DangerousRelease();
+            }
         }
     }
 
@@ -81,10 +90,17 @@ internal sealed class MacPlatform : IPlatform
     public long? AvailableRam()
     {
         var host = mach_host_self();
-        var info = new int[HostVmInfo64Count];
-        var count = (uint)HostVmInfo64Count;
-        if (host_statistics64(host, HostVmInfo64, info, ref count) != 0) return null;
-        if (host_page_size(host, out var page) != 0) return null;
+        var info = new int[_hostVmInfo64Count];
+        var count = (uint)_hostVmInfo64Count;
+        if (host_statistics64(host, _hostVmInfo64, info, ref count) != 0)
+        {
+            return null;
+        }
+
+        if (host_page_size(host, out var page) != 0)
+        {
+            return null;
+        }
         // Campos natural_t (uint32) de vm_statistics64, por su posición en ints.
         long wired = (uint)info[3], purgeable = (uint)info[22], compressor = (uint)info[32], internalPages = (uint)info[35];
         var used = (wired + compressor + Math.Max(0, internalPages - purgeable)) * (long)page;
@@ -108,9 +124,9 @@ internal sealed class MacPlatform : IPlatform
     public ReasonCode? PermanentError(int hresult) => UnixErrors.Permanent(hresult);
 
     // ENETDOWN, ENETUNREACH, ENETRESET, ECONNRESET, ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ESTALE (los números de macOS).
-    private static readonly HashSet<int> Network = [50, 51, 52, 54, 60, 64, 65, 70];
+    private static readonly HashSet<int> _network = [50, 51, 52, 54, 60, 64, 65, 70];
 
-    public bool IsNetworkError(int hresult) => Network.Contains(hresult);
+    public bool IsNetworkError(int hresult) => _network.Contains(hresult);
 
     public void Hide(string path)
     {

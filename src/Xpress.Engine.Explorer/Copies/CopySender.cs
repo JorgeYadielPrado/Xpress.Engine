@@ -17,13 +17,21 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
     /// <summary>Termina cuando todo acabó; al cancelar, cuando ya paró de verdad.</summary>
     public async Task SendAsync(IReadOnlyList<(Item Item, string To)> files, bool move, Tally tally, CancellationToken cancel)
     {
-        if (files.Count == 0) return;
+        if (files.Count == 0)
+        {
+            return;
+        }
+
         var targets = new Dictionary<string, (CopyTarget Target, string Root)>(Paths.Comparer);   // por carpeta: hay muchos ficheros en pocas
         List<PlacedFile> placed = [];
         foreach (var (item, to) in files)
         {
             var folder = FilePath.Parent(to)!;
-            if (!targets.TryGetValue(folder, out var at)) targets[folder] = at = await TargetOfAsync(folder).ConfigureAwait(false);
+            if (!targets.TryGetValue(folder, out var at))
+            {
+                targets[folder] = at = await TargetOfAsync(folder).ConfigureAwait(false);
+            }
+
             placed.Add(new PlacedFile(item.Path, at.Target, FilePath.Below(at.Root, to), item.Length, item.LastWriteUtc));
         }
         cancel.ThrowIfCancellationRequested();
@@ -31,22 +39,39 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
         var job = engine.CopyFiles(placed, new CopyOptions { IdenticalTolerance = TimeSpan.Zero, Move = move ? new MoveOptions { RemoveEmptyFolders = false } : null });
         tally.Follow(async () => (await job.ProgressAsync().ConfigureAwait(false)).Writing);
         using var stop = cancel.Register(job.Cancel);
-        await foreach (var happened in job.ReadEventsAsync(CancellationToken.None).ConfigureAwait(false)) 
+        await foreach (var happened in job.ReadEventsAsync(CancellationToken.None).ConfigureAwait(false))
+        {
             await NoteAsync(happened, tally, id => targets.Values.First(t => t.Target.Id == id).Root).ConfigureAwait(false);
+        }
     }
 
     private async Task NoteAsync(CopyEvent happened, Tally tally, Func<TargetId, string> rootOf)
     {
         switch (happened)
         {
-            case FileCompleted e: tally.Done(e.Transfer.Length); break;
-            case FileSkipped { Code: ReasonCode.AlreadyThere }: tally.Gone(); break;   // ya estaba igual
-            case FileSkipped e: tally.Failed(e.Transfer.SourcePath, e.Reason, files: 1); break;
-            case FileFailed e: tally.Failed(e.Transfer.SourcePath, e.Reason, files: 1); break;
-            case ItemFailed e: tally.Failed(e.Path, e.Reason, files: 1); break;
-            case FilesNoRoom e: tally.Failed(rootOf(e.TargetId), await engine.DescribeAsync(e).ConfigureAwait(false), e.Files); break;
-            case SourceKept { Code: ReasonCode.MoveCancelled }: break;   // se queda porque se canceló
-            case SourceKept e: tally.Kept(e.Path, e.Reason); break;
+            case FileCompleted e:
+                tally.Done(e.Transfer.Length);
+                break;
+            case FileSkipped { Code: ReasonCode.AlreadyThere }:
+                tally.Gone();
+                break;   // ya estaba igual
+            case FileSkipped e:
+                tally.Failed(e.Transfer.SourcePath, e.Reason, files: 1);
+                break;
+            case FileFailed e:
+                tally.Failed(e.Transfer.SourcePath, e.Reason, files: 1);
+                break;
+            case ItemFailed e:
+                tally.Failed(e.Path, e.Reason, files: 1);
+                break;
+            case FilesNoRoom e:
+                tally.Failed(rootOf(e.TargetId), await engine.DescribeAsync(e).ConfigureAwait(false), e.Files);
+                break;
+            case SourceKept { Code: ReasonCode.MoveCancelled }:
+                break;   // se queda porque se canceló
+            case SourceKept e:
+                tally.Kept(e.Path, e.Reason);
+                break;
         }
     }
 
@@ -54,10 +79,21 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
     private async Task<(CopyTarget, string)> TargetOfAsync(string folder)
     {
         var near = (await engine.SnapshotAsync().ConfigureAwait(false)).Targets.Where(t => t.IsConnected && FilePath.IsIn(t.Root, folder)).MaxBy(t => t.Root.Length);
-        if (near is not null) return (engine.Target(near.Id), near.Root);
+        if (near is not null)
+        {
+            return (engine.Target(near.Id), near.Root);
+        }
+
         if (_drivers.FirstOrDefault(d => FilePath.IsIn(d.Key, folder)) is { Value: { } driver } own)
+        {
             return (await engine.AddTargetAsync(driver, targetFor(own.Key)).ConfigureAwait(false), own.Key);
-        if (DevicePath.IsAddress(folder)) throw Texts.Error(m => new InvalidOperationException(m), TextKey.CannotWrite);
+        }
+
+        if (DevicePath.IsAddress(folder))
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.CannotWrite);
+        }
+
         var root = engine.VolumeOf(folder);
         return (await engine.AddTargetAsync(root, targetFor(root)).ConfigureAwait(false), root);
     }

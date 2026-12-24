@@ -3,7 +3,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>Cómo va una tirada, en todos sus destinos.</summary>
 public sealed class JobProgressScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<JobShown> UntilAsync(IJobUnderTest job, Func<JobShown, bool> done)
@@ -12,7 +12,11 @@ public sealed class JobProgressScenarios
         while (true)
         {
             var p = await job.ProgressAsync();
-            if (done(p)) return p;
+            if (done(p))
+            {
+                return p;
+            }
+
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {p}");
             await Task.Delay(10, Ct);
         }
@@ -36,9 +40,9 @@ public sealed class JobProgressScenarios
         var half = await UntilAsync(two, p => p.FilesSettled == 2);
         Assert.Equal(new JobShown(4, 10_000, 2, 5_000, 0, true, false, 50), half);
         two.Cancel();
-        await two.Completion.WaitAsync(Timeout, Ct);
+        await two.Completion.WaitAsync(_timeout, Ct);
         engine.Resume(targets[1]);
-        await one.Completion.WaitAsync(Timeout, Ct);
+        await one.Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(new JobShown(4, 10_000, 4, 10_000, 0, true, true, 100), await two.ProgressAsync());
         Assert.Equal(new JobShown(2, 2_000, 2, 2_000, 0, true, true, 100), await one.ProgressAsync());
     }
@@ -59,7 +63,7 @@ public sealed class JobProgressScenarios
             seen.Add(await job.ProgressAsync());
             await Task.Delay(10, Ct);
         }
-        await other.Completion.WaitAsync(Timeout, Ct);
+        await other.Completion.WaitAsync(_timeout, Ct);
         Assert.Contains(seen, p => p is { Writing: > 0, Percent: > 0 and < 100 });
         Assert.All(seen, p => Assert.True(p.IsFinished || p.Percent < 100, p.ToString()));
         var bars = seen.Select(p => p.Percent).ToList();

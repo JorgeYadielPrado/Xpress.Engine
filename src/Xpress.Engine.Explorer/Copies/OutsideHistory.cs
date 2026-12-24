@@ -21,7 +21,10 @@ internal sealed class OutsideHistory : IAsyncDisposable
     /// <summary>Va antes de apuntar los cambios: de lo que ya no está, lo que ocupaba solo lo dice lo que se sabía.</summary>
     public async Task NoteAsync(IReadOnlyList<Change> changes)
     {
-        try { await NoteAllAsync(changes).ConfigureAwait(false); }
+        try
+        {
+            await NoteAllAsync(changes).ConfigureAwait(false);
+        }
         catch (Exception) { return; }   // el motor se cerraba: ya no hay historial donde anotar
     }
 
@@ -32,23 +35,38 @@ internal sealed class OutsideHistory : IAsyncDisposable
             var gone = changes.Where(c => c.Kind == ChangeKind.Gone && IsOthers(c.Path, isThere: false)).SelectMany(c => _devices.InUse(c.Path)!.Memory.FilesAt(c.Path));
             await TellAsync([.. gone.DistinctBy(i => i.Path, Paths.Comparer)], []).ConfigureAwait(false);
         }
-        if (_arrivals is null) return;
+        if (_arrivals is null)
+        {
+            return;
+        }
+
         var roots = await RootsAsync().ConfigureAwait(false);
         foreach (var change in changes)
+        {
             switch (change.Kind)
             {
-                case ChangeKind.Lost or ChangeKind.Gone: _arrivals.Drop(change.Path); break;
-                case ChangeKind.Changed: _arrivals.Touch(change.Path); break;
-                case ChangeKind.Renamed: _arrivals.Rename(change.From!, change.Path); break;
+                case ChangeKind.Lost or ChangeKind.Gone:
+                    _arrivals.Drop(change.Path);
+                    break;
+                case ChangeKind.Changed:
+                    _arrivals.Touch(change.Path);
+                    break;
+                case ChangeKind.Renamed:
+                    _arrivals.Rename(change.From!, change.Path);
+                    break;
                 case ChangeKind.Appeared when roots.Any(r => FilePath.IsIn(r.Root, change.Path)) && IsOthers(change.Path, isThere: true) && !FilePath.IsInBin(change.Path):
                     await _arrivals.AddAsync(change.Path).ConfigureAwait(false);
                     break;
             }
+        }
     }
 
     private async Task NoteArrivedAsync(IReadOnlyList<Item> arrived)
     {
-        try { await TellAsync([], arrived).ConfigureAwait(false); }
+        try
+        {
+            await TellAsync([], arrived).ConfigureAwait(false);
+        }
         catch (Exception) { return; }   // lo mismo
     }
 
@@ -58,11 +76,18 @@ internal sealed class OutsideHistory : IAsyncDisposable
 
     private async Task TellAsync(IReadOnlyList<Item> gone, IReadOnlyList<Item> arrived)
     {
-        if (gone.Count + arrived.Count == 0) return;
+        if (gone.Count + arrived.Count == 0)
+        {
+            return;
+        }
+
         foreach (var target in await RootsAsync().ConfigureAwait(false))
         {
             var (left, came) = (In(gone), In(arrived));
-            if (left.Count + came.Count > 0) _engine.Target(target.Id).NoteOutside(left, came);
+            if (left.Count + came.Count > 0)
+            {
+                _engine.Target(target.Id).NoteOutside(left, came);
+            }
 
             List<SyncFile> In(IReadOnlyList<Item> items) => [.. items.Where(i => FilePath.IsIn(target.Root, i.Path)).Select(i => new SyncFile(FilePath.Below(target.Root, i.Path), i.Length))];
         }

@@ -44,7 +44,11 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
         routes.Command<SourcesScanned>(OnScanned);
         routes.Fact<SourceAway>((f, turn) =>
         {
-            if (f.IsAway || f.Forgotten) return;
+            if (f.IsAway || f.Forgotten)
+            {
+                return;
+            }
+
             foreach (var open in _scanning.Values.Where(o => o.Away.Contains(f.Volume)).ToList())
             {
                 StopWaiting(open, turn, back: f.Volume);
@@ -92,7 +96,11 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
 
     private void OnScanned(SourcesScanned scan, Turn turn)
     {
-        if (!_scanning.TryGetValue(scan.Scan, out var open)) return;
+        if (!_scanning.TryGetValue(scan.Scan, out var open))
+        {
+            return;
+        }
+
         var away = scan.Failures.Where(f => f.Away is not null).ToList();
         if (away.Count > 0)
         {
@@ -100,8 +108,14 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
             return;
         }
         open.Failures.AddRange(scan.Failures);
-        if (scan.Last) Finish(open, scan.Files, turn, scan.Folders);
-        else if (scan.Files.Count > 0) Plan(open, scan.Files, last: false, turn);
+        if (scan.Last)
+        {
+            Finish(open, scan.Files, turn, scan.Folders);
+        }
+        else if (scan.Files.Count > 0)
+        {
+            Plan(open, scan.Files, last: false, turn);
+        }
     }
 
     /// <summary>Lo de los discos que están sigue; lo demás se recorre cuando vuelvan. Si se va a borrar lo que sobra, hay que verlo todo junto.</summary>
@@ -109,7 +123,11 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
     {
         if (!open.Scan.Strict)
         {
-            if (scan.Files.Count > 0) Plan(open, scan.Files, last: false, turn);
+            if (scan.Files.Count > 0)
+            {
+                Plan(open, scan.Files, last: false, turn);
+            }
+
             open.Failures.AddRange(scan.Failures.Except(away));
             open.Scan = open.Scan with { Paths = [.. away.Select(f => f.Path)], Fixed = null };
         }
@@ -125,7 +143,9 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
         List<string> away = [.. open.Away];
         open.Away.Clear();
         foreach (var volume in away.Where(v => !Paths.Comparer.Equals(v, back) && !_scanning.Values.Any(o => o.Away.Contains(v))))
+        {
             turn.Publish(new SourceWanted(volume, IsWanted: false));
+        }
     }
 
     private void Finish(OpenScan open, IReadOnlyList<ScannedFile> files, Turn turn, IReadOnlyList<ScannedFolder>? folders = null)

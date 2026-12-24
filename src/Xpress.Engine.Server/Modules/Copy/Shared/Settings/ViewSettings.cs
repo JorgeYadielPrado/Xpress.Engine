@@ -24,8 +24,17 @@ internal abstract record ViewSettings
     {
         var all = Skip.ToList();
         foreach (var folder in folders)
-            if (!skip) all.RemoveAll(f => Clean(f).Equals(folder, StringComparison.OrdinalIgnoreCase));
-            else if (!all.Exists(f => $"{folder}/".StartsWith($"{Clean(f)}/", StringComparison.OrdinalIgnoreCase))) all.Add(folder);
+        {
+            if (!skip)
+            {
+                all.RemoveAll(f => Clean(f).Equals(folder, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (!all.Exists(f => $"{folder}/".StartsWith($"{Clean(f)}/", StringComparison.OrdinalIgnoreCase)))
+            {
+                all.Add(folder);
+            }
+        }
+
         return all;
     }
 

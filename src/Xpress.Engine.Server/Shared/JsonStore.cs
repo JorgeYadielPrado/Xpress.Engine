@@ -18,7 +18,11 @@ internal sealed class JsonStore<T>(string path, JsonSerializerOptions json, Func
         try
         {
             var changed = change(_current);
-            if (ReferenceEquals(changed, _current)) return changed;
+            if (ReferenceEquals(changed, _current))
+            {
+                return changed;
+            }
+
             await JsonFile.WriteAsync(path, changed, json);
             return _current = changed;
         }

@@ -5,7 +5,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class CopyToOneDiskScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Origen típico: «Show» con subcarpetas, un vacío, pequeños y grandes.</summary>
@@ -28,7 +28,7 @@ public sealed class CopyToOneDiskScenarios
         var show = MakeShow(src);
 
         await using var engine = Engines.Create(new EngineSetup { CopyEmptyFiles = true });
-        var outcome = await engine.Copy([show], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([show], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(new Outcome(5, 0, 0, 0), outcome);
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
@@ -48,7 +48,7 @@ public sealed class CopyToOneDiskScenarios
         var show = Path.Combine(src.Path, "Show");
 
         await using var engine = Engines.Create();
-        var outcome = await engine.Copy([show], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([show], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(new Outcome(2, 0, 0, 0), outcome);
         Assert.Equal(["Show/a.bin", "Show/b.bin"], Assertions.Files(dst.Path));
@@ -66,7 +66,7 @@ public sealed class CopyToOneDiskScenarios
         File.SetLastWriteTimeUtc(file, stamp);
 
         await using var engine = Engines.Create();
-        await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(stamp, File.GetLastWriteTimeUtc(Path.Combine(dst.Path, "a.bin")));
     }
@@ -81,10 +81,10 @@ public sealed class CopyToOneDiskScenarios
 
         await using var engine = Engines.Create(new EngineSetup { CopyEmptyFiles = true });
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         var second = engine.Copy([show], [target]);
 
-        Assert.Equal(new Outcome(0, 5, 0, 0), await second.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 5, 0, 0), await second.Completion.WaitAsync(_timeout, Ct));
         Assert.All(await second.EventsAsync(), e => Assert.NotEqual("FileCompleted", e.Kind));
     }
 
@@ -97,9 +97,9 @@ public sealed class CopyToOneDiskScenarios
 
         await using var engine = Engines.Create();
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [target]).Completion.WaitAsync(_timeout, Ct);
         src.File("a.bin", 80_000, seed: 9);
-        var second = await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
+        var second = await engine.Copy([file], [target]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(1, second.Completed);
         Assertions.SameFile(file, Path.Combine(dst.Path, "a.bin"));
@@ -130,7 +130,7 @@ public sealed class CopyToOneDiskScenarios
         await using var engine = Engines.Create();
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]);
 
-        Assert.Equal(new Outcome(1, 1, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 1, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.False(File.Exists(Path.Combine(dst.Path, "Show", "vacio.txt")));
         var skipped = Assert.Single(await job.EventsAsync(), e => e.Kind == "FileSkipped");
         Assert.Equal("EmptyFile", skipped.Code);
@@ -146,7 +146,7 @@ public sealed class CopyToOneDiskScenarios
         src.File("Show/vacio.txt", 0, seed: 2);
 
         await using var engine = Engines.Create(new EngineSetup { CopyEmptyFiles = true });
-        var outcome = await engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(2, outcome.Completed);
         Assert.Equal(0, new FileInfo(Path.Combine(dst.Path, "Show", "vacio.txt")).Length);
@@ -163,7 +163,7 @@ public sealed class CopyToOneDiskScenarios
 
         await using var engine = Engines.Create();
         var outcome = await engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)],
-            new CopySetup { Layout = Layout.OnlyFiles }).Completion.WaitAsync(Timeout, Ct);
+            new CopySetup { Layout = Layout.OnlyFiles }).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(new Outcome(2, 1, 0, 0), outcome);
         Assert.Equal(["E01.mkv", "E02.mkv"], Assertions.Files(dst.Path));
@@ -171,50 +171,53 @@ public sealed class CopyToOneDiskScenarios
         Assertions.SameFile(Path.Combine(src.Path, "Show", "T01", "E01.mkv"), Path.Combine(dst.Path, "E01.mkv"));
     }
 
-    private const string Folder = "Peliculas/Accion/Saga";
-    private const string OneFile = "Peliculas/Accion/x.mkv";
-    private const string RootFolder = "Saga";
-    private const string RootFile = "x.mkv";
+    private const string _folder = "Peliculas/Accion/Saga";
+    private const string _oneFile = "Peliculas/Accion/x.mkv";
+    private const string _rootFolder = "Saga";
+    private const string _rootFile = "x.mkv";
 
     /// <summary>Dónde queda lo que se tira, modo a modo.</summary>
     public static TheoryData<Layout, string, string, bool, string> Structures()
     {
         var rows = new (Layout, string, string, bool, string)[]
         {
-            (Layout.Preserve, Folder, "", false, "Peliculas/Accion/Saga/2001/x.mkv"),
-            (Layout.Preserve, OneFile, "", false, "Peliculas/Accion/x.mkv"),
-            (Layout.Preserve, RootFolder, "", false, "Saga/2001/x.mkv"),
-            (Layout.Preserve, RootFile, "", false, "x.mkv"),
-            (Layout.KeepFolder, Folder, "", false, "Saga/2001/x.mkv"),
-            (Layout.KeepFolder, OneFile, "", false, "Accion/x.mkv"),
-            (Layout.KeepFolder, RootFolder, "", false, "Saga/2001/x.mkv"),
-            (Layout.KeepFolder, RootFile, "", false, "x.mkv"),
-            (Layout.OnlyFiles, Folder, "", false, "x.mkv"),
-            (Layout.OnlyFiles, OneFile, "", false, "x.mkv"),
-            (Layout.OnlyFiles, RootFolder, "", false, "x.mkv"),
-            (Layout.OnlyFiles, RootFile, "", false, "x.mkv"),
-            (Layout.CustomFolder, Folder, "Xpress_Copy", false, "Xpress_Copy/Saga/2001/x.mkv"),
-            (Layout.CustomFolder, OneFile, "Xpress_Copy", false, "Xpress_Copy/Accion/x.mkv"),
-            (Layout.CustomFolder, RootFolder, "Xpress_Copy", false, "Xpress_Copy/Saga/2001/x.mkv"),
-            (Layout.CustomFolder, RootFile, "Xpress_Copy", false, "Xpress_Copy/x.mkv"),
-            (Layout.NoStructure, Folder, "", false, "Saga/2001/x.mkv"),
-            (Layout.NoStructure, OneFile, "", false, "x.mkv"),
-            (Layout.NoStructure, RootFolder, "", false, "Saga/2001/x.mkv"),
-            (Layout.NoStructure, RootFile, "", false, "x.mkv"),
-            (Layout.TopFolder, Folder, "", false, "Accion/Saga/2001/x.mkv"),
-            (Layout.TopFolder, OneFile, "", false, "Peliculas/Accion/x.mkv"),
-            (Layout.TopFolder, RootFolder, "", false, "Saga/2001/x.mkv"),
-            (Layout.TopFolder, RootFile, "", false, "x.mkv"),
-            (Layout.Preserve, Folder, "", true, "x.mkv"),
-            (Layout.KeepFolder, OneFile, "", true, "x.mkv"),
-            (Layout.TopFolder, Folder, "", true, "x.mkv"),
-            (Layout.NoStructure, RootFolder, "", true, "x.mkv"),
-            (Layout.CustomFolder, Folder, "Xpress_Copy", true, "Xpress_Copy/x.mkv"),
-            (Layout.CustomFolder, OneFile, "Xpress_Copy", true, "Xpress_Copy/x.mkv"),
+            (Layout.Preserve, _folder, "", false, "Peliculas/Accion/Saga/2001/x.mkv"),
+            (Layout.Preserve, _oneFile, "", false, "Peliculas/Accion/x.mkv"),
+            (Layout.Preserve, _rootFolder, "", false, "Saga/2001/x.mkv"),
+            (Layout.Preserve, _rootFile, "", false, "x.mkv"),
+            (Layout.KeepFolder, _folder, "", false, "Saga/2001/x.mkv"),
+            (Layout.KeepFolder, _oneFile, "", false, "Accion/x.mkv"),
+            (Layout.KeepFolder, _rootFolder, "", false, "Saga/2001/x.mkv"),
+            (Layout.KeepFolder, _rootFile, "", false, "x.mkv"),
+            (Layout.OnlyFiles, _folder, "", false, "x.mkv"),
+            (Layout.OnlyFiles, _oneFile, "", false, "x.mkv"),
+            (Layout.OnlyFiles, _rootFolder, "", false, "x.mkv"),
+            (Layout.OnlyFiles, _rootFile, "", false, "x.mkv"),
+            (Layout.CustomFolder, _folder, "Xpress_Copy", false, "Xpress_Copy/Saga/2001/x.mkv"),
+            (Layout.CustomFolder, _oneFile, "Xpress_Copy", false, "Xpress_Copy/Accion/x.mkv"),
+            (Layout.CustomFolder, _rootFolder, "Xpress_Copy", false, "Xpress_Copy/Saga/2001/x.mkv"),
+            (Layout.CustomFolder, _rootFile, "Xpress_Copy", false, "Xpress_Copy/x.mkv"),
+            (Layout.NoStructure, _folder, "", false, "Saga/2001/x.mkv"),
+            (Layout.NoStructure, _oneFile, "", false, "x.mkv"),
+            (Layout.NoStructure, _rootFolder, "", false, "Saga/2001/x.mkv"),
+            (Layout.NoStructure, _rootFile, "", false, "x.mkv"),
+            (Layout.TopFolder, _folder, "", false, "Accion/Saga/2001/x.mkv"),
+            (Layout.TopFolder, _oneFile, "", false, "Peliculas/Accion/x.mkv"),
+            (Layout.TopFolder, _rootFolder, "", false, "Saga/2001/x.mkv"),
+            (Layout.TopFolder, _rootFile, "", false, "x.mkv"),
+            (Layout.Preserve, _folder, "", true, "x.mkv"),
+            (Layout.KeepFolder, _oneFile, "", true, "x.mkv"),
+            (Layout.TopFolder, _folder, "", true, "x.mkv"),
+            (Layout.NoStructure, _rootFolder, "", true, "x.mkv"),
+            (Layout.CustomFolder, _folder, "Xpress_Copy", true, "Xpress_Copy/x.mkv"),
+            (Layout.CustomFolder, _oneFile, "Xpress_Copy", true, "Xpress_Copy/x.mkv"),
         };
         var data = new TheoryData<Layout, string, string, bool, string>();
         foreach (var (layout, thrown, custom, onlyFiles, expected) in rows)
+        {
             data.Add(layout, thrown, custom, onlyFiles, expected);
+        }
+
         return data;
     }
 
@@ -230,7 +233,7 @@ public sealed class CopyToOneDiskScenarios
 
         await using var engine = Engines.Create(new EngineSetup { VolumeRoot = disk.Path });
         var setup = new CopySetup { Layout = layout, CustomFolder = custom.Length > 0 ? custom : null, OnlyFiles = onlyFiles };
-        var outcome = await engine.Copy([Path.Combine(disk.Path, thrown)], [await engine.AddTargetAsync(dst.Path)], setup).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([Path.Combine(disk.Path, thrown)], [await engine.AddTargetAsync(dst.Path)], setup).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(1, outcome.Completed);
         Assert.Equal([expected], Assertions.Files(dst.Path));
@@ -245,8 +248,8 @@ public sealed class CopyToOneDiskScenarios
 
         await using var engine = Engines.Create(new EngineSetup { VolumeRoot = disk.Path });
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([Path.Combine(disk.Path, Folder)], [target], new CopySetup { Layout = Layout.TopFolder })
-            .Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(disk.Path, _folder)], [target], new CopySetup { Layout = Layout.TopFolder })
+            .Completion.WaitAsync(_timeout, Ct);
 
         var delivered = Assert.Single(await engine.DeliveredAsync(target));
         Assert.Equal("Accion/Saga/2001/x.mkv", delivered.Replace('\\', '/'));
@@ -272,7 +275,7 @@ public sealed class CopyToOneDiskScenarios
                 [2] = (Layout.CustomFolder, "Xpress_Copy"),
             },
         };
-        await engine.Copy([Path.Combine(disk.Path, Folder)], targets, setup).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(disk.Path, _folder)], targets, setup).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(["Peliculas/Accion/Saga/2001/x.mkv"], Assertions.Files(hdd.Path));
         Assert.Equal(["Saga/2001/x.mkv"], Assertions.Files(memory.Path));

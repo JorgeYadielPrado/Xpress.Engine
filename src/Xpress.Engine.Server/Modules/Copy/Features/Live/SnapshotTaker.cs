@@ -13,7 +13,11 @@ internal sealed class SnapshotTaker(CopyEngine engine, SeenDevices devices, Show
     {
         var now = await engine.SnapshotAsync();
         List<OperationView> open = [];
-        foreach (var operation in operations.Open) open.Add(await OperationView.OfAsync(operation));
+        foreach (var operation in operations.Open)
+        {
+            open.Add(await OperationView.OfAsync(operation));
+        }
+
         return new SnapshotView(
             now.IsPaused, [.. devices.Now.Select(d => DeviceView.Of(d, now.Targets, explorer))], [.. shown.In(now).Select(TargetView.Of)], [.. now.Readers.Select(SnapshotView.ReaderOf)],
             open, now.RamInUse, now.RamCapacity, SnapshotView.MachineRam.Now(now.SystemFreeRam), now.Health.Faults);

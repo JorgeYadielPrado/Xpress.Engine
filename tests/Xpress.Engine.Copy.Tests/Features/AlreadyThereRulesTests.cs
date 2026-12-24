@@ -1,5 +1,5 @@
-using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.AlreadyThere;
+using Xpress.Engine.Copy.Features.Planning;
 using Scanned = Xpress.Engine.Copy.Features.Planning.SourceFile;
 
 namespace Xpress.Engine.Copy.Tests.Features;
@@ -7,28 +7,41 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// <summary>Lo repetido y los choques (<see cref="AlreadyThereRules"/>), sin disco: cada valor de cada opción.</summary>
 public sealed class AlreadyThereRulesTests
 {
-    private static readonly TargetId T = new(1);
-    private static readonly JobId Before = new(1), Now = new(2);
-    private static readonly DateTime Day = new(2026, 12, 21, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly TargetId _t = new(1);
+    private static readonly JobId _before = new(1), _now = new(2);
+    private static readonly DateTime _day = new(2026, 12, 21, 0, 0, 0, DateTimeKind.Utc);
 
     private static PlannedFile File(string source, string relative, long length = 10, string? drop = null, DateTime? date = null, ReasonCode? skip = null) =>
-        new(T, new Scanned(source, length, date ?? Day, "/", drop), relative, "/usb/" + relative, skip);
+        new(_t, new Scanned(source, length, date ?? _day, "/", drop), relative, "/usb/" + relative, skip);
 
     private static KnownFile Known(string relative, KnownState state, long length = 10, JobId? job = null, string source = "/a/x", string? drop = null) =>
-        new(relative, source, length, Day, job ?? Before, drop, state, new TransferId(7));
+        new(relative, source, length, _day, job ?? _before, drop, state, new TransferId(7));
 
     private static void Put(TargetContents target, KnownFile file)
     {
-        if (file.State == KnownState.Open) target.Expect(file);
-        else if (file.State == KnownState.Delivered) target.Deliver(file);
-        else target.Outside(file);
+        if (file.State == KnownState.Open)
+        {
+            target.Expect(file);
+        }
+        else if (file.State == KnownState.Delivered)
+        {
+            target.Deliver(file);
+        }
+        else
+        {
+            target.Outside(file);
+        }
     }
 
     private static string Sift(RepeatedFiles repeats, PathConflicts conflicts, KnownFile[] known, bool isThere, params PlannedFile[] files)
     {
         var target = new TargetContents();
-        foreach (var file in known) Put(target, file);
-        var sifted = AlreadyThereRules.Sift(files, Now, new RepeatPolicy(repeats, conflicts, TimeSpan.FromSeconds(100)), _ => target, (_, _) => isThere, []);
+        foreach (var file in known)
+        {
+            Put(target, file);
+        }
+
+        var sifted = AlreadyThereRules.Sift(files, _now, new RepeatPolicy(repeats, conflicts, TimeSpan.FromSeconds(100)), _ => target, (_, _) => isThere, []);
         return string.Join(" ", sifted.Select(f => f.Skip is { } code ? $"{code}{(f.At is null ? "" : "@" + f.At)}" : f.Replace ? "replace" : "copy"));
     }
 
@@ -47,7 +60,7 @@ public sealed class AlreadyThereRulesTests
     {
         KnownFile[] known = [Known("x", KnownState.Open)];
         Assert.Equal("copy copy copy", Sift(RepeatedFiles.SkipAlways, PathConflicts.Replace, known, true,
-            File("/a/y", "Show/y"), File("/a/x", "S1/x", length: 11), File("/a/x", "S2/x", date: Day.AddMinutes(10))));
+            File("/a/y", "Show/y"), File("/a/x", "S1/x", length: 11), File("/a/x", "S2/x", date: _day.AddMinutes(10))));
     }
 
     // Una carpeta con el mismo fichero en varias rutas llega entera; suelto y aparte, no se repite.
@@ -73,7 +86,7 @@ public sealed class AlreadyThereRulesTests
     public void In_one_drop_the_first_keeps_the_path()
     {
         Assert.Equal("copy copy", Sift(RepeatedFiles.CopyEveryPath, PathConflicts.Replace, [], true, File("/a/x", "x"), File("/b/x", "x", length: 99)));   // el segundo lo omite quien encola
-        Assert.Equal("PathTaken", Sift(RepeatedFiles.CopyEveryPath, PathConflicts.Replace, [Known("x", KnownState.Delivered, job: Now)], true, File("/b/x", "x", length: 99)));
+        Assert.Equal("PathTaken", Sift(RepeatedFiles.CopyEveryPath, PathConflicts.Replace, [Known("x", KnownState.Delivered, job: _now)], true, File("/b/x", "x", length: 99)));
     }
 
     // Una ruta que la sesión llenó y ya no tiene su fichero se repone, aunque haya otro igual en otra.
@@ -115,13 +128,21 @@ public sealed class AlreadyThereRulesTests
     private static TimeSpan DecideEqualFiles(int count, RepeatedFiles repeats, bool isThere)
     {
         var target = new TargetContents();
-        for (var i = 0; i < count; i++) Put(target, Known($"Old/{i}/l", KnownState.Delivered, drop: "/s/Old", source: $"/s/Old/{i}/l"));
+        for (var i = 0; i < count; i++)
+        {
+            Put(target, Known($"Old/{i}/l", KnownState.Delivered, drop: "/s/Old", source: $"/s/Old/{i}/l"));
+        }
+
         PlannedFile[] files = [.. Enumerable.Range(0, count).Select(i => File($"/s/P/{i}/l", $"P/{i}/l", drop: "/s/P"))];
         var policy = new RepeatPolicy(repeats, PathConflicts.Replace, TimeSpan.FromSeconds(2));
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var checks = AlreadyThereRules.Checks(files, Now, policy, _ => target, _ => "/usb");
-        var sifted = AlreadyThereRules.Sift(files, Now, policy, _ => target, (_, _) => isThere, []);
-        for (var i = 0; i < count; i++) target.Expect(target.At($"Old/{i}/l")!);
+        var checks = AlreadyThereRules.Checks(files, _now, policy, _ => target, _ => "/usb");
+        var sifted = AlreadyThereRules.Sift(files, _now, policy, _ => target, (_, _) => isThere, []);
+        for (var i = 0; i < count; i++)
+        {
+            target.Expect(target.At($"Old/{i}/l")!);
+        }
+
         var took = watch.Elapsed;
         Assert.Equal(count, checks.Count);
         Assert.Equal(isThere ? 0 : repeats == RepeatedFiles.SkipAlways ? 1 : count, sifted.Count(f => f.Skip is null));

@@ -11,9 +11,21 @@ internal static class DevicePaths
     /// </summary>
     public static bool IsValidFolder(string path)
     {
-        if (DevicePath.IsAddress(path) || !Path.IsPathFullyQualified(path)) return false;
-        if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return false;
-        if (!OperatingSystem.IsWindows()) return true;
+        if (DevicePath.IsAddress(path) || !Path.IsPathFullyQualified(path))
+        {
+            return false;
+        }
+
+        if (path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+        {
+            return false;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return true;
+        }
+
         var start = path.StartsWith(@"\\?\", StringComparison.Ordinal) ? 4 : 0;
         return path.IndexOf(':', start + 2) < 0;
     }

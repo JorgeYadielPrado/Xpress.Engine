@@ -1,7 +1,6 @@
 using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Pipeline;
-using Xpress.Engine.Copy.Features.Targets;
 using Xpress.Engine.Copy.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Features.Changes;
@@ -29,18 +28,33 @@ internal sealed class ChangesFeature(TargetRegistry targets)
                 targets.TouchedOf(c.Ticket.Target)?.End(c.Ticket.Items);
                 turn.Publish(new ChangeEnded(c.Ticket.Target, c.Ticket.Items));
             }
-            else _inLine.Remove(c.Ticket);   // lo dejó antes de que le tocara
+            else
+            {
+                _inLine.Remove(c.Ticket);   // lo dejó antes de que le tocara
+            }
         });
     }
 
     private void Start(ChangeTicket ticket, Turn turn)
     {
-        if (targets.RootOf(ticket.Target) is null) ticket.Reply(new ChangeRefusal(TextKey.UnknownTarget));
-        else if (!targets.IsConnected(ticket.Target)) ticket.Reply(new ChangeRefusal(TextKey.TargetNotConnected));
+        if (targets.RootOf(ticket.Target) is null)
+        {
+            ticket.Reply(new ChangeRefusal(TextKey.UnknownTarget));
+        }
+        else if (!targets.IsConnected(ticket.Target))
+        {
+            ticket.Reply(new ChangeRefusal(TextKey.TargetNotConnected));
+        }
         else if (ChangeRules.BusyAt(ticket.Items, targets.GoingTo(ticket.Target)) is { } busy)
         {
-            if (ticket.WaitForOpen) _inLine.Add(ticket);
-            else ticket.Reply(new ChangeRefusal(TextKey.BeingCopied, busy));
+            if (ticket.WaitForOpen)
+            {
+                _inLine.Add(ticket);
+            }
+            else
+            {
+                ticket.Reply(new ChangeRefusal(TextKey.BeingCopied, busy));
+            }
         }
         else
         {
@@ -53,9 +67,16 @@ internal sealed class ChangesFeature(TargetRegistry targets)
 
     private void TryAgain(TargetId target, Turn turn)
     {
-        if (_inLine.Count == 0) return;
+        if (_inLine.Count == 0)
+        {
+            return;
+        }
+
         List<ChangeTicket> waiting = [.. _inLine.Where(t => t.Target == target)];
         _inLine.RemoveAll(waiting.Contains);
-        foreach (var ticket in waiting) Start(ticket, turn);
+        foreach (var ticket in waiting)
+        {
+            Start(ticket, turn);
+        }
     }
 }

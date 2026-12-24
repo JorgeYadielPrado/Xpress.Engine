@@ -58,10 +58,14 @@ internal sealed record CheckDevice(TargetId Target, string Root) : IEffect;
 internal sealed record DeviceChecked(TargetId Target, bool Responds) : ICommand;
 
 /// <summary>Dejar la marca de sesión en la raíz de un destino.</summary>
-internal sealed record WriteMarker(TargetId Target, string Root, Guid Session) : IEffect;
+/// <param name="Note">La nota del cliente. Null: la que tenga.</param>
+internal sealed record WriteMarker(TargetId Target, string Root, Guid Session, string? Note) : IEffect;
 
 /// <summary>Se intentó dejar la marca: si quedó.</summary>
-internal sealed record MarkerWritten(TargetId Target, bool Written) : ICommand;
+internal sealed record MarkerWritten(WriteMarker Asked, bool Written) : ICommand;
+
+/// <summary>Cambiar la nota que un destino lleva en su marca.</summary>
+internal sealed record SetNote(TargetId Target, string Note) : ICommand;
 
 /// <summary>El propio destino dijo que ya no atiende, aunque el sistema aún lo vea.</summary>
 internal sealed record DeviceGone(TargetId Target) : IFact;

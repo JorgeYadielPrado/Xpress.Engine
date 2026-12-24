@@ -23,7 +23,11 @@ internal static class ListingRules
     /// <summary>Encima, lo que se ha pedido cambiar y aún no está hecho.</summary>
     public static IEnumerable<Entry> Edited(string folder, IReadOnlyList<Entry> entries, IReadOnlyList<OpenEdit> edits)
     {
-        if (edits.Count == 0) return entries;
+        if (edits.Count == 0)
+        {
+            return entries;
+        }
+
         var here = entries.Select(e => e.Path).ToHashSet(Paths.Comparer);
         var coming = edits.Where(e => e.Kind == EntryEdit.Creating && !here.Contains(e.Path) && FilePath.Parent(e.Path) is { } above && Paths.Comparer.Equals(above, folder));
         return entries.Select(Mark).Concat(coming.Select(e => new Entry(e.Path, true, 0, null) { Edit = EntryEdit.Creating }));
@@ -37,16 +41,28 @@ internal static class ListingRules
     public static IEnumerable<Entry> Files(IEnumerable<Item> items, IReadOnlyList<CopyAt> copies, bool hidden, bool fromMemory)
     {
         var byPath = new Dictionary<string, CopyAt>(Paths.Comparer);
-        foreach (var copy in copies) byPath[copy.Path] = copy;
+        foreach (var copy in copies)
+        {
+            byPath[copy.Path] = copy;
+        }
+
         var seen = new HashSet<string>(Paths.Comparer);
         foreach (var item in items)
         {
-            if (item.IsHidden && !hidden || Paths.IsMarker(item.Path)) continue;
+            if (item.IsHidden && !hidden || Paths.IsMarker(item.Path))
+            {
+                continue;
+            }
+
             var entry = new Entry(item.Path, item.IsFolder, item.Length, item.LastWriteUtc, item.IsHidden);
             if (!item.IsFolder && Paths.IsEngineFile(item.Path))
             {
                 // El parcial de una copia viva se ve como su fichero.
-                if (byPath.TryGetValue(PartNames.FileOf(item.Path), out var own) && own.IsLive) continue;
+                if (byPath.TryGetValue(PartNames.FileOf(item.Path), out var own) && own.IsLive)
+                {
+                    continue;
+                }
+
                 yield return entry with { State = EntryState.Partial };
                 continue;
             }
@@ -59,7 +75,12 @@ internal static class ListingRules
             yield return entry with { State = copy.State, Progress = copy.Progress };
         }
         foreach (var copy in byPath.Values)
-            if ((copy.IsLive || fromMemory && copy.State == EntryState.Delivered) && !seen.Contains(copy.Path)) yield return new Entry(copy.Path, false, copy.Length, null, State: copy.State, Progress: copy.Progress);
+        {
+            if ((copy.IsLive || fromMemory && copy.State == EntryState.Delivered) && !seen.Contains(copy.Path))
+            {
+                yield return new Entry(copy.Path, false, copy.Length, null, State: copy.State, Progress: copy.Progress);
+            }
+        }
     }
 
     public static IReadOnlyList<Entry> Sort(IEnumerable<Entry> entries, ViewOptions options)
@@ -72,7 +93,11 @@ internal static class ListingRules
             SortBy.Kind => By(folders, e => e.IsFolder ? "" : Path.GetExtension(e.Name).ToUpperInvariant(), options.Descending),
             _ => null,
         };
-        if (sorted is not null) return [.. sorted.ThenBy(e => e.Name, NaturalOrder.Instance)];
+        if (sorted is not null)
+        {
+            return [.. sorted.ThenBy(e => e.Name, NaturalOrder.Instance)];
+        }
+
         return [.. options.Descending ? folders.ThenByDescending(e => e.Name, NaturalOrder.Instance) : folders.ThenBy(e => e.Name, NaturalOrder.Instance)];
     }
 

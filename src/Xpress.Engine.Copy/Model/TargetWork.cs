@@ -22,6 +22,9 @@ internal sealed class TargetWork
     /// <summary>Esa copia terminó. Si la ruta ya es de otra, sigue siendo suya.</summary>
     public void Leaves(string relative, TransferId id)
     {
-        if (OwnerOf(relative) == id) _byPath.Remove(relative);
+        if (OwnerOf(relative) == id)
+        {
+            _byPath.Remove(relative);
+        }
     }
 }

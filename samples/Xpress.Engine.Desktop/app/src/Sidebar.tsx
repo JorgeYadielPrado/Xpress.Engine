@@ -4,7 +4,7 @@ import { favoriteIcon, favoriteTip, recentTip, when, recentLine, recentName, rec
 import { Icon, type IconName } from './icons';
 import { savedFolded, savedSidebarWidth, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_TEXT_MIN_WIDTH, useSidebarTexts, useWideWindow, useRecentCount, RECENT_COUNTS } from './sidebarPrefs';
 
-export type Page = 'targets' | 'today' | 'log' | 'settings' | 'clients' | 'config';
+export type Page = 'targets' | 'today' | 'log' | 'settings' | 'config';
 
 /**
  * Barra lateral: la de iconos (por defecto) o, si se eligió y la ventana es ancha, la de iconos y
@@ -126,7 +126,6 @@ export function Sidebar(p: {
           {p.newBad > 0 && <span className="badge">{p.newBad}</span>}
         </button>
         <button className={on('settings') ? 'on' : ''} data-tip="Dispositivos" data-tip-right="" aria-label="Dispositivos" onClick={() => p.goTo('settings')}><Icon name="devices" size={17} /></button>
-        <button className={on('clients') ? 'on' : ''} data-tip="Página para clientes" data-tip-right="" aria-label="Página para clientes" onClick={() => p.goTo('clients')}><Icon name="qr" size={17} /></button>
         <button className={on('config') ? 'on' : ''} data-tip="Configuración" data-tip-right="" aria-label="Configuración" onClick={() => p.goTo('config')}><Icon name="gear" size={17} /></button>
         {recentOpen && (
           <div className="menu rlist" role="menu" style={{ left: recentOpen.x, top: recentOpen.y }} onMouseDown={e => e.stopPropagation()}>
@@ -228,7 +227,6 @@ export function Sidebar(p: {
         {!p.online && <p className="soff"><span className="offline" />Sin conexión con el motor</p>}
         {item('log', 'history', 'Registro', on('log'), () => p.goTo('log'), p.newBad > 0 ? <span className="badge">{p.newBad}</span> : undefined)}
         {item('settings', 'devices', 'Dispositivos', on('settings'), () => p.goTo('settings'))}
-        {item('clients', 'qr', 'Página para clientes', on('clients'), () => p.goTo('clients'))}
         {item('config', 'gear', 'Configuración', on('config'), () => p.goTo('config'))}
       </div>
       {countMenu && (

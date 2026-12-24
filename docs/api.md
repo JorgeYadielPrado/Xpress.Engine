@@ -16,8 +16,8 @@ gh release download vX.Y.Z -R terranigma22/Xpress.Engine -p "xpress-engine-serve
 
 - Se fija la versión en el proyecto que lo usa: subir de versión es un cambio a propósito.
 - Los nombres son los que espera Tauri en `externalBin`, como lo lleva la demo.
-- Se arranca con `xpress-engine-server [--port 5199] [--data carpeta] [--parent pid]`; con `--parent`, se cierra solo al cerrarse
-  quien lo lanzó.
+- Se arranca con `xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--ffmpeg carpeta]`; con `--parent`, se cierra solo al
+  cerrarse quien lo lanzó. Sin `--ffmpeg`, busca FFmpeg en la carpeta `ffmpeg` que tenga al lado y, si no, el del sistema.
 - Se le habla solo por HTTP. Los tipos del cliente se generan de `openapi.json` (la demo: `node scripts/api-types.mjs`).
 
 ## Las reglas
@@ -64,8 +64,9 @@ Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien 
 
 ### Destinos (`/targets`)
 
-Se enseñan los mismos en la lista, en la foto y en la página de los clientes (`ShownTargets`): uno desconectado, solo si le queda trabajo (si
-vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja.
+Se enseñan los mismos en la lista y en la foto (`ShownTargets`): uno desconectado, solo si le queda trabajo (si
+vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja. Cada uno trae su `session`: el número de la sesión que está escrita
+en el propio dispositivo, para reconocerla después o en otro equipo.
 
 | Ruta | Qué hace |
 |---|---|
@@ -73,7 +74,7 @@ vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja.
 | `PATCH /{id}` | Nombre, prioridad, modo de escritura |
 | `POST /{id}/pause` · `/resume` · `/cancel` · `/retry` | Pausar, seguir, cancelar, reintentar los fallidos |
 | `POST /{id}/reconnect` · `/new-session` · `/refresh` | Decirle dónde está ahora; empezar de cero; mirar otra vez el disco |
-| `GET /{id}/work` | Lista de trabajo entera; la app pinta solo las filas que se ven |
+| `GET /{id}/work` | Lista de trabajo entera, cada fichero con su origen (`source`); la app pinta solo las filas que se ven |
 | `POST /{id}/work/first` · `/move` · `/remove` | Con los ids elegidos: copiarlos primero, cambiarlos de sitio (solo en un aislado), quitarlos (lo que espera o se copia se cancela) |
 | `POST /{id}/work/forget` | Quitar lo ya copiado de la lista sin tocar el disco |
 | `GET /{id}/no-room` · `POST /{id}/no-room/requeue` · `DELETE /{id}/no-room` | Lo que no cupo |
@@ -85,7 +86,8 @@ vuelve, sale otra vez con sus contadores); uno oculto, solo mientras trabaja.
 | `POST /readers/{id}/pause` · `/resume` · `/cancel` · `/switch` | Un disco de origen |
 | `PATCH /readers/{id}` | Cuántos ficheros a la vez |
 | `POST /readers/{id}/helpers` · `DELETE /readers/{id}/helpers?volume=…` | Otro disco que ayuda a leer |
-| `GET /devices` · `PATCH /devices?id=…` | Los que hay (también van en la foto) y, si uno no se puede usar, por qué; nombre, tipo, oculto, si deja borrar. Se recuerda para cuando vuelva |
+| `GET /devices` · `PATCH /devices?id=…` | Los que hay (también van en la foto) y, si uno no se puede usar, por qué; nombre, tipo, oculto, si deja borrar y si deja mover lo suyo (`canMove`; mover borra el original: hacen falta los dos). Se recuerda para cuando vuelva |
+| `GET /devices/note?id=…` · `PUT /devices/note?id=…` | Un texto tuyo escrito en el dispositivo, junto a su marca de sesión: viaja con él y otro equipo lo lee. El motor no lo mira. Se escribe ya si se le copió algo, o con su primer fichero; hasta 32.768 caracteres. Un celular no lo guarda |
 | `GET /shares` · `POST /shares` · `DELETE /shares?path=…` | Carpetas de red: cada una es un dispositivo mientras responde |
 
 ### Explorador (`/explorer`)
@@ -126,7 +128,37 @@ la foto, y al acabar `GET /{id}` dice qué no se pudo y por qué. `DELETE` sobre
 | `Sessions` | `GET /sessions`: la copia sin terminar y las guardadas. `POST /unfinished/continue` · `/unfinished/save`, `DELETE /unfinished`; `POST /sessions/{nombre}/continue`, `DELETE /sessions/{nombre}`. Un dispositivo que vuelve sigue solo |
 | `Favorites` | `GET` y `POST /favorites`, `PATCH` y `DELETE /favorites/{id}`; `POST /favorites/{id}/copy`: copia lo que guarda, o copia unas rutas al sitio que guarda |
 | `Recent` | `GET /recent`, `DELETE /recent/{id}`: las últimas tiradas. Repetir una es pedirla otra vez con `POST /copies` |
-| `ClientPage` | `GET` y `PATCH /client-page`, `POST /client-page/open`: la página para los clientes. Se sirve en su propio puerto, donde no hay nada más |
+
+## Buscar en todo (`/v1/index`)
+
+Los nombres de los discos y carpetas que se elijan, siempre en memoria: también se encuentra lo que está en un disco guardado en un cajón. No hay
+nada indexado hasta que se añade.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /places` | Los sitios indexados: dónde, en qué disco, cuántos nombres y cómo está cada uno (`reading` la primera vez, `updating`, `ready` o `away` si no está conectado) |
+| `POST /places` | Añade un disco (su raíz) o una carpeta. Contesta enseguida; se puede buscar mientras se lee |
+| `DELETE /places/{id}` | Lo olvida, sin tocar el disco |
+| `POST /places/{id}/refresh` | Lo lee entero otra vez. Casi nunca hace falta: se entera solo de los cambios |
+| `GET /search?text=…` | Unas palabras en cualquier orden, sin tildes ni mayúsculas; al menos una en el nombre, las demás pueden estar en sus carpetas. Una palabra con `*` (cualquier cosa) o `?` (una letra) es el nombre entero: `*.mp4` es lo que acaba así. Con `kind`, `minLength`, `maxLength`, `place`, `order` (`best`, `name`, `length`, `modified`), `descending` y `limit`; con `inPath=true` sale también lo que solo lleva las palabras en sus carpetas. El mismo fichero en varios discos sale una vez, con sus `copies` |
+
+## Convertir (`/v1/convert`)
+
+Vídeo y audio con FFmpeg. El motor no guarda perfiles ni inventa nombres: cada petición trae el suyo entero y dice dónde sale cada fichero.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /tools` | Si está FFmpeg, su versión y qué tarjetas comprimen de verdad en este equipo (las prueba; la primera vez tarda un momento) |
+| `GET /formats` | Los formatos que salen y qué códecs admite cada uno, el de serie primero |
+| `POST /files` | Lo que se puede convertir de unas rutas, mirando dentro de las carpetas; `relative` sirve para repetir su árbol en otro sitio. Como mucho, 5.000 |
+| `POST /analyze` | De un fichero y un perfil: qué pistas lleva, cuáles irían, cuánto ocupará (`isExact` con una tasa fija) y, en `problem`, por qué no se puede |
+| `POST /preview` | Un fotograma tal como quedará, con la marca y la letra de los subtítulos, listo para una imagen |
+| `GET /jobs` · `POST /jobs` | La cola, en su orden; poner ficheros con un perfil y, en `profileName`, cómo se llama, que la cola devuelve con sus ajustes. Contesta uno a uno cuál no se admitió y por qué. Se pregunta cada segundo mientras se mira |
+| `POST /jobs/pause` · `/resume` · `/cancel` · `/retry` · `/remove` · `/move` | Con los ids elegidos. `resume` los pone a esperar su turno, y siguen por donde iban; `cancel` contesta cuando no queda nada a medias; `remove` no toca lo ya convertido |
+| `GET /settings` · `PUT /settings` | Cuántos van a la vez (de 1 a 8) y pararlo todo |
+
+Un perfil es `{ "format": "mp4" }`; lo que no se dice va de serie ([valores](arquitectura.md#valores-por-defecto)). Con `format: "mp3"` sale solo el
+sonido y con `"srt"`, solo los subtítulos.
 
 ## Las carpetas
 
@@ -139,6 +171,8 @@ Xpress.Engine.Server/
       CopyModule.cs     monta lo suyo: el motor, lo que comparten sus funciones y sus errores
       Features/         Copies/  Targets/  Live/  …: un fichero por ruta; en Shell/, el pipe, que pide lo mismo que POST /copies
       Shared/           lo que usan varias de sus funciones: encontrar un destino, cómo se ve, los errores de copiar
+    Index/              buscar en todo lo indexado
+    Convert/            convertir vídeo y audio
   Shared/               la base, que no sabe de ningún módulo: el resultado, encontrar las rutas, el JSON, el contrato
     Errors/             los manejadores globales y los textos
 ```

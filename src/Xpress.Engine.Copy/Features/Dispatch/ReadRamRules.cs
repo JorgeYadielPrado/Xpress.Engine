@@ -33,9 +33,18 @@ internal static class ReadRamRules
 
         var room = ceiling - reserved;
         int budget;
-        if (room >= least) budget = Math.Min(want, room);
-        else if (reserved == 0) budget = Math.Max(1, Math.Min(want, ceiling));
-        else return null;
+        if (room >= least)
+        {
+            budget = Math.Min(want, room);
+        }
+        else if (reserved == 0)
+        {
+            budget = Math.Max(1, Math.Min(want, ceiling));
+        }
+        else
+        {
+            return null;
+        }
 
         // Con el fichero entero reservado, cada carril puede tenerlo entero; si no, en acotado, su RAM.
         var lanes = capChunks.Select(cap =>

@@ -19,7 +19,10 @@ internal sealed class LinuxKeepAwake : IDisposable
         {
             var start = new ProcessStartInfo("systemd-inhibit", ["--what=idle:sleep", "--mode=block", "--who=Xpress", "--why=" + reason, "cat"])
             {
-                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
             };
             return Process.Start(start) is { } holding ? new LinuxKeepAwake(holding) : null;
         }

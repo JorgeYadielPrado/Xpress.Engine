@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Explorer.Tools;
@@ -8,8 +7,8 @@ namespace Xpress.Engine.Explorer.Tests;
 /// <summary>Las herramientas para muchos archivos.</summary>
 public sealed class ToolTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
-    private static readonly DateTime Day = new(2024, 3, 5, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
+    private static readonly DateTime _day = new(2024, 3, 5, 12, 0, 0, DateTimeKind.Utc);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static string In(params string[] parts) => Path.Combine(parts);
 
@@ -18,7 +17,7 @@ public sealed class ToolTests
         var full = In(dir.Path, path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, text);
-        File.SetLastWriteTimeUtc(full, date ?? Day);
+        File.SetLastWriteTimeUtc(full, date ?? _day);
         return full;
     }
 
@@ -54,7 +53,7 @@ public sealed class ToolTests
         Assert.Equal("", Name("aaa.txt", new() { Find = "a" }));
         Assert.Throws<ArgumentException>(() => new RenameRules(new() { Find = "(", IsRegex = true }));
 
-        static string Name(string name, RenameRule rule, int index = 0) => new RenameRules(rule).NameOf(new Item(In(Path.GetTempPath(), "Show", name), false, 1, Day, false), index);
+        static string Name(string name, RenameRule rule, int index = 0) => new RenameRules(rule).NameOf(new Item(In(Path.GetTempPath(), "Show", name), false, 1, _day, false), index);
     }
 
     [Fact]
@@ -62,10 +61,14 @@ public sealed class ToolTests
     {
         using var src = new TempDir("src");
         using var dir = new TempDir("disk");
-        for (var i = 1; i <= 3; i++) Put(src, $"Show/{i}.bin", $"{i}");
+        for (var i = 1; i <= 3; i++)
+        {
+            Put(src, $"Show/{i}.bin", $"{i}");
+        }
+
         await using var engine = TestDisk.Engine(src, dir);
         var target = await engine.AddTargetAsync(dir.Path);
-        await engine.Copy([In(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([In(src.Path, "Show")], [target]).Completion.WaitAsync(_timeout, Ct);
         await using var explorer = TestDisk.Explorer(engine);
         var show = In(dir.Path, "Show");
         Put(dir, "Show/Cap 9.bin", "otro");
@@ -84,7 +87,7 @@ public sealed class ToolTests
 
         async Task Run(IReadOnlyList<RenameStep> todo, int done)
         {
-            var result = await explorer.Tools.Rename(todo).Completion.WaitAsync(Timeout, Ct);
+            var result = await explorer.Tools.Rename(todo).Completion.WaitAsync(_timeout, Ct);
             Assert.Empty(result.Failed);
             Assert.Equal(done, result.Files);
         }
@@ -97,7 +100,7 @@ public sealed class ToolTests
         var (a, b, inside) = (Put(dir, "a.txt", "a"), Put(dir, "b.txt", "b"), Put(dir, "Fotos/uno.jpg", "1"));
         await using var engine = TestDisk.Engine(dir);
         await using var explorer = TestDisk.Explorer(engine);
-        Assert.Equal(2, (await explorer.Tools.Rename([new(In(dir.Path, "Fotos"), "FOTOS 2024"), new(inside, "dos.jpg")]).Completion.WaitAsync(Timeout, Ct)).Files);
+        Assert.Equal(2, (await explorer.Tools.Rename([new(In(dir.Path, "Fotos"), "FOTOS 2024"), new(inside, "dos.jpg")]).Completion.WaitAsync(_timeout, Ct)).Files);
         Assert.Equal("FOTOS 2024/dos.jpg=1 a.txt=a b.txt=b", Tree(dir.Path));
 
         // Los dos quieren el mismo nombre: el segundo se queda como estaba.
@@ -106,7 +109,7 @@ public sealed class ToolTests
         // Uno que no cambia se queda con su nombre, aunque otro lo quiera.
         var chain = await explorer.Tools.PreviewRenameAsync([a, b], new() { Find = "^a$|^b$", IsRegex = true, Template = "b", Extension = "txt" });
         Assert.Equal([false, true], chain.Select(s => s.Problem is null));
-        var late = await explorer.Tools.Rename([new(a, "b.txt")]).Completion.WaitAsync(Timeout, Ct);
+        var late = await explorer.Tools.Rename([new(a, "b.txt")]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(a, Assert.Single(late.Failed).Path);
         Assert.Equal("FOTOS 2024/dos.jpg=1 a.txt=a b.txt=b", Tree(dir.Path));
     }
@@ -117,8 +120,8 @@ public sealed class ToolTests
         using var left = new TempDir("left");
         using var right = new TempDir("right");
         Put(left, "igual.txt", "x");
-        Put(right, "igual.txt", "x", Day.AddSeconds(1));   // FAT redondea
-        Put(left, "Dentro/nuevo.txt", "nuevo", Day.AddDays(1));
+        Put(right, "igual.txt", "x", _day.AddSeconds(1));   // FAT redondea
+        Put(left, "Dentro/nuevo.txt", "nuevo", _day.AddDays(1));
         Put(right, "Dentro/nuevo.txt", "viejo");
         Put(left, "Dentro/raro.txt", "largo");
         Put(right, "Dentro/raro.txt", "corto!");
@@ -134,7 +137,7 @@ public sealed class ToolTests
             string.Join(' ', found.All.Select(d => $"{d.Path.Replace('\\', '/')}:{d.Kind}")));
 
         // A los dos lados: lo dudoso no se toca, y no se borra nada.
-        var both = await explorer.Tools.Sync(found, FileTools.PlanSync(found, SyncWay.Both, deleteExtra: true)).Completion.WaitAsync(Timeout, Ct);
+        var both = await explorer.Tools.Sync(found, FileTools.PlanSync(found, SyncWay.Both, deleteExtra: true)).Completion.WaitAsync(_timeout, Ct);
         Assert.Empty(both.Failed);
         Assert.Equal("Dentro/nuevo.txt=nuevo Dentro/raro.txt=largo Solo A/a.txt=a Solo B/b.txt=b choca=fichero igual.txt=x", Tree(left.Path));
         Assert.Equal("Dentro/nuevo.txt=nuevo Dentro/raro.txt=corto! Solo A/a.txt=a Solo B/b.txt=b choca/c.txt=carpeta igual.txt=x", Tree(right.Path));
@@ -142,7 +145,7 @@ public sealed class ToolTests
         // La derecha como la izquierda, borrando lo que sobra.
         Put(right, "Sobra/s.txt", "s");
         found = await explorer.Tools.CompareAsync(left.Path, right.Path, cancel: Ct);
-        await explorer.Tools.Sync(found, FileTools.PlanSync(found, SyncWay.ToRight, deleteExtra: true)).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Tools.Sync(found, FileTools.PlanSync(found, SyncWay.ToRight, deleteExtra: true)).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal("Dentro/nuevo.txt=nuevo Dentro/raro.txt=largo Solo A/a.txt=a Solo B/b.txt=b choca/c.txt=carpeta igual.txt=x", Tree(right.Path));
         await Assert.ThrowsAsync<ArgumentException>(() => explorer.Tools.CompareAsync(left.Path, In(left.Path, "Dentro"), cancel: Ct));
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => explorer.Tools.CompareAsync(left.Path, In(right.Path, "no está"), cancel: Ct));
@@ -154,7 +157,7 @@ public sealed class ToolTests
         using var left = new TempDir("left");
         using var right = new TempDir("right");
         Put(left, "a.txt", "hola");
-        Put(right, "a.txt", "hola", Day.AddDays(3));
+        Put(right, "a.txt", "hola", _day.AddDays(3));
         Put(left, "b.txt", "hola");
         Put(right, "b.txt", "hol4");
         await using var engine = TestDisk.Engine(left, right);
@@ -243,7 +246,11 @@ public sealed class ToolTests
     public async Task Everything_inside_shows_in_one_list()
     {
         using var dir = new TempDir("disk");
-        foreach (var file in new[] { "b.txt", "x/a.txt", "x/y/c.avi" }) Put(dir, file, file);
+        foreach (var file in new[] { "b.txt", "x/a.txt", "x/y/c.avi" })
+        {
+            Put(dir, file, file);
+        }
+
         dir.Hidden("x/.oculto", 5);
         await using var engine = TestDisk.Engine(dir);
         await using var explorer = TestDisk.Explorer(engine);

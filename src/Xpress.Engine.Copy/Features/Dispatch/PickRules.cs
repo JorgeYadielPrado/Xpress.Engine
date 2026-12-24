@@ -22,7 +22,11 @@ internal static class PickRules
     public static int CompareDirect(SourceEntry a, SourceEntry b)
     {
         var first = FirstKey(a.FirstOrder).CompareTo(FirstKey(b.FirstOrder));
-        if (first != 0) return first;
+        if (first != 0)
+        {
+            return first;
+        }
+
         var fanout = b.Fanout.CompareTo(a.Fanout);
         return fanout != 0 ? fanout : a.First.Value.CompareTo(b.First.Value);
     }
@@ -31,10 +35,26 @@ internal static class PickRules
     public static bool Beats(ReadOption a, ReadOption b)
     {
         var first = FirstKey(a.Entry.FirstOrder).CompareTo(FirstKey(b.Entry.FirstOrder));
-        if (first != 0) return first < 0;
-        if (a.Priority != b.Priority) return a.Priority > b.Priority;
-        if (a.Ready != b.Ready) return a.Ready > b.Ready;
-        if (a.AllReady != b.AllReady) return a.AllReady;
+        if (first != 0)
+        {
+            return first < 0;
+        }
+
+        if (a.Priority != b.Priority)
+        {
+            return a.Priority > b.Priority;
+        }
+
+        if (a.Ready != b.Ready)
+        {
+            return a.Ready > b.Ready;
+        }
+
+        if (a.AllReady != b.AllReady)
+        {
+            return a.AllReady;
+        }
+
         return a.Entry.First.Value < b.Entry.First.Value;
     }
 

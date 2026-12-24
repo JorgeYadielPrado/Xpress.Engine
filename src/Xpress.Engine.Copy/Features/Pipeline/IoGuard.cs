@@ -1,5 +1,5 @@
-using Xpress.Engine.Copy.Core;
 using System.Globalization;
+using Xpress.Engine.Copy.Core;
 
 namespace Xpress.Engine.Copy.Features.Pipeline;
 
@@ -21,6 +21,38 @@ internal sealed class SourceStalledException(string? detail) : ReasonException(R
 /// </summary>
 internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWork abandoned, CancellationToken closing)
 {
+    /// <summary>Al cerrar, lo que se deja a lo que ya estaba acabando.</summary>
+    private static readonly TimeSpan _lastMoment = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// El último paso de un fichero. Cerrar el motor no lo corta en el acto: acabaría con su nombre puesto y contado como cancelado.
+    /// </summary>
+    public async Task FinishAsync(Action operation, Action release, long bytes)
+    {
+        var running = Task.Run(operation, CancellationToken.None);
+        try
+        {
+            await running.WaitAsync(DeviceTimeLimit.LimitFor(timeout, bytes), time, closing).ConfigureAwait(false);
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            await running.WaitAsync(_lastMoment, time, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+        catch (TimeoutException)
+        {
+            // Se decide abajo: pudo responder justo al vencer el plazo.
+        }
+
+        if (!running.IsCompleted)
+        {
+            abandoned.Track(AfterAsync(running, release));
+            throw Abandoned();
+        }
+
+        await running.ConfigureAwait(false);
+    }
+
     /// <summary>Espera <paramref name="operation"/> con plazo. Si se abandona, <paramref name="release"/> corre cuando vuelva.</summary>
     /// <param name="bytes">Lo que mueve: con más, más plazo (<see cref="DeviceTimeLimit"/>).</param>
     public async Task RunAsync(Task operation, Action? release = null, long bytes = 0)
@@ -34,9 +66,9 @@ internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWor
             abandoned.Track(AfterAsync(operation, release));
             throw Abandoned();
         }
-        catch (TimeoutException)
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException)
         {
-            await operation.ConfigureAwait(false);   // respondió justo al vencer el plazo
+            await operation.ConfigureAwait(false);   // respondió justo al vencer el plazo, o al cerrarse el motor
         }
     }
 
@@ -55,9 +87,9 @@ internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWor
             abandoned.Track(AfterAsync(operation, release));
             throw Abandoned();
         }
-        catch (TimeoutException)
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException)
         {
-            return await operation.ConfigureAwait(false);
+            return await operation.ConfigureAwait(false);   // lo que trae es de quien lo pidió: perderlo dejaría su parcial
         }
     }
 
@@ -84,6 +116,9 @@ internal sealed class IoGuard(TimeSpan timeout, TimeProvider time, BackgroundWor
     private static async Task AfterAsync<T>(Task<T> operation, Action<T>? release)
     {
         await ((Task)operation).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (release is not null && operation.IsCompletedSuccessfully) release(await operation.ConfigureAwait(false));
+        if (release is not null && operation.IsCompletedSuccessfully)
+        {
+            release(await operation.ConfigureAwait(false));
+        }
     }
 }

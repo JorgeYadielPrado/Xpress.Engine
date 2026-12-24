@@ -23,7 +23,10 @@ internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, Ca
         });
         routes.Effect<StopSync>(s =>
         {
-            if (_running.TryGetValue(s.Scan, out var stop)) kit.Work.Track(stop.CancelAsync());
+            if (_running.TryGetValue(s.Scan, out var stop))
+            {
+                kit.Work.Track(stop.CancelAsync());
+            }
         });
     }
 
@@ -57,14 +60,22 @@ internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, Ca
             }
             catch (TimeoutException)
             {
-                if (Interlocked.Read(ref beats) != before) continue;   // lento, pero avanza
+                if (Interlocked.Read(ref beats) != before)
+                {
+                    continue;   // lento, pero avanza
+                }
+
                 await quit.CancelAsync().ConfigureAwait(false);
                 kit.Abandoned.Track(running);
                 return Outcome(ReasonCode.Stalled, limit.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture));
             }
             catch (Exception e)
             {
-                if (e is not (IOException or UnauthorizedAccessException)) kit.Work.Track(running);   // se deja constancia
+                if (e is not (IOException or UnauthorizedAccessException))
+                {
+                    kit.Work.Track(running);   // se deja constancia
+                }
+
                 return Outcome(ReasonCode.TargetUnreadable, e.Message);   // no se pudo recorrer: no se sabe qué sobra
             }
         }

@@ -7,17 +7,17 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class BlockPoolTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private const int Chunk = 64 * 1024;
+    private const int _chunk = 64 * 1024;
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Buffers_are_reused_while_reading_and_released_when_idle(bool native)
     {
-        var pool = new BlockPool(Chunk, native ? Copy.Platforms.Platform.Current : null);
+        var pool = new BlockPool(_chunk, native ? Copy.Platforms.Platform.Current : null);
         pool.ReadStarted();
 
         var first = pool.Rent();
@@ -29,7 +29,7 @@ public sealed class BlockPoolTests
 
         pool.Return(again);
         Assert.Equal(1, pool.Idle);   // la lectura sigue: se guarda
-        Assert.Equal(Chunk, pool.LiveBytes);
+        Assert.Equal(_chunk, pool.LiveBytes);
 
         pool.ReadEnded();
         Assert.Equal(0, pool.Idle);   // sin lecturas ni búferes en uso: RAM a 0
@@ -39,7 +39,7 @@ public sealed class BlockPoolTests
     [Fact]
     public async Task A_read_never_holds_more_than_its_budget_and_waits_only_for_its_own_blocks()
     {
-        var pool = new BlockPool(Chunk);
+        var pool = new BlockPool(_chunk);
         var budget = new ReadBudget(2);
         pool.ReadStarted();
         var one = await RentAsync(pool, budget, Ct);
@@ -50,18 +50,18 @@ public sealed class BlockPoolTests
         Assert.False(third.IsCompleted);   // su reserva está gastada: espera a sus carriles
 
         // Otra lectura con su propia reserva no espera a la primera.
-        await RentAsync(pool, new ReadBudget(1), Ct).AsTask().WaitAsync(Timeout, Ct);
+        await RentAsync(pool, new ReadBudget(1), Ct).AsTask().WaitAsync(_timeout, Ct);
 
         one.SetReferences(1);
         one.Release();
-        await third.WaitAsync(Timeout, Ct);
+        await third.WaitAsync(_timeout, Ct);
         Assert.Equal(2, budget.InUse);
     }
 
     [Fact]
     public async Task A_native_buffer_holds_what_was_written_to_it()
     {
-        var pool = new BlockPool(Chunk, Copy.Platforms.Platform.Current);
+        var pool = new BlockPool(_chunk, Copy.Platforms.Platform.Current);
         pool.ReadStarted();
         var block = await RentAsync(pool, new ReadBudget(1), Ct);
         block.Space.Span.Fill(7);
@@ -77,7 +77,7 @@ public sealed class BlockPoolTests
     [Fact]
     public async Task A_block_goes_back_to_the_pool_only_when_every_lane_released_it()
     {
-        var pool = new BlockPool(Chunk);
+        var pool = new BlockPool(_chunk);
         var budget = new ReadBudget(4);
         pool.ReadStarted();
         var block = await RentAsync(pool, budget, Ct);
@@ -106,7 +106,7 @@ public sealed class BlockPoolTests
         await using var engine = CopyEngine.Create();
         var targets = new[] { await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path) };
 
-        await engine.Copy([Path.Combine(src.Path, "Big")], targets).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(src.Path, "Big")], targets).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal((0, 0), engine.Memory.Blocks);
         Assertions.SameTree(Path.Combine(src.Path, "Big"), Path.Combine(a.Path, "Big"));
@@ -117,10 +117,14 @@ public sealed class BlockPoolTests
     [Fact]
     public void Trimming_keeps_what_is_being_used()
     {
-        var pool = new BlockPool(Chunk);
+        var pool = new BlockPool(_chunk);
         pool.ReadStarted();
         var peak = Enumerable.Range(0, 10).Select(_ => pool.Rent()).ToList();
-        foreach (var buffer in peak) pool.Return(buffer);
+        foreach (var buffer in peak)
+        {
+            pool.Return(buffer);
+        }
+
         Assert.Equal(0, pool.Trim(1));                          // acaban de usarse
         for (var i = 0; i < 5; i++)
         {
@@ -128,10 +132,14 @@ public sealed class BlockPoolTests
             pool.Return(one);
             pool.Return(two);
         }
-        Assert.Equal(0, pool.Trim(9L * Chunk));                 // sobran 8: no compensa
-        for (var i = 0; i < 5; i++) pool.Return(pool.Rent());
-        Assert.Equal(9L * Chunk, pool.Trim(9L * Chunk));        // con uno basta
-        Assert.Equal((1, Chunk), (pool.Idle, pool.LiveBytes));
+        Assert.Equal(0, pool.Trim(9L * _chunk));                 // sobran 8: no compensa
+        for (var i = 0; i < 5; i++)
+        {
+            pool.Return(pool.Rent());
+        }
+
+        Assert.Equal(9L * _chunk, pool.Trim(9L * _chunk));        // con uno basta
+        Assert.Equal((1, _chunk), (pool.Idle, pool.LiveBytes));
         pool.ReadEnded();
         Assert.Equal(0, pool.LiveBytes);
     }

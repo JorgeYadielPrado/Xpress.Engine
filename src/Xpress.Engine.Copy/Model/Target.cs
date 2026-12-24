@@ -78,7 +78,10 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// </summary>
     public void Arrives(IDevice device)
     {
-        if (!device.Can.IsFolder && Paths.Comparer.Equals(device.Root, Device.Root)) Device = device;
+        if (!device.Can.IsFolder && Paths.Comparer.Equals(device.Root, Device.Root))
+        {
+            Device = device;
+        }
     }
 
     public void ComeBack(string root)
@@ -113,6 +116,9 @@ internal sealed class TargetMark
     /// <summary>Se está escribiendo.</summary>
     public bool IsWriting { get; set; }
 
+    /// <summary>La nota del cliente que aún no se ha escrito en ella. Null: nada que escribir.</summary>
+    public string? Note { get; set; }
+
     /// <summary>Vueltas seguidas en que no estaba.</summary>
     public int Missing { get; set; }
 
@@ -137,7 +143,7 @@ internal sealed class TargetMark
 /// <summary>Unos pocos ficheros que se le copiaron a un destino.</summary>
 internal sealed class TargetProof
 {
-    private const int Size = 8;
+    private const int _size = 8;
 
     private readonly Queue<(string Relative, long Length)> _files = new();
 
@@ -146,7 +152,10 @@ internal sealed class TargetProof
     public void Add(string relative, long length)
     {
         _files.Enqueue((relative, length));
-        if (_files.Count > Size) _files.Dequeue();
+        if (_files.Count > _size)
+        {
+            _files.Dequeue();
+        }
     }
 
     public void Clear() => _files.Clear();

@@ -29,7 +29,10 @@ internal sealed class BackgroundWork
             var (self, followed) = ((BackgroundWork, TaskCompletionSource))state!;
             try
             {
-                if (done.Exception is { } error) self._fault(error.GetBaseException(), done);
+                if (done.Exception is { } error)
+                {
+                    self._fault(error.GetBaseException(), done);
+                }
             }
             finally
             {

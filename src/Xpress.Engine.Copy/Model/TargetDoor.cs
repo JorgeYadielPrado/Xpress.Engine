@@ -74,9 +74,20 @@ internal static class TargetDoor
         // 1. Su marca: es ese destino. Desconectado, vuelve (esté donde esté); conectado en esa raíz, es él. Si figura en
         //    otra y ya no está allí, es que volvió antes de que nadie notara que se fue.
         var owner = marker is { } session ? targets.FirstOrDefault(t => t.Value.Session == session) : default;
-        if (owner.Value is { IsConnected: false }) return new(Arrival.Back, owner.Key, ReconnectHow.Marker);
-        if (owner.Value is not null && device.Moved) return new(Arrival.Back, owner.Key, ReconnectHow.Marker, Displaced: owner.Key);
-        if (owner.Value is { } found && Paths.Comparer.Equals(found.Device.Root, root)) return new(Arrival.Same, owner.Key);
+        if (owner.Value is { IsConnected: false })
+        {
+            return new(Arrival.Back, owner.Key, ReconnectHow.Marker);
+        }
+
+        if (owner.Value is not null && device.Moved)
+        {
+            return new(Arrival.Back, owner.Key, ReconnectHow.Marker, Displaced: owner.Key);
+        }
+
+        if (owner.Value is { } found && Paths.Comparer.Equals(found.Device.Root, root))
+        {
+            return new(Arrival.Same, owner.Key);
+        }
 
         // 2. Un destino conectado en esa raíz: solo es él si el disco lo confirma; si no, es otro dispositivo.
         TargetId? displaced = null;
@@ -85,7 +96,11 @@ internal static class TargetDoor
             var existing = targets.FirstOrDefault(t => t.Value.IsConnected && Paths.Comparer.Equals(t.Value.Device.Root, root));
             if (existing.Value is { } there)
             {
-                if (IsSameDevice(there, marker, identity)) return new(Arrival.Same, existing.Key);
+                if (IsSameDevice(there, marker, identity))
+                {
+                    return new(Arrival.Same, existing.Key);
+                }
+
                 displaced = existing.Key;
             }
         }
@@ -94,7 +109,10 @@ internal static class TargetDoor
         List<TargetId> candidates = marker is null && !identity.IsEmpty
             ? [.. device.Evidenced.Where(id => targets.TryGetValue(id, out var t) && IsCandidate(t, identity, device.Damaged))]
             : [];
-        if (candidates.Count == 1) return new(Arrival.Back, candidates[0], ReconnectHow.Identity, displaced);
+        if (candidates.Count == 1)
+        {
+            return new(Arrival.Back, candidates[0], ReconnectHow.Identity, displaced);
+        }
 
         // 4. Nuevo. Con la marca válida de una sesión que este motor no tiene, sigue con ella.
         var twin = owner.Value is not null ? owner.Key
@@ -117,7 +135,11 @@ internal static class TargetDoor
     /// </summary>
     private static bool IsSameDevice(Target existing, Guid? marker, DeviceIdentity identity)
     {
-        if (existing.Mark.IsOnDevice || (marker is not null && existing.Mark.WasEver)) return marker == existing.Session;
+        if (existing.Mark.IsOnDevice || (marker is not null && existing.Mark.WasEver))
+        {
+            return marker == existing.Session;
+        }
+
         return identity.IsEmpty || existing.Device.Data.Identity.IsEmpty || existing.Device.Data.Identity.Matches(identity);
     }
 
@@ -132,17 +154,40 @@ internal static class TargetDoor
     /// </summary>
     public static Verdict Judge(Target target, TargetSeen seen)
     {
-        if (seen.Root == RootAnswer.Unknown) return Verdict.Keep;
+        if (seen.Root == RootAnswer.Unknown)
+        {
+            return Verdict.Keep;
+        }
+
         if (target.IsConnected)
         {
-            if (seen.Root == RootAnswer.Gone) return Verdict.Disconnect;
+            if (seen.Root == RootAnswer.Gone)
+            {
+                return Verdict.Disconnect;
+            }
             // Uno ocupado que no deja leer no es uno sin marca: ni cuenta ni se da por otro.
-            if (!target.Mark.IsOnDevice || !seen.MarkerRead || seen.Marker == target.Session) return Verdict.Keep;
-            if (seen.Marker is not null) return Verdict.Disconnect;   // otro dispositivo en su ruta
+            if (!target.Mark.IsOnDevice || !seen.MarkerRead || seen.Marker == target.Session)
+            {
+                return Verdict.Keep;
+            }
+
+            if (seen.Marker is not null)
+            {
+                return Verdict.Disconnect;   // otro dispositivo en su ruta
+            }
+
             return target.Mark.Missing >= MissingMarkerLimit ? Verdict.Disconnect : Verdict.Keep;
         }
-        if (seen.Root == RootAnswer.Gone || !seen.MarkerRead) return Verdict.Keep;
-        if (seen.Marker == target.Session) return Verdict.BackByMarker;
+        if (seen.Root == RootAnswer.Gone || !seen.MarkerRead)
+        {
+            return Verdict.Keep;
+        }
+
+        if (seen.Marker == target.Session)
+        {
+            return Verdict.BackByMarker;
+        }
+
         return seen.Marker is null && (!target.Mark.WasEver || seen.Damaged) && seen.Evidence ? Verdict.BackByPath : Verdict.Keep;
     }
 

@@ -20,7 +20,11 @@ internal sealed class AddFavorite : IEndpoint
     private static async Task<Result<FavoriteView>> HandleAsync(Request request, NewFavorites news, FavoriteStore favorites, FavoriteViews views)
     {
         var favorite = request.Paths is { Count: > 0 } paths ? news.OfPaths(paths, request.Name) : news.OfPlace(request.Device, request.Folder, request.Name);
-        if (!favorite.Ok) return favorite.Error;
+        if (!favorite.Ok)
+        {
+            return favorite.Error;
+        }
+
         return await views.OfAsync(await favorites.AddAsync(favorite.Data));
     }
 }

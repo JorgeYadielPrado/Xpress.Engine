@@ -21,7 +21,10 @@ public sealed class ListScaleScenarios
         using var c = new TempDir("c");
         var folder = Path.Combine(src.Path, "Muchos");
         Directory.CreateDirectory(folder);
-        for (var i = 0; i < Files; i++) File.WriteAllBytes(Path.Combine(folder, $"f{i:00000}.bin"), [(byte)i, (byte)(i >> 8)]);
+        for (var i = 0; i < Files; i++)
+        {
+            File.WriteAllBytes(Path.Combine(folder, $"f{i:00000}.bin"), [(byte)i, (byte)(i >> 8)]);
+        }
 
         // Nada se lee hasta medir la lista: todo se queda en cola.
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -72,7 +75,10 @@ public sealed class ListScaleScenarios
         {
             var clock = Stopwatch.StartNew();
             await action();
-            if (clock.Elapsed < best) best = clock.Elapsed;
+            if (clock.Elapsed < best)
+            {
+                best = clock.Elapsed;
+            }
         }
         return best;
     }

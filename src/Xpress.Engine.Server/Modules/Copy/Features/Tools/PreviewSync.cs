@@ -18,7 +18,11 @@ internal sealed class PreviewSync : IEndpoint
     private static async Task<Result<List<SyncStepView>>> HandleAsync(long id, Request request, RunningOperations operations)
     {
         var found = await operations.FoundAsync<Comparison>(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         return FileTools.PlanSync(found.Data, request.Way, request.DeleteExtra).Select(s => new SyncStepView(s.Difference.Path, s.Action)).ToList();
     }
 }

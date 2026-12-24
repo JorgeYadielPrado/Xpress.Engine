@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class SyncScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static CopySetup Mode(SyncMode mode) => new() { Mode = mode };
     private static string In(params string[] parts) => Path.Combine(["Show", .. parts]);
@@ -57,7 +57,10 @@ public sealed class SyncScenarios
 
     private static void Permit(string folder, UnixFileMode mode)
     {
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(folder, mode);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(folder, mode);
+        }
     }
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
@@ -77,7 +80,7 @@ public sealed class SyncScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var job = engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Differences));
 
-        Assert.Equal(new Outcome(0, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(["Other/keep.bin", "Show/a.bin", "root.bin"], Assertions.Files(w.Dst.Path));
         Assert.False(Directory.Exists(w.There("old")));                       // vacía: se quita
         var events = await job.EventsAsync();
@@ -94,7 +97,7 @@ public sealed class SyncScenarios
         var job = engine.Copy([w.Show], [target], Mode(SyncMode.Mirror) with { SkipIdentical = false });
 
         // a.bin ya estaba igual: no se vuelve a copiar aunque no se pida saltar idénticos.
-        Assert.Equal(new Outcome(2, 1, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 1, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(w.Show, w.There());
         w.OutsideUntouched();
     }
@@ -107,7 +110,7 @@ public sealed class SyncScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var job = engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Sync));
 
-        Assert.Equal(new Outcome(1, 2, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 2, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(w.Show, w.There());
         w.OutsideUntouched();
         var events = await job.EventsAsync();
@@ -125,7 +128,7 @@ public sealed class SyncScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var job = engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Sync));
 
-        Assert.Equal(new Outcome(2, 1, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 1, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(w.Show, w.There());
         Assert.DoesNotContain(await job.EventsAsync(), e => e.Kind == "FileMoved");
     }
@@ -168,7 +171,7 @@ public sealed class SyncScenarios
 
         Assert.Equal("RootScope", (await engine.PreviewAsync([w.Show], target, setup)).Refused);
         var job = engine.Copy([w.Show], [target], setup);
-        Assert.Equal(new Outcome(0, 0, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 1, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(before, Assertions.Files(w.Dst.Path));
         Assert.Contains(await job.EventsAsync(), e => e is { Kind: "ItemFailed", Code: "RootScope" });
     }
@@ -182,10 +185,14 @@ public sealed class SyncScenarios
         var loose = w.Src.File("suelto.bin", 1_000, seed: 3);
         await using var engine = Engines.Create(new EngineSetup());
 
-        await engine.Copy([w.Show, loose], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([w.Show, loose], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(_timeout, Ct);
 
         Assert.True(File.Exists(w.There("c.bin.xpart")));
-        if (!OperatingSystem.IsWindows()) Assert.True(File.Exists(w.There(".oculto")));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.True(File.Exists(w.There(".oculto")));
+        }
+
         Assert.True(File.Exists(Path.Combine(w.Dst.Path, "suelto.bin")));
         Assert.False(File.Exists(w.There("extra.bin")));
         w.OutsideUntouched();
@@ -200,7 +207,7 @@ public sealed class SyncScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var job = engine.Copy([w.Show, Path.Combine(w.Src.Path, "no-existe")], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror));
 
-        Assert.Equal(new Outcome(0, 0, 2, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 2, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Contains(await job.EventsAsync(), e => e is { Kind: "ItemFailed", Code: "SourceIncomplete" });
         Assert.Equal(before, Assertions.Files(w.Dst.Path));
     }
@@ -209,7 +216,11 @@ public sealed class SyncScenarios
     [Fact]
     public async Task An_unreadable_folder_in_the_origin_deletes_nothing()
     {
-        if (OperatingSystem.IsWindows()) Assert.Skip("Los permisos se quitan de otra forma en Windows.");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Los permisos se quitan de otra forma en Windows.");
+        }
+
         using var w = new World();
         w.Clone(Path.Combine("s1", "e1.bin"), Path.Combine("s1", "e1.bin"));
         var before = Assertions.Files(w.Dst.Path);
@@ -220,7 +231,7 @@ public sealed class SyncScenarios
             await using var engine = Engines.Create(new EngineSetup());
             var target = await engine.AddTargetAsync(w.Dst.Path);
             Assert.Equal("SourceIncomplete", (await engine.PreviewAsync([w.Show], target, Mode(SyncMode.Mirror))).Refused);
-            await engine.Copy([w.Show], [target], Mode(SyncMode.Mirror)).Completion.WaitAsync(Timeout, Ct);
+            await engine.Copy([w.Show], [target], Mode(SyncMode.Mirror)).Completion.WaitAsync(_timeout, Ct);
             Assert.Equal(before, Assertions.Files(w.Dst.Path));
         }
         finally { Permit(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
@@ -230,14 +241,18 @@ public sealed class SyncScenarios
     [Fact]
     public async Task A_link_inside_the_folder_is_neither_followed_nor_deleted()
     {
-        if (OperatingSystem.IsWindows()) Assert.Skip("Crear enlaces pide permisos en Windows.");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Crear enlaces pide permisos en Windows.");
+        }
+
         using var w = new World();
         using var elsewhere = new TempDir("elsewhere");
         var precious = elsewhere.File("fotos/unica.bin", 1_000);
         Directory.CreateSymbolicLink(w.There("enlace"), elsewhere.Path);
         await using var engine = Engines.Create(new EngineSetup());
 
-        await engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(_timeout, Ct);
         Assert.True(File.Exists(precious));
         Assert.True(Directory.Exists(w.There("enlace")));
         Assert.False(File.Exists(w.There("extra.bin")));
@@ -267,15 +282,19 @@ public sealed class SyncScenarios
         mirror.Cancel();
         hold.Set();
 
-        Assert.Equal(new Outcome(0, 0, 0, 3), await mirror.Completion.WaitAsync(Timeout, Ct));
-        await ahead.Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(new Outcome(0, 0, 0, 3), await mirror.Completion.WaitAsync(_timeout, Ct));
+        await ahead.Completion.WaitAsync(_timeout, Ct);
         Assert.Equal([.. before.Append("primera.bin").Order(StringComparer.Ordinal)], Assertions.Files(w.Dst.Path));
     }
 
     [Fact]
     public async Task What_cannot_be_deleted_is_a_failure_and_the_rest_is_done()
     {
-        if (OperatingSystem.IsWindows()) Assert.Skip("Los permisos se quitan de otra forma en Windows.");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Los permisos se quitan de otra forma en Windows.");
+        }
+
         using var w = new World();
         var locked = w.There("old", "deep");
         Permit(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
@@ -283,7 +302,7 @@ public sealed class SyncScenarios
         {
             await using var engine = Engines.Create(new EngineSetup());
             var job = engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror));
-            Assert.Equal(new Outcome(2, 1, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
+            Assert.Equal(new Outcome(2, 1, 1, 0), await job.Completion.WaitAsync(_timeout, Ct));
             Assert.Contains(await job.EventsAsync(), e => e is { Kind: "ItemFailed", Code: "DeleteFailed" });
             Assert.True(File.Exists(Path.Combine(locked, "x.bin")));
             Assert.False(File.Exists(w.There("extra.bin")));
@@ -309,8 +328,8 @@ public sealed class SyncScenarios
         Assert.False(File.Exists(w.There("old", "deep", "x.bin")));
 
         engine.Resume(target);
-        Assert.Equal(1, (await other.Completion.WaitAsync(Timeout, Ct)).Completed);
-        Assert.Equal(2, (await mirror.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await other.Completion.WaitAsync(_timeout, Ct)).Completed);
+        Assert.Equal(2, (await mirror.Completion.WaitAsync(_timeout, Ct)).Completed);
         Assertions.SameFile(Path.Combine(more.Path, "Show", "extra.bin"), w.There("extra.bin"));
     }
 
@@ -322,12 +341,12 @@ public sealed class SyncScenarios
         File.Delete(w.There("a.bin"));                                       // que lo deje todo la sesión
         await using var engine = Engines.Create(new EngineSetup());
         var target = await engine.AddTargetAsync(w.Dst.Path);
-        await engine.Copy([w.Show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([w.Show], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(3, (await engine.DeliveredAsync(target)).Count);
 
         File.Delete(Path.Combine(w.Show, "b.bin"));
         Directory.Move(Path.Combine(w.Show, "s1"), Path.Combine(w.Show, "s2"));
-        await engine.Copy([w.Show], [target], Mode(SyncMode.Sync)).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([w.Show], [target], Mode(SyncMode.Sync)).Completion.WaitAsync(_timeout, Ct);
 
         Assertions.SameTree(w.Show, w.There());
         Assert.Equal([In("a.bin"), In("s2", "e1.bin")], await engine.DeliveredAsync(target));
@@ -343,7 +362,7 @@ public sealed class SyncScenarios
         long Free(string root) => 650_000 - Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Sum(f => { try { return new FileInfo(f).Length; } catch (IOException) { return 0; } });
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = root => Free(root) });
 
-        Assert.Equal(new Outcome(2, 1, 0, 0), await engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 1, 0, 0), await engine.Copy([w.Show], [await engine.AddTargetAsync(w.Dst.Path)], Mode(SyncMode.Mirror)).Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(w.Show, w.There());
     }
 

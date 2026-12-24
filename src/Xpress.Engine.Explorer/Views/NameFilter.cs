@@ -19,7 +19,10 @@ internal sealed class NameFilter
             var parts = text.Split('|', 2);
             (_in, _out) = (Patterns(parts[0]), Patterns(parts.ElementAtOrDefault(1) ?? ""));
         }
-        else _words = Fold(text, signs: true).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        else
+        {
+            _words = Fold(text, signs: true).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        }
     }
 
     /// <summary>No pide nada: vale cualquiera.</summary>
@@ -27,7 +30,11 @@ internal sealed class NameFilter
 
     public bool Matches(string name)
     {
-        if (IsEmpty) return true;
+        if (IsEmpty)
+        {
+            return true;
+        }
+
         if (_words.Count > 0)
         {
             var folded = Fold(name, signs: true);
@@ -50,7 +57,11 @@ internal sealed class NameFilter
         var folded = new StringBuilder(text.Length);
         foreach (var raw in text)
         {
-            if (raw is >= '\u0300' and <= '\u036F') continue;
+            if (raw is >= '\u0300' and <= '\u036F')
+            {
+                continue;
+            }
+
             folded.Append(char.ToLowerInvariant(raw) switch
             {
                 'á' or 'à' or 'ä' or 'â' or 'ã' or 'å' => 'a',

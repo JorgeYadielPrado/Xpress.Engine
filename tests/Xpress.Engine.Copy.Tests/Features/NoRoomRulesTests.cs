@@ -4,10 +4,10 @@ using Scanned = Xpress.Engine.Copy.Features.Planning.SourceFile;
 
 namespace Xpress.Engine.Copy.Tests.Features;
 
-/// <summary>El corte en orden (<see cref="NoRoomRules"/>) y la cuenta del espacio (<see cref="TargetSpace"/>), sin disco.</summary>
+/// <summary>El corte en orden (<see cref="NoRoomRules"/>) y la cuenta del espacio, sin disco.</summary>
 public sealed class NoRoomRulesTests
 {
-    private static readonly TargetId A = new(1), B = new(2);
+    private static readonly TargetId _a = new(1), _b = new(2);
 
     private static PlannedFile File(TargetId target, string name, long length, ReasonCode? skip = null) =>
         new(target, new Scanned($"/s/{name}", length, default, "/s"), name, $"/t{target.Value}/{name}", skip);
@@ -18,27 +18,27 @@ public sealed class NoRoomRulesTests
     [Fact]
     public void From_the_first_that_does_not_fit_everything_after_it_waits_in_that_target_only()
     {
-        PlannedFile[] files = [File(A, "a", 100), File(A, "b", 500), File(A, "c", 10), File(B, "a", 100), File(B, "b", 500), File(B, "c", 10)];
+        PlannedFile[] files = [File(_a, "a", 100), File(_a, "b", 500), File(_a, "c", 10), File(_b, "a", 100), File(_b, "b", 500), File(_b, "c", 10)];
         HashSet<TargetId> cut = [];
-        Assert.Equal("1b 1c", Cut(NoRoomRules.Admit(files, t => t == A ? 450 : 610, (_, _) => false, cut)));
+        Assert.Equal("1b 1c", Cut(NoRoomRules.Admit(files, t => t == _a ? 450 : 610, (_, _) => false, cut)));
         // Con lotes, el corte sigue en el siguiente del mismo recorrido.
-        Assert.Equal("1d", Cut(NoRoomRules.Admit([File(A, "d", 1), File(B, "d", 0)], _ => 300, (_, _) => false, cut)));
+        Assert.Equal("1d", Cut(NoRoomRules.Admit([File(_a, "d", 1), File(_b, "d", 0)], _ => 300, (_, _) => false, cut)));
     }
 
     [Fact]
     public void What_is_skipped_or_already_on_its_way_asks_for_no_room()
     {
-        PlannedFile[] files = [File(A, "same", 900, ReasonCode.AlreadyThere), File(A, "open", 900), File(A, "x", 100)];
+        PlannedFile[] files = [File(_a, "same", 900, ReasonCode.AlreadyThere), File(_a, "open", 900), File(_a, "x", 100)];
         Assert.Equal("", Cut(NoRoomRules.Admit(files, _ => 100, (_, r) => r == "open", [])));
     }
 
     [Fact]
     public void Unknown_free_space_cuts_nothing() =>
-        Assert.Equal("", Cut(NoRoomRules.Admit([File(A, "a", long.MaxValue)], _ => null, (_, _) => false, [])));
+        Assert.Equal("", Cut(NoRoomRules.Admit([File(_a, "a", long.MaxValue)], _ => null, (_, _) => false, [])));
 
     private static Target Usb()
     {
-        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Guid.NewGuid());
+        var target = new Target(_a, Disks.At("/usb"), new TargetConfig(), Guid.NewGuid());
         target.Room.Measured(1000, target.Room.Epoch);
         return target;
     }

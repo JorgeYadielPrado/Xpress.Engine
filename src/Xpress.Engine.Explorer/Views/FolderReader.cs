@@ -15,8 +15,16 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await watch.CatchUpAsync().ConfigureAwait(false);
         var opened = await device.OpenAsync(folder).ConfigureAwait(false);
-        if (!opened.IsHere) throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected);
-        if (opened.Items is null && !coming.IsComing) throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
+        if (!opened.IsHere)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected);
+        }
+
+        if (opened.Items is null && !coming.IsComing)
+        {
+            throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
+        }
+
         ahead.Opened(device, folder, opened.Items ?? []);
         return ToListing(device, folder, opened, coming, options);
     }
@@ -36,7 +44,11 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
     {
         path = FilePath.Full(path);
         var device = devices.Of(path);
-        if (Above(path) is not { } folder) return new Entry(path, true, 0, null);
+        if (Above(path) is not { } folder)
+        {
+            return new Entry(path, true, 0, null);
+        }
+
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await watch.CatchUpAsync().ConfigureAwait(false);
         IReadOnlyList<Item> items = await device.LookAsync(path).ConfigureAwait(false) is { } item ? [item] : [];
@@ -59,7 +71,11 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
 
     private static Entry Known(Device device, Entry entry)
     {
-        if (!entry.IsFolder) return entry;
+        if (!entry.IsFolder)
+        {
+            return entry;
+        }
+
         var (items, size) = device.Memory.SizeOf(entry.Path);
         return entry with { Items = items, Size = size, IsSkipped = device.IsSkipped(entry.Path) };
     }

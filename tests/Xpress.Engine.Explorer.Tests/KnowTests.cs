@@ -9,7 +9,7 @@ namespace Xpress.Engine.Explorer.Tests;
 /// </summary>
 public sealed class KnowTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static string In(params string[] parts) => Path.Combine(parts);
 
@@ -42,7 +42,7 @@ public sealed class KnowTests
     private static async Task<string> Names(FileExplorer explorer, string folder, ViewOptions? options = null) =>
         string.Join(' ', (await explorer.ListAsync(folder, options)).Entries.Select(e => e.Name));
 
-    private static readonly DiskView Virtual = new() { FromMemory = true, Ahead = Ahead.Off };
+    private static readonly DiskView _virtual = new() { FromMemory = true, Ahead = Ahead.Off };
 
     [Fact]
     public async Task What_was_learned_shows_its_size_before_entering_and_enters_without_reading()
@@ -52,11 +52,11 @@ public sealed class KnowTests
         dir.File("Series/Show/e2.bin", 2_000);
         dir.File("Series/Otra/x.bin", 500);
         await using var engine = TestDisk.Engine(dir);
-        var (explorer, disk) = Open(engine, dir, Virtual);
+        var (explorer, disk) = Open(engine, dir, _virtual);
         await using var _ = explorer;
 
         Assert.Null(await explorer.RememberedAsync(dir.Path));
-        var done = await explorer.Learn(dir.Path).Completion.WaitAsync(Timeout, Ct);
+        var done = await explorer.Learn(dir.Path).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((4, 3_500, 0), (done.Files, done.Bytes, done.Failed.Count));
         Assert.Equal(4, disk.Reads);
 
@@ -72,12 +72,12 @@ public sealed class KnowTests
         Assert.Equal("Nueva Otra Shaw", await Names(explorer, series.Path));
         Assert.Equal(reads, disk.Reads);
         Assert.Equal("e1.bin e3.bin", await Names(explorer, In(series.Path, "Shaw")));   // se llama de otra forma: se lee una vez
-        await explorer.Delete([In(series.Path, "Otra")]).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Delete([In(series.Path, "Otra")]).Completion.WaitAsync(_timeout, Ct);
         reads = disk.Reads;
         Assert.Equal("Nueva Shaw", await Names(explorer, series.Path));
         Assert.Equal(reads, disk.Reads);
 
-        await explorer.Learn(dir.Path).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Learn(dir.Path).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(reads + 1, disk.Reads);   // solo «Nueva»: lo demás ya se sabía
         Assert.Equal(3_000, Assert.Single((await explorer.ListAsync(dir.Path)).Entries).Size);
     }
@@ -93,10 +93,10 @@ public sealed class KnowTests
         await using var __ = explorer;
 
         async Task<bool> Knows(params string[] folder) => await explorer.RememberedAsync(In([dir.Path, .. folder])) is not null;
-        await explorer.Learn(dir.Path, levels: 1).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Learn(dir.Path, levels: 1).Completion.WaitAsync(_timeout, Ct);
         Assert.True(await Knows("A"));
         Assert.False(await Knows("A", "B"));
-        await explorer.Learn(dir.Path).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Learn(dir.Path).Completion.WaitAsync(_timeout, Ct);
         Assert.True(await Knows("A", "B", "C"));
         Assert.True(await Knows("Android"));
         Assert.False(await Knows("Android", "data"));
@@ -113,7 +113,7 @@ public sealed class KnowTests
         src.File("Fotos/Dentro/otra.bin", 1_000);
         await using var engine = TestDisk.Engine(src, dir);
         var target = await engine.AddTargetAsync(dir.Path);
-        var (explorer, disk) = Open(engine, dir, Virtual);
+        var (explorer, disk) = Open(engine, dir, _virtual);
         await using var _ = explorer;
         var photos = In(dir.Path, "Fotos");
 
@@ -124,7 +124,7 @@ public sealed class KnowTests
         Assert.Empty((await explorer.SearchAsync("fuera", dir.Path, cancel: Ct)).Entries);
         await Assert.ThrowsAsync<IOException>(() => explorer.CreateFolderAsync(photos, "vista.bin"));
 
-        await engine.Copy([In(src.Path, "Fotos")], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([In(src.Path, "Fotos")], [target]).Completion.WaitAsync(_timeout, Ct);
         var reads = disk.Reads;
         Assert.Equal("Dentro nueva.bin vista.bin", await Names(explorer, photos));
         Assert.Equal(EntryState.Delivered, (await explorer.ListAsync(photos)).Entries[1].State);
@@ -142,7 +142,11 @@ public sealed class KnowTests
     {
         using var src = new TempDir("src");
         using var dir = new TempDir("disk");
-        foreach (var file in new[] { "Android/data/a.bin", "DCIM/foto.bin", "Peliculas/Sistema/b.bin", "Peliculas/c.bin" }) dir.File(file, 1_000);
+        foreach (var file in new[] { "Android/data/a.bin", "DCIM/foto.bin", "Peliculas/Sistema/b.bin", "Peliculas/c.bin" })
+        {
+            dir.File(file, 1_000);
+        }
+
         src.File("DCIM/n.jpg", 1_000);
         await using var engine = TestDisk.Engine(src, dir);
         var (explorer, _) = Open(engine, dir, new DiskView { Skip = ["Android", "DCIM", "Peliculas/Sistema"], HideSkipped = false });
@@ -163,10 +167,14 @@ public sealed class KnowTests
         var target = await engine.AddTargetAsync(dir.Path);
         target.Pause();
         var job = engine.Copy([In(src.Path, "DCIM")], [target]);
-        while (await target.WorkCountAsync() < 1) await Task.Delay(10, Ct);
+        while (await target.WorkCountAsync() < 1)
+        {
+            await Task.Delay(10, Ct);
+        }
+
         Assert.Equal("DCIM Peliculas", await Names(explorer, dir.Path));
         target.Resume();
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
     }
 
     [Fact]
@@ -215,9 +223,9 @@ public sealed class KnowTests
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => explorer.ListAsync(closed));
             Assert.Equal(new Measured(2, 3, 1_001, 1), await explorer.MeasureAsync([In(dir.Path, "a")], cancel: Ct));
             Assert.Equal(1, (await explorer.SearchAsync("bin", dir.Path, cancel: Ct)).Unread);
-            var pasted = await explorer.Paste([In(dir.Path, "a")], In(dir.Path, "b")).Completion.WaitAsync(Timeout, Ct);
+            var pasted = await explorer.Paste([In(dir.Path, "a")], In(dir.Path, "b")).Completion.WaitAsync(_timeout, Ct);
             Assert.Equal((2, closed), (pasted.Files, Assert.Single(pasted.Failed).Path));
-            var deleted = await explorer.Delete([In(dir.Path, "a")]).Completion.WaitAsync(Timeout, Ct);
+            var deleted = await explorer.Delete([In(dir.Path, "a")]).Completion.WaitAsync(_timeout, Ct);
             Assert.Equal(2, deleted.Files);
             Assert.True(Directory.Exists(closed));
         }
@@ -232,7 +240,11 @@ public sealed class KnowTests
     {
         using var src = new TempDir("src");
         using var dir = new TempDir("disk");
-        for (var i = 0; i < 20; i++) src.File($"Show/e{i}.bin", 100, seed: i);
+        for (var i = 0; i < 20; i++)
+        {
+            src.File($"Show/e{i}.bin", 100, seed: i);
+        }
+
         dir.File("Fotos/a.jpg", 1);
         await using var engine = TestDisk.Engine(src, dir);
         await using var explorer = TestDisk.Explorer(engine);
@@ -241,11 +253,15 @@ public sealed class KnowTests
 
         await explorer.CreateFolderAsync(dir.Path, "Nueva");
         await explorer.RenameAsync(In(dir.Path, "Fotos", "a.jpg"), "b.jpg");
-        await explorer.Paste([In(src.Path, "Show")], dir.Path).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Paste([In(src.Path, "Show")], dir.Path).Completion.WaitAsync(_timeout, Ct);
         await explorer.DisposeAsync();
 
         List<string> folders = [];
-        await foreach (var folder in told) folders.Add(Path.GetRelativePath(dir.Path, folder));
+        await foreach (var folder in told)
+        {
+            folders.Add(Path.GetRelativePath(dir.Path, folder));
+        }
+
         Assert.Equal([".", "Fotos", "Show"], folders);   // cada una, una vez
     }
 
@@ -256,7 +272,7 @@ public sealed class KnowTests
         dir.File("Fotos/a.jpg", 1);
         await using var engine = TestDisk.Engine(dir);
         await engine.AddTargetAsync(dir.Path, new TargetConfig { SessionMarker = false });
-        var (explorer, _) = Open(engine, dir, Virtual);
+        var (explorer, _) = Open(engine, dir, _virtual);
         await using var __ = explorer;
         await explorer.ListAsync(dir.Path);
         var away = dir.Path + "-fuera";
@@ -264,7 +280,7 @@ public sealed class KnowTests
         Directory.Move(dir.Path, away);
         try
         {
-            var until = DateTime.UtcNow + Timeout;
+            var until = DateTime.UtcNow + _timeout;
             while (await explorer.RememberedAsync(dir.Path) is not null)
             {
                 Assert.True(DateTime.UtcNow < until, "lo que se fue se sigue recordando");
@@ -280,40 +296,40 @@ public sealed class KnowTests
 
     // ───────── la memoria sola ─────────
 
-    private static readonly string Root = Path.GetFullPath(OperatingSystem.IsWindows() ? @"C:\d" : "/d");
-    private static Item AFile(params string[] path) => new(In([Root, .. path]), false, 1, default, false);
-    private static Item AFolder(params string[] path) => new(In([Root, .. path]), true, 0, default, false);
+    private static readonly string _root = Path.GetFullPath(OperatingSystem.IsWindows() ? @"C:\d" : "/d");
+    private static Item AFile(params string[] path) => new(In([_root, .. path]), false, 1, default, false);
+    private static Item AFolder(params string[] path) => new(In([_root, .. path]), true, 0, default, false);
     private static void Read(FolderMemory memory, string folder, params Item[] items) => memory.End(memory.Begin(folder), items);
 
     [Fact]
     public void What_changes_while_it_is_read_is_not_remembered_as_it_was()
     {
-        var memory = new FolderMemory(Root, 10);
-        var reading = memory.Begin(Root);
+        var memory = new FolderMemory(_root, 10);
+        var reading = memory.Begin(_root);
         memory.Put(AFile("nuevo"));
         memory.End(reading, []);   // se leyó antes de que llegara
-        Assert.Null(memory.Find(Root));
+        Assert.Null(memory.Find(_root));
 
-        Read(memory, Root, AFile("a"), AFile("a.0a1b2c3d.xpart"));
-        Assert.Equal([AFile("a")], memory.Find(Root)!);
+        Read(memory, _root, AFile("a"), AFile("a.0a1b2c3d.xpart"));
+        Assert.Equal([AFile("a")], memory.Find(_root)!);
         memory.Put(AFile("Dentro", "de", "otra"));
-        Assert.Equal(["a", "Dentro"], memory.Find(Root)!.Select(i => Path.GetFileName(i.Path)));
-        Assert.False(memory.TryLook(In(Root, "Dentro", "de"), out _));
-        Assert.True(memory.TryLook(In(Root, "b"), out var none));
+        Assert.Equal(["a", "Dentro"], memory.Find(_root)!.Select(i => Path.GetFileName(i.Path)));
+        Assert.False(memory.TryLook(In(_root, "Dentro", "de"), out _));
+        Assert.True(memory.TryLook(In(_root, "b"), out var none));
         Assert.Null(none);
     }
 
     [Fact]
     public void Past_the_limit_the_oldest_is_forgotten_but_never_the_root()
     {
-        var memory = new FolderMemory(Root, 3);
-        Read(memory, Root, AFolder("a"));
-        Read(memory, In(Root, "a"), AFolder("a", "b"));
-        Read(memory, In(Root, "a", "b"), AFolder("a", "b", "c"));
-        Read(memory, In(Root, "a", "b", "c"), AFile("a", "b", "c", "f"));
-        Assert.Equal((3, true, false), (memory.Count, memory.Knows(Root), memory.Knows(In(Root, "a"))));
-        memory.Remove(In(Root, "a"));   // la de en medio ya no se conocía: lo de dentro se va igual
+        var memory = new FolderMemory(_root, 3);
+        Read(memory, _root, AFolder("a"));
+        Read(memory, In(_root, "a"), AFolder("a", "b"));
+        Read(memory, In(_root, "a", "b"), AFolder("a", "b", "c"));
+        Read(memory, In(_root, "a", "b", "c"), AFile("a", "b", "c", "f"));
+        Assert.Equal((3, true, false), (memory.Count, memory.Knows(_root), memory.Knows(In(_root, "a"))));
+        memory.Remove(In(_root, "a"));   // la de en medio ya no se conocía: lo de dentro se va igual
         Assert.Equal(1, memory.Count);
-        Assert.Equal((0, 0L), memory.SizeOf(Root));
+        Assert.Equal((0, 0L), memory.SizeOf(_root));
     }
 }

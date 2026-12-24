@@ -12,14 +12,19 @@ internal sealed class CombinedProvider(IDeviceProvider[] providers) : IDevicePro
         foreach (var provider in providers)
         {
             IReadOnlyList<DeviceInfo> devices;
-            try { devices = provider.List(); }
+            try
+            {
+                devices = provider.List();
+            }
             catch (Exception e) { errors.Add(e); continue; }
             foreach (var device in devices)
+            {
                 if (!ids.Contains(device.Id) && roots.Add(Path.TrimEndingDirectorySeparator(device.Root)))
                 {
                     ids.Add(device.Id);
                     result.Add(device);
                 }
+            }
         }
         // Si fallaron todos, que se sepa (quien revisa lo anota); si solo alguno, los demás siguen.
         return errors.Count == 0 || errors.Count < providers.Length ? result : throw new AggregateException(errors);

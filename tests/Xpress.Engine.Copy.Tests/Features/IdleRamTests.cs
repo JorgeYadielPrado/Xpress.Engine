@@ -9,8 +9,8 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// <summary>La RAM vuelve al sistema al dejar de copiar, y nunca mientras se copia.</summary>
 public sealed class IdleRamTests
 {
-    private static readonly TransferInfo A = new(new TransferId(1), new JobId(1), new TargetId(1), "/a", "/t/a", 1);
-    private static readonly TransferInfo B = A with { Id = new TransferId(2) };
+    private static readonly TransferInfo _a = new(new TransferId(1), new JobId(1), new TargetId(1), "/a", "/t/a", 1);
+    private static readonly TransferInfo _b = _a with { Id = new TransferId(2) };
 
     private sealed record Emit(IFact Fact) : IRequest<bool>;
 
@@ -31,19 +31,19 @@ public sealed class IdleRamTests
             await Say(new Nothing());
         }
 
-        await Say(new TransferStarted(A));
-        await Say(new TransferStarted(B));
-        await Say(new AttemptFailed(A, ReasonCode.Other, null, false));
+        await Say(new TransferStarted(_a));
+        await Say(new TransferStarted(_b));
+        await Say(new AttemptFailed(_a, ReasonCode.Other, null, false));
         await Wait(IdleRam.After * 5);
         Assert.Equal(0, returned);                    // B sigue, aunque vaya lento
 
-        await Say(new TransferRequeued(B));
+        await Say(new TransferRequeued(_b));
         await Wait(IdleRam.After / 2);
-        await Say(new TransferStarted(A));            // entre dos ficheros no se para nada
+        await Say(new TransferStarted(_a));            // entre dos ficheros no se para nada
         await Wait(IdleRam.After * 5);
         Assert.Equal(0, returned);
 
-        await Say(new TransferEnded(A, "a", Ending.Completed, null, null, WasQueued: true));
+        await Say(new TransferEnded(_a, "a", Ending.Completed, null, null, WasQueued: true));
         for (var i = 0; i < 500 && Volatile.Read(ref returned) == 0; i++)   // el reloj se pone al cerrar el turno: puede tardar un poco
         {
             await Wait(IdleRam.After);
@@ -94,7 +94,11 @@ public sealed class IdleRamTests
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 12; i++) src.File($"Show/{i:00}.bin", 60_000_000, seed: i);
+        for (var i = 0; i < 12; i++)
+        {
+            src.File($"Show/{i:00}.bin", 60_000_000, seed: i);
+        }
+
         await using var engine = CopyEngine.Create(new EngineOptions { Memory = new MemoryOptions { Blocks = native ? BlockMemory.Native : BlockMemory.Managed } },
             new EngineServices { Throttle = new Slow() });
         var before = Used();

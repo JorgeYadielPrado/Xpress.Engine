@@ -3,9 +3,9 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// <summary>Un disco comparte la lectura y una memoria copia por su cuenta, mientras el cliente no diga otra cosa.</summary>
 public sealed class DeviceKindTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly DeviceData Memory = new() { Kind = DeviceKind.Memory };
+    private static readonly DeviceData _memory = new() { Kind = DeviceKind.Memory };
 
     private sealed class Reads : IIoThrottle
     {
@@ -36,9 +36,9 @@ public sealed class DeviceKindTests
         CopyTarget[] targets =
         [
             await engine.AddTargetAsync(disk.Path, new TargetConfig { Read = read }),
-            await engine.AddTargetAsync(usb.Path, new TargetConfig { Read = read }, Memory),
+            await engine.AddTargetAsync(usb.Path, new TargetConfig { Read = read }, _memory),
         ];
-        Assert.Equal(2, (await engine.Copy([file], targets).Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(2, (await engine.Copy([file], targets).Completion.WaitAsync(_timeout, Ct)).Completed);
         Assert.Equal(reads, tap.Count);
         Assertions.SameFile(file, Path.Combine(usb.Path, "a.bin"));
     }
@@ -55,10 +55,13 @@ public sealed class DeviceKindTests
         var stuck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using (var engine = CopyEngine.Create(new EngineOptions { JournalPath = path }, new EngineServices { Throttle = new Reads { BeforeWrite = () => stuck.Task } }))
         {
-            var target = await engine.AddTargetAsync(usb.Path, null, Memory);
+            var target = await engine.AddTargetAsync(usb.Path, null, _memory);
             _ = engine.Copy([file], [target]);
-            var limit = DateTime.UtcNow + Timeout;
-            while (SavedSession.Read(path) is not { Unfinished: true } && DateTime.UtcNow < limit) await Task.Delay(20, Ct);
+            var limit = DateTime.UtcNow + _timeout;
+            while (SavedSession.Read(path) is not { Unfinished: true } && DateTime.UtcNow < limit)
+            {
+                await Task.Delay(20, Ct);
+            }
         }
         stuck.SetResult();
         var saved = Assert.Single(SavedSession.Read(path)!.Targets);

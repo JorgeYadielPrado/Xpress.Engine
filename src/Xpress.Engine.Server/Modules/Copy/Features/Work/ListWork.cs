@@ -13,7 +13,8 @@ internal sealed class ListWork : IEndpoint
     /// <param name="First">Se pidió copiarlo primero.</param>
     /// <param name="Code">Por qué falló, para decidir.</param>
     /// <param name="Reason">Lo mismo, para enseñarlo.</param>
-    internal sealed record Item(long Id, string Path, long Length, WorkState State, bool First, ReasonCode? Code, string? Reason);
+    /// <param name="Source">El fichero de origen; null si ya estaba en el destino y no se sabe.</param>
+    internal sealed record Item(long Id, string Path, long Length, WorkState State, bool First, ReasonCode? Code, string? Reason, string? Source);
 
     public void Map(IEndpointRouteBuilder api) => api.MapGet("/targets/{id:int}/work", HandleAsync)
         .WithName("listWork").WithSummary("The whole work list of a target, in order.")
@@ -22,8 +23,12 @@ internal sealed class ListWork : IEndpoint
     private static async Task<Result<List<Item>>> HandleAsync(int id, CopyEngine engine, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         return (await target.Data.WorkAsync()).Select(w => new Item(
-            w.Id.Value, w.Path, w.Length, w.State, w.First, w.Code, w.Code is { } code ? Texts.Reason(code, w.Detail, engine.Culture) : null)).ToList();
+            w.Id.Value, w.Path, w.Length, w.State, w.First, w.Code, w.Code is { } code ? Texts.Reason(code, w.Detail, engine.Culture) : null, w.Source)).ToList();
     }
 }

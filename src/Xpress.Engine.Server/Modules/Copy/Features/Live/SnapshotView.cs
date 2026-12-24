@@ -20,9 +20,9 @@ internal sealed record SnapshotView(bool IsPaused, IReadOnlyList<DeviceView> Dev
     /// <param name="Process">Lo que ocupa el servidor.</param>
     internal sealed record MachineRam(long Total, long? Free, long Process)
     {
-        private const long Step = 64L * 1024 * 1024;
+        private const long _step = 64L * 1024 * 1024;
 
-        public static MachineRam Now(long? free) => new(MemoryPresets.MachineRam(), free / Step * Step, Environment.WorkingSet / Step * Step);
+        public static MachineRam Now(long? free) => new(MemoryPresets.MachineRam(), free / _step * _step, Environment.WorkingSet / _step * _step);
     }
 
     /// <summary>La lectura de un disco de origen.</summary>

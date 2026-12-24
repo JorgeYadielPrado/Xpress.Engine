@@ -60,7 +60,10 @@ internal sealed class BlockPool
 
     public void Return(BlockBuffer buffer)
     {
-        if (Interlocked.Increment(ref _idleCount) <= MaxIdle) _idle.Add(buffer);
+        if (Interlocked.Increment(ref _idleCount) <= MaxIdle)
+        {
+            _idle.Add(buffer);
+        }
         else
         {
             Interlocked.Decrement(ref _idleCount);
@@ -68,7 +71,10 @@ internal sealed class BlockPool
         }
         // El último en volver sin lecturas en curso: no hay trabajo, se suelta lo guardado. Si justo
         // empieza otra lectura, como mucho crea un búfer nuevo.
-        if (Interlocked.Decrement(ref _inUse) == 0 && Volatile.Read(ref _reads) == 0) Clear();
+        if (Interlocked.Decrement(ref _inUse) == 0 && Volatile.Read(ref _reads) == 0)
+        {
+            Clear();
+        }
     }
 
     /// <summary>Empieza una lectura compartida: mientras dure, lo guardado no se suelta.</summary>
@@ -77,7 +83,10 @@ internal sealed class BlockPool
     /// <summary>Acabó una lectura. Si era la última y nada está en uso, se suelta lo guardado.</summary>
     public void ReadEnded()
     {
-        if (Interlocked.Decrement(ref _reads) == 0 && Volatile.Read(ref _inUse) == 0) Clear();
+        if (Interlocked.Decrement(ref _reads) == 0 && Volatile.Read(ref _inUse) == 0)
+        {
+            Clear();
+        }
     }
 
     private void Needed(int left)
@@ -85,7 +94,11 @@ internal sealed class BlockPool
         for (var spare = Volatile.Read(ref _spare); left < spare;)
         {
             var was = Interlocked.CompareExchange(ref _spare, left, spare);
-            if (was == spare) return;
+            if (was == spare)
+            {
+                return;
+            }
+
             spare = was;
         }
     }
@@ -97,7 +110,11 @@ internal sealed class BlockPool
     public long Trim(long atLeast)
     {
         var spare = Interlocked.Exchange(ref _spare, Volatile.Read(ref _idleCount));
-        if ((long)spare * Chunk < atLeast) return 0;
+        if ((long)spare * Chunk < atLeast)
+        {
+            return 0;
+        }
+
         var freed = 0L;
         for (; spare > 0 && _idle.TryTake(out var buffer); spare--, freed += Chunk)
         {

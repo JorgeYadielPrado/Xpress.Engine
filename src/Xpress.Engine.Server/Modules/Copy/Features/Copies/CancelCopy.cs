@@ -16,7 +16,11 @@ internal sealed class CancelCopy : IEndpoint
     private static async Task<Result> HandleAsync(long id, RunningCopies running, CancellationToken cancel)
     {
         var copy = running.Find(id);
-        if (!copy.Ok) return copy.Error;
+        if (!copy.Ok)
+        {
+            return copy.Error;
+        }
+
         copy.Data.Cancel();
         await copy.Data.Completion.WaitAsync(cancel);
         return Result.Done;

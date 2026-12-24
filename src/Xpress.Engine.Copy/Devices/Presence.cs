@@ -10,16 +10,16 @@ namespace Xpress.Engine.Copy;
 internal interface IDeviceProbe
 {
     /// <summary>¿Existe la raíz del destino? Si no, el dispositivo no está.</summary>
-    bool RootExists(string root);
+    public bool RootExists(string root);
 
     /// <summary>
     /// ¿Responde? La raíz existe y se puede leer. Uno que se acaba de desconectar puede seguir
     /// «existiendo» un momento, pero ya no deja leerla.
     /// </summary>
-    bool Responds(string root);
+    public bool Responds(string root);
 
     /// <summary>Bytes libres del destino, o null si no se sabe (entonces no se corta nada por espacio).</summary>
-    long? FreeSpace(string root);
+    public long? FreeSpace(string root);
 }
 
 /// <summary>La sonda de serie: el sistema de ficheros.</summary>

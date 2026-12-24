@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy;
 using Xpress.Engine.Devices.Phones;
 
 namespace Xpress.Engine.Devices.Tests;
@@ -93,14 +92,22 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         get
         {
             lock (_sync)
+            {
                 return _objects.Values.Where(o => !o.IsFolder && o.Name != ".xpress-session" && o.Committed)
                     .ToDictionary(PathOf, o => o.Data.ToArray(), StringComparer.OrdinalIgnoreCase);
+            }
         }
     }
 
     public bool HasMarker
     {
-        get { lock (_sync) return _objects.Values.Any(o => o.Name == ".xpress-session" && o.Parent == StorageId); }
+        get
+        {
+            lock (_sync)
+            {
+                return _objects.Values.Any(o => o.Name == ".xpress-session" && o.Parent == StorageId);
+            }
+        }
     }
 
     /// <summary>Pone un fichero ya existente en el teléfono.</summary>
@@ -111,8 +118,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             var parent = StorageId;
             var parts = path.Split('/');
             foreach (var folder in parts[..^1])
+            {
                 parent = _objects.Values.FirstOrDefault(o => o.Parent == parent && o.Name == folder)?.Id
                     ?? Add(parent, folder, true, []).Id;
+            }
+
             Add(parent, parts[^1], false, data);
         }
     }
@@ -123,7 +133,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         {
             _plugged = false;
             // Lo que se estaba subiendo se queda a medias (hay teléfonos así).
-            foreach (var o in _objects.Values.Where(o => o.Upload is not null)) { o.Committed = true; o.Upload = null; }
+            foreach (var o in _objects.Values.Where(o => o.Upload is not null))
+            {
+                o.Committed = true;
+                o.Upload = null;
+            }
         }
     }
 
@@ -131,7 +145,10 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
 
     public void Hang()
     {
-        lock (_sync) _hang = new ManualResetEventSlim();
+        lock (_sync)
+        {
+            _hang = new ManualResetEventSlim();
+        }
     }
 
     // ───────── IWpd: la lista ─────────
@@ -142,11 +159,14 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     {
         // Como el Redmi: abrirlo mientras sube un fichero contesta «ocupado».
         lock (_sync)
+        {
             if (_objects.Values.Any(o => o.Upload is not null) || _inCall > 0)
             {
                 ReadsWhileBusy++;
                 throw Busy();
             }
+        }
+
         return new("MTP: 1.00", "R58N123", "samsung", "SM-G991B", "Galaxy S21",
             [new WpdStorage(StorageId, "{storage-int}", "Interno", null, 1L << 40, 1L << 39)]);
     }
@@ -155,7 +175,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
 
     public IMtpSession Open(string pnpId)
     {
-        if (!_plugged) throw new IOException("WPD: el dispositivo no está conectado.");
+        if (!_plugged)
+        {
+            throw new IOException("WPD: el dispositivo no está conectado.");
+        }
+
         Interlocked.Increment(ref _opened);
         Interlocked.Increment(ref _open);
         return new Session(this);
@@ -179,7 +203,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     private string PathOf(Obj o)
     {
         var parts = new List<string>();
-        for (var x = o; x.Id != StorageId; x = _objects[x.Parent]) parts.Insert(0, x.Name);
+        for (var x = o; x.Id != StorageId; x = _objects[x.Parent])
+        {
+            parts.Insert(0, x.Name);
+        }
+
         return string.Join('/', parts);
     }
 
@@ -208,13 +236,21 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         public IReadOnlyList<MtpEntry> Children(string parentId) => Call(() =>
         {
             // Un teléfono real tarda en listar: mientras, está ocupado (con el candado del falso cogido).
-            if (phone.ListDelay > TimeSpan.Zero) Thread.Sleep(phone.ListDelay);
+            if (phone.ListDelay > TimeSpan.Zero)
+            {
+                Thread.Sleep(phone.ListDelay);
+            }
+
             if (phone.BusyReads > 0)
             {
                 phone.BusyReads--;
                 throw Busy();
             }
-            if (parentId != StorageId) Interlocked.Increment(ref phone._folderLists);
+            if (parentId != StorageId)
+            {
+                Interlocked.Increment(ref phone._folderLists);
+            }
+
             if (phone.ComListFailures > 0)
             {
                 phone.ComListFailures--;
@@ -238,7 +274,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             }
             var made = phone.Add(parentId, name, true, []);
             Interlocked.Increment(ref phone._foldersMade);
-            if (phone.FoldersVanish) phone._objects.Remove(made.Id);
+            if (phone.FoldersVanish)
+            {
+                phone._objects.Remove(made.Id);
+            }
+
             return made.Id;
         });
 
@@ -249,7 +289,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 phone.BusyCreates--;
                 throw Busy();
             }
-            if (phone._objects.Values.Any(o => o.Upload is not null)) phone.Violations.Add($"Dos subidas a la vez: {name}");
+            if (phone._objects.Values.Any(o => o.Upload is not null))
+            {
+                phone.Violations.Add($"Dos subidas a la vez: {name}");
+            }
+
             var o = new Obj("o" + phone._nextId++, parentId, name, false, []);
             var upload = new Upload(phone, o, length);
             o.Upload = upload;
@@ -269,7 +313,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             o.Name = name;
             o.Id = "o" + phone._nextId++;   // el teléfono le da otro id
             phone._objects[o.Id] = o;
-            foreach (var child in phone._objects.Values.Where(c => c.Parent == objectId)) child.Parent = o.Id;   // lo de dentro sigue dentro
+            foreach (var child in phone._objects.Values.Where(c => c.Parent == objectId))
+            {
+                child.Parent = o.Id;   // lo de dentro sigue dentro
+            }
+
             phone.IdChanges++;
             return true;
         });
@@ -282,19 +330,29 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 phone.BusyDeletes--;
                 throw Busy();
             }
-            if (!phone._objects.ContainsKey(objectId)) throw new IOException($"WPD: no existe {objectId}.");
+            if (!phone._objects.ContainsKey(objectId))
+            {
+                throw new IOException($"WPD: no existe {objectId}.");
+            }
+
             if (phone.IgnoredDeletes > 0)
             {
                 phone.IgnoredDeletes--;
                 return true;
             }
             if (phone.RefusesDeletes || phone.NoRecursiveDelete && phone._objects.Values.Any(o => o.Parent == objectId))
+            {
                 throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneDeleteRefusedItem);   // lo que da WindowsMtp con S_FALSE
+            }
+
             var gone = new Queue<string>([objectId]);
             while (gone.TryDequeue(out var id))
             {
                 phone._objects.Remove(id);
-                foreach (var child in phone._objects.Values.Where(o => o.Parent == id).Select(o => o.Id).ToList()) gone.Enqueue(child);
+                foreach (var child in phone._objects.Values.Where(o => o.Parent == id).Select(o => o.Id).ToList())
+                {
+                    gone.Enqueue(child);
+                }
             }
             return true;
         });
@@ -304,26 +362,49 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         public void Cancel()
         {
             ManualResetEventSlim? hang;
-            lock (phone._sync) { hang = phone._hang; phone._hang = null; }
+            lock (phone._sync)
+            {
+                hang = phone._hang;
+                phone._hang = null;
+            }
             hang?.Set();
         }
 
         public void Dispose()
         {
-            if (_closed) return;
+            if (_closed)
+            {
+                return;
+            }
+
             _closed = true;
             Interlocked.Decrement(ref phone._open);
         }
 
         private T Call<T>(Func<T> operation)
         {
-            if (Interlocked.Increment(ref phone._inCall) > 1) lock (phone._sync) phone.Violations.Add("Dos operaciones a la vez");
+            if (Interlocked.Increment(ref phone._inCall) > 1)
+            {
+                lock (phone._sync)
+                {
+                    phone.Violations.Add("Dos operaciones a la vez");
+                }
+            }
+
             try
             {
                 lock (phone._sync)
                 {
-                    if (_closed) throw new InvalidOperationException("WPD: sesión cerrada.");
-                    if (!phone._plugged) throw new IOException("WPD: el dispositivo no está conectado.");
+                    if (_closed)
+                    {
+                        throw new InvalidOperationException("WPD: sesión cerrada.");
+                    }
+
+                    if (!phone._plugged)
+                    {
+                        throw new IOException("WPD: el dispositivo no está conectado.");
+                    }
+
                     return operation();
                 }
             }
@@ -339,7 +420,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         {
             phone.BeforeWrite?.Invoke(obj.Name, obj.Data.Length);
             ManualResetEventSlim? hang;
-            lock (phone._sync) hang = phone._hang;
+            lock (phone._sync)
+            {
+                hang = phone._hang;
+            }
+
             if (hang is not null)
             {
                 hang.Wait(TimeSpan.FromSeconds(30));   // colgado hasta que se cancela
@@ -347,8 +432,16 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
             }
             lock (phone._sync)
             {
-                if (!phone._plugged || obj.Upload != this) throw new IOException("WPD: el dispositivo no está conectado.");
-                if (obj.Data.Length + data.Length > declared) phone.Violations.Add($"Más datos de los declarados en {obj.Name}");
+                if (!phone._plugged || obj.Upload != this)
+                {
+                    throw new IOException("WPD: el dispositivo no está conectado.");
+                }
+
+                if (obj.Data.Length + data.Length > declared)
+                {
+                    phone.Violations.Add($"Más datos de los declarados en {obj.Name}");
+                }
+
                 obj.Data.Write(data);
             }
         }
@@ -357,8 +450,16 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         {
             lock (phone._sync)
             {
-                if (!phone._plugged) throw new IOException("WPD: el dispositivo no está conectado.");
-                if (obj.Data.Length != declared) throw new IOException("WPD: tamaño distinto del declarado.");
+                if (!phone._plugged)
+                {
+                    throw new IOException("WPD: el dispositivo no está conectado.");
+                }
+
+                if (obj.Data.Length != declared)
+                {
+                    throw new IOException("WPD: tamaño distinto del declarado.");
+                }
+
                 obj.Committed = true;
                 obj.Upload = null;
             }
@@ -368,7 +469,11 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         {
             lock (phone._sync)
             {
-                if (!phone._plugged) throw new IOException("WPD: el dispositivo no está conectado.");
+                if (!phone._plugged)
+                {
+                    throw new IOException("WPD: el dispositivo no está conectado.");
+                }
+
                 phone.Reverts++;
                 phone._objects.Remove(obj.Id);
                 obj.Upload = null;

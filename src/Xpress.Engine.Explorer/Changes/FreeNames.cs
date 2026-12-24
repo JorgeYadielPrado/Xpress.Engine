@@ -14,9 +14,17 @@ internal sealed class FreeNames(IEnumerable<string> taken)
     {
         // Lo que empieza por punto y no tiene otro no es una extensión: «.gitignore (2)».
         var extension = isFolder ? "" : Path.GetExtension(name);
-        if (extension.Length == name.Length) extension = "";
+        if (extension.Length == name.Length)
+        {
+            extension = "";
+        }
+
         var stem = name[..^extension.Length];
-        for (var n = 2; !_taken.Add(Paths.Fold(name)); n++) name = $"{stem} ({n}){extension}";
+        for (var n = 2; !_taken.Add(Paths.Fold(name)); n++)
+        {
+            name = $"{stem} ({n}){extension}";
+        }
+
         return name;
     }
 }

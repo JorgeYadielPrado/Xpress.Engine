@@ -1,6 +1,6 @@
 using Xpress.Engine.Copy.Core;
-using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.AlreadyThere;
+using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.Sync;
 
 namespace Xpress.Engine.Copy;
@@ -43,7 +43,11 @@ internal sealed class SyncPreview(ProbeKit kit, SourceScanner scanner, IDevices 
             // Copiar no borra ni mueve: nunca se rechaza por el alcance.
             return view.Online ? new SyncPlan(view.Target, [], [], [], ToCopy(files)) : Refused(ReasonCode.TargetDisconnected, null);
         }
-        if (SyncRules.Refuses(order, view) is { } why) return Refused(why, null);
+        if (SyncRules.Refuses(order, view) is { } why)
+        {
+            return Refused(why, null);
+        }
+
         var request = SyncRules.RequestFor(order, view, files);
         try
         {

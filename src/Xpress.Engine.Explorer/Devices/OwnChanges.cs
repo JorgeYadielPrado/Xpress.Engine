@@ -8,7 +8,7 @@ namespace Xpress.Engine.Explorer.Devices;
 /// </summary>
 internal sealed class OwnChanges
 {
-    private static readonly TimeSpan Kept = TimeSpan.FromSeconds(10);   // el aviso del sistema tarda como mucho un momento
+    private static readonly TimeSpan _kept = TimeSpan.FromSeconds(10);   // el aviso del sistema tarda como mucho un momento
 
     private readonly ConcurrentDictionary<string, (bool IsThere, long At)> _recent = new(Paths.Comparer);
     private readonly ConcurrentQueue<(string Path, long At)> _oldest = new();
@@ -19,10 +19,15 @@ internal sealed class OwnChanges
         var now = TimeProvider.System.GetTimestamp();
         _recent[path] = (isThere, now);
         _oldest.Enqueue((path, now));
-        while (_oldest.TryPeek(out var old) && TimeProvider.System.GetElapsedTime(old.At, now) > Kept && _oldest.TryDequeue(out old))
-            if (_recent.TryGetValue(old.Path, out var last) && last.At == old.At) _recent.TryRemove(new(old.Path, last));
+        while (_oldest.TryPeek(out var old) && TimeProvider.System.GetElapsedTime(old.At, now) > _kept && _oldest.TryDequeue(out old))
+        {
+            if (_recent.TryGetValue(old.Path, out var last) && last.At == old.At)
+            {
+                _recent.TryRemove(new(old.Path, last));
+            }
+        }
     }
 
     /// <summary>Si ese aviso es de algo que hizo la app. Si ella lo puso y ya no está, lo quitó otro.</summary>
-    public bool Has(string path, bool isThere) => _recent.TryGetValue(path, out var own) && own.IsThere == isThere && TimeProvider.System.GetElapsedTime(own.At) <= Kept;
+    public bool Has(string path, bool isThere) => _recent.TryGetValue(path, out var own) && own.IsThere == isThere && TimeProvider.System.GetElapsedTime(own.At) <= _kept;
 }

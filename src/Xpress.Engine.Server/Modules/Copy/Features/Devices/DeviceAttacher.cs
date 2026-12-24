@@ -10,7 +10,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Devices;
 internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, DeviceTargets targets)
 {
     /// <summary>Lo más que se espera en una vuelta a los que tardan.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(1);
 
     private readonly Dictionary<string, Task> _going = new(StringComparer.OrdinalIgnoreCase);
     // Los que no valen hasta que los quiten y los pongan, o se cambie algo de ellos.
@@ -18,25 +18,45 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Device
 
     public async Task AttachAsync(IReadOnlyList<Device> devices)
     {
-        lock (_refused) _refused.IntersectWith(devices.Select(d => d.Info.Root));
-        foreach (var done in _going.Where(g => g.Value.IsCompleted).Select(g => g.Key).ToList()) _going.Remove(done);
+        lock (_refused)
+        {
+            _refused.IntersectWith(devices.Select(d => d.Info.Root));
+        }
+
+        foreach (var done in _going.Where(g => g.Value.IsCompleted).Select(g => g.Key).ToList())
+        {
+            _going.Remove(done);
+        }
+
         var now = (await engine.SnapshotAsync()).Targets;
         foreach (var device in devices)
+        {
             if (device.Visible && !IsRefused(device) && !_going.ContainsKey(device.Info.Root) && device.TargetIn(now) is not { IsConnected: true })
+            {
                 _going[device.Info.Root] = Task.Run(() => TryAttachAsync(device));
-        await Task.WhenAll(_going.Values).WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+        }
+
+        await Task.WhenAll(_going.Values).WaitAsync(_patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     /// <summary>Cambió algo de él: se prueba otra vez.</summary>
     public void Retry(Device device)
     {
-        lock (_refused) _refused.Remove(device.Info.Root);
+        lock (_refused)
+        {
+            _refused.Remove(device.Info.Root);
+        }
+
         seen.Problem(device.Info.Root, null);
     }
 
     private bool IsRefused(Device device)
     {
-        lock (_refused) return _refused.Contains(device.Info.Root);
+        lock (_refused)
+        {
+            return _refused.Contains(device.Info.Root);
+        }
     }
 
     private async Task TryAttachAsync(Device device)
@@ -49,8 +69,15 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Device
         catch (Exception e)
         {
             seen.Problem(device.Info.Root, e);
-            if (WillRetry(device, e)) return;
-            lock (_refused) _refused.Add(device.Info.Root);
+            if (WillRetry(device, e))
+            {
+                return;
+            }
+
+            lock (_refused)
+            {
+                _refused.Add(device.Info.Root);
+            }
         }
     }
 

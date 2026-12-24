@@ -19,7 +19,6 @@ import { CompactList } from './views/CompactList';
 import { ConfigView } from './views/ConfigView';
 import { DetailedList } from './views/DetailedList';
 import { LogView } from './views/LogView';
-import { ClientPageView } from './views/ClientPageView';
 import { SettingsView } from './views/SettingsView';
 import { AliasDialog } from './AliasDialog';
 import { KindMenuItems } from './KindMenu';
@@ -624,7 +623,6 @@ export default function App() {
         {page === 'log' && <main className="list"><LogView feed={feed} sessions={sessions} onSessionsChange={loadSessions} fail={fail} /></main>}
         {page === 'config' && <main className="list"><ConfigView settings={settings} restartRequired={restartRequired} onSave={saveSettings} snapshot={snapshot} /></main>}
         {page === 'settings' && <main className="list"><SettingsView devices={devices} fail={fail} /></main>}
-        {page === 'clients' && <main className="list"><ClientPageView fail={fail} /></main>}
 
         <footer className="actions">
           <div className="meters">

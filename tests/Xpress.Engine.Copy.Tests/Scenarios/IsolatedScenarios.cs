@@ -6,13 +6,13 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class IsolatedScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private const int Chunk = 64 * 1024;
+    private const int _chunk = 64 * 1024;
 
     private static async Task UntilAsync(Func<bool> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {what}");
@@ -31,7 +31,7 @@ public sealed class IsolatedScenarios
         var tap = new IoTap();
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
         var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true });
-        Assert.Equal(new Outcome(2, 0, 0, 0), await engine.Copy([Path.Combine(src.Path, "Show")], [usb]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 0, 0), await engine.Copy([Path.Combine(src.Path, "Show")], [usb]).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal((5, 5), (tap.Reads, tap.Writes));
         Assertions.SameTree(Path.Combine(src.Path, "Show"), Path.Combine(dst.Path, "Show"));
     }
@@ -42,11 +42,11 @@ public sealed class IsolatedScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        var file = src.File("foto.jpg", 5L * Chunk);
+        var file = src.File("foto.jpg", 5L * _chunk);
         var tap = new IoTap();
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
-        var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (Chunk, 10L * Chunk) });
-        await engine.Copy([file], [usb]).Completion.WaitAsync(Timeout, Ct);
+        var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (_chunk, 10L * _chunk) });
+        await engine.Copy([file], [usb]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((5, 5), (tap.Reads, tap.Writes));
         Assertions.SameFile(file, Path.Combine(dst.Path, "foto.jpg"));
     }
@@ -57,17 +57,17 @@ public sealed class IsolatedScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        var file = src.File("a.bin", 40L * Chunk);
+        var file = src.File("a.bin", 40L * _chunk);
         var stuck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tap = new IoTap { BeforeWrite = () => stuck.Task };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
-        var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (Chunk, 10L * Chunk) });
+        var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (_chunk, 10L * _chunk) });
         var job = engine.Copy([file], [usb]);
         await UntilAsync(() => tap.Reads >= 10, "lee 10 trozos por delante");
         await Task.Delay(200, Ct);
         Assert.Equal(10, tap.Reads);
         stuck.SetResult();
-        Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameFile(file, Path.Combine(dst.Path, "a.bin"));
     }
 
@@ -77,23 +77,37 @@ public sealed class IsolatedScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        var file = src.File("a.bin", 60L * Chunk);
+        var file = src.File("a.bin", 60L * _chunk);
         var tap = new IoTap { BeforeWrite = () => Task.Delay(5, Ct) };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
-        var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (Chunk, 4L * Chunk) });
+        var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (_chunk, 4L * _chunk) });
         var job = engine.Copy([file], [usb]);
         await UntilAsync(() => tap.Writes > 10, "va por la mitad");
-        if (everything) engine.PauseAll();
-        else engine.Pause(usb);
+        if (everything)
+        {
+            engine.PauseAll();
+        }
+        else
+        {
+            engine.Pause(usb);
+        }
+
         await Task.Delay(100, Ct);
         var stopped = tap.Writes;
         await Task.Delay(200, Ct);
         Assert.Equal(stopped, tap.Writes);
         Assert.Single(Directory.GetFiles(dst.Path, "*.xpart"));
 
-        if (everything) engine.ResumeAll();
-        else engine.Resume(usb);
-        Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        if (everything)
+        {
+            engine.ResumeAll();
+        }
+        else
+        {
+            engine.Resume(usb);
+        }
+
+        Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal((60, 60), (tap.Reads, tap.Writes));
         Assertions.SameFile(file, Path.Combine(dst.Path, "a.bin"));
     }
@@ -104,19 +118,26 @@ public sealed class IsolatedScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        var file = src.File("a.bin", 60L * Chunk);
+        var file = src.File("a.bin", 60L * _chunk);
         var tap = new IoTap { BeforeWrite = () => Task.Delay(5, Ct) };
-        IEngineUnderTest? engine = Engines.Create(new EngineSetup { Tap = tap });
+        var engine = Engines.Create(new EngineSetup { Tap = tap });
         try
         {
-            var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (Chunk, 4L * Chunk) });
+            var usb = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true, IsolatedRead = (_chunk, 4L * _chunk) });
             var job = engine.Copy([file], [usb]);
             await UntilAsync(() => tap.Writes > 5, "empieza");
             engine.Pause(usb);
             await Task.Delay(50, Ct);
-            if (close) await CloseAsync();
-            else job.Cancel();
-            Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Cancelled);
+            if (close)
+            {
+                await CloseAsync();
+            }
+            else
+            {
+                job.Cancel();
+            }
+
+            Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Cancelled);
         }
         finally
         {
@@ -128,7 +149,10 @@ public sealed class IsolatedScenarios
 
         async Task CloseAsync()
         {
-            if (Interlocked.Exchange(ref engine, null) is { } open) await open.DisposeAsync().AsTask().WaitAsync(Timeout, Ct);
+            if (Interlocked.Exchange(ref engine, null) is { } open)
+            {
+                await open.DisposeAsync().AsTask().WaitAsync(_timeout, Ct);
+            }
         }
     }
 
@@ -140,21 +164,25 @@ public sealed class IsolatedScenarios
         {
             using var src = new TempDir("src");
             using var dst = new TempDir("dst");
-            var file = src.File("a.bin", 6L * Chunk);
+            var file = src.File("a.bin", 6L * _chunk);
             var tap = new IoTap();
-            await using var engine = Engines.Create(new EngineSetup { SharedChunk = Chunk, Tap = tap });
-            var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated, SmallFilesShared = true, IsolatedRead = (Chunk, 4L * Chunk) });
+            await using var engine = Engines.Create(new EngineSetup { SharedChunk = _chunk, Tap = tap });
+            var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated, SmallFilesShared = true, IsolatedRead = (_chunk, 4L * _chunk) });
             engine.PauseAll();
             var job = engine.Copy([file], [target]);
-            var limit = DateTime.UtcNow + Timeout;
-            while (await engine.WorkCountAsync(target) == 0 && DateTime.UtcNow < limit) await Task.Delay(5, Ct);
-            src.File("a.bin", (long)chunks * Chunk, seed: 9);
+            var limit = DateTime.UtcNow + _timeout;
+            while (await engine.WorkCountAsync(target) == 0 && DateTime.UtcNow < limit)
+            {
+                await Task.Delay(5, Ct);
+            }
+
+            src.File("a.bin", (long)chunks * _chunk, seed: 9);
             engine.ResumeAll();
-            Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+            Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
             Assert.Equal(chunks, tap.Reads);
             Assert.DoesNotContain(engine.Seen, e => e.Kind.Contains("Retry", StringComparison.Ordinal));
             Assertions.SameFile(file, Path.Combine(dst.Path, "a.bin"));
-            Assert.Equal((long)chunks * Chunk, (await engine.ShowAsync(target)).BytesDone);
+            Assert.Equal((long)chunks * _chunk, (await engine.ShowAsync(target)).BytesDone);
         }
     }
 }

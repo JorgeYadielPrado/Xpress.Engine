@@ -8,7 +8,7 @@ internal sealed class ContinueSession : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api.MapPost("/sessions/{name}/continue", HandleAsync)
         .WithName("continueSession").WithSummary("Continues a saved session.")
-        .Fails(StatusCodes.Status404NotFound);
+        .Fails(StatusCodes.Status404NotFound, StatusCodes.Status409Conflict);
 
     private static async Task<Result<SessionContinuer.Continued>> HandleAsync(string name, SessionContinuer sessions)
     {

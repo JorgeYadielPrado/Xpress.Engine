@@ -20,7 +20,11 @@ internal sealed class EventHub<T>
     {
         var channel = Channel.CreateUnbounded<T>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
         ImmutableInterlocked.Update(ref _subscribers, static (list, c) => list.Add(c), channel);
-        if (_completed) channel.Writer.TryComplete();
+        if (_completed)
+        {
+            channel.Writer.TryComplete();
+        }
+
         return new Subscription(this, channel);
     }
 
@@ -29,19 +33,27 @@ internal sealed class EventHub<T>
     {
         using var subscription = Subscribe();
         await foreach (var item in subscription.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        {
             yield return item;
+        }
     }
 
     public void Publish(T item)
     {
-        foreach (var channel in _subscribers) channel.Writer.TryWrite(item);
+        foreach (var channel in _subscribers)
+        {
+            channel.Writer.TryWrite(item);
+        }
     }
 
     /// <summary>Cierra el hub: los lectores terminan tras lo ya publicado; los nuevos nacen cerrados.</summary>
     public void Complete()
     {
         _completed = true;
-        foreach (var channel in _subscribers) channel.Writer.TryComplete();
+        foreach (var channel in _subscribers)
+        {
+            channel.Writer.TryComplete();
+        }
     }
 
     /// <summary>Suscriptores vivos (diagnóstico).</summary>

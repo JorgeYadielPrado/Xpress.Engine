@@ -22,7 +22,11 @@ internal sealed class GetCopy : IEndpoint
     private static async Task<Result<Response>> HandleAsync(long id, RunningCopies running)
     {
         var copy = running.Find(id);
-        if (!copy.Ok) return copy.Error;
+        if (!copy.Ok)
+        {
+            return copy.Error;
+        }
+
         var now = await copy.Data.ProgressAsync();
         var result = now.IsFinished ? EndingOf(await copy.Data.Completion) : null;
         return new Response(id, now.Files, now.Bytes, now.FilesSettled, now.BytesSettled + now.Writing, now.Percent, now.IsPlanned, result);

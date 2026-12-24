@@ -33,22 +33,38 @@ internal sealed class OutsideWatch : IAsyncDisposable
             await _copies.CatchUpAsync().ConfigureAwait(false);
             await _history.NoteAsync(changes).ConfigureAwait(false);
             await NoteAsync(changes).ConfigureAwait(false);
-            try { await TellEngineAsync(changes).ConfigureAwait(false); }
+            try
+            {
+                await TellEngineAsync(changes).ConfigureAwait(false);
+            }
             catch (Exception) { continue; }   // el motor se cerraba, o el destino se fue: al volver se mira entero
         }
     }
 
     private async Task NoteAsync(IReadOnlyList<Change> changes)
     {
-        foreach (var lost in changes.Where(c => c.Kind == ChangeKind.Lost)) _devices.InUse(lost.Path)?.Doubt(lost.Path);
+        foreach (var lost in changes.Where(c => c.Kind == ChangeKind.Lost))
+        {
+            _devices.InUse(lost.Path)?.Doubt(lost.Path);
+        }
+
         var touched = changes.Where(c => c.Kind != ChangeKind.Lost).SelectMany(Paths)
             .Where(p => _devices.InUse(p.Path) is { } device && !device.Own.Has(p.Path, p.IsThere)).Select(p => p.Path);
         foreach (var folder in touched.Distinct(Copy.Paths.Comparer).GroupBy(p => FilePath.Parent(p) ?? p, Copy.Paths.Comparer))
-            if (_devices.InUse(folder.Key) is { } device) await device.NoticeAsync(folder.Key, [.. folder]).ConfigureAwait(false);
+        {
+            if (_devices.InUse(folder.Key) is { } device)
+            {
+                await device.NoticeAsync(folder.Key, [.. folder]).ConfigureAwait(false);
+            }
+        }
 
         static IEnumerable<(string Path, bool IsThere)> Paths(Change change)
         {
-            if (change.From is { } from) yield return (from, false);
+            if (change.From is { } from)
+            {
+                yield return (from, false);
+            }
+
             yield return (change.Path, change.Kind != ChangeKind.Gone);
         }
     }
@@ -57,7 +73,11 @@ internal sealed class OutsideWatch : IAsyncDisposable
     private async Task TellEngineAsync(IReadOnlyList<Change> changes)
     {
         List<(string Path, string? To)> left = [.. changes.Where(c => c.Kind is ChangeKind.Gone or ChangeKind.Renamed).Select(c => c.From is { } from ? (from, (string?)c.Path) : (c.Path, null))];
-        if (left.Count == 0 && changes.All(c => c.Kind != ChangeKind.Lost)) return;
+        if (left.Count == 0 && changes.All(c => c.Kind != ChangeKind.Lost))
+        {
+            return;
+        }
+
         foreach (var target in (await _engine.SnapshotAsync().ConfigureAwait(false)).Targets.Where(t => t.IsConnected))
         {
             if (changes.Any(c => c.Kind == ChangeKind.Lost && FilePath.IsIn(c.Path, target.Root)))
@@ -66,7 +86,11 @@ internal sealed class OutsideWatch : IAsyncDisposable
                 continue;
             }
             var here = left.Where(l => FilePath.IsIn(target.Root, l.Path) && _devices.InUse(l.Path)?.Own.Has(l.Path, isThere: false) != true).ToList();
-            if (here.Count == 0) continue;
+            if (here.Count == 0)
+            {
+                continue;
+            }
+
             await _engine.Target(target.Id).RefreshAsync([.. here.Select(l => FilePath.Below(target.Root, l.Path))],
                 [.. here.Where(l => l.To is not null && FilePath.IsIn(target.Root, l.To)).Select(l => (FilePath.Below(target.Root, l.Path), FilePath.Below(target.Root, l.To!)))]).ConfigureAwait(false);
         }

@@ -25,7 +25,7 @@ internal enum FieldProblem
 /// <param name="language">El idioma de ahora.</param>
 internal sealed class ServerTexts(Func<CultureInfo> language)
 {
-    private static readonly ResourceManager Strings = new("Xpress.Engine.Server.Resources.Strings", typeof(ServerTexts).Assembly);
+    private static readonly ResourceManager _strings = new("Xpress.Engine.Server.Resources.Strings", typeof(ServerTexts).Assembly);
 
     public CultureInfo Language => language();
 
@@ -42,7 +42,7 @@ internal sealed class ServerTexts(Func<CultureInfo> language)
     /// <summary>Cualquier otro texto, por su nombre.</summary>
     public string Text(string name, params object[] args) => args.Length == 0 ? Find(name) : string.Format(language(), Find(name), args);
 
-    private string Find(string key) => Strings.GetString(key, language()) ?? key;
+    private string Find(string key) => _strings.GetString(key, language()) ?? key;
 
     private static int StatusOf(ErrorCode code) => code switch
     {

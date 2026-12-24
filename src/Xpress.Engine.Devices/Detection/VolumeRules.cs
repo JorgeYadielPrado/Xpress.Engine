@@ -3,17 +3,17 @@ namespace Xpress.Engine.Devices;
 /// <summary>Lo que se decide igual en todos los sistemas sobre un volumen. Puro.</summary>
 internal static class VolumeRules
 {
-    private const long SmallDisk = 64L * 1024 * 1024 * 1024;
+    private const long _smallDisk = 64L * 1024 * 1024 * 1024;
 
-    private static readonly HashSet<string> NetworkFormats = new(StringComparer.Ordinal) { "smbfs", "afpfs", "nfs", "nfs4", "webdav", "cifs", "smb3", "fuse.sshfs", "9p" };
+    private static readonly HashSet<string> _networkFormats = new(StringComparer.Ordinal) { "smbfs", "afpfs", "nfs", "nfs4", "webdav", "cifs", "smb3", "fuse.sshfs", "9p" };
 
-    public static bool IsNetwork(string format) => NetworkFormats.Contains(format);
+    public static bool IsNetwork(string format) => _networkFormats.Contains(format);
 
     /// <summary>
     /// Un disco USB o Thunderbolt: medio extraíble o menos de 64 GB es memoria. Es el único sitio donde cuenta el tamaño: hay
     /// memorias que se presentan como disco fijo y el bus no las distingue.
     /// </summary>
-    public static DeviceKind PortableKind(bool removable, long totalBytes) => removable || totalBytes < SmallDisk ? DeviceKind.Memory : DeviceKind.External;
+    public static DeviceKind PortableKind(bool removable, long totalBytes) => removable || totalBytes < _smallDisk ? DeviceKind.Memory : DeviceKind.External;
 
     /// <summary>
     /// El nombre común del sistema de ficheros en todos los sistemas: «FAT32», «exFAT», «NTFS», «APFS»… (en el Mac, por ejemplo, .NET da

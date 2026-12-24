@@ -4,5 +4,5 @@ namespace Xpress.Engine.Devices;
 internal interface IDeviceProvider
 {
     /// <summary>Los volúmenes montados ahora, con su espacio libre actual.</summary>
-    IReadOnlyList<DeviceInfo> List();
+    public IReadOnlyList<DeviceInfo> List();
 }

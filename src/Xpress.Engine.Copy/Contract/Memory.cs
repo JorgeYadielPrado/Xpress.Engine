@@ -44,7 +44,7 @@ internal enum MemoryPreset
 internal interface IMemoryProbe
 {
     /// <summary>Bytes libres, o null si no se sabe.</summary>
-    long? AvailableRam();
+    public long? AvailableRam();
 }
 
 /// <summary>La memoria de la copia: cuánta RAM se usa para repartir lo leído y cómo.</summary>
@@ -124,21 +124,21 @@ internal sealed record MemoryProfile(
 /// <summary>Los tres niveles de memoria y sus valores, iguales para cualquier cliente.</summary>
 internal static class MemoryPresets
 {
-    private const long Gb = 1024L * 1024 * 1024;
-    private const long Mb = 1024L * 1024;
+    private const long _gb = 1024L * 1024 * 1024;
+    private const long _mb = 1024L * 1024;
 
-    public const long BasicSharedRam = 2 * Gb;
-    public const long BalancedSharedRam = 4 * Gb;
-    public const long PresetProcessRam = 512 * Mb;
-    public const long BalancedExtraRam = 512 * Mb;
-    public const long PresetKeepFreeRam = 1 * Gb;
+    public const long BasicSharedRam = 2 * _gb;
+    public const long BalancedSharedRam = 4 * _gb;
+    public const long PresetProcessRam = 512 * _mb;
+    public const long BalancedExtraRam = 512 * _mb;
+    public const long PresetKeepFreeRam = 1 * _gb;
 
     /// <summary>PC objetivo de Básico, y la RAM que se supone si el sistema no la da: ~4 GB.</summary>
-    public const long BasicMachineRam = 4 * Gb;
+    public const long BasicMachineRam = 4 * _gb;
 
     // Hasta 6 GB se recomienda Básico y hasta 10 GB, Intermedio: un equipo de 8 GB no siempre enseña 8 GB exactos.
-    private const long BasicMaxMachineRam = 6 * Gb;
-    private const long BalancedMaxMachineRam = 10 * Gb;
+    private const long _basicMaxMachineRam = 6 * _gb;
+    private const long _balancedMaxMachineRam = 10 * _gb;
 
     public static IReadOnlyList<MemoryPreset> All { get; } = [MemoryPreset.Basic, MemoryPreset.Balanced, MemoryPreset.Advanced];
 
@@ -172,7 +172,11 @@ internal static class MemoryPresets
     /// </summary>
     public static MemoryProfile? For(MemoryPreset preset, long machineRam, int chunk)
     {
-        if (preset == MemoryPreset.Advanced) return null;
+        if (preset == MemoryPreset.Advanced)
+        {
+            return null;
+        }
+
         var total = machineRam > 0 ? machineRam : BasicMachineRam;
         var ceiling = preset == MemoryPreset.Basic ? BasicSharedRam : BalancedSharedRam;
         var shared = Math.Max(chunk, Math.Min(ceiling, total - PresetKeepFreeRam));
@@ -194,8 +198,8 @@ internal static class MemoryPresets
 
     /// <summary>El nivel recomendado para la RAM del equipo (~4 GB Básico, ~8 GB Intermedio, más: Avanzado). Solo recomienda.</summary>
     public static MemoryPreset Recommend(long machineRam) =>
-        machineRam <= BasicMaxMachineRam ? MemoryPreset.Basic
-        : machineRam <= BalancedMaxMachineRam ? MemoryPreset.Balanced
+        machineRam <= _basicMaxMachineRam ? MemoryPreset.Basic
+        : machineRam <= _balancedMaxMachineRam ? MemoryPreset.Balanced
         : MemoryPreset.Advanced;
 
     /// <summary>Nombre estable del preset (ajustes, HTTP).</summary>
@@ -211,7 +215,11 @@ internal static class MemoryPresets
     {
         foreach (var candidate in All)
         {
-            if (Name(candidate) != name) continue;
+            if (Name(candidate) != name)
+            {
+                continue;
+            }
+
             preset = candidate;
             return true;
         }
@@ -226,12 +234,12 @@ internal static class MemoryPresets
 /// </summary>
 internal interface IIoThrottle
 {
-    Task BeforeReadAsync(string path, int size);
+    public Task BeforeReadAsync(string path, int size);
 
-    Task BeforeWriteAsync(TargetId target, int size);
+    public Task BeforeWriteAsync(TargetId target, int size);
 
     /// <summary>Antes de asegurar en el disco un destino, al mover. Si lanza un error de disco, el origen se queda.</summary>
-    void BeforeSecure(string destination)
+    public void BeforeSecure(string destination)
     {
     }
 }

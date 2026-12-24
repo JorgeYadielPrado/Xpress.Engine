@@ -6,12 +6,16 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class SessionScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string MakeShow(TempDir src, int files = 8)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", 200_000, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", 200_000, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -35,18 +39,33 @@ public sealed class SessionScenarios
         var cut = Path.Combine(data.Path, "corte.json");
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var writes = 0;
-        var tap = new IoTap { BeforeWrite = async () =>
+        var tap = new IoTap
         {
-            if (Interlocked.Increment(ref writes) > done + 1) await hold.Task;   // no depende de lo rápido que vaya el equipo
+            BeforeWrite = async () =>
+        {
+            if (Interlocked.Increment(ref writes) > done + 1)
+            {
+                await hold.Task;   // no depende de lo rápido que vaya el equipo
+            }
+
             await Task.Delay(100);
-        } };
+        }
+        };
         await using var engine = Engines.Create(new EngineSetup { JournalPath = journal, Tap = tap });
         var targets = new List<TargetRef>();
-        foreach (var root in roots) targets.Add(await engine.AddTargetAsync(root));
+        foreach (var root in roots)
+        {
+            targets.Add(await engine.AddTargetAsync(root));
+        }
+
         engine.Copy([show], targets, setup);
         await WaitUntilAsync(() =>
         {
-            if (File.Exists(journal)) File.Copy(journal, cut, overwrite: true);
+            if (File.Exists(journal))
+            {
+                File.Copy(journal, cut, overwrite: true);
+            }
+
             return Task.FromResult(engine.ReadJournal(cut) is { } s && s.Delivered >= done);
         }, "el diario recoge lo entregado");
         hold.SetResult();
@@ -69,7 +88,7 @@ public sealed class SessionScenarios
 
         await using var engine = Engines.Create(new EngineSetup { JournalPath = journal });
         Assert.True(engine.ReadJournal(cut) is { Unfinished: true, Pending: > 0 });
-        await (await engine.RestoreAsync(cut)).Completion.WaitAsync(Timeout, Ct);
+        await (await engine.RestoreAsync(cut)).Completion.WaitAsync(_timeout, Ct);
 
         foreach (var root in new[] { a.Path, b.Path })
         {
@@ -100,7 +119,7 @@ public sealed class SessionScenarios
         Assert.True(saved.Pending > 0);
         Assert.True(saved.Pending + saved.Delivered >= 8);
 
-        await (await engine.RestoreAsync(journal)).Completion.WaitAsync(Timeout, Ct);
+        await (await engine.RestoreAsync(journal)).Completion.WaitAsync(_timeout, Ct);
         Assertions.SameTree(show, Path.Combine(a.Path, "Show"));
         Assertions.NoPartials(a.Path);
     }
@@ -123,9 +142,16 @@ public sealed class SessionScenarios
         Assert.False(job.Completion.IsCompleted);
         Assert.False(Directory.Exists(a.Path));                               // el motor nunca crea la raíz
 
-        if (elsewhere) await engine.AddTargetAsync(away);
-        else Directory.Move(away, a.Path);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        if (elsewhere)
+        {
+            await engine.AddTargetAsync(away);
+        }
+        else
+        {
+            Directory.Move(away, a.Path);
+        }
+
+        await job.Completion.WaitAsync(_timeout, Ct);
         Assertions.SameTree(show, Path.Combine(elsewhere ? away : a.Path, "Show"));
         Assert.Single(await engine.TargetsAsync());
     }
@@ -142,7 +168,7 @@ public sealed class SessionScenarios
 
         await using var engine = Engines.Create(new EngineSetup());
         await engine.AddTargetAsync(a.Path);
-        await (await engine.RestoreAsync(cut)).Completion.WaitAsync(Timeout, Ct);
+        await (await engine.RestoreAsync(cut)).Completion.WaitAsync(_timeout, Ct);
         Assertions.SameTree(show, Path.Combine(a.Path, "Show"));
         var again = await engine.AddTargetAsync(a.Path);
         Assert.Equal([again.Handle], await engine.TargetsAsync());
@@ -161,7 +187,7 @@ public sealed class SessionScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var first = await engine.RestoreAsync(cut);
         var second = await engine.RestoreAsync(cut);
-        await Task.WhenAll(first.Completion, second.Completion).WaitAsync(Timeout, Ct);
+        await Task.WhenAll(first.Completion, second.Completion).WaitAsync(_timeout, Ct);
         var target = await engine.AddTargetAsync(a.Path);
         Assert.Single(await engine.TargetsAsync());
         Assert.Equal(8, (await engine.DeliveredAsync(target)).Count);
@@ -188,7 +214,7 @@ public sealed class SessionScenarios
         File.SetLastWriteTimeUtc(last, old.AddMinutes(5));
 
         await using var engine = Engines.Create(new EngineSetup());
-        await (await engine.RestoreAsync(cut)).Completion.WaitAsync(Timeout, Ct);
+        await (await engine.RestoreAsync(cut)).Completion.WaitAsync(_timeout, Ct);
         Assertions.SameTree(show, Path.Combine(a.Path, "Show"));
     }
 
@@ -208,25 +234,26 @@ public sealed class SessionScenarios
         var writes = 0;
         await using (var engine = Engines.Create(new EngineSetup
         {
-            JournalPath = journal, FreeSpace = _ => 450_000,
+            JournalPath = journal,
+            FreeSpace = _ => 450_000,
             Tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("lleno", full) : Task.CompletedTask },
         }))
         {
             var target = await engine.AddTargetAsync(a.Path, new TargetSetup { ManualNoRoom = true });
             engine.SetAlias(target, "Ana");
-            Assert.Equal(new Outcome(1, 0, 1, 0, NoRoom: 1), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+            Assert.Equal(new Outcome(1, 0, 1, 0, NoRoom: 1), await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct));
         }
 
         await using var again = Engines.Create(new EngineSetup { FreeSpace = _ => 10_000_000 });
         Assert.Equal(new Saved(1, 0, 1, 1, 0, true), again.ReadJournal(journal));
-        await (await again.RestoreAsync(journal)).Completion.WaitAsync(Timeout, Ct);
+        await (await again.RestoreAsync(journal)).Completion.WaitAsync(_timeout, Ct);
         var back = await again.AddTargetAsync(a.Path);
         Assert.Equal("ANA", await again.AliasAsync(back));
         Assert.Equal(["Done", "Failed", "NoRoom"], (await again.WorkAsync(back)).Select(w => w.State).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(again.Seen, e => e.Kind is "FileFailed" or "FileCompleted");   // ya se avisó cuando pasó
 
         await again.RetryFailedAsync(back);
-        await (await again.RequeueNoRoomAsync(back))!.Completion.WaitAsync(Timeout, Ct);
+        await (await again.RequeueNoRoomAsync(back))!.Completion.WaitAsync(_timeout, Ct);
         await WaitUntilAsync(async () => (await again.DeliveredAsync(back)).Count == 3, "se copia todo");
         Assertions.SameTree(show, Path.Combine(a.Path, "Show"));
     }
@@ -249,20 +276,24 @@ public sealed class SessionScenarios
         {
             var ta = await engine.AddTargetAsync(a.Path);
             var tb = await engine.AddTargetAsync(b.Path);
-            await engine.Copy([src.File("marca.bin", 10)], [tb]).Completion.WaitAsync(Timeout, Ct);   // que B tenga su marca
+            await engine.Copy([src.File("marca.bin", 10)], [tb]).Completion.WaitAsync(_timeout, Ct);   // que B tenga su marca
             engine.Pause(tb);
             engine.Copy([show], [ta, tb], new CopySetup { Move = true });
             engine.Copy([Path.Combine(src.Path, "Copia")], [tb]);
             await WaitUntilAsync(() =>
             {
-                if (File.Exists(journal)) File.Copy(journal, cut, overwrite: true);
+                if (File.Exists(journal))
+                {
+                    File.Copy(journal, cut, overwrite: true);
+                }
+
                 return Task.FromResult(engine.ReadJournal(cut) is { Moves: 4, Delivered: 5, Pending: 5 });
             }, "el diario recoge lo movido a medias");
         }
         Assert.Equal(4, Assertions.Files(show).Count);
 
         await using var again = Engines.Create(new EngineSetup());
-        var result = await (await again.RestoreAsync(cut)).Completion.WaitAsync(Timeout, Ct);
+        var result = await (await again.RestoreAsync(cut)).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(4, result.Removed);
         Assert.False(Directory.Exists(show));
@@ -280,13 +311,17 @@ public sealed class SessionScenarios
         using var a = new TempDir("a");
         using var b = new TempDir("b");
         using var data = new TempDir("data");
-        for (var i = 0; i < 4; i++) src.File($"Show/e{i}.bin", 2_000_000, seed: i);
+        for (var i = 0; i < 4; i++)
+        {
+            src.File($"Show/e{i}.bin", 2_000_000, seed: i);
+        }
+
         var journal = Path.Combine(data.Path, "session.json");
         await using (var engine = Engines.Create(new EngineSetup { JournalPath = journal }))
         {
             var ta = await engine.AddTargetAsync(a.Path);
             var tb = await engine.AddTargetAsync(b.Path);
-            await engine.Copy([src.File("marca.bin", 10)], [ta, tb]).Completion.WaitAsync(Timeout, Ct);
+            await engine.Copy([src.File("marca.bin", 10)], [ta, tb]).Completion.WaitAsync(_timeout, Ct);
             engine.PauseAll();
             engine.Copy([Path.Combine(src.Path, "Show")], [ta, tb]);
             await WaitUntilAsync(async () => await engine.WorkCountAsync(ta) == 5 && await engine.WorkCountAsync(tb) == 5, "en cola");
@@ -294,7 +329,7 @@ public sealed class SessionScenarios
 
         var tap = new IoTap();
         await using var again = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 4_000_000 });
-        await (await again.RestoreAsync(journal)).Completion.WaitAsync(Timeout, Ct);
+        await (await again.RestoreAsync(journal)).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((4, 8), (tap.Reads, tap.Writes));
     }
 
@@ -326,7 +361,7 @@ public sealed class SessionScenarios
         var busy = a.File("Show/otro.bin.ffffffff.xpart", 10);
         using var writing = File.OpenHandle(busy, FileMode.Open, FileAccess.Write, FileShare.None);
         await using var engine = Engines.Create(new EngineSetup());
-        await engine.Copy([show], [await engine.AddTargetAsync(a.Path)]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [await engine.AddTargetAsync(a.Path)]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.False(File.Exists(orphan));
         Assert.False(File.Exists(gone));
@@ -347,7 +382,7 @@ public sealed class SessionScenarios
         await using (var engine = Engines.Create(new EngineSetup { JournalPath = journal, VolumeOf = _ => volume }))
         {
             var target = await engine.AddTargetAsync(a.Path);
-            await engine.Copy([src.File("marca.bin", 10)], [target]).Completion.WaitAsync(Timeout, Ct);
+            await engine.Copy([src.File("marca.bin", 10)], [target]).Completion.WaitAsync(_timeout, Ct);
             engine.Pause(target);
             engine.Copy([show], [target]);
             await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 9, "en cola");
@@ -361,7 +396,7 @@ public sealed class SessionScenarios
         Assert.False(job.Completion.IsCompleted);
         Directory.Move(away, src.Path);
 
-        Assert.Equal(new Outcome(8, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(8, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(show, Path.Combine(a.Path, "Show"));
     }
 }

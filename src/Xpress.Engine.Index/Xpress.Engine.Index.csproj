@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Los nombres de discos enteros en memoria, para buscar al momento. No conoce ni el motor ni el explorador; los cambios se los cuenta el observador. -->
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Index</RootNamespace>
+    <Description>Busca al momento un nombre en discos enteros, estén conectados o no.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Todo es interno, como el motor. -->
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
+    <!-- Repasa millones de nombres a cada tecla: sin optimizar tarda diez veces más, y al programar también se busca. -->
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/letters.txt" LogicalName="letters.txt" />
+    <ProjectReference Include="../Xpress.Engine.Observer/Xpress.Engine.Observer.csproj" />
+    <InternalsVisibleTo Include="Xpress.Engine.Server" />
+    <InternalsVisibleTo Include="Xpress.Engine.Index.Tests" />
+  </ItemGroup>
+</Project>

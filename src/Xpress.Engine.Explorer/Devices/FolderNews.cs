@@ -16,12 +16,25 @@ internal sealed class FolderNews
 
         public void Tell(string folder)
         {
-            lock (_unread) if (!_unread.Add(folder)) return;
+            lock (_unread)
+            {
+                if (!_unread.Add(folder))
+                {
+                    return;
+                }
+            }
+
             _folders.Writer.TryWrite(folder);
         }
 
         /// <summary>Se va a contar: lo que cambie desde ahora es otra noticia.</summary>
-        public void Read(string folder) { lock (_unread) _unread.Remove(folder); }
+        public void Read(string folder)
+        {
+            lock (_unread)
+            {
+                _unread.Remove(folder);
+            }
+        }
 
         public void Close() => _folders.Writer.TryComplete();
     }
@@ -31,7 +44,10 @@ internal sealed class FolderNews
 
     public void Tell(string folder)
     {
-        foreach (var listener in _listeners) listener.Tell(folder);
+        foreach (var listener in _listeners)
+        {
+            listener.Tell(folder);
+        }
     }
 
     public IAsyncEnumerable<string> ListenAsync(CancellationToken cancel)
@@ -39,7 +55,11 @@ internal sealed class FolderNews
         // Se apunta ya, y no al leer el primero: lo que pase entre medias no se pierde.
         var listener = new Listener();
         ImmutableInterlocked.Update(ref _listeners, static (all, l) => all.Add(l), listener);
-        if (_closed) listener.Close();
+        if (_closed)
+        {
+            listener.Close();
+        }
+
         return ReadAsync(listener, cancel);
     }
 
@@ -63,6 +83,9 @@ internal sealed class FolderNews
     public void Close()
     {
         _closed = true;
-        foreach (var listener in _listeners) listener.Close();
+        foreach (var listener in _listeners)
+        {
+            listener.Close();
+        }
     }
 }

@@ -30,9 +30,27 @@ internal sealed class Panel : IDisposable
 
     public ViewOptions Options { get; set; } = new();
 
-    public bool CanGoBack { get { lock (_sync) return _back.Count > 0; } }
+    public bool CanGoBack
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _back.Count > 0;
+            }
+        }
+    }
 
-    public bool CanGoForward { get { lock (_sync) return _forward.Count > 0; } }
+    public bool CanGoForward
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _forward.Count > 0;
+            }
+        }
+    }
 
     /// <summary>La carpeta que lo contiene. Null en la raíz.</summary>
     public string? Parent => _reader.Above(Folder);
@@ -41,8 +59,16 @@ internal sealed class Panel : IDisposable
     public async Task<Listing> RefreshAsync()
     {
         bool isFirst;
-        lock (_sync) isFirst = _observed is null;
-        if (isFirst) Keep(Folder, await _observe(Folder).ConfigureAwait(false));
+        lock (_sync)
+        {
+            isFirst = _observed is null;
+        }
+
+        if (isFirst)
+        {
+            Keep(Folder, await _observe(Folder).ConfigureAwait(false));
+        }
+
         return await _reader.ListAsync(Folder, Options).ConfigureAwait(false);
     }
 
@@ -65,8 +91,16 @@ internal sealed class Panel : IDisposable
     private async Task<Listing?> StepAsync(Stack<string> from, Stack<string> to)
     {
         string? folder;
-        lock (_sync) from.TryPeek(out folder);
-        if (folder is null) return null;
+        lock (_sync)
+        {
+            from.TryPeek(out folder);
+        }
+
+        if (folder is null)
+        {
+            return null;
+        }
+
         return await MoveAsync(folder, () =>
         {
             from.Pop();
@@ -77,10 +111,17 @@ internal sealed class Panel : IDisposable
     private async Task<Listing> MoveAsync(string folder, Action remember)
     {
         long asked;
-        lock (_sync) asked = ++_asked;
+        lock (_sync)
+        {
+            asked = ++_asked;
+        }
+
         var observed = await _observe(folder).ConfigureAwait(false);
         Listing listing;
-        try { listing = await _reader.ListAsync(folder, Options).ConfigureAwait(false); }
+        try
+        {
+            listing = await _reader.ListAsync(folder, Options).ConfigureAwait(false);
+        }
         catch
         {
             observed?.Dispose();
@@ -102,7 +143,14 @@ internal sealed class Panel : IDisposable
     /// <summary>Se observa donde está y nada más.</summary>
     private void Keep(string folder, IDisposable? observed)
     {
-        lock (_sync) if (!_closed && folder == Folder) (observed, _observed) = (_observed, observed);
+        lock (_sync)
+        {
+            if (!_closed && folder == Folder)
+            {
+                (observed, _observed) = (_observed, observed);
+            }
+        }
+
         observed?.Dispose();
     }
 
@@ -110,7 +158,11 @@ internal sealed class Panel : IDisposable
     public void Dispose()
     {
         IDisposable? observed;
-        lock (_sync) (observed, _observed, _closed) = (_observed, null, true);
+        lock (_sync)
+        {
+            (observed, _observed, _closed) = (_observed, null, true);
+        }
+
         observed?.Dispose();
     }
 }

@@ -47,6 +47,9 @@ internal sealed class Block
             _pool.Return(_buffer);
             _budget.Give();
         }
-        else if (left < 0) throw new InvalidOperationException(nameof(Block));   // error de programación: soltado de más
+        else if (left < 0)
+        {
+            throw new InvalidOperationException(nameof(Block));   // error de programación: soltado de más
+        }
     }
 }

@@ -21,7 +21,11 @@ internal sealed class GetChecksums : IEndpoint
     private static async Task<Result<Response>> HandleAsync(long id, string? folder, RunningOperations operations)
     {
         var found = await operations.FoundAsync<IReadOnlyList<Checksum>>(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         return new Response([.. found.Data.Select(s => new Sum(s.Path, s.Value, s.Problem))], folder is null ? null : FileTools.ChecksumText(found.Data, folder));
     }
 }

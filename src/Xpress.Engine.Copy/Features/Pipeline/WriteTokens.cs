@@ -24,7 +24,11 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
     {
         foreach (var (id, open) in _open.Where(o => o.Value.Target == target))
         {
-            if (keep) _keeps[id] = true;
+            if (keep)
+            {
+                _keeps[id] = true;
+            }
+
             Cut(open.Source);
         }
     }
@@ -35,7 +39,11 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
         {
             foreach (var (id, open) in _open)
             {
-                if (open.Target != stop.Target) continue;
+                if (open.Target != stop.Target)
+                {
+                    continue;
+                }
+
                 _keeps.TryRemove(id, out var _);
                 Cut(open.Source);
             }
@@ -43,7 +51,10 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
         routes.Effect<StopTransfer>(stop =>
         {
             _keeps.TryRemove(stop.Id, out var _);
-            if (_open.TryGetValue(stop.Id, out var open)) Cut(open.Source);
+            if (_open.TryGetValue(stop.Id, out var open))
+            {
+                Cut(open.Source);
+            }
         });
     }
 
@@ -59,12 +70,18 @@ internal sealed class WriteTokens(BackgroundWork work, CancellationToken closing
     public void Close(TransferId id)
     {
         _keeps.TryRemove(id, out var _);
-        if (_open.TryRemove(id, out var open)) open.Source.Dispose();
+        if (_open.TryRemove(id, out var open))
+        {
+            open.Source.Dispose();
+        }
     }
 
     private void Cut(CancellationTokenSource source)
     {
-        try { work.Track(source.CancelAsync()); }
+        try
+        {
+            work.Track(source.CancelAsync());
+        }
         catch (ObjectDisposedException)
         {
             // Ya terminó y se cerró: no hay nada que cortar.

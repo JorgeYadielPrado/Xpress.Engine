@@ -15,7 +15,11 @@ internal sealed class CancelReader : IEndpoint
     private static async Task<Result<Response>> HandleAsync(Guid id, ReaderFinder readers)
     {
         var reader = await readers.FindAsync(id);
-        if (!reader.Ok) return reader.Error;
+        if (!reader.Ok)
+        {
+            return reader.Error;
+        }
+
         return new Response(await reader.Data.CancelAsync());
     }
 }

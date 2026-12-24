@@ -21,14 +21,21 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
 
     public void CheckTrash(bool toTrash)
     {
-        if (toTrash && recycle is null) throw Texts.Error(m => new ArgumentException(m), TextKey.NoTrash);
+        if (toTrash && recycle is null)
+        {
+            throw Texts.Error(m => new ArgumentException(m), TextKey.NoTrash);
+        }
     }
 
     /// <summary>Lo que se va a borrar, sin repetir. Un disco entero, no.</summary>
     public IReadOnlyList<string> Check(IReadOnlyList<string> paths)
     {
         var items = Requested.Outermost(paths);
-        foreach (var item in items) Requested.NotWholeDisk(devices, item);
+        foreach (var item in items)
+        {
+            Requested.NotWholeDisk(devices, item);
+        }
+
         return items;
     }
 
@@ -46,18 +53,28 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
         try
         {
             tally.Begin();
-            if (!await device.IsHereAsync().ConfigureAwait(false)) throw Texts.Error(m => new IOException(m), TextKey.NotConnected);
+            if (!await device.IsHereAsync().ConfigureAwait(false))
+            {
+                throw Texts.Error(m => new IOException(m), TextKey.NotConnected);
+            }
+
             await using (await guard.AskAsync(paths, cancel).ConfigureAwait(false))
             {
                 var run = new DeleteRun(device, tally, toTrash ? recycle : null);
                 await run.RunAsync(await PiecesAsync(device, paths, toTrash, run, tally, cancel).ConfigureAwait(false), cancel).ConfigureAwait(false);
             }
-            if (upTo is not null) await _empty.RemoveAsync(device, paths, upTo, cancel).ConfigureAwait(false);
+            if (upTo is not null)
+            {
+                await _empty.RemoveAsync(device, paths, upTo, cancel).ConfigureAwait(false);
+            }
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // Lo de este disco. Lo de los demás sigue.
-            foreach (var path in paths) tally.Failed(path, e.Message, files: 0);
+            foreach (var path in paths)
+            {
+                tally.Failed(path, e.Message, files: 0);
+            }
         }
     }
 
@@ -68,7 +85,10 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
         foreach (var path in paths)
         {
             cancel.ThrowIfCancellationRequested();
-            if (await device.CheckAsync(path).ConfigureAwait(false) is { } item) Sort(item);
+            if (await device.CheckAsync(path).ConfigureAwait(false) is { } item)
+            {
+                Sort(item);
+            }
             else
             {
                 tally.Expect(1);
@@ -79,8 +99,18 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
         {
             cancel.ThrowIfCancellationRequested();
             // Dentro puede haber montado otro disco: lo suyo no se pidió.
-            if (devices.Of(folders[i].Path) != device) throw Texts.Error(m => new InvalidOperationException(m), TextKey.OtherDisk, folders[i].Path);
-            try { foreach (var item in await device.ListAsync(folders[i].Path).ConfigureAwait(false) ?? []) Sort(item); }
+            if (devices.Of(folders[i].Path) != device)
+            {
+                throw Texts.Error(m => new InvalidOperationException(m), TextKey.OtherDisk, folders[i].Path);
+            }
+
+            try
+            {
+                foreach (var item in await device.ListAsync(folders[i].Path).ConfigureAwait(false) ?? [])
+                {
+                    Sort(item);
+                }
+            }
             catch (UnauthorizedAccessException e) { run.GiveUp(folders[i], e.Message); }
             catch (IOException e) when (e is not NoAnswerException) { continue; }   // puede que se arregle: al ir a quitarla se insiste
         }
@@ -90,7 +120,10 @@ internal sealed class Deleter(DeviceTable devices, CopyGuard guard, Action<strin
 
         void Sort(Item item)
         {
-            if (item is { IsFolder: true, IsLink: false } && !toTrash) folders.Add(item);
+            if (item is { IsFolder: true, IsLink: false } && !toTrash)
+            {
+                folders.Add(item);
+            }
             else
             {
                 files.Add(item);

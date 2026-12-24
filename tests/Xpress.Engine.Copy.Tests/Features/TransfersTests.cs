@@ -1,8 +1,7 @@
-using Xpress.Engine.Copy.Features.Admission;
 using System.Collections.Concurrent;
 using Xpress.Engine.Copy.Core;
+using Xpress.Engine.Copy.Features.Admission;
 using Xpress.Engine.Copy.Features.Connection;
-using Xpress.Engine.Copy.Features.NoRoom;
 using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.Targets;
 using Xpress.Engine.Copy.Features.Transfers;
@@ -27,7 +26,10 @@ public sealed class TransfersTests
     private static async Task SeenAsync<T>(ConcurrentQueue<T> seen, int count)
     {
         var limit = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (seen.Count < count && DateTime.UtcNow < limit) await Task.Delay(1, TestContext.Current.CancellationToken);
+        while (seen.Count < count && DateTime.UtcNow < limit)
+        {
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
     }
 
     private sealed record Emit(IReadOnlyList<IFact> Facts) : IRequest<bool>;
@@ -44,11 +46,15 @@ public sealed class TransfersTests
         new TransfersFeature(At("/new")).Register(routes);
         routes.Request<Emit, bool>((e, turn) =>
         {
-            foreach (var fact in e.Facts) turn.Publish(fact);
+            foreach (var fact in e.Facts)
+            {
+                turn.Publish(fact);
+            }
+
             return true;
         });
         routes.Observe<TransferEnded>(ended.Enqueue);
-        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) queued.Enqueue(q.Transfer.DestinationPath); });
+        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) { queued.Enqueue(q.Transfer.DestinationPath); } });
         routes.Effect<LookAtSource>(_ => { });
         routes.Effect<Xpress.Engine.Copy.Features.Pipeline.StopTransfer>(_ => { });
         await using var rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
@@ -79,10 +85,14 @@ public sealed class TransfersTests
         new TransfersFeature(At("/t")).Register(routes);
         routes.Request<Emit, bool>((e, turn) =>
         {
-            foreach (var fact in e.Facts) turn.Publish(fact);
+            foreach (var fact in e.Facts)
+            {
+                turn.Publish(fact);
+            }
+
             return true;
         });
-        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) queued.Enqueue(q); });
+        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) { queued.Enqueue(q); } });
         routes.Observe<Switched>(switched.Enqueue);
         routes.Effect<Xpress.Engine.Copy.Features.Pipeline.StopTransfer>(_ => { });
         await using var rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);

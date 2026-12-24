@@ -48,7 +48,10 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
 
     public DateTimeOffset? WrittenAt(string root) => driver.MarkerWrittenUtc();
 
-    public void Write(string root, Guid session) => driver.WriteMarker(session);
+    public void Write(string root, Guid session, string? note) => driver.WriteMarker(session);
+
+    /// <summary>En él solo cabe la sesión.</summary>
+    public DeviceNote? Note(string root) => null;
 
     // ───────── lo que tiene ─────────
 
@@ -140,7 +143,11 @@ internal sealed class DriverDevicePart(string root, IDriverPart part, long lengt
 
     public void Seal(DateTime lastWriteUtc)
     {
-        if (Interlocked.Exchange(ref _ended, 1) != 0) throw new InvalidOperationException(nameof(DriverDevicePart));
+        if (Interlocked.Exchange(ref _ended, 1) != 0)
+        {
+            throw new InvalidOperationException(nameof(DriverDevicePart));
+        }
+
         try
         {
             Wait(part.CompleteAsync().AsTask());
@@ -154,9 +161,17 @@ internal sealed class DriverDevicePart(string root, IDriverPart part, long lengt
 
     public bool Discard()
     {
-        if (Interlocked.Exchange(ref _ended, 1) != 0) return true;
+        if (Interlocked.Exchange(ref _ended, 1) != 0)
+        {
+            return true;
+        }
+
         var gone = Wait(part.AbortAsync().AsTask());
-        if (!gone) Volatile.Write(ref _ended, 0);
+        if (!gone)
+        {
+            Volatile.Write(ref _ended, 0);
+        }
+
         return gone;
     }
 
@@ -194,7 +209,11 @@ internal sealed class DriverDeviceTree(ITargetDriver driver, IDriverTree tree) :
 
     public bool DeleteIfEmpty(string folder)
     {
-        if (!IsEmpty(folder)) return false;
+        if (!IsEmpty(folder))
+        {
+            return false;
+        }
+
         tree.Delete(In(folder));
         return true;
     }
@@ -203,7 +222,11 @@ internal sealed class DriverDeviceTree(ITargetDriver driver, IDriverTree tree) :
     {
         foreach (var inner in Folders(folder))
         {
-            if (stop.IsCancellationRequested) return;
+            if (stop.IsCancellationRequested)
+            {
+                return;
+            }
+
             DeleteEmptyInside(inner, beat, stop);
             DeleteIfEmpty(inner);
             beat();

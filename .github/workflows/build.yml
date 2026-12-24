@@ -61,6 +61,18 @@ jobs:
       - name: Tests del observador
         if: ${{ matrix.part == 'rest' && !cancelled() }}
         run: dotnet test tests/Xpress.Engine.Observer.Tests --blame-hang --blame-hang-timeout 5m
+      - name: Tests del índice
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Index.Tests --filter "Category!=Speed" --blame-hang --blame-hang-timeout 5m
+      - name: FFmpeg
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          "XPRESS_FFMPEG=C:\ProgramData\chocolatey\lib\ffmpeg\tools\ffmpeg\bin" >> $env:GITHUB_ENV
+      - name: Tests de convertir
+        if: ${{ matrix.part == 'rest' && !cancelled() }}
+        run: dotnet test tests/Xpress.Engine.Convert.Tests --blame-hang --blame-hang-timeout 5m
       - name: Tests del servidor
         if: ${{ matrix.part == 'rest' && !cancelled() }}
         run: dotnet test tests/Xpress.Engine.Server.Tests --blame-hang --blame-hang-timeout 5m

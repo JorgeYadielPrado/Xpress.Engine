@@ -10,13 +10,13 @@ namespace Xpress.Engine.Copy.Platforms;
 internal interface IPlatform : IDiskFiles, IIoErrors, IDiskSpace, IVolumes, IMemoryProbe, IKeepAwake, IPages
 {
     /// <summary>Cómo se comparan las rutas: sin distinguir mayúsculas donde el sistema no las distingue.</summary>
-    StringComparer PathComparer { get; }
+    public StringComparer PathComparer { get; }
 
     /// <summary>Lo mismo que <see cref="PathComparer"/>, para comparar cadenas.</summary>
-    StringComparison PathComparison { get; }
+    public StringComparison PathComparison { get; }
 
     /// <summary>Si un nombre con un punto delante ya está oculto.</summary>
-    bool HidesByName { get; }
+    public bool HidesByName { get; }
 }
 
 /// <summary>

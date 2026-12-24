@@ -18,12 +18,19 @@ internal sealed class UnplannedDrops
     {
         routes.Fact<ScanOpened>((f, _) =>
         {
-            if (!_waiting.TryGetValue(f.Job, out var drops)) _waiting[f.Job] = drops = [];
+            if (!_waiting.TryGetValue(f.Job, out var drops))
+            {
+                _waiting[f.Job] = drops = [];
+            }
+
             drops[f.Scan] = f.Drop;
         });
         routes.Fact<FilesTaken>((f, _) =>
         {
-            if (f.Last && _waiting.TryGetValue(f.Job, out var drops) && drops.Remove(f.Scan) && drops.Count == 0) _waiting.Remove(f.Job);
+            if (f.Last && _waiting.TryGetValue(f.Job, out var drops) && drops.Remove(f.Scan) && drops.Count == 0)
+            {
+                _waiting.Remove(f.Job);
+            }
         });
         routes.Fact<JobCancelled>((f, _) => _waiting.Remove(f.Job));
         routes.Fact<JobEnded>((f, _) => _waiting.Remove(f.Id));
@@ -31,8 +38,14 @@ internal sealed class UnplannedDrops
         {
             foreach (var drop in _waiting.OrderBy(w => w.Key.Value).SelectMany(w => w.Value.Values))
             {
-                if (drop is PathsToPlan paths) f.Draft.Drops.Add(new DraftDrop(paths.Paths, [.. paths.Targets.Distinct().Select(t => (t, paths.Options.StructureFor(t)))], paths.Options));
-                else if (drop is FixedToPlan files) Collect(files, f.Draft);
+                if (drop is PathsToPlan paths)
+                {
+                    f.Draft.Drops.Add(new DraftDrop(paths.Paths, [.. paths.Targets.Distinct().Select(t => (t, paths.Options.StructureFor(t)))], paths.Options));
+                }
+                else if (drop is FixedToPlan files)
+                {
+                    Collect(files, f.Draft);
+                }
             }
         });
     }
@@ -41,7 +54,9 @@ internal sealed class UnplannedDrops
     private static void Collect(FixedToPlan drop, SessionDraft draft)
     {
         foreach (var target in drop.Targets.Distinct())
+        {
             draft.Of(target).Pending.AddRange(drop.Files.Where(file => file.Only?.Contains(target) != false)
                 .Select(file => new SavedFile(file.Source, file.Relative, file.Known?.Length ?? 0, file.Known?.LastWriteUtc, file.Known?.Volume)));
+        }
     }
 }

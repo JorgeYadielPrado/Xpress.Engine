@@ -2,7 +2,6 @@ using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Changes;
 using Xpress.Engine.Copy.Features.Inventory;
 using Xpress.Engine.Copy.Features.Jobs;
-using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.Transfers;
 
 namespace Xpress.Engine.Copy;
@@ -24,7 +23,11 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
     public CopyJob CopyFiles(IReadOnlyList<PlacedFile> files, CopyOptions options)
     {
         ArgumentNullException.ThrowIfNull(files);
-        if (options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.PlacedOnlyCopies);
+        if (options.Mode != CopyMode.Copy)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.PlacedOnlyCopies);
+        }
+
         List<CopyTarget> targets = [.. files.Select(f => f.Target).Distinct()];
         Check([.. files.Select(f => f.Source)], targets, options);
         var placed = files.GroupBy(f => (Source: Path.GetFullPath(f.Source), To: Inside(f.Path))).Select(g =>
@@ -42,16 +45,38 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         Check([from, .. to]);
-        if (to.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.NoTargets);
-        if (to.Contains(from)) throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.CloneSourceIsTarget);
-        if (options.Move is not null || options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.CloneOnlyCopies);
+        if (to.Count == 0)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.NoTargets);
+        }
+
+        if (to.Contains(from))
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(to)), TextKey.CloneSourceIsTarget);
+        }
+
+        if (options.Move is not null || options.Mode != CopyMode.Copy)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.CloneOnlyCopies);
+        }
 
         // Primero lo que va en camino: si algo llega entre las dos preguntas, sale en la segunda.
         var open = await inbox.AskAsync(new GetOpen(from.Id)).ConfigureAwait(false);
         var files = new Dictionary<string, string>(Paths.Comparer);
-        foreach (var (relative, source) in await inbox.AskAsync(new GetSources(from.Id)).ConfigureAwait(false)) files[relative] = source;
-        foreach (var (relative, source) in open) files[relative] = source;   // va a quedar esto
-        if (files.Count == 0) throw Texts.Error(m => new InvalidOperationException(m), TextKey.CloneSourceEmpty);
+        foreach (var (relative, source) in await inbox.AskAsync(new GetSources(from.Id)).ConfigureAwait(false))
+        {
+            files[relative] = source;
+        }
+
+        foreach (var (relative, source) in open)
+        {
+            files[relative] = source;   // va a quedar esto
+        }
+
+        if (files.Count == 0)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.CloneSourceEmpty);
+        }
 
         var job = jobs.Open();
         var ordered = files.OrderBy(f => f.Key, NaturalOrder.Instance).Select(f => new FixedFile(f.Value, f.Key)).ToList();
@@ -65,7 +90,11 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
     /// </summary>
     public static CopyOptions Settled(IReadOnlyList<CopyTarget> targets, CopyOptions options)
     {
-        if (options.StructureOf is null) return options;
+        if (options.StructureOf is null)
+        {
+            return options;
+        }
+
         var each = targets.Select(t => t.Id).Distinct().ToDictionary(id => id, options.StructureFor);
         return options with { StructureOf = id => each.GetValueOrDefault(id) };
     }
@@ -75,18 +104,36 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(targets);
-        if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
-        if (targets.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.NoTargets);
+        if (paths.Count == 0)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
+        }
+
+        if (targets.Count == 0)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.NoTargets);
+        }
+
         Check(targets);
-        if (options.Move is not null && options.Mode != CopyMode.Copy) throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveOnlyCopies);
+        if (options.Move is not null && options.Mode != CopyMode.Copy)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveOnlyCopies);
+        }
+
         if (options.Move is { Removal: SourceRemoval.Recycle } && !recycles)
+        {
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
+        }
+
         return paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
     }
 
     /// <summary>Los ids de dos motores se repiten: con un destino ajeno se copiaría a otro disco.</summary>
     private void Check(IReadOnlyList<CopyTarget> targets)
     {
-        if (!targets.All(t => t.BelongsTo(inbox))) throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.UnknownTarget);
+        if (!targets.All(t => t.BelongsTo(inbox)))
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(targets)), TextKey.UnknownTarget);
+        }
     }
 }

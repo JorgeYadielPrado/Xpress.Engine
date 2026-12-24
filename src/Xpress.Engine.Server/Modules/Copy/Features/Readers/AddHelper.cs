@@ -20,7 +20,11 @@ internal sealed class AddHelper : IEndpoint
     private static async Task<Result<Response>> HandleAsync(Guid id, Request request, ReaderFinder readers)
     {
         var reader = await readers.FindAsync(id);
-        if (!reader.Ok) return reader.Error;
+        if (!reader.Ok)
+        {
+            return reader.Error;
+        }
+
         var added = await reader.Data.AddHelperAsync(request.Folder);
         return new Response(added.Helper.Volume, added.Helper.Folder, added.Files, added.Bytes);
     }

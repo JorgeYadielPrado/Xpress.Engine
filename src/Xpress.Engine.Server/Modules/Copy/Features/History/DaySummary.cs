@@ -29,7 +29,11 @@ internal sealed record DaySummary(DateOnly Day, int Files, long Bytes, int Recop
     private static Device? DeviceOf(IGrouping<Guid, HistoryEntry> all)
     {
         var files = all.GroupBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Select(f => new FileDay([.. f.OrderBy(e => e.At)])).Where(f => f.Counts).ToList();
-        if (files.Count == 0) return null;
+        if (files.Count == 0)
+        {
+            return null;
+        }
+
         var copies = files.SelectMany(f => f.Copies).ToList();
         var delivered = copies.Where(e => !e.IsRecopy).ToList();
         var gone = files.Select(f => f.Last).Where(e => e.Event == HistoryEvent.Deleted).ToList();

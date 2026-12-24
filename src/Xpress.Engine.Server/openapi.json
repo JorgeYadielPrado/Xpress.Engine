@@ -5,37 +5,18 @@
     "version": "v1"
   },
   "paths": {
-    "/v1/copy/client-page": {
-      "get": {
+    "/v1/convert/analyze": {
+      "post": {
         "tags": [
-          "Copy/ClientPage"
+          "Convert/Files"
         ],
-        "summary": "The page where customers follow the copy.",
-        "operationId": "getClientPage",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultOfClientPageView"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Copy/ClientPage"
-        ],
-        "summary": "Turns the customer page on or off, or changes what it shows.",
-        "operationId": "updateClientPage",
+        "summary": "What is inside a file and what it would become with a profile: tracks, size, and whether it can be done.",
+        "operationId": "analyzeFile",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ClientPageSettings"
+                "$ref": "#/components/schemas/AnalyzeFileRequest"
               }
             }
           },
@@ -47,7 +28,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultOfClientPageView"
+                  "$ref": "#/components/schemas/ResultOfAnalyzeFileResponse"
                 }
               }
             }
@@ -65,18 +46,18 @@
         }
       }
     },
-    "/v1/copy/client-page/open": {
+    "/v1/convert/files": {
       "post": {
         "tags": [
-          "Copy/ClientPage"
+          "Convert/Files"
         ],
-        "summary": "Opens the customer page in this computer, turning it on if needed.",
-        "operationId": "openClientPage",
+        "summary": "What can be converted from some paths, looking inside the folders.",
+        "operationId": "findConvertible",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OpenClientPageRequest"
+                "$ref": "#/components/schemas/FindFilesRequest"
               }
             }
           },
@@ -88,7 +69,38 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultOfClientPageView"
+                  "$ref": "#/components/schemas/ResultOfFoundFiles"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/preview": {
+      "post": {
+        "tags": [
+          "Convert/Files"
+        ],
+        "summary": "One frame just as it will come out, with the watermark and the subtitle style.",
+        "operationId": "previewConversion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfPreviewFileResponse"
                 }
               }
             }
@@ -109,6 +121,344 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Queues files to convert with one profile; tells which ones were not taken and why.",
+        "operationId": "addConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfAddJobsItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "The queue, in order, and how each conversion is going.",
+        "operationId": "listConversions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfListJobsItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs/cancel": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Cancels conversions; answers when nothing of them is left.",
+        "operationId": "cancelConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs/move": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Changes the order of the queue.",
+        "operationId": "moveConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs/pause": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Stops some conversions just where they are.",
+        "operationId": "pauseConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs/remove": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Takes conversions off the list; the ones running are cancelled first, and what is already converted stays.",
+        "operationId": "removeConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs/resume": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Goes on with paused conversions.",
+        "operationId": "resumeConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/jobs/retry": {
+      "post": {
+        "tags": [
+          "Convert/Jobs"
+        ],
+        "summary": "Queues again what failed or was cancelled.",
+        "operationId": "retryConversions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryJobsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/settings": {
+      "put": {
+        "tags": [
+          "Convert/Settings"
+        ],
+        "summary": "Changes how many conversions run at once (1 to 8), or pauses everything.",
+        "operationId": "changeConvertSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfConvertSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Convert/Settings"
+        ],
+        "summary": "How many conversions run at once, and whether everything is paused.",
+        "operationId": "getConvertSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfConvertSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/tools": {
+      "get": {
+        "tags": [
+          "Convert/Tools"
+        ],
+        "summary": "Whether FFmpeg is there, and which graphics cards really encode here.",
+        "operationId": "getConvertTools",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfToolsInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/formats": {
+      "get": {
+        "tags": [
+          "Convert/Tools"
+        ],
+        "summary": "The formats that can come out and the codecs each one takes, its usual one first.",
+        "operationId": "listConvertFormats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfFormatInfo"
                 }
               }
             }
@@ -471,6 +821,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
           }
         }
       }
@@ -544,6 +904,116 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/devices/note": {
+      "get": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "The text a program left written on a device, here or on another computer.",
+        "operationId": "readDeviceNote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfReadDeviceNoteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "Leaves a text written on a target device: now if it was copied to before, or with its first file. Phones do not keep it.",
+        "operationId": "writeDeviceNote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteDeviceNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2775,6 +3245,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
           }
         }
       }
@@ -2799,6 +3279,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -4654,10 +5144,305 @@
           }
         }
       }
+    },
+    "/v1/index/places": {
+      "post": {
+        "tags": [
+          "Index/Places"
+        ],
+        "summary": "Indexes a disk or a folder; it is read in the background.",
+        "operationId": "addIndexPlace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPlaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfPlaceInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Index/Places"
+        ],
+        "summary": "The disks and folders that are indexed, and how each one is.",
+        "operationId": "listIndexPlaces",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfPlaceInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/index/places/{id}/refresh": {
+      "post": {
+        "tags": [
+          "Index/Places"
+        ],
+        "summary": "Reads an indexed disk or folder again from scratch.",
+        "operationId": "refreshIndexPlace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/index/places/{id}": {
+      "delete": {
+        "tags": [
+          "Index/Places"
+        ],
+        "summary": "Forgets an indexed disk or folder; nothing on it is touched.",
+        "operationId": "removeIndexPlace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/index/search": {
+      "get": {
+        "tags": [
+          "Index/Search"
+        ],
+        "summary": "Finds by name in everything indexed, also on what is not connected. A word with * (anything) or ? (one letter) is the whole name: *.mp4.",
+        "operationId": "searchIndex",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "other",
+                "folder",
+                "video",
+                "audio",
+                "image"
+              ]
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "minLength",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "maxLength",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "best",
+                "name",
+                "length",
+                "modified"
+              ]
+            }
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          },
+          {
+            "name": "inPath",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFound"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AcceleratedCodec": {
+        "required": [
+          "acceleration",
+          "codec"
+        ],
+        "type": "object",
+        "properties": {
+          "acceleration": {
+            "$ref": "#/components/schemas/Acceleration"
+          },
+          "codec": {
+            "$ref": "#/components/schemas/VideoCodec"
+          }
+        }
+      },
+      "Acceleration": {
+        "enum": [
+          "off",
+          "auto",
+          "nvidia",
+          "intel",
+          "amd",
+          "apple"
+        ],
+        "default": "auto"
+      },
       "AddFavoriteRequest": {
         "type": "object",
         "properties": {
@@ -4726,6 +5511,91 @@
           }
         }
       },
+      "AddJobsFile": {
+        "required": [
+          "source",
+          "output"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "audio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddJobsItem": {
+        "required": [
+          "source",
+          "id",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Problem"
+              }
+            ]
+          }
+        }
+      },
+      "AddJobsRequest": {
+        "required": [
+          "files",
+          "profile"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddJobsFile"
+            }
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ConvertProfile"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          },
+          "profileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AddPathsRequest": {
         "required": [
           "paths"
@@ -4737,6 +5607,17 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "AddPlaceRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
           }
         }
       },
@@ -4782,6 +5663,204 @@
           "full"
         ]
       },
+      "AnalyzeFileRequest": {
+        "required": [
+          "source",
+          "profile"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ConvertProfile"
+          },
+          "audio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AnalyzeFileResponse": {
+        "required": [
+          "media",
+          "estimate",
+          "audio",
+          "subtitle",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "media": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MediaFile"
+              }
+            ]
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SizeEstimate"
+              }
+            ]
+          },
+          "audio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Problem"
+              }
+            ]
+          }
+        }
+      },
+      "AudioCodec": {
+        "enum": [
+          "auto",
+          "aac",
+          "mp3",
+          "mp2",
+          "ac3",
+          "copy"
+        ],
+        "default": "auto"
+      },
+      "AudioProfile": {
+        "type": "object",
+        "properties": {
+          "codec": {
+            "$ref": "#/components/schemas/AudioCodec"
+          },
+          "kbps": {
+            "type": "integer",
+            "format": "int32",
+            "default": 160
+          },
+          "channels": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32",
+            "default": 2
+          },
+          "sampleRate": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "volumeDb": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "normalize": {
+            "type": "boolean",
+            "default": false
+          },
+          "keepAll": {
+            "type": "boolean",
+            "default": false
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AudioTrack": {
+        "required": [
+          "id",
+          "stream",
+          "codec",
+          "language",
+          "title",
+          "channels",
+          "sampleRate",
+          "kbps",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stream": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codec": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "channels": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sampleRate": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kbps": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
       "BlockMemory": {
         "enum": [
           "managed",
@@ -4814,6 +5893,21 @@
         "properties": {
           "cancelled": {
             "type": "boolean"
+          }
+        }
+      },
+      "CancelJobsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -4858,57 +5952,6 @@
           "removed": {
             "type": "integer",
             "format": "int32"
-          }
-        }
-      },
-      "ClientPageSettings": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "default": false
-          },
-          "showFiles": {
-            "type": "boolean",
-            "default": true
-          }
-        }
-      },
-      "ClientPageView": {
-        "required": [
-          "enabled",
-          "showFiles",
-          "running",
-          "port",
-          "addresses",
-          "problem"
-        ],
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "showFiles": {
-            "type": "boolean"
-          },
-          "running": {
-            "type": "boolean"
-          },
-          "port": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "addresses": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "problem": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4975,6 +6018,91 @@
             "default": 2000
           },
           "hidden": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ConvertProblem": {
+        "enum": [
+          "toolsMissing",
+          "sourceMissing",
+          "notMedia",
+          "noVideo",
+          "noAudio",
+          "noSubtitles",
+          "trackMissing",
+          "codecNotInFormat",
+          "watermarkMissing",
+          "outputExists",
+          "outputIsSource",
+          "outputTaken",
+          "outputNotWritable",
+          "noRoom",
+          "stalled",
+          "toolFailed",
+          "incomplete",
+          "tracksLost",
+          "unexpected"
+        ]
+      },
+      "ConvertProfile": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/OutputFormat"
+          },
+          "video": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VideoProfile"
+              }
+            ]
+          },
+          "audio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AudioProfile"
+              }
+            ]
+          },
+          "subtitles": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubtitleProfile"
+              }
+            ]
+          },
+          "watermark": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Watermark"
+              }
+            ]
+          }
+        }
+      },
+      "ConvertSettings": {
+        "type": "object",
+        "properties": {
+          "parallel": {
+            "type": "integer",
+            "format": "int32",
+            "default": 2
+          },
+          "isPaused": {
             "type": "boolean",
             "default": false
           }
@@ -5409,6 +6537,7 @@
           "model",
           "visible",
           "canDelete",
+          "canMove",
           "readsAhead",
           "ahead",
           "problem"
@@ -5470,6 +6599,9 @@
             "type": "boolean"
           },
           "canDelete": {
+            "type": "boolean"
+          },
+          "canMove": {
             "type": "boolean"
           },
           "readsAhead": {
@@ -5549,6 +6681,14 @@
           }
         }
       },
+      "Effort": {
+        "enum": [
+          "fast",
+          "balanced",
+          "best"
+        ],
+        "default": "balanced"
+      },
       "EntryEdit": {
         "enum": [
           "none",
@@ -5556,6 +6696,15 @@
           "renaming",
           "deleting",
           null
+        ]
+      },
+      "EntryKind": {
+        "enum": [
+          "other",
+          "folder",
+          "video",
+          "audio",
+          "image"
         ]
       },
       "EntryState": {
@@ -5871,6 +7020,20 @@
           }
         }
       },
+      "FindFilesRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ForgetWorkRequest": {
         "required": [
           "paths"
@@ -5897,6 +7060,144 @@
           }
         }
       },
+      "FormatInfo": {
+        "required": [
+          "format",
+          "video",
+          "audio",
+          "keepsSubtitles"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/OutputFormat"
+          },
+          "video": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoCodec"
+            }
+          },
+          "audio": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AudioCodec"
+            }
+          },
+          "keepsSubtitles": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Found": {
+        "required": [
+          "total",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundEntry"
+            }
+          }
+        }
+      },
+      "FoundCopy": {
+        "required": [
+          "place",
+          "path",
+          "isConnected"
+        ],
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "isConnected": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FoundEntry": {
+        "required": [
+          "name",
+          "kind",
+          "length",
+          "modified",
+          "copies"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modified": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "copies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundCopy"
+            }
+          }
+        }
+      },
+      "FoundFile": {
+        "required": [
+          "path",
+          "relative",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "relative": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FoundFiles": {
+        "required": [
+          "files",
+          "isCut"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundFile"
+            }
+          },
+          "isCut": {
+            "type": "boolean"
+          }
+        }
+      },
       "FoundView": {
         "required": [
           "entries",
@@ -5919,6 +7220,14 @@
             "format": "int32"
           }
         }
+      },
+      "FrameFit": {
+        "enum": [
+          "inside",
+          "bars",
+          "stretch"
+        ],
+        "default": "inside"
       },
       "GeneralSettings": {
         "type": "object",
@@ -6243,6 +7552,17 @@
           "moved"
         ]
       },
+      "JobState": {
+        "enum": [
+          "waiting",
+          "converting",
+          "checking",
+          "paused",
+          "done",
+          "failed",
+          "cancelled"
+        ]
+      },
       "LearnFolderRequest": {
         "required": [
           "folder"
@@ -6308,6 +7628,144 @@
           },
           "fromMemory": {
             "type": "boolean"
+          }
+        }
+      },
+      "ListJobsItem": {
+        "required": [
+          "id",
+          "source",
+          "output",
+          "format",
+          "profile",
+          "profileName",
+          "state",
+          "progress",
+          "speed",
+          "secondsLeft",
+          "length",
+          "seconds",
+          "estimate",
+          "outputLength",
+          "acceleration",
+          "problem",
+          "addedAt",
+          "startedAt",
+          "endedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/OutputFormat"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ConvertProfile"
+          },
+          "profileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "progress": {
+            "type": "number",
+            "format": "double"
+          },
+          "speed": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "secondsLeft": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "length": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "seconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SizeEstimate"
+              }
+            ]
+          },
+          "outputLength": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "acceleration": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Acceleration"
+              }
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Problem"
+              }
+            ]
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -6469,7 +7927,8 @@
           "state",
           "first",
           "code",
-          "reason"
+          "reason",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -6501,6 +7960,12 @@
             ]
           },
           "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
             "type": [
               "null",
               "string"
@@ -6546,6 +8011,55 @@
           "unread": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "MediaFile": {
+        "required": [
+          "path",
+          "length",
+          "seconds",
+          "video",
+          "audio",
+          "subtitles"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "video": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VideoTrack"
+              }
+            ]
+          },
+          "audio": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AudioTrack"
+            }
+          },
+          "subtitles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtitleTrack"
+            }
           }
         }
       },
@@ -6624,6 +8138,28 @@
           }
         }
       },
+      "MoveJobsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "MoveWorkRequest": {
         "required": [
           "ids"
@@ -6666,17 +8202,6 @@
           "sentence"
         ],
         "default": "keep"
-      },
-      "OpenClientPageRequest": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
       },
       "OpenPathRequest": {
         "required": [
@@ -6798,6 +8323,18 @@
           }
         }
       },
+      "OutputFormat": {
+        "enum": [
+          "mp4",
+          "mkv",
+          "avi",
+          "mpg",
+          "ts",
+          "mp3",
+          "srt"
+        ],
+        "default": "mp4"
+      },
       "PastePathsRequest": {
         "required": [
           "paths",
@@ -6840,6 +8377,21 @@
         ],
         "default": "now"
       },
+      "PauseJobsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "PhoneViewSettings": {
         "type": "object",
         "properties": {
@@ -6859,6 +8411,64 @@
             "type": "boolean"
           }
         }
+      },
+      "PlaceInfo": {
+        "required": [
+          "id",
+          "path",
+          "volume",
+          "state",
+          "files",
+          "folders",
+          "bytes",
+          "readAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/PlaceState"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "folders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PlaceState": {
+        "enum": [
+          "reading",
+          "ready",
+          "updating",
+          "away"
+        ]
       },
       "PreviewCopyPlan": {
         "required": [
@@ -6915,6 +8525,45 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "PreviewFileRequest": {
+        "required": [
+          "source",
+          "profile"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ConvertProfile"
+          },
+          "second": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sample": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PreviewFileResponse": {
+        "required": [
+          "image"
+        ],
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
           }
         }
       },
@@ -7071,6 +8720,58 @@
           "deleteExtra": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "Problem": {
+        "required": [
+          "code",
+          "message",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ConvertProblem"
+          },
+          "message": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReadDeviceNoteResponse": {
+        "required": [
+          "session",
+          "at",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7245,6 +8946,21 @@
         "properties": {
           "removed": {
             "type": "boolean"
+          }
+        }
+      },
+      "RemoveJobsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -7457,6 +9173,37 @@
           }
         }
       },
+      "ResultOfAnalyzeFileResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AnalyzeFileResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfCancelFileResponse": {
         "required": [
           "ok"
@@ -7550,37 +9297,6 @@
           }
         }
       },
-      "ResultOfClientPageView": {
-        "required": [
-          "ok"
-        ],
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "data": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ClientPageView"
-              }
-            ]
-          },
-          "error": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Error"
-              }
-            ]
-          }
-        }
-      },
       "ResultOfCloneTargetResponse": {
         "required": [
           "ok"
@@ -7597,6 +9313,37 @@
               },
               {
                 "$ref": "#/components/schemas/CloneTargetResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfConvertSettings": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConvertSettings"
               }
             ]
           },
@@ -7783,6 +9530,68 @@
               },
               {
                 "$ref": "#/components/schemas/ForgetWorkResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfFound": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Found"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfFoundFiles": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FoundFiles"
               }
             ]
           },
@@ -8046,6 +9855,36 @@
           }
         }
       },
+      "ResultOfListOfAddJobsItem": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AddJobsItem"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListOfDeviceView": {
         "required": [
           "ok"
@@ -8106,6 +9945,36 @@
           }
         }
       },
+      "ResultOfListOfFormatInfo": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FormatInfo"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListOfGetCheckedFilesResponse": {
         "required": [
           "ok"
@@ -8122,6 +9991,36 @@
             ],
             "items": {
               "$ref": "#/components/schemas/GetCheckedFilesResponse"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfListJobsItem": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ListJobsItem"
             }
           },
           "error": {
@@ -8242,6 +10141,36 @@
             ],
             "items": {
               "$ref": "#/components/schemas/OperationView"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfPlaceInfo": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PlaceInfo"
             }
           },
           "error": {
@@ -8621,6 +10550,99 @@
           }
         }
       },
+      "ResultOfPlaceInfo": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlaceInfo"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfPreviewFileResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PreviewFileResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfReadDeviceNoteResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadDeviceNoteResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfRefreshTargetResponse": {
         "required": [
           "ok"
@@ -8962,6 +10984,67 @@
           }
         }
       },
+      "ResultOfToolsInfo": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolsInfo"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResumeJobsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "RetryJobsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "RetryTargetResponse": {
         "required": [
           "copy"
@@ -9106,6 +11189,22 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SizeEstimate": {
+        "required": [
+          "bytes",
+          "isExact"
+        ],
+        "type": "object",
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isExact": {
+            "type": "boolean"
           }
         }
       },
@@ -9422,6 +11521,132 @@
           }
         }
       },
+      "SubtitleMode": {
+        "enum": [
+          "none",
+          "burn",
+          "keep"
+        ],
+        "default": "none"
+      },
+      "SubtitleProfile": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/SubtitleMode"
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SubtitleStyle"
+              }
+            ]
+          }
+        }
+      },
+      "SubtitleStyle": {
+        "type": "object",
+        "properties": {
+          "font": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "default": 20
+          },
+          "isBold": {
+            "type": "boolean",
+            "default": false
+          },
+          "color": {
+            "type": "string",
+            "default": "#FFFFFF"
+          },
+          "outlineColor": {
+            "type": "string",
+            "default": "#000000"
+          },
+          "outline": {
+            "type": "integer",
+            "format": "int32",
+            "default": 2
+          },
+          "margin": {
+            "type": "integer",
+            "format": "int32",
+            "default": 18
+          }
+        }
+      },
+      "SubtitleTrack": {
+        "required": [
+          "id",
+          "stream",
+          "file",
+          "codec",
+          "language",
+          "title",
+          "isDefault",
+          "isForced",
+          "isImage"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stream": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codec": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isForced": {
+            "type": "boolean"
+          },
+          "isImage": {
+            "type": "boolean"
+          }
+        }
+      },
       "SwitchReaderRequest": {
         "required": [
           "folder"
@@ -9573,6 +11798,7 @@
       "TargetView": {
         "required": [
           "id",
+          "session",
           "root",
           "name",
           "alias",
@@ -9599,6 +11825,10 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "session": {
+            "type": "string",
+            "format": "uuid"
           },
           "root": {
             "type": "string"
@@ -9819,6 +12049,31 @@
         ],
         "default": "es"
       },
+      "ToolsInfo": {
+        "required": [
+          "isReady",
+          "version",
+          "accelerations"
+        ],
+        "type": "object",
+        "properties": {
+          "isReady": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accelerations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceleratedCodec"
+            }
+          }
+        }
+      },
       "UnbufferedSettings": {
         "type": "object",
         "properties": {
@@ -9866,6 +12121,12 @@
             ]
           },
           "canDelete": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canMove": {
             "type": [
               "null",
               "boolean"
@@ -9937,6 +12198,126 @@
           }
         }
       },
+      "VideoCodec": {
+        "enum": [
+          "auto",
+          "h264",
+          "hevc",
+          "mpeg4",
+          "mpeg2",
+          "mpeg1",
+          "copy"
+        ],
+        "default": "auto"
+      },
+      "VideoProfile": {
+        "type": "object",
+        "properties": {
+          "codec": {
+            "$ref": "#/components/schemas/VideoCodec"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "fit": {
+            "$ref": "#/components/schemas/FrameFit"
+          },
+          "quality": {
+            "type": "integer",
+            "format": "int32",
+            "default": 70
+          },
+          "kbps": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "frameRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "aspect": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "neverRaise": {
+            "type": "boolean",
+            "default": true
+          },
+          "effort": {
+            "$ref": "#/components/schemas/Effort"
+          },
+          "acceleration": {
+            "$ref": "#/components/schemas/Acceleration"
+          }
+        }
+      },
+      "VideoTrack": {
+        "required": [
+          "stream",
+          "codec",
+          "width",
+          "height",
+          "displayWidth",
+          "frameRate",
+          "kbps",
+          "isHdr"
+        ],
+        "type": "object",
+        "properties": {
+          "stream": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codec": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayWidth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frameRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "kbps": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isHdr": {
+            "type": "boolean"
+          }
+        }
+      },
       "WatchFoldersRequest": {
         "required": [
           "folders"
@@ -10003,6 +12384,76 @@
           }
         }
       },
+      "Watermark": {
+        "required": [
+          "image"
+        ],
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/WatermarkPlace"
+          },
+          "margin": {
+            "type": "integer",
+            "format": "int32",
+            "default": 20
+          },
+          "widthPercent": {
+            "type": "integer",
+            "format": "int32",
+            "default": 12
+          },
+          "opacity": {
+            "type": "integer",
+            "format": "int32",
+            "default": 100
+          },
+          "seconds": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/WatermarkEffect"
+          },
+          "effectSeconds": {
+            "type": "number",
+            "format": "double",
+            "default": 1
+          }
+        }
+      },
+      "WatermarkEffect": {
+        "enum": [
+          "none",
+          "fade",
+          "fromLeft",
+          "fromRight",
+          "fromTop",
+          "fromBottom",
+          "bounce"
+        ],
+        "default": "none"
+      },
+      "WatermarkPlace": {
+        "enum": [
+          "topLeft",
+          "top",
+          "topRight",
+          "left",
+          "center",
+          "right",
+          "bottomLeft",
+          "bottom",
+          "bottomRight"
+        ],
+        "default": "bottomRight"
+      },
       "WorkKind": {
         "enum": [
           "delete",
@@ -10028,6 +12479,17 @@
           "noRoom"
         ]
       },
+      "WriteDeviceNoteRequest": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        }
+      },
       "WriteMode": {
         "enum": [
           "buffered",
@@ -10039,7 +12501,16 @@
   },
   "tags": [
     {
-      "name": "Copy/ClientPage"
+      "name": "Convert/Files"
+    },
+    {
+      "name": "Convert/Jobs"
+    },
+    {
+      "name": "Convert/Settings"
+    },
+    {
+      "name": "Convert/Tools"
     },
     {
       "name": "Copy/Copies"
@@ -10097,6 +12568,12 @@
     },
     {
       "name": "Copy/Work"
+    },
+    {
+      "name": "Index/Places"
+    },
+    {
+      "name": "Index/Search"
     }
   ]
 }

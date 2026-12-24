@@ -7,7 +7,11 @@ internal static class ResultStatus
     public static RouteGroupBuilder WithResultStatus(this RouteGroupBuilder api) => api.AddEndpointFilter(async (context, next) =>
     {
         var answer = await next(context);
-        if (answer is IResultWithError { Error: { } error }) context.HttpContext.Response.StatusCode = error.Status;
+        if (answer is IResultWithError { Error: { } error })
+        {
+            context.HttpContext.Response.StatusCode = error.Status;
+        }
+
         return answer;
     });
 

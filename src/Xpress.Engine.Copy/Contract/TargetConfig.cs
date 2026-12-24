@@ -20,8 +20,16 @@ internal sealed record IsolatedRead
     /// <param name="maxRam">Lo leído y sin escribir que puede tener. Por defecto 200 MB, como Xpress.</param>
     public IsolatedRead(int chunk = 2 * 1024 * 1024, long maxRam = 200L * 1024 * 1024)
     {
-        if (chunk is <= 0 or > int.MaxValue / 2) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(chunk), m), TextKey.IsolatedChunkOutOfRange);
-        if (chunk > maxRam) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(maxRam), m), TextKey.IsolatedChunkTooBig);
+        if (chunk is <= 0 or > int.MaxValue / 2)
+        {
+            throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(chunk), m), TextKey.IsolatedChunkOutOfRange);
+        }
+
+        if (chunk > maxRam)
+        {
+            throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(maxRam), m), TextKey.IsolatedChunkTooBig);
+        }
+
         (Chunk, MaxRam) = (chunk, maxRam);
     }
 
@@ -90,7 +98,11 @@ internal sealed record TargetConfig
         get => _smallFileLimit;
         init
         {
-            if (value <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SmallFileLimit), m), TextKey.SmallFileLimitOutOfRange);
+            if (value <= 0)
+            {
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SmallFileLimit), m), TextKey.SmallFileLimitOutOfRange);
+            }
+
             _smallFileLimit = value;
         }
     }
@@ -104,7 +116,11 @@ internal sealed record TargetConfig
         get => _maxRam;
         init
         {
-            if (value is <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(MaxRam), m), TextKey.MaxRamPositive);
+            if (value is <= 0)
+            {
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(MaxRam), m), TextKey.MaxRamPositive);
+            }
+
             _maxRam = value;
         }
     }

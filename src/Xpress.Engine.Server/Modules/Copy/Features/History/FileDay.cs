@@ -13,8 +13,16 @@ internal sealed class FileDay
         var there = false;
         foreach (var entry in entries.Where(e => e.Event != HistoryEvent.Moved))
         {
-            if (entry.Event == HistoryEvent.Copied && (entry.IsRecopy || !there)) Copies.Add(entry);
-            if (entry.Event != HistoryEvent.Failed) there = entry.Event == HistoryEvent.Copied;
+            if (entry.Event == HistoryEvent.Copied && (entry.IsRecopy || !there))
+            {
+                Copies.Add(entry);
+            }
+
+            if (entry.Event != HistoryEvent.Failed)
+            {
+                there = entry.Event == HistoryEvent.Copied;
+            }
+
             Last = entry;
         }
     }

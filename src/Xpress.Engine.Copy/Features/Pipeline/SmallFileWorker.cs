@@ -25,7 +25,11 @@ internal sealed class SmallFileWorker(PipelineContext io)
         {
             token.ThrowIfCancellationRequested();
             var source = await io.Guard.RunAsync(() => Look(write.Source)).ConfigureAwait(false);
-            if (source.Length != write.Length) io.Inbox.Post(new SourceIsNow(write.Id, source.Length));
+            if (source.Length != write.Length)
+            {
+                io.Inbox.Post(new SourceIsNow(write.Id, source.Length));
+            }
+
             writing = new FileWriting(io, to, source.Length);
             await hold.RunAsync(async () =>
             {
@@ -33,7 +37,10 @@ internal sealed class SmallFileWorker(PipelineContext io)
                 token.ThrowIfCancellationRequested();
                 await writing.SealAsync(source.LastWriteUtc, () =>
                 {
-                    if (Look(write.Source) != source) throw new ReasonException(ReasonCode.SourceChanged);
+                    if (Look(write.Source) != source)
+                    {
+                        throw new ReasonException(ReasonCode.SourceChanged);
+                    }
                 }).ConfigureAwait(false);
             }, token).ConfigureAwait(false);
         }
@@ -47,7 +54,11 @@ internal sealed class SmallFileWorker(PipelineContext io)
     /// <summary>Leer y escribir van juntos: si no contestó, se mira cuál de los dos fue. Sin eso, un origen colgado parecería el destino.</summary>
     private async Task<Exception> WhoAsync(Exception e, string source)
     {
-        if (e is not AbandonedException hung || io.Closing.IsCancellationRequested) return e;
+        if (e is not AbandonedException hung || io.Closing.IsCancellationRequested)
+        {
+            return e;
+        }
+
         try
         {
             await io.Guard.RunAsync(() => Look(source)).ConfigureAwait(false);

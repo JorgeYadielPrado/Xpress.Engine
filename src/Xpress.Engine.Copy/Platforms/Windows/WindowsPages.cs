@@ -5,14 +5,14 @@ namespace Xpress.Engine.Copy.Platforms.Windows;
 /// <summary><c>VirtualAlloc</c>/<c>VirtualFree</c>.</summary>
 internal static class WindowsPages
 {
-    private const uint CommitReserve = 0x1000 | 0x2000;
-    private const uint Release = 0x8000;
-    private const uint ReadWrite = 0x04;
+    private const uint _commitReserve = 0x1000 | 0x2000;
+    private const uint _release = 0x8000;
+    private const uint _readWrite = 0x04;
 
     public static nint Take(int length) =>
-        VirtualAlloc(0, (nuint)length, CommitReserve, ReadWrite) is not 0 and var pages ? pages : throw new OutOfMemoryException();
+        VirtualAlloc(0, (nuint)length, _commitReserve, _readWrite) is not 0 and var pages ? pages : throw new OutOfMemoryException();
 
-    public static void Return(nint pages) => VirtualFree(pages, 0, Release);
+    public static void Return(nint pages) => VirtualFree(pages, 0, _release);
 
     // DllImport y no LibraryImport: este pide una clase partial, y el motor no trocea clases.
     [DllImport("kernel32.dll", SetLastError = true)]

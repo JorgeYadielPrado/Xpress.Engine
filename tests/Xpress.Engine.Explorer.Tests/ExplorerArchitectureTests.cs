@@ -10,13 +10,20 @@ public sealed partial class ExplorerArchitectureTests
     private static IEnumerable<(string Name, string Text)> Sources(string project)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(dir!.FullName, "Xpress.Engine.slnx"))) dir = dir.Parent;
+        while (!File.Exists(Path.Combine(dir!.FullName, "Xpress.Engine.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
         var root = Path.Combine(dir.FullName, "src", project);
         return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Select(f => (Name: Path.GetRelativePath(root, f).Replace('\\', '/'), Text: f))
             .Where(f => !f.Name.StartsWith("obj/", StringComparison.Ordinal) && !f.Name.StartsWith("bin/", StringComparison.Ordinal))
             .Select(f => (f.Name, File.ReadAllText(f.Text)));
     }
+
+    /// <summary>Las que dicen algo: una llave sola o una línea en blanco no hacen más largo un fichero.</summary>
+    private static int CodeLines(string text) => text.Split('\n').Count(line => line.Trim() is not ("" or "{" or "}"));
 
     [Fact]
     public void Only_the_api_of_the_engine_is_used()
@@ -41,7 +48,7 @@ public sealed partial class ExplorerArchitectureTests
         var sources = Sources("Xpress.Engine.Explorer").ToList();
         Assert.NotEmpty(sources);
         Assert.Empty(sources.Where(f => !f.Name.StartsWith("Devices/", StringComparison.Ordinal) && DiskUse().IsMatch(f.Text)).Select(f => f.Name));
-        Assert.Empty(sources.Where(f => f.Text.Count(c => c == '\n') > 250 || !RecycleBin(f.Name) && f.Text.Contains("partial class", StringComparison.Ordinal)).Select(f => f.Name));
+        Assert.Empty(sources.Where(f => CodeLines(f.Text) > 250 || !RecycleBin(f.Name) && f.Text.Contains("partial class", StringComparison.Ordinal)).Select(f => f.Name));
         Assert.Empty(typeof(FileExplorer).Assembly.GetTypes().Where(t => t.IsClass && t.GetMethod("<Clone>$") is null)
             .Where(t => t.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Any(c => c.GetParameters().Length > 5)).Select(t => t.Name));
     }

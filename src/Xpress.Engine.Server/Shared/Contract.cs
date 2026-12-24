@@ -24,10 +24,21 @@ internal static class Contract
     {
         foreach (var described in context.Description.ParameterDescriptions)
         {
-            if (operation.Parameters?.FirstOrDefault(p => p.Name == described.Name) is not OpenApiParameter parameter) continue;
+            if (operation.Parameters?.FirstOrDefault(p => p.Name == described.Name) is not OpenApiParameter parameter)
+            {
+                continue;
+            }
+
             parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(described.Name);
-            if (described.ParameterDescriptor?.ParameterType is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(Choice<>))
+            if (described.ParameterDescriptor?.ParameterType is not { } given)
+            {
+                continue;
+            }
+
+            if ((Nullable.GetUnderlyingType(given) ?? given) is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(Choice<>))
+            {
                 parameter.Schema = await context.GetOrCreateSchemaAsync(type.GetGenericArguments()[0], null, cancel);
+            }
         }
     }
 

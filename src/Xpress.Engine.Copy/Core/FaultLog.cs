@@ -14,7 +14,10 @@ internal sealed class FaultLog(TimeProvider time)
         while (true)
         {
             var before = Volatile.Read(ref _now);
-            if (Interlocked.CompareExchange(ref _now, new EngineHealth(before.Faults + 1, message, time.GetUtcNow()), before) == before) return;
+            if (Interlocked.CompareExchange(ref _now, new EngineHealth(before.Faults + 1, message, time.GetUtcNow()), before) == before)
+            {
+                return;
+            }
         }
     }
 }

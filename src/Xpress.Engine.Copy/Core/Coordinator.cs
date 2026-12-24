@@ -95,7 +95,11 @@ internal sealed class Coordinator : IAsyncDisposable
             // El temporizador ya disparó: al cerrar el lote se vuelve a programar, aunque disparase
             // un pelo antes de hora y no venciera nada.
             _armedFor = null;
-            foreach (var due in _timers.TakeDue(_time.GetUtcNow())) Handle(due);
+            foreach (var due in _timers.TakeDue(_time.GetUtcNow()))
+            {
+                Handle(due);
+            }
+
             return;
         }
 
@@ -115,16 +119,30 @@ internal sealed class Coordinator : IAsyncDisposable
             }
             while (_turn.TryNextFact(out var fact))
             {
-                foreach (var react in _routes.ReactionsTo(fact)) react(fact, _turn);
-                if (_routes.HasObservers) _observed.Add(fact);
+                foreach (var react in _routes.ReactionsTo(fact))
+                {
+                    react(fact, _turn);
+                }
+
+                if (_routes.HasObservers)
+                {
+                    _observed.Add(fact);
+                }
             }
             _effects.AddRange(_turn.Effects);
-            if (message is Envelope answered) answered.Complete();
+            if (message is Envelope answered)
+            {
+                answered.Complete();
+            }
         }
         catch (Exception e)
         {
             _turn.Abandon();
-            if (message is Envelope failed) failed.Fail(e);
+            if (message is Envelope failed)
+            {
+                failed.Fail(e);
+            }
+
             Report(e, message);
         }
     }
@@ -136,7 +154,10 @@ internal sealed class Coordinator : IAsyncDisposable
             try
             {
                 if (!_routes.TryRunner(effect, out var run))
+                {
                     throw Texts.Error(m => new InvalidOperationException(m), TextKey.EffectHasNoRunner, effect.GetType().Name);
+                }
+
                 run(effect);
             }
             catch (Exception e)
@@ -150,7 +171,10 @@ internal sealed class Coordinator : IAsyncDisposable
         {
             foreach (var observe in _routes.ObserversOf(fact))
             {
-                try { observe(fact); }
+                try
+                {
+                    observe(fact);
+                }
                 catch (Exception e) { Report(e, fact); }
             }
         }
@@ -163,7 +187,11 @@ internal sealed class Coordinator : IAsyncDisposable
     private void ArmTimer()
     {
         var next = _timers.NextDue;
-        if (next == _armedFor) return;
+        if (next == _armedFor)
+        {
+            return;
+        }
+
         _armedFor = next;
         if (next is not { } due)
         {
@@ -176,7 +204,10 @@ internal sealed class Coordinator : IAsyncDisposable
 
     private void Report(Exception error, object source)
     {
-        try { _fault(error, source); }
+        try
+        {
+            _fault(error, source);
+        }
         catch (Exception)
         {
             return;   // quien recibe los fallos falló a su vez: no hay a quién más avisar, y el motor sigue

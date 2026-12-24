@@ -23,12 +23,20 @@ internal sealed class AdmissionFeature
         {
             var held = new HeldPlan(++_lastTicket, plan);
             _held.Enqueue(held);
-            if (!held.NeedsSync) AskRoom(held, turn);   // se adelanta; si no, se mide después de borrar
+            if (!held.NeedsSync)
+            {
+                AskRoom(held, turn);   // se adelanta; si no, se mide después de borrar
+            }
+
             Next(turn);
         });
         routes.Fact<PlanSynced>((f, turn) =>
         {
-            if (Current(AdmissionStep.Syncing, f.Scan) is not { } held) return;
+            if (Current(AdmissionStep.Syncing, f.Scan) is not { } held)
+            {
+                return;
+            }
+
             held.Plan = held.Plan with { Files = f.Files };
             held.NeedsSync = false;
             held.Step = AdmissionStep.Pending;
@@ -36,13 +44,20 @@ internal sealed class AdmissionFeature
         });
         routes.Fact<RoomKnown>((f, turn) =>
         {
-            if (_held.FirstOrDefault(h => h.Ticket == f.Ticket) is { } held) held.RoomKnown = true;
+            if (_held.FirstOrDefault(h => h.Ticket == f.Ticket) is { } held)
+            {
+                held.RoomKnown = true;
+            }
+
             Next(turn);
         });
         // Desde aquí, todo en el mismo turno: nada puede cambiar entre lo que se decide y lo que entra.
         routes.Fact<PlanSifted>((f, turn) =>
         {
-            if (Current(AdmissionStep.Entering, f.Scan) is { } held) turn.Publish(new CutDue(held.Plan with { Files = f.Files }));
+            if (Current(AdmissionStep.Entering, f.Scan) is { } held)
+            {
+                turn.Publish(new CutDue(held.Plan with { Files = f.Files }));
+            }
         });
         routes.Fact<PlanCut>((f, turn) => turn.Publish(new FilesAdmitted(f.Plan.Job, f.Plan.Files, f.Plan.Scan, f.Plan.Last)));
         routes.Fact<FilesTaken>((_, turn) =>
@@ -60,7 +75,11 @@ internal sealed class AdmissionFeature
 
     private void Next(Turn turn)
     {
-        if (!_held.TryPeek(out var held) || held.Step != AdmissionStep.Pending) return;
+        if (!_held.TryPeek(out var held) || held.Step != AdmissionStep.Pending)
+        {
+            return;
+        }
+
         if (held.NeedsSync)
         {
             held.Step = AdmissionStep.Syncing;   // le toca: todo lo de antes ya está contado, y lo de después espera

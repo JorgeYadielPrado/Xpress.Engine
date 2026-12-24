@@ -16,7 +16,10 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
         foreach (var item in items)
         {
             Requested.NotWholeDisk(devices, item);
-            if (to.Any(folder => FilePath.IsIn(item, folder))) throw Texts.Error(m => new ArgumentException(m), TextKey.InsideItself, FilePath.Name(item));
+            if (to.Any(folder => FilePath.IsIn(item, folder)))
+            {
+                throw Texts.Error(m => new ArgumentException(m), TextKey.InsideItself, FilePath.Name(item));
+            }
         }
         return new Operation(options.Move ? OperationKind.Move : OperationKind.Copy, items, async (tally, cancel) =>
         {
@@ -30,10 +33,18 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
     /// <summary>Dentro del mismo disco: no se copia nada.</summary>
     private async Task MoveHereAsync(IReadOnlyList<string> items, string folder, PasteOptions options, Tally tally, CancellationToken cancel)
     {
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+        {
+            return;
+        }
+
         var device = devices.Of(folder);
         var plan = await planner.PlanAsync(items, folder, options, whole: true, tally, cancel).ConfigureAwait(false);
-        if (plan.Pieces.Count == 0) return;
+        if (plan.Pieces.Count == 0)
+        {
+            return;
+        }
+
         await using var permit = await guard.AskAsync([.. items, .. plan.Pieces.Select(p => p.To)], cancel).ConfigureAwait(false);
         await device.EnsureFolderAsync(folder).ConfigureAwait(false);
         foreach (var (item, to) in plan.Pieces)
@@ -52,13 +63,24 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
 
     private async Task CopyAsync(IReadOnlyList<string> items, IReadOnlyList<string> folders, PasteOptions options, Tally tally, CancellationToken cancel)
     {
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+        {
+            return;
+        }
+
         var plans = await CopyEachAsync([.. folders.Select(f => (items, f))], options, tally, cancel).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
-        if (!options.Move) return;
+        if (!options.Move)
+        {
+            return;
+        }
+
         try
         {
-            await using (await guard.AskAsync(items, cancel).ConfigureAwait(false)) await RemoveEmptiedAsync(plans[0]).ConfigureAwait(false);
+            await using (await guard.AskAsync(items, cancel).ConfigureAwait(false))
+            {
+                await RemoveEmptiedAsync(plans[0]).ConfigureAwait(false);
+            }
         }
         catch (InvalidOperationException)
         {
@@ -70,11 +92,18 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
     public async Task<IReadOnlyList<PastePlan>> CopyEachAsync(IReadOnlyList<(IReadOnlyList<string> Items, string Folder)> each, PasteOptions options, Tally tally, CancellationToken cancel)
     {
         List<PastePlan> plans = [];
-        foreach (var (items, folder) in each) plans.Add(await planner.PlanAsync(items, folder, options, whole: false, tally, cancel).ConfigureAwait(false));
+        foreach (var (items, folder) in each)
+        {
+            plans.Add(await planner.PlanAsync(items, folder, options, whole: false, tally, cancel).ConfigureAwait(false));
+        }
+
         foreach (var empty in plans.SelectMany(p => p.EmptyFolders))
         {
             cancel.ThrowIfCancellationRequested();
-            try { await devices.Of(empty).EnsureFolderAsync(empty).ConfigureAwait(false); }
+            try
+            {
+                await devices.Of(empty).EnsureFolderAsync(empty).ConfigureAwait(false);
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
         }
         await sender.SendAsync([.. plans.SelectMany(p => p.Pieces)], options.Move, tally, cancel).ConfigureAwait(false);
@@ -86,7 +115,10 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
     {
         foreach (var folder in Enumerable.Reverse(plan.SourceFolders))
         {
-            try { await devices.Of(folder.Path).DeleteAsync(folder).ConfigureAwait(false); }
+            try
+            {
+                await devices.Of(folder.Path).DeleteAsync(folder).ConfigureAwait(false);
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
         }
     }

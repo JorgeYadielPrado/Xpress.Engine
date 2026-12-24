@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos de Xpress.Engine.Devices. Inglés (cultura neutra). Cada clave existe en los dos ficheros con los mismos marcadores {n} (lo comprueba LocalizationTests). -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="ToolsMissing" xml:space="preserve"><value>FFmpeg is missing: without it nothing can be converted.</value></data>
+  <data name="SourceMissing" xml:space="preserve"><value>The file is no longer there.</value></data>
+  <data name="NotMedia" xml:space="preserve"><value>It is not a video or an audio, or it is broken.</value></data>
+  <data name="NoVideo" xml:space="preserve"><value>It has no picture.</value></data>
+  <data name="NoAudio" xml:space="preserve"><value>It has no sound.</value></data>
+  <data name="NoSubtitles" xml:space="preserve"><value>It has no text subtitles.</value></data>
+  <data name="TrackMissing" xml:space="preserve"><value>That track is not in the file.</value></data>
+  <data name="CodecNotInFormat" xml:space="preserve"><value>That format does not take that codec.</value></data>
+  <data name="WatermarkMissing" xml:space="preserve"><value>The watermark image is not there.</value></data>
+  <data name="OutputExists" xml:space="preserve"><value>There is already a file with that name.</value></data>
+  <data name="OutputIsSource" xml:space="preserve"><value>It would be written over the original.</value></data>
+  <data name="OutputTaken" xml:space="preserve"><value>Another job is already going to write that file.</value></data>
+  <data name="OutputNotWritable" xml:space="preserve"><value>The result could not be written there.</value></data>
+  <data name="NoRoom" xml:space="preserve"><value>It does not fit on the disk.</value></data>
+  <data name="Stalled" xml:space="preserve"><value>It stopped moving forward. The disk may have stopped answering.</value></data>
+  <data name="ToolFailed" xml:space="preserve"><value>FFmpeg could not convert it.</value></data>
+  <data name="Incomplete" xml:space="preserve"><value>The result is shorter than the original, so it was discarded. The original may be cut off.</value></data>
+  <data name="TracksLost" xml:space="preserve"><value>The result has no picture or no sound, so it was discarded.</value></data>
+  <data name="Unexpected" xml:space="preserve"><value>Something went wrong.</value></data>
+</root>

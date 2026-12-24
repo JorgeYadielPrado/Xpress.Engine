@@ -1,0 +1,17 @@
+using Xpress.Engine.Convert;
+using Xpress.Engine.Server.Shared;
+
+namespace Xpress.Engine.Server.Modules.Convert.Features.Settings;
+
+/// <summary>Cambia cuántos van a la vez, o lo para todo. Vale desde ya, también para los que van.</summary>
+internal sealed class ChangeConvertSettings : IEndpoint
+{
+    public void Map(IEndpointRouteBuilder api) => api.MapPut("/settings", HandleAsync)
+        .WithName("changeConvertSettings").WithSummary("Changes how many conversions run at once (1 to 8), or pauses everything.");
+
+    private static Task<Result<ConvertSettings>> HandleAsync(ConvertSettings request, ConvertEngine engine)
+    {
+        engine.Queue.Change(request);
+        return Task.FromResult<Result<ConvertSettings>>(engine.Queue.Settings);
+    }
+}

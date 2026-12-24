@@ -26,9 +26,17 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
     private async Task<TargetId> AddAsync(IDevice device, string full, TargetConfig config)
     {
         config = config.On(device);
-        if (config.Refuses(device, config.WriteMode, sharedChunk) is { } why) throw Texts.Error(m => new ArgumentException(m), why);
+        if (config.Refuses(device, config.WriteMode, sharedChunk) is { } why)
+        {
+            throw Texts.Error(m => new ArgumentException(m), why);
+        }
+
         var (read, marker, damaged) = device.Marker.Look(full);
-        if (!read) throw new ReasonException(ReasonCode.MarkerUnreadable, full);
+        if (!read)
+        {
+            throw new ReasonException(ReasonCode.MarkerUnreadable, full);
+        }
+
         var moved = marker is { } session && await HasMovedAsync(session, full).ConfigureAwait(false);
         var markedAt = marker is null ? null : device.Marker.WrittenAt(full);
         // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen allí sus ficheros.
@@ -47,7 +55,11 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
     /// </summary>
     private async Task<bool> HasMovedAsync(Guid session, string root)
     {
-        if (await kit.Inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is not { } before || Paths.Comparer.Equals(before, root)) return false;
+        if (await kit.Inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is not { } before || Paths.Comparer.Equals(before, root))
+        {
+            return false;
+        }
+
         var (answered, seen) = await kit.TryAsync(() =>
         {
             var there = devices.At(before);

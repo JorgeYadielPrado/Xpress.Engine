@@ -9,7 +9,7 @@ internal sealed class StartCopy : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api.MapPost("/copies", HandleAsync)
         .WithName("startCopy").WithSummary("Copies or moves paths to some targets.")
-        .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
+        .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict);
 
     private static Task<Result<CopyStarted>> HandleAsync(CopyRequest request, DropStarter starter) => starter.StartAsync(request);
 }

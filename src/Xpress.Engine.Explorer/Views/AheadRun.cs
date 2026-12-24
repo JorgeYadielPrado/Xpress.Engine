@@ -9,7 +9,7 @@ namespace Xpress.Engine.Explorer.Views;
 /// </summary>
 internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> isInside)
 {
-    private static readonly TimeSpan TellEvery = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _tellEvery = TimeSpan.FromSeconds(1);
 
     private readonly Lock _sync = new();
     private readonly Stack<Queue<string>> _opened = new();
@@ -20,7 +20,16 @@ internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> 
     private bool _walked;
     private long _told;
 
-    public int Pending { get { lock (_sync) return _walk.Count + _opened.Sum(q => q.Count) + (_working.IsCompleted ? 0 : 1); } }
+    public int Pending
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _walk.Count + _opened.Sum(q => q.Count) + (_working.IsCompleted ? 0 : 1);
+            }
+        }
+    }
 
     private int Levels => device.View.Ahead switch { Ahead.Off => -1, Ahead.Root => 0, Ahead.Two => 1, _ => int.MaxValue };
 
@@ -29,19 +38,28 @@ internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> 
     public void Go(string? folder, IReadOnlyList<Item> inside)
     {
         var levels = Levels;
-        if (levels < 0 || _stop.IsCancellationRequested) return;
+        if (levels < 0 || _stop.IsCancellationRequested)
+        {
+            return;
+        }
         // En modo virtual, abrir una carpeta la lee a ella y nada más: el recorrido se pidió, esto no.
         Queue<string> next = folder is null || levels == 0 || device.View.FromMemory ? new() : new(inside.Where(IsWanted).Select(i => i.Path).Where(p => !device.Memory.Knows(p)));
         lock (_sync)
         {
-            if (next.Count > 0) _opened.Push(next);
+            if (next.Count > 0)
+            {
+                _opened.Push(next);
+            }
             // Si ya no se conoce la raíz es que el disco se fue y volvió: otra vez desde el principio.
             if (!_walked || _walk.Count == 0 && _working.IsCompleted && !device.Memory.Knows(device.Root))
             {
                 _walked = true;
                 _walk.Enqueue((device.Root, 0));
             }
-            if (_working.IsCompleted && (_walk.Count > 0 || _opened.Count > 0)) _working = Task.Run(WorkAsync);
+            if (_working.IsCompleted && (_walk.Count > 0 || _opened.Count > 0))
+            {
+                _working = Task.Run(WorkAsync);
+            }
         }
     }
 
@@ -49,14 +67,20 @@ internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> 
     public Task StopAsync()
     {
         _stop.Cancel();
-        lock (_sync) return _working;
+        lock (_sync)
+        {
+            return _working;
+        }
     }
 
     private async Task WorkAsync()
     {
         try
         {
-            while (Take() is { } next) await ReadAsync(next.Path, next.Level).ConfigureAwait(false);
+            while (Take() is { } next)
+            {
+                await ReadAsync(next.Path, next.Level).ConfigureAwait(false);
+            }
         }
         catch (Exception)
         {
@@ -79,10 +103,18 @@ internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> 
         {
             while (_opened.TryPeek(out var queue))
             {
-                if (queue.TryDequeue(out var path)) return (path, null);
+                if (queue.TryDequeue(out var path))
+                {
+                    return (path, null);
+                }
+
                 _opened.Pop();
             }
-            if (_walk.TryDequeue(out var next)) return (next.Path, next.Level);
+            if (_walk.TryDequeue(out var next))
+            {
+                return (next.Path, next.Level);
+            }
+
             _working = Task.CompletedTask;
             return null;
         }
@@ -93,15 +125,35 @@ internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> 
         _stop.Token.ThrowIfCancellationRequested();
         IReadOnlyList<Item> items;
         var isNew = !device.Memory.Knows(folder);
-        try { items = await learner.ReadAsync(device, folder, _stop.Token).ConfigureAwait(false) ?? []; }
+        try
+        {
+            items = await learner.ReadAsync(device, folder, _stop.Token).ConfigureAwait(false) ?? [];
+        }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException and not NoAnswerException) { return; }
         if (isNew)
         {
-            lock (_sync) for (var above = folder; above is not null && FilePath.IsIn(device.Root, above); above = FilePath.Parent(above)) _toTell.Add(above);
+            lock (_sync)
+            {
+                for (var above = folder; above is not null && FilePath.IsIn(device.Root, above); above = FilePath.Parent(above))
+                {
+                    _toTell.Add(above);
+                }
+            }
+
             Tell(now: false);
         }
-        if (level is not { } at || at >= Levels) return;
-        lock (_sync) foreach (var item in items.Where(IsWanted)) _walk.Enqueue((item.Path, at + 1));
+        if (level is not { } at || at >= Levels)
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            foreach (var item in items.Where(IsWanted))
+            {
+                _walk.Enqueue((item.Path, at + 1));
+            }
+        }
     }
 
     private bool IsWanted(Item item) => item is { IsFolder: true, IsLink: false } && !device.IsSkipped(item.Path) && isInside(item);
@@ -112,11 +164,18 @@ internal sealed class AheadRun(Device device, Learner learner, Func<Item, bool> 
         List<string> folders;
         lock (_sync)
         {
-            if (_toTell.Count == 0 || !now && TimeProvider.System.GetElapsedTime(_told) < TellEvery) return;
+            if (_toTell.Count == 0 || !now && TimeProvider.System.GetElapsedTime(_told) < _tellEvery)
+            {
+                return;
+            }
+
             _told = TimeProvider.System.GetTimestamp();
             folders = [.. _toTell];
             _toTell.Clear();
         }
-        foreach (var folder in folders) device.TellChanged(folder);
+        foreach (var folder in folders)
+        {
+            device.TellChanged(folder);
+        }
     }
 }

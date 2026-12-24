@@ -5,7 +5,11 @@ internal static class RouteErrors
 {
     public static RouteHandlerBuilder Fails(this RouteHandlerBuilder route, params int[] statuses)
     {
-        foreach (var status in statuses) route.Produces<Result>(status);
+        foreach (var status in statuses)
+        {
+            route.Produces<Result>(status);
+        }
+
         return route;
     }
 }

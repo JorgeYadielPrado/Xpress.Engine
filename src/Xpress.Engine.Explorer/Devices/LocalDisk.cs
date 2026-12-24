@@ -12,7 +12,10 @@ internal sealed class LocalDisk(string root, IFileEditor editor, Func<string, Di
 
     public IReadOnlyList<Item>? List(string folder)
     {
-        try { return [.. Read(folder)]; }
+        try
+        {
+            return [.. Read(folder)];
+        }
         catch (DirectoryNotFoundException) { return null; }
     }
 

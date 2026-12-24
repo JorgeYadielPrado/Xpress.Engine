@@ -13,8 +13,15 @@ internal sealed class BufferedFallback(CopyEngine engine, Shared.RunningCopies r
     protected override async Task ExecuteAsync(CancellationToken stopping)
     {
         while (await _events.WaitAsync().WaitAsync(stopping))
+        {
             while (_events.TryRead(out var e))
-                if (e is FileFailed { Code: ReasonCode.UnbufferedNotSupported } failed) await UseCacheAsync(engine.Target(failed.Transfer.TargetId));
+            {
+                if (e is FileFailed { Code: ReasonCode.UnbufferedNotSupported } failed)
+                {
+                    await UseCacheAsync(engine.Target(failed.Transfer.TargetId));
+                }
+            }
+        }
     }
 
     private async Task UseCacheAsync(CopyTarget target)
@@ -22,7 +29,10 @@ internal sealed class BufferedFallback(CopyEngine engine, Shared.RunningCopies r
         try
         {
             await target.SetWriteModeAsync(WriteMode.Buffered);
-            if (await target.RetryFailedAsync() is { } copy) running.Add(copy);
+            if (await target.RetryFailedAsync() is { } copy)
+            {
+                running.Add(copy);
+            }
         }
         catch (Exception e)
         {

@@ -10,8 +10,16 @@ internal sealed class CopyErrorHandler(CopyEngine engine) : IExceptionHandler
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception error, CancellationToken cancel)
     {
         // El explorador envuelve los del motor cuando le pide permiso.
-        if (error.InnerException is { } inner && Texts.CodeOf(inner) is not null) error = inner;
-        if (Texts.CodeOf(error) is not { } code) return false;
+        if (error.InnerException is { } inner && Texts.CodeOf(inner) is not null)
+        {
+            error = inner;
+        }
+
+        if (Texts.CodeOf(error) is not { } code)
+        {
+            return false;
+        }
+
         await context.AnswerAsync(new Error(StatusOf(error), code, engine.Describe(error)));
         return true;
     }

@@ -1,7 +1,7 @@
 # Xpress Engine: reglas para agentes
 
-Solución `Xpress.Engine`: los motores de Xpress Suite, limpios y multiplataforma. Hoy, el de copia (`src/Xpress.Engine.Copy`), y lo que
-todo cliente necesita alrededor: el explorador, el observador, los dispositivos y el servidor con la API. Después vendrá el de convertir.
+Solución `Xpress.Engine`: los motores de Xpress Suite, limpios y multiplataforma. El de copia (`src/Xpress.Engine.Copy`), el de convertir
+(`src/Xpress.Engine.Convert`) y lo que todo cliente necesita alrededor: el explorador, el índice, el observador, los dispositivos y el servidor con la API.
 
 Su objetivo: que cualquiera pueda crear un copiador escribiendo solo su interfaz, con la potencia de Xpress y sin cuellos de botella.
 **La API de `Xpress.Engine.Server` es la única puerta**, también para quien programa en .NET.
@@ -27,9 +27,11 @@ interfaz decide por él, nunca buscando palabras en `message`.
 |---|---|
 | `src/Xpress.Engine.Copy` | El motor de copia, solo BCL: coordinador único y features en `Features/<X>/` que reaccionan a hechos; lo de cada sistema, solo en `Platforms/<Sistema>/`. En la raíz solo están la entrada (`CopyEngine`) y quien la monta (`Composition`); lo que usa la app, en `Api/`, y quien atiende lo que pide, en `Requests/` |
 | `src/Xpress.Engine.Explorer` | Explorador de archivos sin interfaz, con varios paneles; copia con el motor, solo por su API. El motor no sabe que existe |
+| `src/Xpress.Engine.Index` | Los nombres de discos enteros en memoria, para buscar al momento, también en los que no están conectados. No conoce ni el motor ni el explorador; los cambios se los cuenta el observador |
+| `src/Xpress.Engine.Convert` | Convierte vídeo y audio con FFmpeg, en procesos aparte: qué hay en un fichero, cuánto ocupará y la cola. Solo da por hecho lo que ha comprobado. No conoce a los demás; solo la BCL |
 | `src/Xpress.Engine.Observer` | Avisa de lo que cambia en unas carpetas o en un disco entero, lo haga quien lo haga. No conoce ni el motor ni el explorador; solo la BCL |
 | `src/Xpress.Engine.Devices` | Qué dispositivos hay (tipo, bus, identidad), los celulares por MTP (Windows) y las carpetas de red |
-| `src/Xpress.Engine.Server` | El ejecutable `xpress-engine-server`: la API HTTP. Un módulo por parte grande (hoy `Modules/Copy/`) y, dentro, vertical: una carpeta por función en `Features/` y un fichero por ruta, que resuelve lo suyo; ninguna función usa otra, ni un módulo a otro, y `Shared/` no sabe de ninguno (`ServerArchitectureTests`) |
+| `src/Xpress.Engine.Server` | El ejecutable `xpress-engine-server`: la API HTTP. Un módulo por parte grande (`Modules/Copy/`, `Modules/Index/` y `Modules/Convert/`) y, dentro, vertical: una carpeta por función en `Features/` y un fichero por ruta, que resuelve lo suyo; ninguna función usa otra, ni un módulo a otro, y `Shared/` no sabe de ninguno (`ServerArchitectureTests`) |
 | `tests/` | Un proyecto por cada uno de `src/`. En `Copy.Tests`, `Scenarios/` copia de verdad en carpetas temporales |
 | `samples/Xpress.Engine.Desktop` | La app de escritorio: solo la interfaz (Tauri + React); arranca `xpress-engine-server` |
 | `docs/` | Índice y glosario en `docs/README.md` |
@@ -68,6 +70,8 @@ interfaz decide por él, nunca buscando palabras en `message`.
    busca dueño, no se copia. Un hecho se avisa de una sola forma. Lo que una pieza necesita entra por su
    constructor. Se decide antes de escribir y se repasa fichero a fichero antes de enseñarlo; que las pruebas
    pasen no basta. Lo que se pueda vigilar, a `ArchitectureTests`.
+   La clase de entrada de cada proyecto (`CopyEngine`, `ConvertEngine`, `DiskIndex`) es solo una fachada: monta las piezas y les pasa lo que le
+   piden. Si ahí hay que decidir algo, falta una pieza.
 9. **Una feature nueva no toca todo el motor.** Lo suyo va en su carpeta, más el contrato, los textos y su línea en
    `Composition`. En otra feature solo se admite que reaccione a un aviso con su propia lógica. Si hay que meter
    en ella lógica de la nueva, el diseño está mal: se para y se consulta con el usuario antes de seguir.
@@ -119,6 +123,8 @@ Cualquier cambio en el motor pasa la batería completa antes de darse por bueno:
   camino de error o cancelación vacía los carriles y suelta.
 - **Asincronía:** nada de `async void`, ni `.Result` / `.Wait()`, ni `Task.Run` envolviendo código que ya es asíncrono. Toda tarea lanzada se
   apunta en `BackgroundWork` y se espera al cerrar.
+- **Formato:** el de `.editorconfig`, comprobado al compilar: lo que no lo cumple no compila (`if` siempre con llaves, sin `using` de sobra, todo campo privado con `_camelCase`, también las constantes).
+  Lo corrige `dotnet format`.
 - **Errores:** ningún `catch` vacío. Un error de un fichero se convierte en reintento o en fallo con su razón. Nunca tumba el motor ni a los
   demás destinos.
 - **Identidad:** una transferencia se identifica por su `Id`, nunca por un hash de la ruta.
@@ -148,9 +154,10 @@ dotnet test tests/Xpress.Engine.Copy.Tests
 ```
 
 ```bash
-dotnet test tests/Xpress.Engine.Explorer.Tests && dotnet test tests/Xpress.Engine.Observer.Tests && dotnet test tests/Xpress.Engine.Devices.Tests && dotnet test tests/Xpress.Engine.Server.Tests
+dotnet test tests/Xpress.Engine.Explorer.Tests && dotnet test tests/Xpress.Engine.Observer.Tests && dotnet test tests/Xpress.Engine.Index.Tests && dotnet test tests/Xpress.Engine.Convert.Tests && dotnet test tests/Xpress.Engine.Devices.Tests && dotnet test tests/Xpress.Engine.Server.Tests
 ```
 
+- Los de convertir usan FFmpeg de verdad, el del sistema o el de `XPRESS_FFMPEG` (su carpeta); sin él, esos se saltan diciéndolo.
 - Los tests usan carpetas temporales reales y comprueban el contenido byte a byte. Los del servidor, siempre con dispositivos falsos: el de
   verdad engancha los discos conectados.
 - Todo comportamiento nuevo lleva su test: copia, cancelación, pausa, errores, valores por defecto.

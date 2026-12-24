@@ -40,7 +40,7 @@ Todo contesta igual: `{ "ok": true, "data": … }` o `{ "ok": false, "error": { 
 cualquier lenguaje.
 
 ```text
-xpress-engine-server [--port 5199] [--page-port 5202] [--data carpeta] [--parent pid] [--pipe [nombre]]
+xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--pipe [nombre]]
 ```
 
 `--parent` lo cierra cuando se cierra tu app, y `--pipe` deja [pedir copias desde la shell](docs/pipe.md).
@@ -75,6 +75,8 @@ Los valores por defecto están pensados para equipos modestos: la tabla está en
 |---|---|
 | [`Xpress.Engine.Copy`](src/Xpress.Engine.Copy) | El motor de copia. Solo la BCL, sin dependencias |
 | [`Xpress.Engine.Explorer`](src/Xpress.Engine.Explorer) | El explorador de archivos, sin interfaz |
+| [`Xpress.Engine.Index`](src/Xpress.Engine.Index) | Buscar al momento en discos enteros, estén conectados o no |
+| [`Xpress.Engine.Convert`](src/Xpress.Engine.Convert) | Convertir vídeo y audio con FFmpeg |
 | [`Xpress.Engine.Observer`](src/Xpress.Engine.Observer) | Avisa de lo que cambia en un disco |
 | [`Xpress.Engine.Devices`](src/Xpress.Engine.Devices) | Qué dispositivos hay, los celulares por MTP y las carpetas de red |
 | [`Xpress.Engine.Server`](src/Xpress.Engine.Server) | `xpress-engine-server`: la API, la única puerta a todo lo demás |

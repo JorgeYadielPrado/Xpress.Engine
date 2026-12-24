@@ -15,7 +15,11 @@ internal sealed class AheadReader(DeviceTable devices, Learner learner) : IAsync
     /// <summary>Se empieza a usar un dispositivo, o cambió su ajuste.</summary>
     public async Task RestartAsync(Device device)
     {
-        if (_runs.TryRemove(device, out var before)) await before.StopAsync().ConfigureAwait(false);
+        if (_runs.TryRemove(device, out var before))
+        {
+            await before.StopAsync().ConfigureAwait(false);
+        }
+
         Go(device, null, []);
     }
 
@@ -23,7 +27,10 @@ internal sealed class AheadReader(DeviceTable devices, Learner learner) : IAsync
 
     private void Go(Device device, string? folder, IReadOnlyList<Item> inside)
     {
-        if (_closed || device.View.Ahead == Ahead.Off) return;
+        if (_closed || device.View.Ahead == Ahead.Off)
+        {
+            return;
+        }
         // Dentro puede haber montado otro disco: ese, con su ajuste.
         _runs.GetOrAdd(device, d => new AheadRun(d, learner, item => devices.Of(item.Path) == d)).Go(folder, inside);
     }

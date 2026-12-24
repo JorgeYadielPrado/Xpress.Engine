@@ -17,12 +17,18 @@ internal sealed class KeepAwakeFeature
         routes.Fact<FixedToPlan>((f, turn) => Start(f.Id, turn));
         routes.Fact<JobEnded>((f, turn) =>
         {
-            if (_jobs.Remove(f.Id) && _jobs.Count == 0) turn.Run(new StayAwake(false));
+            if (_jobs.Remove(f.Id) && _jobs.Count == 0)
+            {
+                turn.Run(new StayAwake(false));
+            }
         });
     }
 
     private void Start(JobId job, Turn turn)
     {
-        if (_jobs.Add(job) && _jobs.Count == 1) turn.Run(new StayAwake(true));
+        if (_jobs.Add(job) && _jobs.Count == 1)
+        {
+            turn.Run(new StayAwake(true));
+        }
     }
 }

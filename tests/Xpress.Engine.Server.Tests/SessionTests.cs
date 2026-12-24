@@ -19,10 +19,39 @@ public sealed class SessionTests : IDisposable
         Assert.Equal((2, 30L), ((int)unfinished["files"]!, (long)unfinished["bytes"]!));
 
         var copies = (await server.PostAsync("copy/unfinished/continue")).Body!["copies"]!.AsArray();
-        foreach (var copy in copies) await server.FinishedAsync((long)copy!);
+        foreach (var copy in copies)
+        {
+            await server.FinishedAsync((long)copy!);
+        }
+
         Assert.Equal(["a.bin", "b.bin"], Assertions.Files(_dst.Path));
         Assert.Null((await server.GetAsync("copy/sessions")).Body!["unfinished"]);
         Assert.Equal((404, "NoUnfinishedCopy"), Code(await server.PostAsync("copy/unfinished/continue")));
+    }
+
+    [Fact]
+    public async Task A_move_from_where_it_is_no_longer_allowed_waits_until_it_is()
+    {
+        await LeaveUnfinishedAsync(move: "delete");
+        await using var server = await TestServer.StartAsync(data: _data.Path, devices: new FakeDevices().Plug(_src.Path).Source);
+        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        var allow = $"copy/devices?id={Path.GetFileName(_src.Path)}";
+        await server.PatchAsync(allow, new { canMove = false });
+        Assert.Equal((409, "MoveNotAllowed"), Code(await server.PostAsync("copy/unfinished/continue")));
+        Assert.NotNull((await server.GetAsync("copy/sessions")).Body!["unfinished"]);
+
+        await server.PatchAsync(allow, new { canMove = true });
+        foreach (var copy in (await server.PostAsync("copy/unfinished/continue")).Body!["copies"]!.AsArray())
+        {
+            await server.FinishedAsync((long)copy!);
+        }
+
+        Assert.Equal(["a.bin", "b.bin"], Assertions.Files(_dst.Path));
+        Assert.DoesNotContain(Assertions.Files(_src.Path), f => f.EndsWith(".bin", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -32,7 +61,10 @@ public sealed class SessionTests : IDisposable
         await using var server = await OpenAsync();
         await server.AddTargetAsync(_dst.Path);
         for (var limit = DateTime.UtcNow.AddSeconds(20); Assertions.Files(_dst.Path).Count(f => f.EndsWith(".bin", StringComparison.Ordinal)) < 3 && DateTime.UtcNow < limit;)
+        {
             await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         Assert.Equal(["a.bin", "b.bin", "first.bin"], Assertions.Files(_dst.Path));
         Assert.Null((await server.GetAsync("copy/sessions")).Body!["unfinished"]);
     }
@@ -49,7 +81,11 @@ public sealed class SessionTests : IDisposable
         Assert.Equal("Cliente 1", (string)Assert.Single(sessions["saved"]!.AsArray())!["name"]!);
 
         var copies = (await server.PostAsync("copy/sessions/Cliente%201/continue")).Body!["copies"]!.AsArray();
-        foreach (var copy in copies) await server.FinishedAsync((long)copy!);
+        foreach (var copy in copies)
+        {
+            await server.FinishedAsync((long)copy!);
+        }
+
         Assert.Equal(["a.bin", "b.bin"], Assertions.Files(_dst.Path));
         Assert.Equal((404, "SessionNotFound"), Code(await server.DeleteAsync("copy/sessions/Cliente%201")));
     }
@@ -75,19 +111,26 @@ public sealed class SessionTests : IDisposable
     private Task<TestServer> OpenAsync() => TestServer.StartAsync(data: _data.Path);
 
     /// <summary>Un arranque que se cierra con dos ficheros en la cola de un destino en pausa.</summary>
-    private async Task LeaveUnfinishedAsync(bool copyFirst = false, string? to = null)
+    private async Task LeaveUnfinishedAsync(bool copyFirst = false, string? to = null, string? move = null)
     {
         await using var server = await OpenAsync();
         var target = await server.AddTargetAsync(to ?? _dst.Path);
-        if (copyFirst) await server.FinishedAsync(await CopyAsync(_src.File("first.bin", 5)));
+        if (copyFirst)
+        {
+            await server.FinishedAsync(await CopyAsync(_src.File("first.bin", 5)));
+        }
+
         await server.PostAsync($"copy/targets/{target}/pause");
         await CopyAsync(_src.File("a.bin", 10), _src.File("b.bin", 20));
         while ((await server.GetAsync($"copy/targets/{target}/work")).Body!.AsArray().Count(w => (string)w!["state"]! == "queued") < 2)
+        {
             await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         await server.StopAsync();
 
         async Task<long> CopyAsync(params string[] paths) =>
-            (long)(await server.PostAsync("copy/copies", new { paths, targets = new[] { target } })).Body!["id"]!;
+            (long)(await server.PostAsync("copy/copies", new { paths, targets = new[] { target }, move })).Body!["id"]!;
     }
 
     private static (int, string) Code((int Status, JsonNode? Body) answer) => (answer.Status, (string)answer.Body!["code"]!);

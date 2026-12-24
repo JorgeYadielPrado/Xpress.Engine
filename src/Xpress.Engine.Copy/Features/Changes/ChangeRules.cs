@@ -9,9 +9,17 @@ internal static class ChangeRules
     /// </summary>
     public static string? Normalize(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path)) return null;
+        if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path))
+        {
+            return null;
+        }
+
         var parts = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (parts[^1].Length == 0) parts = parts[..^1];
+        if (parts[^1].Length == 0)
+        {
+            parts = parts[..^1];
+        }
+
         return parts.Length == 0 || parts.Any(p => p is "" or "." or "..") ? null : string.Join(Path.DirectorySeparatorChar, parts);
     }
 
@@ -21,7 +29,11 @@ internal static class ChangeRules
     /// </summary>
     public static string? BusyAt(IReadOnlyList<string> items, IReadOnlyCollection<string> open)
     {
-        if (open.Count == 0) return null;
+        if (open.Count == 0)
+        {
+            return null;
+        }
+
         var wanted = items.ToHashSet(Paths.Comparer);
         return open.FirstOrDefault(path => Paths.IsAt(wanted.Contains, path));
     }
@@ -32,12 +44,19 @@ internal static class ChangeRules
     public static string After(string path, IReadOnlyList<(string From, string To)> renames)
     {
         foreach (var (from, to) in renames)
+        {
             for (var at = path; !string.IsNullOrEmpty(at); at = Path.GetDirectoryName(at))
             {
-                if (!Paths.Comparer.Equals(at, from)) continue;
+                if (!Paths.Comparer.Equals(at, from))
+                {
+                    continue;
+                }
+
                 path = to + path[at.Length..];
                 break;
             }
+        }
+
         return path;
     }
 }

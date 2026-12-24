@@ -8,8 +8,8 @@ namespace Xpress.Engine.Server.Tests;
 /// <summary>Lo que se hizo en un día y si el motor va bien.</summary>
 public sealed class HistoryTests
 {
-    private static readonly Guid Device = Guid.NewGuid();
-    private static readonly DateOnly Day = new(2026, 12, 23);
+    private static readonly Guid _device = Guid.NewGuid();
+    private static readonly DateOnly _day = new(2026, 12, 23);
 
     [Fact]
     public async Task What_was_copied_today_is_seen()
@@ -23,7 +23,10 @@ public sealed class HistoryTests
         JsonNode day;
         var limit = DateTime.UtcNow.AddSeconds(10);
         while ((int)(day = (await server.GetAsync($"copy/history/{DateTime.Now:yyyy-MM-dd}")).Body!)["files"]! == 0 && DateTime.UtcNow < limit)
+        {
             await Task.Delay(20, TestContext.Current.CancellationToken);   // se apunta aparte de la copia
+        }
+
         Assert.Equal((1, 10L), ((int)day["files"]!, (long)day["bytes"]!));
         var item = Assert.Single(Assert.Single(day["devices"]!.AsArray())!["items"]!.AsArray())!;
         Assert.Equal(("a.bin", "copied"), ((string)item["path"]!, (string)item["what"]!));
@@ -59,6 +62,6 @@ public sealed class HistoryTests
     private static DaySummary Of(params HistoryEvent[] events)
     {
         var none = new Dictionary<string, string>();
-        return DaySummary.Of(Day, [.. events.Select((e, i) => new HistoryEntry(DateTimeOffset.UnixEpoch.AddMinutes(i), e, Device, "/usb", none, none, "a.bin", "/src/a.bin", 7))]);
+        return DaySummary.Of(_day, [.. events.Select((e, i) => new HistoryEntry(DateTimeOffset.UnixEpoch.AddMinutes(i), e, _device, "/usb", none, none, "a.bin", "/src/a.bin", 7))]);
     }
 }

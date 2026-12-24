@@ -5,14 +5,18 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class HistoryScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static IEngineUnderTest New(EngineSetup setup) => Engines.Create(setup);
     private static string In(string file) => Path.Combine("Show", file);
 
     private static string Show(TempDir src, int files = 3)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", 100_000, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", 100_000, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -29,7 +33,11 @@ public sealed class HistoryScenarios
         while (true)
         {
             var read = engine.ReadHistory(dir);
-            if (read.Count >= lines) return read;
+            if (read.Count >= lines)
+            {
+                return read;
+            }
+
             Assert.True(DateTime.UtcNow < limit, $"Solo {read.Count} de {lines} líneas");
             await Task.Delay(20, Ct);
         }
@@ -45,7 +53,7 @@ public sealed class HistoryScenarios
         await using var engine = Engines.Create(new EngineSetup { HistoryDir = dir });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Identity = [("VolumeSerial", "1234")] });
         engine.SetLabels(target, new Dictionary<string, string> { ["name"] = "USB Ana" });
-        await engine.Copy([Show(src)], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Show(src)], [target]).Completion.WaitAsync(_timeout, Ct);
 
         var lines = await HistoryAsync(engine, dir, 3);
         Assert.Equal([In("e0.bin"), In("e1.bin"), In("e2.bin")], lines.Select(l => l.Path).Order(StringComparer.Ordinal));
@@ -63,10 +71,10 @@ public sealed class HistoryScenarios
         var show = Show(src, files: 2);
         await using var engine = Engines.Create(new EngineSetup { HistoryDir = data.Path });
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         Directory.Delete(Path.Combine(dst.Path, "Show"), recursive: true);
         var again = engine.Copy([show], [target]);
-        Assert.Equal(new Outcome(2, 0, 0, 0), await again.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 0, 0), await again.Completion.WaitAsync(_timeout, Ct));
 
         Assert.Equal(["Recopy", "Recopy"], (await again.EventsAsync()).Where(e => e.Kind == "FileCompleted").Select(e => e.Code));
         var copied = (await HistoryAsync(engine, data.Path, 4)).Where(l => l.Event == "Copied").ToList();
@@ -81,7 +89,7 @@ public sealed class HistoryScenarios
         using var data = new TempDir("data");
         await using var engine = Engines.Create(new EngineSetup { HistoryDir = data.Path, Tap = new IoTap { BeforeWrite = () => throw new IOException("Error de E/S.") }, DeviceProbeWindow = TimeSpan.FromMilliseconds(100) });
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([Show(src, files: 1)], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Show(src, files: 1)], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(_timeout, Ct);
         var line = Assert.Single(await HistoryAsync(engine, data.Path, 1));
         Assert.Equal(("Failed", In("e0.bin"), "Error de E/S."), (line.Event, line.Path, line.Reason));
     }
@@ -94,7 +102,7 @@ public sealed class HistoryScenarios
         using var data = new TempDir("data");
         dst.File("Show/sobra.bin", 500);
         await using var engine = Engines.Create(new EngineSetup { HistoryDir = data.Path });
-        await engine.Copy([Show(src, files: 1)], [await engine.AddTargetAsync(dst.Path)], new CopySetup { Mode = SyncMode.Mirror }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Show(src, files: 1)], [await engine.AddTargetAsync(dst.Path)], new CopySetup { Mode = SyncMode.Mirror }).Completion.WaitAsync(_timeout, Ct);
         var line = Assert.Single(await HistoryAsync(engine, data.Path, 2), l => l.Event == "Deleted");
         Assert.Equal((In("sobra.bin"), 500L), (line.Path, line.Size));
     }
@@ -109,14 +117,14 @@ public sealed class HistoryScenarios
         var show = Show(src);
         await using var engine = New(new EngineSetup { HistoryDir = data.Path });
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         await using (var change = await ((CopyTarget)target.Handle).ChangeAsync(["Show"], cancel: Ct))
         {
             File.Delete(Path.Combine(dst.Path, In("e0.bin")));
             File.Move(Path.Combine(dst.Path, In("e1.bin")), Path.Combine(dst.Path, In("nuevo.bin")));
             change.Renamed(In("e1.bin"), In("nuevo.bin"));
         }
-        await engine.Copy([show], [target], new CopySetup { Repeats = Repeated.CopyEveryPath }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target], new CopySetup { Repeats = Repeated.CopyEveryPath }).Completion.WaitAsync(_timeout, Ct);
         var lines = (await HistoryAsync(engine, data.Path, 7)).Skip(3).ToList();
         Assert.Equal([("Moved", In("nuevo.bin")), ("Deleted", In("e0.bin"))], lines.Where(l => l.Event != "Copied").Select(l => (l.Event, l.Path)).OrderDescending());
         Assert.Equal(2, lines.Count(l => l is { Event: "Copied", IsRecopy: true }));   // e0 y e1, en rutas que ya se copiaron
@@ -135,13 +143,13 @@ public sealed class HistoryScenarios
         {
             var target = await engine.AddTargetAsync(dst.Path);
             ((CopyTarget)target.Handle).SetLabels(new Dictionary<string, string> { ["name"] = "ANA" });
-            await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+            await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
             File.Delete(Path.Combine(dst.Path, In("e0.bin")));
             await ((CopyTarget)target.Handle).RefreshAsync();
         }
         await using var again = New(new EngineSetup { HistoryDir = data.Path });
-        await (await again.RestoreAsync(journal)).Completion.WaitAsync(Timeout, Ct);
-        await again.Copy([show], [await again.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        await (await again.RestoreAsync(journal)).Completion.WaitAsync(_timeout, Ct);
+        await again.Copy([show], [await again.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
         var line = Assert.Single(await HistoryAsync(again, data.Path, 1));
         Assert.Equal(("Copied", In("e0.bin"), true), (line.Event, line.Path, line.IsRecopy));
         Assert.Contains("ANA", ReadWhileOpen(Directory.GetFiles(data.Path, "*.jsonl").Single()), StringComparison.Ordinal);   // lo que anotó la app del disco
@@ -153,14 +161,18 @@ public sealed class HistoryScenarios
     {
         using var src = new TempDir("src");
         using var data = new TempDir("data");
-        for (var i = 0; i < 2_000; i++) src.File($"Show/f{i:0000}.bin", 2_048, seed: i);
+        for (var i = 0; i < 2_000; i++)
+        {
+            src.File($"Show/f{i:0000}.bin", 2_048, seed: i);
+        }
+
         async Task<TimeSpan> CopyAsync(string? history)
         {
             using var dst = new TempDir("dst");
             await using var engine = New(new EngineSetup { HistoryDir = history });
             var target = await engine.AddTargetAsync(dst.Path);
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
+            await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(_timeout, Ct);
             return watch.Elapsed;
         }
         await CopyAsync(null);   // calentar
@@ -177,9 +189,13 @@ public sealed class HistoryScenarios
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         using var data = new TempDir("data");
-        for (var i = 0; i < 1_500; i++) src.File($"Show/f{i:0000}.bin", 100, seed: i);
+        for (var i = 0; i < 1_500; i++)
+        {
+            src.File($"Show/f{i:0000}.bin", 100, seed: i);
+        }
+
         var engine = New(new EngineSetup { HistoryDir = data.Path });
-        await engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
         await engine.DisposeAsync();
         Assert.Equal(1_500, engine.ReadHistory(data.Path).Count);
     }

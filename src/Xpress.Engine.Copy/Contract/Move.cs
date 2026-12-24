@@ -31,5 +31,5 @@ internal sealed record MoveOptions
 internal interface IRecycleBin
 {
     /// <summary>Manda a la papelera un fichero o una carpeta vacía. Lanza si no puede (no borra a cambio).</summary>
-    void Recycle(string path);
+    public void Recycle(string path);
 }

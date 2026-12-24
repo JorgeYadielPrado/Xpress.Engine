@@ -7,16 +7,16 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class ReaderScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
-    private static readonly DateTime Day = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly TargetSetup ByReader = new() { SmallFilesShared = true };
-    private static readonly string[] Shows = ["A", "B", "C"];
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
+    private static readonly DateTime _day = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly TargetSetup _byReader = new() { SmallFilesShared = true };
+    private static readonly string[] _shows = ["A", "B", "C"];
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string Write(TempDir dir, string relative, int seed, long size = 200_000)
     {
         var file = dir.File(relative, size, seed);
-        File.SetLastWriteTimeUtc(file, Day);
+        File.SetLastWriteTimeUtc(file, _day);
         return file;
     }
 
@@ -62,7 +62,10 @@ public sealed class ReaderScenarios
                     try
                     {
                         OnRead?.Invoke(path);
-                        if (Slow?.Invoke(disk) is { } wait) await Task.Delay(wait, Ct);
+                        if (Slow?.Invoke(disk) is { } wait)
+                        {
+                            await Task.Delay(wait, Ct);
+                        }
                     }
                     finally { _busy.AddOrUpdate(disk, 0, (_, n) => n - 1); }
                 },
@@ -71,7 +74,10 @@ public sealed class ReaderScenarios
 
         public void Dispose()
         {
-            foreach (var dir in Targets.Concat([D, E, G])) dir.Dispose();
+            foreach (var dir in Targets.Concat([D, E, G]))
+            {
+                dir.Dispose();
+            }
         }
     }
 
@@ -80,12 +86,18 @@ public sealed class ReaderScenarios
     {
         Disks disks = null!;
         disks = new Disks { Slow = slowD is { } wait ? disk => disk == disks.D.Path ? wait : TimeSpan.Zero : null };
-        foreach (var show in Shows)
+        foreach (var show in _shows)
+        {
             for (var i = 0; i < files; i++)
             {
                 Write(disks.D, $"{show}/{show}{i}.bin", show[0] * 100 + i);
-                if (inG) Write(disks.G, $"Copias/{show}/{show}{i}.bin", show[0] * 100 + i);
+                if (inG)
+                {
+                    Write(disks.G, $"Copias/{show}/{show}{i}.bin", show[0] * 100 + i);
+                }
             }
+        }
+
         return disks;
     }
 
@@ -108,20 +120,30 @@ public sealed class ReaderScenarios
         engine.PauseAll();
         var targets = new List<TargetRef>();
         var jobs = new List<IJobUnderTest>();
-        foreach (var (show, i) in Shows.Select((s, i) => (s, i)))
+        foreach (var (show, i) in _shows.Select((s, i) => (s, i)))
         {
-            targets.Add(await engine.AddTargetAsync(disks.Targets[i].Path, ByReader));
+            targets.Add(await engine.AddTargetAsync(disks.Targets[i].Path, _byReader));
             jobs.Add(engine.Copy([Path.Combine(disks.D.Path, show)], [targets[i]], setup));
         }
-        foreach (var target in targets) await QueuedAsync(engine, target, files);
+        foreach (var target in targets)
+        {
+            await QueuedAsync(engine, target, files);
+        }
+
         return (targets, jobs);
     }
 
     private static async Task AllCopiedAsync(Disks disks, IReadOnlyList<IJobUnderTest> jobs, int files)
     {
-        foreach (var job in jobs) Assert.Equal(new Outcome(files, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        foreach (var (show, i) in Shows.Select((s, i) => (s, i)))
+        foreach (var job in jobs)
+        {
+            Assert.Equal(new Outcome(files, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        }
+
+        foreach (var (show, i) in _shows.Select((s, i) => (s, i)))
+        {
             Assertions.SameTree(Path.Combine(disks.G.Path, "Copias", show), Path.Combine(disks.Targets[i].Path, show));
+        }
     }
 
     // ───────── pausar y cancelar ─────────
@@ -146,8 +168,8 @@ public sealed class ReaderScenarios
         Assert.Equal(0, await engine.CancelReaderAsync(disks.D.Path));
         engine.ResumeAll();
 
-        Assert.Equal(new Outcome(0, 0, 0, 5), await fromD.Completion.WaitAsync(Timeout, Ct));
-        Assert.Equal(new Outcome(5, 0, 0, 0), await fromE.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 0, 5), await fromD.Completion.WaitAsync(_timeout, Ct));
+        Assert.Equal(new Outcome(5, 0, 0, 0), await fromE.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal([.. Enumerable.Range(0, 5).Select(i => $"B/b{i}.bin")], Assertions.Files(disks.Targets[0].Path));
     }
 
@@ -164,13 +186,16 @@ public sealed class ReaderScenarios
         await using var engine = Engines.Create(disks.Setup);
         disks.OnRead = path =>
         {
-            if (disks.VolumeOf(path) == disks.D.Path) engine.PauseReader(disks.D.Path);
+            if (disks.VolumeOf(path) == disks.D.Path)
+            {
+                engine.PauseReader(disks.D.Path);
+            }
         };
-        var (a, b) = (await engine.AddTargetAsync(disks.Targets[0].Path, ByReader), await engine.AddTargetAsync(disks.Targets[1].Path, ByReader));
+        var (a, b) = (await engine.AddTargetAsync(disks.Targets[0].Path, _byReader), await engine.AddTargetAsync(disks.Targets[1].Path, _byReader));
         var fromD = engine.Copy([Path.Combine(disks.D.Path, "A")], [a]);
         var fromE = engine.Copy([Path.Combine(disks.E.Path, "B")], [b]);
 
-        Assert.Equal(new Outcome(4, 0, 0, 0), await fromE.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 0, 0), await fromE.Completion.WaitAsync(_timeout, Ct));
         await WaitUntilAsync(async () => (await engine.DeliveredAsync(a)).Count == 1, "termina el que leía");
         await Task.Delay(200, Ct);
         Assert.Single(disks.Reads.Where(p => disks.VolumeOf(p) == disks.D.Path).Distinct());
@@ -178,7 +203,7 @@ public sealed class ReaderScenarios
 
         disks.OnRead = null;
         engine.ResumeReader(disks.D.Path);
-        Assert.Equal(new Outcome(4, 0, 0, 0), await fromD.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 0, 0), await fromD.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(Path.Combine(disks.D.Path, "A"), Path.Combine(disks.Targets[0].Path, "A"));
     }
 
@@ -189,7 +214,11 @@ public sealed class ReaderScenarios
     public async Task A_paused_reader_also_stops_what_each_target_reads_by_itself(bool isolated)
     {
         using var disks = new Disks();
-        for (var i = 0; i < 100; i++) Write(disks.D, $"A/e{i:000}.bin", 100 + i, size: 1_000);
+        for (var i = 0; i < 100; i++)
+        {
+            Write(disks.D, $"A/e{i:000}.bin", 100 + i, size: 1_000);
+        }
+
         Write(disks.E, "B/x.bin", 1, size: 1_000);
         await using var engine = Engines.Create(disks.Setup);
         var target = await engine.AddTargetAsync(disks.Targets[0].Path, new TargetSetup { Isolated = isolated });
@@ -197,11 +226,11 @@ public sealed class ReaderScenarios
         var fromD = engine.Copy([Path.Combine(disks.D.Path, "A")], [target]);
         await QueuedAsync(engine, target, 100);
 
-        Assert.Equal(new Outcome(1, 0, 0, 0), await engine.Copy([Path.Combine(disks.E.Path, "B")], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await engine.Copy([Path.Combine(disks.E.Path, "B")], [target]).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(0, disks.ReadsOf(disks.D));
 
         engine.ResumeReader(disks.D.Path);
-        Assert.Equal(new Outcome(100, 0, 0, 0), await fromD.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(100, 0, 0, 0), await fromD.Completion.WaitAsync(_timeout, Ct));
     }
 
     // ───────── leer varios a la vez, y que otro disco ayude ─────────
@@ -232,9 +261,9 @@ public sealed class ReaderScenarios
         using var disks = Copies(4, slowD: TimeSpan.FromMilliseconds(5));
         await using var engine = Engines.Create(disks.Setup);
         engine.SetParallel(disks.D.Path, 4);
-        var target = await engine.AddTargetAsync(disks.Targets[0].Path, ByReader);
-        var job = engine.Copy([.. Shows.Select(s => Path.Combine(disks.D.Path, s))], [target]);
-        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        var target = await engine.AddTargetAsync(disks.Targets[0].Path, _byReader);
+        var job = engine.Copy([.. _shows.Select(s => Path.Combine(disks.D.Path, s))], [target]);
+        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(1, disks.Most[disks.D.Path]);
     }
 
@@ -265,9 +294,15 @@ public sealed class ReaderScenarios
         var (_, jobs) = await EachShowAsync(engine, disks, 4);
         Assert.Equal(10, (await engine.AddHelperAsync(disks.D.Path, Path.Combine(disks.G.Path, "Copias")))!.Value.Files);
         engine.ResumeAll();
-        foreach (var job in jobs) Assert.Equal(new Outcome(4, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        foreach (var (show, i) in Shows.Select((s, i) => (s, i)))
+        foreach (var job in jobs)
+        {
+            Assert.Equal(new Outcome(4, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        }
+
+        foreach (var (show, i) in _shows.Select((s, i) => (s, i)))
+        {
             Assertions.SameTree(Path.Combine(disks.D.Path, show), Path.Combine(disks.Targets[i].Path, show));
+        }
     }
 
     // Mismo nombre y tamaño, pero otra fecha: no es el mismo. Y lo que se tira después también se lo reparten.
@@ -275,9 +310,9 @@ public sealed class ReaderScenarios
     public async Task A_helper_needs_the_same_date_and_also_helps_with_what_comes_later()
     {
         using var disks = Copies(4, slowD: TimeSpan.FromMilliseconds(20));
-        File.SetLastWriteTimeUtc(Path.Combine(disks.G.Path, "Copias/A/A0.bin"), Day.AddHours(1));
+        File.SetLastWriteTimeUtc(Path.Combine(disks.G.Path, "Copias/A/A0.bin"), _day.AddHours(1));
         await using var engine = Engines.Create(disks.Setup);
-        var first = await engine.AddTargetAsync(disks.Targets[0].Path, ByReader);
+        var first = await engine.AddTargetAsync(disks.Targets[0].Path, _byReader);
         engine.Pause(first);
         var a = engine.Copy([Path.Combine(disks.D.Path, "A")], [first]);
         await QueuedAsync(engine, first, 4);
@@ -293,12 +328,16 @@ public sealed class ReaderScenarios
                 files.Add(Write(disks.D, $"A/n{t}{i}.bin", t * 10 + i));
                 Write(disks.G, $"Copias/A/n{t}{i}.bin", t * 10 + i);
             }
-            later.Add(engine.Copy(files, [await engine.AddTargetAsync(disks.Targets[t].Path, ByReader)]));
+            later.Add(engine.Copy(files, [await engine.AddTargetAsync(disks.Targets[t].Path, _byReader)]));
         }
-        foreach (var job in later) Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        foreach (var job in later)
+        {
+            Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        }
+
         Assert.Contains(disks.Reads, p => p.StartsWith(Path.Combine(disks.G.Path, "Copias", "A", "n"), StringComparison.Ordinal));
         engine.Resume(first);
-        Assert.Equal(new Outcome(4, 0, 0, 0), await a.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 0, 0), await a.Completion.WaitAsync(_timeout, Ct));
         Assert.DoesNotContain(disks.Reads, p => p == Path.Combine(disks.G.Path, "Copias", "A", "A0.bin"));
     }
 
@@ -307,14 +346,18 @@ public sealed class ReaderScenarios
     public async Task What_a_helper_reads_keeps_the_date_of_the_original()
     {
         using var disks = Copies(4, slowD: TimeSpan.FromMilliseconds(30));
-        foreach (var file in Directory.GetFiles(disks.G.Path, "*", SearchOption.AllDirectories)) File.SetLastWriteTimeUtc(file, Day.AddSeconds(1));
+        foreach (var file in Directory.GetFiles(disks.G.Path, "*", SearchOption.AllDirectories))
+        {
+            File.SetLastWriteTimeUtc(file, _day.AddSeconds(1));
+        }
+
         await using var engine = Engines.Create(disks.Setup);
         var (_, jobs) = await EachShowAsync(engine, disks, 4);
         Assert.NotNull(await engine.AddHelperAsync(disks.D.Path, disks.G.Path));
         engine.ResumeAll();
         await AllCopiedAsync(disks, jobs, 4);
         Assert.True(disks.ReadsOf(disks.G) > 0);
-        Assert.All(disks.Targets.SelectMany(t => Directory.GetFiles(t.Path, "*.bin", SearchOption.AllDirectories)), f => Assert.Equal(Day, File.GetLastWriteTimeUtc(f)));
+        Assert.All(disks.Targets.SelectMany(t => Directory.GetFiles(t.Path, "*.bin", SearchOption.AllDirectories)), f => Assert.Equal(_day, File.GetLastWriteTimeUtc(f)));
     }
 
     // El que ayuda se desenchufa: lo suyo lo lee el original, sin gastar ni un intento, y deja de ayudar.
@@ -327,10 +370,17 @@ public sealed class ReaderScenarios
         Assert.Equal(36, (await engine.AddHelperAsync(disks.D.Path, disks.G.Path))!.Value.Files);
         Directory.Move(Path.Combine(disks.G.Path, "Copias"), Path.Combine(disks.G.Path, "Fuera"));
         engine.ResumeAll();
-        foreach (var job in jobs) Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        foreach (var job in jobs)
+        {
+            Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        }
+
         Assert.DoesNotContain(engine.Seen, e => e.Kind is "FileFailed" or "FileRetrying");
         Assert.Single(engine.Seen, e => e.Kind == "HelperStopped");
-        foreach (var target in disks.Targets) Assertions.NoPartials(target.Path);
+        foreach (var target in disks.Targets)
+        {
+            Assertions.NoPartials(target.Path);
+        }
     }
 
     [Fact]
@@ -366,9 +416,16 @@ public sealed class ReaderScenarios
         await using var engine = Engines.Create(disks.Setup);
         engine.PauseAll();
         List<TargetRef> targets = [];
-        foreach (var dir in disks.Targets) targets.Add(await engine.AddTargetAsync(dir.Path, new TargetSetup { Isolated = isolated }));
+        foreach (var dir in disks.Targets)
+        {
+            targets.Add(await engine.AddTargetAsync(dir.Path, new TargetSetup { Isolated = isolated }));
+        }
+
         var job = engine.Copy([Path.Combine(disks.D.Path, "A")], targets);
-        foreach (var target in targets) await QueuedAsync(engine, target, 6);
+        foreach (var target in targets)
+        {
+            await QueuedAsync(engine, target, 6);
+        }
 
         var done = await engine.SwitchAsync(disks.D.Path, disks.G.Path);
         Assert.True(done.Switched);
@@ -376,8 +433,12 @@ public sealed class ReaderScenarios
         Directory.Delete(Path.Combine(disks.D.Path, "A"), recursive: true);
         engine.ResumeAll();
 
-        Assert.Equal(new Outcome(18, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
-        foreach (var dir in disks.Targets) Assertions.SameTree(Path.Combine(disks.G.Path, "Copias", "A"), Path.Combine(dir.Path, "A"));
+        Assert.Equal(new Outcome(18, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        foreach (var dir in disks.Targets)
+        {
+            Assertions.SameTree(Path.Combine(disks.G.Path, "Copias", "A"), Path.Combine(dir.Path, "A"));
+        }
+
         Assert.Equal(0, disks.ReadsOf(disks.D));
     }
 
@@ -393,7 +454,7 @@ public sealed class ReaderScenarios
         Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
         Directory.Delete(Path.Combine(disks.D.Path, "A"), recursive: true);
 
-        Assert.Equal(new Outcome(20, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(20, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(Path.Combine(disks.G.Path, "Copias", "A"), Path.Combine(disks.Targets[0].Path, "A"));
     }
 
@@ -416,7 +477,7 @@ public sealed class ReaderScenarios
         Assert.False((await engine.SwitchAsync(disks.D.Path, Path.Combine(disks.G.Path, "no"))).Switched);
         Assert.False((await engine.SwitchAsync(disks.G.Path, disks.D.Path)).Switched);       // de G no se lee nada
         engine.ResumeAll();
-        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(0, disks.ReadsOf(disks.G));
     }
 
@@ -436,7 +497,7 @@ public sealed class ReaderScenarios
         Assert.Empty(disks.Reads);
 
         engine.ResumeReader(disks.G.Path);
-        Assert.Equal(new Outcome(3, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
     }
 
     // El origen se cae a mitad y no vuelve: sus ficheros lo esperan, y al cambiarlo siguen al momento.
@@ -447,7 +508,11 @@ public sealed class ReaderScenarios
         var gone = 0;
         disks.OnRead = path =>
         {
-            if (disks.VolumeOf(path) != disks.D.Path) return;
+            if (disks.VolumeOf(path) != disks.D.Path)
+            {
+                return;
+            }
+
             Volatile.Write(ref gone, 1);
             throw new IOException("La red se cortó (simulado).", OperatingSystem.IsWindows() ? unchecked((int)0x80070040) : OperatingSystem.IsMacOS() ? 50 : 100);
         };
@@ -456,7 +521,7 @@ public sealed class ReaderScenarios
             SourceProbeEvery = TimeSpan.FromMinutes(5),
             Unplugged = root => Volatile.Read(ref gone) == 1 && root == disks.D.Path,
         });
-        var target = await engine.AddTargetAsync(disks.Targets[0].Path, ByReader);
+        var target = await engine.AddTargetAsync(disks.Targets[0].Path, _byReader);
         var job = engine.Copy([Path.Combine(disks.D.Path, "A")], [target], new CopySetup { Retries = 0 });
         await WaitUntilAsync(() => Task.FromResult(engine.Seen.Any(e => e is { Kind: "SourceAvailability", Code: "Away" })), "sabe que se fue");
 
@@ -477,7 +542,7 @@ public sealed class ReaderScenarios
         await QueuedAsync(engine, target, 3);
         File.Delete(Path.Combine(disks.D.Path, "A/A1.bin"));
         engine.Resume(target);
-        Assert.Equal(new Outcome(2, 0, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 1, 0), await job.Completion.WaitAsync(_timeout, Ct));
 
         Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
         await engine.RetryFailedAsync(target);
@@ -494,13 +559,13 @@ public sealed class ReaderScenarios
         await using var engine = Engines.Create(disks.Setup with { FreeSpace = _ => free });
         var target = await engine.AddTargetAsync(disks.Targets[0].Path, new TargetSetup { ManualNoRoom = true });
         var job = engine.Copy([Path.Combine(disks.D.Path, "A")], [target]);
-        Assert.Equal(new Outcome(0, 0, 0, 0, NoRoom: 3), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 0, 0, NoRoom: 3), await job.Completion.WaitAsync(_timeout, Ct));
 
         Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
         Directory.Delete(Path.Combine(disks.D.Path, "A"), recursive: true);
         free = 1_000_000_000;
         var again = await engine.RequeueNoRoomAsync(target);
-        Assert.Equal(new Outcome(3, 0, 0, 0), await again!.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 0, 0), await again!.Completion.WaitAsync(_timeout, Ct));
     }
 
     // Moviendo: el origen nuevo nadie pidió moverlo. No se borra ninguno de los dos.
@@ -516,7 +581,7 @@ public sealed class ReaderScenarios
         Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
         engine.ResumeAll();
 
-        Assert.Equal(new Outcome(4, 0, 0, 0, Kept: 4), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 0, 0, Kept: 4), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(4, Directory.GetFiles(Path.Combine(disks.D.Path, "A")).Length);
         Assert.Equal(4, Directory.GetFiles(Path.Combine(disks.G.Path, "Copias", "A")).Length);
         Assert.Equal(4, (await job.EventsAsync()).Count(e => e is { Kind: "SourceKept", Code: "SourceSwitched" }));
@@ -538,8 +603,8 @@ public sealed class ReaderScenarios
 
         await WaitUntilAsync(() => Task.FromResult(!File.Exists(Path.Combine(disks.D.Path, "A/A0.bin"))), "se quita");
         engine.Resume(b);
-        Assert.Equal(new Outcome(1, 0, 0, 0), await copy.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await copy.Completion.WaitAsync(_timeout, Ct));
         Assert.True(File.Exists(Path.Combine(disks.G.Path, "Copias/A/A0.bin")));
-        _ = await move.Completion.WaitAsync(Timeout, Ct);
+        _ = await move.Completion.WaitAsync(_timeout, Ct);
     }
 }

@@ -3,9 +3,9 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>Escribir sin la caché del sistema: alineado, y el fichero queda idéntico.</summary>
 public sealed class UnbufferedScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private const int Chunk = 64 * 1024;
+    private const int _chunk = 64 * 1024;
 
     // Every_size_is_copied_exactly_to_shared_and_isolated_targets. Con límite de pequeño 1, todos van sin caché.
     [Fact]
@@ -14,16 +14,20 @@ public sealed class UnbufferedScenarios
         using var src = new TempDir("src");
         using var shared = new TempDir("shared");
         using var isolated = new TempDir("iso");
-        long[] sizes = [2, 4095, 4096, 4097, Chunk - 1, Chunk, Chunk + 1, 3 * Chunk + 123, 5 * 1024 * 1024 + 7];
-        foreach (var size in sizes) src.File($"Show/{size}.bin", size, seed: (int)(size % 1000) + 1);
+        long[] sizes = [2, 4095, 4096, 4097, _chunk - 1, _chunk, _chunk + 1, 3 * _chunk + 123, 5 * 1024 * 1024 + 7];
+        foreach (var size in sizes)
+        {
+            src.File($"Show/{size}.bin", size, seed: (int)(size % 1000) + 1);
+        }
+
         var show = Path.Combine(src.Path, "Show");
-        await using var engine = Engines.Create(new EngineSetup { SharedChunk = Chunk });
+        await using var engine = Engines.Create(new EngineSetup { SharedChunk = _chunk });
         TargetRef[] targets =
         [
             await engine.AddTargetAsync(shared.Path, new TargetSetup { Unbuffered = true, SmallFileLimit = 1 }),
-            await engine.AddTargetAsync(isolated.Path, new TargetSetup { Unbuffered = true, SmallFileLimit = 1, Isolated = true, IsolatedRead = (Chunk, 4L * Chunk) }),
+            await engine.AddTargetAsync(isolated.Path, new TargetSetup { Unbuffered = true, SmallFileLimit = 1, Isolated = true, IsolatedRead = (_chunk, 4L * _chunk) }),
         ];
-        Assert.Equal(new Outcome(2 * sizes.Length, 0, 0, 0), await engine.Copy([show], targets).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2 * sizes.Length, 0, 0, 0), await engine.Copy([show], targets).Completion.WaitAsync(_timeout, Ct));
         foreach (var dst in new[] { shared, isolated })
         {
             Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
@@ -38,11 +42,11 @@ public sealed class UnbufferedScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        var file = src.File("x.bin", 40L * Chunk + 17);
+        var file = src.File("x.bin", 40L * _chunk + 17);
         var tap = new IoTap();
-        await using var engine = Engines.Create(new EngineSetup { SharedChunk = Chunk, Tap = tap });
+        await using var engine = Engines.Create(new EngineSetup { SharedChunk = _chunk, Tap = tap });
         TargetRef[] targets = [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path, new TargetSetup { Unbuffered = true })];
-        Assert.Equal(2, (await engine.Copy([file], targets).Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(2, (await engine.Copy([file], targets).Completion.WaitAsync(_timeout, Ct)).Completed);
         Assert.Equal(41, tap.Reads);
         Assertions.SameFile(file, Path.Combine(a.Path, "x.bin"));
         Assertions.SameFile(file, Path.Combine(b.Path, "x.bin"));

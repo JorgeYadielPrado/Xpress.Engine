@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class DisconnectScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
@@ -22,7 +22,11 @@ public sealed class DisconnectScenarios
 
     private static string MakeShow(TempDir src, int files = 6)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", 300_000, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", 300_000, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -30,7 +34,11 @@ public sealed class DisconnectScenarios
     private static Guid? MarkerIn(string root)
     {
         var path = Path.Combine(root, Assertions.SessionMarker);
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
         var lines = File.ReadAllLines(path);
         return lines.Length >= 2 && Guid.TryParse(lines[1], out var id) ? id : null;
     }
@@ -54,14 +62,26 @@ public sealed class DisconnectScenarios
 
         public Task BeforeWriteTo(string path)
         {
-            if (path != root || Interlocked.Increment(ref _writes) != nth) return Task.CompletedTask;
+            if (path != root || Interlocked.Increment(ref _writes) != nth)
+            {
+                return Task.CompletedTask;
+            }
+
             Volatile.Write(ref _unplugged, 1);
             Moved = Task.Run(async () =>
             {
-                while (await Engine!.IsConnectedAsync(Target!)) await Task.Delay(10, Ct);
+                while (await Engine!.IsConnectedAsync(Target!))
+                {
+                    await Task.Delay(10, Ct);
+                }
+
                 for (var attempt = 0; ; attempt++)
                 {
-                    try { Directory.Move(root, movedTo); break; }
+                    try
+                    {
+                        Directory.Move(root, movedTo);
+                        break;
+                    }
                     catch (IOException) when (attempt < 200) { await Task.Delay(25, Ct); }   // un fichero aún cerrándose
                 }
                 Volatile.Write(ref _unplugged, 0);
@@ -102,7 +122,7 @@ public sealed class DisconnectScenarios
         await plug.Moved;
         Directory.Move(away, b.Path);                                         // vuelve en la misma ruta, con su marca
 
-        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Contains(engine.Seen, e => e is { Kind: "TargetReconnected", Code: "Marker" });
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         Assertions.NoPartials(b.Path);
@@ -123,7 +143,10 @@ public sealed class DisconnectScenarios
         {
             BeforeWriteTo = root =>
             {
-                if (Volatile.Read(ref unplugged) == 1 || Interlocked.Increment(ref writes) != 3) return Task.CompletedTask;
+                if (Volatile.Read(ref unplugged) == 1 || Interlocked.Increment(ref writes) != 3)
+                {
+                    return Task.CompletedTask;
+                }
                 // El error llega ya; la unidad «desaparece» medio segundo después.
                 _ = Task.Run(async () =>
                 {
@@ -147,7 +170,7 @@ public sealed class DisconnectScenarios
 
         Volatile.Write(ref unplugged, 0);                                    // vuelve, con su marca
 
-        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.DoesNotContain(engine.Seen, e => e.Kind is "FileFailed" or "FileRetrying");
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         Assertions.NoPartials(b.Path);
@@ -167,7 +190,7 @@ public sealed class DisconnectScenarios
         var tb = await engine.AddTargetAsync(b.Path);
 
         var job = engine.Copy([show], [tb]);
-        Assert.Equal(new Outcome(1, 0, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 1, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.DoesNotContain(await job.EventsAsync(), e => e.Kind == "FileRetrying");
         Assert.True(await engine.IsConnectedAsync(tb));
     }
@@ -181,7 +204,7 @@ public sealed class DisconnectScenarios
         var show = MakeShow(src, files: 3);
         await using var engine = Engines.Create(new EngineSetup());
         var a = await engine.AddTargetAsync(dst.Path);
-        Assert.Equal(new Outcome(3, 0, 0, 0), await engine.Copy([show], [a]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 0, 0), await engine.Copy([show], [a]).Completion.WaitAsync(_timeout, Ct));
 
         var away = dst.Path + ".fuera";
         Directory.Move(dst.Path, away);
@@ -227,7 +250,7 @@ public sealed class DisconnectScenarios
         Assert.NotEqual(tb.Handle, newcomer.Handle);
 
         engine.Cancel(tb);                                                   // la sesión vieja se cancela a mano
-        var result = await job.Completion.WaitAsync(Timeout, Ct);
+        var result = await job.Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(0, result.Failed);
         Assert.True(result.Cancelled > 0);
         Assert.Equal(6, result.Completed + result.Cancelled);
@@ -243,7 +266,7 @@ public sealed class DisconnectScenarios
         var show = MakeShow(src, files: 3);
         await using var engine = Engines.Create(new EngineSetup());
         var a = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [a]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [a]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(await engine.SessionAsync(a), MarkerIn(dst.Path));
 
         var away = dst.Path + ".fuera";
@@ -278,7 +301,7 @@ public sealed class DisconnectScenarios
         var show = MakeShow(src, files: 3);
         await using var engine = Engines.Create(new EngineSetup());
         var a = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [a]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [a]).Completion.WaitAsync(_timeout, Ct);
 
         var away = dst.Path + ".fuera";
         Directory.Move(dst.Path, away);
@@ -312,7 +335,11 @@ public sealed class DisconnectScenarios
         {
             BeforeWriteTo = root =>
             {
-                if (root == withMarker.Path) seen.Add(File.Exists(Path.Combine(root, Assertions.SessionMarker)));
+                if (root == withMarker.Path)
+                {
+                    seen.Add(File.Exists(Path.Combine(root, Assertions.SessionMarker)));
+                }
+
                 return Task.CompletedTask;
             },
         };
@@ -320,7 +347,7 @@ public sealed class DisconnectScenarios
         var t1 = await engine.AddTargetAsync(withMarker.Path);
         var t2 = await engine.AddTargetAsync(without.Path, new TargetSetup { NoSessionMarker = true });
 
-        Assert.Equal(new Outcome(6, 0, 0, 0), await engine.Copy([show], [t1, t2]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await engine.Copy([show], [t1, t2]).Completion.WaitAsync(_timeout, Ct));
 
         Assert.NotEmpty(seen);
         Assert.All(seen, Assert.True);
@@ -338,14 +365,14 @@ public sealed class DisconnectScenarios
         var show = MakeShow(src, files: 3);
         await using var engine = Engines.Create(new EngineSetup());
         var a = await engine.AddTargetAsync(usb.Path);
-        await engine.Copy([show], [a]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [a]).Completion.WaitAsync(_timeout, Ct);
         File.WriteAllText(Path.Combine(show, Assertions.SessionMarker), "otra");
 
         var b = await engine.AddTargetAsync(other.Path);
-        await engine.Copy([usb.Path], [b]).Completion.WaitAsync(Timeout, Ct);   // la memoria entera
+        await engine.Copy([usb.Path], [b]).Completion.WaitAsync(_timeout, Ct);   // la memoria entera
         var loose = await engine.Copy([Path.Combine(usb.Path, Assertions.SessionMarker), Path.Combine(show, Assertions.SessionMarker)], [b])
-            .Completion.WaitAsync(Timeout, Ct);
-        await engine.Copy([show], [b]).Completion.WaitAsync(Timeout, Ct);
+            .Completion.WaitAsync(_timeout, Ct);
+        await engine.Copy([show], [b]).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(0, loose.Failed);
         Assert.Equal(await engine.SessionAsync(b), MarkerIn(other.Path));

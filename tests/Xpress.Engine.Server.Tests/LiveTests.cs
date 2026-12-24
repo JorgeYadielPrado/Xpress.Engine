@@ -55,7 +55,10 @@ public sealed class LiveTests
             before = now;
         }
         await server.StopAsync();
-        while (await next) next = live.MoveNextAsync().AsTask();
+        while (await next)
+        {
+            next = live.MoveNextAsync().AsTask();
+        }
 
         static JsonObject WithoutMachine(JsonNode snapshot)
         {
@@ -70,7 +73,10 @@ public sealed class LiveTests
     {
         await using var server = await TestServer.StartAsync();
         JsonNode now;
-        do now = (await server.GetAsync("copy/snapshot")).Body!;
+        do
+        {
+            now = (await server.GetAsync("copy/snapshot")).Body!;
+        }
         while (now["machine"]!["free"] is null && await Task.Delay(50, Ct).ContinueWith(_ => true, Ct));
         Assert.InRange((long)now["machine"]!["free"]!, 0, (long)now["machine"]!["total"]!);
         Assert.True((long)now["machine"]!["process"]! > 0 && (long)now["ramCapacity"]! > 0);

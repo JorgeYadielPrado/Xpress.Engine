@@ -33,7 +33,11 @@ internal sealed class TempDir : IDisposable
     public string Hidden(string relative, long size)
     {
         var full = File(relative, size);
-        if (OperatingSystem.IsWindows()) System.IO.File.SetAttributes(full, FileAttributes.Hidden);
+        if (OperatingSystem.IsWindows())
+        {
+            System.IO.File.SetAttributes(full, FileAttributes.Hidden);
+        }
+
         return full;
     }
 
@@ -41,7 +45,10 @@ internal sealed class TempDir : IDisposable
     {
         for (var attempt = 0; attempt < 20 && Directory.Exists(Path); attempt++)
         {
-            try { Directory.Delete(Path, recursive: true); }
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(50); }
         }
     }
@@ -52,10 +59,10 @@ internal static class Assertions
     /// <summary>La marca de sesión del motor en la raíz de un destino: no es contenido copiado.</summary>
     public const string SessionMarker = ".xpress-session";
 
-    /// <summary>Lo que hay en un destino, sin la marca, con rutas relativas y '/'.</summary>
+    /// <summary>Lo que hay en un destino, sin la marca (tampoco a medio escribir), con rutas relativas y '/'.</summary>
     public static List<string> Files(string root) =>
         Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(f => System.IO.Path.GetFileName(f) != SessionMarker)
+            .Where(f => !System.IO.Path.GetFileName(f).StartsWith(SessionMarker, StringComparison.Ordinal))
             .Select(f => System.IO.Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -66,7 +73,9 @@ internal static class Assertions
         var source = Files(sourceRoot);
         Assert.Equal(source, Files(destinationRoot));
         foreach (var relative in source)
+        {
             SameFile(System.IO.Path.Combine(sourceRoot, relative), System.IO.Path.Combine(destinationRoot, relative));
+        }
     }
 
     public static void SameFile(string expected, string actual)

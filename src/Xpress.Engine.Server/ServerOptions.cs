@@ -1,4 +1,3 @@
-using System.Net;
 using Xpress.Engine.Server.Modules.Copy;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
@@ -8,10 +7,10 @@ namespace Xpress.Engine.Server;
 /// <param name="Port">Dónde escucha, solo en este equipo. 0: uno libre.</param>
 /// <param name="DataFolder">Dónde guarda lo suyo cada módulo.</param>
 /// <param name="Devices">De dónde salen los dispositivos.</param>
-/// <param name="ClientPage">Dónde se abre la página para los clientes, si se enciende: se ve en la red.</param>
 /// <param name="Pipe">Por dónde pide copias la shell; null, no puede.</param>
+/// <param name="ToolsFolder">Dónde están FFmpeg y ffprobe; null, junto al programa o los del sistema.</param>
 /// <param name="ParentId">La app que lo arrancó: si muere de golpe, el servidor se cierra.</param>
-internal sealed record ServerOptions(int Port, string DataFolder, DeviceSource Devices, IPEndPoint ClientPage, string? Pipe = null, int? ParentId = null)
+internal sealed record ServerOptions(int Port, string DataFolder, DeviceSource Devices, string? Pipe = null, int? ParentId = null, string? ToolsFolder = null)
 {
     /// <summary>La carpeta de datos de siempre.</summary>
     private static string DefaultFolder =>
@@ -20,18 +19,22 @@ internal sealed record ServerOptions(int Port, string DataFolder, DeviceSource D
     private static string DefaultPipe => OperatingSystem.IsWindows() ? "Xpress.Engine"
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".xpress", "engine.pipe");
 
-    public CopyModuleOptions ForCopy => new(Path.Combine(DataFolder, "copy"), Devices, ClientPage, Pipe, SlowIo.FromEnvironment());
+    public CopyModuleOptions ForCopy => new(Path.Combine(DataFolder, "copy"), Devices, Pipe, SlowIo.FromEnvironment());
 
-    /// <summary><c>[--port 5199] [--page-port 5202] [--data carpeta] [--parent pid] [--pipe [nombre]]</c></summary>
+    public string IndexFolder => Path.Combine(DataFolder, "index");
+
+    public string ConvertFolder => Path.Combine(DataFolder, "convert");
+
+    /// <summary><c>[--port 5199] [--data carpeta] [--parent pid] [--pipe [nombre]] [--ffmpeg carpeta]</c></summary>
     public static ServerOptions Parse(string[] args)
     {
         return new ServerOptions(
             Number("--port") ?? 5199,
             After("--data") ?? DefaultFolder,
             DeviceSource.System,
-            new IPEndPoint(IPAddress.Any, Number("--page-port") ?? 5202),
             args.Contains("--pipe") ? After("--pipe") ?? DefaultPipe : null,
-            Number("--parent"));
+            Number("--parent"),
+            After("--ffmpeg"));
 
         int? Number(string name) => int.TryParse(After(name), out var number) ? number : null;
 

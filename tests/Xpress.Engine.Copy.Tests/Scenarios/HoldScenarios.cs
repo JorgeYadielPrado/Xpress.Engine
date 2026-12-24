@@ -8,9 +8,9 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class HoldScenarios
 {
-    private const int Chunk = 256 * 1024;
-    private const int Big = 24 * Chunk + 17;
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private const int _chunk = 256 * 1024;
+    private const int _big = 24 * _chunk + 17;
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Cuenta lo que se escribe en cada destino y lo que se lee. Se puede hacer lento o parar.</summary>
@@ -43,16 +43,16 @@ public sealed class HoldScenarios
 
     private static CopyEngine Create(Counted io, long? ram = null, TimeSpan? stall = null) => CopyEngine.Create(new EngineOptions
     {
-        SharedChunk = Chunk,
+        SharedChunk = _chunk,
         StallTimeout = stall ?? TimeSpan.FromSeconds(30),
-        Memory = ram is { } all ? new MemoryOptions { SharedRam = all, ProcessRam = Chunk, ExtraRam = 0 } : new MemoryOptions(),
+        Memory = ram is { } all ? new MemoryOptions { SharedRam = all, ProcessRam = _chunk, ExtraRam = 0 } : new MemoryOptions(),
     }, new EngineServices { Throttle = io, Devices = io });
 
     private static int Partials(string root) => Directory.EnumerateFiles(root, "*.xpart", SearchOption.AllDirectories).Count();
 
     private static async Task UntilAsync(Func<bool> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < limit, "No llegó: " + what);
@@ -71,19 +71,30 @@ public sealed class HoldScenarios
         using var dst = new TempDir("dst");
         var io = new Counted(writeMs: 10);
         await using var engine = Create(io);
-        var target = await engine.AddTargetAsync(dst.Path, new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared, Isolated = new IsolatedRead(Chunk) });
-        var file = src.File("a.mkv", Big);
+        var target = await engine.AddTargetAsync(dst.Path, new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared, Isolated = new IsolatedRead(_chunk) });
+        var file = src.File("a.mkv", _big);
         var job = engine.Copy([file], [target]);
-        await UntilAsync(() => io.Of(target) > 4 * Chunk, "va a medias");
+        await UntilAsync(() => io.Of(target) > 4 * _chunk, "va a medias");
 
         TargetChange? change = null;
-        if (touched) change = await target.ChangeAsync(["otra"], cancel: Ct);
-        else target.Pause();
-        if (!touched) await Task.Delay(100, Ct);
+        if (touched)
+        {
+            change = await target.ChangeAsync(["otra"], cancel: Ct);
+        }
+        else
+        {
+            target.Pause();
+        }
+
+        if (!touched)
+        {
+            await Task.Delay(100, Ct);
+        }
+
         var at = io.Of(target);
         await Task.Delay(1_500, Ct);                               // más que el margen: nadie lo necesita, así que ni se suelta la RAM
         Assert.Equal(at, io.Of(target));
-        Assert.InRange(at, 1, Big - 1);
+        Assert.InRange(at, 1, _big - 1);
         Assert.Equal(1, Partials(dst.Path));
         Assert.Equal(!touched, await target.IsPausedAsync());
         if (touched)
@@ -94,11 +105,18 @@ public sealed class HoldScenarios
             Assert.DoesNotContain(seen.Readers, r => r.State is ReaderState.WaitingTargets or ReaderState.Paused);
         }
 
-        if (change is not null) await change.DisposeAsync();
-        else target.Resume();
-        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        if (change is not null)
+        {
+            await change.DisposeAsync();
+        }
+        else
+        {
+            target.Resume();
+        }
+
+        Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
         Assertions.SameFile(file, Path.Combine(dst.Path, "a.mkv"));
-        Assert.Equal((Big, Big), (io.Of(target), io.Read));        // ni un byte dos veces
+        Assert.Equal((_big, _big), (io.Of(target), io.Read));        // ni un byte dos veces
     }
 
     // Con tan poca RAM que el lector lo espera: los demás acaban. Quien borra conserva su parcial y sigue donde iba; el pausado se corta.
@@ -110,29 +128,57 @@ public sealed class HoldScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        for (var i = 0; i < 3; i++) src.File($"Show/{i}.mkv", Big + i, seed: i);
+        for (var i = 0; i < 3; i++)
+        {
+            src.File($"Show/{i}.mkv", _big + i, seed: i);
+        }
+
         var show = Path.Combine(src.Path, "Show");
         var io = new Counted(writeMs: 3);
-        await using var engine = Create(io, ram: 4 * Chunk);
+        await using var engine = Create(io, ram: 4 * _chunk);
         var (going, stopped) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
         var job = engine.Copy([show], [going, stopped]);
-        await UntilAsync(() => io.Of(stopped) > 4 * Chunk, "va a medias");
+        await UntilAsync(() => io.Of(stopped) > 4 * _chunk, "va a medias");
 
         TargetChange? change = null;
-        if (touched) change = await stopped.ChangeAsync(["otra"], cancel: Ct);
-        else stopped.Pause();
-        var total = 3L * Big + 3;
+        if (touched)
+        {
+            change = await stopped.ChangeAsync(["otra"], cancel: Ct);
+        }
+        else
+        {
+            stopped.Pause();
+        }
+
+        var total = 3L * _big + 3;
         await UntilAsync(() => io.Of(going) == total, "el otro acaba");
         Assert.Equal(touched ? 1 : 0, Partials(b.Path));
-        if (touched) Assert.True((await engine.SnapshotAsync()).Targets.Single(t => t.Id == stopped.Id).ProgressDone > 0);   // la barra no retrocede
+        if (touched)
+        {
+            Assert.True((await engine.SnapshotAsync()).Targets.Single(t => t.Id == stopped.Id).ProgressDone > 0);   // la barra no retrocede
+        }
 
-        if (change is not null) await change.DisposeAsync();
-        else stopped.Resume();
-        Assert.Equal(6, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        if (change is not null)
+        {
+            await change.DisposeAsync();
+        }
+        else
+        {
+            stopped.Resume();
+        }
+
+        Assert.Equal(6, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
         Assertions.NoPartials(b.Path);
-        if (touched) Assert.Equal(total, io.Of(stopped));
-        else Assert.True(io.Of(stopped) > total);
+        if (touched)
+        {
+            Assert.Equal(total, io.Of(stopped));
+        }
+        else
+        {
+            Assert.True(io.Of(stopped) > total);
+        }
+
         await UntilAsync(() => engine.SnapshotAsync().GetAwaiter().GetResult().RamInUse == 0, "la RAM vuelve");
     }
 
@@ -145,25 +191,28 @@ public sealed class HoldScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        var (file, other) = (src.File("a.mkv", Big), src.File("b.mkv", Big, seed: 1));
+        var (file, other) = (src.File("a.mkv", _big), src.File("b.mkv", _big, seed: 1));
         var io = new Counted(writeMs: 3);
-        await using var engine = Create(io, ram: 4 * Chunk);
+        await using var engine = Create(io, ram: 4 * _chunk);
         var (stopped, going) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
         var job = engine.Copy([file], [stopped]);
-        await UntilAsync(() => io.Of(stopped) > 4 * Chunk, "va a medias");
+        await UntilAsync(() => io.Of(stopped) > 4 * _chunk, "va a medias");
         stopped.Pause();
         await Task.Delay(1_500, Ct);                               // más que el margen
         Assert.Equal(1, Partials(a.Path));
 
         if (someone)
         {
-            Assert.Equal(1, (await engine.Copy([other], [going]).Completion.WaitAsync(Timeout, Ct)).Completed);
+            Assert.Equal(1, (await engine.Copy([other], [going]).Completion.WaitAsync(_timeout, Ct)).Completed);
             Assert.Equal(0, Partials(a.Path));
         }
         stopped.Resume();
-        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
         Assertions.SameFile(file, Path.Combine(a.Path, "a.mkv"));
-        if (!someone) Assert.Equal((Big, Big), (io.Of(stopped), io.Read));   // ni un byte dos veces
+        if (!someone)
+        {
+            Assert.Equal((_big, _big), (io.Of(stopped), io.Read));   // ni un byte dos veces
+        }
     }
 
     // Con el parcial esperando pasa de todo: se cancela, se cierra el motor, cambia el origen, o se va el disco.
@@ -177,14 +226,14 @@ public sealed class HoldScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        var file = src.File("a.mkv", Big);
+        var file = src.File("a.mkv", _big);
         var io = new Counted(writeMs: 3);
-        var engine = Create(io, ram: 4 * Chunk);
+        var engine = Create(io, ram: 4 * _chunk);
         try
         {
             var (going, stopped) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
             var job = engine.Copy([file], [going, stopped], new CopyOptions { RetryDelays = [TimeSpan.FromMilliseconds(10)] });
-            await UntilAsync(() => io.Of(stopped) > 4 * Chunk, "va a medias");
+            await UntilAsync(() => io.Of(stopped) > 4 * _chunk, "va a medias");
             var change = await stopped.ChangeAsync(["otra"], cancel: Ct);
             await UntilAsync(() => File.Exists(Path.Combine(a.Path, "a.mkv")), "el otro acaba");
             Assert.Equal(1, Partials(b.Path));
@@ -192,16 +241,16 @@ public sealed class HoldScenarios
             {
                 case "cancelar":
                     stopped.Cancel();
-                    Assert.Equal((1, 1), await job.Completion.WaitAsync(Timeout, Ct) is var r ? (r.Completed, r.Cancelled) : default);
+                    Assert.Equal((1, 1), await job.Completion.WaitAsync(_timeout, Ct) is var r ? (r.Completed, r.Cancelled) : default);
                     Assertions.NoPartials(b.Path);
                     return;
                 case "cerrar":
-                    await engine.DisposeAsync().AsTask().WaitAsync(Timeout, Ct);
+                    await engine.DisposeAsync().AsTask().WaitAsync(_timeout, Ct);
                     Assert.Equal(1, (await job.Completion).Cancelled);
                     Assertions.NoPartials(b.Path);
                     return;
                 case "origen":
-                    src.File("a.mkv", Big + 1_000, seed: 9);
+                    src.File("a.mkv", _big + 1_000, seed: 9);
                     break;
                 case "disco":
                     io.Away = b.Path;
@@ -211,7 +260,7 @@ public sealed class HoldScenarios
                     break;
             }
             await change.DisposeAsync();
-            Assert.Equal(2, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+            Assert.Equal(2, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
             Assertions.SameFile(file, Path.Combine(b.Path, "a.mkv"));
             Assertions.NoPartials(b.Path);
         }
@@ -228,12 +277,20 @@ public sealed class HoldScenarios
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        for (var i = 0; i < 6; i++) src.File($"Show/{i}.mkv", Big + i, seed: i);
-        for (var i = 0; i < 300; i++) src.File($"Old/{i:000}.bin", 100, seed: i);
+        for (var i = 0; i < 6; i++)
+        {
+            src.File($"Show/{i}.mkv", _big + i, seed: i);
+        }
+
+        for (var i = 0; i < 300; i++)
+        {
+            src.File($"Old/{i:000}.bin", 100, seed: i);
+        }
+
         var io = new Counted(writeMs: 2);
         await using var engine = Create(io);
         var (one, two) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
-        await engine.Copy([Path.Combine(src.Path, "Old")], [one, two]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(src.Path, "Old")], [one, two]).Completion.WaitAsync(_timeout, Ct);
         var (read, first) = (io.Read, io.Of(one));
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [one, two]);
         var more = new List<CopyJob>();
@@ -242,9 +299,13 @@ public sealed class HoldScenarios
             await Task.Delay(60, Ct);
             more.Add(engine.Copy([Path.Combine(src.Path, "Old")], [i % 2 == 0 ? one : two]));   // ya están: solo se comprueba
         }
-        Assert.Equal(12, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
-        foreach (var again in more) Assert.Equal(300, (await again.Completion.WaitAsync(Timeout, Ct)).Skipped);
-        var total = 6L * Big + 15;
+        Assert.Equal(12, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
+        foreach (var again in more)
+        {
+            Assert.Equal(300, (await again.Completion.WaitAsync(_timeout, Ct)).Skipped);
+        }
+
+        var total = 6L * _big + 15;
         Assert.Equal((total, total), (io.Of(one) - first, io.Read - read));
         Assert.DoesNotContain((await engine.SnapshotAsync()).Targets, t => t.IsPaused);
     }
@@ -260,16 +321,24 @@ public sealed class HoldScenarios
         var io = new Counted(writeMs: 1);
         await using var engine = Create(io, stall: hangs ? TimeSpan.FromMilliseconds(500) : null);
         var target = await engine.AddTargetAsync(dst.Path);
-        var job = engine.Copy([src.File("a.mkv", Big)], [target]);
-        await UntilAsync(() => io.Of(target) > 2 * Chunk, "va a medias");
+        var job = engine.Copy([src.File("a.mkv", _big)], [target]);
+        await UntilAsync(() => io.Of(target) > 2 * _chunk, "va a medias");
         var stuck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         io.Stuck = stuck.Task;
         await Task.Delay(50, Ct);
         var change = target.ChangeAsync(["otra"], cancel: Ct);
         await Task.Delay(150, Ct);
         Assert.False(change.IsCompleted);
-        if (!hangs) stuck.SetResult();
-        await using (await change.WaitAsync(TimeSpan.FromSeconds(5), Ct)) stuck.TrySetResult();
-        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        if (!hangs)
+        {
+            stuck.SetResult();
+        }
+
+        await using (await change.WaitAsync(TimeSpan.FromSeconds(5), Ct))
+        {
+            stuck.TrySetResult();
+        }
+
+        Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
     }
 }

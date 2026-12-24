@@ -21,9 +21,9 @@ internal sealed class LinuxPlatform : IPlatform
     public SafeFileHandle Create(string path, long length, WriteMode mode) => mode == WriteMode.Unbuffered ? LinuxDirect.Create(path)
         : File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
 
-    private const int Einval = 22;
+    private const int _einval = 22;
 
-    public bool IsUnbufferedRejected(int hresult) => hresult == Einval;
+    public bool IsUnbufferedRejected(int hresult) => hresult == _einval;
 
     public void Flush(SafeFileHandle handle) => RandomAccess.FlushToDisk(handle);
 
@@ -56,7 +56,11 @@ internal sealed class LinuxPlatform : IPlatform
         {
             foreach (var line in File.ReadLines("/proc/meminfo"))
             {
-                if (!line.StartsWith("MemAvailable:", StringComparison.Ordinal)) continue;
+                if (!line.StartsWith("MemAvailable:", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 return parts.Length >= 2 && long.TryParse(parts[1], out var kb) ? kb * 1024 : null;
             }
@@ -71,9 +75,9 @@ internal sealed class LinuxPlatform : IPlatform
     public ReasonCode? PermanentError(int hresult) => UnixErrors.Permanent(hresult);
 
     // ENETDOWN, ENETUNREACH, ENETRESET, ECONNRESET, ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ESTALE.
-    private static readonly HashSet<int> Network = [100, 101, 102, 104, 110, 112, 113, 116];
+    private static readonly HashSet<int> _network = [100, 101, 102, 104, 110, 112, 113, 116];
 
-    public bool IsNetworkError(int hresult) => Network.Contains(hresult);
+    public bool IsNetworkError(int hresult) => _network.Contains(hresult);
 
     public void Hide(string path)
     {

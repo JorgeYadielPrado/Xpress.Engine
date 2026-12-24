@@ -17,15 +17,51 @@ internal sealed class EngineUnderTest : IEngineUnderTest
             Devices = setup.Unplugged is null && setup.FreeSpace is null ? null : new Simulated(setup.Unplugged ?? (_ => false), setup.FreeSpace ?? Disks.Presence.FreeSpace),
         };
         var options = new EngineOptions { CopyEmptyFiles = setup.CopyEmptyFiles };
-        if (setup.SharedChunk is { } chunk) options = options with { SharedChunk = chunk };
-        if (setup.PlanBatch is { } batch) options = options with { PlanBatch = batch };
-        if (setup.StallTimeout is { } stall) options = options with { StallTimeout = stall };
-        if (setup.SourceProbeEvery is { } every) options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
-        if (setup.SlowAfter is { } slow) options = options with { Timings = options.Timings with { SlowAfter = slow } };
-        if (setup.DeviceProbeWindow is { } window) options = options with { Timings = options.Timings with { DeviceProbeWindow = window } };
-        if (setup.JournalPath is { } journal) options = options with { JournalPath = journal, Timings = options.Timings with { JournalDelay = TimeSpan.FromMilliseconds(1) } };
-        if (setup.HistoryDir is { } history) options = options with { HistoryDir = history };
-        if (setup.FreeSpaceInterval is { } interval) options = options with { Timings = options.Timings with { FreeSpaceInterval = interval } };
+        if (setup.SharedChunk is { } chunk)
+        {
+            options = options with { SharedChunk = chunk };
+        }
+
+        if (setup.PlanBatch is { } batch)
+        {
+            options = options with { PlanBatch = batch };
+        }
+
+        if (setup.StallTimeout is { } stall)
+        {
+            options = options with { StallTimeout = stall };
+        }
+
+        if (setup.SourceProbeEvery is { } every)
+        {
+            options = options with { Timings = options.Timings with { SourceProbeEvery = every } };
+        }
+
+        if (setup.SlowAfter is { } slow)
+        {
+            options = options with { Timings = options.Timings with { SlowAfter = slow } };
+        }
+
+        if (setup.DeviceProbeWindow is { } window)
+        {
+            options = options with { Timings = options.Timings with { DeviceProbeWindow = window } };
+        }
+
+        if (setup.JournalPath is { } journal)
+        {
+            options = options with { JournalPath = journal, Timings = options.Timings with { JournalDelay = TimeSpan.FromMilliseconds(1) } };
+        }
+
+        if (setup.HistoryDir is { } history)
+        {
+            options = options with { HistoryDir = history };
+        }
+
+        if (setup.FreeSpaceInterval is { } interval)
+        {
+            options = options with { Timings = options.Timings with { FreeSpaceInterval = interval } };
+        }
+
         if (setup.Memory is { } m)
         {
             options = options with
@@ -51,26 +87,42 @@ internal sealed class EngineUnderTest : IEngineUnderTest
 
     public IReadOnlyList<Observed> Seen
     {
-        get { lock (_started) return [.. _seen]; }
+        get
+        {
+            lock (_started)
+            {
+                return [.. _seen];
+            }
+        }
     }
     private readonly Task _watching;
 
     public IReadOnlyList<string> Started
     {
-        get { lock (_started) return [.. _started]; }
+        get
+        {
+            lock (_started)
+            {
+                return [.. _started];
+            }
+        }
     }
 
     /// <summary>Se suscribe al momento (antes del primer await) y anota cada fichero que empieza.</summary>
     private async Task WatchAsync()
     {
         await foreach (var e in _engine.Events.ConfigureAwait(false))
-                        {
-                lock (_started)
+        {
+            lock (_started)
+            {
+                if (e is FileStarted s)
                 {
-                    if (e is FileStarted s) _started.Add(s.Transfer.DestinationPath);
-                    _seen.Add(Job.Observe(e));
+                    _started.Add(s.Transfer.DestinationPath);
                 }
+
+                _seen.Add(Job.Observe(e));
             }
+        }
     }
 
     public async Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target) =>
@@ -145,8 +197,16 @@ internal sealed class EngineUnderTest : IEngineUnderTest
             AutoRequeueNoRoom = !setup.ManualNoRoom,
             WriteMode = setup.Unbuffered ? WriteMode.Unbuffered : WriteMode.Buffered,
         };
-        if (setup.IsolatedRead is { } own) config = config with { Isolated = new IsolatedRead(own.Chunk, own.Ram) };
-        if (setup.SmallFileLimit is { } limit) config = config with { SmallFileLimit = limit };
+        if (setup.IsolatedRead is { } own)
+        {
+            config = config with { Isolated = new IsolatedRead(own.Chunk, own.Ram) };
+        }
+
+        if (setup.SmallFileLimit is { } limit)
+        {
+            config = config with { SmallFileLimit = limit };
+        }
+
         var identity = setup.Identity is { } pairs ? DeviceIdentity.Of([.. pairs.Select(p => (p.Key, (string?)p.Value))]) : DeviceIdentity.Empty;
         var id = await _engine.AddTargetAsync(root, config, new DeviceData { Identity = identity });
         _roots[id.Id] = root;
@@ -195,14 +255,41 @@ internal sealed class EngineUnderTest : IEngineUnderTest
         var options = new CopyOptions { OnlyFiles = setup.OnlyFiles };
         options = options with { Mode = (CopyMode)(int)setup.Mode };
         options = options with { Repeats = (RepeatedFiles)(int)setup.Repeats, Conflicts = (PathConflicts)(int)setup.Conflicts };
-        if (setup.SkipIdentical is { } skip) options = options with { SkipIdentical = skip };
-        if (setup.Move) options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
-        if (setup.Retries is { } retries) options = options with { Retries = retries };
-        if (setup.RetryDelays is { } delays) options = options with { RetryDelays = delays };
-        if (setup.Layout is { } layout) options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
-        if (setup.Within is { } within) options = options with { Structure = options.Structure.Within(within) };
+        if (setup.SkipIdentical is { } skip)
+        {
+            options = options with { SkipIdentical = skip };
+        }
+
+        if (setup.Move)
+        {
+            options = options with { Move = new MoveOptions { Removal = setup.Recycle ? SourceRemoval.Recycle : SourceRemoval.Delete } };
+        }
+
+        if (setup.Retries is { } retries)
+        {
+            options = options with { Retries = retries };
+        }
+
+        if (setup.RetryDelays is { } delays)
+        {
+            options = options with { RetryDelays = delays };
+        }
+
+        if (setup.Layout is { } layout)
+        {
+            options = options with { Structure = StructureOf(layout, setup.CustomFolder) };
+        }
+
+        if (setup.Within is { } within)
+        {
+            options = options with { Structure = options.Structure.Within(within) };
+        }
+
         if (setup.PerTarget is { } per)
+        {
             options = options with { StructureOf = t => per.TryGetValue(ids.FindIndex(i => i.Id == t), out var s) ? StructureOf(s.Layout, s.Custom) : null };
+        }
+
         return options;
     }
 
@@ -233,8 +320,15 @@ internal sealed class EngineUnderTest : IEngineUnderTest
     private async Task NoteRootsAsync()
     {
         foreach (var target in (await _engine.SessionAsync())?.Targets ?? [])
+        {
             foreach (var t in await _engine.TargetsAsync())
-                if (await t.SessionAsync() == target.Session) _roots[t.Id] = target.Root;
+            {
+                if (await t.SessionAsync() == target.Session)
+                {
+                    _roots[t.Id] = target.Root;
+                }
+            }
+        }
     }
 
     public async Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup)

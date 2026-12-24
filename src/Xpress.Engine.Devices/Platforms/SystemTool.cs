@@ -23,8 +23,14 @@ internal static class SystemTool
         // Se leen a la vez que corre: si se llenara la tubería, no acabaría nunca.
         var (output, error) = (process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
         if (process.WaitForExit(limit) && Task.WaitAll([output, error], Math.Max(1, (int)(until - Environment.TickCount64))))
+        {
             return new(process.ExitCode == 0, false, output.Result, error.Result);
-        try { process.Kill(entireProcessTree: true); }
+        }
+
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return ToolAnswer.Late; }   // ya acabó, o no se deja
         return ToolAnswer.Late;
     }

@@ -1,7 +1,7 @@
 using Xpress.Engine.Copy;
 using Xpress.Engine.Devices;
-using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Explorer.Devices;
 
 namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 

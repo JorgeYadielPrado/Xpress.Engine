@@ -1,6 +1,6 @@
 using Xpress.Engine.Explorer;
-using Xpress.Engine.Server.Modules.Copy.Shared.Explorer;
 using Xpress.Engine.Server.Modules.Copy.Shared;
+using Xpress.Engine.Server.Modules.Copy.Shared.Explorer;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -30,7 +30,11 @@ internal sealed class ListFolder : IEndpoint
     {
         var options = new ViewOptions { Sort = query.Sort, Descending = query.Descending, Hidden = query.Hidden, Skipped = query.Skipped, Filter = query.Filter };
         var seen = query.Remembered ? await explorer.RememberedAsync(query.Path, options) : await explorer.ListAsync(query.Path, options);
-        if (seen is null) return errors.FolderNotRemembered;
+        if (seen is null)
+        {
+            return errors.FolderNotRemembered;
+        }
+
         return new Response(seen.Folder, explorer.ParentOf(seen.Folder), EntryView.Of(seen.Entries), seen.Space?.Free, seen.Space?.Total, seen.SkippedCount, seen.FromMemory);
     }
 }

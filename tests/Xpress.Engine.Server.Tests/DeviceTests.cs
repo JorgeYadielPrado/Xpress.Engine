@@ -63,6 +63,26 @@ public sealed class DeviceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_program_leaves_a_text_on_a_device_and_reads_it_back()
+    {
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path).Plug(_disk.Path, DeviceKind.Boot, system: true).Source);
+        var target = (int)(await UntilAsync(server, d => d.Any(x => x!["target"] is not null)))
+            .First(d => d!["target"] is not null)!["target"]!;
+        var note = $"copy/devices/note?id={Path.GetFileName(_usb.Path)}";
+
+        Assert.Null((await server.GetAsync(note)).Body!["note"]);
+        Assert.Equal(200, (await server.PutAsync(note, new { note = "de Marta" })).Status);
+        await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { _src.File("a.bin", 5) }, targets = new[] { target } })).Body!["id"]!);
+
+        var read = (await server.GetAsync(note)).Body!;
+        Assert.Equal("de Marta", (string)read["note"]!);
+        Assert.NotNull(read["session"]);
+        Assert.Equal(400, (await server.PutAsync(note, new { note = new string('x', 40_000) })).Status);
+        Assert.Equal(409, (await server.PutAsync($"copy/devices/note?id={Path.GetFileName(_disk.Path)}", new { note = "x" })).Status);
+        Assert.Equal(404, (await server.GetAsync("copy/devices/note?id=otro")).Status);
+    }
+
+    [Fact]
     public async Task The_one_of_the_computer_is_seen_but_is_not_a_target()
     {
         await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_disk.Path, DeviceKind.Boot, system: true).Plug(_usb.Path).Source);
@@ -115,7 +135,9 @@ public sealed class DeviceTests : IDisposable
         async Task SeenAsync(Func<JsonArray, bool> ready)
         {
             for (var limit = DateTime.UtcNow.AddSeconds(15); !ready((await server.GetAsync("copy/targets")).Body!.AsArray()); await Task.Delay(20, TestContext.Current.CancellationToken))
+            {
                 Assert.True(DateTime.UtcNow < limit, "no llegó");
+            }
         }
     }
 
@@ -146,7 +168,13 @@ public sealed class DeviceTests : IDisposable
     private static async Task<JsonArray> UntilAsync(TestServer server, Func<JsonArray, bool> ready)
     {
         for (var limit = DateTime.UtcNow.AddSeconds(15); DateTime.UtcNow < limit; await Task.Delay(20, TestContext.Current.CancellationToken))
-            if ((await server.GetAsync("copy/devices")).Body!.AsArray() is { Count: > 0 } devices && ready(devices)) return devices;
+        {
+            if ((await server.GetAsync("copy/devices")).Body!.AsArray() is { Count: > 0 } devices && ready(devices))
+            {
+                return devices;
+            }
+        }
+
         throw new TimeoutException();
     }
 

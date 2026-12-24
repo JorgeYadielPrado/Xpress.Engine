@@ -23,7 +23,10 @@ internal sealed class WorkListFeature(TargetRegistry targets)
         routes.Fact<TransferStarted>((f, _) => Set(f.Transfer, WorkState.Copying));
         routes.Fact<TransferRequeued>((f, _) =>
         {
-            if (f.From == 0) Set(f.Transfer, WorkState.Queued);   // si no, está a medias
+            if (f.From == 0)
+            {
+                Set(f.Transfer, WorkState.Queued);   // si no, está a medias
+            }
         });
         routes.Fact<AttemptFailed>((f, _) => Set(f.Transfer, WorkState.Queued));   // espera su reintento
         routes.Fact<TransferEnded>(OnEnded);
@@ -37,19 +40,45 @@ internal sealed class WorkListFeature(TargetRegistry targets)
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var (id, work) in _targets)
-                if (work.IsReordered) f.Draft.Of(id).Order = [.. work.Rows.Select(r => r.Relative)];
+            {
+                if (work.IsReordered)
+                {
+                    f.Draft.Of(id).Order = [.. work.Rows.Select(r => r.Relative)];
+                }
+            }
         });
         routes.Request<RemoveFromWork, int>(OnRemove);
         routes.Fact<DeliveredChanged>((f, _) =>
         {
-            if (!_targets.TryGetValue(f.Target, out var work)) return;
-            foreach (var file in f.Gone) Gone(work, file.Path);
-            foreach (var move in f.Moved.Where(m => Gone(work, m.From)).ToList()) Arrive(work, move.To, move.Length);
+            if (!_targets.TryGetValue(f.Target, out var work))
+            {
+                return;
+            }
+
+            foreach (var file in f.Gone)
+            {
+                Gone(work, file.Path);
+            }
+
+            foreach (var move in f.Moved.Where(m => Gone(work, m.From)).ToList())
+            {
+                Arrive(work, move.To, move.Length);
+            }
         });
         routes.Fact<NoRoomDropped>((f, _) =>
         {
-            if (!_targets.TryGetValue(f.Target, out var work)) return;
-            foreach (var id in f.Ids) if (work.ById.TryGetValue(id, out var node)) work.Remove(node);
+            if (!_targets.TryGetValue(f.Target, out var work))
+            {
+                return;
+            }
+
+            foreach (var id in f.Ids)
+            {
+                if (work.ById.TryGetValue(id, out var node))
+                {
+                    work.Remove(node);
+                }
+            }
         });
     }
 
@@ -59,7 +88,7 @@ internal sealed class WorkListFeature(TargetRegistry targets)
         {
             var info = queued.Transfer;
             var work = Of(info.TargetId);
-            var row = new WorkRow(info.Id, queued.Relative, info.Length);
+            var row = new WorkRow(info.Id, queued.Relative, info.Length, info.SourcePath);
             LinkedListNode<WorkRow> node;
             if (work.ByPath.TryGetValue(queued.Relative, out var latest))
             {
@@ -88,7 +117,9 @@ internal sealed class WorkListFeature(TargetRegistry targets)
     private void Set(TransferInfo info, WorkState state)
     {
         if (_targets.TryGetValue(info.TargetId, out var work) && work.ById.TryGetValue(info.Id, out var node))
+        {
             node.Value.State = state;
+        }
     }
 
     private void OnEnded(TransferEnded fact, Turn turn)
@@ -98,9 +129,19 @@ internal sealed class WorkListFeature(TargetRegistry targets)
         if (!work.ById.TryGetValue(fact.Transfer.Id, out var node))
         {
             // Lo que ya estaba al planificar no llegó a la cola: entra en la lista como lo que hay.
-            if (arrived) Arrive(work, fact.Relative, fact.Transfer.Length);
-            else if (fact.Ending == Ending.NoRoom) Outside(work, fact, WorkState.NoRoom);
-            else if (fact.Ending == Ending.Failed) Outside(work, fact, WorkState.Failed);   // de una sesión guardada
+            if (arrived)
+            {
+                Arrive(work, fact.Relative, fact.Transfer.Length);
+            }
+            else if (fact.Ending == Ending.NoRoom)
+            {
+                Outside(work, fact, WorkState.NoRoom);
+            }
+            else if (fact.Ending == Ending.Failed)
+            {
+                Outside(work, fact, WorkState.Failed);   // de una sesión guardada
+            }
+
             return;
         }
         var row = node.Value;
@@ -114,7 +155,11 @@ internal sealed class WorkListFeature(TargetRegistry targets)
                 work.ById.Remove(row.Id);
                 row.State = WorkState.Done;
                 row.First = false;
-                if (row.Replaces is { List: not null } before) work.Rows.Remove(before);
+                if (row.Replaces is { List: not null } before)
+                {
+                    work.Rows.Remove(before);
+                }
+
                 row.Replaces = null;
                 break;
             default:
@@ -127,15 +172,25 @@ internal sealed class WorkListFeature(TargetRegistry targets)
     /// <summary>No está en cola pero sale en la lista (no cabe, o ya venía fallido): una vez por ruta, manda lo último.</summary>
     private static void Outside(TargetRows work, TransferEnded fact, WorkState state)
     {
-        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length) { State = state, Code = fact.Code, Detail = fact.Detail };
+        var row = new WorkRow(fact.Transfer.Id, fact.Relative, fact.Transfer.Length, fact.Transfer.SourcePath) { State = state, Code = fact.Code, Detail = fact.Detail };
         LinkedListNode<WorkRow> node;
         if (work.ByPath.TryGetValue(fact.Relative, out var latest))
         {
             node = work.Rows.AddAfter(latest, row);
-            if (latest.Value.State is WorkState.NoRoom or WorkState.Failed) work.Remove(latest);
-            else row.Replaces = latest.Value.State == WorkState.Done ? latest : latest.Value.Replaces;
+            if (latest.Value.State is WorkState.NoRoom or WorkState.Failed)
+            {
+                work.Remove(latest);
+            }
+            else
+            {
+                row.Replaces = latest.Value.State == WorkState.Done ? latest : latest.Value.Replaces;
+            }
         }
-        else node = work.Rows.AddLast(row);
+        else
+        {
+            node = work.Rows.AddLast(row);
+        }
+
         work.ById[row.Id] = node;
         work.ByPath[fact.Relative] = node;
     }
@@ -143,9 +198,21 @@ internal sealed class WorkListFeature(TargetRegistry targets)
     /// <summary>Lo entregado en esa ruta ya no está en el destino. Contesta si salía en la lista.</summary>
     private static bool Gone(TargetRows work, string relative)
     {
-        if (!work.ByPath.TryGetValue(relative, out var node)) return false;
-        if (node.Value.State != WorkState.Done) node = node.Value.Replaces;   // vuelve a copiarse: solo sale lo que había
-        if (node is not { List: not null }) return false;
+        if (!work.ByPath.TryGetValue(relative, out var node))
+        {
+            return false;
+        }
+
+        if (node.Value.State != WorkState.Done)
+        {
+            node = node.Value.Replaces;   // vuelve a copiarse: solo sale lo que había
+        }
+
+        if (node is not { List: not null })
+        {
+            return false;
+        }
+
         work.Remove(node);
         return true;
     }
@@ -165,18 +232,24 @@ internal sealed class WorkListFeature(TargetRegistry targets)
                 return;
             }
         }
-        var row = new WorkRow(default, relative, length) { State = WorkState.Done };
+        var row = new WorkRow(default, relative, length, null) { State = WorkState.Done };
         work.ByPath[relative] = work.Rows.AddLast(row);
     }
 
     private bool OnCopyFirst(CopyFirst request, Turn turn)
     {
         if (!_targets.TryGetValue(request.Target, out var work) || !work.ById.TryGetValue(request.Id, out var node)
-            || node.Value.State != WorkState.Queued) return false;
+            || node.Value.State != WorkState.Queued)
+        {
+            return false;
+        }
         // Delante del primero que espera sin haberse pedido primero: detrás de lo movido antes.
         var before = work.Rows.First;
         while (before is not null && (before == node || before.Value.State != WorkState.Queued || before.Value.First))
+        {
             before = before.Next;
+        }
+
         if (before is not null)
         {
             work.Rows.Remove(node);
@@ -189,22 +262,44 @@ internal sealed class WorkListFeature(TargetRegistry targets)
 
     private bool OnMove(MoveInWork request, Turn turn)
     {
-        if (targets.Find(request.Target) is not { Config.Read: ReadMode.Isolated } || !_targets.TryGetValue(request.Target, out var work)) return false;
+        if (targets.Find(request.Target) is not { Config.Read: ReadMode.Isolated } || !_targets.TryGetValue(request.Target, out var work))
+        {
+            return false;
+        }
+
         LinkedListNode<WorkRow>? InLine(TransferId id) => work.ById.TryGetValue(id, out var node) && node.Value.State == WorkState.Queued ? node : null;
         var moved = request.Ids.Distinct().Select(InLine).OfType<LinkedListNode<WorkRow>>().ToList();
         LinkedListNode<WorkRow>? before = null;
         if (request.Before is { } id)
         {
             before = InLine(id);
-            if (before is null) return false;   // ya empezó: ahí no se puede poner nada delante
-            while (before is not null && moved.Contains(before)) before = before.Next;
+            if (before is null)
+            {
+                return false;   // ya empezó: ahí no se puede poner nada delante
+            }
+
+            while (before is not null && moved.Contains(before))
+            {
+                before = before.Next;
+            }
         }
-        if (moved.Count == 0) return false;
+        if (moved.Count == 0)
+        {
+            return false;
+        }
+
         foreach (var node in moved)
         {
             work.Rows.Remove(node);
-            if (before is null) work.Rows.AddLast(node);
-            else work.Rows.AddBefore(before, node);
+            if (before is null)
+            {
+                work.Rows.AddLast(node);
+            }
+            else
+            {
+                work.Rows.AddBefore(before, node);
+            }
+
             node.Value.First = false;
         }
         work.IsReordered = true;
@@ -214,23 +309,39 @@ internal sealed class WorkListFeature(TargetRegistry targets)
 
     private int OnRemove(RemoveFromWork request, Turn turn)
     {
-        if (!_targets.TryGetValue(request.Target, out var work)) return 0;
+        if (!_targets.TryGetValue(request.Target, out var work))
+        {
+            return 0;
+        }
+
         var removed = 0;
         List<TransferId> gone = [];
         foreach (var id in request.Ids.Distinct())
         {
-            if (id == default || !work.ById.TryGetValue(id, out var node)) continue;
+            if (id == default || !work.ById.TryGetValue(id, out var node))
+            {
+                continue;
+            }
+
             gone.Add(id);
             work.Remove(node);
             removed++;
         }
-        if (gone.Count > 0) turn.Publish(new WorkRemoved(gone));
+        if (gone.Count > 0)
+        {
+            turn.Publish(new WorkRemoved(gone));
+        }
+
         return removed;
     }
 
     private TargetRows Of(TargetId target)
     {
-        if (!_targets.TryGetValue(target, out var work)) _targets[target] = work = new TargetRows();
+        if (!_targets.TryGetValue(target, out var work))
+        {
+            _targets[target] = work = new TargetRows();
+        }
+
         return work;
     }
 }

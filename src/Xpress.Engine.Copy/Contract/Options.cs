@@ -1,5 +1,5 @@
-using System.Text.Json.Serialization;
 using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace Xpress.Engine.Copy;
 
@@ -21,7 +21,10 @@ internal sealed record EngineOptions
         init
         {
             if (value is < 64 * 1024 or > 64 * 1024 * 1024)
+            {
                 throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SharedChunk), m), TextKey.SharedChunkOutOfRange);
+            }
+
             _sharedChunk = value;
         }
     }
@@ -38,7 +41,11 @@ internal sealed record EngineOptions
         get => _stallTimeout;
         init
         {
-            if (value <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(StallTimeout), m), TextKey.StallTimeoutPositive);
+            if (value <= TimeSpan.Zero)
+            {
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(StallTimeout), m), TextKey.StallTimeoutPositive);
+            }
+
             _stallTimeout = value;
         }
     }
@@ -56,7 +63,11 @@ internal sealed record EngineOptions
         get => _planBatch;
         init
         {
-            if (value is <= 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(PlanBatch), m), TextKey.PlanBatchPositive);
+            if (value is <= 0)
+            {
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(PlanBatch), m), TextKey.PlanBatchPositive);
+            }
+
             _planBatch = value;
         }
     }
@@ -71,7 +82,11 @@ internal sealed record EngineOptions
         get => _markerValidity;
         init
         {
-            if (value <= TimeSpan.Zero) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SessionMarkerValidity), m), TextKey.SessionMarkerValidityPositive);
+            if (value <= TimeSpan.Zero)
+            {
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(SessionMarkerValidity), m), TextKey.SessionMarkerValidityPositive);
+            }
+
             _markerValidity = value;
         }
     }
@@ -185,9 +200,16 @@ internal sealed record Structure
     public Structure(StructureMode mode, string? customFolder = null)
     {
         Mode = mode;
-        if (mode != StructureMode.CustomFolder) return;
+        if (mode != StructureMode.CustomFolder)
+        {
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(customFolder))
+        {
             throw Texts.Error(m => new ArgumentException(m, nameof(customFolder)), TextKey.CustomFolderMissing);
+        }
+
         CustomFolder = CheckFolder(customFolder);
     }
 
@@ -217,7 +239,10 @@ internal sealed record Structure
         var parts = trimmed.TrimEnd('/', '\\').Split('/', '\\');
         if (Path.IsPathRooted(trimmed) || trimmed.StartsWith('/') || trimmed.StartsWith('\\')
             || parts.Any(p => p is ".." or "." or "" || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+        {
             throw Texts.Error(m => new ArgumentException(m, nameof(folder)), TextKey.InvalidFolderName, folder);
+        }
+
         return string.Join(Path.DirectorySeparatorChar, parts);
     }
 }
@@ -267,7 +292,11 @@ internal sealed record CopyOptions
         get => _retries;
         init
         {
-            if (value < 0) throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(Retries), m), TextKey.RetriesNegative);
+            if (value < 0)
+            {
+                throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(Retries), m), TextKey.RetriesNegative);
+            }
+
             _retries = value;
         }
     }
@@ -282,7 +311,10 @@ internal sealed record CopyOptions
         init
         {
             if (value is null || value.Any(d => d < TimeSpan.Zero))
+            {
                 throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(RetryDelays), m), TextKey.RetryDelaysNegative);
+            }
+
             _retryDelays = [.. value];
         }
     }

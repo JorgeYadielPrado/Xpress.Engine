@@ -80,7 +80,11 @@ internal sealed class Lane(LaneSpec spec, TargetLine line, CancellationToken tok
     public void Close(DateTime sourceStamp, Exception? failure)
     {
         SourceStamp = sourceStamp;
-        if (failure is not null && _source.TrySetException(failure)) _ = _source.Task.Exception;   // quizá ya nadie lo mira
+        if (failure is not null && _source.TrySetException(failure))
+        {
+            _ = _source.Task.Exception;   // quizá ya nadie lo mira
+        }
+
         _channel.Writer.TryComplete(failure);
     }
 
@@ -95,12 +99,18 @@ internal sealed class Lane(LaneSpec spec, TargetLine line, CancellationToken tok
         line.Ram.Recheck();
         try
         {
-            await foreach (var block in _channel.Reader.ReadAllAsync().ConfigureAwait(false)) Release(block);
+            await foreach (var block in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                Release(block);
+            }
         }
         catch (Exception)
         {
             // El lector cerró con su fallo, sea el que sea (ya lo contó él): solo falta soltar lo que quede.
-            while (_channel.Reader.TryRead(out var block)) Release(block);
+            while (_channel.Reader.TryRead(out var block))
+            {
+                Release(block);
+            }
         }
     }
 }

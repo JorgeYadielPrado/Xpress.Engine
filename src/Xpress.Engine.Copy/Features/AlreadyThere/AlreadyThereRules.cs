@@ -29,12 +29,29 @@ internal static class AlreadyThereRules
         var asked = new HashSet<Question>();
         foreach (var file in files.Where(f => f.Skip is null))
         {
-            if (known(file.Target) is not { } target || place(file.Target) is not { } root) continue;
+            if (known(file.Target) is not { } target || place(file.Target) is not { } root)
+            {
+                continue;
+            }
+
             var at = target.At(file.Relative);
-            if (IsHis(at, file, policy)) continue;
+            if (IsHis(at, file, policy))
+            {
+                continue;
+            }
+
             if (asked.Add(Question.Of(file, job, policy)))
-                foreach (var same in Same(target, file, job, policy).Where(k => k.State == KnownState.Delivered)) Add(same.Relative, file.Source);
-            if (at is { State: KnownState.Delivered }) Add(at.Relative, null);
+            {
+                foreach (var same in Same(target, file, job, policy).Where(k => k.State == KnownState.Delivered))
+                {
+                    Add(same.Relative, file.Source);
+                }
+            }
+
+            if (at is { State: KnownState.Delivered })
+            {
+                Add(at.Relative, null);
+            }
 
             void Add(string relative, SourceFile? source) =>
                 checks.TryAdd((file.Target, relative), new ThereCheck(file.Target, relative, DevicePath.Join(root, relative), source));
@@ -53,13 +70,23 @@ internal static class AlreadyThereRules
         var cleared = new HashSet<Question>();
         foreach (var file in files)
         {
-            if (!here.TryGetValue(file.Target, out var mine)) here[file.Target] = mine = new TargetContents();
+            if (!here.TryGetValue(file.Target, out var mine))
+            {
+                here[file.Target] = mine = new TargetContents();
+            }
+
             var decided = file.Skip is null ? Decide(file, job, policy, mine, known(file.Target), Twin, isThere) : file;
             sifted.Add(decided);
-            if (decided.Skip is not (null or ReasonCode.AlreadyThere) || mine.At(file.Relative) is not null) continue;
+            if (decided.Skip is not (null or ReasonCode.AlreadyThere) || mine.At(file.Relative) is not null)
+            {
+                continue;
+            }
+
             mine.Expect(new KnownFile(file.Relative, file.Source.FullPath, file.Source.Length, file.Source.LastWriteUtc, job, file.Source.Drop, KnownState.Open));
             if (known(file.Target) is { } target && cleared.Add(Question.Of(file, job, policy)))
+            {
                 outdated.AddRange(Same(target, file, job, policy).Where(k => k.State == KnownState.Outside).Select(k => (file.Target, k.Id)));
+            }
         }
         return sifted;
 
@@ -67,8 +94,11 @@ internal static class AlreadyThereRules
         {
             var question = Question.Of(file, job, policy);
             if (!twins.TryGetValue(question, out var twin))
+            {
                 twins[question] = twin = known(file.Target) is not { } target ? null : Same(target, file, job, policy)
                     .FirstOrDefault(k => k.State == KnownState.Open || (k.State == KnownState.Delivered && isThere(file.Target, k.Relative)));
+            }
+
             return twin;
         }
     }
@@ -76,15 +106,33 @@ internal static class AlreadyThereRules
     private static PlannedFile Decide(PlannedFile file, JobId job, RepeatPolicy policy, TargetContents mine, TargetContents? known,
         Func<PlannedFile, KnownFile?> twinBefore, Func<TargetId, string, bool> isThere)
     {
-        if (mine.At(file.Relative) is not null) return file;   // en la misma tirada queda el primero
-        var at = known?.At(file.Relative);
-        if (IsHis(at, file, policy)) return file;
-        if ((Same(mine, file, job, policy).FirstOrDefault() ?? twinBefore(file)) is { } twin)
-            return file with { Skip = ReasonCode.AlreadyOnTarget, At = twin.Relative };
+        if (mine.At(file.Relative) is not null)
+        {
+            return file;   // en la misma tirada queda el primero
+        }
 
-        if (at is null or { State: KnownState.Outside } || (at.State == KnownState.Delivered && !isThere(file.Target, at.Relative))) return file;
+        var at = known?.At(file.Relative);
+        if (IsHis(at, file, policy))
+        {
+            return file;
+        }
+
+        if ((Same(mine, file, job, policy).FirstOrDefault() ?? twinBefore(file)) is { } twin)
+        {
+            return file with { Skip = ReasonCode.AlreadyOnTarget, At = twin.Relative };
+        }
+
+        if (at is null or { State: KnownState.Outside } || (at.State == KnownState.Delivered && !isThere(file.Target, at.Relative)))
+        {
+            return file;
+        }
+
         var sameDrop = at.Job == job && !Paths.Comparer.Equals(at.Source, file.Source.FullPath);
-        if (sameDrop || policy.Conflicts == PathConflicts.KeepFirst) return file with { Skip = ReasonCode.PathTaken };
+        if (sameDrop || policy.Conflicts == PathConflicts.KeepFirst)
+        {
+            return file with { Skip = ReasonCode.PathTaken };
+        }
+
         return file with { Replace = at.State == KnownState.Open };
     }
 

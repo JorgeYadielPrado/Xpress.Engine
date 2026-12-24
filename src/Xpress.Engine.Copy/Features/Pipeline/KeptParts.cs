@@ -27,11 +27,17 @@ internal sealed class KeptParts(BackgroundWork work, IInbox inbox)
         await Task.Yield();   // fuera del hilo del coordinador
         try
         {
-            if (Take(drop.Id) is { } kept) await kept.Writing.QuitAsync().ConfigureAwait(false);
+            if (Take(drop.Id) is { } kept)
+            {
+                await kept.Writing.QuitAsync().ConfigureAwait(false);
+            }
         }
         finally
         {
-            if (drop.Report) inbox.Post(new WriteFailed(drop.Id, ReasonCode.Other, null, Cancelled: true));
+            if (drop.Report)
+            {
+                inbox.Post(new WriteFailed(drop.Id, ReasonCode.Other, null, Cancelled: true));
+            }
         }
     }
 

@@ -10,10 +10,23 @@ internal sealed class ExplorerErrorHandler(ServerTexts texts) : IExceptionHandle
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception error, CancellationToken cancel)
     {
-        if (Texts.CodeOf(error) is { } code) await context.AnswerAsync(new Error(StatusOf(error, code), code, error.Message));
-        else if (error is UnauthorizedAccessException) await context.AnswerAsync(texts.Error(StatusCodes.Status409Conflict, "AccessDenied"));
-        else if (error is IOException and not BadHttpRequestException) await context.AnswerAsync(new Error(StatusCodes.Status503ServiceUnavailable, "DeviceFailed", error.Message));   // lo dice el sistema o el celular
-        else return false;
+        if (Texts.CodeOf(error) is { } code)
+        {
+            await context.AnswerAsync(new Error(StatusOf(error, code), code, error.Message));
+        }
+        else if (error is UnauthorizedAccessException)
+        {
+            await context.AnswerAsync(texts.Error(StatusCodes.Status409Conflict, "AccessDenied"));
+        }
+        else if (error is IOException and not BadHttpRequestException)
+        {
+            await context.AnswerAsync(new Error(StatusCodes.Status503ServiceUnavailable, "DeviceFailed", error.Message));   // lo dice el sistema o el celular
+        }
+        else
+        {
+            return false;
+        }
+
         return true;
     }
 

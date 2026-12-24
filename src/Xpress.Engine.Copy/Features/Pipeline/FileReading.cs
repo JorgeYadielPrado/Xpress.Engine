@@ -26,10 +26,21 @@ internal sealed class FileReading(PipelineContext io)
         {
             stamp = await LookAsync(order.Source).ConfigureAwait(false);
             // El de un ayudante tiene que ser el mismo; el de siempre se copia como está ahora, aunque haya cambiado en la cola.
-            if (order.Original is not null && stamp.Length != order.Length) throw new ReasonException(ReasonCode.HelperMismatch);
-            foreach (var lane in order.Lanes) lane.Opened(order.Original is { } original ? stamp with { LastWriteUtc = original } : stamp);
+            if (order.Original is not null && stamp.Length != order.Length)
+            {
+                throw new ReasonException(ReasonCode.HelperMismatch);
+            }
+
+            foreach (var lane in order.Lanes)
+            {
+                lane.Opened(order.Original is { } original ? stamp with { LastWriteUtc = original } : stamp);
+            }
+
             await ReadAsync(order, stamp.Length).ConfigureAwait(false);
-            if (await LookAsync(order.Source).ConfigureAwait(false) != stamp) throw new ReasonException(ReasonCode.SourceChanged);
+            if (await LookAsync(order.Source).ConfigureAwait(false) != stamp)
+            {
+                throw new ReasonException(ReasonCode.SourceChanged);
+            }
         }
         catch (Exception e)
         {
@@ -40,7 +51,11 @@ internal sealed class FileReading(PipelineContext io)
         }
         finally
         {
-            foreach (var lane in order.Lanes) lane.Close(order.Original ?? stamp.LastWriteUtc, failure);
+            foreach (var lane in order.Lanes)
+            {
+                lane.Close(order.Original ?? stamp.LastWriteUtc, failure);
+            }
+
             order.Pool.ReadEnded();
         }
         return failure is null;
@@ -57,11 +72,19 @@ internal sealed class FileReading(PipelineContext io)
             var size = (int)Math.Min(order.Pool.Chunk, length - offset);
             foreach (var lane in order.Lanes)
             {
-                if (!lane.Alive) continue;
+                if (!lane.Alive)
+                {
+                    continue;
+                }
+
                 await WaitAsync(lane.WaitForRoomAsync(size, io.Closing), [lane], order.Watch).ConfigureAwait(false);
             }
             var live = order.Lanes.Where(l => l.Alive).ToList();
-            if (live.Count == 0) return;
+            if (live.Count == 0)
+            {
+                return;
+            }
+
             await WaitAsync(new ValueTask(WaitForFreeRamAsync(order.Budget, order.KeepFreeRam)), live, order.Watch).ConfigureAwait(false);
             await WaitAsync(order.Budget.TakeAsync(io.Closing), live, order.Watch).ConfigureAwait(false);
             var block = Block.Rent(order.Pool, order.Budget);
@@ -82,14 +105,25 @@ internal sealed class FileReading(PipelineContext io)
             return;
         }
         watch?.Waits(true);
-        foreach (var lane in lanes) if (lane.Await(true)) io.Inbox.Post(new InTheWay(lane.Spec.Target));
+        foreach (var lane in lanes)
+        {
+            if (lane.Await(true))
+            {
+                io.Inbox.Post(new InTheWay(lane.Spec.Target));
+            }
+        }
+
         try
         {
             await room.ConfigureAwait(false);
         }
         finally
         {
-            foreach (var lane in lanes) lane.Await(false);
+            foreach (var lane in lanes)
+            {
+                lane.Await(false);
+            }
+
             watch?.Waits(false);
         }
     }
@@ -103,7 +137,11 @@ internal sealed class FileReading(PipelineContext io)
         while (keepFree > 0)
         {
             var next = budget.NextReturn;
-            if (budget.InUse == 0 || io.Memory.AvailableRam() is not long free || free >= keepFree) return;
+            if (budget.InUse == 0 || io.Memory.AvailableRam() is not long free || free >= keepFree)
+            {
+                return;
+            }
+
             await next.WaitAsync(io.Closing).ConfigureAwait(false);
         }
     }
@@ -116,7 +154,11 @@ internal sealed class FileReading(PipelineContext io)
             var reading = ReadIntoAsync(source, path, block, offset, size);
             await io.Guard.RunAsync((Task)reading, () => Drop(block), size).ConfigureAwait(false);
             var got = await reading.ConfigureAwait(false);
-            if (got < size) throw new ReasonException(ReasonCode.SourceChanged);   // el origen encogió
+            if (got < size)
+            {
+                throw new ReasonException(ReasonCode.SourceChanged);   // el origen encogió
+            }
+
             block.Filled(offset, got);
             return got;
         }
@@ -136,7 +178,11 @@ internal sealed class FileReading(PipelineContext io)
         await io.BeforeReadAsync(path, size).ConfigureAwait(false);
         // Hasta llenar el trozo: uno a medias dejaría los siguientes sin alinear, y sin caché no se podrían escribir.
         var got = 0;
-        while (got < size && await source.ReadAsync(block.Space[got..size], offset + got, io.Closing).ConfigureAwait(false) is > 0 and var more) got += more;
+        while (got < size && await source.ReadAsync(block.Space[got..size], offset + got, io.Closing).ConfigureAwait(false) is > 0 and var more)
+        {
+            got += more;
+        }
+
         return got;
     }
 
@@ -160,7 +206,11 @@ internal sealed class FileReading(PipelineContext io)
         }
         catch
         {
-            for (var i = given; i < live.Count; i++) block.Release();
+            for (var i = given; i < live.Count; i++)
+            {
+                block.Release();
+            }
+
             throw;
         }
     }

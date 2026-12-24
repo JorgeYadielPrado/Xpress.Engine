@@ -30,7 +30,10 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
 
     private void RememberMarker(string pnpId, Guid? marker)
     {
-        lock (_markerSync) _knownMarker = (pnpId, marker);
+        lock (_markerSync)
+        {
+            _knownMarker = (pnpId, marker);
+        }
     }
 
     /// <summary>El teléfono (para las pruebas: cogerlo como lo coge el explorador).</summary>
@@ -74,11 +77,19 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
         foreach (var group in Enumerable.Range(0, paths.Count).GroupBy(i => Split(paths[i]).Folder))
         {
             var folder = lease.Folder(where.StorageId, group.Key, create: false);
-            if (folder is null) continue;   // la carpeta no está: ninguno de sus ficheros
+            if (folder is null)
+            {
+                continue;   // la carpeta no está: ninguno de sus ficheros
+            }
+
             var entries = lease.List(folder);
             foreach (var i in group)
+            {
                 if (entries.TryGetValue(Split(paths[i]).Name, out var entry) && !entry.IsFolder)
+                {
                     result[i] = new DriverFile(entry.Length, entry.LastWriteUtc);
+                }
+            }
         }
         return result;
     }
@@ -96,7 +107,11 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
             var folder = lease.Folder(where.StorageId, folderPath, create: true)!;
             var partName = PartNames.Fixed(name);
             // El parcial de un intento anterior se reemplaza.
-            if (lease.List(folder).TryGetValue(partName, out var old)) lease.Run(s => s.Delete(old.Id));
+            if (lease.List(folder).TryGetValue(partName, out var old))
+            {
+                lease.Run(s => s.Delete(old.Id));
+            }
+
             lease.Forget(folder);
             var upload = lease.Run(s => s.CreateFile(folder, partName, write.Length, write.LastWriteUtc));
             lease.Uploading(write.Path);
@@ -123,13 +138,21 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
     public bool DeletePart(string path)
     {
         var where = _locate();
-        if (where is null || !RootExists()) return false;
+        if (where is null || !RootExists())
+        {
+            return false;
+        }
+
         try
         {
             using var lease = _phone.Enter(where.PnpId, ProbeWait);
             var (folderPath, name) = Split(path);
             var folder = lease.Folder(where.StorageId, folderPath, create: false);
-            if (folder is null || !lease.List(folder).TryGetValue(name, out var entry)) return true;
+            if (folder is null || !lease.List(folder).TryGetValue(name, out var entry))
+            {
+                return true;
+            }
+
             lease.Run(s => s.Delete(entry.Id));
             lease.Forget(folder);
             return true;
@@ -148,7 +171,11 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
     {
         marker = null;
         var where = _locate();
-        if (where is null || !RootExists()) return true;
+        if (where is null || !RootExists())
+        {
+            return true;
+        }
+
         try
         {
             // Ocupado con trabajo nuestro: es el mismo teléfono (otro tendría otro PnpId), y su marca la
@@ -157,7 +184,14 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
             if (lease is null)
             {
                 lock (_markerSync)
-                    if (_knownMarker is { } known && known.PnpId == where.PnpId) { marker = known.Marker; return true; }
+                {
+                    if (_knownMarker is { } known && known.PnpId == where.PnpId)
+                    {
+                        marker = known.Marker;
+                        return true;
+                    }
+                }
+
                 lease = _phone.Enter(where.PnpId, ProbeWait);
             }
             using (lease)
@@ -184,7 +218,11 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
         var where = Need();
         using var lease = _phone.Enter(where.PnpId, ProbeWait);
         var root = where.StorageId;
-        if (lease.List(root).TryGetValue(Paths.SessionMarker, out var old)) lease.Run(s => s.Delete(old.Id));
+        if (lease.List(root).TryGetValue(Paths.SessionMarker, out var old))
+        {
+            lease.Run(s => s.Delete(old.Id));
+        }
+
         lease.Forget(root);
         var data = Encoding.UTF8.GetBytes(sessionId.ToString("D"));
         lease.Run(s =>
@@ -243,16 +281,30 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
         public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel)
         {
             cancel.ThrowIfCancellationRequested();
-            if (!_uploadOpen) throw DeviceTexts.Error(m => new InvalidOperationException(m), PhoneProblem.PhoneUploadClosed);
+            if (!_uploadOpen)
+            {
+                throw DeviceTexts.Error(m => new InvalidOperationException(m), PhoneProblem.PhoneUploadClosed);
+            }
             // MTP solo escribe a continuación: el engine nunca deja huecos.
-            if (offset != _written) throw DeviceTexts.Error(m => new InvalidOperationException(m), PhoneProblem.PhoneWriteNotSequential, offset, _written);
-            if (_written + data.Length > write.Length) throw new ReasonException(ReasonCode.IncompleteWrite);
+            if (offset != _written)
+            {
+                throw DeviceTexts.Error(m => new InvalidOperationException(m), PhoneProblem.PhoneWriteNotSequential, offset, _written);
+            }
+
+            if (_written + data.Length > write.Length)
+            {
+                throw new ReasonException(ReasonCode.IncompleteWrite);
+            }
+
             var slice = upload.OptimalBufferSize > 0 ? upload.OptimalBufferSize : data.Length;
             for (var done = 0; done < data.Length; done += slice)
             {
                 cancel.ThrowIfCancellationRequested();
                 var piece = data.Slice(done, Math.Min(slice, data.Length - done));
-                try { lease.Once(_ => upload.Write(piece.Span)); }
+                try
+                {
+                    lease.Once(_ => upload.Write(piece.Span));
+                }
                 catch (Exception e) when (MtpPhone.IsBusy(e)) { throw Busy(e); }
                 catch (Exception e) when (MtpPhone.IsUnreachable(e)) { throw Gone(e); }
             }
@@ -276,7 +328,9 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
                 lease.Forget(folder);
                 var entries = lease.List(folder);
                 if (!entries.TryGetValue(PartNames.Fixed(name), out var part))
+                {
                     throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneNotSaved, PartNames.Fixed(name));
+                }
                 // El tamaño que dice el teléfono del objeto ya confirmado.
                 if (part.Length != write.Length)
                 {
@@ -285,7 +339,11 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
                     throw new ReasonException(ReasonCode.IncompleteWrite);
                 }
                 // MTP no reemplaza al renombrar: se quita el de antes justo antes.
-                if (entries.TryGetValue(name, out var previous) && !previous.IsFolder) lease.Run(s => s.Delete(previous.Id));
+                if (entries.TryGetValue(name, out var previous) && !previous.IsFolder)
+                {
+                    lease.Run(s => s.Delete(previous.Id));
+                }
+
                 lease.Run(s => s.Rename(part.Id, name));
                 lease.Forget(folder);
                 return ValueTask.CompletedTask;
@@ -310,11 +368,19 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
         {
             try
             {
-                if (!_committed && _uploadOpen) lease.Once(_ => upload.Revert());   // el teléfono descarta el objeto
+                if (!_committed && _uploadOpen)
+                {
+                    lease.Once(_ => upload.Revert());   // el teléfono descarta el objeto
+                }
+
                 CloseUpload();
                 // Hay teléfonos que dejan algo pese a Revert, o ya se confirmó: se borra.
                 lease.Forget(folder);
-                if (lease.List(folder).TryGetValue(PartNames.Fixed(name), out var left)) lease.Run(s => s.Delete(left.Id));
+                if (lease.List(folder).TryGetValue(PartNames.Fixed(name), out var left))
+                {
+                    lease.Run(s => s.Delete(left.Id));
+                }
+
                 lease.Forget(folder);
                 return ValueTask.FromResult(true);
             }
@@ -332,7 +398,11 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
 
         private void CloseUpload()
         {
-            if (!_uploadOpen) return;
+            if (!_uploadOpen)
+            {
+                return;
+            }
+
             _uploadOpen = false;
             upload.Dispose();
         }

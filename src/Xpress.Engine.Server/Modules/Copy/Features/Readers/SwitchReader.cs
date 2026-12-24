@@ -21,7 +21,11 @@ internal sealed class SwitchReader : IEndpoint
     private static async Task<Result<Response>> HandleAsync(Guid id, Request request, ReaderFinder readers)
     {
         var reader = await readers.FindAsync(id);
-        if (!reader.Ok) return reader.Error;
+        if (!reader.Ok)
+        {
+            return reader.Error;
+        }
+
         var done = await reader.Data.SwitchToAsync(request.Folder, request.IgnoreDates);
         return new Response(done.Switched, done.FromFolder, done.ToFolder, done.Files, done.Bytes, done.Missing);
     }

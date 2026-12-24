@@ -15,7 +15,7 @@ internal sealed class WindowsPlatform : IPlatform
     /// <summary>Windows ya frena la escritura él solo: se vuelca solo al final.</summary>
     public long FlushEvery => long.MaxValue;
 
-    private const FileOptions NoBuffering = (FileOptions)0x20000000;   // FILE_FLAG_NO_BUFFERING
+    private const FileOptions _noBuffering = (FileOptions)0x20000000;   // FILE_FLAG_NO_BUFFERING
 
     /// <summary>
     /// Nace con su tamaño final (<c>SetLength</c>, como la suite). La preasignación de .NET reserva más allá del final del
@@ -24,7 +24,7 @@ internal sealed class WindowsPlatform : IPlatform
     public SafeFileHandle Create(string path, long length, WriteMode mode)
     {
         var direct = mode == WriteMode.Unbuffered;
-        var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, direct ? FileOptions.Asynchronous | NoBuffering : FileOptions.Asynchronous);
+        var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, direct ? FileOptions.Asynchronous | _noBuffering : FileOptions.Asynchronous);
         try
         {
             RandomAccess.SetLength(handle, direct ? AlignedBuffer.RoundUp(length) : length);
@@ -37,9 +37,9 @@ internal sealed class WindowsPlatform : IPlatform
         }
     }
 
-    private const int ErrorInvalidParameter = 87;
+    private const int _errorInvalidParameter = 87;
 
-    public bool IsUnbufferedRejected(int hresult) => (uint)hresult >> 16 == 0x8007 && (hresult & 0xFFFF) == ErrorInvalidParameter;
+    public bool IsUnbufferedRejected(int hresult) => (uint)hresult >> 16 == 0x8007 && (hresult & 0xFFFF) == _errorInvalidParameter;
 
     public bool CopyKeepsDate => true;
 
@@ -51,7 +51,11 @@ internal sealed class WindowsPlatform : IPlatform
     /// </summary>
     public void Secure(string path)
     {
-        if (File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly)) return;
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly))
+        {
+            return;
+        }
+
         using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         Flush(handle);
     }
@@ -110,28 +114,32 @@ internal sealed class WindowsPlatform : IPlatform
     private static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
 
     // HResult = 0x8007xxxx con el código Win32 en los 16 bits bajos.
-    private const int ErrorHandleDiskFull = 39;
-    private const int ErrorDiskFull = 112;
-    private const int ErrorInvalidName = 123;
-    private const int ErrorFileTooLarge = 223;
+    private const int _errorHandleDiskFull = 39;
+    private const int _errorDiskFull = 112;
+    private const int _errorInvalidName = 123;
+    private const int _errorFileTooLarge = 223;
 
     public ReasonCode? PermanentError(int hresult)
     {
-        if ((uint)hresult >> 16 != 0x8007) return null;
+        if ((uint)hresult >> 16 != 0x8007)
+        {
+            return null;
+        }
+
         return (hresult & 0xFFFF) switch
         {
-            ErrorDiskFull or ErrorHandleDiskFull => ReasonCode.DiskFull,
-            ErrorFileTooLarge => ReasonCode.FileTooLarge,
-            ErrorInvalidName => ReasonCode.InvalidName,
+            _errorDiskFull or _errorHandleDiskFull => ReasonCode.DiskFull,
+            _errorFileTooLarge => ReasonCode.FileTooLarge,
+            _errorInvalidName => ReasonCode.InvalidName,
             _ => null,
         };
     }
 
     // ERROR_REM_NOT_LIST, BAD_NETPATH, UNEXP_NET_ERR, NETNAME_DELETED, BAD_NET_NAME, SEM_TIMEOUT,
     // NETWORK_UNREACHABLE, CONNECTION_ABORTED, NOT_CONNECTED.
-    private static readonly HashSet<int> Network = [51, 53, 59, 64, 67, 121, 1231, 1236, 2250];
+    private static readonly HashSet<int> _network = [51, 53, 59, 64, 67, 121, 1231, 1236, 2250];
 
-    public bool IsNetworkError(int hresult) => (uint)hresult >> 16 == 0x8007 && Network.Contains(hresult & 0xFFFF);
+    public bool IsNetworkError(int hresult) => (uint)hresult >> 16 == 0x8007 && _network.Contains(hresult & 0xFFFF);
 
     public void Hide(string path) => File.SetAttributes(path, FileAttributes.Hidden);
 }

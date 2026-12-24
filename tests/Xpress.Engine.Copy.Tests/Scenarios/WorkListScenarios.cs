@@ -3,25 +3,33 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>La lista de trabajo de un destino y el orden en que se elige qué copiar.</summary>
 public sealed class WorkListScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly CopySetup KeepFolder = new() { Layout = Layout.KeepFolder };
+    private static readonly CopySetup _keepFolder = new() { Layout = Layout.KeepFolder };
 
     private static string Show(TempDir src, int files)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", 100_000, seed: i + 1);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", 100_000, seed: i + 1);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
     private static string Folder(TempDir src, string name, int files)
     {
-        for (var i = 0; i < files; i++) src.File($"{name}/{name}{i:D2}.bin", 4_000, seed: i + 1);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"{name}/{name}{i:D2}.bin", 4_000, seed: i + 1);
+        }
+
         return Path.Combine(src.Path, name);
     }
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {what}");
@@ -49,7 +57,7 @@ public sealed class WorkListScenarios
         await using var engine = Engines.Create();
         var target = await engine.AddTargetAsync(dst.Path);
         engine.PauseAll();
-        var job = engine.Copy([show], [target], KeepFolder);
+        var job = engine.Copy([show], [target], _keepFolder);
         await QueuedAsync(engine, target, 3);
 
         var cancelled = (await engine.WorkAsync(target)).Single(w => w.Path == Path.Combine("Show", "e1.bin"));
@@ -57,7 +65,7 @@ public sealed class WorkListScenarios
         Assert.False(await engine.CancelFileAsync(target, cancelled.Id));   // ya no está vivo
         engine.ResumeAll();
 
-        Assert.Equal(new Outcome(2, 0, 0, 1), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 0, 1), await job.Completion.WaitAsync(_timeout, Ct));
         var after = await engine.WorkAsync(target);
         Assert.Equal(2, after.Count(w => w.State == "Done"));
         Assert.DoesNotContain(after, w => w.Path == Path.Combine("Show", "e1.bin"));
@@ -74,7 +82,7 @@ public sealed class WorkListScenarios
         await using var engine = Engines.Create();
         var target = await engine.AddTargetAsync(dst.Path);
         engine.PauseAll();
-        var job = engine.Copy([show], [target], KeepFolder);
+        var job = engine.Copy([show], [target], _keepFolder);
         await QueuedAsync(engine, target, 4);
 
         var work = await engine.WorkAsync(target);
@@ -84,7 +92,7 @@ public sealed class WorkListScenarios
         Assert.Equal(1, await engine.RemoveFromWorkAsync(target, [removed.Id]));
         engine.ResumeAll();
 
-        Assert.Equal(new Outcome(2, 0, 0, 2), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 0, 2), await job.Completion.WaitAsync(_timeout, Ct));
         var after = await engine.WorkAsync(target);
         Assert.DoesNotContain(after, w => w.Path.EndsWith("e0.bin", StringComparison.Ordinal));
         Assert.DoesNotContain(after, w => w.Path.EndsWith("e1.bin", StringComparison.Ordinal));
@@ -106,7 +114,7 @@ public sealed class WorkListScenarios
         await using var engine = Engines.Create();
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated });
         engine.PauseAll();
-        var job = engine.Copy([show], [target], KeepFolder);
+        var job = engine.Copy([show], [target], _keepFolder);
         await QueuedAsync(engine, target, 6);
 
         var work = await engine.WorkAsync(target);
@@ -120,7 +128,7 @@ public sealed class WorkListScenarios
         Assert.True(queued[0].First);
         engine.ResumeAll();
 
-        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(["e5.bin", "e3.bin"], StartedTo(engine, target).Take(2));
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
     }
@@ -130,15 +138,23 @@ public sealed class WorkListScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 4; i++) src.File($"B/b{i}.bin", 50_000, seed: i + 1);
-        for (var i = 0; i < 4; i++) src.File($"A/a{i}.bin", 50_000, seed: i + 11);
+        for (var i = 0; i < 4; i++)
+        {
+            src.File($"B/b{i}.bin", 50_000, seed: i + 1);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            src.File($"A/a{i}.bin", 50_000, seed: i + 11);
+        }
+
         var tap = new IoTap { BeforeWrite = () => Task.Delay(5, Ct) };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
         var target = await engine.AddTargetAsync(dst.Path);
         engine.PauseAll();
-        var first = engine.Copy([Path.Combine(src.Path, "B")], [target], KeepFolder);
+        var first = engine.Copy([Path.Combine(src.Path, "B")], [target], _keepFolder);
         await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 4, "la primera tirada en cola");
-        var second = engine.Copy([Path.Combine(src.Path, "A")], [target], KeepFolder);
+        var second = engine.Copy([Path.Combine(src.Path, "A")], [target], _keepFolder);
         await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 8, "las dos tiradas en cola");
 
         async Task<List<string>> OrderAsync() => [.. (await engine.WorkAsync(target)).Select(w => w.Path)];
@@ -154,10 +170,14 @@ public sealed class WorkListScenarios
         {
             var work = await engine.WorkAsync(target);
             Assert.Equal(expected, work.Select(w => w.Path));
-            if (work.Select(w => w.State).Distinct().Count() > 1) mixed++;
+            if (work.Select(w => w.State).Distinct().Count() > 1)
+            {
+                mixed++;
+            }
+
             await Task.Delay(2, Ct);
         }
-        await all.WaitAsync(Timeout, Ct);
+        await all.WaitAsync(_timeout, Ct);
         Assert.True(mixed > 0, "la lista se leyó con estados mezclados");
         Assert.Equal(expected, await OrderAsync());
         Assert.All(await engine.WorkAsync(target), w => Assert.Equal("Done", w.State));
@@ -172,7 +192,7 @@ public sealed class WorkListScenarios
         await using var engine = Engines.Create();
         var target = await engine.AddTargetAsync(dst.Path);
         engine.PauseAll();
-        var job = engine.Copy([show], [target], KeepFolder);
+        var job = engine.Copy([show], [target], _keepFolder);
         await QueuedAsync(engine, target, 5);
 
         var moved = (await engine.WorkAsync(target)).Single(w => w.Path.EndsWith("e3.bin", StringComparison.Ordinal));
@@ -181,7 +201,7 @@ public sealed class WorkListScenarios
         Assert.Equal(expected, (await engine.WorkAsync(target)).Select(w => Path.GetFileName(w.Path)));
 
         engine.ResumeAll();
-        Assert.Equal(new Outcome(5, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(5, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(expected, (await engine.WorkAsync(target)).Select(w => Path.GetFileName(w.Path)));
     }
 
@@ -194,16 +214,16 @@ public sealed class WorkListScenarios
         await using var engine = Engines.Create();
         var target = await engine.AddTargetAsync(dst.Path);
         engine.PauseAll();
-        var first = engine.Copy([show], [target], KeepFolder);
+        var first = engine.Copy([show], [target], _keepFolder);
         await QueuedAsync(engine, target, 3);
 
         engine.Cancel(target);
-        await first.Completion.WaitAsync(Timeout, Ct);
+        await first.Completion.WaitAsync(_timeout, Ct);
         Assert.Empty(await engine.WorkAsync(target));
         Assert.Equal(0, await engine.WorkCountAsync(target));
 
         engine.ResumeAll();
-        await engine.Copy([show], [target], KeepFolder).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target], _keepFolder).Completion.WaitAsync(_timeout, Ct);
         var work = await engine.WorkAsync(target);
         Assert.Equal(3, work.Count);
         Assert.All(work, w => Assert.Equal("Done", w.State));
@@ -223,12 +243,12 @@ public sealed class WorkListScenarios
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
         var target = await engine.AddTargetAsync(dst.Path);
 
-        await engine.Copy([show], [target], KeepFolder).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target], _keepFolder).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(2, (await engine.WorkAsync(target)).Count(w => w.State == "Failed"));
 
         // Se vuelven a tirar sin error: salen como copiados, no como copiados y fallidos a la vez.
         Volatile.Write(ref fail, false);
-        await engine.Copy([show], [target], KeepFolder).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target], _keepFolder).Completion.WaitAsync(_timeout, Ct);
         var work = await engine.WorkAsync(target);
         Assert.Equal(2, work.Count);
         Assert.All(work, w => Assert.Equal("Done", w.State));
@@ -249,7 +269,7 @@ public sealed class WorkListScenarios
         var job = engine.Copy([show], [ta, tb]);
         await WaitUntilAsync(() => Task.FromResult(StartedTo(engine, ta).Count == 20), "A copiado");
         engine.Resume(tb);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         await AllStartedAsync(engine, 40);
 
         List<string> inOrder = [.. Enumerable.Range(0, 20).Select(i => $"s{i:D2}.bin")];
@@ -273,7 +293,7 @@ public sealed class WorkListScenarios
         var last = (await engine.WorkAsync(ta)).Single(w => w.Path.EndsWith("s29.bin", StringComparison.Ordinal));
         Assert.True(await engine.CopyFirstAsync(ta, last.Id));
         engine.ResumeAll();
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         await AllStartedAsync(engine, 60);
 
         Assert.Equal("s29.bin", StartedTo(engine, ta)[0]);
@@ -287,7 +307,11 @@ public sealed class WorkListScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        foreach (var name in new[] { "a/1.bin", "a/2.bin", "b/3.bin", "ab.bin" }) src.File($"Show/{name}", 10_000, seed: name[^5]);
+        foreach (var name in new[] { "a/1.bin", "a/2.bin", "b/3.bin", "ab.bin" })
+        {
+            src.File($"Show/{name}", 10_000, seed: name[^5]);
+        }
+
         var show = Path.Combine(src.Path, "Show");
         await using var engine = Engines.Create(new EngineSetup());
         var target = await engine.AddTargetAsync(dst.Path);

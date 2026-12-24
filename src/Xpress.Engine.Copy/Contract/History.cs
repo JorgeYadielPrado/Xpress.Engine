@@ -53,7 +53,7 @@ internal sealed record HistoryEntry(
 /// </summary>
 internal interface IHistorySink
 {
-    void Write(HistoryEntry entry);
+    public void Write(HistoryEntry entry);
 }
 
 /// <summary>El historial de serie en el disco: un fichero por día, con una línea por entrada. Solo se añade.</summary>
@@ -73,16 +73,31 @@ internal static class DayHistory
     public static IReadOnlyList<HistoryEntry> Read(string dir, DateOnly day)
     {
         var path = PathOf(dir, day);
-        if (!File.Exists(path)) return [];
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
         using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
         var entries = new List<HistoryEntry>();
-        while (reader.ReadLine() is { } line) if (Parse(line) is { } entry) entries.Add(entry);
+        while (reader.ReadLine() is { } line)
+        {
+            if (Parse(line) is { } entry)
+            {
+                entries.Add(entry);
+            }
+        }
+
         return entries;
     }
 
     private static HistoryEntry? Parse(string line)
     {
-        if (line.Length == 0) return null;
+        if (line.Length == 0)
+        {
+            return null;
+        }
+
         try
         {
             return JsonSerializer.Deserialize<HistoryEntry>(line, Json) is { Path: not null, Source: not null, Root: not null } entry

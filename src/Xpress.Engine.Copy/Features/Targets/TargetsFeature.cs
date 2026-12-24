@@ -1,5 +1,4 @@
 using Xpress.Engine.Copy.Core;
-using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Session;
 using Xpress.Engine.Copy.Features.Transfers;
@@ -45,32 +44,56 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         routes.Command<SetLabels>((c, turn) => On(c.Target, t => Label(t, c.Labels, turn)));
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var (id, t) in targets.All) (f.Draft.Of(id).Root, f.Draft.Of(id).Alias, f.Draft.Of(id).Labels) = (t.Device.Root, t.Alias, t.Labels);
+            foreach (var (id, t) in targets.All)
+            {
+                var draft = f.Draft.Of(id);
+                (draft.Root, draft.Alias, draft.Labels, draft.Session) = (t.Device.Root, t.Alias, t.Labels, t.Session);
+            }
         });
         routes.Request<SetWriteMode, TextKey?>((r, _) =>
         {
-            if (targets.Find(r.Target) is not { } target) return TextKey.UnknownTarget;
-            if (target.Config.Refuses(target.Device, r.Mode, sharedChunk) is { } why) return why;
+            if (targets.Find(r.Target) is not { } target)
+            {
+                return TextKey.UnknownTarget;
+            }
+
+            if (target.Config.Refuses(target.Device, r.Mode, sharedChunk) is { } why)
+            {
+                return why;
+            }
+
             target.WriteMode = r.Mode;
             return null;
         });
         routes.Command<SetPriority>((c, turn) =>
         {
-            if (targets.All.ContainsKey(c.Target)) turn.Publish(new TargetPriorityChanged(c.Target, c.Priority));
+            if (targets.All.ContainsKey(c.Target))
+            {
+                turn.Publish(new TargetPriorityChanged(c.Target, c.Priority));
+            }
         });
         routes.Fact<TransfersQueued>((f, _) =>
         {
-            foreach (var id in f.Transfers.Select(q => q.Transfer.TargetId).Distinct()) On(id, t => t.Used = true);
+            foreach (var id in f.Transfers.Select(q => q.Transfer.TargetId).Distinct())
+            {
+                On(id, t => t.Used = true);
+            }
         });
         routes.Fact<TransferEnded>((f, _) => On(f.Transfer.TargetId, t =>
         {
-            if (f.Ending == Ending.Completed) t.Proof.Add(f.Relative, f.Transfer.Length);
+            if (f.Ending == Ending.Completed)
+            {
+                t.Proof.Add(f.Relative, f.Transfer.Length);
+            }
         }));
     }
 
     private void On(TargetId id, Action<Target> change)
     {
-        if (targets.Find(id) is { } target) change(target);
+        if (targets.Find(id) is { } target)
+        {
+            change(target);
+        }
     }
 
     private static void Label(Target target, IReadOnlyDictionary<string, string> labels, Turn turn)
@@ -86,9 +109,15 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Now - at <= markerValidity);
         var decision = TargetDoor.Decide(targets.All, new Newcomer(root, command.Marker, valid, identity)
         {
-            Moved = command.Moved, Damaged = command.Damaged, Evidenced = command.Evidenced ?? [],
+            Moved = command.Moved,
+            Damaged = command.Damaged,
+            Evidenced = command.Evidenced ?? [],
         });
-        if (decision.Displaced is { } displaced) turn.Publish(new TargetDisplaced(displaced));
+        if (decision.Displaced is { } displaced)
+        {
+            turn.Publish(new TargetDisplaced(displaced));
+        }
+
         switch (decision.Arrival)
         {
             case Arrival.Same:
@@ -102,11 +131,27 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
 
         var target = targets.Add(command.Device, command.Config, decision.Adopt ?? Guid.NewGuid());
         var id = target.Id;
-        if (decision.Adopt is not null) target.Mark.Placed();
+        if (decision.Adopt is not null)
+        {
+            target.Mark.Placed();
+        }
+
         turn.Publish(new TargetRegistered(id, root, target.Config, target.Session, Adopted: decision.Adopt is not null, Identity: identity));
-        if (decision.Adopt is { } adopted) turn.Publish(new SessionAdopted(id, adopted, command.MarkedAt));
-        if (decision.Candidates is { } candidates) turn.Publish(new Ambiguous(id, candidates));
-        if (decision.Twin is { } twin) turn.Publish(new Duplicated(id, twin));
+        if (decision.Adopt is { } adopted)
+        {
+            turn.Publish(new SessionAdopted(id, adopted, command.MarkedAt));
+        }
+
+        if (decision.Candidates is { } candidates)
+        {
+            turn.Publish(new Ambiguous(id, candidates));
+        }
+
+        if (decision.Twin is { } twin)
+        {
+            turn.Publish(new Duplicated(id, twin));
+        }
+
         return id;
     }
 
@@ -123,13 +168,30 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             var root = DevicePath.Root(found.Root ?? saved.Root);
             var there = found.Root is null ? [] : ConnectedAt(root).ToList();
             var online = found.Root is not null && there.All(t => !t.Used);
-            if (online) foreach (var empty in there) Retire(empty.Id, turn);
+            if (online)
+            {
+                foreach (var empty in there)
+                {
+                    Retire(empty.Id, turn);
+                }
+            }
+
             target = targets.Add(devices.Make(root, new DeviceData { Kind = saved.Kind, Identity = DeviceIdentity.From(saved.Identity) }), saved.Config, saved.Session, online);
             target.Alias = saved.Alias;
-            if (saved.HadMarker && online) target.Mark.Placed();
-            else if (saved.HadMarker) target.Mark.WasThere();
+            if (saved.HadMarker && online)
+            {
+                target.Mark.Placed();
+            }
+            else if (saved.HadMarker)
+            {
+                target.Mark.WasThere();
+            }
+
             turn.Publish(new TargetRegistered(target.Id, root, target.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Data.Identity));
-            if (saved.Labels is { Count: > 0 } labels) Label(target, labels, turn);
+            if (saved.Labels is { Count: > 0 } labels)
+            {
+                Label(target, labels, turn);
+            }
         }
         target.Used |= saved.Delivered.Count + saved.Pending.Count + saved.Failed.Count + saved.NoRoom.Count > 0;
         turn.Publish(new TargetRestored(target.Id, saved));
@@ -147,20 +209,44 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
     /// <summary>A mano, solo uno desconectado. Un destino que nunca tuvo trabajo en esa raíz sobra y se retira.</summary>
     private TextKey? OnReconnect(ReconnectTarget command, Turn turn)
     {
-        if (targets.Find(command.Target) is not { } target) return TextKey.UnknownTarget;
-        if (target.IsConnected) return TextKey.TargetStillConnected;
+        if (targets.Find(command.Target) is not { } target)
+        {
+            return TextKey.UnknownTarget;
+        }
+
+        if (target.IsConnected)
+        {
+            return TextKey.TargetStillConnected;
+        }
+
         var root = DevicePath.Root(command.Root);
         var there = ConnectedAt(root).Where(t => t != target).ToList();
-        if (there.Exists(t => t.Used)) return TextKey.TargetPathInUse;
-        foreach (var empty in there) Retire(empty.Id, turn);
+        if (there.Exists(t => t.Used))
+        {
+            return TextKey.TargetPathInUse;
+        }
+
+        foreach (var empty in there)
+        {
+            Retire(empty.Id, turn);
+        }
+
         turn.Publish(new TargetReclaimed(command.Target, root, ReconnectHow.Manual));
         return null;
     }
 
     private (Guid?, TextKey?) OnReset(ResetSession command, Turn turn)
     {
-        if (targets.Find(command.Target) is not { } target) return (null, TextKey.UnknownTarget);
-        if (!target.Work.IsEmpty) return (null, TextKey.TargetHasWork);
+        if (targets.Find(command.Target) is not { } target)
+        {
+            return (null, TextKey.UnknownTarget);
+        }
+
+        if (!target.Work.IsEmpty)
+        {
+            return (null, TextKey.TargetHasWork);
+        }
+
         target.Renew(Guid.NewGuid());
         turn.Publish(new SessionRenewed(command.Target, target.Session));
         return (target.Session, null);

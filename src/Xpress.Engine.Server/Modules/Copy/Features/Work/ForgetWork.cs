@@ -19,7 +19,11 @@ internal sealed class ForgetWork : IEndpoint
     private static async Task<Result<Response>> HandleAsync(int id, Request request, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         return new Response(await target.Data.ForgetDeliveredAsync(request.Paths));
     }
 }

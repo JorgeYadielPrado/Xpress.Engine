@@ -8,38 +8,38 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 internal interface IDevice
 {
-    DeviceData Data { get; }
+    public DeviceData Data { get; }
 
     /// <summary>Dónde está (o dónde estaba, si no está).</summary>
-    string Root { get; }
+    public string Root { get; }
 
     /// <summary>Cómo se copia en él mientras el cliente no diga otra cosa (<see cref="TargetConfig.Read"/>).</summary>
-    ReadMode Read { get; }
+    public ReadMode Read { get; }
 
     /// <summary>Lo que sabe hacer.</summary>
-    DeviceAbilities Can { get; }
+    public DeviceAbilities Can { get; }
 
     /// <summary>Lo volvieron a conectar, quizá en otro sitio.</summary>
-    void IsNowAt(string root);
+    public void IsNowAt(string root);
 
     /// <summary>Si está y cuánto le queda.</summary>
-    IDeviceProbe Presence { get; }
+    public IDeviceProbe Presence { get; }
 
     /// <summary>Lo que se le deja escrito para reconocerlo.</summary>
-    IDeviceMarker Marker { get; }
+    public IDeviceMarker Marker { get; }
 
     /// <summary>Qué hay en unas rutas.</summary>
-    IDeviceFiles Files { get; }
+    public IDeviceFiles Files { get; }
 
-    IDeviceReader Reader { get; }
+    public IDeviceReader Reader { get; }
 
-    IDeviceWriter Writer { get; }
+    public IDeviceWriter Writer { get; }
 
     /// <summary>Recorrer, mover y borrar. Null: no sabe.</summary>
-    IDeviceTree? Tree { get; }
+    public IDeviceTree? Tree { get; }
 
     /// <summary>Qué significa un error suyo.</summary>
-    IDeviceErrors Errors { get; }
+    public IDeviceErrors Errors { get; }
 }
 
 /// <summary>Lo que sabe hacer un aparato. Lo que se le pide y no sabe se rechaza al darlo de alta.</summary>
@@ -101,13 +101,17 @@ internal readonly record struct MarkerSeen(bool Read, Guid? Session, bool Damage
 internal interface IDeviceMarker
 {
     /// <summary>La lee. Nunca lanza.</summary>
-    MarkerSeen Look(string root);
+    public MarkerSeen Look(string root);
 
     /// <summary>Cuándo se escribió, o null si no se sabe. Nunca lanza.</summary>
-    DateTimeOffset? WrittenAt(string root);
+    public DateTimeOffset? WrittenAt(string root);
 
     /// <summary>La deja, ya asegurada en el aparato: si lo sacan un momento después, tiene que estar.</summary>
-    void Write(string root, Guid session);
+    /// <param name="note">Lo que el cliente quiere dejar escrito detrás; null, lo que hubiera. Un aparato que no sabe guardarlo no lo guarda.</param>
+    public void Write(string root, Guid session, string? note = null);
+
+    /// <summary>La nota del cliente, o null si no hay marca o no se deja leer.</summary>
+    public DeviceNote? Note(string root);
 }
 
 /// <summary>Un fichero, visto sin abrirlo.</summary>
@@ -128,20 +132,20 @@ internal readonly record struct FileSeen(long Length, DateTime? LastWriteUtc, bo
 internal interface IDeviceFiles
 {
     /// <summary>Null si no está, no es un fichero o no se deja mirar.</summary>
-    FileSeen? Look(string path);
+    public FileSeen? Look(string path);
 
     /// <summary>False solo si es seguro que no está: si no se deja mirar, no se sabe.</summary>
-    bool MayBeThere(string path);
+    public bool MayBeThere(string path);
 
-    bool FolderExists(string path);
+    public bool FolderExists(string path);
 
     /// <summary>
     /// Asegura en el aparato un fichero ya escrito y su sitio: que sobreviva a un apagón. Se hace antes de quitar un origen.
     /// </summary>
-    void Secure(string path);
+    public void Secure(string path);
 
     /// <summary>Si es el mismo fichero que otro, visto por otro camino (un enlace, otro punto de montaje).</summary>
-    bool IsAlso(string path, string other);
+    public bool IsAlso(string path, string other);
 }
 
 /// <summary>Qué ficheros se listan de una carpeta.</summary>
@@ -165,43 +169,43 @@ internal interface IDeviceTree
 {
     /// <summary>Los ficheros de una carpeta y de todas las de dentro. Vacío si la carpeta no está.</summary>
     /// <param name="filter">Qué ficheros interesan y en qué carpetas se entra. Null: en todas.</param>
-    IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null);
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null);
 
     /// <summary>Las carpetas que tiene justo dentro. Vacío si no se puede.</summary>
-    IReadOnlyList<string> Folders(string folder);
+    public IReadOnlyList<string> Folders(string folder);
 
     /// <summary>Sabe cambiar un fichero de carpeta. Si no, lo que está en otro sitio se borra y se copia.</summary>
-    bool CanMove => true;
+    public bool CanMove => true;
 
     /// <summary>Cambia un fichero de sitio dentro del aparato, creando las carpetas que falten. No pisa otro.</summary>
-    void Move(string from, string to);
+    public void Move(string from, string to);
 
     /// <summary>Contesta si ya no está. Si no se puede (permisos, ocupado), lanza.</summary>
     /// <param name="evenReadOnly">También si está marcado como de solo lectura.</param>
-    bool DeleteFile(string path, bool evenReadOnly = false);
+    public bool DeleteFile(string path, bool evenReadOnly = false);
 
     /// <summary>La carpeta está y no tiene nada. Si no se puede mirar, no.</summary>
-    bool IsEmpty(string folder);
+    public bool IsEmpty(string folder);
 
     /// <summary>Borra una carpeta si no tiene nada. Contesta si ya no está.</summary>
-    bool DeleteIfEmpty(string folder);
+    public bool DeleteIfEmpty(string folder);
 
     /// <summary>Borra las carpetas vacías de dentro de una, sin tocarla a ella.</summary>
     /// <param name="beat">Se llama según avanza: sigue contestando.</param>
-    void DeleteEmptyInside(string folder, Action beat, CancellationToken stop);
+    public void DeleteEmptyInside(string folder, Action beat, CancellationToken stop);
 }
 
 /// <summary>Leer ficheros de un aparato.</summary>
 internal interface IDeviceReader
 {
-    IOpenFile Open(string path);
+    public IOpenFile Open(string path);
 }
 
 /// <summary>Un fichero abierto para leerlo. Puede cambiar o desaparecer mientras: no se bloquea a nadie.</summary>
 internal interface IOpenFile : IDisposable
 {
     /// <summary>Contesta cuánto leyó; 0, no hay más.</summary>
-    ValueTask<int> ReadAsync(Memory<byte> into, long offset, CancellationToken cancel);
+    public ValueTask<int> ReadAsync(Memory<byte> into, long offset, CancellationToken cancel);
 }
 
 /// <summary>
@@ -213,39 +217,39 @@ internal interface IDeviceWriter
     /// <summary>Empieza un parcial para <paramref name="destination"/>, creando las carpetas que falten (nunca la raíz).</summary>
     /// <param name="length">Lo que va a medir.</param>
     /// <param name="lastWriteUtc">La fecha del origen: hay aparatos que la piden al empezar.</param>
-    IPart Start(string destination, long length, WriteMode mode, DateTime lastWriteUtc = default);
+    public IPart Start(string destination, long length, WriteMode mode, DateTime lastWriteUtc = default);
 
     /// <summary>Copia de una vez un fichero pequeño de este equipo a un parcial.</summary>
-    Task<IPart> CopyAsync(string source, string destination, long length, CancellationToken cancel);
+    public Task<IPart> CopyAsync(string source, string destination, long length, CancellationToken cancel);
 
     /// <summary>Quita un parcial que quedó de antes. Contesta si ya no está. Nunca lanza.</summary>
-    bool Discard(string part);
+    public bool Discard(string part);
 }
 
 /// <summary>Un fichero a medio escribir. Se escribe en orden y termina de una de dos formas: sellado o descartado.</summary>
 internal interface IPart
 {
-    string Path { get; }
+    public string Path { get; }
 
-    ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel);
+    public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel);
 
     /// <summary>Cada cuánto conviene asegurar lo escrito mientras se escribe (<see cref="long.MaxValue"/>: solo al final).</summary>
-    long SecureEvery { get; }
+    public long SecureEvery { get; }
 
     /// <summary>Asegura en el aparato lo escrito hasta ahora.</summary>
-    void Secure();
+    public void Secure();
 
     /// <summary>Bytes que aún tiene que guardar al sellarlo: con más, más plazo.</summary>
-    long LeftToSeal => 0;
+    public long LeftToSeal => 0;
 
     /// <summary>Parciales de antes que no pudo quitar al empezar: hay que quitarlos cuando se pueda.</summary>
-    IReadOnlyList<string> Leftovers => [];
+    public IReadOnlyList<string> Leftovers => [];
 
     /// <summary>Está entero: comprueba su tamaño, le pone la fecha (si sabe) y le da su nombre, en lugar del que hubiera.</summary>
-    void Seal(DateTime lastWriteUtc);
+    public void Seal(DateTime lastWriteUtc);
 
     /// <summary>No va a acabar: lo quita. Contesta si ya no está. Nunca lanza, y se puede repetir.</summary>
-    bool Discard();
+    public bool Discard();
 }
 
 /// <summary>Qué significa un error de un aparato.</summary>
@@ -271,5 +275,5 @@ internal readonly record struct DeviceFault(FaultKind Kind, ReasonCode Code = Re
 
 internal interface IDeviceErrors
 {
-    DeviceFault Of(Exception error);
+    public DeviceFault Of(Exception error);
 }

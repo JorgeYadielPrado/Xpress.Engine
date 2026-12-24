@@ -18,8 +18,15 @@ public sealed class MissingSourceTests
 
         public World()
         {
-            for (var i = 0; i < 4; i++) _pc.File($"E/Show/{i}.bin", 100_000 + i, seed: i);
-            for (var i = 0; i < 3; i++) _pc.File($"F/Otra/{i}.bin", 200_000 + i, seed: 50 + i);
+            for (var i = 0; i < 4; i++)
+            {
+                _pc.File($"E/Show/{i}.bin", 100_000 + i, seed: i);
+            }
+
+            for (var i = 0; i < 3; i++)
+            {
+                _pc.File($"F/Otra/{i}.bin", 200_000 + i, seed: 50 + i);
+            }
         }
 
         public static void Pull(string disk) => Directory.Move(disk, disk + "-fuera");
@@ -133,7 +140,11 @@ public sealed class MissingSourceTests
         var jobs = await again.RestoreAsync(saved!);
         await UntilAsync(async () => (await again.SnapshotAsync()).Readers.Any(r => r.IsAway), "espera otra vez");
         World.PlugIn(w.E);
-        foreach (var job in jobs) Assert.Equal(0, (await job.Ends()).Failed);
+        foreach (var job in jobs)
+        {
+            Assert.Equal(0, (await job.Ends()).Failed);
+        }
+
         w.Same(w.E, "Show");
     }
 }

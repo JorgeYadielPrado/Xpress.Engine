@@ -8,9 +8,9 @@ namespace Xpress.Engine.Copy.Platforms.Windows;
 /// </summary>
 internal sealed class WindowsKeepAwake : IDisposable
 {
-    private const uint SimpleString = 1;
-    private const int SystemRequired = 1;
-    private static readonly nint Invalid = -1;
+    private const uint _simpleString = 1;
+    private const int _systemRequired = 1;
+    private static readonly nint _invalid = -1;
 
     private nint _request;
 
@@ -18,10 +18,18 @@ internal sealed class WindowsKeepAwake : IDisposable
 
     public static WindowsKeepAwake? Start(string reason)
     {
-        var context = new ReasonContext { Flags = SimpleString, Reason = reason };
+        var context = new ReasonContext { Flags = _simpleString, Reason = reason };
         var request = PowerCreateRequest(ref context);
-        if (request == 0 || request == Invalid) return null;
-        if (PowerSetRequest(request, SystemRequired)) return new WindowsKeepAwake(request);
+        if (request == 0 || request == _invalid)
+        {
+            return null;
+        }
+
+        if (PowerSetRequest(request, _systemRequired))
+        {
+            return new WindowsKeepAwake(request);
+        }
+
         CloseHandle(request);
         return null;
     }
@@ -30,7 +38,7 @@ internal sealed class WindowsKeepAwake : IDisposable
     {
         if (Interlocked.Exchange(ref _request, 0) is not 0 and var request)
         {
-            PowerClearRequest(request, SystemRequired);
+            PowerClearRequest(request, _systemRequired);
             CloseHandle(request);
         }
     }

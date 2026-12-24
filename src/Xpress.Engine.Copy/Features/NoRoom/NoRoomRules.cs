@@ -16,7 +16,11 @@ internal static class NoRoomRules
         IReadOnlyList<PlannedFile> files, Func<TargetId, long?> available, Func<TargetId, string, bool> isOpen, HashSet<TargetId> cut)
     {
         var left = files.Select(f => f.Target).Distinct().ToDictionary(t => t, available);
-        if (cut.Count == 0 && left.Values.All(l => l is null)) return files;
+        if (cut.Count == 0 && left.Values.All(l => l is null))
+        {
+            return files;
+        }
+
         var admitted = new List<PlannedFile>(files.Count);
         foreach (var file in files)
         {

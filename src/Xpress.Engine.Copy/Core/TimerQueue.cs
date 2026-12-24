@@ -16,16 +16,28 @@ internal sealed class TimerQueue
 
     public void Schedule(DateTimeOffset due, ICommand command, object? key)
     {
-        if (key is not null) Cancel(key);
+        if (key is not null)
+        {
+            Cancel(key);
+        }
+
         var entry = new Entry(command, key);
-        if (key is not null) _byKey[key] = entry;
+        if (key is not null)
+        {
+            _byKey[key] = entry;
+        }
+
         _queue.Enqueue(entry, (due, _order++));
         Count++;
     }
 
     public bool Cancel(object key)
     {
-        if (!_byKey.Remove(key, out var entry)) return false;
+        if (!_byKey.Remove(key, out var entry))
+        {
+            return false;
+        }
+
         entry.Cancelled = true;
         Count--;
         return true;
@@ -48,9 +60,17 @@ internal sealed class TimerQueue
         while (true)
         {
             DropCancelledHead();
-            if (!_queue.TryPeek(out var entry, out var at) || at.Due > now) break;
+            if (!_queue.TryPeek(out var entry, out var at) || at.Due > now)
+            {
+                break;
+            }
+
             _queue.Dequeue();
-            if (entry.Key is not null) _byKey.Remove(entry.Key);
+            if (entry.Key is not null)
+            {
+                _byKey.Remove(entry.Key);
+            }
+
             Count--;
             due.Add(entry.Command);
         }
@@ -59,7 +79,10 @@ internal sealed class TimerQueue
 
     private void DropCancelledHead()
     {
-        while (_queue.TryPeek(out var entry, out _) && entry.Cancelled) _queue.Dequeue();
+        while (_queue.TryPeek(out var entry, out _) && entry.Cancelled)
+        {
+            _queue.Dequeue();
+        }
     }
 
     private sealed class Entry(ICommand command, object? key)

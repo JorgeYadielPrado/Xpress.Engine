@@ -7,7 +7,7 @@ namespace Xpress.Engine.Devices.Tests;
 /// </summary>
 public sealed partial class OneOwnerTests
 {
-    private static readonly string[] Projects = ["Copy", "Devices", "Explorer", "Observer", "Server"];
+    private static readonly string[] _projects = ["Copy", "Devices", "Explorer", "Observer", "Server"];
 
     [Theory]
     [InlineData("cuánto espacio queda", @"\.(AvailableFreeSpace|TotalFreeSpace|TotalSize)\b|GetDiskFreeSpaceEx",
@@ -24,14 +24,18 @@ public sealed partial class OneOwnerTests
     [InlineData("qué es una dirección", @"Contains\(""://""", "Copy/Devices/DevicePath.cs")]
     public void Each_rule_is_written_only_by_its_owner(string rule, string written, params string[] owners)
     {
-        var found = Projects.SelectMany(Sources).Where(f => Regex.IsMatch(f.Code, written)).Select(f => f.Name).Order(StringComparer.Ordinal).ToList();
+        var found = _projects.SelectMany(Sources).Where(f => Regex.IsMatch(f.Code, written)).Select(f => f.Name).Order(StringComparer.Ordinal).ToList();
         Assert.True(owners.SequenceEqual(found), $"«{rule}» está en: {string.Join(", ", found)}. Solo debe estar en: {string.Join(", ", owners)}");
     }
 
     private static IEnumerable<(string Name, string Code)> Sources(string project)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(dir!.FullName, "Xpress.Engine.slnx"))) dir = dir.Parent;
+        while (!File.Exists(Path.Combine(dir!.FullName, "Xpress.Engine.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
         var root = Path.Combine(dir.FullName, "src", $"Xpress.Engine.{project}");
         return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Select(f => (Name: Path.GetRelativePath(root, f).Replace('\\', '/'), Path: f))

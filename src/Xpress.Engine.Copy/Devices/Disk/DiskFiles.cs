@@ -13,7 +13,10 @@ internal sealed class DiskFiles(IDiskFiles system) : IDeviceFiles
 
     public bool MayBeThere(string path)
     {
-        try { return !File.GetAttributes(path).HasFlag(FileAttributes.Directory); }
+        try
+        {
+            return !File.GetAttributes(path).HasFlag(FileAttributes.Directory);
+        }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return false; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
     }

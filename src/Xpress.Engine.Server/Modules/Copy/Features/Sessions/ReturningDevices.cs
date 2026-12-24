@@ -10,8 +10,15 @@ internal sealed class ReturningDevices(CopyEngine engine, SessionContinuer sessi
     protected override async Task ExecuteAsync(CancellationToken stopping)
     {
         while (await _events.WaitAsync().WaitAsync(stopping))
+        {
             while (_events.TryRead(out var e))
-                if (e is SessionFound found) await ContinueAsync(found.Session);
+            {
+                if (e is SessionFound found)
+                {
+                    await ContinueAsync(found.Session);
+                }
+            }
+        }
     }
 
     /// <summary>Si no puede, se queda guardada: se puede seguir a mano.</summary>

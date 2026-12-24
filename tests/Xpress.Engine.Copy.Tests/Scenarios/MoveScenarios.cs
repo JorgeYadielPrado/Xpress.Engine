@@ -6,9 +6,9 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class MoveScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly CopySetup Move = new() { Move = true };
+    private static readonly CopySetup _move = new() { Move = true };
 
     private static string MakeShow(TempDir src, TempDir reference, int files = 6, int size = 300_000)
     {
@@ -45,9 +45,9 @@ public sealed class MoveScenarios
         using var a = new TempDir("a");
         var show = MakeShow(src, reference);
         await using var engine = Engines.Create(new EngineSetup());
-        var job = engine.Copy([show], [await engine.AddTargetAsync(a.Path, new TargetSetup { Isolated = isolated })], Move);
+        var job = engine.Copy([show], [await engine.AddTargetAsync(a.Path, new TargetSetup { Isolated = isolated })], _move);
 
-        Assert.Equal(new Outcome(6, 0, 0, 0, Removed: 6), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0, Removed: 6), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(Path.Combine(reference.Path, "Show"), Path.Combine(a.Path, "Show"));
         Assert.False(Directory.Exists(show));
         Assert.True(Directory.Exists(src.Path));
@@ -65,7 +65,7 @@ public sealed class MoveScenarios
         Directory.CreateDirectory(Path.Combine(show, "vacía"));               // no salió nada de ella: no es de la copia
         await using var engine = Engines.Create(new EngineSetup());
 
-        await engine.Copy([show], [await engine.AddTargetAsync(a.Path)], Move).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [await engine.AddTargetAsync(a.Path)], _move).Completion.WaitAsync(_timeout, Ct);
         Assert.False(Directory.Exists(Path.Combine(show, "T1")));
         Assert.True(Directory.Exists(Path.Combine(show, "vacía")));
     }
@@ -83,7 +83,7 @@ public sealed class MoveScenarios
         await using var engine = Engines.Create(new EngineSetup { Tap = new IoTap { BeforeWriteTo = root => root == iso.Path ? release.Task : Task.CompletedTask } });
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
-        var job = engine.Copy([show], [ta, tb, await engine.AddTargetAsync(iso.Path, new TargetSetup { Isolated = true })], Move);
+        var job = engine.Copy([show], [ta, tb, await engine.AddTargetAsync(iso.Path, new TargetSetup { Isolated = true })], _move);
 
         await DeliveredAsync(engine, ta, 6);
         await DeliveredAsync(engine, tb, 6);
@@ -91,9 +91,12 @@ public sealed class MoveScenarios
         Assert.Equal(6, Left(show));
 
         release.SetResult();
-        Assert.Equal(new Outcome(18, 0, 0, 0, Removed: 6), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(18, 0, 0, 0, Removed: 6), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.False(Directory.Exists(show));
-        foreach (var root in new[] { a.Path, b.Path, iso.Path }) Assertions.SameTree(Path.Combine(reference.Path, "Show"), Path.Combine(root, "Show"));
+        foreach (var root in new[] { a.Path, b.Path, iso.Path })
+        {
+            Assertions.SameTree(Path.Combine(reference.Path, "Show"), Path.Combine(root, "Show"));
+        }
     }
 
     [Fact]
@@ -108,13 +111,13 @@ public sealed class MoveScenarios
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
         engine.Pause(tb);
-        var job = engine.Copy([show], [ta, tb], Move);
+        var job = engine.Copy([show], [ta, tb], _move);
         await DeliveredAsync(engine, ta, 6);
         await Task.Delay(300, Ct);
         Assert.Equal(6, Left(show));
 
         engine.Resume(tb);
-        Assert.Equal(new Outcome(12, 0, 0, 0, Removed: 6), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(12, 0, 0, 0, Removed: 6), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(Path.Combine(reference.Path, "Show"), Path.Combine(b.Path, "Show"));
     }
 
@@ -133,7 +136,7 @@ public sealed class MoveScenarios
         var tb = await engine.AddTargetAsync(b.Path);
         Volatile.Write(ref away, 1);
         await WaitUntilAsync(async () => !await engine.IsConnectedAsync(tb), "B se da por desconectado");
-        var job = engine.Copy([show], [ta, tb], Move);
+        var job = engine.Copy([show], [ta, tb], _move);
         await DeliveredAsync(engine, ta, 4);
         await Task.Delay(300, Ct);
         Assert.Equal(4, Left(show));
@@ -143,9 +146,12 @@ public sealed class MoveScenarios
             Volatile.Write(ref away, 0);
             await engine.ReconnectAsync(tb, b.Path);
         }
-        else engine.Cancel(tb);
+        else
+        {
+            engine.Cancel(tb);
+        }
 
-        Assert.Equal(new Outcome(returns ? 8 : 4, 0, 0, returns ? 0 : 4, Removed: 4), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(returns ? 8 : 4, 0, 0, returns ? 0 : 4, Removed: 4), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.False(Directory.Exists(show));
         Assertions.SameTree(Path.Combine(reference.Path, "Show"), Path.Combine((returns ? b : a).Path, "Show"));
     }
@@ -163,13 +169,13 @@ public sealed class MoveScenarios
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
         engine.Pause(tb);
-        var job = engine.Copy([show], [ta, tb], Move);
+        var job = engine.Copy([show], [ta, tb], _move);
         await WaitUntilAsync(async () => await engine.WorkCountAsync(tb) == 3, "planificado");
         var victim = (await engine.WorkAsync(tb))[0];
         Assert.True(await engine.CancelFileAsync(tb, victim.Id));
         engine.Resume(tb);
 
-        Assert.Equal(new Outcome(5, 0, 0, 1, Removed: 2, Kept: 1), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(5, 0, 0, 1, Removed: 2, Kept: 1), await job.Completion.WaitAsync(_timeout, Ct));
         var source = Path.Combine(src.Path, victim.Path);
         Assert.True(File.Exists(source));
         Assert.Contains(await job.EventsAsync(), e => e is { Kind: "SourceKept", Code: "MoveCancelled" } && e.Path == source);
@@ -185,9 +191,9 @@ public sealed class MoveScenarios
         var file = src.File("uno.bin", 200_000);
         var full = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
         await using var engine = Engines.Create(new EngineSetup { Tap = new IoTap { BeforeWriteTo = root => root == b.Path ? throw new IOException("lleno", full) : Task.CompletedTask } });
-        var job = engine.Copy([file], [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path)], Move);
+        var job = engine.Copy([file], [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path)], _move);
 
-        Assert.Equal(new Outcome(1, 0, 1, 0, Kept: 1), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 1, 0, Kept: 1), await job.Completion.WaitAsync(_timeout, Ct));
         await Task.Delay(200, Ct);
         Assert.True(File.Exists(file));
     }
@@ -203,7 +209,7 @@ public sealed class MoveScenarios
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = _ => 450_000 });
         var target = await engine.AddTargetAsync(a.Path, new TargetSetup { ManualNoRoom = true });
 
-        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 1, Removed: 1, Kept: 1), await engine.Copy([show], [target], Move).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 1, Removed: 1, Kept: 1), await engine.Copy([show], [target], _move).Completion.WaitAsync(_timeout, Ct));
         Assert.False(File.Exists(Path.Combine(show, "1.bin")));
         Assert.True(File.Exists(Path.Combine(show, "2.bin")));
     }
@@ -223,14 +229,14 @@ public sealed class MoveScenarios
         engine.Pause(tb);
         var copy = engine.Copy([show], [tb]);
         await WaitUntilAsync(async () => await engine.WorkCountAsync(tb) == 3, "la copia se planifica");
-        var move = engine.Copy([show], [ta], Move);
+        var move = engine.Copy([show], [ta], _move);
         await DeliveredAsync(engine, ta, 3);
         await Task.Delay(300, Ct);
         Assert.Equal(3, Left(show));
 
         engine.Resume(tb);
-        Assert.Equal(new Outcome(3, 0, 0, 0), await copy.Completion.WaitAsync(Timeout, Ct));
-        await move.Completion.WaitAsync(Timeout, Ct);
+        Assert.Equal(new Outcome(3, 0, 0, 0), await copy.Completion.WaitAsync(_timeout, Ct));
+        await move.Completion.WaitAsync(_timeout, Ct);
         await WaitUntilAsync(() => Task.FromResult(!Directory.Exists(show)), "el origen se quita al terminar B");
         Assertions.SameTree(Path.Combine(reference.Path, "Show"), Path.Combine(b.Path, "Show"));
     }
@@ -247,12 +253,12 @@ public sealed class MoveScenarios
         engine.Pause(ta);
         var copy = engine.Copy([file], [ta]);
         await WaitUntilAsync(async () => await engine.WorkCountAsync(ta) == 1, "la copia se planifica");
-        await engine.Copy([file], [ta], Move).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [ta], _move).Completion.WaitAsync(_timeout, Ct);
         await Task.Delay(200, Ct);
         Assert.True(File.Exists(file));
 
         engine.Resume(ta);
-        await copy.Completion.WaitAsync(Timeout, Ct);
+        await copy.Completion.WaitAsync(_timeout, Ct);
         await WaitUntilAsync(() => Task.FromResult(!File.Exists(file)), "se quita al llegar la copia");
         Assert.True(File.Exists(Path.Combine(a.Path, "uno.bin")));
     }
@@ -269,12 +275,12 @@ public sealed class MoveScenarios
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
         engine.Pause(tb);
-        var job = engine.Copy([file], [ta, tb], Move);
+        var job = engine.Copy([file], [ta, tb], _move);
         await DeliveredAsync(engine, ta, 1);
         File.AppendAllText(file, "cambio");
         engine.Resume(tb);
 
-        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Kept);
+        Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Kept);
         Assert.True(File.Exists(file));
         Assert.Contains(await job.EventsAsync(), e => e is { Kind: "SourceKept", Code: "SourceChangedBeforeRemoval" or "MoveIncomplete" });
     }
@@ -291,13 +297,21 @@ public sealed class MoveScenarios
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
         engine.Pause(tb);
-        var job = engine.Copy([file], [ta, tb], Move);
+        var job = engine.Copy([file], [ta, tb], _move);
         await DeliveredAsync(engine, ta, 1);
         var there = Path.Combine(a.Path, "uno.bin");
-        if (damaged) File.WriteAllBytes(there, new byte[10]); else File.Delete(there);
+        if (damaged)
+        {
+            File.WriteAllBytes(there, new byte[10]);
+        }
+        else
+        {
+            File.Delete(there);
+        }
+
         engine.Resume(tb);
 
-        Assert.Equal((0, 1), await job.Completion.WaitAsync(Timeout, Ct) is var o ? (o.Removed, o.Kept) : default);
+        Assert.Equal((0, 1), await job.Completion.WaitAsync(_timeout, Ct) is var o ? (o.Removed, o.Kept) : default);
         Assert.True(File.Exists(file));
         Assert.Contains(await job.EventsAsync(), e => e is { Kind: "SourceKept", Code: "MoveIncomplete" });
     }
@@ -312,7 +326,7 @@ public sealed class MoveScenarios
         File.SetLastWriteTimeUtc(Path.Combine(a.Path, "uno.bin"), File.GetLastWriteTimeUtc(file));
         await using var engine = Engines.Create(new EngineSetup());
 
-        Assert.Equal(new Outcome(0, 1, 0, 0, Removed: 1), await engine.Copy([file], [await engine.AddTargetAsync(a.Path)], Move).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 1, 0, 0, Removed: 1), await engine.Copy([file], [await engine.AddTargetAsync(a.Path)], _move).Completion.WaitAsync(_timeout, Ct));
         Assert.False(File.Exists(file));
         Assert.True(Directory.Exists(src.Path));                              // un fichero suelto: su carpeta no se toca
     }
@@ -329,13 +343,21 @@ public sealed class MoveScenarios
         {
             RecycleBin = path =>
             {
-                if (Directory.Exists(path)) Directory.Delete(path); else File.Delete(path);
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path);
+                }
+                else
+                {
+                    File.Delete(path);
+                }
+
                 recycled.Add(path);
             },
         });
-        var job = engine.Copy([show], [await engine.AddTargetAsync(a.Path)], Move with { Recycle = true });
+        var job = engine.Copy([show], [await engine.AddTargetAsync(a.Path)], _move with { Recycle = true });
 
-        Assert.Equal(2, (await job.Completion.WaitAsync(Timeout, Ct)).Removed);
+        Assert.Equal(2, (await job.Completion.WaitAsync(_timeout, Ct)).Removed);
         Assert.Equal(2, recycled.Count(p => p.EndsWith(".bin", StringComparison.Ordinal)));
         Assert.Contains(show, recycled);
         Assert.Contains(await job.EventsAsync(), e => e is { Kind: "SourceRemoved", Code: "Recycled" });
@@ -349,14 +371,14 @@ public sealed class MoveScenarios
         var file = src.File("uno.bin", 50_000);
         await using (var engine = Engines.Create(new EngineSetup { RecycleBin = _ => throw new InvalidOperationException("papelera rota") }))
         {
-            var job = engine.Copy([file], [await engine.AddTargetAsync(a.Path)], Move with { Recycle = true });
-            Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Kept);
+            var job = engine.Copy([file], [await engine.AddTargetAsync(a.Path)], _move with { Recycle = true });
+            Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Kept);
             Assert.True(File.Exists(file));
             Assert.Contains(await job.EventsAsync(), e => e is { Kind: "SourceKept", Code: "RemoveFailed" });
         }
         await using var without = Engines.Create(new EngineSetup());
         var target = await without.AddTargetAsync(a.Path);
-        Assert.Throws<ArgumentException>(() => { without.Copy([file], [target], Move with { Recycle = true }); });
+        Assert.Throws<ArgumentException>(() => { without.Copy([file], [target], _move with { Recycle = true }); });
     }
 
     // Cerrar a mitad: la tirada termina y ningún origen se quita sin estar en todos.
@@ -374,10 +396,10 @@ public sealed class MoveScenarios
             var ta = await engine.AddTargetAsync(a.Path);
             var tb = await engine.AddTargetAsync(b.Path);
             engine.Pause(tb);
-            job = engine.Copy([show], [ta, tb], Move);
+            job = engine.Copy([show], [ta, tb], _move);
             await DeliveredAsync(engine, ta, 6);
         }
-        Assert.Equal(new Outcome(6, 0, 0, 6, Kept: 6), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 6, Kept: 6), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(Path.Combine(reference.Path, "Show"), show);
     }
 
@@ -395,14 +417,18 @@ public sealed class MoveScenarios
             BeforeSecure = destination =>
             {
                 Assert.True(File.Exists(Path.Combine(src.Path, Path.GetFileName(destination))));
-                if (destination == Path.Combine(b.Path, "dos.bin")) throw new IOException("sin volcar");
+                if (destination == Path.Combine(b.Path, "dos.bin"))
+                {
+                    throw new IOException("sin volcar");
+                }
+
                 secured.Add(destination);
             },
         };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
-        var job = engine.Copy([one, two], [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path)], Move);
+        var job = engine.Copy([one, two], [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path)], _move);
 
-        Assert.Equal(new Outcome(4, 0, 0, 0, Removed: 1, Kept: 1), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 0, 0, Removed: 1, Kept: 1), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.False(File.Exists(one));
         Assert.True(File.Exists(two));
         Assert.Contains(Path.Combine(a.Path, "uno.bin"), secured);
@@ -415,7 +441,11 @@ public sealed class MoveScenarios
     [Fact]
     public async Task A_target_that_is_the_source_itself_through_a_link_never_loses_it()
     {
-        if (OperatingSystem.IsWindows()) Assert.Skip("Crear enlaces pide permisos en Windows.");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Crear enlaces pide permisos en Windows.");
+        }
+
         using var src = new TempDir("src");
         using var links = new TempDir("links");
         var file = src.File("uno.bin", 100_000);
@@ -423,7 +453,7 @@ public sealed class MoveScenarios
         Directory.CreateSymbolicLink(link, src.Path);
         await using var engine = Engines.Create(new EngineSetup());
 
-        var outcome = await engine.Copy([file], [await engine.AddTargetAsync(link)], Move).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([file], [await engine.AddTargetAsync(link)], _move).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((0, 1), (outcome.Removed, outcome.Kept));
         Assert.True(File.Exists(file));
     }

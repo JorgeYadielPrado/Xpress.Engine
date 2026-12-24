@@ -11,8 +11,16 @@ internal static class SyncRules
     /// <summary>Por qué un destino no se puede tocar (null: se puede).</summary>
     public static ReasonCode? Refuses(SyncOrder order, SyncView view)
     {
-        if (order.Incomplete) return ReasonCode.SourceIncomplete;     // lo que no se vio parecería que sobra
-        if (!view.Online) return ReasonCode.TargetDisconnected;
+        if (order.Incomplete)
+        {
+            return ReasonCode.SourceIncomplete;     // lo que no se vio parecería que sobra
+        }
+
+        if (!view.Online)
+        {
+            return ReasonCode.TargetDisconnected;
+        }
+
         return order.Scopes.TryGetValue(view.Target, out var scopes) && scopes is not null ? null : ReasonCode.RootScope;
     }
 
@@ -44,7 +52,11 @@ internal static class SyncRules
                 var match = wanted[(Path.GetFileName(Paths.Fold(file.Relative)).ToUpperInvariant(), file.Length)]
                     .Where(e => !placed.Contains(e.Relative) && new Stamp(e.Length, e.LastWriteUtc).IsSame(new Stamp(file.Length, file.LastWriteUtc), request.Tolerance))
                     .Select(e => e.Relative).FirstOrDefault();
-                if (match is null) continue;
+                if (match is null)
+                {
+                    continue;
+                }
+
                 placed.Add(match);
                 moves.Add(new SyncMove(file.Relative, match, file.Length));
             }
@@ -56,7 +68,11 @@ internal static class SyncRules
     /// <summary>Lo que queda por copiar en un destino después de borrar y mover.</summary>
     public static IEnumerable<PlannedFile> Remaining(CopyMode mode, IEnumerable<PlannedFile> files, bool refused, IReadOnlyList<SyncMove> moved)
     {
-        if (refused || mode == CopyMode.Differences) return [];
+        if (refused || mode == CopyMode.Differences)
+        {
+            return [];
+        }
+
         var placed = moved.Select(m => m.To).ToHashSet(Paths.Comparer);
         return files.Select(f => placed.Contains(f.Relative) ? f with { Skip = ReasonCode.MovedInPlace } : f);
     }

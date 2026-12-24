@@ -11,7 +11,7 @@ namespace Xpress.Engine.Explorer.Copies;
 /// </summary>
 internal sealed class Observations : IAsyncDisposable
 {
-    private static readonly TimeSpan StartLimit = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan _startLimit = TimeSpan.FromMilliseconds(300);
 
     private readonly CopyEngine _engine;
     private readonly DeviceTable _devices;
@@ -37,18 +37,29 @@ internal sealed class Observations : IAsyncDisposable
     public async Task<IDisposable?> OpenAsync(string folder)
     {
         LookAgain();
-        if (!CanObserve(folder) || Covers(folder)) return null;
+        if (!CanObserve(folder) || Covers(folder))
+        {
+            return null;
+        }
+
         var observation = _observer.Observe(folder, deep: false);
         // Primero se escucha y después se lee: así no se escapa nada. Pero abrir una carpeta no espera a un disco lento.
         var started = observation.Started;
-        if (await Task.WhenAny(started, Task.Delay(StartLimit, TimeProvider.System)).ConfigureAwait(false) != started) _ = LateAsync(observation);
+        if (await Task.WhenAny(started, Task.Delay(_startLimit, TimeProvider.System)).ConfigureAwait(false) != started)
+        {
+            _ = LateAsync(observation);
+        }
+
         return observation;
     }
 
     /// <summary>Empezó tarde: lo que pasó entre medias no se sabe.</summary>
     private async Task LateAsync(Observation observation)
     {
-        if (await observation.Started.ConfigureAwait(false)) _devices.InUse(observation.Folder)?.Doubt(observation.Folder);
+        if (await observation.Started.ConfigureAwait(false))
+        {
+            _devices.InUse(observation.Folder)?.Doubt(observation.Folder);
+        }
     }
 
     private bool CanObserve(string folder) => !DevicePath.IsAddress(folder) && !_devices.Of(folder).View.FromMemory;
@@ -58,7 +69,10 @@ internal sealed class Observations : IAsyncDisposable
         while (await _asked.Reader.WaitToReadAsync().ConfigureAwait(false))
         {
             _asked.Reader.TryRead(out _);
-            try { await FollowTargetsAsync().ConfigureAwait(false); }
+            try
+            {
+                await FollowTargetsAsync().ConfigureAwait(false);
+            }
             catch (Exception) { continue; }   // el motor o el observador se cerraban, o un disco no se dejó: se vuelve a mirar cuando algo cambie
         }
     }
@@ -69,13 +83,22 @@ internal sealed class Observations : IAsyncDisposable
         var now = new Dictionary<TargetId, Observation>();
         foreach (var (id, old) in _targets)
         {
-            if (wanted.TryGetValue(id, out var root) && Paths.Comparer.Equals(root, old.Folder) && (old.IsListening || !old.Started.IsCompleted)) now[id] = old;
-            else old.Dispose();
+            if (wanted.TryGetValue(id, out var root) && Paths.Comparer.Equals(root, old.Folder) && (old.IsListening || !old.Started.IsCompleted))
+            {
+                now[id] = old;
+            }
+            else
+            {
+                old.Dispose();
+            }
         }
         foreach (var (id, root) in wanted.Where(w => !now.ContainsKey(w.Key)))
         {
             // Donde no se pudo, no se insiste a cada paso: cuando vuelva a conectarse.
-            if (_targets.TryGetValue(id, out var before) && before.IsRefused && Paths.Comparer.Equals(before.Folder, root)) now[id] = before;
+            if (_targets.TryGetValue(id, out var before) && before.IsRefused && Paths.Comparer.Equals(before.Folder, root))
+            {
+                now[id] = before;
+            }
             else
             {
                 now[id] = _observer.Observe(root, deep: true);
@@ -88,9 +111,16 @@ internal sealed class Observations : IAsyncDisposable
     /// <summary>Lo que se borró antes de empezar a escuchar no se contó: el motor lo mira, y lo que se sabía se vuelve a leer.</summary>
     private async Task StartedAsync(TargetId target, Observation observation)
     {
-        if (!await observation.Started.ConfigureAwait(false)) return;
+        if (!await observation.Started.ConfigureAwait(false))
+        {
+            return;
+        }
+
         _devices.InUse(observation.Folder)?.Doubt(observation.Folder);
-        try { await _engine.Target(target).RefreshAsync().ConfigureAwait(false); }
+        try
+        {
+            await _engine.Target(target).RefreshAsync().ConfigureAwait(false);
+        }
         catch (Exception) { return; }   // se quitó el destino o se cerró el motor entre medias
     }
 

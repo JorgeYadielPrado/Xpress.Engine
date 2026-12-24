@@ -3,7 +3,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>Soltar en una carpeta concreta del destino, con cada estructura.</summary>
 public sealed class DropIntoFolderScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Soltar en una carpeta abierta del destino: la estructura se aplica dentro de ella.
@@ -17,7 +17,7 @@ public sealed class DropIntoFolderScenarios
         await using var engine = Engines.Create(new EngineSetup { VolumeRoot = src.Path });
         var target = await engine.AddTargetAsync(dst.Path);
         await engine.Copy([file ? path : Path.Combine(src.Path, "Show")], [target], new CopySetup { Layout = layout, CustomFolder = layout == Layout.CustomFolder ? "Mía" : null, Within = "Series/Hoy" })
-            .Completion.WaitAsync(Timeout, Ct);
+            .Completion.WaitAsync(_timeout, Ct);
         Assert.Equal([expected], Assertions.Files(dst.Path));
     }
 

@@ -5,8 +5,8 @@ namespace Xpress.Engine.Copy.Platforms.MacOS;
 /// <summary>macOS: una aserción de energía (se ve con <c>pmset -g assertions</c>).</summary>
 internal sealed class MacKeepAwake : IDisposable
 {
-    private const uint Utf8 = 0x08000100;
-    private const uint On = 255;
+    private const uint _utf8 = 0x08000100;
+    private const uint _on = 255;
 
     private readonly uint _assertion;
 
@@ -14,10 +14,10 @@ internal sealed class MacKeepAwake : IDisposable
 
     public static MacKeepAwake? Start(string reason)
     {
-        var (type, name) = (CFStringCreateWithCString(0, "PreventUserIdleSystemSleep", Utf8), CFStringCreateWithCString(0, reason, Utf8));
+        var (type, name) = (CFStringCreateWithCString(0, "PreventUserIdleSystemSleep", _utf8), CFStringCreateWithCString(0, reason, _utf8));
         try
         {
-            return IOPMAssertionCreateWithName(type, On, name, out var assertion) == 0 ? new MacKeepAwake(assertion) : null;
+            return IOPMAssertionCreateWithName(type, _on, name, out var assertion) == 0 ? new MacKeepAwake(assertion) : null;
         }
         finally
         {

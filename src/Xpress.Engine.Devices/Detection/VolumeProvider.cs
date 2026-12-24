@@ -35,37 +35,73 @@ internal abstract class VolumeProvider : IDeviceProvider
         List<Volume> asked = [];
         lock (_sync)
         {
-            foreach (var gone in _volumes.Keys.Except(roots, StringComparer.OrdinalIgnoreCase).ToList()) _volumes.Remove(gone);
+            foreach (var gone in _volumes.Keys.Except(roots, StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                _volumes.Remove(gone);
+            }
+
             foreach (var root in roots)
             {
-                if (!_volumes.TryGetValue(root, out var volume)) _volumes[root] = volume = new Volume();
+                if (!_volumes.TryGetValue(root, out var volume))
+                {
+                    _volumes[root] = volume = new Volume();
+                }
+
                 if (volume.Reading.IsCompleted)
                 {
                     volume.IsLate = false;
                     volume.Reading = Task.Run(() => Ask(root, volume));
                 }
-                if (!volume.IsLate) asked.Add(volume);
+                if (!volume.IsLate)
+                {
+                    asked.Add(volume);
+                }
             }
         }
         if (!Task.WaitAll([.. asked.Select(v => v.Reading)], AnswerLimit))
-            lock (_sync) foreach (var volume in asked.Where(v => !v.Reading.IsCompleted)) volume.IsLate = true;
+        {
+            lock (_sync)
+            {
+                foreach (var volume in asked.Where(v => !v.Reading.IsCompleted))
+                {
+                    volume.IsLate = true;
+                }
+            }
+        }
         // De uno que no contesta vale lo último: sigue enchufado. Si nunca contestó, no sale.
-        lock (_sync) return [.. roots.Select(r => _volumes.GetValueOrDefault(r)?.Known).OfType<DeviceInfo>()];
+        lock (_sync)
+        {
+            return [.. roots.Select(r => _volumes.GetValueOrDefault(r)?.Known).OfType<DeviceInfo>()];
+        }
     }
 
     /// <summary>Nunca lanza.</summary>
     private void Ask(string root, Volume volume)
     {
         DeviceInfo? known = null;
-        try { known = Read(root, volume); }
+        try
+        {
+            known = Read(root, volume);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { known = null; }   // no está listo, o se acaba de ir
-        lock (_sync) volume.Known = known;
+        lock (_sync)
+        {
+            volume.Known = known;
+        }
     }
 
     private DeviceInfo? Read(string root, Volume volume)
     {
-        if (!(volume.IsForFiles ??= IsForFiles(root))) return null;
-        if (VolumeSize.Of(root) is not { } size || size.Total <= 0) return null;
+        if (!(volume.IsForFiles ??= IsForFiles(root)))
+        {
+            return null;
+        }
+
+        if (VolumeSize.Of(root) is not { } size || size.Total <= 0)
+        {
+            return null;
+        }
+
         var (total, free, format) = size;
         // Si cambió de tamaño, es otro en el mismo sitio.
         if (volume.Described is null || volume.Described.TotalBytes != total || volume.RetryAt != 0 && Environment.TickCount64 >= volume.RetryAt)
@@ -79,7 +115,10 @@ internal abstract class VolumeProvider : IDeviceProvider
 
     private DeviceInfo? TryDescribe(string root, string format, long total)
     {
-        try { return Describe(root, format, total); }
+        try
+        {
+            return Describe(root, format, total);
+        }
         catch (Exception) { return null; }   // no se deja mirar: sale sin saber qué es y se prueba otra vez luego
     }
 

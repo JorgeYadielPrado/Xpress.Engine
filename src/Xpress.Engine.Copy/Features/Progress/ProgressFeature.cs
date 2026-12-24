@@ -25,38 +25,60 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
         routes.Fact<TargetRetired>((f, _) => _targets.Remove(f.Id));
         routes.Fact<SessionRenewed>((f, _) =>
         {
-            if (_targets.TryGetValue(f.Target, out var target)) target.Restart();
+            if (_targets.TryGetValue(f.Target, out var target))
+            {
+                target.Restart();
+            }
         });
         routes.Fact<TargetGatesChanged>((f, turn) =>
         {
-            foreach (var gate in f.Gates) Change(gate.Target, turn, t => (t.CanStart, t.IsHalted) = (gate.CanStart, gate.Halted));
+            foreach (var gate in f.Gates)
+            {
+                Change(gate.Target, turn, t => (t.CanStart, t.IsHalted) = (gate.CanStart, gate.Halted));
+            }
         });
         routes.Fact<TransfersQueued>((f, turn) =>
         {
             foreach (var group in f.Transfers.GroupBy(q => q.Transfer.TargetId))
+            {
                 Change(group.Key, turn, t =>
                 {
                     t.Open += group.Count();
                     t.Endings = t.Endings with { CancelledNow = 0 };   // algo nuevo que hacer: lo cancelado ya no pesa
                 });
-            if (_sampling) return;
+            }
+
+            if (_sampling)
+            {
+                return;
+            }
+
             _sampling = true;
             turn.After(SampleEvery, new SampleSpeed());
         });
         routes.Fact<TransferStarted>((f, turn) => Change(f.Transfer.TargetId, turn, t => t.Running[f.Transfer.Id] = f.Transfer));
         routes.Fact<TransferResized>((f, _) =>
         {
-            if (_targets.TryGetValue(f.Transfer.TargetId, out var target) && target.Running.ContainsKey(f.Transfer.Id)) target.Running[f.Transfer.Id] = f.Transfer;
+            if (_targets.TryGetValue(f.Transfer.TargetId, out var target) && target.Running.ContainsKey(f.Transfer.Id))
+            {
+                target.Running[f.Transfer.Id] = f.Transfer;
+            }
         });
         routes.Fact<AttemptFailed>((f, turn) => Stop(f.Transfer, turn));
         routes.Fact<TransferRequeued>((f, turn) =>
         {
-            if (f.From == 0) Stop(f.Transfer, turn);   // si no, sigue a medias: lo que se ve no retrocede
+            if (f.From == 0)
+            {
+                Stop(f.Transfer, turn);   // si no, sigue a medias: lo que se ve no retrocede
+            }
         });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<FileDelivered>((f, turn) =>
         {
-            if (f.IsRecopy) Change(f.Transfer.TargetId, turn, t => t.Endings = t.Endings with { Recopied = t.Endings.Recopied + 1 });
+            if (f.IsRecopy)
+            {
+                Change(f.Transfer.TargetId, turn, t => t.Endings = t.Endings with { Recopied = t.Endings.Recopied + 1 });
+            }
         });
         routes.Command<SampleSpeed>((_, turn) =>
         {
@@ -64,13 +86,20 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
             {
                 Pass(id, turn);
                 var slow = written.AskedAt(id) is { } asked && turn.Now - asked >= slowAfter;
-                if (slow == target.IsSlow) continue;
+                if (slow == target.IsSlow)
+                {
+                    continue;
+                }
+
                 target.IsSlow = slow;
                 turn.Publish(new TargetSlowed(id, slow));
             }
             turn.Publish(new SpeedSampled());
             _sampling = _targets.Values.Any(t => t.Open > 0 || t.IsSlow);
-            if (_sampling) turn.After(SampleEvery, new SampleSpeed());
+            if (_sampling)
+            {
+                turn.After(SampleEvery, new SampleSpeed());
+            }
         });
         routes.Request<TakePhoto, PhotoDraft>((_, turn) =>
         {
@@ -80,7 +109,10 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
         });
         routes.Fact<TakingStock>((f, _) =>
         {
-            foreach (var (id, target) in _targets) f.Stock.Targets[id] = (written.Of(id), target.IsHalted || written.AskedAt(id) is not null);
+            foreach (var (id, target) in _targets)
+            {
+                f.Stock.Targets[id] = (written.Of(id), target.IsHalted || written.AskedAt(id) is not null);
+            }
         });
         routes.Fact<JobPhotoTaken>((f, _) =>
             f.Draft.Writing = _targets.Values.SelectMany(t => t.Running.Values).Where(r => r.JobId == f.Id).Sum(r => Math.Min(written.Of(r.Id), r.Length)));
@@ -101,10 +133,20 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
         Stop(ended.Transfer, turn);
         Change(ended.Transfer.TargetId, turn, t =>
         {
-            if (ended.WasQueued) t.Open--;
-            if (ended.Ending == Ending.Skipped) t.Endings = t.Endings with { Skipped = t.Endings.Skipped + 1 };
+            if (ended.WasQueued)
+            {
+                t.Open--;
+            }
+
+            if (ended.Ending == Ending.Skipped)
+            {
+                t.Endings = t.Endings with { Skipped = t.Endings.Skipped + 1 };
+            }
+
             if (ended.Ending == Ending.Cancelled)
+            {
                 t.Endings = t.Endings with { Cancelled = t.Endings.Cancelled + 1, CancelledNow = t.Endings.CancelledNow + ended.Transfer.Length };
+            }
         });
     }
 
@@ -117,7 +159,11 @@ internal sealed class ProgressFeature(IWriteCounts written, TimeSpan slowAfter)
     /// <summary>El rato hasta ahora cuenta como lo que era antes del cambio.</summary>
     private void Change(TargetId id, Turn turn, Action<TargetProgress> change)
     {
-        if (!_targets.TryGetValue(id, out var target)) return;
+        if (!_targets.TryGetValue(id, out var target))
+        {
+            return;
+        }
+
         Pass(id, turn);
         change(target);
     }

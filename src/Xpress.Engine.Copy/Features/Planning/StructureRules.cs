@@ -25,7 +25,10 @@ internal static class StructureRules
             var inner = onlyFiles ? name : Below(Up(Container(thrown, thrownIsFolder), 1, root), file);
             return Path.Combine(structure.CustomFolder ?? "", inner);
         }
-        if (onlyFiles || structure.Mode == StructureMode.OnlyFiles) return name;
+        if (onlyFiles || structure.Mode == StructureMode.OnlyFiles)
+        {
+            return name;
+        }
 
         var from = structure.Mode switch
         {
@@ -47,7 +50,11 @@ internal static class StructureRules
         var current = Path.TrimEndingDirectorySeparator(path);
         for (var i = 0; i < levels; i++)
         {
-            if (!Paths.IsUnder(root, current)) return root;
+            if (!Paths.IsUnder(root, current))
+            {
+                return root;
+            }
+
             current = Path.GetDirectoryName(current) ?? root;
         }
         return Paths.IsUnder(root, current) || string.Equals(current, root, Paths.Comparison) ? current : root;

@@ -20,11 +20,17 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
         {
             Kind = isolated ? Xpress.Engine.Copy.DeviceKind.Memory : Xpress.Engine.Copy.DeviceKind.Disk,
             Identity = info.Identity,
-            Label = info.Label, Model = info.Model, Format = info.FileSystem, TotalBytes = info.TotalBytes,
+            Label = info.Label,
+            Model = info.Model,
+            Format = info.FileSystem,
+            TotalBytes = info.TotalBytes,
         };
         var config = settings.Current.ForDevice(device.Kind);
         CopyTarget target;
-        if (device.IsFolder) target = await engine.AddTargetAsync(info.Root, config, data);
+        if (device.IsFolder)
+        {
+            target = await engine.AddTargetAsync(info.Root, config, data);
+        }
         else
         {
             var link = source.LinkTo(info.Root) ?? throw new ReasonException(ReasonCode.TargetDisconnected);
@@ -32,7 +38,11 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
             explorer.Connect(info.Root, link.Files, link.Driver);
         }
         target.SetLabels(DeviceLabels.Of(device));
-        if (device.Alias is { } alias) target.SetAlias(alias);
+        if (device.Alias is { } alias)
+        {
+            target.SetAlias(alias);
+        }
+
         await explorer.SetAheadAsync(info.Root, device.ReadsAhead);
         return target;
     }

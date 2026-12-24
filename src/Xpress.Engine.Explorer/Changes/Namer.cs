@@ -23,12 +23,19 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
         if (device.Traits.OneThingAtATime)
         {
             // Con permiso del motor, para que lo haga entre un fichero y otro. Si el nombre está libre lo mira él: preguntarlo antes sería esperar otro turno.
-            await using (await guard.AskAsync([path], CancellationToken.None).ConfigureAwait(false)) await device.CreateFolderAsync(path).ConfigureAwait(false);
+            await using (await guard.AskAsync([path], CancellationToken.None).ConfigureAwait(false))
+            {
+                await device.CreateFolderAsync(path).ConfigureAwait(false);
+            }
+
             return path;
         }
         // Una que aún no existe se puede tener abierta si le va a llegar algo.
         if (await device.LookAsync(parent).ConfigureAwait(false) is not { IsFolder: true } && !(await copies.InAsync(parent).ConfigureAwait(false)).IsComing)
+        {
             throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, parent);
+        }
+
         await FreeAsync(device, path).ConfigureAwait(false);
         await device.CreateFolderAsync(path).ConfigureAwait(false);
         return path;
@@ -45,9 +52,16 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
         await ConnectedAsync(device).ConfigureAwait(false);
         var to = FilePath.Join(FilePath.Parent(path)!, name);
         await using var permit = await guard.AskAsync([path, to], CancellationToken.None).ConfigureAwait(false);
-        if (await device.CheckAsync(path).ConfigureAwait(false) is not { } item) throw Texts.Error(m => new FileNotFoundException(m), TextKey.FileGone, path);
+        if (await device.CheckAsync(path).ConfigureAwait(false) is not { } item)
+        {
+            throw Texts.Error(m => new FileNotFoundException(m), TextKey.FileGone, path);
+        }
         // Si solo cambian las mayúsculas, es él mismo.
-        if (!Paths.Comparer.Equals(path, to) && !device.Traits.OneThingAtATime) await FreeAsync(device, to).ConfigureAwait(false);
+        if (!Paths.Comparer.Equals(path, to) && !device.Traits.OneThingAtATime)
+        {
+            await FreeAsync(device, to).ConfigureAwait(false);
+        }
+
         await device.MoveAsync(item, to).ConfigureAwait(false);
         permit.Renamed(path, to);
         return to;
@@ -55,11 +69,17 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
 
     private static async Task ConnectedAsync(Device device)
     {
-        if (!await device.IsHereAsync().ConfigureAwait(false)) throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected);
+        if (!await device.IsHereAsync().ConfigureAwait(false))
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected);
+        }
     }
 
     private static async Task FreeAsync(Device device, string path)
     {
-        if (await device.LookAsync(path).ConfigureAwait(false) is not null) throw Texts.Error(m => new IOException(m), TextKey.AlreadyExists, FilePath.Name(path));
+        if (await device.LookAsync(path).ConfigureAwait(false) is not null)
+        {
+            throw Texts.Error(m => new IOException(m), TextKey.AlreadyExists, FilePath.Name(path));
+        }
     }
 }

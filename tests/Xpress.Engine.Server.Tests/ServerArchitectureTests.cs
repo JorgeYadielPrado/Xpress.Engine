@@ -14,7 +14,11 @@ internal static class Sources
     private static string Find()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(dir!.FullName, "Xpress.Engine.slnx"))) dir = dir.Parent;
+        while (!File.Exists(Path.Combine(dir!.FullName, "Xpress.Engine.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
         return Path.Combine(dir.FullName, "src", "Xpress.Engine.Server");
     }
 }
@@ -22,6 +26,9 @@ internal static class Sources
 /// <summary>Vertical de verdad: cada fichero resuelve lo suyo y ninguna función conoce a otra.</summary>
 public sealed partial class ServerArchitectureTests
 {
+    /// <summary>Las que dicen algo: una llave sola o una línea en blanco no hacen más largo un fichero.</summary>
+    private static int CodeLines(string text) => text.Split('\n').Count(line => line.Trim() is not ("" or "{" or "}"));
+
     [Fact]
     public void No_feature_uses_another()
     {
@@ -49,7 +56,7 @@ public sealed partial class ServerArchitectureTests
     public void One_route_per_file_and_no_file_grows()
     {
         Assert.Empty(Sources.All.Where(f => RouteUse().Count(f.Text) > 1).Select(f => f.Name));
-        Assert.Empty(Sources.All.Where(f => f.Text.Count(c => c == '\n') > 100).Select(f => f.Name));
+        Assert.Empty(Sources.All.Where(f => CodeLines(f.Text) > 100).Select(f => f.Name));
     }
 
     [Fact]

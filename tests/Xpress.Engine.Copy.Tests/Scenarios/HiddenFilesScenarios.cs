@@ -3,7 +3,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>Qué se copia de una carpeta: lo oculto y lo del sistema, no. Uno tirado suelto, siempre.</summary>
 public sealed class HiddenFilesScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Un fichero oculto en cualquier sistema.</summary>
@@ -18,7 +18,11 @@ public sealed class HiddenFilesScenarios
     {
         src.File("Show/a.mkv", 1_000);
         src.File("Show/T1/b.mkv", 1_000);
-        foreach (var name in new[] { ".DS_Store", "._a.mkv", "T1/._b.mkv", "T1/.oculto" }) Hidden(src, "Show/" + name);
+        foreach (var name in new[] { ".DS_Store", "._a.mkv", "T1/._b.mkv", "T1/.oculto" })
+        {
+            Hidden(src, "Show/" + name);
+        }
+
         src.File("Show/.cache/dentro.mkv", 1_000);
         new DirectoryInfo(Path.Combine(src.Path, "Show", ".cache")).Attributes |= FileAttributes.Hidden;
         return Path.Combine(src.Path, "Show");
@@ -30,7 +34,7 @@ public sealed class HiddenFilesScenarios
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         await using var engine = Engines.Create();
-        var outcome = await engine.Copy([Show(src)], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([Show(src)], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(new Outcome(2, 0, 0, 0), outcome);
         Assert.Equal(["Show/T1/b.mkv", "Show/a.mkv"], Assertions.Files(dst.Path));
     }
@@ -41,7 +45,7 @@ public sealed class HiddenFilesScenarios
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         await using var engine = Engines.Create();
-        var outcome = await engine.Copy([Hidden(src, ".oculto")], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([Hidden(src, ".oculto")], [await engine.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(1, outcome.Completed);
         Assert.Equal([".oculto"], Assertions.Files(dst.Path));
     }
@@ -60,7 +64,7 @@ public sealed class HiddenFilesScenarios
         using var dst = new TempDir("dst");
         await using var engine = CopyEngine.Create(null, new EngineServices { Filter = new OnlyMkv() });
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([Show(src)], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Show(src)], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(["Show/._a.mkv", "Show/.cache/dentro.mkv", "Show/a.mkv"], Assertions.Files(dst.Path));
     }
 }

@@ -1,7 +1,6 @@
 using Xpress.Engine.Copy;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Platforms;
-using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Modules.Copy.Shared.Settings;
 
@@ -11,7 +10,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Devices;
 internal sealed class DeviceWatcher(
     DeviceSource source, NetworkShares shares, SeenDevices seen, DeviceAttacher attacher, LostFolders folders, CopyEngine engine, SettingsStore settings, ILogger<DeviceWatcher> log) : BackgroundService
 {
-    private static readonly TimeSpan Every = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan _every = TimeSpan.FromSeconds(1.5);
 
     private readonly LinuxAutoMount? _mounter = OperatingSystem.IsLinux() ? new LinuxAutoMount() : null;
     private readonly SemaphoreSlim _asked = new(0);
@@ -34,19 +33,30 @@ internal sealed class DeviceWatcher(
             {
                 log.LogError(e, "Devices");
             }
-            await ((Task)_asked.WaitAsync(Every, stopping)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await ((Task)_asked.WaitAsync(_every, stopping)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
     private IReadOnlyList<DeviceInfo> List()
     {
-        if (settings.Current.Devices.AutoMount) MountNew();
-        if (DeviceProvider.Phones is { } phones) phones.Culture = engine.Culture;
+        if (settings.Current.Devices.AutoMount)
+        {
+            MountNew();
+        }
+
+        if (DeviceProvider.Phones is { } phones)
+        {
+            phones.Culture = engine.Culture;
+        }
+
         return [.. source.List(), .. shares.List(engine.Culture)];
     }
 
     private void MountNew()
     {
-        foreach (var failed in _mounter?.MountNew().Where(m => !m.Mounted) ?? []) log.LogWarning("{Device}: {Detail}", failed.Device, failed.Detail);
+        foreach (var failed in _mounter?.MountNew().Where(m => !m.Mounted) ?? [])
+        {
+            log.LogWarning("{Device}: {Detail}", failed.Device, failed.Detail);
+        }
     }
 }

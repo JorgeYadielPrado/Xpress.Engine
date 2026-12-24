@@ -4,7 +4,7 @@ namespace Xpress.Engine.Copy.Platforms;
 internal interface IDiskSpace
 {
     /// <summary>Null si no se sabe.</summary>
-    DiskSpace? SpaceOf(string folder)
+    public DiskSpace? SpaceOf(string folder)
     {
         try
         {

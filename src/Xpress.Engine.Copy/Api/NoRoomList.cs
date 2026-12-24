@@ -27,7 +27,11 @@ internal sealed class NoRoomList
     public async Task<CopyJob?> RequeueAsync(IEnumerable<TransferId>? only = null)
     {
         var job = _jobs.Open();
-        if (await _inbox.AskAsync(new RequeueNoRoom(_target, job.Id, only?.ToHashSet())).ConfigureAwait(false)) return job;
+        if (await _inbox.AskAsync(new RequeueNoRoom(_target, job.Id, only?.ToHashSet())).ConfigureAwait(false))
+        {
+            return job;
+        }
+
         _jobs.Discard(job);
         return null;
     }

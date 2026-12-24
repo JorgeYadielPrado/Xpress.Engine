@@ -1,4 +1,5 @@
 using Xpress.Engine.Server.Modules.Copy.Shared;
+using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -13,10 +14,19 @@ internal sealed class AddPaths : IEndpoint
         .WithName("addPaths").WithSummary("Adds paths to a copy in progress.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict);
 
-    private static async Task<Result> HandleAsync(long id, Request request, RunningCopies running)
+    private static async Task<Result> HandleAsync(long id, Request request, RunningCopies running, SeenDevices devices)
     {
         var copy = running.Find(id);
-        if (!copy.Ok) return copy.Error;
+        if (!copy.Ok)
+        {
+            return copy.Error;
+        }
+
+        if (running.Moves(id) && devices.RefusesMove(request.Paths) is { } refused)
+        {
+            return refused;
+        }
+
         await copy.Data.AddAsync(request.Paths);
         return Result.Done;
     }

@@ -1,5 +1,3 @@
-using Xpress.Engine.Copy;
-
 namespace Xpress.Engine.Devices;
 
 /// <summary>
@@ -50,10 +48,12 @@ internal sealed class NetworkShareProvider : IDeviceProvider
         var shares = Normalized();
         var culture = Culture;
         lock (_sync)
+        {
             return shares.Select(path => _probes.TryGetValue(path, out var p)
                 ? new NetworkShareStatus(path, p.Info is not null, p.CheckedUtc,
                     p.NotResponding ? p.Error ?? DeviceTexts.Get("ShareNotResponding", culture) : null)
                 : new NetworkShareStatus(path, false, null, null)).ToList();
+        }
     }
 
     /// <inheritdoc/>
@@ -64,17 +64,33 @@ internal sealed class NetworkShareProvider : IDeviceProvider
         lock (_sync)
         {
             foreach (var gone in _probes.Keys.Where(k => !shares.Contains(k)).ToList())
+            {
                 _probes.Remove(gone);
+            }
+
             foreach (var path in shares)
             {
-                if (!_probes.TryGetValue(path, out var probe)) _probes[path] = probe = new Probe();
+                if (!_probes.TryGetValue(path, out var probe))
+                {
+                    _probes[path] = probe = new Probe();
+                }
+
                 if (probe.Running)
                 {
                     // Un servidor colgado puede tardar minutos en devolver el error: no responde.
-                    if (now - probe.StartedUtc > ProbeTimeout) { probe.Info = null; probe.Error = null; probe.NotResponding = true; }
+                    if (now - probe.StartedUtc > ProbeTimeout)
+                    {
+                        probe.Info = null;
+                        probe.Error = null;
+                        probe.NotResponding = true;
+                    }
                     continue;
                 }
-                if (now < probe.NextUtc) continue;
+                if (now < probe.NextUtc)
+                {
+                    continue;
+                }
+
                 probe.Running = true;
                 probe.StartedUtc = now;
                 // Sin esperarla: la lista nunca se frena por un servidor. Lo que responda sale en la
@@ -89,7 +105,10 @@ internal sealed class NetworkShareProvider : IDeviceProvider
     {
         DeviceInfo? info = null;
         string? error = null;
-        try { info = Describe(path); }
+        try
+        {
+            info = Describe(path);
+        }
         catch (Exception e)   // cualquier fallo al mirar la carpeta es «no responde», con su motivo
         {
             error = e.Message;
@@ -109,7 +128,11 @@ internal sealed class NetworkShareProvider : IDeviceProvider
     /// <summary>La carpeta como dispositivo, o null si no está (el engine nunca crea la raíz de un destino).</summary>
     private static DeviceInfo? Describe(string path)
     {
-        if (!Directory.Exists(path)) return null;
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
         var (total, free, format) = VolumeSize.Of(path) ?? new(0, 0, "");
         format = VolumeRules.FileSystemName(format);
         var key = ShareAddress.KeyOf(path);
@@ -121,7 +144,13 @@ internal sealed class NetworkShareProvider : IDeviceProvider
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in _shares())
-            if (!string.IsNullOrWhiteSpace(raw)) result.Add(Path.TrimEndingDirectorySeparator(raw.Trim()));
+        {
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                result.Add(Path.TrimEndingDirectorySeparator(raw.Trim()));
+            }
+        }
+
         return result;
     }
 

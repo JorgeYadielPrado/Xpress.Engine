@@ -19,9 +19,17 @@ internal sealed class CloneTarget : IEndpoint
     private static async Task<Result<Response>> HandleAsync(Request request, CopyEngine engine, TargetFinder targets, RunningCopies running)
     {
         var from = await targets.FindAsync(request.From);
-        if (!from.Ok) return from.Error;
+        if (!from.Ok)
+        {
+            return from.Error;
+        }
+
         var to = await targets.FindAsync(request.Targets);
-        if (!to.Ok) return to.Error;
+        if (!to.Ok)
+        {
+            return to.Error;
+        }
+
         var copy = await engine.CloneAsync(from.Data, to.Data);
         running.Add(copy);
         return new Response(copy.Id.Value);

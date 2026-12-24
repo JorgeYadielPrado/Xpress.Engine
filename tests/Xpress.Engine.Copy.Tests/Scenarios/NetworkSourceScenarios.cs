@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class NetworkSourceScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static IOException NetworkError() => new("La red se cortó (simulado).",
@@ -17,7 +17,11 @@ public sealed class NetworkSourceScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 3; i++) src.File($"Share/e{i}.bin", 150_000, seed: i);
+        for (var i = 0; i < 3; i++)
+        {
+            src.File($"Share/e{i}.bin", 150_000, seed: i);
+        }
+
         var share = Path.Combine(src.Path, "Share");
         var away = Path.Combine(src.Path, "Share-caida");
 
@@ -29,8 +33,16 @@ public sealed class NetworkSourceScenarios
         {
             BeforeRead = () =>
             {
-                if (Volatile.Read(ref down) == 1) throw NetworkError();
-                if (Interlocked.Increment(ref reads) != 2) return Task.CompletedTask;
+                if (Volatile.Read(ref down) == 1)
+                {
+                    throw NetworkError();
+                }
+
+                if (Interlocked.Increment(ref reads) != 2)
+                {
+                    return Task.CompletedTask;
+                }
+
                 Volatile.Write(ref down, 1);
                 Directory.Move(share, away);   // se cae: no está ni su raíz
                 back = Task.Run(async () =>
@@ -52,7 +64,7 @@ public sealed class NetworkSourceScenarios
         });
         var job = engine.Copy([share], [await engine.AddTargetAsync(dst.Path)], new CopySetup { Retries = 0 });
 
-        var outcome = await job.Completion.WaitAsync(Timeout, Ct);
+        var outcome = await job.Completion.WaitAsync(_timeout, Ct);
         await back;
         var events = await job.EventsAsync();
         Assert.True(outcome == new Outcome(3, 0, 0, 0),
@@ -69,7 +81,11 @@ public sealed class NetworkSourceScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 3; i++) src.File($"Share/e{i}.bin", 150_000, seed: i);
+        for (var i = 0; i < 3; i++)
+        {
+            src.File($"Share/e{i}.bin", 150_000, seed: i);
+        }
+
         var share = Path.Combine(src.Path, "Share");
         var away = Path.Combine(src.Path, "Share-caida");
 
@@ -78,7 +94,11 @@ public sealed class NetworkSourceScenarios
         {
             BeforeRead = () =>
             {
-                if (Interlocked.Exchange(ref down, 1) == 0) Directory.Move(share, away);
+                if (Interlocked.Exchange(ref down, 1) == 0)
+                {
+                    Directory.Move(share, away);
+                }
+
                 throw NetworkError();
             },
         };
@@ -90,7 +110,7 @@ public sealed class NetworkSourceScenarios
             SourceProbeEvery = TimeSpan.FromMilliseconds(100),
         });
         var job = engine.Copy([share], [await engine.AddTargetAsync(dst.Path)], new CopySetup { Retries = 0 });
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!engine.Seen.Any(e => e is { Kind: "FileRequeued", Code: "SourceUnavailable" }))
         {
             Assert.True(DateTime.UtcNow < limit, "No llegó a esperar al origen");

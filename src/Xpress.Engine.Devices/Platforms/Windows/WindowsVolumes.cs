@@ -12,24 +12,31 @@ internal sealed record WindowsDisk(int Bus, bool IsRemovable, string? Model, str
 [SupportedOSPlatform("windows")]
 internal static unsafe partial class WindowsVolumes
 {
-    private const int NameSize = 64;   // «\\?\Volume{guid}\» son 49
-    private const int LabelSize = 261;
+    private const int _nameSize = 64;   // «\\?\Volume{guid}\» son 49
+    private const int _labelSize = 261;
 
     /// <summary>Los volúmenes fijos y extraíbles, tengan letra o no. Lo contesta el sistema sin preguntar a los discos.</summary>
     public static IReadOnlyList<WindowsVolume> All()
     {
         List<WindowsVolume> found = [];
-        var name = stackalloc char[NameSize];
-        var search = FindFirstVolumeW(name, NameSize);
-        if (search == InvalidHandle) return found;
+        var name = stackalloc char[_nameSize];
+        var search = FindFirstVolumeW(name, _nameSize);
+        if (search == _invalidHandle)
+        {
+            return found;
+        }
+
         try
         {
             do
             {
                 var volume = new string(name);
-                if (TypeOf(volume) is DriveType.Fixed or DriveType.Removable) found.Add(new WindowsVolume(volume, LetterOf(volume)));
+                if (TypeOf(volume) is DriveType.Fixed or DriveType.Removable)
+                {
+                    found.Add(new WindowsVolume(volume, LetterOf(volume)));
+                }
             }
-            while (FindNextVolumeW(search, name, NameSize) != 0);
+            while (FindNextVolumeW(search, name, _nameSize) != 0);
         }
         finally { _ = FindVolumeClose(search); }
         return found;
@@ -42,7 +49,13 @@ internal static unsafe partial class WindowsVolumes
         // Una lista de rutas acabadas en \0: la letra y las carpetas donde esté montado.
         var buffer = new char[1024];
         fixed (char* paths = buffer)
-            if (GetVolumePathNamesForVolumeNameW(volume, paths, buffer.Length, out _) == 0) return null;
+        {
+            if (GetVolumePathNamesForVolumeNameW(volume, paths, buffer.Length, out _) == 0)
+            {
+                return null;
+            }
+        }
+
         return new string(buffer).Split('\0').FirstOrDefault(p => p.Length == 3 && p[1] == ':');
     }
 
@@ -50,12 +63,16 @@ internal static unsafe partial class WindowsVolumes
     public static VolumeSize? Measure(string folder)
     {
         var root = Path.EndsInDirectorySeparator(folder) ? folder : folder + '\\';
-        _ = SetThreadErrorMode(FailCriticalErrors, out var before);   // que no salga «inserte un disco»
+        _ = SetThreadErrorMode(_failCriticalErrors, out var before);   // que no salga «inserte un disco»
         try
         {
-            if (GetDiskFreeSpaceExW(root, out var free, out var total, out _) == 0) return null;
-            var format = stackalloc char[LabelSize];
-            var known = GetVolumeInformationW(root, null, 0, out _, out _, out _, format, LabelSize) != 0;
+            if (GetDiskFreeSpaceExW(root, out var free, out var total, out _) == 0)
+            {
+                return null;
+            }
+
+            var format = stackalloc char[_labelSize];
+            var known = GetVolumeInformationW(root, null, 0, out _, out _, out _, format, _labelSize) != 0;
             return new VolumeSize(total, free, known ? new string(format) : "");
         }
         finally { _ = SetThreadErrorMode(before, out _); }
@@ -63,8 +80,12 @@ internal static unsafe partial class WindowsVolumes
 
     public static (string? Label, string? Serial) Describe(string root)
     {
-        var label = stackalloc char[LabelSize];
-        if (GetVolumeInformationW(root, label, LabelSize, out var serial, out _, out _, null, 0) == 0) return (null, null);
+        var label = stackalloc char[_labelSize];
+        if (GetVolumeInformationW(root, label, _labelSize, out var serial, out _, out _, null, 0) == 0)
+        {
+            return (null, null);
+        }
+
         var text = new string(label);
         return (string.IsNullOrWhiteSpace(text) ? null : text, serial.ToString("X8"));
     }
@@ -72,28 +93,35 @@ internal static unsafe partial class WindowsVolumes
     /// <summary>El nombre interno del volumen de una raíz, que es también lo que lo distingue de los demás.</summary>
     public static string? NameOf(string root)
     {
-        var name = stackalloc char[NameSize];
-        return GetVolumeNameForVolumeMountPointW(root, name, NameSize) != 0 ? new string(name) : null;
+        var name = stackalloc char[_nameSize];
+        return GetVolumeNameForVolumeMountPointW(root, name, _nameSize) != 0 ? new string(name) : null;
     }
 
     /// <summary>La partición en que está (<see cref="PartitionRules"/>). Vacía si no contesta.</summary>
     public static ReadOnlySpan<byte> Partition(string root)
     {
         var buffer = new byte[256];
-        return Ask(root, IoctlDiskGetPartitionInfoEx, [], buffer) is var returned and > 0 ? buffer.AsSpan(0, returned) : [];
+        return Ask(root, _ioctlDiskGetPartitionInfoEx, [], buffer) is var returned and > 0 ? buffer.AsSpan(0, returned) : [];
     }
 
     public static WindowsDisk? DiskOf(string root)
     {
         var buffer = new byte[1024];
-        var returned = Ask(root, IoctlStorageQueryProperty, new byte[12], buffer);   // STORAGE_PROPERTY_QUERY { StorageDeviceProperty, PropertyStandardQuery }
-        if (returned < 36) return null;
+        var returned = Ask(root, _ioctlStorageQueryProperty, new byte[12], buffer);   // STORAGE_PROPERTY_QUERY { StorageDeviceProperty, PropertyStandardQuery }
+        if (returned < 36)
+        {
+            return null;
+        }
 
         // STORAGE_DEVICE_DESCRIPTOR: RemovableMedia en 10; offsets de vendedor, producto y serie en 12, 16 y 24; BusType en 28.
         string? Text(int at)
         {
             var offset = BitConverter.ToInt32(buffer, at);
-            if (offset <= 0 || offset >= returned) return null;
+            if (offset <= 0 || offset >= returned)
+            {
+                return null;
+            }
+
             var end = Array.IndexOf(buffer, (byte)0, offset);
             var text = Encoding.ASCII.GetString(buffer, offset, (end < 0 ? returned : end) - offset).Trim();
             return text.Length == 0 ? null : text;
@@ -106,16 +134,16 @@ internal static unsafe partial class WindowsVolumes
     private static int Ask(string root, uint question, byte[] input, byte[] output)
     {
         var name = root.TrimEnd('\\');
-        using var handle = CreateFileW(name.StartsWith(@"\\?\", StringComparison.Ordinal) ? name : @"\\.\" + name, 0, FileShareReadWrite, 0, OpenExisting, 0, 0);
+        using var handle = CreateFileW(name.StartsWith(@"\\?\", StringComparison.Ordinal) ? name : @"\\.\" + name, 0, _fileShareReadWrite, 0, _openExisting, 0, 0);
         return !handle.IsInvalid && DeviceIoControl(handle, question, input, input.Length, output, output.Length, out var returned, 0) != 0 ? returned : 0;
     }
 
-    private const nint InvalidHandle = -1;
-    private const uint FailCriticalErrors = 1;
-    private const uint IoctlStorageQueryProperty = 0x002D1400;
-    private const uint IoctlDiskGetPartitionInfoEx = 0x00070048;
-    private const uint FileShareReadWrite = 0x1 | 0x2;
-    private const uint OpenExisting = 3;
+    private const nint _invalidHandle = -1;
+    private const uint _failCriticalErrors = 1;
+    private const uint _ioctlStorageQueryProperty = 0x002D1400;
+    private const uint _ioctlDiskGetPartitionInfoEx = 0x00070048;
+    private const uint _fileShareReadWrite = 0x1 | 0x2;
+    private const uint _openExisting = 3;
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint FindFirstVolumeW(char* name, int size);

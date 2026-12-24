@@ -11,7 +11,11 @@ internal static class FilePath
     /// <summary>La ruta como se guarda: completa y sin separador al final. Lanza si no es completa: el explorador no tiene «carpeta actual».</summary>
     public static string Full(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !IsFull(path)) throw Texts.Error(m => new ArgumentException(m), TextKey.PathNotFull, path);
+        if (string.IsNullOrWhiteSpace(path) || !IsFull(path))
+        {
+            throw Texts.Error(m => new ArgumentException(m), TextKey.PathNotFull, path);
+        }
+
         return DevicePath.IsAddress(path) ? path.TrimEnd('/') : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 
@@ -22,7 +26,11 @@ internal static class FilePath
     /// <summary>La carpeta que lo contiene. Null si no hay más arriba.</summary>
     public static string? Parent(string path)
     {
-        if (!DevicePath.IsAddress(path)) return Path.GetDirectoryName(path);
+        if (!DevicePath.IsAddress(path))
+        {
+            return Path.GetDirectoryName(path);
+        }
+
         var above = path[..path.LastIndexOf('/')];
         return above.EndsWith('/') ? null : above;
     }
@@ -39,14 +47,25 @@ internal static class FilePath
     /// <summary>Si es alguna de esas o está dentro de alguna.</summary>
     public static bool IsInAny(IReadOnlySet<string> folders, string path)
     {
-        for (var at = path; !string.IsNullOrEmpty(at); at = Parent(at)) if (folders.Contains(at)) return true;
+        for (var at = path; !string.IsNullOrEmpty(at); at = Parent(at))
+        {
+            if (folders.Contains(at))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     /// <summary>Lo que hay de esa ruta por debajo de la carpeta que la contiene, con el separador del sistema; «» si es ella.</summary>
     public static string Below(string folder, string path)
     {
-        if (path.Length <= folder.Length) return "";
+        if (path.Length <= folder.Length)
+        {
+            return "";
+        }
+
         return DevicePath.IsAddress(folder) ? DevicePath.Relative(folder, path) : path[(Path.EndsInDirectorySeparator(folder) ? folder.Length : folder.Length + 1)..];
     }
 
@@ -57,7 +76,13 @@ internal static class FilePath
     public static bool IsInBin(string path)
     {
         for (var at = path; !string.IsNullOrEmpty(at); at = Parent(at))
-            if (Name(at) is var name && (name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase) || name is ".Trash" or ".Trashes" || name.StartsWith(".Trash-", StringComparison.Ordinal))) return true;
+        {
+            if (Name(at) is var name && (name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase) || name is ".Trash" or ".Trashes" || name.StartsWith(".Trash-", StringComparison.Ordinal)))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 

@@ -12,7 +12,7 @@ namespace Xpress.Engine.Copy.Features.Connection;
 /// los desconectados; tras un error, una vigilancia corta (<see cref="EngineTimings.DeviceProbeWindow"/>)
 /// dice si fue una desconexión. Desconectado, el destino para (como una pausa) y sus ficheros esperan sin
 /// gastar intentos; vuelve solo con certeza (<see cref="TargetDoor"/>). También deja la marca de
-/// sesión antes del primer fichero.
+/// sesión antes del primer fichero, y en ella la nota del cliente.
 /// </summary>
 internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings timings)
 {
@@ -23,37 +23,65 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
     {
         routes.Fact<TargetRegistered>((f, turn) =>
         {
-            if (targets.Find(f.Id) is not { } target) return;
-            if (!f.Online) Offline(target, turn);   // de una sesión guardada, y no está
-            else if (f.Adopted) Ready(target, turn);
+            if (targets.Find(f.Id) is not { } target)
+            {
+                return;
+            }
+
+            if (!f.Online)
+            {
+                Offline(target, turn);   // de una sesión guardada, y no está
+            }
+            else if (f.Adopted)
+            {
+                Ready(target, turn);
+            }
+
             Schedule(turn);
         });
         routes.Fact<TargetDisplaced>((f, turn) =>
         {
-            if (targets.Find(f.Id) is { } target && target.IsConnected) Offline(target, turn);
+            if (targets.Find(f.Id) is { } target && target.IsConnected)
+            {
+                Offline(target, turn);
+            }
         });
         routes.Fact<DeviceGone>((f, turn) =>
         {
-            if (targets.Find(f.Target) is { IsConnected: true } target) Offline(target, turn);
+            if (targets.Find(f.Target) is { IsConnected: true } target)
+            {
+                Offline(target, turn);
+            }
         });
         routes.Fact<TargetReclaimed>((f, turn) =>
         {
-            if (targets.Find(f.Id) is { } target && !target.IsConnected) Back(target, f.Root, f.How, turn);
+            if (targets.Find(f.Id) is { } target && !target.IsConnected)
+            {
+                Back(target, f.Root, f.How, turn);
+            }
         });
         routes.Fact<SessionRenewed>(OnRenewed);
         routes.Command<PartLeft>((c, _) =>
         {
             if (targets.Find(c.Target) is { } target && DevicePath.IsInside(target.Device.Root, c.Part))
+            {
                 target.Watch.Leftovers.Add(DevicePath.Relative(target.Device.Root, c.Part));
+            }
         });
         // Desde que se le tira algo: si todo se cae antes de su primer fichero, al volver se le reconoce por ella.
         routes.Fact<PathsToPlan>((f, turn) =>
         {
-            foreach (var id in f.Targets.Distinct()) EnsureMarker(id, turn);
+            foreach (var id in f.Targets.Distinct())
+            {
+                EnsureMarker(id, turn);
+            }
         });
         routes.Fact<TransfersQueued>((f, turn) =>
         {
-            foreach (var id in f.Transfers.Select(q => q.Transfer.TargetId).Distinct()) EnsureMarker(id, turn);
+            foreach (var id in f.Transfers.Select(q => q.Transfer.TargetId).Distinct())
+            {
+                EnsureMarker(id, turn);
+            }
         });
         routes.Command<WatchDue>((_, turn) =>
         {
@@ -64,9 +92,22 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         routes.Fact<DeviceInDoubt>(OnDoubt);
         routes.Command<DeviceChecked>(OnChecked);
         routes.Command<MarkerWritten>(OnMarkerWritten);
+        routes.Command<SetNote>((c, turn) =>
+        {
+            if (targets.Find(c.Target) is not { } target)
+            {
+                return;
+            }
+
+            target.Mark.Note = c.Note;
+            WriteNote(target, turn);
+        });
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var (id, target) in targets.All) f.Draft.Of(id).IsConnected = target.IsConnected;
+            foreach (var (id, target) in targets.All)
+            {
+                f.Draft.Of(id).IsConnected = target.IsConnected;
+            }
         });
         routes.Request<GetPlace, string?>((r, _) => targets.Find(r.Target) is { } d && d.IsConnected ? d.Device.Root : null);
         routes.Request<GetConnected, bool>((r, _) => targets.Find(r.Target) is { } d && d.IsConnected);
@@ -74,7 +115,11 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
 
     private void Schedule(Turn turn)
     {
-        if (_scheduled || _watching) return;
+        if (_scheduled || _watching)
+        {
+            return;
+        }
+
         _scheduled = true;
         turn.After(timings.TargetWatchEvery, new WatchDue());
     }
@@ -100,15 +145,29 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         _watching = false;
         foreach (var seen in watched.Seen)
         {
-            if (targets.Find(seen.Target) is not { } target) continue;
-            if (seen.Root == RootAnswer.Unknown) target.Watch.QuietUntil = turn.Now + timings.ProbeBackoff;
+            if (targets.Find(seen.Target) is not { } target)
+            {
+                continue;
+            }
+
+            if (seen.Root == RootAnswer.Unknown)
+            {
+                target.Watch.QuietUntil = turn.Now + timings.ProbeBackoff;
+            }
+
             target.Mark.Missing = TargetDoor.Missing(target, seen);
             var verdict = TargetDoor.Judge(target, seen);
             switch (verdict)
             {
-                case Verdict.Disconnect: Offline(target, turn); break;
-                case Verdict.BackByMarker: Back(target, target.Device.Root, ReconnectHow.Marker, turn); break;
-                case Verdict.BackByPath: Back(target, target.Device.Root, ReconnectHow.Path, turn); break;
+                case Verdict.Disconnect:
+                    Offline(target, turn);
+                    break;
+                case Verdict.BackByMarker:
+                    Back(target, target.Device.Root, ReconnectHow.Marker, turn);
+                    break;
+                case Verdict.BackByPath:
+                    Back(target, target.Device.Root, ReconnectHow.Path, turn);
+                    break;
             }
         }
         Schedule(turn);
@@ -117,52 +176,123 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
     /// <summary>Un intento falló: se vigila su destino (una vez aunque fallen muchos a la vez).</summary>
     private void OnDoubt(DeviceInDoubt doubt, Turn turn)
     {
-        if (targets.Find(doubt.Target) is not { } target) return;
+        if (targets.Find(doubt.Target) is not { } target)
+        {
+            return;
+        }
+
         if (!target.IsConnected)
         {
             turn.Publish(new DeviceCheckDone(doubt.Target, Responds: false));
             return;
         }
-        if (target.Watch.IsChecking) return;
+        if (target.Watch.IsChecking)
+        {
+            return;
+        }
+
         target.Watch.IsChecking = true;
         turn.Run(new CheckDevice(doubt.Target, target.Device.Root));
     }
 
     private void OnChecked(DeviceChecked check, Turn turn)
     {
-        if (targets.Find(check.Target) is not { } target) return;
+        if (targets.Find(check.Target) is not { } target)
+        {
+            return;
+        }
+
         target.Watch.IsChecking = false;
-        if (!check.Responds && target.IsConnected) Offline(target, turn);
+        if (!check.Responds && target.IsConnected)
+        {
+            Offline(target, turn);
+        }
+
         turn.Publish(new DeviceCheckDone(check.Target, check.Responds && target.IsConnected));
     }
 
     private void EnsureMarker(TargetId id, Turn turn)
     {
-        if (targets.Find(id) is not { } target || target.IsMarked || target.Mark.IsWriting || !target.IsConnected) return;
+        if (targets.Find(id) is not { } target || target.IsMarked || target.Mark.IsWriting || !target.IsConnected)
+        {
+            return;
+        }
+
+        Write(target, turn);
+    }
+
+    /// <summary>Una nota nueva se lleva a la marca que ya está. Sin marca todavía, irá con ella; sin el aparato, cuando vuelva.</summary>
+    private static void WriteNote(Target target, Turn turn)
+    {
+        if (target.Mark is { Note: not null, IsOnDevice: true, IsWriting: false } && target.IsConnected)
+        {
+            Write(target, turn);
+        }
+    }
+
+    private static void Write(Target target, Turn turn)
+    {
         target.Mark.IsWriting = true;
-        turn.Run(new WriteMarker(id, target.Device.Root, target.Session));
+        turn.Run(new WriteMarker(target.Id, target.Device.Root, target.Session, target.Mark.Note));
     }
 
     private void OnMarkerWritten(MarkerWritten written, Turn turn)
     {
-        if (targets.Find(written.Target) is not { } target) return;
+        var asked = written.Asked;
+        if (targets.Find(asked.Target) is not { } target)
+        {
+            return;
+        }
+
         target.Mark.IsWriting = false;
-        if (written.Written)
+        // Si el aparato no la guarda, no se insiste: la nota no frena nada.
+        if (target.Mark.Note == asked.Note && target.IsConnected)
+        {
+            target.Mark.Note = null;
+        }
+
+        if (asked.Session != target.Session)
+        {
+            EnsureMarker(target.Id, turn);   // empezó otra sesión mientras se escribía
+            return;
+        }
+        if (!target.Mark.IsOnDevice)
+        {
+            FirstWritten(target, written.Written, turn);
+        }
+
+        WriteNote(target, turn);
+    }
+
+    private static void FirstWritten(Target target, bool isThere, Turn turn)
+    {
+        if (isThere)
         {
             target.Mark.Placed();
-            turn.Publish(new MarkerPlaced(written.Target));
+            turn.Publish(new MarkerPlaced(target.Id));
         }
         // No la admite (lleno, solo lectura): se sigue sin ella. Si se acaba de ir, ya se verá al volver.
-        else if (target.IsConnected) target.Mark.Refused();
+        else if (target.IsConnected)
+        {
+            target.Mark.Refused();
+        }
+
         Ready(target, turn);
     }
 
     /// <summary>Sesión nueva: su marca se reescribe (ya, si el dispositivo está y la tuvo; si no, antes del próximo fichero).</summary>
     private void OnRenewed(SessionRenewed renewed, Turn turn)
     {
-        if (targets.Find(renewed.Target) is not { } target) return;
+        if (targets.Find(renewed.Target) is not { } target)
+        {
+            return;
+        }
+
         Ready(target, turn);
-        if (target.Mark.WasEver) EnsureMarker(renewed.Target, turn);
+        if (target.Mark.WasEver)
+        {
+            EnsureMarker(renewed.Target, turn);
+        }
     }
 
     private static void Offline(Target target, Turn turn)
@@ -185,6 +315,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         }
         Ready(target, turn);
         EnsureMarker(target.Id, turn);
+        WriteNote(target, turn);
     }
 
     private static void Ready(Target target, Turn turn) =>

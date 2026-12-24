@@ -40,9 +40,17 @@ public sealed class MtpTargetDriverTests
         var phone = new FakeMtpPhone();
         var (_, driver) = Connect(phone, idleClose: TimeSpan.FromMilliseconds(500));
         var before = phone.Opened;
-        for (var i = 0; i < 5; i++) await PutAsync(driver, $"Show/e{i}.bin", 100_000);
+        for (var i = 0; i < 5; i++)
+        {
+            await PutAsync(driver, $"Show/e{i}.bin", 100_000);
+        }
+
         Assert.Equal(before + 1, phone.Opened);
-        for (var limit = DateTime.UtcNow.AddSeconds(30); phone.OpenNow != 0; await Task.Delay(20, Ct)) Assert.True(DateTime.UtcNow < limit, "no se cierra");
+        for (var limit = DateTime.UtcNow.AddSeconds(30); phone.OpenNow != 0; await Task.Delay(20, Ct))
+        {
+            Assert.True(DateTime.UtcNow < limit, "no se cierra");
+        }
+
         Assert.Equal(5, driver.List("Show")!.Count);   // mirar otra vez lo abre
         Assert.Equal(before + 2, phone.Opened);
         Assert.Empty(phone.Violations);

@@ -36,7 +36,11 @@ internal sealed class DiskObserver(ObserverOptions? options = null) : IDisposabl
     {
         lock (_sync)
         {
-            if (_closed) return;
+            if (_closed)
+            {
+                return;
+            }
+
             _gathered.Add(change);
         }
         _news.Writer.TryWrite(true);
@@ -50,8 +54,15 @@ internal sealed class DiskObserver(ObserverOptions? options = null) : IDisposabl
             await Task.Delay(_options.Gather, cancel).ConfigureAwait(false);
             _news.Reader.TryRead(out _);   // antes de cogerlos: el que llegue mientras vuelve a avisar
             IReadOnlyList<Change> changes;
-            lock (_sync) changes = _gathered.Take();
-            if (changes.Count > 0) yield return changes;
+            lock (_sync)
+            {
+                changes = _gathered.Take();
+            }
+
+            if (changes.Count > 0)
+            {
+                yield return changes;
+            }
         }
     }
 
@@ -64,7 +75,11 @@ internal sealed class DiskObserver(ObserverOptions? options = null) : IDisposabl
             open = [.. _open];
             _open.Clear();
         }
-        foreach (var observation in open) observation.Dispose();
+        foreach (var observation in open)
+        {
+            observation.Dispose();
+        }
+
         _news.Writer.TryComplete();
     }
 }

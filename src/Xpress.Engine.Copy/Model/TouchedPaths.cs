@@ -20,7 +20,13 @@ internal sealed class TouchedPaths
 
     public void End(IEnumerable<string> items)
     {
-        foreach (var item in items) if (--_now[item] == 0) _now.Remove(item);
+        foreach (var item in items)
+        {
+            if (--_now[item] == 0)
+            {
+                _now.Remove(item);
+            }
+        }
     }
 
     /// <summary>Alguien la está tocando.</summary>

@@ -38,8 +38,13 @@ public sealed class TargetTests
         await server.PostAsync($"copy/targets/{target}/pause");
         var copy = await CopyAsync(server, target, src.File("a.bin", 10), src.File("b.bin", 20), src.File("c.bin", 30));
         JsonArray work;
-        while ((work = await WorkAsync(server, target)).Count < 3) await Task.Delay(10, TestContext.Current.CancellationToken);
+        while ((work = await WorkAsync(server, target)).Count < 3)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         Assert.All(work, w => Assert.Equal("queued", (string)w!["state"]!));
+        Assert.Equal([Path.Combine(src.Path, "a.bin"), Path.Combine(src.Path, "b.bin"), Path.Combine(src.Path, "c.bin")], work.Select(w => (string)w!["source"]!));
         var ids = work.ToDictionary(w => (string)w!["path"]!, w => (long)w!["id"]!);
 
         Assert.Equal(2, (int)(await server.PostAsync($"copy/targets/{target}/work/first", new { ids = new[] { ids["c.bin"], ids["b.bin"], 999 } })).Body!["moved"]!);

@@ -9,7 +9,7 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
 
     // Partes del sistema que nunca son un disco para copiar, aunque tengan su propia partición.
     // /home cuenta solo él mismo (la partición de las casas): lo montado dentro es del usuario.
-    private static readonly string[] SystemMounts = ["/boot", "/efi", "/usr", "/var", "/opt", "/tmp", "/snap", "/proc", "/sys", "/dev", "/run"];
+    private static readonly string[] _systemMounts = ["/boot", "/efi", "/usr", "/var", "/opt", "/tmp", "/snap", "/proc", "/sys", "/dev", "/run"];
 
     /// <summary>
     /// Qué montajes de <c>/proc/self/mounts</c> son dispositivos: «/», cada disco real (<c>/dev/…</c>,
@@ -29,17 +29,38 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
                 yield return mount.Target;
                 continue;
             }
-            if (IsSystemMount(mount.Target) || !VolumeRules.IsNetwork(mount.Format) && !mount.IsDisk) continue;
-            if (sources.Add(mount.Source)) yield return mount.Target;
+            if (IsSystemMount(mount.Target) || !VolumeRules.IsNetwork(mount.Format) && !mount.IsDisk)
+            {
+                continue;
+            }
+
+            if (sources.Add(mount.Source))
+            {
+                yield return mount.Target;
+            }
         }
     }
 
     private static bool IsSystemMount(string mount)
     {
-        if (mount == "/home") return true;
-        if (mount.StartsWith("/run/media/", StringComparison.Ordinal)) return false;
-        foreach (var system in SystemMounts)
-            if (mount == system || mount.StartsWith(system + "/", StringComparison.Ordinal)) return true;
+        if (mount == "/home")
+        {
+            return true;
+        }
+
+        if (mount.StartsWith("/run/media/", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var system in _systemMounts)
+        {
+            if (mount == system || mount.StartsWith(system + "/", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -47,7 +68,10 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
     {
         var isSystem = root == "/";
         var mount = LinuxMounts.At(root);
-        if (VolumeRules.IsNetwork(format) || new DriveInfo(root).DriveType == DriveType.Network) return Share(root, format, total, mount?.Source);
+        if (VolumeRules.IsNetwork(format) || new DriveInfo(root).DriveType == DriveType.Network)
+        {
+            return Share(root, format, total, mount?.Source);
+        }
 
         var device = mount is { IsDisk: true } ? mount.Value.Source : null;   // /dev/sdb1
         var name = device is null ? null : Path.GetFileName(Resolve(device));
@@ -80,7 +104,11 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
     private static string? WholeDisk(string name)
     {
         var path = Resolve($"/sys/class/block/{name}");
-        if (!Directory.Exists(path)) return null;
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+
         return File.Exists(Path.Combine(path, "partition")) ? Path.GetFileName(Path.GetDirectoryName(path)) : name;
     }
 
@@ -89,7 +117,12 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
         try
         {
             foreach (var link in Directory.EnumerateFileSystemEntries(folder))
-                if (Path.GetFileName(Resolve(link)) == name) return Path.GetFileName(link);
+            {
+                if (Path.GetFileName(Resolve(link)) == name)
+                {
+                    return Path.GetFileName(link);
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return null;
@@ -97,13 +130,19 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
 
     private static string Resolve(string path)
     {
-        try { return new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path; }
+        try
+        {
+            return new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+        }
         catch (IOException) { return path; }
     }
 
     private static string? Read(string path)
     {
-        try { return File.Exists(path) ? File.ReadAllText(path).Trim() : null; }
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 }

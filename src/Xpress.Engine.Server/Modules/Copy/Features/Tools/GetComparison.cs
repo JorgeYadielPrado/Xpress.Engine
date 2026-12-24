@@ -21,7 +21,11 @@ internal sealed class GetComparison : IEndpoint
     private static async Task<Result<Response>> HandleAsync(long id, RunningOperations operations)
     {
         var found = await operations.FoundAsync<Comparison>(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         var (left, right, all) = found.Data;
         return new Response(left, right, [.. all.Select(d => new Item(d.Path, d.Kind, d.Left is { } l ? EntryView.Of(l) : null, d.Right is { } r ? EntryView.Of(r) : null))]);
     }

@@ -22,6 +22,9 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     /// <summary>Por qué no se puede borrar algo de ahí; null, se puede.</summary>
     public Error? RefusesDelete(IEnumerable<string> paths) => paths.Any(p => At(p) is { CanDelete: false }) ? errors.DeleteNotAllowed : null;
 
+    /// <summary>Por qué no se puede mover algo que está ahí; null, se puede. Mover borra el original: donde no se borra, tampoco se mueve.</summary>
+    public Error? RefusesMove(IReadOnlyCollection<string> paths) => RefusesDelete(paths) ?? (paths.Any(p => At(p) is { CanMove: false }) ? errors.MoveNotAllowed : null);
+
     /// <summary>El dispositivo en el que está esa ruta; null, en ninguno conocido.</summary>
     public Device? At(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length);
 
@@ -29,20 +32,29 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     public void Found(IReadOnlyList<DeviceInfo> devices)
     {
         _found = devices;
-        foreach (var gone in _problems.Keys.Except(devices.Select(d => d.Root), StringComparer.OrdinalIgnoreCase)) _problems.TryRemove(gone, out _);
+        foreach (var gone in _problems.Keys.Except(devices.Select(d => d.Root), StringComparer.OrdinalIgnoreCase))
+        {
+            _problems.TryRemove(gone, out _);
+        }
     }
 
     /// <summary>Por qué no se pudo usar como destino; null, ya se puede.</summary>
     public void Problem(string root, Exception? why)
     {
-        if (why is null) _problems.TryRemove(root, out _);
-        else _problems[root] = why;
+        if (why is null)
+        {
+            _problems.TryRemove(root, out _);
+        }
+        else
+        {
+            _problems[root] = why;
+        }
     }
 
     private Device Of(DeviceInfo info)
     {
         var chosen = choices.Of(info.Id);
-        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, chosen.Alias, chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem, chosen.ReadsAhead,
+        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, chosen.Alias, chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem, chosen.CanMove ?? true, chosen.ReadsAhead,
             _problems.TryGetValue(info.Root, out var why) ? engine.Describe(why) : null);
     }
 }

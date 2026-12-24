@@ -33,13 +33,20 @@ internal sealed class WatchdogFeature(TimeSpan limit)
     {
         routes.Fact<TransfersQueued>((_, turn) =>
         {
-            if (!_scheduled) Schedule(turn);
+            if (!_scheduled)
+            {
+                Schedule(turn);
+            }
         });
         routes.Command<LookAround>((_, turn) =>
         {
             _scheduled = false;
             // La hora saltó: el equipo estuvo suspendido. Nadie pudo moverse; se empieza a contar otra vez.
-            if (turn.Now - _last > _every * 3) Restart();
+            if (turn.Now - _last > _every * 3)
+            {
+                Restart();
+            }
+
             var stock = new Stock();
             turn.Publish(new TakingStock(stock));
             turn.Publish(new StockTaken(stock));
@@ -48,8 +55,14 @@ internal sealed class WatchdogFeature(TimeSpan limit)
         {
             LookAtRunning(f.Stock, turn);
             LookAtWaiting(f.Stock, turn);
-            if (f.Stock.Open.Count > 0) Schedule(turn);
-            else Restart();
+            if (f.Stock.Open.Count > 0)
+            {
+                Schedule(turn);
+            }
+            else
+            {
+                Restart();
+            }
         });
     }
 
@@ -69,7 +82,11 @@ internal sealed class WatchdogFeature(TimeSpan limit)
     private void LookAtRunning(Stock stock, Turn turn)
     {
         var running = stock.Open.Where(t => t.Running).GroupBy(t => t.Target).ToDictionary(g => g.Key, g => g.Select(t => t.Id).ToHashSet());
-        foreach (var gone in _still.Keys.Where(t => !running.ContainsKey(t)).ToList()) _still.Remove(gone);
+        foreach (var gone in _still.Keys.Where(t => !running.ContainsKey(t)).ToList())
+        {
+            _still.Remove(gone);
+        }
+
         foreach (var (target, ids) in running)
         {
             var (written, mayRest) = stock.Targets.GetValueOrDefault(target);
@@ -78,9 +95,17 @@ internal sealed class WatchdogFeature(TimeSpan limit)
                 _still[target] = new Still(written, ids, turn.Now);
                 continue;
             }
-            if (turn.Now - before.Since < limit) continue;
+            if (turn.Now - before.Since < limit)
+            {
+                continue;
+            }
+
             _still[target] = before with { Since = turn.Now, Cut = true };
-            if (before.Cut) turn.Run(new ForgetTarget(target));   // antes de que le llegue nada nuevo
+            if (before.Cut)
+            {
+                turn.Run(new ForgetTarget(target));   // antes de que le llegue nada nuevo
+            }
+
             turn.Publish(new StuckFound(target, [.. ids], Lost: before.Cut));
         }
     }
@@ -89,11 +114,23 @@ internal sealed class WatchdogFeature(TimeSpan limit)
     {
         var lonely = stock.Open.Where(t => !t.Running && !stock.HasReason(t.Id)).ToList();
         var ids = lonely.Select(t => t.Id).ToHashSet();
-        foreach (var fine in _forgotten.Keys.Where(id => !ids.Contains(id)).ToList()) _forgotten.Remove(fine);
-        foreach (var id in ids) _forgotten.TryAdd(id, turn.Now);
+        foreach (var fine in _forgotten.Keys.Where(id => !ids.Contains(id)).ToList())
+        {
+            _forgotten.Remove(fine);
+        }
+
+        foreach (var id in ids)
+        {
+            _forgotten.TryAdd(id, turn.Now);
+        }
+
         foreach (var group in lonely.Where(t => turn.Now - _forgotten[t.Id] >= limit).GroupBy(t => t.Target))
         {
-            foreach (var one in group) _forgotten[one.Id] = turn.Now;
+            foreach (var one in group)
+            {
+                _forgotten[one.Id] = turn.Now;
+            }
+
             turn.Publish(new StuckFound(group.Key, [.. group.Select(t => t.Id)], Lost: true));
         }
     }

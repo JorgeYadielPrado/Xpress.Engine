@@ -1,8 +1,5 @@
 using System.Globalization;
-using Xpress.Engine.Copy.Features.Inventory;
-using Xpress.Engine.Copy.Features.Jobs;
 using Xpress.Engine.Copy.Features.Pause;
-using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Session;
 using Xpress.Engine.Copy.Features.Targets;
@@ -190,6 +187,9 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// <summary>Su memoria: verla y cambiarla.</summary>
     public EngineMemory Memory => new(_parts.Inbox, _parts.Blocks);
 
+    /// <summary>Lo que se deja escrito en los aparatos, junto a su marca.</summary>
+    public DeviceNotes Notes => new(_parts.Probes, _parts.Devices);
+
     /// <summary>En qué disco está una ruta completa: su raíz, como en <see cref="Reader"/>. El de uno que no está es donde se montaría.</summary>
     public string VolumeOf(string path) => _parts.Volumes.RootOf(path);
 
@@ -208,6 +208,9 @@ internal sealed class CopyEngine : IAsyncDisposable
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0) await _parts.CloseAsync(_time).ConfigureAwait(false);
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            await _parts.CloseAsync(_time).ConfigureAwait(false);
+        }
     }
 }

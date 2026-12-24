@@ -12,7 +12,10 @@ internal sealed class ManualTime(DateTimeOffset? start = null) : TimeProvider
 
     public override DateTimeOffset GetUtcNow()
     {
-        lock (_sync) return _now;
+        lock (_sync)
+        {
+            return _now;
+        }
     }
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -26,14 +29,22 @@ internal sealed class ManualTime(DateTimeOffset? start = null) : TimeProvider
     public void Advance(TimeSpan by)
     {
         DateTimeOffset target;
-        lock (_sync) target = _now + by;
+        lock (_sync)
+        {
+            target = _now + by;
+        }
+
         while (true)
         {
             ManualTimer? next;
             lock (_sync)
             {
                 next = _timers.Where(t => t.Due is { } d && d <= target).MinBy(t => t.Due);
-                if (next is null) { _now = target; return; }
+                if (next is null)
+                {
+                    _now = target;
+                    return;
+                }
                 _now = next.Due!.Value;
                 next.Due = next.Period > TimeSpan.Zero ? _now + next.Period : null;
             }
@@ -50,7 +61,11 @@ internal sealed class ManualTime(DateTimeOffset? start = null) : TimeProvider
         {
             lock (owner._sync)
             {
-                if (!owner._timers.Contains(this)) owner._timers.Add(this);
+                if (!owner._timers.Contains(this))
+                {
+                    owner._timers.Add(this);
+                }
+
                 Period = period == Timeout.InfiniteTimeSpan ? TimeSpan.Zero : period;
                 Due = dueTime == Timeout.InfiniteTimeSpan ? null : owner._now + dueTime;
             }
@@ -61,7 +76,10 @@ internal sealed class ManualTime(DateTimeOffset? start = null) : TimeProvider
 
         public void Dispose()
         {
-            lock (owner._sync) owner._timers.Remove(this);
+            lock (owner._sync)
+            {
+                owner._timers.Remove(this);
+            }
         }
 
         public ValueTask DisposeAsync()

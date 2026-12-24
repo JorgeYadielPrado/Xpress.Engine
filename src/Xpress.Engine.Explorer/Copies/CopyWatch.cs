@@ -32,8 +32,17 @@ internal sealed class CopyWatch : IAsyncDisposable
         try
         {
             // Si algo falla (el motor se cerró, un error que nadie previó) no se sabe qué quedó sin apuntar: se olvida todo y se vuelve a leer.
-            try { await NoteAllAsync().ConfigureAwait(false); }
-            catch (Exception) { foreach (var device in _devices.All) device.Doubt(device.Root); }
+            try
+            {
+                await NoteAllAsync().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                foreach (var device in _devices.All)
+                {
+                    device.Doubt(device.Root);
+                }
+            }
         }
         finally
         {
@@ -46,14 +55,21 @@ internal sealed class CopyWatch : IAsyncDisposable
         Dictionary<TargetId, string>? roots = null;
         while (_events.TryRead(out var happened))
         {
-            if (happened is FileDeleted or FileMoved) roots ??= (await _engine.SnapshotAsync().ConfigureAwait(false)).Targets.ToDictionary(t => t.Id, t => t.Root);
+            if (happened is FileDeleted or FileMoved)
+            {
+                roots ??= (await _engine.SnapshotAsync().ConfigureAwait(false)).Targets.ToDictionary(t => t.Id, t => t.Root);
+            }
+
             Note(happened, roots ?? []);
         }
     }
 
     private async Task ListenAsync()
     {
-        while (await _events.WaitAsync().ConfigureAwait(false)) await CatchUpAsync().ConfigureAwait(false);
+        while (await _events.WaitAsync().ConfigureAwait(false))
+        {
+            await CatchUpAsync().ConfigureAwait(false);
+        }
     }
 
     private void Note(CopyEvent happened, Dictionary<TargetId, string> roots)
@@ -61,13 +77,26 @@ internal sealed class CopyWatch : IAsyncDisposable
         switch (happened)
         {
             case FileStarted { Transfer: var file }:
-                if (_known.Add(file.TargetId)) TargetsChanged();
+                if (_known.Add(file.TargetId))
+                {
+                    TargetsChanged();
+                }
+
                 _devices.InUse(file.DestinationPath)?.Own.Add(file.DestinationPath, isThere: true);
                 break;
-            case SessionFound or TargetReconnected: TargetsChanged(); break;
+            case SessionFound or TargetReconnected:
+                TargetsChanged();
+                break;
             case FileCompleted { Transfer: var file }:
-                if (file.LastWriteUtc is { } date) _devices.InUse(file.DestinationPath)?.Arrived(new Item(file.DestinationPath, false, file.Length, date, Paths.IsHiddenByName(file.DestinationPath)));
-                else Doubt(FilePath.Parent(file.DestinationPath)!);
+                if (file.LastWriteUtc is { } date)
+                {
+                    _devices.InUse(file.DestinationPath)?.Arrived(new Item(file.DestinationPath, false, file.Length, date, Paths.IsHiddenByName(file.DestinationPath)));
+                }
+                else
+                {
+                    Doubt(FilePath.Parent(file.DestinationPath)!);
+                }
+
                 break;
             case FileDeleted e when roots.TryGetValue(e.TargetId, out var root):
                 Left(FilePath.Join(root, e.Path));
@@ -76,9 +105,15 @@ internal sealed class CopyWatch : IAsyncDisposable
                 Left(FilePath.Join(root, e.From));
                 var to = FilePath.Join(root, e.To);
                 // Si lo movió el explorador, ya lo apuntó él.
-                if (_devices.InUse(to) is { } device && !(device.Memory.TryLook(to, out var known) && known is not null)) device.Doubt(FilePath.Parent(to)!);
+                if (_devices.InUse(to) is { } device && !(device.Memory.TryLook(to, out var known) && known is not null))
+                {
+                    device.Doubt(FilePath.Parent(to)!);
+                }
+
                 break;
-            case SourceRemoved e: Left(e.Path); break;
+            case SourceRemoved e:
+                Left(e.Path);
+                break;
             // Se fue: lo que vuelva puede ser otro disco, o el mismo cambiado.
             case TargetDisconnected e:
                 Doubt(_devices.InUse(e.Root)?.Root ?? e.Root);

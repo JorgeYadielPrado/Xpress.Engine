@@ -5,9 +5,9 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class RepeatScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly DateTime Day = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime _day = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
     private static IEngineUnderTest Create(EngineSetup? setup = null) => Engines.Create(setup ?? new EngineSetup());
 
     public static TheoryData<bool> Targets => [false, true];
@@ -15,7 +15,7 @@ public sealed class RepeatScenarios
     private static string Write(TempDir dir, string relative, long size = 200_000, int seed = 1, int day = 0)
     {
         var file = dir.File(relative, size, seed);
-        File.SetLastWriteTimeUtc(file, Day.AddDays(day));
+        File.SetLastWriteTimeUtc(file, _day.AddDays(day));
         return file;
     }
 
@@ -48,14 +48,22 @@ public sealed class RepeatScenarios
         var show = Path.Combine(src.Path, "Show");
         await using var engine = Create();
         var target = await engine.AddTargetAsync(a.Path, new TargetSetup { Isolated = isolated });
-        if (!alreadyCopied) engine.Pause(target);
+        if (!alreadyCopied)
+        {
+            engine.Pause(target);
+        }
+
         var first = engine.Copy([folderFirst ? show : file], [target]);
-        if (alreadyCopied) await first.Completion.WaitAsync(Timeout, Ct);
+        if (alreadyCopied)
+        {
+            await first.Completion.WaitAsync(_timeout, Ct);
+        }
+
         var second = engine.Copy([folderFirst ? file : show], [target]);
         engine.Resume(target);
-        await first.Completion.WaitAsync(Timeout, Ct);
+        await first.Completion.WaitAsync(_timeout, Ct);
 
-        Assert.Equal(folderFirst ? new Outcome(0, 1, 0, 0) : new Outcome(1, 1, 0, 0), await second.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(folderFirst ? new Outcome(0, 1, 0, 0) : new Outcome(1, 1, 0, 0), await second.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(folderFirst ? ["Show/otro.mkv", "Show/video.mkv"] : ["Show/otro.mkv", "video.mkv"], Assertions.Files(a.Path));
         var skipped = Assert.Single(await SkippedAsync(second));
         Assert.Equal("AlreadyOnTarget", skipped.Code);
@@ -72,7 +80,7 @@ public sealed class RepeatScenarios
         await using var engine = Create();
         var target = await engine.AddTargetAsync(a.Path, new TargetSetup { Isolated = isolated });
         var job = engine.Copy([file, Path.GetDirectoryName(file)!], [target], new CopySetup { Repeats = Repeated.CopyEveryPath });
-        Assert.Equal(new Outcome(2, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(["Show/video.mkv", "video.mkv"], Assertions.Files(a.Path));
     }
 
@@ -89,7 +97,7 @@ public sealed class RepeatScenarios
         await using var engine = Create();
         var target = await engine.AddTargetAsync(a.Path);
         var job = engine.Copy([Write(d, "Show/video.mkv"), Write(e, "Copia/video.mkv")], [target], new CopySetup { Layout = layout });
-        Assert.Equal(new Outcome(1, 1, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 1, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal([expected], Assertions.Files(a.Path));
     }
 
@@ -101,17 +109,24 @@ public sealed class RepeatScenarios
     {
         using var src = new TempDir("src");
         using var a = new TempDir("a");
-        foreach (var folder in new[] { "a", "b", "c" }) Write(src, $"Programa/{folder}/license.txt", 5_000);
+        foreach (var folder in new[] { "a", "b", "c" })
+        {
+            Write(src, $"Programa/{folder}/license.txt", 5_000);
+        }
+
         var program = Path.Combine(src.Path, "Programa");
         await using var engine = Create();
         var target = await engine.AddTargetAsync(a.Path);
         var setup = new CopySetup { Repeats = repeats };
-        Assert.Equal(new Outcome(copies, 3 - copies, 0, 0), await engine.Copy([program], [target], setup).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(copies, 3 - copies, 0, 0), await engine.Copy([program], [target], setup).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(copies, Assertions.Files(a.Path).Count);
-        if (repeats != Repeated.SkipAcrossDrops) return;
+        if (repeats != Repeated.SkipAcrossDrops)
+        {
+            return;
+        }
 
         File.Delete(Path.Combine(a.Path, "Programa", "b", "license.txt"));
-        Assert.Equal(new Outcome(1, 2, 0, 0), await engine.Copy([program], [target], setup).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 2, 0, 0), await engine.Copy([program], [target], setup).Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(program, Path.Combine(a.Path, "Programa"));
     }
 
@@ -124,9 +139,9 @@ public sealed class RepeatScenarios
         var file = Write(src, "Show/video.mkv");
         await using var engine = Create();
         var target = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [target]).Completion.WaitAsync(_timeout, Ct);
         File.Delete(Path.Combine(a.Path, "video.mkv"));
-        Assert.Equal(new Outcome(1, 0, 0, 0), await engine.Copy([Path.GetDirectoryName(file)!], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await engine.Copy([Path.GetDirectoryName(file)!], [target]).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(["Show/video.mkv"], Assertions.Files(a.Path));
     }
 
@@ -152,19 +167,43 @@ public sealed class RepeatScenarios
         var writes = 0;
         await using var engine = Create(new EngineSetup { SharedChunk = 1024 * 1024, Tap = new IoTap { BeforeWrite = () => when == "copiando" && Interlocked.Increment(ref writes) == 2 ? hold.Task : Task.CompletedTask } });
         var target = await engine.AddTargetAsync(a.Path, new TargetSetup { Isolated = isolated });
-        if (when == "esperando") engine.Pause(target);
+        if (when == "esperando")
+        {
+            engine.Pause(target);
+        }
+
         var first = engine.Copy([one], [target]);
-        if (when == "copiado") await first.Completion.WaitAsync(Timeout, Ct);
-        if (when == "copiando") await WaitUntilAsync(() => Task.FromResult(Volatile.Read(ref writes) >= 2), "a mitad");
-        else await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 1, "en la lista");
+        if (when == "copiado")
+        {
+            await first.Completion.WaitAsync(_timeout, Ct);
+        }
+
+        if (when == "copiando")
+        {
+            await WaitUntilAsync(() => Task.FromResult(Volatile.Read(ref writes) >= 2), "a mitad");
+        }
+        else
+        {
+            await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 1, "en la lista");
+        }
 
         var second = engine.Copy([two], [target], new CopySetup { Conflicts = conflicts });
-        if (conflicts == Clash.KeepFirst) await second.Completion.WaitAsync(Timeout, Ct);
-        else if (when == "esperando") await WaitUntilAsync(async () => (await SkippedAsync(first)).Count == 1, "sustituido");
-        else await Task.Delay(500, Ct);
+        if (conflicts == Clash.KeepFirst)
+        {
+            await second.Completion.WaitAsync(_timeout, Ct);
+        }
+        else if (when == "esperando")
+        {
+            await WaitUntilAsync(async () => (await SkippedAsync(first)).Count == 1, "sustituido");
+        }
+        else
+        {
+            await Task.Delay(500, Ct);
+        }
+
         hold.TrySetResult();
         engine.Resume(target);
-        var (o1, o2) = (await first.Completion.WaitAsync(Timeout, Ct), await second.Completion.WaitAsync(Timeout, Ct));
+        var (o1, o2) = (await first.Completion.WaitAsync(_timeout, Ct), await second.Completion.WaitAsync(_timeout, Ct));
 
         var replaced = conflicts == Clash.Replace;
         Assert.Equal(replaced && when != "copiado" ? new Outcome(0, 1, 0, 0) : new Outcome(1, 0, 0, 0), o1);
@@ -172,8 +211,15 @@ public sealed class RepeatScenarios
         Assertions.SameFile(replaced ? two : one, Path.Combine(a.Path, "video.mkv"));
         Assertions.NoPartials(a.Path);
         Assert.Equal(["Done"], (await engine.WorkAsync(target)).Select(w => w.State));
-        if (o1.Skipped == 1) Assert.Equal("Replaced", Assert.Single(await SkippedAsync(first)).Code);
-        if (o2.Skipped == 1) Assert.Equal("PathTaken", Assert.Single(await SkippedAsync(second)).Code);
+        if (o1.Skipped == 1)
+        {
+            Assert.Equal("Replaced", Assert.Single(await SkippedAsync(first)).Code);
+        }
+
+        if (o2.Skipped == 1)
+        {
+            Assert.Equal("PathTaken", Assert.Single(await SkippedAsync(second)).Code);
+        }
     }
 
     // Varios seguidos a la misma ruta mientras el primero se copia: queda el último y nadie se pierde.
@@ -190,11 +236,11 @@ public sealed class RepeatScenarios
         var jobs = new List<IJobUnderTest> { engine.Copy([files[0]], [target]) };
         await WaitUntilAsync(() => Task.FromResult(Volatile.Read(ref writes) >= 2), "a mitad");
         jobs.AddRange(files.Skip(1).Select(f => engine.Copy([f], [target])));
-        await Task.WhenAll(jobs[1].Completion, jobs[2].Completion).WaitAsync(Timeout, Ct);   // sustituidos sin haber empezado
+        await Task.WhenAll(jobs[1].Completion, jobs[2].Completion).WaitAsync(_timeout, Ct);   // sustituidos sin haber empezado
         await Task.Delay(300, Ct);
         hold.SetResult();
 
-        var outcomes = await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(Timeout, Ct);
+        var outcomes = await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(_timeout, Ct);
         Assert.Equal((1, 3), (outcomes.Sum(o => o.Completed), outcomes.Sum(o => o.Skipped)));
         Assert.Equal(1, outcomes[^1].Completed);
         Assertions.SameFile(files[^1], Path.Combine(a.Path, "video.mkv"));
@@ -217,11 +263,15 @@ public sealed class RepeatScenarios
         var first = engine.Copy([one], [target]);
         await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 1, "en cola");
         var move = engine.Copy([Path.GetDirectoryName(two)!], [target], new CopySetup { Move = true });
-        await move.Completion.WaitAsync(Timeout, Ct);
+        await move.Completion.WaitAsync(_timeout, Ct);
         Assert.True(File.Exists(two));                                        // aún no lo tiene
-        if (cancelled) engine.Cancel(target);
+        if (cancelled)
+        {
+            engine.Cancel(target);
+        }
+
         engine.Resume(target);
-        await first.Completion.WaitAsync(Timeout, Ct);
+        await first.Completion.WaitAsync(_timeout, Ct);
 
         if (cancelled)
         {
@@ -250,8 +300,8 @@ public sealed class RepeatScenarios
         var other = engine.Copy([Write(e, "video.mkv", seed: 2, day: 4)], [target]);
         await WaitUntilAsync(async () => (await SkippedAsync(move)).Count == 1, "sustituido");
         engine.Resume(target);
-        await other.Completion.WaitAsync(Timeout, Ct);
-        Assert.Equal(new Outcome(0, 1, 0, 0, Kept: 1), await move.Completion.WaitAsync(Timeout, Ct));
+        await other.Completion.WaitAsync(_timeout, Ct);
+        Assert.Equal(new Outcome(0, 1, 0, 0, Kept: 1), await move.Completion.WaitAsync(_timeout, Ct));
         Assert.True(File.Exists(one));
     }
 
@@ -269,7 +319,7 @@ public sealed class RepeatScenarios
         engine.Copy([file], [target]);
         var folder = engine.Copy([Path.GetDirectoryName(file)!], [target]);
         engine.Resume(target);
-        Assert.Equal(new Outcome(1, 1, 0, 0), await folder.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 1, 0, 0), await folder.Completion.WaitAsync(_timeout, Ct));
     }
 
     // El que falló sale de la lista cuando el mismo fichero va por otro lado.
@@ -283,8 +333,8 @@ public sealed class RepeatScenarios
         var writes = 0;
         await using var engine = Create(new EngineSetup { Tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 1 ? throw new IOException("lleno", full) : Task.CompletedTask } });
         var target = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
-        await engine.Copy([Path.GetDirectoryName(file)!], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [target]).Completion.WaitAsync(_timeout, Ct);
+        await engine.Copy([Path.GetDirectoryName(file)!], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal([Path.Combine("Show", "video.mkv")], (await engine.WorkAsync(target)).Select(w => w.Path));
         await engine.RetryFailedAsync(target);
         await Task.Delay(300, Ct);
@@ -303,8 +353,8 @@ public sealed class RepeatScenarios
         await using var engine = Create();
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
-        await engine.Copy([file], [ta]).Completion.WaitAsync(Timeout, Ct);
-        await engine.Copy([show], [ta, tb], new CopySetup { Mode = SyncMode.Mirror }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [ta]).Completion.WaitAsync(_timeout, Ct);
+        await engine.Copy([show], [ta, tb], new CopySetup { Mode = SyncMode.Mirror }).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(["Show/video.mkv", "video.mkv"], Assertions.Files(a.Path));
         Assert.Equal(["Show/video.mkv"], Assertions.Files(b.Path));
     }
@@ -321,13 +371,15 @@ public sealed class RepeatScenarios
         var show = Path.GetDirectoryName(file)!;
         var journal = Path.Combine(data.Path, "session.json");
         await using (var engine = Create(new EngineSetup { JournalPath = journal }))
-            await engine.Copy([file], [await engine.AddTargetAsync(a.Path)]).Completion.WaitAsync(Timeout, Ct);
+        {
+            await engine.Copy([file], [await engine.AddTargetAsync(a.Path)]).Completion.WaitAsync(_timeout, Ct);
+        }
 
         await using var again = Create();
-        await (await again.RestoreAsync(journal)).Completion.WaitAsync(Timeout, Ct);
+        await (await again.RestoreAsync(journal)).Completion.WaitAsync(_timeout, Ct);
         var target = await again.AddTargetAsync(a.Path);
         Assert.Equal([Path.Combine("Show", "otro.mkv")], (await again.PreviewAsync([show], target, new CopySetup())).Copy);
-        Assert.Equal(new Outcome(1, 1, 0, 0), await again.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 1, 0, 0), await again.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(["Show/otro.mkv", "video.mkv"], Assertions.Files(a.Path));
     }
 
@@ -342,12 +394,12 @@ public sealed class RepeatScenarios
         using var a = new TempDir("a");
         var first = Write(d, "Uno/video.mkv", seed: 1);
         var second = Write(e, "Dos/video.mkv", seed: 2);
-        File.SetLastWriteTimeUtc(second, Day.AddSeconds(seconds));
+        File.SetLastWriteTimeUtc(second, _day.AddSeconds(seconds));
         await using var engine = Create();
         var target = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([Path.GetDirectoryName(first)!], [target], new CopySetup { Layout = Layout.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.GetDirectoryName(first)!], [target], new CopySetup { Layout = Layout.KeepFolder }).Completion.WaitAsync(_timeout, Ct);
 
-        var result = await engine.Copy([Path.GetDirectoryName(second)!], [target], new CopySetup { Layout = Layout.KeepFolder }).Completion.WaitAsync(Timeout, Ct);
+        var result = await engine.Copy([Path.GetDirectoryName(second)!], [target], new CopySetup { Layout = Layout.KeepFolder }).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(copied ? new Outcome(1, 0, 0, 0) : new Outcome(0, 1, 0, 0), result);
     }

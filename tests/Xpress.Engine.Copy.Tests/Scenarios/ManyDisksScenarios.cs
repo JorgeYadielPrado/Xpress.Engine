@@ -6,13 +6,17 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class ManyDisksScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(90);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Pequeños, medianos y grandes en subcarpetas (más de un trozo compartido: 7 MB).</summary>
     private static string MakeMix(TempDir dir)
     {
-        for (var i = 0; i < 25; i++) dir.File($"Mix/small/{i:00}.txt", 1_000 + i * 997, seed: i);
+        for (var i = 0; i < 25; i++)
+        {
+            dir.File($"Mix/small/{i:00}.txt", 1_000 + i * 997, seed: i);
+        }
+
         dir.File("Mix/medium/a.bin", 2 * 1024 * 1024 + 5, seed: 100);
         dir.File("Mix/medium/b.bin", 1024 * 1024, seed: 101);
         dir.File("Mix/big/movie.mkv", 16 * 1024 * 1024 + 321, seed: 102);
@@ -32,7 +36,7 @@ public sealed class ManyDisksScenarios
 
         await using var engine = Engines.Create();
         var targets = new[] { await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path), await engine.AddTargetAsync(c.Path) };
-        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(new Outcome(29 * 3, 0, 0, 0), outcome);
         foreach (var dst in new[] { a, b, c })
@@ -53,7 +57,7 @@ public sealed class ManyDisksScenarios
 
         await using var engine = Engines.Create();
         var targets = new[] { await engine.AddTargetAsync(shared.Path), await engine.AddTargetAsync(isolated.Path, new TargetSetup { Isolated = true }) };
-        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(new Outcome(29 * 2, 0, 0, 0), outcome);
         Assertions.SameTree(mix, Path.Combine(shared.Path, "Mix"));
@@ -79,7 +83,7 @@ public sealed class ManyDisksScenarios
             await engine.AddTargetAsync(through.Path, new TargetSetup { SmallFilesShared = true }),
             await engine.AddTargetAsync(limit.Path, new TargetSetup { SmallFileLimit = 3_000 }),
         };
-        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(Timeout, Ct);
+        var outcome = await engine.Copy([mix], targets).Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(new Outcome(29 * 3, 0, 0, 0), outcome);
         foreach (var dst in new[] { direct, through, limit })
@@ -105,8 +109,8 @@ public sealed class ManyDisksScenarios
         var first = engine.Copy([mix], targets);
         var second = engine.Copy([Path.Combine(src.Path, "Other")], targets);
 
-        Assert.Equal(new Outcome(29 * 2, 0, 0, 0), await first.Completion.WaitAsync(Timeout, Ct));
-        Assert.Equal(new Outcome(2 * 2, 0, 0, 0), await second.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(29 * 2, 0, 0, 0), await first.Completion.WaitAsync(_timeout, Ct));
+        Assert.Equal(new Outcome(2 * 2, 0, 0, 0), await second.Completion.WaitAsync(_timeout, Ct));
         foreach (var dst in new[] { a, b })
         {
             Assertions.SameTree(mix, Path.Combine(dst.Path, "Mix"));
@@ -177,7 +181,10 @@ public sealed class ManyDisksScenarios
             await using var engine = Engines.Create(new EngineSetup { SharedChunk = Chunk, Tap = tap });
             List<TargetRef> targets = [];
             foreach (var disk in new[] { a, b, c })
+            {
                 targets.Add(await engine.AddTargetAsync(Directory.CreateDirectory(Path.Combine(disk.Path, $"{round}")).FullName, new TargetSetup { SmallFilesShared = true }));
+            }
+
             var outcome = await engine.Copy([file], targets).Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
             Assert.Equal(new Outcome(3, 0, 0, 0), outcome);
             Assert.Equal(100, tap.Reads);
@@ -199,9 +206,17 @@ public sealed class ManyDisksScenarios
         var (one, two) = (await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path));
         engine.PauseAll();
         List<IJobUnderTest> jobs = [engine.Copy(small, [one]), engine.Copy([big], [one, two])];
-        while (await engine.WorkCountAsync(one) < 21 || await engine.WorkCountAsync(two) < 1) await Task.Delay(10, TestContext.Current.CancellationToken);
+        while (await engine.WorkCountAsync(one) < 21 || await engine.WorkCountAsync(two) < 1)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         engine.ResumeAll();
-        foreach (var job in jobs) Assert.Equal(0, (await job.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken)).Failed);
+        foreach (var job in jobs)
+        {
+            Assert.Equal(0, (await job.Completion.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken)).Failed);
+        }
+
         Assert.Equal(60 + small.Count, tap.Reads);
     }
 }

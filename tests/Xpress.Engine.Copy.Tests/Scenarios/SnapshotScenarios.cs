@@ -5,8 +5,8 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class SnapshotScenarios
 {
-    private const int MB = 1024 * 1024;
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private const int _mb = 1024 * 1024;
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
@@ -19,9 +19,13 @@ public sealed class SnapshotScenarios
         }
     }
 
-    private static string Show(TempDir src, int files, int size = MB)
+    private static string Show(TempDir src, int files, int size = _mb)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", size, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", size, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -39,19 +43,46 @@ public sealed class SnapshotScenarios
                 var t = await engine.ShowAsync(target);
                 var open = t.FilesDone < t.FilesTotal || t.FilesReplacing > 0 || t.Running.Count > 0;
                 var closing = t.Running.Any(r => r.Written == r.Length);       // escrito entero y aún asegurándose
-                if (t.BytesDone > t.BytesTotal || t.FilesDone > t.FilesTotal) Add("entregado por encima del total", t);
-                if (t.ProgressDone > t.ProgressTotal) Add("avance por encima del total", t);
-                if (open && t.Percent >= 100) Add("100 % con trabajo", t);
-                if (open && !closing && t.ProgressTotal > 0 && t.ProgressDone >= t.ProgressTotal) Add("parece terminado con trabajo", t);
-                if (t.Running.Any(r => r.Written > r.Length)) Add("un fichero por encima de su tamaño", t);
-                if (t.BytesRemaining < 0 || t.ProgressDone < 0) Add("negativo", t);
+                if (t.BytesDone > t.BytesTotal || t.FilesDone > t.FilesTotal)
+                {
+                    Add("entregado por encima del total", t);
+                }
+
+                if (t.ProgressDone > t.ProgressTotal)
+                {
+                    Add("avance por encima del total", t);
+                }
+
+                if (open && t.Percent >= 100)
+                {
+                    Add("100 % con trabajo", t);
+                }
+
+                if (open && !closing && t.ProgressTotal > 0 && t.ProgressDone >= t.ProgressTotal)
+                {
+                    Add("parece terminado con trabajo", t);
+                }
+
+                if (t.Running.Any(r => r.Written > r.Length))
+                {
+                    Add("un fichero por encima de su tamaño", t);
+                }
+
+                if (t.BytesRemaining < 0 || t.ProgressDone < 0)
+                {
+                    Add("negativo", t);
+                }
+
                 await Task.Delay(3);
             }
         });
 
         private void Add(string problem, Shown t)
         {
-            if (Problems.Count < 10) Problems.Add($"{problem}: {t} [{string.Join(' ', t.Running)}]");
+            if (Problems.Count < 10)
+            {
+                Problems.Add($"{problem}: {t} [{string.Join(' ', t.Running)}]");
+            }
         }
 
         public async ValueTask DisposeAsync()
@@ -85,25 +116,28 @@ public sealed class SnapshotScenarios
                 BeforeWrite = async () =>
                 {
                     await Task.Delay(2);
-                    if (Volatile.Read(ref failing) && Interlocked.Increment(ref writes) is 2 or 4) throw new IOException("Error de E/S.");
+                    if (Volatile.Read(ref failing) && Interlocked.Increment(ref writes) is 2 or 4)
+                    {
+                        throw new IOException("Error de E/S.");
+                    }
                 },
             },
         });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated, SmallFilesShared = true });
         await using var watcher = new Watcher(engine, target);
 
-        var first = await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
+        var first = await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(2, first.Failed);
         Assert.Equal((3, 2), (await engine.ShowAsync(target)) is var s ? (s.FilesDone, s.FilesFailed) : default);
         Volatile.Write(ref failing, false);
         await engine.RetryFailedAsync(target);
         await WaitUntilAsync(async () => await engine.ShowAsync(target) is { FilesDone: 5, FilesFailed: 0, Running.Count: 0 }, "se copian los fallidos");
-        Finished(await engine.ShowAsync(target), 5, 5 * MB);
+        Finished(await engine.ShowAsync(target), 5, 5 * _mb);
 
         Directory.Delete(Path.Combine(dst.Path, "Show"), recursive: true);
-        Assert.Equal(5, (await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(5, (await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct)).Completed);
         var end = await engine.ShowAsync(target);
-        Finished(end, 5, 5 * MB);
+        Finished(end, 5, 5 * _mb);
         Assert.Equal(5, end.Recopied);
         Assert.Empty(watcher.Problems);
     }
@@ -125,8 +159,15 @@ public sealed class SnapshotScenarios
                 BeforeWrite = async () =>
                 {
                     await Task.Delay(3);
-                    if (Interlocked.Increment(ref writes) == 4) Volatile.Write(ref away, 1);
-                    if (Volatile.Read(ref away) == 1) throw new IOException("El dispositivo no está listo.");
+                    if (Interlocked.Increment(ref writes) == 4)
+                    {
+                        Volatile.Write(ref away, 1);
+                    }
+
+                    if (Volatile.Read(ref away) == 1)
+                    {
+                        throw new IOException("El dispositivo no está listo.");
+                    }
                 },
             },
         });
@@ -136,8 +177,8 @@ public sealed class SnapshotScenarios
         await WaitUntilAsync(async () => !(await engine.ShowAsync(target)).Connected, "desconectado");
         await Task.Delay(200, Ct);
         Volatile.Write(ref away, 0);
-        Assert.Equal(6, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
-        Finished(await engine.ShowAsync(target), 6, 6 * MB);
+        Assert.Equal(6, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
+        Finished(await engine.ShowAsync(target), 6, 6 * _mb);
         Assert.Empty(watcher.Problems);
     }
 
@@ -147,22 +188,22 @@ public sealed class SnapshotScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        var files = Enumerable.Range(0, 5).Select(i => src.File($"f{i}.bin", MB, seed: i)).ToList();
+        var files = Enumerable.Range(0, 5).Select(i => src.File($"f{i}.bin", _mb, seed: i)).ToList();
         await using var engine = Engines.Create(new EngineSetup());
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy(files[..2], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy(files[..2], [target]).Completion.WaitAsync(_timeout, Ct);
         engine.Pause(target);
         var job = engine.Copy(files[2..4], [target]);
         await WaitUntilAsync(async () => await engine.ShowAsync(target) is { FilesTotal: 4, Paused: true }, "en cola");
         engine.Cancel(target);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         var cancelled = await engine.ShowAsync(target);
         Assert.Equal((50.0, 2, 2, 2), (cancelled.Percent, cancelled.Cancelled, cancelled.FilesDone, cancelled.FilesTotal));
 
         engine.Resume(target);
-        await engine.Copy(files[4..], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy(files[4..], [target]).Completion.WaitAsync(_timeout, Ct);
         var after = await engine.ShowAsync(target);
-        Finished(after, 3, 3 * MB);
+        Finished(after, 3, 3 * _mb);
         Assert.Equal(2, after.Cancelled);
     }
 
@@ -175,7 +216,7 @@ public sealed class SnapshotScenarios
         var file = src.File("a.bin", 500_000, seed: 1);
         await using var engine = Engines.Create(new EngineSetup());
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([file], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([file], [target]).Completion.WaitAsync(_timeout, Ct);
         File.SetLastWriteTimeUtc(src.File("a.bin", 600_000, seed: 9), DateTime.UtcNow.AddMinutes(5));
         engine.Pause(target);
         var job = engine.Copy([file], [target]);
@@ -183,7 +224,7 @@ public sealed class SnapshotScenarios
         var waiting = await engine.ShowAsync(target);
         Assert.Equal((1, 1, 0L, 600_000L, 0.0), (waiting.FilesDone, waiting.FilesTotal, waiting.ProgressDone, waiting.BytesRemaining, waiting.Percent));
         engine.Resume(target);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         var end = await engine.ShowAsync(target);
         Finished(end, 1, 600_000);
         Assert.Equal(1, end.Recopied);
@@ -214,30 +255,37 @@ public sealed class SnapshotScenarios
         using var dst = new TempDir("dst");
         await using var engine = Engines.Create(new EngineSetup
         {
-            FreeSpace = _ => 20 * MB, FreeSpaceInterval = TimeSpan.FromMinutes(5), SharedChunk = Chunk, Tap = new IoTap { BeforeWrite = () => Task.Delay(10, Ct) },
+            FreeSpace = _ => 20 * _mb,
+            FreeSpaceInterval = TimeSpan.FromMinutes(5),
+            SharedChunk = Chunk,
+            Tap = new IoTap { BeforeWrite = () => Task.Delay(10, Ct) },
         });
         var target = await engine.AddTargetAsync(dst.Path);
         await WaitUntilAsync(async () => (await engine.ShowAsync(target)).Free is not null, "el libre se sabe desde el alta");
         engine.Pause(target);
-        var job = engine.Copy([Show(src, files: 4, size: 2 * MB)], [target]);
+        var job = engine.Copy([Show(src, files: 4, size: 2 * _mb)], [target]);
         await WaitUntilAsync(async () => await engine.ShowAsync(target) is { FilesTotal: 4 }, "planificado");
         engine.Resume(target);
         List<(long Free, long After, long Left)> seen = [];
         while (!job.Completion.IsCompleted)
         {
             var t = await engine.ShowAsync(target);
-            if (t.BytesRemaining > 0) seen.Add((t.Free!.Value, t.FreeAfter!.Value, t.BytesRemaining));
+            if (t.BytesRemaining > 0)
+            {
+                seen.Add((t.Free!.Value, t.FreeAfter!.Value, t.BytesRemaining));
+            }
+
             await Task.Delay(5, Ct);
         }
-        Assert.Contains(seen, s => s.Left % (2 * MB) != 0);        // se miró con ficheros a medias
-        Assert.All(seen, s => Assert.InRange(s.After, 12 * MB - Chunk, 12 * MB + Chunk));
-        Assert.All(seen, s => Assert.InRange(s.Free, 12 * MB + s.Left - Chunk, 12 * MB + s.Left + Chunk));
+        Assert.Contains(seen, s => s.Left % (2 * _mb) != 0);        // se miró con ficheros a medias
+        Assert.All(seen, s => Assert.InRange(s.After, 12 * _mb - Chunk, 12 * _mb + Chunk));
+        Assert.All(seen, s => Assert.InRange(s.Free, 12 * _mb + s.Left - Chunk, 12 * _mb + s.Left + Chunk));
     }
 
     // La velocidad de verdad: con pausas de por medio, la media sale de lo escrito entre el tiempo trabajado.
     [Theory]
-    [InlineData(false, 8, MB + 1)]      // por el lector compartido
-    [InlineData(true, 40, MB)]           // aislado, por trozos
+    [InlineData(false, 8, _mb + 1)]      // por el lector compartido
+    [InlineData(true, 40, _mb)]           // aislado, por trozos
     [InlineData(false, 40, 200_000)]    // pequeños: cada uno de una vez
     public async Task The_average_comes_from_the_time_it_worked(bool isolated, int files, int size)
     {
@@ -257,7 +305,7 @@ public sealed class SnapshotScenarios
         var still = await engine.ShowAsync(target);
         Assert.Equal((paused.Average, paused.Working), (still.Average, still.Working));
         engine.Resume(target);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         var end = await engine.ShowAsync(target);
         Assert.InRange(end.Average * end.Working.TotalSeconds, (double)files * size - 1, (double)files * size + 1);   // cada byte, una vez: la pausa no corta nada
         Assert.Equal(0, end.Current);

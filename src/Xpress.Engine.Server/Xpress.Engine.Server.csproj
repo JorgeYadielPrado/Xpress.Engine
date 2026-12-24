@@ -9,15 +9,20 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Modules/Copy/Features/ClientPage/page.html" LogicalName="client-page.html" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" GeneratePathProperty="true" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-  </ItemGroup>
-  <ItemGroup>
+    <ProjectReference Include="../Xpress.Engine.Convert/Xpress.Engine.Convert.csproj" />
     <ProjectReference Include="../Xpress.Engine.Copy/Xpress.Engine.Copy.csproj" />
     <ProjectReference Include="../Xpress.Engine.Explorer/Xpress.Engine.Explorer.csproj" />
     <ProjectReference Include="../Xpress.Engine.Devices/Xpress.Engine.Devices.csproj" />
+    <ProjectReference Include="../Xpress.Engine.Index/Xpress.Engine.Index.csproj" />
     <InternalsVisibleTo Include="Xpress.Engine.Server.Tests" />
   </ItemGroup>
+  <!-- Los comentarios del código son para quien lo lee, no para el contrato: sin esto saldrían en openapi.json. -->
+  <Target Name="KeepCommentsOutOfTheContract" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="$(PkgMicrosoft_AspNetCore_OpenApi)/analyzers/dotnet/cs/Microsoft.AspNetCore.OpenApi.SourceGenerators.dll" />
+    </ItemGroup>
+  </Target>
 </Project>

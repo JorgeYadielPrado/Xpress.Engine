@@ -14,7 +14,7 @@ namespace Xpress.Engine.Devices.Platforms;
 /// </remarks>
 internal sealed class LinuxAutoMount
 {
-    private static readonly TimeSpan MountTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _mountTimeout = TimeSpan.FromSeconds(10);
 
     private readonly string _sys;
     private readonly string _mounts;
@@ -39,7 +39,13 @@ internal sealed class LinuxAutoMount
     /// <summary>¿Falta <c>udisksctl</c>? Entonces no se intenta nada más.</summary>
     public bool Unavailable
     {
-        get { lock (_sync) return _unavailable; }
+        get
+        {
+            lock (_sync)
+            {
+                return _unavailable;
+            }
+        }
     }
 
     /// <summary>
@@ -50,16 +56,27 @@ internal sealed class LinuxAutoMount
     {
         lock (_sync)
         {
-            if (_unavailable) return [];
+            if (_unavailable)
+            {
+                return [];
+            }
+
             var present = Partitions();
             _seen.IntersectWith(present);   // lo desenchufado se olvida: al volver, se monta otra vez
             var mounted = LinuxMounts.Read(_mounts).Select(m => m.Source).ToHashSet(StringComparer.Ordinal);
             var attempts = new List<MountAttempt>();
             foreach (var node in present)
             {
-                if (!_seen.Add(node) || mounted.Contains("/dev/" + node) || !HasFileSystem(node)) continue;
+                if (!_seen.Add(node) || mounted.Contains("/dev/" + node) || !HasFileSystem(node))
+                {
+                    continue;
+                }
+
                 (bool Ok, bool TimedOut, string Output) result;
-                try { result = _mount("/dev/" + node); }
+                try
+                {
+                    result = _mount("/dev/" + node);
+                }
                 catch (Win32Exception)
                 {
                     // No está udisksctl: no hay con qué montar.
@@ -77,13 +94,21 @@ internal sealed class LinuxAutoMount
     {
         var nodes = new List<string>();
         var block = Path.Combine(_sys, "block");
-        if (!Directory.Exists(block)) return nodes;
+        if (!Directory.Exists(block))
+        {
+            return nodes;
+        }
+
         try
         {
             foreach (var diskPath in Directory.EnumerateFileSystemEntries(block))
             {
                 var disk = Path.GetFileName(diskPath);
-                if (!IsPortable(disk, diskPath)) continue;
+                if (!IsPortable(disk, diskPath))
+                {
+                    continue;
+                }
+
                 var parts = Directory.EnumerateDirectories(diskPath)
                     .Where(p => Path.GetFileName(p).StartsWith(disk, StringComparison.Ordinal) && File.Exists(Path.Combine(p, "partition")))
                     .Select(Path.GetFileName)
@@ -101,10 +126,24 @@ internal sealed class LinuxAutoMount
         if (disk.StartsWith("loop", StringComparison.Ordinal) || disk.StartsWith("ram", StringComparison.Ordinal)
             || disk.StartsWith("zram", StringComparison.Ordinal) || disk.StartsWith("dm-", StringComparison.Ordinal)
             || disk.StartsWith("md", StringComparison.Ordinal) || disk.StartsWith("sr", StringComparison.Ordinal))
+        {
             return false;
-        if (disk.StartsWith("mmcblk", StringComparison.Ordinal)) return true;
-        if (ReadText(Path.Combine(diskPath, "removable")) == "1") return true;
-        try { return (new DirectoryInfo(diskPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? diskPath).Contains("/usb", StringComparison.Ordinal); }
+        }
+
+        if (disk.StartsWith("mmcblk", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (ReadText(Path.Combine(diskPath, "removable")) == "1")
+        {
+            return true;
+        }
+
+        try
+        {
+            return (new DirectoryInfo(diskPath).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? diskPath).Contains("/usb", StringComparison.Ordinal);
+        }
         catch (IOException) { return false; }
     }
 
@@ -121,14 +160,17 @@ internal sealed class LinuxAutoMount
 
     private static string? ReadText(string path)
     {
-        try { return File.Exists(path) ? File.ReadAllText(path).Trim() : null; }
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     // udisksctl mount -b /dev/sdb1: monta en /media/<usuario>/<etiqueta> como el escritorio.
     private static (bool Ok, bool TimedOut, string Output) Udisksctl(string device)
     {
-        var answer = SystemTool.Run("udisksctl", MountTimeout, "mount", "-b", device, "--no-user-interaction");
+        var answer = SystemTool.Run("udisksctl", _mountTimeout, "mount", "-b", device, "--no-user-interaction");
         return (answer.Ok, answer.TimedOut, answer.Error);
     }
 }

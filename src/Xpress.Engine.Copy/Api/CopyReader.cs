@@ -48,7 +48,10 @@ internal sealed class CopyReader
     public void SetParallel(int parallel)
     {
         if (parallel is < 1 or > MaxParallel)
+        {
             throw Texts.Error(m => new ArgumentOutOfRangeException(nameof(parallel), m), TextKey.ParallelOutOfRange, MaxParallel);
+        }
+
         _inbox.Post(new SetParallel(Volume, parallel));
     }
 
@@ -61,11 +64,22 @@ internal sealed class CopyReader
     {
         var (full, disk) = await OtherDiskAsync(folder).ConfigureAwait(false);
         var wanted = Once((await _inbox.AskAsync(new CollectReads(Volume)).ConfigureAwait(false)).Open);
-        if (wanted.Count == 0) throw Texts.Error(m => new InvalidOperationException(m), TextKey.ReaderNothingPending);
+        if (wanted.Count == 0)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.ReaderNothingPending);
+        }
+
         var match = await _finder.FindAsync(Volume, disk, wanted, full).ConfigureAwait(false);
-        if (match.Files.Count == 0) throw Texts.Error(m => new InvalidOperationException(m), TextKey.HelperHasNothing);
+        if (match.Files.Count == 0)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.HelperHasNothing);
+        }
+
         if (!await _inbox.AskAsync(new AddHelper(Volume, disk, match.Folders, match.Files)).ConfigureAwait(false))
+        {
             throw Texts.Error(m => new InvalidOperationException(m), TextKey.HelperAlreadyHelping);
+        }
+
         return new HelperAdded(new ReaderHelper(disk, match.Folders.To), match.Files.Count, match.Files.Values.Sum(f => f.Length));
     }
 
@@ -87,14 +101,25 @@ internal sealed class CopyReader
         var reads = await _inbox.AskAsync(new CollectReads(Volume)).ConfigureAwait(false);
         var (open, later) = (Once(reads.Open), Once(reads.Later));
         var needed = open.Count > 0 ? open : later;
-        if (needed.Count == 0) throw Texts.Error(m => new InvalidOperationException(m), TextKey.ReaderNothingPending);
+        if (needed.Count == 0)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.ReaderNothingPending);
+        }
+
         var match = await _finder.FindAsync(Volume, disk, needed, full, ignoreDates).ConfigureAwait(false);
         var folders = match.Folders;
         List<string> missing = [.. needed.Where(f => !match.Files.ContainsKey(f.Path)).Select(f => Path.GetRelativePath(folders.From, f.Path))];
-        if (missing.Count > 0) return new SourceSwitch(folders.From, folders.To, 0, 0, missing);
+        if (missing.Count > 0)
+        {
+            return new SourceSwitch(folders.From, folders.To, 0, 0, missing);
+        }
         // Lo que falló o no cupo cambia si está; si no, se volverá a buscar donde estaba.
         var files = new Dictionary<string, SourceFile>(await _finder.LookAsync(folders, disk, later, ignoreDates).ConfigureAwait(false), Paths.Comparer);
-        foreach (var (path, there) in match.Files) files[path] = there;
+        foreach (var (path, there) in match.Files)
+        {
+            files[path] = there;
+        }
+
         var (switched, bytes) = await _inbox.AskAsync(new SwitchSource(Volume, disk, folders, files)).ConfigureAwait(false);
         return new SourceSwitch(folders.From, folders.To, switched, bytes, []);
     }
@@ -105,7 +130,11 @@ internal sealed class CopyReader
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var disk = await _finder.DiskOfAsync(full).ConfigureAwait(false)
             ?? throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.ReaderFolderMissing, full);
-        if (Paths.Comparer.Equals(disk, Volume)) throw Texts.Error(m => new ArgumentException(m, nameof(folder)), TextKey.ReaderSameDisk);
+        if (Paths.Comparer.Equals(disk, Volume))
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(folder)), TextKey.ReaderSameDisk);
+        }
+
         return (full, disk);
     }
 

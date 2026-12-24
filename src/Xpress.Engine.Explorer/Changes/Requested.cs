@@ -24,7 +24,10 @@ internal static class Requested
     /// <summary>Un disco entero no se borra, ni se mueve, ni se le cambia el nombre como a una carpeta.</summary>
     public static void NotWholeDisk(DeviceTable devices, string path)
     {
-        if (Paths.Comparer.Equals(path, FilePath.Full(devices.Of(path).Root))) throw Texts.Error(m => new ArgumentException(m), TextKey.WholeDisk, path);
+        if (Paths.Comparer.Equals(path, FilePath.Full(devices.Of(path).Root)))
+        {
+            throw Texts.Error(m => new ArgumentException(m), TextKey.WholeDisk, path);
+        }
     }
 
     /// <summary>Un nombre que se le puede poner a algo, sin los espacios de alrededor.</summary>
@@ -39,7 +42,10 @@ internal static class Requested
 
     private static TextKey? ProblemOf(string name)
     {
-        if (name.Length == 0) return TextKey.NameMissing;
+        if (name.Length == 0)
+        {
+            return TextKey.NameMissing;
+        }
         // Las dos barras en todos los sistemas: un disco pasa de un equipo a otro.
         return name is "." or ".." || name.AsSpan().ContainsAny('/', '\\') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? TextKey.InvalidName : null;
     }

@@ -20,10 +20,20 @@ internal sealed class CopyFirst : IEndpoint
     private static async Task<Result<Response>> HandleAsync(int id, Request request, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         var moved = 0;
         foreach (var file in request.Ids)
-            if (await target.Data.CopyFirstAsync(new TransferId(file))) moved++;
+        {
+            if (await target.Data.CopyFirstAsync(new TransferId(file)))
+            {
+                moved++;
+            }
+        }
+
         return new Response(moved);
     }
 }

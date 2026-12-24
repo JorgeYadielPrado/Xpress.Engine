@@ -9,12 +9,21 @@ internal static class MatchRules
         var root = Path.TrimEndingDirectorySeparator(volume);
         var common = Path.GetDirectoryName(paths[0]);
         foreach (var path in paths.Skip(1))
-            while (common is not null && !Paths.IsUnder(common, path)) common = Path.GetDirectoryName(common);
+        {
+            while (common is not null && !Paths.IsUnder(common, path))
+            {
+                common = Path.GetDirectoryName(common);
+            }
+        }
+
         var above = new List<string>();
         for (var folder = common; folder is not null; folder = Path.GetDirectoryName(folder))
         {
             above.Add(folder);
-            if (Paths.Comparer.Equals(Path.TrimEndingDirectorySeparator(folder), root)) break;
+            if (Paths.Comparer.Equals(Path.TrimEndingDirectorySeparator(folder), root))
+            {
+                break;
+            }
         }
         return above;
     }
@@ -38,10 +47,25 @@ internal static class MatchRules
     /// <param name="inside">Las que tiene dentro.</param>
     public static IEnumerable<FolderPair> Candidates(IReadOnlyList<string> above, string chosen, IReadOnlyList<string> inside)
     {
-        foreach (var from in above) yield return new FolderPair(from, chosen);
+        foreach (var from in above)
+        {
+            yield return new FolderPair(from, chosen);
+        }
+
         foreach (var to in inside)
+        {
             foreach (var from in above)
-                if (Paths.Comparer.Equals(Path.GetFileName(from), Path.GetFileName(to))) yield return new FolderPair(from, to);
-        foreach (var to in inside) yield return new FolderPair(above[0], to);
+            {
+                if (Paths.Comparer.Equals(Path.GetFileName(from), Path.GetFileName(to)))
+                {
+                    yield return new FolderPair(from, to);
+                }
+            }
+        }
+
+        foreach (var to in inside)
+        {
+            yield return new FolderPair(above[0], to);
+        }
     }
 }

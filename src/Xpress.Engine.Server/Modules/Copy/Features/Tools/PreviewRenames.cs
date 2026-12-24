@@ -26,8 +26,15 @@ internal sealed class PreviewRenames : IEndpoint
     {
         var rule = new RenameRule
         {
-            Template = request.Template, Find = request.Find, Replace = request.Replace, IsRegex = request.IsRegex, MatchCase = request.MatchCase, Case = request.Case,
-            Extension = request.Extension, Start = request.Start, Step = request.Step,
+            Template = request.Template,
+            Find = request.Find,
+            Replace = request.Replace,
+            IsRegex = request.IsRegex,
+            MatchCase = request.MatchCase,
+            Case = request.Case,
+            Extension = request.Extension,
+            Start = request.Start,
+            Step = request.Step,
         };
         return (await explorer.Tools.PreviewRenameAsync(request.Paths, rule)).Select(s => new RenameStepView(s.Path, s.NewName, s.Problem)).ToList();
     }

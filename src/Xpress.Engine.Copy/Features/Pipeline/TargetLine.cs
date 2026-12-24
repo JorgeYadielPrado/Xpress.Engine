@@ -65,7 +65,11 @@ internal sealed class TargetRam
         while (true)
         {
             var next = _given.Next;
-            if (!wanted() || Used is 0 || Used + size <= cap) return;
+            if (!wanted() || Used is 0 || Used + size <= cap)
+            {
+                return;
+            }
+
             await next.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
     }

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Tests;
 using static Xpress.Engine.Copy.Tests.Phones.PhoneKit;
@@ -37,7 +36,10 @@ public sealed class RealPhoneDriverTests
         var once = 0;
         return (_, bytes) =>
         {
-            if (bytes >= written && phone.Files.Count >= files && Interlocked.Exchange(ref once, 1) == 0) act();
+            if (bytes >= written && phone.Files.Count >= files && Interlocked.Exchange(ref once, 1) == 0)
+            {
+                act();
+            }
         };
     }
 
@@ -111,7 +113,11 @@ public sealed class RealPhoneDriverTests
         var result = await engine.Copy([show], [target]).Ends();
         Assert.True(result.Cancelled > 0);
         await UntilAsync(() => !HasPartials(phone.Files), "sin parciales");
-        foreach (var (path, data) in phone.Files) Assert.Equal(File.ReadAllBytes(Path.Combine(src.Path, path)), data);
+        foreach (var (path, data) in phone.Files)
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Combine(src.Path, path)), data);
+        }
+
         Assert.Empty(phone.Violations);
     }
 

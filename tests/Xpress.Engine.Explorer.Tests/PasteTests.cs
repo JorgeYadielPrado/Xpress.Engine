@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
@@ -6,8 +5,8 @@ namespace Xpress.Engine.Explorer.Tests;
 /// <summary>Pasar cosas de un panel a otro: copiar, mover, duplicar y qué se hace con lo que ya hay. Cada carpeta temporal hace de disco.</summary>
 public sealed class PasteTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
-    private static readonly PasteOptions Move = new() { Move = true };
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
+    private static readonly PasteOptions _move = new() { Move = true };
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static string In(params string[] parts) => Path.Combine(parts);
     private static string Text(string path) => File.ReadAllText(path);
@@ -20,7 +19,7 @@ public sealed class PasteTests
         return path;
     }
 
-    private static async Task<OperationResult> DoneAsync(Operation operation) => await operation.Completion.WaitAsync(Timeout, Ct);
+    private static async Task<OperationResult> DoneAsync(Operation operation) => await operation.Completion.WaitAsync(_timeout, Ct);
 
     /// <summary>Todo lo que hay en una carpeta, también las vacías (con «/» al final).</summary>
     private static List<string> Tree(string folder) =>
@@ -52,8 +51,15 @@ public sealed class PasteTests
         Assert.Empty(done.Failed);
         Assert.Equal(before, Tree(In(b.Path, "Copia", "Fotos")));
         Assert.Equal(new OperationProgress(4, 4, 3_000_030, 3_000_030), await operation.ProgressAsync());
-        if (move) Assert.Empty(Directory.EnumerateFileSystemEntries(a.Path));
-        else Assert.Equal(before, Tree(In(a.Path, "Fotos")));
+        if (move)
+        {
+            Assert.Empty(Directory.EnumerateFileSystemEntries(a.Path));
+        }
+        else
+        {
+            Assert.Equal(before, Tree(In(a.Path, "Fotos")));
+        }
+
         Assert.Equal(["Copia"], Directory.EnumerateFileSystemEntries(b.Path).Select(Path.GetFileName));   // ni una marca en su raíz
     }
 
@@ -70,7 +76,11 @@ public sealed class PasteTests
         slow.Pause();
         await using var explorer = TestDisk.Explorer(engine);
         var operation = explorer.Paste([In(a.Path, "Show")], [b.Path, c.Path]);
-        while (!File.Exists(In(c.Path, "Show (2)", "x.bin"))) await Task.Delay(10, Ct);
+        while (!File.Exists(In(c.Path, "Show (2)", "x.bin")))
+        {
+            await Task.Delay(10, Ct);
+        }
+
         Assert.False(operation.Completion.IsCompleted);
         Assert.Equal(1, (await operation.ProgressAsync()).Files);
         Assert.Equal(1, (await explorer.ListAsync(b.Path)).Entries.Single().Pending);   // lo que va a llegar se ve
@@ -89,10 +99,14 @@ public sealed class PasteTests
         await using var engine = TestDisk.Engine(a);
         await using var explorer = TestDisk.Explorer(engine);
         string[] all = [file, In(a.Path, ".oculto"), In(a.Path, "Show")];
-        foreach (var _ in new[] { 1, 2 }) Assert.Empty((await DoneAsync(explorer.Paste(all, a.Path, new PasteOptions { Existing = Existing.Replace }))).Failed);
+        foreach (var _ in new[] { 1, 2 })
+        {
+            Assert.Empty((await DoneAsync(explorer.Paste(all, a.Path, new PasteOptions { Existing = Existing.Replace }))).Failed);
+        }
+
         Assert.Equal([".oculto", ".oculto (2)", ".oculto (3)", "Show (2)/x.txt", "Show (3)/x.txt", "Show/x.txt", "nota (2019) (2).txt", "nota (2019) (3).txt", "nota (2019).txt"], Tree(a.Path));
         // Moverlo a donde ya está no es nada.
-        Assert.Equal((0, 0), await DoneAsync(explorer.Paste(all, a.Path, Move)) is var r ? (r.Files, r.Failed.Count) : default);
+        Assert.Equal((0, 0), await DoneAsync(explorer.Paste(all, a.Path, _move)) is var r ? (r.Files, r.Failed.Count) : default);
         Assert.Equal("hola", Text(file));
     }
 
@@ -119,7 +133,11 @@ public sealed class PasteTests
         Write(disk, "A/Show/queda.txt", "queda");
         Write(disk, "A/suelto.txt", "viejo suelto");
         // De ayer: con el mismo tamaño y la misma fecha sería el mismo fichero, y no se copiaría.
-        foreach (var old in Directory.GetFiles(In(disk.Path, "A"), "*", SearchOption.AllDirectories)) File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-1));
+        foreach (var old in Directory.GetFiles(In(disk.Path, "A"), "*", SearchOption.AllDirectories))
+        {
+            File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-1));
+        }
+
         Directory.CreateDirectory(In(disk.Path, "A", "tipo"));
         await using var engine = TestDisk.Engine(a, b);
         await using var explorer = TestDisk.Explorer(engine);
@@ -145,7 +163,11 @@ public sealed class PasteTests
                 // Una carpeta no se cambia por un fichero: se dice.
                 Assert.Equal(sources[2], Assert.Single(done.Failed).Path);
                 Assert.Equal(("nuevo x", "nuevo y", "nuevo suelto"), (Text(In(to, "Show", "x.txt")), Text(In(to, "Show", "Sub", "y.txt")), Text(In(to, "suelto.txt"))));
-                if (here) Assert.Equal(["tipo"], Tree(In(a.Path, "De")));
+                if (here)
+                {
+                    Assert.Equal(["tipo"], Tree(In(a.Path, "De")));
+                }
+
                 break;
         }
     }
@@ -159,10 +181,10 @@ public sealed class PasteTests
         Directory.CreateDirectory(In(disk.Path, "Series"));
         await using var engine = TestDisk.Engine(src, disk);
         var target = await engine.AddTargetAsync(disk.Path);
-        await engine.Copy([In(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([In(src.Path, "Show")], [target]).Completion.WaitAsync(_timeout, Ct);
         await using var explorer = TestDisk.Explorer(engine);
 
-        var done = await DoneAsync(explorer.Paste([In(disk.Path, "Show")], In(disk.Path, "Series"), Move));
+        var done = await DoneAsync(explorer.Paste([In(disk.Path, "Show")], In(disk.Path, "Series"), _move));
         Assert.Equal((1, 0), (done.Files, done.Failed.Count));   // la carpeta, de una vez
         Assert.Equal([In("Series", "Show", "x.bin")], await target.DeliveredAsync());
         Assert.False(Directory.Exists(In(disk.Path, "Show")));
@@ -178,7 +200,7 @@ public sealed class PasteTests
         await using var explorer = TestDisk.Explorer(engine);
         var show = In(a.Path, "Show");
         Assert.Throws<ArgumentException>(() => explorer.Paste([show], show));
-        Assert.Throws<ArgumentException>(() => explorer.Paste([show], In(show, "Dentro"), Move));
+        Assert.Throws<ArgumentException>(() => explorer.Paste([show], In(show, "Dentro"), _move));
         Assert.Throws<ArgumentException>(() => explorer.Paste([a.Path], b.Path));
         Assert.Throws<ArgumentException>(() => explorer.Paste([], b.Path));
         Assert.Throws<ArgumentException>(() => explorer.Paste([show], "Fotos"));
@@ -194,13 +216,21 @@ public sealed class PasteTests
     {
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        for (var i = 0; i < 5; i++) a.File($"Show/{i}.bin", 1_000_000, seed: i);
+        for (var i = 0; i < 5; i++)
+        {
+            a.File($"Show/{i}.bin", 1_000_000, seed: i);
+        }
+
         await using var engine = TestDisk.Engine(a, b);
         var target = await engine.AddTargetAsync(b.Path);
         target.Pause();
         await using var explorer = TestDisk.Explorer(engine);
-        var operation = explorer.Paste([In(a.Path, "Show")], b.Path, Move);
-        while (await target.WorkCountAsync() < 5) await Task.Delay(10, Ct);
+        var operation = explorer.Paste([In(a.Path, "Show")], b.Path, _move);
+        while (await target.WorkCountAsync() < 5)
+        {
+            await Task.Delay(10, Ct);
+        }
+
         operation.Cancel();
         var done = await DoneAsync(operation);
         Assert.Equal((true, 0, 0), (done.Cancelled, done.Files, done.Failed.Count));
@@ -216,11 +246,14 @@ public sealed class PasteTests
         using var b = new TempDir("b");
         Write(a, "Lejos/x.txt", "x");
         Write(a, "Show/y.txt", "y");
-        try { Directory.CreateSymbolicLink(In(a.Path, "Show", "vuelta"), a.Path); }
+        try
+        {
+            Directory.CreateSymbolicLink(In(a.Path, "Show", "vuelta"), a.Path);
+        }
         catch (IOException) when (OperatingSystem.IsWindows()) { Assert.Skip("Windows no deja crear enlaces sin permiso"); }
         await using var engine = TestDisk.Engine(a, b);
         await using var explorer = TestDisk.Explorer(engine);
-        var done = await DoneAsync(explorer.Paste([In(a.Path, "Show")], b.Path, Move));
+        var done = await DoneAsync(explorer.Paste([In(a.Path, "Show")], b.Path, _move));
         Assert.Equal(In(a.Path, "Show", "vuelta"), Assert.Single(done.Failed).Path);
         Assert.Equal(["Show/y.txt"], Tree(b.Path));
         Assert.True(File.Exists(In(a.Path, "Lejos", "x.txt")));

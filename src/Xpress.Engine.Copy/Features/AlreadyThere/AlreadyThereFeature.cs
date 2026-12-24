@@ -2,7 +2,6 @@ using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Changes;
 using Xpress.Engine.Copy.Features.NoRoom;
 using Xpress.Engine.Copy.Features.Planning;
-using Xpress.Engine.Copy.Features.Transfers;
 using Xpress.Engine.Copy.Features.WorkList;
 
 namespace Xpress.Engine.Copy.Features.AlreadyThere;
@@ -22,9 +21,19 @@ internal sealed class AlreadyThereFeature(ITargetPlaces places, ITargetContents 
         routes.Fact<SiftDue>((f, turn) => OnDue(f.Plan, turn));
         routes.Command<ThereChecked>((c, turn) =>
         {
-            if (!_checking.Remove(c.Scan, out var plan)) return;
-            if (_stale.Remove(c.Scan)) OnDue(plan, turn);
-            else Sift(plan, (target, relative) => c.There.Contains((target, relative)), turn);
+            if (!_checking.Remove(c.Scan, out var plan))
+            {
+                return;
+            }
+
+            if (_stale.Remove(c.Scan))
+            {
+                OnDue(plan, turn);
+            }
+            else
+            {
+                Sift(plan, (target, relative) => c.There.Contains((target, relative)), turn);
+            }
         });
         routes.Request<PreviewChecks, IReadOnlyList<ThereCheck>>((r, _) => AlreadyThereRules.Checks(r.Files, default, r.Policy, Known, PlaceNow));
         routes.Request<PreviewSift, IReadOnlyList<PlannedFile>>((r, _) => AlreadyThereRules.Sift(r.Files, default, r.Policy, Known, (t, p) => r.There.Contains((t, p)), []));

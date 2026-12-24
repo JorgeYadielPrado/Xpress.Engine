@@ -16,10 +16,10 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Live;
 internal sealed class WatchLive : IEndpoint
 {
     /// <summary>Lo mínimo entre dos avisos: lo que la app tardaba en volver a preguntar.</summary>
-    private static readonly TimeSpan Every = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan _every = TimeSpan.FromMilliseconds(400);
 
     /// <summary>Lo más que se cuenta de una vez: con miles de ficheros pequeños por segundo, lo último.</summary>
-    private const int MaxHappened = 300;
+    private const int _maxHappened = 300;
 
     /// <param name="Snapshot">Cómo está todo; no viene si sigue igual.</param>
     /// <param name="Happened">Lo que pasó desde el aviso anterior, en orden.</param>
@@ -51,8 +51,12 @@ internal sealed class WatchLive : IEndpoint
             var now = JsonSerializer.SerializeToUtf8Bytes(snapshot, json);
             var same = now.AsSpan().SequenceEqual(sent);
             sent = now;
-            if (!same || happened.Count + changed.Count > 0) yield return new Response(same ? null : snapshot, happened, changed);
-            await Task.Delay(Every, end.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!same || happened.Count + changed.Count > 0)
+            {
+                yield return new Response(same ? null : snapshot, happened, changed);
+            }
+
+            await Task.Delay(_every, end.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
@@ -61,12 +65,24 @@ internal sealed class WatchLive : IEndpoint
         var last = new Queue<CopyEvent>();
         while (events.TryRead(out var e))
         {
-            if (e is FileStarted) continue;   // lo que se copia ya sale en la foto
-            if (last.Count == MaxHappened) last.Dequeue();
+            if (e is FileStarted)
+            {
+                continue;   // lo que se copia ya sale en la foto
+            }
+
+            if (last.Count == _maxHappened)
+            {
+                last.Dequeue();
+            }
+
             last.Enqueue(e);
         }
         var happened = new List<Happening>(last.Count);
-        foreach (var e in last) happened.Add(new Happening(e.At, e.GetType().Name, await engine.DescribeAsync(e)));
+        foreach (var e in last)
+        {
+            happened.Add(new Happening(e.At, e.GetType().Name, await engine.DescribeAsync(e)));
+        }
+
         return happened;
     }
 }

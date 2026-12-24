@@ -13,7 +13,7 @@ namespace Xpress.Engine.Copy.Features.History;
 /// </summary>
 internal sealed class FileHistorySink : IHistorySink, IAsyncDisposable
 {
-    private static readonly TimeSpan SecureEvery = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _secureEvery = TimeSpan.FromSeconds(1);
 
     private readonly string _dir;
     private readonly IDiskFiles _disk;
@@ -43,7 +43,7 @@ internal sealed class FileHistorySink : IHistorySink, IAsyncDisposable
         {
             if (pending)
             {
-                var left = SecureEvery - _time.GetElapsedTime(secured);
+                var left = _secureEvery - _time.GetElapsedTime(secured);
                 if (left <= TimeSpan.Zero || await Task.WhenAny(more, Task.Delay(left, _time)).ConfigureAwait(false) != more)
                 {
                     pending = !WriteAll(secure: true);
@@ -51,8 +51,16 @@ internal sealed class FileHistorySink : IHistorySink, IAsyncDisposable
                     continue;   // si el disco sigue fallando, se prueba otra vez aunque no llegue nada
                 }
             }
-            if (!await more.ConfigureAwait(false)) break;
-            while (_arriving.Reader.TryRead(out var entry)) _waiting.Enqueue(entry);
+            if (!await more.ConfigureAwait(false))
+            {
+                break;
+            }
+
+            while (_arriving.Reader.TryRead(out var entry))
+            {
+                _waiting.Enqueue(entry);
+            }
+
             WriteAll(secure: false);
             pending = true;
             more = _arriving.Reader.WaitToReadAsync().AsTask();
@@ -73,7 +81,11 @@ internal sealed class FileHistorySink : IHistorySink, IAsyncDisposable
                 _file.Flush();
                 _waiting.Dequeue();
             }
-            if (secure && _file is not null) _disk.Flush(_file.SafeFileHandle);
+            if (secure && _file is not null)
+            {
+                _disk.Flush(_file.SafeFileHandle);
+            }
+
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -86,29 +98,51 @@ internal sealed class FileHistorySink : IHistorySink, IAsyncDisposable
 
     private void Open(DateOnly day)
     {
-        if (_file is not null && day == _day) return;
-        if (_file is not null) _disk.Flush(_file.SafeFileHandle);
+        if (_file is not null && day == _day)
+        {
+            return;
+        }
+
+        if (_file is not null)
+        {
+            _disk.Flush(_file.SafeFileHandle);
+        }
+
         Close();
         Directory.CreateDirectory(_dir);
         var path = DayHistory.PathOf(_dir, day);
         var clean = EndsClean(path);
         _file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read | FileShare.Delete);
         _day = day;
-        if (!clean) _file.Write("\n"u8);   // un corte dejó la última línea a medias: la nueva empieza en la suya
+        if (!clean)
+        {
+            _file.Write("\n"u8);   // un corte dejó la última línea a medias: la nueva empieza en la suya
+        }
     }
 
     private static bool EndsClean(string path)
     {
-        if (!File.Exists(path)) return true;
+        if (!File.Exists(path))
+        {
+            return true;
+        }
+
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (file.Length == 0) return true;
+        if (file.Length == 0)
+        {
+            return true;
+        }
+
         file.Seek(-1, SeekOrigin.End);
         return file.ReadByte() == '\n';
     }
 
     private void Close()
     {
-        try { _file?.Dispose(); }
+        try
+        {
+            _file?.Dispose();
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.TraceWarning(e.Message); }
         _file = null;
     }

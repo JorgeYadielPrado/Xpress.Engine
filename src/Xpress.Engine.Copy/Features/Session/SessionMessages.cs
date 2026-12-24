@@ -52,7 +52,11 @@ internal sealed class SessionDraft
 
     public DraftTarget Of(TargetId id)
     {
-        if (!_targets.TryGetValue(id, out var target)) _targets[id] = target = new DraftTarget();
+        if (!_targets.TryGetValue(id, out var target))
+        {
+            _targets[id] = target = new DraftTarget();
+        }
+
         return target;
     }
 
@@ -100,9 +104,17 @@ internal sealed class DraftTarget
 
     private IEnumerable<SavedFile> InOrder()
     {
-        if (Order is null) return Pending;
+        if (Order is null)
+        {
+            return Pending;
+        }
+
         var places = new Dictionary<string, int>(Paths.Comparer);
-        for (var i = 0; i < Order.Count; i++) places[Order[i]] = i;
+        for (var i = 0; i < Order.Count; i++)
+        {
+            places[Order[i]] = i;
+        }
+
         return Pending.OrderBy(f => places.GetValueOrDefault(f.Path, int.MaxValue));
     }
 

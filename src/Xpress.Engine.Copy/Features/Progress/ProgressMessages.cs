@@ -30,13 +30,21 @@ internal sealed class PhotoDraft
 
     public PhotoTarget Of(TargetId id)
     {
-        if (!_targets.TryGetValue(id, out var target)) _targets[id] = target = new PhotoTarget();
+        if (!_targets.TryGetValue(id, out var target))
+        {
+            _targets[id] = target = new PhotoTarget();
+        }
+
         return target;
     }
 
     public PhotoReader Reader(string volume)
     {
-        if (!_readers.TryGetValue(volume, out var reader)) _readers[volume] = reader = new PhotoReader();
+        if (!_readers.TryGetValue(volume, out var reader))
+        {
+            _readers[volume] = reader = new PhotoReader();
+        }
+
         return reader;
     }
 
@@ -50,6 +58,7 @@ internal sealed class PhotoTarget
 {
     public string? Root { get; set; }
     public string? Alias { get; set; }
+    public Guid Session { get; set; }
     public bool IsConnected { get; set; }
     public bool IsPaused { get; set; }
     public FileCounts Files { get; set; } = FileCounts.None;
@@ -65,7 +74,7 @@ internal sealed class PhotoTarget
     public int Priority { get; set; }
     public bool PausesAtNextFile { get; set; }
 
-    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow, Labels);
+    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow, Labels, Session);
 }
 
 /// <summary>Un disco de origen, mientras se toma la foto.</summary>
@@ -100,6 +109,10 @@ internal sealed class PhotoReader
 
     public ReaderSnapshot Build(string volume) => new(volume, IsPaused, Parallel, Helpers, Files, Bytes, Reading, IsAway)
     {
-        Id = Id, Previous = Previous, Totals = Totals, State = State, Queued = Queued,
+        Id = Id,
+        Previous = Previous,
+        Totals = Totals,
+        State = State,
+        Queued = Queued,
     };
 }

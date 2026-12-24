@@ -17,7 +17,11 @@ internal sealed class ChangedFolders : IAsyncDisposable
         lock (_sync)
         {
             var taken = _changed;
-            if (taken.Count > 0) _changed = [];
+            if (taken.Count > 0)
+            {
+                _changed = [];
+            }
+
             return taken;
         }
     }
@@ -25,7 +29,12 @@ internal sealed class ChangedFolders : IAsyncDisposable
     private async Task ListenAsync(IAsyncEnumerable<string> changes)
     {
         await foreach (var folder in changes)
-            lock (_sync) _changed.Add(folder);
+        {
+            lock (_sync)
+            {
+                _changed.Add(folder);
+            }
+        }
     }
 
     public async ValueTask DisposeAsync()

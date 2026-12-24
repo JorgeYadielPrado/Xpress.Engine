@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Core;
 public sealed class CoordinatorTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
 
     private sealed record Add(int Amount) : ICommand;
     private sealed record Added(int Total) : IFact;
@@ -47,10 +47,10 @@ public sealed class CoordinatorTests
         var counter = new Counter();
         counter.Register(routes);
         var saved = new List<int>();
-        routes.Effect<Save>(s => { lock (saved) saved.Add(s.Total); });
+        routes.Effect<Save>(s => { lock (saved) { saved.Add(s.Total); } });
         more?.Invoke(routes);
         var faults = new List<Exception>();
-        var coordinator = new Rig(routes, time ?? TimeProvider.System, (e, _) => { lock (faults) faults.Add(e); });
+        var coordinator = new Rig(routes, time ?? TimeProvider.System, (e, _) => { lock (faults) { faults.Add(e); } });
         return (coordinator, counter, faults, saved, routes);
     }
 
@@ -59,9 +59,12 @@ public sealed class CoordinatorTests
     {
         var (coordinator, _, faults, saved, _) = Build();
         await using var _ = coordinator;
-        for (var i = 1; i <= 1000; i++) Assert.True(coordinator.Post(new Add(1)));
+        for (var i = 1; i <= 1000; i++)
+        {
+            Assert.True(coordinator.Post(new Add(1)));
+        }
 
-        Assert.Equal(1000, await coordinator.AskAsync(new Read()).WaitAsync(Limit, Ct));
+        Assert.Equal(1000, await coordinator.AskAsync(new Read()).WaitAsync(_limit, Ct));
         Assert.Empty(faults);
         // Los efectos se piden al cerrar cada lote: tras la respuesta, como mucho falta el último lote.
         await coordinator.DisposeAsync();
@@ -81,7 +84,7 @@ public sealed class CoordinatorTests
         });
         await using var _ = coordinator;
         coordinator.Post(new Add(5));
-        await coordinator.AskAsync(new Read()).WaitAsync(Limit, Ct);
+        await coordinator.AskAsync(new Read()).WaitAsync(_limit, Ct);
         await coordinator.DisposeAsync();
 
         // Las reacciones cambian estado en el turno; el observador mira al cerrar el lote, después.
@@ -95,12 +98,12 @@ public sealed class CoordinatorTests
         var seen = new List<string>();
         var (coordinator, _, _, _, _) = Build(routes =>
         {
-            routes.Fact<Added>((f, turn) => { if (f.Total < 3) turn.Publish(new Added(f.Total + 1)); });
+            routes.Fact<Added>((f, turn) => { if (f.Total < 3) { turn.Publish(new Added(f.Total + 1)); } });
             routes.Fact<Added>((f, _) => seen.Add(f.Total.ToString()));
         });
         await using var _ = coordinator;
         coordinator.Post(new Add(1));
-        await coordinator.AskAsync(new Read()).WaitAsync(Limit, Ct);
+        await coordinator.AskAsync(new Read()).WaitAsync(_limit, Ct);
         Assert.Equal(["1", "2", "3"], seen);
     }
 
@@ -114,7 +117,7 @@ public sealed class CoordinatorTests
         coordinator.Post(new Orphan());
         coordinator.Post(new Add(1));
 
-        Assert.Equal(1001, await coordinator.AskAsync(new Read()).WaitAsync(Limit, Ct));
+        Assert.Equal(1001, await coordinator.AskAsync(new Read()).WaitAsync(_limit, Ct));
         await coordinator.DisposeAsync();
         // Boom lanzó tras publicar: su hecho no se propagó. Orphan no tiene dueño. Los dos se avisan.
         Assert.Equal([1001], reacted);
@@ -128,7 +131,7 @@ public sealed class CoordinatorTests
     {
         var (coordinator, _, _, _, _) = Build();
         await using var _ = coordinator;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.AskAsync(new Unowned()).WaitAsync(Limit, Ct));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.AskAsync(new Unowned()).WaitAsync(_limit, Ct));
         Assert.Equal(nameof(TextKey.CommandHasNoOwner), error.Data[Texts.KeyData]);
     }
 
@@ -160,7 +163,7 @@ public sealed class CoordinatorTests
         var fired = new List<string>();
         var (coordinator, _, _, _, routes) = Build(r =>
         {
-            r.Command<Ping>((p, _) => { lock (fired) fired.Add(p.Name); });
+            r.Command<Ping>((p, _) => { lock (fired) { fired.Add(p.Name); } });
             r.Request<Schedule, int>((s, turn) =>
             {
                 turn.After(TimeSpan.FromSeconds(30), new Ping("b"));
@@ -173,7 +176,7 @@ public sealed class CoordinatorTests
             });
         }, time);
         await using var _ = coordinator;
-        await coordinator.AskAsync(new Schedule()).WaitAsync(Limit, Ct);
+        await coordinator.AskAsync(new Schedule()).WaitAsync(_limit, Ct);
         await Settle(coordinator);
 
         time.Advance(TimeSpan.FromSeconds(9));
@@ -193,7 +196,7 @@ public sealed class CoordinatorTests
     /// <summary>Espera a que el coordinador atienda lo que ya tiene (incluido el aviso del temporizador).</summary>
     private static async Task Settle(Rig coordinator)
     {
-        await coordinator.AskAsync(new Read()).WaitAsync(Limit, Ct);
-        await coordinator.AskAsync(new Read()).WaitAsync(Limit, Ct);
+        await coordinator.AskAsync(new Read()).WaitAsync(_limit, Ct);
+        await coordinator.AskAsync(new Read()).WaitAsync(_limit, Ct);
     }
 }

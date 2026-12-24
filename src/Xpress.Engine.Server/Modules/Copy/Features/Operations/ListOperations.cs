@@ -12,7 +12,11 @@ internal sealed class ListOperations : IEndpoint
     private static async Task<Result<List<OperationView>>> HandleAsync(RunningOperations operations)
     {
         List<OperationView> open = [];
-        foreach (var operation in operations.Open) open.Add(await OperationView.OfAsync(operation));
+        foreach (var operation in operations.Open)
+        {
+            open.Add(await OperationView.OfAsync(operation));
+        }
+
         return open;
     }
 }

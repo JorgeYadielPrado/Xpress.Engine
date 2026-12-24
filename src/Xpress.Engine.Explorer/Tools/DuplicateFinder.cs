@@ -11,7 +11,7 @@ namespace Xpress.Engine.Explorer.Tools;
 /// </summary>
 internal sealed class DuplicateFinder(DeviceTable devices, Walker walker)
 {
-    private const int Head = 64 * 1024;
+    private const int _head = 64 * 1024;
 
     private sealed class Search(DeviceTable devices, IProgress<OperationProgress>? progress, CancellationToken cancel)
     {
@@ -32,8 +32,16 @@ internal sealed class DuplicateFinder(DeviceTable devices, Walker walker)
                 var byHash = new Dictionary<string, List<Item>>();
                 foreach (var item in group)
                 {
-                    if (await HashAsync(item, upTo).ConfigureAwait(false) is not { } hash) continue;
-                    if (!byHash.TryGetValue(hash, out var together)) byHash[hash] = together = [];
+                    if (await HashAsync(item, upTo).ConfigureAwait(false) is not { } hash)
+                    {
+                        continue;
+                    }
+
+                    if (!byHash.TryGetValue(hash, out var together))
+                    {
+                        byHash[hash] = together = [];
+                    }
+
                     together.Add(item);
                 }
                 same.AddRange(byHash.Values.Where(g => g.Count > 1));
@@ -44,7 +52,10 @@ internal sealed class DuplicateFinder(DeviceTable devices, Walker walker)
         private async Task<string?> HashAsync(Item item, int? upTo)
         {
             var before = _bytes;
-            try { return await _reader.HashAsync(devices.Of(item.Path), item.Path, HashAlgorithmName.SHA256, count => Report(count), cancel, upTo).ConfigureAwait(false); }
+            try
+            {
+                return await _reader.HashAsync(devices.Of(item.Path), item.Path, HashAlgorithmName.SHA256, count => Report(count), cancel, upTo).ConfigureAwait(false);
+            }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException and not NoAnswerException)
             {
                 Unread.Add(new ChangeFailure(item.Path, e.Message));
@@ -73,20 +84,32 @@ internal sealed class DuplicateFinder(DeviceTable devices, Walker walker)
         foreach (var folder in folders)
         {
             var device = devices.Of(folder);
-            if (await device.ListAsync(folder).ConfigureAwait(false) is null) throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
+            if (await device.ListAsync(folder).ConfigureAwait(false) is null)
+            {
+                throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
+            }
+
             await foreach (var walked in walker.WalkAsync(device, folder, new Walk(device.ListAsync, Shows), cancel).ConfigureAwait(false))
             {
-                if (walked.Why is { } why) search.Unread.Add(new ChangeFailure(walked.Folder, why));
+                if (walked.Why is { } why)
+                {
+                    search.Unread.Add(new ChangeFailure(walked.Folder, why));
+                }
+
                 foreach (var item in (walked.Items ?? []).Where(i => i is { IsFolder: false, IsLink: false } && i.Length >= options.MinLength && Shows(i) && !Paths.IsEngineFile(i.Path)))
                 {
-                    if (!byLength.TryGetValue(item.Length, out var same)) byLength[item.Length] = same = [];
+                    if (!byLength.TryGetValue(item.Length, out var same))
+                    {
+                        byLength[item.Length] = same = [];
+                    }
+
                     same.Add(item);
                 }
             }
         }
-        var groups = await search.SplitAsync([.. byLength.Values.Where(g => g.Count > 1)], Head).ConfigureAwait(false);
+        var groups = await search.SplitAsync([.. byLength.Values.Where(g => g.Count > 1)], _head).ConfigureAwait(false);
         // Los que caben en ese principio ya se leyeron enteros.
-        List<List<Item>> found = [.. groups.Where(g => g[0].Length <= Head), .. await search.SplitAsync([.. groups.Where(g => g[0].Length > Head)], null).ConfigureAwait(false)];
+        List<List<Item>> found = [.. groups.Where(g => g[0].Length <= _head), .. await search.SplitAsync([.. groups.Where(g => g[0].Length > _head)], null).ConfigureAwait(false)];
         return new Duplicates([.. found.Select(ToGroup).OrderByDescending(g => g.Spare)], search.Unread);
 
         bool Shows(Item item) => options.Hidden || !item.IsHidden;

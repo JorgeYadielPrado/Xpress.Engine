@@ -22,10 +22,10 @@ public sealed class HistorySinkTests
         public void Hide(string path) => throw new NotSupportedException();
     }
 
-    private static readonly DateTimeOffset Noon = new(DateTime.Today.AddHours(12));
+    private static readonly DateTimeOffset _noon = new(DateTime.Today.AddHours(12));
 
     private static HistoryEntry Entry(string name, DateTimeOffset? at = null) =>
-        new(at ?? Noon, HistoryEvent.Copied, Guid.Empty, "/x", new Dictionary<string, string>(), new Dictionary<string, string>(), name, "/s/" + name, 1);
+        new(at ?? _noon, HistoryEvent.Copied, Guid.Empty, "/x", new Dictionary<string, string>(), new Dictionary<string, string>(), name, "/s/" + name, 1);
 
     private static DateOnly Day(DateTimeOffset at) => DateOnly.FromDateTime(at.LocalDateTime);
 
@@ -45,9 +45,13 @@ public sealed class HistorySinkTests
         using var dir = new TempDir();
         var disk = new Disk();
         await using var sink = new Sink(dir.Path, disk, TimeProvider.System);
-        for (var i = 0; i < 3_000; i++) sink.Write(Entry($"f{i}"));
-        await WaitUntilAsync(() => DayHistory.Read(dir.Path, Day(Noon)).Count == 3_000);
-        Assert.Equal(Enumerable.Range(0, 3_000).Select(i => $"f{i}"), DayHistory.Read(dir.Path, Day(Noon)).Select(e => e.Path));
+        for (var i = 0; i < 3_000; i++)
+        {
+            sink.Write(Entry($"f{i}"));
+        }
+
+        await WaitUntilAsync(() => DayHistory.Read(dir.Path, Day(_noon)).Count == 3_000);
+        Assert.Equal(Enumerable.Range(0, 3_000).Select(i => $"f{i}"), DayHistory.Read(dir.Path, Day(_noon)).Select(e => e.Path));
         await WaitUntilAsync(() => disk.Flushes > 0);                        // sin que llegue nada más, se asegura
     }
 
@@ -58,25 +62,36 @@ public sealed class HistorySinkTests
         using var dir = new TempDir();
         var disk = new Disk();
         await using (var sink = new Sink(dir.Path, disk, TimeProvider.System))
+        {
             for (var i = 0; i < 60; i++)
             {
                 sink.Write(Entry($"f{i}"));
                 await Task.Delay(10, Ct);
             }
+        }
+
         Assert.InRange(disk.Flushes, 1, 10);
-        Assert.Equal(60, DayHistory.Read(dir.Path, Day(Noon)).Count);
+        Assert.Equal(60, DayHistory.Read(dir.Path, Day(_noon)).Count);
     }
 
     [Fact]
     public async Task A_line_cut_in_half_is_skipped_and_the_next_one_starts_clean()
     {
         using var dir = new TempDir();
-        var path = DayHistory.PathOf(dir.Path, Day(Noon));
-        await using (var sink = new Sink(dir.Path, new Disk(), TimeProvider.System)) sink.Write(Entry("a"));
+        var path = DayHistory.PathOf(dir.Path, Day(_noon));
+        await using (var sink = new Sink(dir.Path, new Disk(), TimeProvider.System))
+        {
+            sink.Write(Entry("a"));
+        }
+
         await File.AppendAllTextAsync(path, "{\"at\":\"2026-", Ct);
-        await using (var sink = new Sink(dir.Path, new Disk(), TimeProvider.System)) sink.Write(Entry("b"));
-        Assert.Equal(["a", "b"], DayHistory.Read(dir.Path, Day(Noon)).Select(e => e.Path));
-        Assert.Empty(DayHistory.Read(Path.Combine(dir.Path, "nada"), Day(Noon)));
+        await using (var sink = new Sink(dir.Path, new Disk(), TimeProvider.System))
+        {
+            sink.Write(Entry("b"));
+        }
+
+        Assert.Equal(["a", "b"], DayHistory.Read(dir.Path, Day(_noon)).Select(e => e.Path));
+        Assert.Empty(DayHistory.Read(Path.Combine(dir.Path, "nada"), Day(_noon)));
     }
 
     [Fact]
@@ -86,10 +101,10 @@ public sealed class HistorySinkTests
         await using (var sink = new Sink(dir.Path, new Disk(), TimeProvider.System))
         {
             sink.Write(Entry("hoy"));
-            sink.Write(Entry("mañana", Noon.AddDays(1)));
+            sink.Write(Entry("mañana", _noon.AddDays(1)));
         }
-        Assert.Equal("hoy", Assert.Single(DayHistory.Read(dir.Path, Day(Noon))).Path);
-        Assert.Equal("mañana", Assert.Single(DayHistory.Read(dir.Path, Day(Noon.AddDays(1)))).Path);
+        Assert.Equal("hoy", Assert.Single(DayHistory.Read(dir.Path, Day(_noon))).Path);
+        Assert.Equal("mañana", Assert.Single(DayHistory.Read(dir.Path, Day(_noon.AddDays(1)))).Path);
     }
 
     // Su disco no está: las líneas esperan y entran cuando vuelve, sin perderse ni cambiar de orden.
@@ -104,7 +119,7 @@ public sealed class HistorySinkTests
         sink.Write(Entry("b"));
         await Task.Delay(2_500, Ct);                                         // ya lo intentó más de una vez
         File.Delete(folder);
-        await WaitUntilAsync(() => DayHistory.Read(folder, Day(Noon)).Count == 2);   // sin que llegue ninguna más
-        Assert.Equal(["a", "b"], DayHistory.Read(folder, Day(Noon)).Select(e => e.Path));
+        await WaitUntilAsync(() => DayHistory.Read(folder, Day(_noon)).Count == 2);   // sin que llegue ninguna más
+        Assert.Equal(["a", "b"], DayHistory.Read(folder, Day(_noon)).Select(e => e.Path));
     }
 }

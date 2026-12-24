@@ -17,7 +17,10 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
         routes.Effect<CleanParts>(clean => kit.Work.Track(kit.TryAsync(() =>
         {
             foreach (var part in clean.Parts)
+            {
                 devices.At(clean.Root).Writer.Discard(DevicePath.Join(clean.Root, part));
+            }
+
             return true;
         })));
     }
@@ -37,7 +40,11 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
     private TargetSeen See(TargetLook look)
     {
         var device = devices.At(look.Root);
-        if (!device.Presence.RootExists(look.Root)) return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
+        if (!device.Presence.RootExists(look.Root))
+        {
+            return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
+        }
+
         var (read, marker, damaged) = look.ReadMarker ? device.Marker.Look(look.Root) : new(false, null);
         var evidence = !look.Connected && marker is null && device.HasAny(look.Root, look.Sample);
         return new TargetSeen(look.Target, RootAnswer.There, read, marker, evidence, damaged);
@@ -51,13 +58,21 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
         {
             var (answered, responds) = await kit.AskAgainAsync((nameof(CheckDevice), check.Root), () => devices.At(check.Root).Presence.Responds(check.Root)).ConfigureAwait(false);
             // No contestar no es haberse ido: está colgado. Quien se va lo dice, o lo nota la vigilancia de cada segundo.
-            if (!answered) break;
+            if (!answered)
+            {
+                break;
+            }
+
             if (!responds)
             {
                 kit.Inbox.Post(new DeviceChecked(check.Target, Responds: false));
                 return;
             }
-            if (kit.Time.GetUtcNow() >= until) break;
+            if (kit.Time.GetUtcNow() >= until)
+            {
+                break;
+            }
+
             await Task.Delay(kit.Timings.DeviceProbeEvery, kit.Time).ConfigureAwait(false);
         }
         kit.Inbox.Post(new DeviceChecked(check.Target, Responds: true));
@@ -69,7 +84,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
         {
             try
             {
-                devices.At(write.Root).Marker.Write(write.Root, write.Session);
+                devices.At(write.Root).Marker.Write(write.Root, write.Session, write.Note);
                 return true;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -77,6 +92,6 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
                 return false;
             }
         }, patience).ConfigureAwait(false);   // no es mirar: se asegura en el aparato, y uno lento tarda. Sin marca no se le reconocería
-        kit.Inbox.Post(new MarkerWritten(write.Target, answered && written));
+        kit.Inbox.Post(new MarkerWritten(write, answered && written));
     }
 }

@@ -22,7 +22,11 @@ internal sealed class PreviewCopy : IEndpoint
     private static async Task<Result<List<Plan>>> HandleAsync(CopyRequest request, CopyEngine engine, TargetFinder targets, DropRules rules, CancellationToken cancel)
     {
         var to = await targets.FindAsync(request.Targets);
-        if (!to.Ok) return to.Error;
+        if (!to.Ok)
+        {
+            return to.Error;
+        }
+
         var plans = await engine.Preview.PlanSyncAsync(request.Paths, to.Data, await rules.OptionsAsync(request), cancel);
         return plans.Select(p => new Plan(p.TargetId.Value, p.Scopes, p.Delete, p.Move, p.Copy, p.Refused, p.Reason)).ToList();
     }

@@ -2,6 +2,13 @@
 // Para cambiarlo se cambia el servidor (Xpress.Engine.Server), se pasa ContractTests y se ejecuta
 // «npm run api:types».
 
+export interface AcceleratedCodec {
+  acceleration: Acceleration;
+  codec: VideoCodec;
+}
+
+export type Acceleration = 'off' | 'auto' | 'nvidia' | 'intel' | 'amd' | 'apple';
+
 export interface AddFavoriteRequest {
   paths?: string[] | null;
   device?: string | null;
@@ -20,8 +27,32 @@ export interface AddHelperResponse {
   bytes: number;
 }
 
+export interface AddJobsFile {
+  source: string;
+  output: string;
+  audio?: string | null;
+  subtitle?: string | null;
+}
+
+export interface AddJobsItem {
+  source: string;
+  id: string | null;
+  problem: Problem | null;
+}
+
+export interface AddJobsRequest {
+  files: AddJobsFile[];
+  profile: ConvertProfile;
+  overwrite?: boolean;
+  profileName?: string | null;
+}
+
 export interface AddPathsRequest {
   paths: string[];
+}
+
+export interface AddPlaceRequest {
+  path: string;
 }
 
 export interface AddShareRequest {
@@ -38,6 +69,46 @@ export interface AddTargetResponse {
 
 export type Ahead = 'off' | 'root' | 'two' | 'full';
 
+export interface AnalyzeFileRequest {
+  source: string;
+  profile: ConvertProfile;
+  audio?: string | null;
+  subtitle?: string | null;
+}
+
+export interface AnalyzeFileResponse {
+  media: MediaFile | null;
+  estimate: SizeEstimate | null;
+  audio: string | null;
+  subtitle: string | null;
+  problem: Problem | null;
+}
+
+export type AudioCodec = 'auto' | 'aac' | 'mp3' | 'mp2' | 'ac3' | 'copy';
+
+export interface AudioProfile {
+  codec?: AudioCodec;
+  kbps?: number;
+  channels?: number | null;
+  sampleRate?: number | null;
+  volumeDb?: number;
+  normalize?: boolean;
+  keepAll?: boolean;
+  languages?: string[] | null;
+}
+
+export interface AudioTrack {
+  id: string;
+  stream: number;
+  codec: string;
+  language: string | null;
+  title: string | null;
+  channels: number;
+  sampleRate: number;
+  kbps: number | null;
+  isDefault: boolean;
+}
+
 export type BlockMemory = 'managed' | 'native';
 
 export interface CalculateChecksumsRequest {
@@ -47,6 +118,10 @@ export interface CalculateChecksumsRequest {
 
 export interface CancelFileResponse {
   cancelled: boolean;
+}
+
+export interface CancelJobsRequest {
+  ids: string[];
 }
 
 export interface CancelReaderResponse {
@@ -61,20 +136,6 @@ export type ChecksumKind = 'sha256' | 'md5' | 'sha1' | 'sha512';
 
 export interface ClearNoRoomResponse {
   removed: number;
-}
-
-export interface ClientPageSettings {
-  enabled?: boolean;
-  showFiles?: boolean;
-}
-
-export interface ClientPageView {
-  enabled: boolean;
-  showFiles: boolean;
-  running: boolean;
-  port: number;
-  addresses: string[];
-  problem: string | null;
 }
 
 export interface CloneTargetRequest {
@@ -94,6 +155,21 @@ export interface CompareFoldersRequest {
   ignoreDates?: boolean;
   toleranceMs?: number;
   hidden?: boolean;
+}
+
+export type ConvertProblem = 'toolsMissing' | 'sourceMissing' | 'notMedia' | 'noVideo' | 'noAudio' | 'noSubtitles' | 'trackMissing' | 'codecNotInFormat' | 'watermarkMissing' | 'outputExists' | 'outputIsSource' | 'outputTaken' | 'outputNotWritable' | 'noRoom' | 'stalled' | 'toolFailed' | 'incomplete' | 'tracksLost' | 'unexpected';
+
+export interface ConvertProfile {
+  format?: OutputFormat;
+  video?: VideoProfile | null;
+  audio?: AudioProfile | null;
+  subtitles?: SubtitleProfile | null;
+  watermark?: Watermark | null;
+}
+
+export interface ConvertSettings {
+  parallel?: number;
+  isPaused?: boolean;
 }
 
 export interface CopyFavoriteRequest {
@@ -212,6 +288,7 @@ export interface DeviceView {
   model: string | null;
   visible: boolean;
   canDelete: boolean;
+  canMove: boolean;
   readsAhead: boolean | null;
   ahead: DeviceViewAheadNow | null;
   problem: string | null;
@@ -232,7 +309,11 @@ export interface DiskViewSettings {
   hideSkipped?: boolean;
 }
 
+export type Effort = 'fast' | 'balanced' | 'best';
+
 export type EntryEdit = 'none' | 'creating' | 'renaming' | 'deleting' | null;
+
+export type EntryKind = 'other' | 'folder' | 'video' | 'audio' | 'image';
 
 export type EntryState = 'none' | 'delivered' | 'copying' | 'queued' | 'failed' | 'partial' | null;
 
@@ -304,6 +385,10 @@ export interface FindDuplicatesRequest {
   hidden?: boolean;
 }
 
+export interface FindFilesRequest {
+  paths: string[];
+}
+
 export interface ForgetWorkRequest {
   paths: string[];
 }
@@ -312,11 +397,50 @@ export interface ForgetWorkResponse {
   forgotten: number;
 }
 
+export interface FormatInfo {
+  format: OutputFormat;
+  video: VideoCodec[];
+  audio: AudioCodec[];
+  keepsSubtitles: boolean;
+}
+
+export interface Found {
+  total: number;
+  entries: FoundEntry[];
+}
+
+export interface FoundCopy {
+  place: string;
+  path: string;
+  isConnected: boolean;
+}
+
+export interface FoundEntry {
+  name: string;
+  kind: EntryKind;
+  length: number;
+  modified: string;
+  copies: FoundCopy[];
+}
+
+export interface FoundFile {
+  path: string;
+  relative: string;
+  length: number;
+}
+
+export interface FoundFiles {
+  files: FoundFile[];
+  isCut: boolean;
+}
+
 export interface FoundView {
   entries: EntryView[];
   isTruncated: boolean;
   unread: number;
 }
+
+export type FrameFit = 'inside' | 'bars' | 'stretch';
 
 export interface GeneralSettings {
   language?: TextLanguage;
@@ -395,6 +519,8 @@ export interface GetHealthResponse {
 
 export type HistoryEvent = 'copied' | 'failed' | 'deleted' | 'moved';
 
+export type JobState = 'waiting' | 'converting' | 'checking' | 'paused' | 'done' | 'failed' | 'cancelled';
+
 export interface LearnFolderRequest {
   folder: string;
   levels?: number | null;
@@ -408,6 +534,28 @@ export interface ListFolderResponse {
   totalBytes: number | null;
   skippedCount: number;
   fromMemory: boolean;
+}
+
+export interface ListJobsItem {
+  id: string;
+  source: string;
+  output: string;
+  format: OutputFormat;
+  profile: ConvertProfile;
+  profileName: string | null;
+  state: JobState;
+  progress: number;
+  speed: number | null;
+  secondsLeft: number | null;
+  length: number | null;
+  seconds: number | null;
+  estimate: SizeEstimate | null;
+  outputLength: number | null;
+  acceleration: Acceleration | null;
+  problem: Problem | null;
+  addedAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
 }
 
 export interface ListMemoryPresetsLevel {
@@ -457,6 +605,7 @@ export interface ListWorkItem {
   first: boolean;
   code: ReasonCode | null;
   reason: string | null;
+  source: string | null;
 }
 
 export interface MeasurePathsRequest {
@@ -468,6 +617,15 @@ export interface MeasurePathsResponse {
   folders: number;
   bytes: number;
   unread: number;
+}
+
+export interface MediaFile {
+  path: string;
+  length: number;
+  seconds: number | null;
+  video: VideoTrack | null;
+  audio: AudioTrack[];
+  subtitles: SubtitleTrack[];
 }
 
 export type MemoryMode = 'throughput' | 'bounded';
@@ -492,6 +650,11 @@ export interface MemoryViewSettings {
   hideSkipped?: boolean;
 }
 
+export interface MoveJobsRequest {
+  ids: string[];
+  before?: string | null;
+}
+
 export interface MoveWorkRequest {
   ids: number[];
   before?: number | null;
@@ -502,10 +665,6 @@ export interface MoveWorkResponse {
 }
 
 export type NameCase = 'keep' | 'lower' | 'upper' | 'title' | 'sentence';
-
-export interface OpenClientPageRequest {
-  address?: string | null;
-}
 
 export interface OpenPathRequest {
   path: string;
@@ -537,6 +696,8 @@ export interface OperationViewOutcome {
   isCancelled: boolean;
 }
 
+export type OutputFormat = 'mp4' | 'mkv' | 'avi' | 'mpg' | 'ts' | 'mp3' | 'srt';
+
 export interface PastePathsRequest {
   paths: string[];
   folders: string[];
@@ -548,12 +709,29 @@ export type PathConflicts = 'replace' | 'keepFirst';
 
 export type PauseAt = 'now' | 'nextFile';
 
+export interface PauseJobsRequest {
+  ids: string[];
+}
+
 export interface PhoneViewSettings {
   ahead?: Ahead;
   fromMemory?: boolean;
   skip?: string[];
   hideSkipped?: boolean;
 }
+
+export interface PlaceInfo {
+  id: string;
+  path: string;
+  volume: string | null;
+  state: PlaceState;
+  files: number;
+  folders: number;
+  bytes: number;
+  readAt: string | null;
+}
+
+export type PlaceState = 'reading' | 'ready' | 'updating' | 'away';
 
 export interface PreviewCopyPlan {
   target: number;
@@ -563,6 +741,17 @@ export interface PreviewCopyPlan {
   copy: SyncFile[];
   refused: ReasonCode | null;
   reason: string | null;
+}
+
+export interface PreviewFileRequest {
+  source: string;
+  profile: ConvertProfile;
+  second?: number | null;
+  sample?: string | null;
+}
+
+export interface PreviewFileResponse {
+  image: string;
 }
 
 export interface PreviewPasteRequest {
@@ -604,6 +793,18 @@ export interface PreviewSyncRequest {
   deleteExtra?: boolean;
 }
 
+export interface Problem {
+  code: ConvertProblem;
+  message: string;
+  detail: string | null;
+}
+
+export interface ReadDeviceNoteResponse {
+  session: string | null;
+  at: string | null;
+  note: string | null;
+}
+
 export type ReaderState = 'reading' | 'waitingWriters' | 'waitingTargets' | 'finished' | 'paused' | 'away';
 
 export type ReasonCode = 'other' | 'emptyFile' | 'sameFile' | 'alreadyQueued' | 'alreadyThere' | 'sourceMissing' | 'sourceChanged' | 'incompleteWrite' | 'diskFull' | 'fileTooLarge' | 'invalidName' | 'pathTooLong' | 'noRoom' | 'sourceUnavailable' | 'stalled' | 'targetDisconnected' | 'alreadyOnTarget' | 'pathTaken' | 'replaced' | 'rootScope' | 'sourceIncomplete' | 'deleteFailed' | 'moveFailed' | 'targetUnreadable' | 'movedInPlace' | 'sourceMoved' | 'moveIncomplete' | 'moveCancelled' | 'sourceChangedBeforeRemoval' | 'removeFailed' | 'sourceSwitched' | 'helperMismatch' | 'targetHung' | 'deviceBusy' | 'markerUnreadable' | 'unbufferedNotSupported' | 'engineClosed' | 'deletedOutside' | 'copiedOutside' | null;
@@ -637,6 +838,10 @@ export interface RefreshTargetResponse {
 
 export interface RemoveHelperResponse {
   removed: boolean;
+}
+
+export interface RemoveJobsRequest {
+  ids: string[];
 }
 
 export interface RemoveWorkRequest {
@@ -693,6 +898,12 @@ export interface ResultOfAddTargetResponse {
   error?: Error | null;
 }
 
+export interface ResultOfAnalyzeFileResponse {
+  ok: boolean;
+  data?: AnalyzeFileResponse | null;
+  error?: Error | null;
+}
+
 export interface ResultOfCancelFileResponse {
   ok: boolean;
   data?: CancelFileResponse | null;
@@ -711,15 +922,15 @@ export interface ResultOfClearNoRoomResponse {
   error?: Error | null;
 }
 
-export interface ResultOfClientPageView {
-  ok: boolean;
-  data?: ClientPageView | null;
-  error?: Error | null;
-}
-
 export interface ResultOfCloneTargetResponse {
   ok: boolean;
   data?: CloneTargetResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfConvertSettings {
+  ok: boolean;
+  data?: ConvertSettings | null;
   error?: Error | null;
 }
 
@@ -756,6 +967,18 @@ export interface ResultOfFavoriteView {
 export interface ResultOfForgetWorkResponse {
   ok: boolean;
   data?: ForgetWorkResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFound {
+  ok: boolean;
+  data?: Found | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFoundFiles {
+  ok: boolean;
+  data?: FoundFiles | null;
   error?: Error | null;
 }
 
@@ -807,6 +1030,12 @@ export interface ResultOfListMemoryPresetsResponse {
   error?: Error | null;
 }
 
+export interface ResultOfListOfAddJobsItem {
+  ok: boolean;
+  data?: AddJobsItem[] | null;
+  error?: Error | null;
+}
+
 export interface ResultOfListOfDeviceView {
   ok: boolean;
   data?: DeviceView[] | null;
@@ -819,9 +1048,21 @@ export interface ResultOfListOfFavoriteView {
   error?: Error | null;
 }
 
+export interface ResultOfListOfFormatInfo {
+  ok: boolean;
+  data?: FormatInfo[] | null;
+  error?: Error | null;
+}
+
 export interface ResultOfListOfGetCheckedFilesResponse {
   ok: boolean;
   data?: GetCheckedFilesResponse[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfListJobsItem {
+  ok: boolean;
+  data?: ListJobsItem[] | null;
   error?: Error | null;
 }
 
@@ -846,6 +1087,12 @@ export interface ResultOfListOfListWorkItem {
 export interface ResultOfListOfOperationView {
   ok: boolean;
   data?: OperationView[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfPlaceInfo {
+  ok: boolean;
+  data?: PlaceInfo[] | null;
   error?: Error | null;
 }
 
@@ -921,6 +1168,24 @@ export interface ResultOfOperationView {
   error?: Error | null;
 }
 
+export interface ResultOfPlaceInfo {
+  ok: boolean;
+  data?: PlaceInfo | null;
+  error?: Error | null;
+}
+
+export interface ResultOfPreviewFileResponse {
+  ok: boolean;
+  data?: PreviewFileResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfReadDeviceNoteResponse {
+  ok: boolean;
+  data?: ReadDeviceNoteResponse | null;
+  error?: Error | null;
+}
+
 export interface ResultOfRefreshTargetResponse {
   ok: boolean;
   data?: RefreshTargetResponse | null;
@@ -987,6 +1252,20 @@ export interface ResultOfSwitchReaderResponse {
   error?: Error | null;
 }
 
+export interface ResultOfToolsInfo {
+  ok: boolean;
+  data?: ToolsInfo | null;
+  error?: Error | null;
+}
+
+export interface ResumeJobsRequest {
+  ids: string[];
+}
+
+export interface RetryJobsRequest {
+  ids: string[];
+}
+
 export interface RetryTargetResponse {
   copy: number | null;
 }
@@ -1024,6 +1303,11 @@ export interface ShareView {
   isConnected: boolean;
   checkedAt: string | null;
   problem: string | null;
+}
+
+export interface SizeEstimate {
+  bytes: number;
+  isExact: boolean;
 }
 
 export interface SkipFoldersRequest {
@@ -1102,6 +1386,36 @@ export interface StructureSettings {
   phonesInside?: boolean;
 }
 
+export type SubtitleMode = 'none' | 'burn' | 'keep';
+
+export interface SubtitleProfile {
+  mode?: SubtitleMode;
+  languages?: string[] | null;
+  style?: SubtitleStyle | null;
+}
+
+export interface SubtitleStyle {
+  font?: string | null;
+  size?: number;
+  isBold?: boolean;
+  color?: string;
+  outlineColor?: string;
+  outline?: number;
+  margin?: number;
+}
+
+export interface SubtitleTrack {
+  id: string;
+  stream: number;
+  file: string | null;
+  codec: string;
+  language: string | null;
+  title: string | null;
+  isDefault: boolean;
+  isForced: boolean;
+  isImage: boolean;
+}
+
 export interface SwitchReaderRequest {
   folder: string;
   ignoreDates?: boolean;
@@ -1145,6 +1459,7 @@ export type TargetState = 'idle' | 'copy' | 'queued' | 'paused' | 'done' | 'erro
 
 export interface TargetView {
   id: number;
+  session: string;
   root: string;
   name: string;
   alias: string | null;
@@ -1200,6 +1515,12 @@ export interface TargetViewSpeedNow {
 
 export type TextLanguage = 'es' | 'en';
 
+export interface ToolsInfo {
+  isReady: boolean;
+  version: string | null;
+  accelerations: AcceleratedCodec[];
+}
+
 export interface UnbufferedSettings {
   internal?: boolean;
   network?: boolean;
@@ -1212,6 +1533,7 @@ export interface UpdateDeviceRequest {
   alias?: string | null;
   visible?: boolean | null;
   canDelete?: boolean | null;
+  canMove?: boolean | null;
   readsAhead?: boolean | null;
 }
 
@@ -1230,6 +1552,33 @@ export interface UpdateTargetRequest {
   writeMode?: WriteMode | null;
 }
 
+export type VideoCodec = 'auto' | 'h264' | 'hevc' | 'mpeg4' | 'mpeg2' | 'mpeg1' | 'copy';
+
+export interface VideoProfile {
+  codec?: VideoCodec;
+  width?: number | null;
+  height?: number | null;
+  fit?: FrameFit;
+  quality?: number;
+  kbps?: number | null;
+  frameRate?: number | null;
+  aspect?: string | null;
+  neverRaise?: boolean;
+  effort?: Effort;
+  acceleration?: Acceleration;
+}
+
+export interface VideoTrack {
+  stream: number;
+  codec: string;
+  width: number;
+  height: number;
+  displayWidth: number;
+  frameRate: number;
+  kbps: number | null;
+  isHdr: boolean;
+}
+
 export interface WatchFoldersRequest {
   folders: string[];
 }
@@ -1246,8 +1595,27 @@ export interface WatchLiveResponse {
   changedFolders: string[];
 }
 
+export interface Watermark {
+  image: string;
+  place?: WatermarkPlace;
+  margin?: number;
+  widthPercent?: number;
+  opacity?: number;
+  seconds?: number | null;
+  effect?: WatermarkEffect;
+  effectSeconds?: number;
+}
+
+export type WatermarkEffect = 'none' | 'fade' | 'fromLeft' | 'fromRight' | 'fromTop' | 'fromBottom' | 'bounce';
+
+export type WatermarkPlace = 'topLeft' | 'top' | 'topRight' | 'left' | 'center' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight';
+
 export type WorkKind = 'delete' | 'recycle' | 'copy' | 'move' | 'rename' | 'sync' | 'remove' | 'learn' | 'compare' | 'duplicates' | 'checksums' | 'check';
 
 export type WorkState = 'queued' | 'copying' | 'done' | 'failed' | 'noRoom';
+
+export interface WriteDeviceNoteRequest {
+  note: string;
+}
 
 export type WriteMode = 'buffered' | 'unbuffered' | null;

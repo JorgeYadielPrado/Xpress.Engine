@@ -14,7 +14,11 @@ internal sealed class GetOperation : IEndpoint
     private static async Task<Result<OperationView>> HandleAsync(long id, RunningOperations operations)
     {
         var found = operations.Find(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         return await OperationView.OfAsync(found.Data);
     }
 }

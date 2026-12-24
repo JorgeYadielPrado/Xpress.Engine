@@ -24,24 +24,51 @@ internal sealed class OpenEdits(FolderNews news)
     /// <summary>Queda apuntado hasta que se cierra.</summary>
     public IDisposable Begin(params IReadOnlyList<OpenEdit> edits)
     {
-        lock (_sync) _open.AddRange(edits);
+        lock (_sync)
+        {
+            _open.AddRange(edits);
+        }
+
         Tell(edits);
         return new Note(() =>
         {
-            lock (_sync) _open.RemoveAll(edits.Contains);
-            foreach (var edit in edits) edit.End();
+            lock (_sync)
+            {
+                _open.RemoveAll(edits.Contains);
+            }
+
+            foreach (var edit in edits)
+            {
+                edit.End();
+            }
+
             Tell(edits);
         });
     }
 
-    public IReadOnlyList<OpenEdit> All { get { lock (_sync) return [.. _open]; } }
+    public IReadOnlyList<OpenEdit> All
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return [.. _open];
+            }
+        }
+    }
 
     /// <summary>Si esa carpeta, o una que la contiene, aún se está creando, espera a que esté.</summary>
     public Task CreatedAsync(string path) => Task.WhenAll(All.Where(e => e.Kind == EntryEdit.Creating && FilePath.IsIn(e.Path, path)).Select(e => e.Ended));
 
     private void Tell(IReadOnlyList<OpenEdit> edits)
     {
-        foreach (var edit in edits) if (FilePath.Parent(edit.Path) is { } folder) news.Tell(folder);
+        foreach (var edit in edits)
+        {
+            if (FilePath.Parent(edit.Path) is { } folder)
+            {
+                news.Tell(folder);
+            }
+        }
     }
 
     private sealed class Note(Action end) : IDisposable

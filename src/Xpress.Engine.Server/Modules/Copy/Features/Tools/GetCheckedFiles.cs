@@ -18,7 +18,11 @@ internal sealed class GetCheckedFiles : IEndpoint
     private static async Task<Result<List<Response>>> HandleAsync(long id, RunningOperations operations)
     {
         var found = await operations.FoundAsync<IReadOnlyList<CheckedFile>>(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         return found.Data.Select(f => new Response(f.Path, f.IsRight, f.Problem)).ToList();
     }
 }

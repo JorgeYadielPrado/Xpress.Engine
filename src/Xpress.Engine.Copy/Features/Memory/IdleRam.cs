@@ -13,8 +13,8 @@ internal sealed class IdleRam
 
     internal static readonly TimeSpan TrimEvery = TimeSpan.FromSeconds(5);
 
-    private static readonly object Key = new();
-    private static readonly object TrimKey = new();
+    private static readonly object _key = new();
+    private static readonly object _trimKey = new();
 
     private readonly HashSet<TransferId> _copying = [];
     private bool _trimming;
@@ -23,32 +23,47 @@ internal sealed class IdleRam
     {
         routes.Fact<TransferStarted>((f, turn) =>
         {
-            if (!_copying.Add(f.Transfer.Id) || _copying.Count > 1) return;
-            turn.CancelTimer(Key);
-            if (_trimming) return;
+            if (!_copying.Add(f.Transfer.Id) || _copying.Count > 1)
+            {
+                return;
+            }
+
+            turn.CancelTimer(_key);
+            if (_trimming)
+            {
+                return;
+            }
+
             _trimming = true;
-            turn.After(TrimEvery, new TrimDue(), TrimKey);
+            turn.After(TrimEvery, new TrimDue(), _trimKey);
         });
         routes.Fact<AttemptFailed>((f, turn) => Stopped(f.Transfer.Id, turn));
         routes.Fact<TransferRequeued>((f, turn) => Stopped(f.Transfer.Id, turn));
         routes.Fact<TransferEnded>((f, turn) => Stopped(f.Transfer.Id, turn));
         routes.Command<IdleDue>((_, turn) =>
         {
-            if (_copying.Count > 0) return;
+            if (_copying.Count > 0)
+            {
+                return;
+            }
+
             _trimming = false;
-            turn.CancelTimer(TrimKey);
+            turn.CancelTimer(_trimKey);
             turn.Run(new ReturnRam());
         });
         routes.Command<TrimDue>((_, turn) =>
         {
             turn.Run(new TrimRam());
-            turn.After(TrimEvery, new TrimDue(), TrimKey);
+            turn.After(TrimEvery, new TrimDue(), _trimKey);
         });
     }
 
     private void Stopped(TransferId id, Turn turn)
     {
-        if (_copying.Remove(id) && _copying.Count == 0) turn.After(After, new IdleDue(), Key);
+        if (_copying.Remove(id) && _copying.Count == 0)
+        {
+            turn.After(After, new IdleDue(), _key);
+        }
     }
 }
 
@@ -70,7 +85,11 @@ internal sealed class RamReturner(BackgroundWork work, Func<long, long> trim, bo
             // Lo soltado puede venir de los trozos guardados o de los discos aislados, que tienen los suyos por fichero.
             var trimmed = trim(Worthwhile) > 0 && !native;
             var allocated = GC.GetTotalAllocatedBytes();
-            if (!trimmed && allocated - Interlocked.Read(ref _collectedAt) < Worthwhile) return;
+            if (!trimmed && allocated - Interlocked.Read(ref _collectedAt) < Worthwhile)
+            {
+                return;
+            }
+
             Interlocked.Exchange(ref _collectedAt, allocated);
             Collect(compact: !native);
         })));

@@ -12,17 +12,28 @@ internal sealed class LocalEditor(string root, IDeviceTree tree) : IFileEditor
 
     public void Move(Item from, string to, bool replace)
     {
-        if (from.IsFolder) Directory.Move(from.Path, to);
-        else File.Move(from.Path, to, replace);
+        if (from.IsFolder)
+        {
+            Directory.Move(from.Path, to);
+        }
+        else
+        {
+            File.Move(from.Path, to, replace);
+        }
     }
 
     public void Delete(Item item)
     {
         try
         {
-            if (item is { IsFolder: true, IsLink: true }) Directory.Delete(item.Path);
+            if (item is { IsFolder: true, IsLink: true })
+            {
+                Directory.Delete(item.Path);
+            }
             else if (!(item.IsFolder ? tree.DeleteIfEmpty(item.Path) || !Directory.Exists(item.Path) : tree.DeleteFile(item.Path, evenReadOnly: true)))
+            {
                 throw Texts.Error(m => new IOException(m), TextKey.NotDeleted, Path.GetFileName(item.Path));
+            }
         }
         catch (DirectoryNotFoundException) when (Directory.Exists(root))
         {

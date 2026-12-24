@@ -2,7 +2,6 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
-using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Tests;
 
@@ -11,26 +10,28 @@ namespace Xpress.Engine.Devices.Tests;
 /// </summary>
 public sealed partial class LocalizationTests
 {
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es");
+    private static readonly CultureInfo _spanish = CultureInfo.GetCultureInfo("es");
 
     [Fact]
     public void Both_languages_have_the_same_keys_and_placeholders()
     {
         var english = Entries(CultureInfo.InvariantCulture);
-        var spanish = Entries(Spanish);
+        var spanish = Entries(_spanish);
         Assert.NotEmpty(english);
         Assert.Equal(english.Keys.Order(StringComparer.Ordinal), spanish.Keys.Order(StringComparer.Ordinal));
         foreach (var (key, text) in english)
+        {
             Assert.True(Placeholders(text).SetEquals(Placeholders(spanish[key])), $"Marcadores distintos en {key}");
+        }
     }
 
     [Fact]
     public void Texts_follow_the_culture()
     {
         Assert.Equal("Not responding", DeviceTexts.Get("ShareNotResponding", CultureInfo.InvariantCulture));
-        Assert.Equal("No responde", DeviceTexts.Get("ShareNotResponding", Spanish));
+        Assert.Equal("No responde", DeviceTexts.Get("ShareNotResponding", _spanish));
         Assert.Equal("Phone", DeviceTexts.Get("PhoneDefaultName", CultureInfo.InvariantCulture));
-        Assert.Equal("Celular", DeviceTexts.Get("PhoneDefaultName", Spanish));
+        Assert.Equal("Celular", DeviceTexts.Get("PhoneDefaultName", _spanish));
     }
 
     [Fact]
@@ -46,15 +47,18 @@ public sealed partial class LocalizationTests
             await Task.Delay(20, TestContext.Current.CancellationToken);
         }
         Assert.Equal("Not responding", provider.Status().Single().Error);
-        provider.Culture = Spanish;   // en caliente
+        provider.Culture = _spanish;   // en caliente
         Assert.Equal("No responde", provider.Status().Single().Error);
     }
 
     [Fact]
     public void Phone_errors_say_what_happened_in_text_and_in_code()
     {
-        foreach (var culture in new[] { CultureInfo.InvariantCulture, Spanish })
+        foreach (var culture in new[] { CultureInfo.InvariantCulture, _spanish })
+        {
             Assert.All(Enum.GetNames<PhoneProblem>(), name => Assert.NotEqual(name, DeviceTexts.Get(name, culture)));
+        }
+
         var error = DeviceTexts.Error(m => new FileNotFoundException(m), PhoneProblem.PhoneItemMissing, "DCIM/a.jpg");
         Assert.Equal(PhoneProblem.PhoneItemMissing, DeviceTexts.ProblemOf(error));
         Assert.Contains("DCIM/a.jpg", error.Message);

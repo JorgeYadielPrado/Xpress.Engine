@@ -7,15 +7,15 @@ namespace Xpress.Engine.Devices.Tests;
 /// <summary>Teléfonos por MTP con un WPD falso: nunca toca dispositivos reales.</summary>
 public sealed class MtpDeviceProviderTests
 {
-    private const long GB = 1024L * 1024 * 1024;
+    private const long _gb = 1024L * 1024 * 1024;
 
     [Fact]
     public void Each_storage_of_a_phone_is_a_phone_device_with_its_space_and_identity()
     {
         var wpd = new FakeWpd();
         wpd.Devices["pnp-1"] = Phone("R58N123", "Galaxy S21",
-            new WpdStorage("s10001", "{storage-int}", "Almacenamiento interno compartido", null, 128 * GB, 40 * GB),
-            new WpdStorage("s20002", "{storage-sd}", "Tarjeta SD", null, 64 * GB, 70 * GB));
+            new WpdStorage("s10001", "{storage-int}", "Almacenamiento interno compartido", null, 128 * _gb, 40 * _gb),
+            new WpdStorage("s20002", "{storage-sd}", "Tarjeta SD", null, 64 * _gb, 70 * _gb));
         var provider = new MtpDeviceProvider(wpd);
 
         provider.Refresh();
@@ -33,12 +33,12 @@ public sealed class MtpDeviceProviderTests
         var main = devices.Single(d => d.Identity.Values["storage"] == "{storage-int}");
         Assert.Equal("mtp://R58N123/%7Bstorage-int%7D/", main.Root);
         Assert.Equal("Galaxy S21 (AIC)", main.Label);
-        Assert.Equal((128 * GB, 40 * GB), (main.TotalBytes, main.FreeBytes));
+        Assert.Equal((128 * _gb, 40 * _gb), (main.TotalBytes, main.FreeBytes));
         Assert.Equal("R58N123", main.Identity.Values["mtp-serial"]);
         Assert.Equal("pnp-1", main.Identity.Values["pnp"]);
         // Un teléfono que dice tener más libre que total: nunca más que el total.
         var sd = devices.Single(d => d.Identity.Values["storage"] == "{storage-sd}");
-        Assert.Equal(64 * GB, sd.FreeBytes);
+        Assert.Equal(64 * _gb, sd.FreeBytes);
         Assert.NotEqual(main.Id, sd.Id);
         // Cada almacenamiento se distingue por su nombre: sin « · », que la interfaz corta.
         Assert.NotEqual(main.Label, sd.Label);
@@ -52,9 +52,9 @@ public sealed class MtpDeviceProviderTests
         const string stick = @"\\?\swd#wpdbusenum#_??_usbstor#disk&ven_kingston&prod_datatraveler_3.0&rev_#9&2c9362db&0&e0d55e6b6451f4a079b83f59&0#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}#{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
         const string phone = @"\\?\usb#vid_04e8&pid_6860#r58n123#{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
         var wpd = new FakeWpd();
-        wpd.Devices[stick] = Phone("STICK", "DataTraveler", new WpdStorage("s1", "{stick}", "Disco", null, 32 * GB, 10 * GB));
+        wpd.Devices[stick] = Phone("STICK", "DataTraveler", new WpdStorage("s1", "{stick}", "Disco", null, 32 * _gb, 10 * _gb));
         wpd.Failing[stick] = new FileNotFoundException("El sistema no puede encontrar el archivo especificado. (0x80070002)");
-        wpd.Devices[phone] = Phone("R58N123", "Galaxy S21", new WpdStorage("s10001", "{storage-int}", "Almacenamiento interno compartido", null, 128 * GB, 40 * GB));
+        wpd.Devices[phone] = Phone("R58N123", "Galaxy S21", new WpdStorage("s10001", "{storage-int}", "Almacenamiento interno compartido", null, 128 * _gb, 40 * _gb));
         var provider = new MtpDeviceProvider(wpd);
         var failures = new List<string>();
         provider.ReadFailed += (device, _) => failures.Add(device);
@@ -82,7 +82,7 @@ public sealed class MtpDeviceProviderTests
     {
         var wpd = new FakeWpd();
         wpd.Devices["camara"] = new WpdDevice("PTP: 1.00", "CAM1", "Canon", "EOS", "EOS",
-            [new WpdStorage("s1", "{cam}", "SD", null, 32 * GB, 10 * GB)]);
+            [new WpdStorage("s1", "{cam}", "SD", null, 32 * _gb, 10 * _gb)]);
         wpd.Devices["bloqueado"] = Phone("P1", "Pixel");   // bloqueado o en «Solo cargar»: sin almacenamientos
         wpd.Devices["sin-sd"] = Phone("P2", "Moto", new WpdStorage("s2", "{sd}", "Tarjeta SD", null, 0, 0));
         var provider = new MtpDeviceProvider(wpd) { RetryInterval = TimeSpan.Zero };
@@ -91,7 +91,7 @@ public sealed class MtpDeviceProviderTests
         Assert.Empty(provider.List());
 
         // Se desbloquea: en la siguiente vuelta sale.
-        wpd.Devices["bloqueado"] = Phone("P1", "Pixel", new WpdStorage("s3", "{int}", "Interno", null, 100 * GB, 50 * GB));
+        wpd.Devices["bloqueado"] = Phone("P1", "Pixel", new WpdStorage("s3", "{int}", "Interno", null, 100 * _gb, 50 * _gb));
         provider.Refresh();
         Assert.Equal("mtp://P1/%7Bint%7D/", Assert.Single(provider.List()).Root);
     }
@@ -100,7 +100,7 @@ public sealed class MtpDeviceProviderTests
     public void A_phone_that_fails_does_not_hide_the_others_and_is_reported_once()
     {
         var wpd = new FakeWpd();
-        wpd.Devices["bueno"] = Phone("OK1", "Bueno", new WpdStorage("s1", "{a}", "Interno", null, 10 * GB, 5 * GB));
+        wpd.Devices["bueno"] = Phone("OK1", "Bueno", new WpdStorage("s1", "{a}", "Interno", null, 10 * _gb, 5 * _gb));
         wpd.Devices["malo"] = Phone("KO1", "Malo");
         wpd.Failing["malo"] = new IOException("El dispositivo no responde");
         var provider = new MtpDeviceProvider(wpd) { RetryInterval = TimeSpan.Zero };
@@ -119,7 +119,7 @@ public sealed class MtpDeviceProviderTests
     public void A_failed_read_keeps_what_was_known_until_wpd_stops_listing_the_phone()
     {
         var wpd = new FakeWpd();
-        wpd.Devices["redmi"] = Phone("R1", "Redmi", new WpdStorage("s1", "{a}", "Interno", null, 10 * GB, 5 * GB));
+        wpd.Devices["redmi"] = Phone("R1", "Redmi", new WpdStorage("s1", "{a}", "Interno", null, 10 * _gb, 5 * _gb));
         var provider = new MtpDeviceProvider(wpd) { RetryInterval = TimeSpan.Zero, InfoInterval = TimeSpan.Zero };
         provider.Refresh();
         Assert.Single(provider.List());
@@ -137,7 +137,7 @@ public sealed class MtpDeviceProviderTests
         Assert.Empty(provider.List());
 
         // Vuelve y luego WPD deja de listarlo (cable fuera): se quita.
-        wpd.Devices["redmi"] = Phone("R1", "Redmi", new WpdStorage("s1", "{a}", "Interno", null, 10 * GB, 5 * GB));
+        wpd.Devices["redmi"] = Phone("R1", "Redmi", new WpdStorage("s1", "{a}", "Interno", null, 10 * _gb, 5 * _gb));
         provider.Refresh();
         Assert.Single(provider.List());
         wpd.Devices.Remove("redmi");
@@ -164,7 +164,7 @@ public sealed class MtpDeviceProviderTests
     public void An_unplugged_phone_leaves_the_list()
     {
         var wpd = new FakeWpd();
-        wpd.Devices["pnp-1"] = Phone("S1", "Tel", new WpdStorage("s1", "{a}", "Interno", null, 10 * GB, 5 * GB));
+        wpd.Devices["pnp-1"] = Phone("S1", "Tel", new WpdStorage("s1", "{a}", "Interno", null, 10 * _gb, 5 * _gb));
         var provider = new MtpDeviceProvider(wpd);
         provider.Refresh();
         Assert.Single(provider.List());
@@ -179,7 +179,7 @@ public sealed class MtpDeviceProviderTests
     public async Task The_list_never_waits_for_a_slow_phone()
     {
         var wpd = new FakeWpd();
-        wpd.Devices["lento"] = Phone("L1", "Lento", new WpdStorage("s1", "{a}", "Interno", null, 10 * GB, 5 * GB));
+        wpd.Devices["lento"] = Phone("L1", "Lento", new WpdStorage("s1", "{a}", "Interno", null, 10 * _gb, 5 * _gb));
         using var gate = new ManualResetEventSlim();
         wpd.Gate = gate;
         var provider = new MtpDeviceProvider(wpd) { Interval = TimeSpan.Zero };
@@ -191,7 +191,11 @@ public sealed class MtpDeviceProviderTests
 
         gate.Set();
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (provider.List().Count == 0 && DateTime.UtcNow < deadline) await Task.Delay(20, TestContext.Current.CancellationToken);
+        while (provider.List().Count == 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         Assert.Single(provider.List());
     }
 

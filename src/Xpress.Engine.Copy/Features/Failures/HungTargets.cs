@@ -16,9 +16,17 @@ internal sealed class HungTargets
     /// <summary>Se cuelga con este fichero. Contesta si ya son demasiados.</summary>
     public bool Hangs(TransferInfo info)
     {
-        if (!_hangs.TryGetValue(info.TargetId, out var files)) _hangs[info.TargetId] = files = [];
+        if (!_hangs.TryGetValue(info.TargetId, out var files))
+        {
+            _hangs[info.TargetId] = files = [];
+        }
+
         files.Add(info.Id);
-        if (files.Count < Allowed) return false;
+        if (files.Count < Allowed)
+        {
+            return false;
+        }
+
         files.Remove(info.Id);
         _hung.Add(info.TargetId);
         return true;

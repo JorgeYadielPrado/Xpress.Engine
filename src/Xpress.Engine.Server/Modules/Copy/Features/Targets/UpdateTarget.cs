@@ -20,10 +20,26 @@ internal sealed class UpdateTarget : IEndpoint
     private static async Task<Result> HandleAsync(int id, Request request, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
-        if (request.WriteMode is { } mode) await target.Data.SetWriteModeAsync(mode);   // lo primero: es lo único que puede no valer
-        if (request.Alias is { } alias) target.Data.SetAlias(alias);
-        if (request.Priority is { } priority) target.Data.SetPriority(priority);
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
+        if (request.WriteMode is { } mode)
+        {
+            await target.Data.SetWriteModeAsync(mode);   // lo primero: es lo único que puede no valer
+        }
+
+        if (request.Alias is { } alias)
+        {
+            target.Data.SetAlias(alias);
+        }
+
+        if (request.Priority is { } priority)
+        {
+            target.Data.SetPriority(priority);
+        }
+
         return Result.Done;
     }
 }

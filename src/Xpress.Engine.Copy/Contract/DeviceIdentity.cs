@@ -35,8 +35,16 @@ internal sealed class DeviceIdentity
         var common = 0;
         foreach (var (key, value) in Values)
         {
-            if (!other.Values.TryGetValue(key, out var theirs)) continue;
-            if (!string.Equals(value, theirs, StringComparison.Ordinal)) return false;
+            if (!other.Values.TryGetValue(key, out var theirs))
+            {
+                continue;
+            }
+
+            if (!string.Equals(value, theirs, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             common++;
         }
         return common > 0;

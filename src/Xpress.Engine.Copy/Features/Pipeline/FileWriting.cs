@@ -27,7 +27,10 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     /// <summary>Ya no va a seguir: quita el parcial, o lo deja apuntado si no se puede.</summary>
     public async Task QuitAsync()
     {
-        if (_part is { } part && !await QuitAsync(io, part).ConfigureAwait(false)) io.Inbox.Post(new PartLeft(to.Target, part.Path));
+        if (_part is { } part && !await QuitAsync(io, part).ConfigureAwait(false))
+        {
+            io.Inbox.Post(new PartLeft(to.Target, part.Path));
+        }
     }
 
     /// <summary>Empieza su parcial. El motor nunca crea la raíz de un destino: si no está, el aparato no está.</summary>
@@ -42,7 +45,10 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
             late.Discard();
             Answered();
         }).ConfigureAwait(false);
-        foreach (var left in _part.Leftovers) io.Inbox.Post(new PartLeft(to.Target, left));
+        foreach (var left in _part.Leftovers)
+        {
+            io.Inbox.Post(new PartLeft(to.Target, left));
+        }
     }
 
     /// <summary>
@@ -80,7 +86,10 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
 
     private void CheckRoot()
     {
-        if (!_device.Presence.RootExists(to.Root)) throw new ReasonException(ReasonCode.TargetDisconnected);
+        if (!_device.Presence.RootExists(to.Root))
+        {
+            throw new ReasonException(ReasonCode.TargetDisconnected);
+        }
     }
 
     /// <summary>
@@ -91,11 +100,14 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         _order.Next(offset, data.Length);
         using (io.Meter.Asks(to.Target))
+        {
             await io.Guard.RunAsync(PutAsync(), () =>
             {
                 late?.Invoke();
                 QuitLate();
             }, data.Length).ConfigureAwait(false);
+        }
+
         io.Meter.Wrote(to.Target, to.Id, data.Length, offset + data.Length);
         _unsecured += data.Length;
         Written = offset + data.Length;
@@ -124,14 +136,17 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         var bytes = _unsecured;
         _unsecured = 0;
-        using (io.Meter.Asks(to.Target)) await io.Guard.RunAsync(_part!.Secure, QuitLate, bytes).ConfigureAwait(false);
+        using (io.Meter.Asks(to.Target))
+        {
+            await io.Guard.RunAsync(_part!.Secure, QuitLate, bytes).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Le da su nombre.</summary>
     /// <param name="stillGood">Lo último que se comprueba antes; si lanza, no se sella.</param>
     public async Task SealAsync(DateTime lastWriteUtc, Action? stillGood = null)
     {
-        await io.Guard.RunAsync(() =>
+        await io.Guard.FinishAsync(() =>
         {
             stillGood?.Invoke();
             _part!.Seal(lastWriteUtc);
@@ -146,12 +161,19 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     /// </summary>
     public static async Task FailedAsync(PipelineContext io, FileAddress to, FileWriting? writing, string source, Exception why)
     {
-        if (writing is not null) await writing.QuitAsync().ConfigureAwait(false);
+        if (writing is not null)
+        {
+            await writing.QuitAsync().ConfigureAwait(false);
+        }
+
         io.Tokens.Close(to.Id);
         var failed = io.Errors.Of(to.Id, why, [to.Destination, source], io.Closing);
         // Un aparato que se va puede dar cualquier error, también uno que parece definitivo: entonces no es del fichero.
         if (failed.Permanent && !await IsThereAsync(io, to).ConfigureAwait(false))
+        {
             failed = new WriteFailed(to.Id, ReasonCode.TargetDisconnected, null, Cancelled: false);
+        }
+
         io.Inbox.Post(failed);
     }
 
@@ -173,7 +195,11 @@ internal sealed class FileWriting(PipelineContext io, FileAddress to, long expec
     {
         try
         {
-            if (io.Closing.IsCancellationRequested) return part.Discard();
+            if (io.Closing.IsCancellationRequested)
+            {
+                return part.Discard();
+            }
+
             return await io.Guard.RunAsync(part.Discard).ConfigureAwait(false);
         }
         catch (Exception e)

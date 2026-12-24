@@ -13,7 +13,11 @@ internal sealed class ResumeReader : IEndpoint
     private static async Task<Result> HandleAsync(Guid id, ReaderFinder readers)
     {
         var reader = await readers.FindAsync(id);
-        if (!reader.Ok) return reader.Error;
+        if (!reader.Ok)
+        {
+            return reader.Error;
+        }
+
         reader.Data.Resume();
         return Result.Done;
     }

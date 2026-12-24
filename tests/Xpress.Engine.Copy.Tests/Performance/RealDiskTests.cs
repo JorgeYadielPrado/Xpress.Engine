@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Tests.Performance;
 /// </summary>
 public sealed class RealDiskTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(8);
+    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(8);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed class Own : IDisposable
@@ -36,23 +36,31 @@ public sealed class RealDiskTests
         using var src = new TempDir("src");
         var read = isolated ? ReadMode.Isolated : ReadMode.Shared;
         using var disk = new Own();
-        for (var i = 0; i < 1_500; i++) src.File($"Old/{i / 100:00}/{i:0000}.bin", 4_000, seed: i);
+        for (var i = 0; i < 1_500; i++)
+        {
+            src.File($"Old/{i / 100:00}/{i:0000}.bin", 4_000, seed: i);
+        }
+
         var big = src.File("big.bin", 200_000_000);
         await using var engine = CopyEngine.Create();
         var target = await engine.AddTargetAsync(disk.Path, new TargetConfig { Read = read });
         var watch = Stopwatch.StartNew();
-        await engine.Copy([Path.Combine(src.Path, "Old")], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([Path.Combine(src.Path, "Old")], [target]).Completion.WaitAsync(_timeout, Ct);
         Say($"{read}: 1.500 pequeños en {watch.Elapsed.TotalSeconds:0.0} s");
 
         watch.Restart();
         var copy = engine.Copy([big], [target]);
-        while ((await engine.SnapshotAsync()).Targets[0].ProgressDone < 6_100_000 + 20_000_000) await Task.Delay(20, Ct);
+        while ((await engine.SnapshotAsync()).Targets[0].ProgressDone < 6_100_000 + 20_000_000)
+        {
+            await Task.Delay(20, Ct);
+        }
+
         var checking = Stopwatch.StartNew();
         var again = engine.Copy([Path.Combine(src.Path, "Old")], [target]);
-        Assert.Equal(1_500, (await again.Completion.WaitAsync(Timeout, Ct)).Skipped);
+        Assert.Equal(1_500, (await again.Completion.WaitAsync(_timeout, Ct)).Skipped);
         var checkedIn = checking.Elapsed;
         var alone = copy.Completion.IsCompleted;
-        Assert.Equal(1, (await copy.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await copy.Completion.WaitAsync(_timeout, Ct)).Completed);
         Say($"{read}: comprobar 1.500 a mitad {checkedIn.TotalSeconds:0.00} s; el de 200 MB, entero, {watch.Elapsed.TotalSeconds:0.0} s{(alone ? " (la copia acabó antes)" : "")}");
         Assertions.SameFile(big, Path.Combine(disk.Path, "big.bin"));
         Assertions.NoPartials(disk.Path);
@@ -71,10 +79,17 @@ public sealed class RealDiskTests
         var config = new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared };
         using var src = new TempDir("src");
         using var disk = new Own();
-        for (var i = 0; i < files; i++) src.File($"Old/{i / 40:000}/{i:0000}.bin", 1_000, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Old/{i / 40:000}/{i:0000}.bin", 1_000, seed: i);
+        }
+
         var big = src.File("big.bin", 250_000_000);
         await using (var before = CopyEngine.Create())
-            await before.Copy([Path.Combine(src.Path, "Old")], [await before.AddTargetAsync(disk.Path, config)]).Completion.WaitAsync(Timeout, Ct);
+        {
+            await before.Copy([Path.Combine(src.Path, "Old")], [await before.AddTargetAsync(disk.Path, config)]).Completion.WaitAsync(_timeout, Ct);
+        }
+
         for (var round = 0; round < 3; round++)
         {
             Remount(Environment.GetEnvironmentVariable("XPRESS_REAL_DISK")!);
@@ -82,13 +97,17 @@ public sealed class RealDiskTests
             var target = await engine.AddTargetAsync(disk.Path, config);
             var watch = Stopwatch.StartNew();
             var copy = engine.Copy([big], [target], new CopyOptions { SkipIdentical = false });
-            while ((await engine.SnapshotAsync()).Targets[0].Running.Sum(r => r.Written) < 20_000_000) await Task.Delay(10, Ct);
+            while ((await engine.SnapshotAsync()).Targets[0].Running.Sum(r => r.Written) < 20_000_000)
+            {
+                await Task.Delay(10, Ct);
+            }
+
             var checking = Stopwatch.StartNew();
             var again = engine.Copy([Path.Combine(src.Path, "Old")], [target]);
-            await again.Completion.WaitAsync(Timeout, Ct);
+            await again.Completion.WaitAsync(_timeout, Ct);
             var checkedIn = checking.Elapsed;
             var alone = copy.Completion.IsCompleted;
-            await copy.Completion.WaitAsync(Timeout, Ct);
+            await copy.Completion.WaitAsync(_timeout, Ct);
             Say($"{(isolated ? "Isolated" : "Shared")}: recién puesto, comprobar {files} {checkedIn.TotalSeconds:0.0} s; todo {watch.Elapsed.TotalSeconds:0.0} s{(alone ? " (la copia acabó antes)" : "")}");
         }
     }
@@ -105,8 +124,16 @@ public sealed class RealDiskTests
     {
         using var src = new TempDir("src");
         using var disk = new Own();
-        for (var i = 0; i < small; i++) src.File($"Show/{i / 100:00}/{i:0000}.bin", 20_000, seed: i);
-        for (var i = 0; i < big; i++) src.File($"Show/big{i}.bin", 150_000_000, seed: 9_000 + i);
+        for (var i = 0; i < small; i++)
+        {
+            src.File($"Show/{i / 100:00}/{i:0000}.bin", 20_000, seed: i);
+        }
+
+        for (var i = 0; i < big; i++)
+        {
+            src.File($"Show/big{i}.bin", 150_000_000, seed: 9_000 + i);
+        }
+
         var show = Path.Combine(src.Path, "Show");
         for (var round = 0; round < 2; round++)
         {
@@ -115,7 +142,7 @@ public sealed class RealDiskTests
             {
                 await using var engine = CopyEngine.Create();
                 var target = await engine.AddTargetAsync(to, new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared });
-                Assert.Equal(small + big, (await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct)).Completed);
+                Assert.Equal(small + big, (await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct)).Completed);
             }
             var done = watch.Elapsed;
             Run("sync");   // lo que aún esté en la caché del sistema
@@ -135,8 +162,16 @@ public sealed class RealDiskTests
         using var src = new TempDir("src");
         using var fast = new Own();
         using var slow = new Own("XPRESS_SLOW_DISK");
-        for (var i = 0; i < 1_000; i++) src.File($"Show/{i / 100:00}/{i:0000}.bin", 20_000, seed: i);
-        for (var i = 0; i < 8; i++) src.File($"Show/big{i}.bin", 150_000_000, seed: 9_000 + i);
+        for (var i = 0; i < 1_000; i++)
+        {
+            src.File($"Show/{i / 100:00}/{i:0000}.bin", 20_000, seed: i);
+        }
+
+        for (var i = 0; i < 8; i++)
+        {
+            src.File($"Show/big{i}.bin", 150_000_000, seed: 9_000 + i);
+        }
+
         var show = Path.Combine(src.Path, "Show");
         for (var round = 0; round < 2; round++)
         {
@@ -145,7 +180,11 @@ public sealed class RealDiskTests
             var watch = Stopwatch.StartNew();
             async Task WatchAsync(int which, Func<Task<int>> done)
             {
-                while (await done() < 1_008) await Task.Delay(50, Ct);
+                while (await done() < 1_008)
+                {
+                    await Task.Delay(50, Ct);
+                }
+
                 ended[which] = watch.Elapsed;
             }
             {
@@ -153,7 +192,7 @@ public sealed class RealDiskTests
                 var config = new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared };
                 CopyTarget[] targets = [await engine.AddTargetAsync(to[0], config), await engine.AddTargetAsync(to[1], config)];
                 var job = engine.Copy([show], targets);
-                await Task.WhenAll([job.Completion, .. targets.Select((t, i) => WatchAsync(i, async () => (await t.InventoryAsync()).Files))]).WaitAsync(Timeout, Ct);
+                await Task.WhenAll([job.Completion, .. targets.Select((t, i) => WatchAsync(i, async () => (await t.InventoryAsync()).Files))]).WaitAsync(_timeout, Ct);
             }
             Run("sync");
             Say($"{(isolated ? "aislado" : "compartido")}: rápido {ended[0].TotalSeconds:0.0} s, lento {ended[1].TotalSeconds:0.0} s, en el disco {watch.Elapsed.TotalSeconds:0.0} s");

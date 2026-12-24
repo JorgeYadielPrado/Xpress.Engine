@@ -11,7 +11,7 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 internal sealed class DiskCheck(ProbeKit probes, IDevices devices, TimeSpan limit)
 {
-    private const int AtOnce = 500;   // cada tanda tiene su plazo: miles en un disco lento no son un disco colgado
+    private const int _atOnce = 500;   // cada tanda tiene su plazo: miles en un disco lento no son un disco colgado
 
     /// <param name="items">Las rutas que hay que mirar (null: todo lo que dejó).</param>
     /// <param name="renames">Lo que cambió de nombre, en orden.</param>
@@ -23,10 +23,14 @@ internal sealed class DiskCheck(ProbeKit probes, IDevices devices, TimeSpan limi
         if (await probes.Inbox.AskAsync(new GetPlace(target)).ConfigureAwait(false) is { } root)
         {
             var present = await probes.Inbox.AskAsync(new GetPresent(target, items)).ConfigureAwait(false);
-            foreach (var some in present.Chunk(AtOnce))
+            foreach (var some in present.Chunk(_atOnce))
             {
                 var (_, seen) = await probes.TryAsync(() => Look(root, some, renames), limit).ConfigureAwait(false);
-                if (seen is null) break;
+                if (seen is null)
+                {
+                    break;
+                }
+
                 gone.AddRange(seen.Gone);
                 moved.AddRange(seen.Moved);
             }
@@ -43,8 +47,14 @@ internal sealed class DiskCheck(ProbeKit probes, IDevices devices, TimeSpan limi
         foreach (var file in files)
         {
             var now = ChangeRules.After(file.Relative, renames);
-            if (now != file.Relative && IsThere(DevicePath.Join(root, now))) seen.Moved.Add((file, now));
-            else if (!IsThere(DevicePath.Join(root, file.Relative))) seen.Gone.Add(file);
+            if (now != file.Relative && IsThere(DevicePath.Join(root, now)))
+            {
+                seen.Moved.Add((file, now));
+            }
+            else if (!IsThere(DevicePath.Join(root, file.Relative)))
+            {
+                seen.Gone.Add(file);
+            }
         }
         return seen.Gone.Count == 0 || devices.At(root).Presence.Responds(root) ? seen : null;
     }

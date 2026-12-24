@@ -12,7 +12,11 @@ internal sealed class SequentialWrite(long expected)
     /// <summary>El siguiente trozo: tiene que empezar donde acabó el anterior y traer algo.</summary>
     public void Next(long offset, int length)
     {
-        if (offset != Written || length <= 0) throw new ReasonException(ReasonCode.IncompleteWrite);
+        if (offset != Written || length <= 0)
+        {
+            throw new ReasonException(ReasonCode.IncompleteWrite);
+        }
+
         Written += length;
     }
 
@@ -22,6 +26,9 @@ internal sealed class SequentialWrite(long expected)
     /// <summary>Se acabó de escribir: tiene que estar el fichero entero.</summary>
     public void Complete()
     {
-        if (Written != expected) throw new ReasonException(ReasonCode.IncompleteWrite);
+        if (Written != expected)
+        {
+            throw new ReasonException(ReasonCode.IncompleteWrite);
+        }
     }
 }

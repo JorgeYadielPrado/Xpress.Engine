@@ -1,11 +1,15 @@
 namespace Xpress.Engine.Copy.Features.WorkList;
 
 /// <summary>Una fila de la lista. Su sitio no cambia al copiarse ni al terminar: solo si el usuario la mueve.</summary>
-internal sealed class WorkRow(TransferId id, string relative, long length)
+internal sealed class WorkRow(TransferId id, string relative, long length, string? source)
 {
     public TransferId Id { get; set; } = id;
     public string Relative { get; } = relative;
     public long Length { get; set; } = length;
+
+    /// <summary>De dónde sale; null si llegó sin decirlo.</summary>
+    public string? Source { get; } = source;
+
     public WorkState State { get; set; } = WorkState.Queued;
     public bool First { get; set; }
     public ReasonCode? Code { get; set; }
@@ -14,7 +18,7 @@ internal sealed class WorkRow(TransferId id, string relative, long length)
     /// <summary>La fila de lo ya entregado de esta misma ruta, que esta copia nueva sustituirá al terminar.</summary>
     public LinkedListNode<WorkRow>? Replaces { get; set; }
 
-    public WorkItem ToItem() => new(State == WorkState.Done ? default : Id, Relative, Length, State, First, Code, Detail);
+    public WorkItem ToItem() => new(State == WorkState.Done ? default : Id, Relative, Length, State, First, Code, Detail, Source);
 }
 
 /// <summary>
@@ -42,7 +46,11 @@ internal sealed class TargetRows
         var inside = new Dictionary<string, (int Pending, int Failed)>(Paths.Comparer);
         foreach (var (path, node) in ByPath)
         {
-            if (!path.StartsWith(prefix, Paths.Comparison)) continue;
+            if (!path.StartsWith(prefix, Paths.Comparison))
+            {
+                continue;
+            }
+
             var cut = path.IndexOf(Path.DirectorySeparatorChar, prefix.Length);
             if (cut < 0)
             {
@@ -55,7 +63,11 @@ internal sealed class TargetRows
                 WorkState.Failed => (0, 1),
                 _ => (0, 0),
             };
-            if (pending + failed == 0) continue;
+            if (pending + failed == 0)
+            {
+                continue;
+            }
+
             var name = path[prefix.Length..cut];
             var sum = inside.GetValueOrDefault(name);
             inside[name] = (sum.Pending + pending, sum.Failed + failed);
@@ -69,8 +81,14 @@ internal sealed class TargetRows
         ById.Remove(row.Id);
         if (ByPath.TryGetValue(row.Relative, out var latest) && latest == node)
         {
-            if (row.Replaces is { List: not null } before) ByPath[row.Relative] = before;
-            else ByPath.Remove(row.Relative);
+            if (row.Replaces is { List: not null } before)
+            {
+                ByPath[row.Relative] = before;
+            }
+            else
+            {
+                ByPath.Remove(row.Relative);
+            }
         }
         Rows.Remove(node);
     }

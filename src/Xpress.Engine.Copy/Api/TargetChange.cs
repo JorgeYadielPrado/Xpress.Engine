@@ -55,7 +55,11 @@ internal sealed class TargetChange : IAsyncDisposable
     /// <summary>Se terminó de tocar. Contesta lo que queda en el destino de la sesión.</summary>
     public async Task<InventoryTotals> EndAsync()
     {
-        if (Interlocked.Exchange(ref _ended, 1) != 0) return await _inbox.AskAsync(new GetInventory(_ticket.Target)).ConfigureAwait(false);
+        if (Interlocked.Exchange(ref _ended, 1) != 0)
+        {
+            return await _inbox.AskAsync(new GetInventory(_ticket.Target)).ConfigureAwait(false);
+        }
+
         try
         {
             return await _disk.RunAsync(_ticket.Target, _ticket.Items, _renames, ChangedBy.App).ConfigureAwait(false);
@@ -68,8 +72,15 @@ internal sealed class TargetChange : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (Volatile.Read(ref _ended) != 0) return;
-        try { await EndAsync().ConfigureAwait(false); }
+        if (Volatile.Read(ref _ended) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await EndAsync().ConfigureAwait(false);
+        }
         catch (ObjectDisposedException)
         {
             return;   // el motor se cerró antes: ya no hay nada que contar

@@ -1,9 +1,9 @@
-using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 using Xpress.Engine.Copy.Tests.Phones;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Tests;
+using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using static Xpress.Engine.Copy.Tests.Phones.PhoneKit;
 
 namespace Xpress.Engine.Explorer.Tests;
@@ -13,9 +13,9 @@ namespace Xpress.Engine.Explorer.Tests;
 /// </summary>
 public sealed class PhoneTests
 {
-    private static readonly string Root = FakeMtpPhone.Root.TrimEnd('/');
+    private static readonly string _root = FakeMtpPhone.Root.TrimEnd('/');
 
-    private static string At(params string[] names) => string.Join('/', [Root, .. names]);
+    private static string At(params string[] names) => string.Join('/', [_root, .. names]);
 
     private static string Names(Listing listing) => string.Join(' ', listing.Entries.Select(e => e.Name));
 
@@ -28,7 +28,7 @@ public sealed class PhoneTests
             Provider.Refresh();
             Driver = Provider.DriverFor(FakeMtpPhone.Root)!;
             Explorer = new FileExplorer(Engine, new ExplorerOptions { Views = new DeviceViews { Phone = view ?? new DiskView() }, TargetFor = _ => Small });
-            Connect = () => Explorer.Connect(FakeMtpPhone.Root, new PhoneDevice(Root, Driver), Driver);
+            Connect = () => Explorer.Connect(FakeMtpPhone.Root, new PhoneDevice(_root, Driver), Driver);
             Connect();
         }
 
@@ -45,7 +45,11 @@ public sealed class PhoneTests
             var (go, inside) = (new ManualResetEventSlim(), new ManualResetEventSlim());
             Phone.BeforeWrite = (name, written) =>
             {
-                if (written == 0 || name.StartsWith(".xpress", StringComparison.Ordinal)) return;
+                if (written == 0 || name.StartsWith(".xpress", StringComparison.Ordinal))
+                {
+                    return;
+                }
+
                 inside.Set();
                 go.Wait(Limit);
             };
@@ -73,7 +77,7 @@ public sealed class PhoneTests
         Assert.Equal("DCIM", Names(await panel.RefreshAsync()));
         Assert.Null(panel.Parent);   // por encima no hay carpetas
         Assert.Equal("Camera b.jpg", Names(await panel.GoAsync(At("DCIM"))));
-        Assert.Equal(Root, panel.Parent);
+        Assert.Equal(_root, panel.Parent);
         Assert.NotNull((await panel.UpAsync())!.Space);
         Assert.Null(await panel.UpAsync());
 
@@ -88,13 +92,13 @@ public sealed class PhoneTests
 
         Assert.Equal(10, (await kit.Explorer.LookAsync(At("DCIM", "Cámara", "c.jpg")))!.Length);
         Assert.Equal(new Measured(2, 3, 30, 0), await kit.Explorer.MeasureAsync([At("DCIM")], cancel: Ct));
-        Assert.Equal([At("DCIM", "Cámara", "c.jpg")], (await kit.Explorer.SearchAsync("c.jpg", Root, cancel: Ct)).Entries.Select(e => e.Path));
+        Assert.Equal([At("DCIM", "Cámara", "c.jpg")], (await kit.Explorer.SearchAsync("c.jpg", _root, cancel: Ct)).Entries.Select(e => e.Path));
 
         var deleted = await kit.Explorer.Delete([At("DCIM", "Cámara")]).Completion;
         Assert.Equal((1, 0), (deleted.Files, deleted.Failed.Count));
         Assert.Equal("Nueva b.jpg", Names(await kit.Explorer.ListAsync(At("DCIM"))));
-        Assert.Throws<ArgumentException>(() => { kit.Explorer.Delete([Root]); });
-        Assert.Throws<ArgumentException>(() => { kit.Explorer.OpenPanel(Root + "/../otro"); });
+        Assert.Throws<ArgumentException>(() => { kit.Explorer.Delete([_root]); });
+        Assert.Throws<ArgumentException>(() => { kit.Explorer.OpenPanel(_root + "/../otro"); });
     }
 
     [Fact]
@@ -105,14 +109,14 @@ public sealed class PhoneTests
         await using var kit = new Kit();
         kit.Phone.Put("DCIM/a.jpg", new byte[10]);
         kit.Phone.Put("Otra/b.jpg", new byte[10]);
-        await kit.Explorer.ListAsync(Root);
+        await kit.Explorer.ListAsync(_root);
         await kit.Explorer.ListAsync(At("DCIM"));
         var (job, go) = await kit.UploadAsync(show);
 
         var seen = await kit.Explorer.ListAsync(At("DCIM")).WaitAsync(TimeSpan.FromSeconds(10), Ct);
         Assert.Equal((true, "a.jpg"), (seen.FromMemory, Names(seen)));
         await Assert.ThrowsAsync<Explorer.Devices.BusyException>(() => kit.Explorer.ListAsync(At("Otra")).WaitAsync(TimeSpan.FromSeconds(10), Ct));
-        Assert.Equal(1, (await kit.Explorer.SearchAsync("a", Root, cancel: Ct)).Unread);   // en la que no se sabe
+        Assert.Equal(1, (await kit.Explorer.SearchAsync("a", _root, cancel: Ct)).Unread);   // en la que no se sabe
 
         // Se pide todo a la vez y se ve ya; lo hace al acabar el fichero.
         var creating = kit.Explorer.CreateFolderAsync(At("DCIM"), "Nueva");
@@ -163,7 +167,7 @@ public sealed class PhoneTests
         Directory.CreateDirectory(Path.Combine(show, "Vacía"));
         await using var kit = new Kit();
         kit.Phone.Put("DCIM/a.jpg", new byte[10]);
-        var pasted = await kit.Explorer.Paste([show], Root).Completion.WaitAsync(Limit, Ct);
+        var pasted = await kit.Explorer.Paste([show], _root).Completion.WaitAsync(Limit, Ct);
         Assert.Equal((4, 0), (pasted.Files, pasted.Failed.Count));
         Assert.Equal("Extras Vacía e0.bin e2.bin", Names(await kit.Explorer.ListAsync(At("Show"))));
         var difference = await kit.Explorer.Tools.CompareAsync(show, At("Show"), cancel: Ct);
@@ -185,7 +189,7 @@ public sealed class PhoneTests
         kit.Phone.Put("DCIM/Camera/a.jpg", new byte[10]);
         var (job, go) = await kit.UploadAsync(show);
         var lists = kit.Phone.FolderLists;
-        var learning = kit.Explorer.Learn(Root);
+        var learning = kit.Explorer.Learn(_root);
         await Task.Delay(300, Ct);
         Assert.False(learning.Completion.IsCompleted);
         kit.Phone.BeforeWrite = null;
@@ -195,9 +199,9 @@ public sealed class PhoneTests
         Assert.True(kit.Phone.FolderLists > lists);
 
         lists = kit.Phone.FolderLists;
-        Assert.Equal("DCIM Show", Names(await kit.Explorer.ListAsync(Root)));
+        Assert.Equal("DCIM Show", Names(await kit.Explorer.ListAsync(_root)));
         Assert.Equal("a.jpg", Names(await kit.Explorer.ListAsync(At("DCIM", "Camera"))));
-        Assert.Equal(new Measured(3, 5, 801_010, 0), await kit.Explorer.MeasureAsync([Root], cancel: Ct));
+        Assert.Equal(new Measured(3, 5, 801_010, 0), await kit.Explorer.MeasureAsync([_root], cancel: Ct));
         Assert.Equal(lists, kit.Phone.FolderLists);
         await kit.Explorer.CreateFolderAsync(At("DCIM"), "Nueva");
         Assert.Equal("Camera Nueva", Names(await kit.Explorer.ListAsync(At("DCIM"))));
@@ -212,7 +216,7 @@ public sealed class PhoneTests
         kit.Phone.Unplug();
         kit.Provider.Refresh();
         await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Explorer.ListAsync(At("DCIM")));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Explorer.CreateFolderAsync(Root, "Nueva"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Explorer.CreateFolderAsync(_root, "Nueva"));
         Assert.Single((await kit.Explorer.Delete([At("DCIM", "a.jpg")]).Completion.WaitAsync(Limit, Ct)).Failed);
 
         kit.Phone.Plug();

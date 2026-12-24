@@ -6,10 +6,10 @@ namespace Xpress.Engine.Copy.Core;
 internal interface IInbox
 {
     /// <summary>Manda un comando y vuelve al momento. False si el motor ya se cerró.</summary>
-    bool Post(ICommand command);
+    public bool Post(ICommand command);
 
     /// <summary>Manda un comando con respuesta; termina cuando el coordinador lo atendió.</summary>
-    Task<TResult> AskAsync<TResult>(IRequest<TResult> request);
+    public Task<TResult> AskAsync<TResult>(IRequest<TResult> request);
 }
 
 /// <summary>
@@ -38,7 +38,10 @@ internal sealed class Inbox : IInbox
         ArgumentNullException.ThrowIfNull(request);
         var envelope = new Envelope<TResult>(request);
         if (!_channel.Writer.TryWrite(envelope))
+        {
             return Task.FromException<TResult>(new ObjectDisposedException(nameof(Inbox)));
+        }
+
         return envelope.Task;
     }
 
@@ -76,7 +79,10 @@ internal sealed class Envelope<TResult>(IRequest<TResult> request) : Envelope
     public override void Answer(Routes routes, Turn turn)
     {
         if (!routes.TryRequest(request, out var handle))
+        {
             throw Texts.Error(m => new InvalidOperationException(m), TextKey.CommandHasNoOwner, request.GetType().Name);
+        }
+
         _result = (TResult)handle(request, turn)!;
     }
 

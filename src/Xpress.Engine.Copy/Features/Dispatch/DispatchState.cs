@@ -153,7 +153,11 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 
     public ReaderSlot Reader(string volume)
     {
-        if (!_readers.TryGetValue(volume, out var reader)) _readers[volume] = reader = new ReaderSlot();
+        if (!_readers.TryGetValue(volume, out var reader))
+        {
+            _readers[volume] = reader = new ReaderSlot();
+        }
+
         return reader;
     }
 
@@ -174,17 +178,31 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 
     public Waiting? Drop(TransferId id)
     {
-        if (!_transfers.Remove(id, out var waiting)) return null;
+        if (!_transfers.Remove(id, out var waiting))
+        {
+            return null;
+        }
+
         Count(waiting, -1);
         return waiting;
     }
 
     private void Count(Waiting waiting, int sign)
     {
-        if (waiting.Route == Route.Isolated) return;
+        if (waiting.Route == Route.Isolated)
+        {
+            return;
+        }
+
         var (files, bytes) = Load.GetValueOrDefault(waiting.Volume);
-        if (files + sign == 0) Load.Remove(waiting.Volume);
-        else Load[waiting.Volume] = (files + sign, bytes + sign * waiting.Info.Length);
+        if (files + sign == 0)
+        {
+            Load.Remove(waiting.Volume);
+        }
+        else
+        {
+            Load[waiting.Volume] = (files + sign, bytes + sign * waiting.Info.Length);
+        }
     }
 
     /// <summary>A la cola que le toca, en su sitio del orden de llegada.</summary>
@@ -197,9 +215,16 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
             Targets[waiting.Info.TargetId].Own.Add(waiting.Volume, id);
             return;
         }
-        if (!Volumes.TryGetValue(waiting.Volume, out var volume)) Volumes[waiting.Volume] = volume = new VolumeQueue();
+        if (!Volumes.TryGetValue(waiting.Volume, out var volume))
+        {
+            Volumes[waiting.Volume] = volume = new VolumeQueue();
+        }
+
         var entry = _entries[id] = volume.Join(waiting.Info, waiting.LastWriteUtc, waiting.From);
-        if (first != 0) volume.MoveFirst(entry, first);
+        if (first != 0)
+        {
+            volume.MoveFirst(entry, first);
+        }
     }
 
     /// <summary>Delante de lo suyo. Si espera un reintento, lo estará cuando vuelva a su cola.</summary>
@@ -210,7 +235,11 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
         {
             Targets[waiting.Info.TargetId].Own.MoveFirst(waiting.Volume, id, order);
         }
-        else if (_entries.TryGetValue(id, out var entry)) Volumes[waiting.Volume].MoveFirst(entry, order);
+        else if (_entries.TryGetValue(id, out var entry))
+        {
+            Volumes[waiting.Volume].MoveFirst(entry, order);
+        }
+
         Firsts[id] = order;
     }
 
@@ -222,11 +251,23 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
     public bool Dequeue(Waiting waiting)
     {
         var id = waiting.Info.Id;
-        if (waiting.Route == Route.Isolated) return Targets[waiting.Info.TargetId].Own.Remove(waiting.Volume, id);
-        if (!_entries.Remove(id, out var entry)) return false;
+        if (waiting.Route == Route.Isolated)
+        {
+            return Targets[waiting.Info.TargetId].Own.Remove(waiting.Volume, id);
+        }
+
+        if (!_entries.Remove(id, out var entry))
+        {
+            return false;
+        }
+
         var volume = Volumes[waiting.Volume];
         volume.Leave(entry, id);
-        if (volume.IsEmpty) Volumes.Remove(waiting.Volume);   // sin nada que leer, ya no hay lector
+        if (volume.IsEmpty)
+        {
+            Volumes.Remove(waiting.Volume);   // sin nada que leer, ya no hay lector
+        }
+
         return true;
     }
 }

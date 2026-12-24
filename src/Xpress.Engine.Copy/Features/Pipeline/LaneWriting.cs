@@ -22,14 +22,26 @@ internal sealed class LaneWriting(PipelineContext io)
                 writing = null;
             }
             var now = await lane.Source.WaitAsync(token).ConfigureAwait(false);
-            if (now.Length != planned) io.Inbox.Post(new SourceIsNow(spec.Id, now.Length));
+            if (now.Length != planned)
+            {
+                io.Inbox.Post(new SourceIsNow(spec.Id, now.Length));
+            }
+
             if (writing is null)
             {
-                if (spec.From > 0) throw new ReasonException(ReasonCode.IncompleteWrite);   // su parcial ya no está
+                if (spec.From > 0)
+                {
+                    throw new ReasonException(ReasonCode.IncompleteWrite);   // su parcial ya no está
+                }
+
                 writing = new FileWriting(io, to, now.Length);
                 await lane.WhenOpenAsync(() => writing.StartAsync(spec.Write, now.LastWriteUtc)).ConfigureAwait(false);
             }
-            else if (now != kept!.Source || writing.Written != spec.From) throw new ReasonException(ReasonCode.SourceChanged);
+            else if (now != kept!.Source || writing.Written != spec.From)
+            {
+                throw new ReasonException(ReasonCode.SourceChanged);
+            }
+
             await foreach (var block in lane.ReadAllAsync(token).ConfigureAwait(false))
             {
                 var bytes = block.Length;

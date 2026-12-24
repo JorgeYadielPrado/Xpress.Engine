@@ -1,5 +1,5 @@
-using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Modules.Copy.Shared;
+using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -14,7 +14,11 @@ internal sealed class RemoveShare : IEndpoint
 
     private static async Task<Result<List<ShareView>>> HandleAsync(string path, NetworkShares shares, CopyErrors errors)
     {
-        if (!await shares.RemoveAsync(Path.TrimEndingDirectorySeparator(path.Trim()))) return errors.ShareNotFound;
+        if (!await shares.RemoveAsync(Path.TrimEndingDirectorySeparator(path.Trim())))
+        {
+            return errors.ShareNotFound;
+        }
+
         return ShareView.Of(shares);
     }
 }

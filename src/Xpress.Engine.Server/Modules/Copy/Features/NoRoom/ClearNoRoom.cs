@@ -16,7 +16,11 @@ internal sealed class ClearNoRoom : IEndpoint
     private static async Task<Result<Response>> HandleAsync(int id, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         return new Response(await target.Data.NoRoom.ClearAsync());
     }
 }

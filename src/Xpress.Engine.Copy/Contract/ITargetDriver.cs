@@ -12,40 +12,40 @@ namespace Xpress.Engine.Copy;
 internal interface ITargetDriver
 {
     /// <summary>Su dirección, que lo identifica: <c>mtp://serie/almacén</c>. Nunca se abre como una ruta.</summary>
-    string Root { get; }
+    public string Root { get; }
 
     /// <summary>Lo que sabe hacer. No cambia.</summary>
-    DriverAbilities Can { get; }
+    public DriverAbilities Can { get; }
 
     /// <summary>Si está. No espera a que acabe lo que tenga entre manos.</summary>
-    bool RootExists();
+    public bool RootExists();
 
     /// <summary>Si está y atiende.</summary>
-    bool Responds();
+    public bool Responds();
 
     /// <summary>Bytes libres, o null si no se sabe.</summary>
-    long? FreeSpace();
+    public long? FreeSpace();
 
     /// <summary>Tamaño y fecha de unos ficheros, en el mismo orden. Null: no está, o no es un fichero.</summary>
-    IReadOnlyList<DriverFile?> Stat(IReadOnlyList<string> paths);
+    public IReadOnlyList<DriverFile?> Stat(IReadOnlyList<string> paths);
 
     /// <summary>Crea las carpetas que falten (nunca la raíz) y empieza un parcial.</summary>
     /// <param name="left">Se llama con la ruta de un parcial de antes que no se pudo quitar: el motor lo quita cuando pueda.</param>
-    IDriverPart Start(DriverWrite write, Action<string> left);
+    public IDriverPart Start(DriverWrite write, Action<string> left);
 
     /// <summary>Quita un parcial de antes. Contesta si ya no está. Nunca lanza.</summary>
-    bool DeletePart(string path);
+    public bool DeletePart(string path);
 
     /// <summary>La sesión que dice su marca. False: no se dejó leer (ocupado), que no es lo mismo que no tenerla. Nunca lanza.</summary>
-    bool TryReadMarker(out Guid? session);
+    public bool TryReadMarker(out Guid? session);
 
     /// <summary>Cuándo se escribió la marca, o null si no se sabe. Nunca lanza.</summary>
-    DateTime? MarkerWrittenUtc() => null;
+    public DateTime? MarkerWrittenUtc() => null;
 
-    void WriteMarker(Guid session);
+    public void WriteMarker(Guid session);
 
     /// <summary>Recorrer y borrar en él. Null: no sabe, y entonces no se puede dejar como el origen (espejo, sincronizar).</summary>
-    IDriverTree? Tree => null;
+    public IDriverTree? Tree => null;
 }
 
 /// <summary>Lo que sabe hacer un <see cref="ITargetDriver"/>.</summary>
@@ -77,25 +77,25 @@ internal readonly record struct DriverFile(long Length, DateTime? LastWriteUtc);
 internal interface IDriverPart
 {
     /// <summary>Dónde se escribe hasta que esté entero.</summary>
-    string Path { get; }
+    public string Path { get; }
 
-    ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel);
+    public ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel);
 
     /// <summary>Está todo: lo confirma, comprueba su tamaño, le pone la fecha si sabe y le da su nombre, en lugar del que hubiera.</summary>
-    ValueTask CompleteAsync();
+    public ValueTask CompleteAsync();
 
     /// <summary>No va a acabar: lo quita. Contesta si ya no está. Nunca lanza.</summary>
-    ValueTask<bool> AbortAsync();
+    public ValueTask<bool> AbortAsync();
 }
 
 /// <summary>Recorrer y borrar en un destino que no es una carpeta.</summary>
 internal interface IDriverTree
 {
     /// <summary>Lo que hay en una carpeta («»: la raíz) o, con <paramref name="recursive"/>, en todas las de dentro. Null: no existe.</summary>
-    IReadOnlyList<DriverEntry>? List(string folder, bool recursive, bool hidden);
+    public IReadOnlyList<DriverEntry>? List(string folder, bool recursive, bool hidden);
 
     /// <summary>Borra un fichero, o una carpeta vacía.</summary>
-    void Delete(string path);
+    public void Delete(string path);
 }
 
 internal sealed record DriverEntry(string Path, bool IsFolder, long Length, DateTime? LastWriteUtc);

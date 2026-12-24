@@ -73,6 +73,7 @@ internal sealed record RunningFile(TransferId Id, string DestinationPath, long W
 /// <param name="PausesAtNextFile">Se pausó entre ficheros (<see cref="PauseAt.NextFile"/>).</param>
 /// <param name="IsSlow">Lleva un rato sin contestar a una escritura (<see cref="TargetSlow"/>).</param>
 /// <param name="Labels">Lo que el cliente anotó de él (<see cref="CopyTarget.SetLabels"/>).</param>
+/// <param name="Session">Su sesión: la de su marca y la que lleva el historial.</param>
 internal sealed record TargetSnapshot(
     TargetId Id,
     string Root,
@@ -90,7 +91,8 @@ internal sealed record TargetSnapshot(
     int Priority = 0,
     bool PausesAtNextFile = false,
     bool IsSlow = false,
-    IReadOnlyDictionary<string, string>? Labels = null)
+    IReadOnlyDictionary<string, string>? Labels = null,
+    Guid Session = default)
 {
     /// <summary>Pausado, pero aún acaba el fichero que tenía.</summary>
     public bool IsPausing => PausesAtNextFile && Running.Count > 0;
@@ -111,7 +113,11 @@ internal sealed record TargetSnapshot(
         get
         {
             var open = Files.FilesDone < Files.FilesTotal || Files.FilesReplacing > 0 || Running.Count > 0;
-            if (ProgressTotal <= 0) return open ? 0 : 100;
+            if (ProgressTotal <= 0)
+            {
+                return open ? 0 : 100;
+            }
+
             var percent = 100.0 * ProgressDone / ProgressTotal;
             return open ? Math.Min(percent, 99.9) : percent;
         }

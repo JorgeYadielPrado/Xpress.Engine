@@ -20,14 +20,22 @@ internal sealed class LastRound
 
     public void Opens(TransferInfo info)
     {
-        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot)) _lots[(info.JobId, info.TargetId)] = lot = new Lot();
+        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot))
+        {
+            _lots[(info.JobId, info.TargetId)] = lot = new Lot();
+        }
+
         lot.Open.Add(info.Id);
     }
 
     /// <summary>Se aparta para el final. False si ya tuvo su vuelta.</summary>
     public bool SetAside(TransferInfo info)
     {
-        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot) || !_had.Add(info.Id)) return false;
+        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot) || !_had.Add(info.Id))
+        {
+            return false;
+        }
+
         lot.Aside.Add(info.Id);
         return true;
     }
@@ -35,16 +43,27 @@ internal sealed class LastRound
     public void Ends(TransferInfo info)
     {
         _had.Remove(info.Id);
-        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot)) return;
+        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot))
+        {
+            return;
+        }
+
         lot.Open.Remove(info.Id);
         lot.Aside.Remove(info.Id);
-        if (lot.Open.Count == 0) _lots.Remove((info.JobId, info.TargetId));
+        if (lot.Open.Count == 0)
+        {
+            _lots.Remove((info.JobId, info.TargetId));
+        }
     }
 
     /// <summary>Si solo quedan los apartados, les toca: los devuelve, una vez.</summary>
     public IReadOnlyList<TransferId> TakeIfDone(TransferInfo info)
     {
-        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot) || lot.Aside.Count == 0 || lot.Aside.Count < lot.Open.Count) return [];
+        if (!_lots.TryGetValue((info.JobId, info.TargetId), out var lot) || lot.Aside.Count == 0 || lot.Aside.Count < lot.Open.Count)
+        {
+            return [];
+        }
+
         List<TransferId> now = [.. lot.Aside];
         lot.Aside.Clear();
         return now;

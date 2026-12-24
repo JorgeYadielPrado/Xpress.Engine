@@ -12,7 +12,10 @@ public sealed class RecycleBinTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* temporal */ }
     }
 

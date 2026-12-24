@@ -85,15 +85,26 @@ internal class DiskPart(IDiskFiles system, PartFile file) : IPart
 
     public void Secure()
     {
-        if (Part.Handle is { } handle) system.Flush(handle);
+        if (Part.Handle is { } handle)
+        {
+            system.Flush(handle);
+        }
     }
 
     public void Seal(DateTime lastWriteUtc)
     {
         Part.Handle?.Dispose();
         Finish();
-        if (new FileInfo(Path).Length != Part.Length) throw new ReasonException(ReasonCode.SourceChanged);
-        if (Part.Handle is not null || !system.CopyKeepsDate) File.SetLastWriteTimeUtc(Path, lastWriteUtc);
+        if (new FileInfo(Path).Length != Part.Length)
+        {
+            throw new ReasonException(ReasonCode.SourceChanged);
+        }
+
+        if (Part.Handle is not null || !system.CopyKeepsDate)
+        {
+            File.SetLastWriteTimeUtc(Path, lastWriteUtc);
+        }
+
         File.Move(Path, Part.Destination, overwrite: true);
     }
 
@@ -115,7 +126,11 @@ internal class DiskPart(IDiskFiles system, PartFile file) : IPart
     /// </summary>
     private void Empty()
     {
-        if (Part.Handle is not { IsClosed: false } handle) return;
+        if (Part.Handle is not { IsClosed: false } handle)
+        {
+            return;
+        }
+
         try
         {
             RandomAccess.SetLength(handle, 0);
@@ -140,7 +155,11 @@ internal sealed class UnbufferedPart(IDiskFiles system, IIoErrors errors, PartFi
 
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancel)
     {
-        if (offset % IDiskFiles.Alignment != 0) throw new ReasonException(ReasonCode.IncompleteWrite);
+        if (offset % IDiskFiles.Alignment != 0)
+        {
+            throw new ReasonException(ReasonCode.IncompleteWrite);
+        }
+
         try
         {
             await RandomAccess.WriteAsync(Part.Handle!, _aligned.Align(data), offset, cancel).ConfigureAwait(false);
@@ -153,7 +172,11 @@ internal sealed class UnbufferedPart(IDiskFiles system, IIoErrors errors, PartFi
 
     protected override void Finish()
     {
-        if (Part.Length % IDiskFiles.Alignment == 0) return;   // el último no se rellenó
+        if (Part.Length % IDiskFiles.Alignment == 0)
+        {
+            return;   // el último no se rellenó
+        }
+
         using var whole = File.OpenHandle(Path, FileMode.Open, FileAccess.Write, FileShare.None);
         RandomAccess.SetLength(whole, Part.Length);
     }
@@ -175,7 +198,11 @@ internal sealed class PartFolders(IDiskFiles system)
     public T In<T>(string destination, Func<T> work)
     {
         var folder = Path.GetDirectoryName(destination)!;
-        if (_seen.TryAdd(folder, true)) Prepare(folder);
+        if (_seen.TryAdd(folder, true))
+        {
+            Prepare(folder);
+        }
+
         try
         {
             return work();
@@ -198,7 +225,12 @@ internal sealed class PartFolders(IDiskFiles system)
         try
         {
             foreach (var part in Directory.EnumerateFiles(folder, PartNames.Pattern))
-                if (PartNames.IsOurs(part) && !InUse(part)) DiskWriter.Quit(system, part);
+            {
+                if (PartNames.IsOurs(part) && !InUse(part))
+                {
+                    DiskWriter.Quit(system, part);
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

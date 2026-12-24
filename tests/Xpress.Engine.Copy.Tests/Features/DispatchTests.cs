@@ -16,17 +16,17 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class DispatchTests
 {
-    private const long MB = 1024 * 1024;
-    private const int Chunk = 7 * 1024 * 1024;
+    private const long _mb = 1024 * 1024;
+    private const int _chunk = 7 * 1024 * 1024;
 
     [Fact]
     public async Task A_disk_takes_reads_from_two_volumes_when_the_ram_allows()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 1);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]));
         await rig.ReadDoneAsync("V");   // a.mkv leído; el disco aún lo escribe
 
-        await rig.QueueAsync(("W", "/w/b.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("W", "/w/b.mkv", 20 * _mb, [1]));
 
         // Hay RAM para los dos: el lector de W no espera a que el disco acabe lo de V.
         Assert.Equal(["/v/a.mkv", "/w/b.mkv"], rig.Reads.Select(r => r.Source));
@@ -36,8 +36,8 @@ public sealed class DispatchTests
     public async Task A_read_that_does_not_fit_in_the_ram_waits_before_starting()
     {
         // Techo de 4 trozos; cada lectura necesita 3 (su carril de 1 trozo, el que se escribe y el que se lee).
-        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: Chunk, sharedRam: 4L * Chunk);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("W", "/w/b.mkv", 20 * MB, [2]));
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: _chunk, sharedRam: 4L * _chunk);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("W", "/w/b.mkv", 20 * _mb, [2]));
 
         var first = Assert.Single(rig.Reads);   // la segunda no cabe: ni empieza
         Assert.Equal(3, first.Budget);
@@ -53,7 +53,7 @@ public sealed class DispatchTests
     public async Task A_read_alone_always_starts_even_with_a_tiny_ceiling()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 1, sharedRam: 1);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]));
 
         var read = Assert.Single(rig.Reads);
         Assert.Equal(1, read.Budget);
@@ -66,9 +66,13 @@ public sealed class DispatchTests
     [InlineData(true)]
     public async Task A_target_keeps_receiving_while_it_has_room_in_its_ram(bool limitRam)
     {
-        await using var rig = await DispatchRig.StartAsync(targets: 1, targetRam: 60 * MB, limitRam: limitRam);
-        await rig.QueueAsync([.. Enumerable.Range(0, 5).Select(i => ("V", $"/v/{i}.mkv", 20 * MB, new[] { 1 }))]);
-        for (var i = 0; i < 3; i++) await rig.ReadDoneAsync("V");
+        await using var rig = await DispatchRig.StartAsync(targets: 1, targetRam: 60 * _mb, limitRam: limitRam);
+        await rig.QueueAsync([.. Enumerable.Range(0, 5).Select(i => ("V", $"/v/{i}.mkv", 20 * _mb, new[] { 1 }))]);
+        for (var i = 0; i < 3; i++)
+        {
+            await rig.ReadDoneAsync("V");
+        }
+
         Assert.Equal(3, rig.Reads.Count);                            // 60 MB leídos y sin escribir: lleno
 
         await rig.WroteAsync(rig.IdOf(1, "/v/0.mkv"), 7 * 1024 * 1024);   // un trozo escrito ya deja sitio
@@ -79,8 +83,8 @@ public sealed class DispatchTests
     [Fact]
     public async Task What_is_written_gives_its_ram_back_before_the_file_ends()
     {
-        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: Chunk, sharedRam: 4L * Chunk);
-        await rig.QueueAsync(("V", "/v/a.mkv", 21 * MB, [1]), ("W", "/w/b.mkv", 21 * MB, [2]));
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: _chunk, sharedRam: 4L * _chunk);
+        await rig.QueueAsync(("V", "/v/a.mkv", 21 * _mb, [1]), ("W", "/w/b.mkv", 21 * _mb, [2]));
         await rig.ReadDoneAsync("V");
         Assert.Single(rig.Reads);
         await rig.WroteAsync(rig.IdOf(1, "/v/a.mkv"), 14 * 1024 * 1024);
@@ -90,8 +94,8 @@ public sealed class DispatchTests
     [Fact]
     public async Task Each_lane_carries_the_ram_of_its_target()
     {
-        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 64 * MB, maxRam: (2, 300 * MB));
-        await rig.QueueAsync(("V", "/v/a.mkv", 700 * MB, [1, 2]));
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 64 * _mb, maxRam: (2, 300 * _mb));
+        await rig.QueueAsync(("V", "/v/a.mkv", 700 * _mb, [1, 2]));
 
         // En trozos de 7 MB: 64 MB son 10 y 300 MB, 43; la lectura reserva el carril mayor más dos.
         Assert.Equal([10, 43], rig.Reads[0].Lanes.Select(l => l.Capacity));
@@ -102,7 +106,7 @@ public sealed class DispatchTests
     public async Task A_file_is_read_once_for_every_ready_target()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 3);
-        await rig.QueueAsync(("V", "/src/a.mkv", 20 * MB, [1, 2, 3]));
+        await rig.QueueAsync(("V", "/src/a.mkv", 20 * _mb, [1, 2, 3]));
 
         var read = Assert.Single(rig.Reads);
         Assert.Equal("/src/a.mkv", read.Source);
@@ -114,7 +118,7 @@ public sealed class DispatchTests
     public async Task A_volume_never_has_two_reads_at_once_but_two_volumes_do()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 3);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]), ("W", "/w/c.mkv", 20 * MB, [3]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [2]), ("W", "/w/c.mkv", 20 * _mb, [3]));
 
         Assert.Equal(["/v/a.mkv", "/w/c.mkv"], rig.Reads.Select(r => r.Source).Order());
 
@@ -126,12 +130,12 @@ public sealed class DispatchTests
     [Fact]
     public async Task A_target_with_its_ram_full_does_not_join_the_next_read()
     {
-        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 20 * MB);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]));
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 20 * _mb);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1, 2]));
         await rig.ReadDoneAsync("V");
         await rig.EndAsync(rig.Reads[0].Lanes.Single(l => l.Target.Value == 2).Id);   // el 2 ya lo escribió; el 1 no
 
-        await rig.QueueAsync(("V", "/v/b.mkv", 20 * MB, [1, 2]));
+        await rig.QueueAsync(("V", "/v/b.mkv", 20 * _mb, [1, 2]));
 
         var second = rig.Reads[1];
         Assert.Equal([2], second.Lanes.Select(l => l.Target.Value));   // el 1 no frena al 2: lo leerá luego
@@ -163,7 +167,7 @@ public sealed class DispatchTests
     public async Task An_isolated_target_copies_by_itself_and_never_joins_a_shared_read()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2, isolated: [2]);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1, 2]), ("V", "/v/b.mkv", 20 * _mb, [2]));
 
         var read = Assert.Single(rig.Reads);
         Assert.Equal([1], read.Lanes.Select(l => l.Target.Value));
@@ -176,7 +180,7 @@ public sealed class DispatchTests
     public async Task A_target_copying_a_small_file_still_joins_the_read()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2);
-        await rig.QueueAsync(("V", "/v/1.txt", 10, [1]), ("V", "/v/a.mkv", 20 * MB, [1, 2]));
+        await rig.QueueAsync(("V", "/v/1.txt", 10, [1]), ("V", "/v/a.mkv", 20 * _mb, [1, 2]));
 
         Assert.Equal("/v/1.txt", Assert.Single(rig.Writes).Source);
         Assert.Equal([1, 2], Assert.Single(rig.Reads).Lanes.Select(l => l.Target.Value));
@@ -186,7 +190,7 @@ public sealed class DispatchTests
     public async Task What_ends_before_starting_leaves_its_queue_and_never_frees_a_busy_target()
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2, isolated: [1]);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [1]), ("V", "/v/c.mkv", 20 * MB, [1, 2]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [1]), ("V", "/v/c.mkv", 20 * _mb, [1, 2]));
         var copying = Assert.Single(rig.Writes);                        // el aislado copia a.mkv
         var waitingB = rig.IdOf(1, "/v/b.mkv");
         var waitingC = rig.IdOf(2, "/v/c.mkv");
@@ -204,7 +208,7 @@ public sealed class DispatchTests
 
     // Cien ficheros de un disco lleno o parado delante no tapan lo de los demás, grandes o pequeños.
     [Theory]
-    [InlineData(20 * MB)]
+    [InlineData(20 * _mb)]
     [InlineData(10)]
     public async Task A_long_queue_of_a_stopped_target_never_hides_the_work_of_another(long length)
     {
@@ -221,7 +225,7 @@ public sealed class DispatchTests
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2);
         await rig.StopAsync(2);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2]), ("V", "/v/b.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1, 2]), ("V", "/v/b.mkv", 20 * _mb, [1]));
         Assert.Equal("/v/a.mkv", Assert.Single(rig.Reads).Source);
     }
 
@@ -229,13 +233,13 @@ public sealed class DispatchTests
     [Fact]
     public async Task The_extra_ram_joins_a_read_but_never_starts_one()
     {
-        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 20 * MB, extraRam: 20 * MB);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]));
+        await using var rig = await DispatchRig.StartAsync(targets: 2, targetRam: 20 * _mb, extraRam: 20 * _mb);
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]));
         await rig.ReadDoneAsync("V");                                   // el 1 tiene 20 MB: su RAM, llena
-        await rig.QueueAsync(("V", "/v/b.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("V", "/v/b.mkv", 20 * _mb, [1]));
         Assert.Single(rig.Reads);
 
-        await rig.QueueAsync(("V", "/v/c.mkv", 20 * MB, [1, 2]));       // el 2 está libre: se lee, y el 1 se suma
+        await rig.QueueAsync(("V", "/v/c.mkv", 20 * _mb, [1, 2]));       // el 2 está libre: se lee, y el 1 se suma
         Assert.Equal("/v/c.mkv", rig.Reads[1].Source);
         Assert.Equal([1, 2], rig.Reads[1].Lanes.Select(l => l.Target.Value));
     }
@@ -246,7 +250,7 @@ public sealed class DispatchTests
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2);
         await rig.HelpAsync("V", "G", "/v/b.mkv");
-        await rig.QueueAsync(("V", "/v/1.txt", 10, [2]), ("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        await rig.QueueAsync(("V", "/v/1.txt", 10, [2]), ("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [2]));
         Assert.Equal(["/v/a.mkv", "/G/v/b.mkv"], rig.Reads.Select(r => r.Source));
     }
 
@@ -268,11 +272,11 @@ public sealed class DispatchTests
     {
         await using var rig = await DispatchRig.StartAsync(targets: 3);
         await rig.HelpAsync("V", "G", "/v/b.mkv", "/v/c.mkv");
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]), ("V", "/v/d.mkv", 20 * MB, [3]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [2]), ("V", "/v/d.mkv", 20 * _mb, [3]));
         Assert.Equal([("V", "/v/a.mkv"), ("G", "/G/v/b.mkv")], rig.Reads.Select(r => (r.Volume, r.Source)));   // d no lo tiene
         Assert.Equal([false, true], rig.Reads.Select(r => r.Original is not null));
 
-        await rig.QueueAsync(("V", "/v/c.mkv", 20 * MB, [1]));
+        await rig.QueueAsync(("V", "/v/c.mkv", 20 * _mb, [1]));
         await rig.ReadDoneAsync("V");       // V sigue con d.mkv para el 3; el 1 aún escribe a.mkv
         await rig.ReadDoneAsync("G");
         Assert.Equal("/v/d.mkv", rig.Reads[^1].Source);
@@ -286,7 +290,7 @@ public sealed class DispatchTests
         await using var rig = await DispatchRig.StartAsync(targets: 2);
         await rig.HelpAsync("V", "G", "/v/b.mkv");
         await rig.PauseReaderAsync("G", true);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [2]));
         Assert.Equal("/v/a.mkv", Assert.Single(rig.Reads).Source);
         await rig.PauseReaderAsync("G", false);
         Assert.Equal("/G/v/b.mkv", rig.Reads[^1].Source);
@@ -298,7 +302,7 @@ public sealed class DispatchTests
     {
         await using var rig = await DispatchRig.StartAsync(targets: 2);
         await rig.HelpAsync("V", "G", "/v/b.mkv");
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [2]));
         await rig.RequeueAsync(rig.IdOf(2, "/v/b.mkv"));
         await rig.ReadDoneAsync("G", failed: true);
         Assert.Equal(2, rig.Reads.Count);
@@ -312,7 +316,7 @@ public sealed class DispatchTests
     {
         await using var rig = await DispatchRig.StartAsync(targets: 3);
         await rig.HelpAsync("V", "W", "/v/b.mkv");
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1]), ("V", "/v/b.mkv", 20 * MB, [2]), ("W", "/w/c.mkv", 20 * MB, [3]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1]), ("V", "/v/b.mkv", 20 * _mb, [2]), ("W", "/w/c.mkv", 20 * _mb, [3]));
         Assert.Equal(["/v/a.mkv", "/w/c.mkv"], rig.Reads.Select(r => r.Source));
         await rig.ReadDoneAsync("W");
         Assert.Equal(("W", "/W/v/b.mkv"), (rig.Reads[2].Volume, rig.Reads[2].Source));
@@ -324,7 +328,7 @@ public sealed class DispatchTests
     {
         await using var rig = await DispatchRig.StartAsync(targets: 3);
         rig.Prepare(1, 2, 3);
-        await rig.QueueAsync(("V", "/v/a.mkv", 20 * MB, [1, 2, 3]));
+        await rig.QueueAsync(("V", "/v/a.mkv", 20 * _mb, [1, 2, 3]));
         await rig.ReadyAsync(1);
         await rig.ReadyAsync(3);
         Assert.Empty(rig.Reads);
@@ -349,7 +353,7 @@ public sealed class DispatchTests
         Assert.Single(state.Volumes);
     }
 
-    private static MemoryProfile MemoryProfileOf() => new(MemoryPreset.Advanced, MemoryMode.Bounded, 8L * 1024 * MB, 256 * MB, 0, 0, false);
+    private static MemoryProfile MemoryProfileOf() => new(MemoryPreset.Advanced, MemoryMode.Bounded, 8L * 1024 * _mb, 256 * _mb, 0, 0, false);
 
     /// <summary>El reparto solo, con los hechos que lo mueven y los efectos que pide.</summary>
     private sealed class DispatchRig : IAsyncDisposable
@@ -381,21 +385,39 @@ public sealed class DispatchTests
         private DispatchRig(MemoryProfile memory)
         {
             var routes = new Routes();
-            new DispatchFeature(_places, memory, Chunk).Register(routes);
-            routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) turn.Publish(fact); turn.Publish(new Barrier()); });
+            new DispatchFeature(_places, memory, _chunk).Register(routes);
+            routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) { turn.Publish(fact); } turn.Publish(new Barrier()); });
             routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
-            routes.Effect<ReadShared>(r => { lock (_reads) _reads.Add(r); });
-            routes.Effect<WriteFile>(w => { lock (_writes) _writes.Add(w); });
-            routes.Effect<CopyIsolated>(c => { lock (_writes) _writes.Add(new WriteFile(c.Id, c.Target, c.Root, c.Source, c.Destination, c.Length)); });
+            routes.Effect<ReadShared>(r => { lock (_reads) { _reads.Add(r); } });
+            routes.Effect<WriteFile>(w => { lock (_writes) { _writes.Add(w); } });
+            routes.Effect<CopyIsolated>(c => { lock (_writes) { _writes.Add(new WriteFile(c.Id, c.Target, c.Root, c.Source, c.Destination, c.Length)); } });
             _rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
         }
 
-        public IReadOnlyList<ReadShared> Reads { get { lock (_reads) return [.. _reads]; } }
+        public IReadOnlyList<ReadShared> Reads
+        {
+            get
+            {
+                lock (_reads)
+                {
+                    return [.. _reads];
+                }
+            }
+        }
 
-        public IReadOnlyList<WriteFile> Writes { get { lock (_writes) return [.. _writes]; } }
+        public IReadOnlyList<WriteFile> Writes
+        {
+            get
+            {
+                lock (_writes)
+                {
+                    return [.. _writes];
+                }
+            }
+        }
 
         public static async Task<DispatchRig> StartAsync(
-            int targets, long targetRam = 256 * MB, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null, long sharedRam = 8L * 1024 * MB, long extraRam = 0)
+            int targets, long targetRam = 256 * _mb, int[]? isolated = null, bool limitRam = false, (int Target, long Ram)? maxRam = null, long sharedRam = 8L * 1024 * _mb, long extraRam = 0)
         {
             var rig = new DispatchRig(new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, sharedRam, targetRam, extraRam, 0, limitRam));
             var facts = Enumerable.Range(1, targets).Select(i => (IFact)new TargetRegistered(new TargetId(i), $"/t{i}",
@@ -425,7 +447,7 @@ public sealed class DispatchTests
 
         /// <summary>El disco ayuda con esos ficheros: los tiene bajo su nombre.</summary>
         public Task HelpAsync(string volume, string disk, params string[] files) => SendAsync(new ReaderChanged(volume, false, 1, [disk]),
-            new HelperHas(volume, disk, files.ToDictionary(f => f, f => new Copy.Features.Planning.SourceFile($"/{disk}{f}", 20 * MB, default, disk))));
+            new HelperHas(volume, disk, files.ToDictionary(f => f, f => new Copy.Features.Planning.SourceFile($"/{disk}{f}", 20 * _mb, default, disk))));
 
         public Task PauseReaderAsync(string volume, bool paused) => SendAsync(new ReaderChanged(volume, paused, 1, []));
 
@@ -463,8 +485,16 @@ public sealed class DispatchTests
         {
             _barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // SharedReadDone es un comando del reparto: se manda tal cual; lo demás son hechos.
-            if (facts is [ReadDoneFact done]) { _rig.Post(new SharedReadDone(done.Read, done.Failed)); _rig.Post(new Emit([])); }
-            else _rig.Post(new Emit(facts));
+            if (facts is [ReadDoneFact done])
+            {
+                _rig.Post(new SharedReadDone(done.Read, done.Failed));
+                _rig.Post(new Emit([]));
+            }
+            else
+            {
+                _rig.Post(new Emit(facts));
+            }
+
             await _barrier.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
 

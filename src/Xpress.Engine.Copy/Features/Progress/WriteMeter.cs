@@ -8,16 +8,16 @@ namespace Xpress.Engine.Copy.Features.Progress;
 internal interface IWriteCounts
 {
     /// <summary>En un destino, en todo el motor.</summary>
-    long Of(TargetId target);
+    public long Of(TargetId target);
 
     /// <summary>De un fichero en curso.</summary>
-    long Of(TransferId transfer);
+    public long Of(TransferId transfer);
 
     /// <summary>Desde cuándo se espera a que un destino conteste. Null si no se le está pidiendo nada.</summary>
-    DateTimeOffset? AskedAt(TargetId target);
+    public DateTimeOffset? AskedAt(TargetId target);
 
     /// <summary>Un fichero ya no está en curso.</summary>
-    void Forget(TransferId transfer);
+    public void Forget(TransferId transfer);
 }
 
 /// <summary>

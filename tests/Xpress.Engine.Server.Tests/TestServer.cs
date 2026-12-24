@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -29,10 +28,11 @@ internal sealed class TestServer : IAsyncDisposable
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
     /// <param name="data">Su carpeta de datos, para arrancar otro con lo que dejó este. Sin ella, una suya.</param>
     /// <param name="devices">Los que hay conectados. Sin ellos, ninguno: nunca los del equipo.</param>
-    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null, DeviceSource? devices = null, string? pipe = null)
+    /// <param name="tools">Dónde está FFmpeg. Sin ella, no hay: tampoco el del equipo.</param>
+    public static async Task<TestServer> StartAsync(Action<WebApplication>? before = null, string? data = null, DeviceSource? devices = null, string? pipe = null, string? tools = null)
     {
         var own = data is null ? new TempDir("data") : null;
-        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source, new IPEndPoint(IPAddress.Loopback, 0), pipe));
+        var app = ServerApp.Build(new ServerOptions(Port: 0, data ?? own!.Path, devices ?? new FakeDevices().Source, pipe, ToolsFolder: tools ?? (data ?? own!.Path)));
         before?.Invoke(app);
         await app.StartAsync(TestContext.Current.CancellationToken);
         var server = new TestServer(app, own);
@@ -73,14 +73,23 @@ internal sealed class TestServer : IAsyncDisposable
     public async IAsyncEnumerable<JsonNode> WatchAsync([EnumeratorCancellation] CancellationToken cancel = default)
     {
         await using var stream = await _http.GetStreamAsync("copy/live", cancel);
-        await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancel)) yield return JsonNode.Parse(item.Data)!;
+        await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancel))
+        {
+            yield return JsonNode.Parse(item.Data)!;
+        }
     }
 
     /// <summary>Espera a que una copia acabe y devuelve lo último que se dijo de ella.</summary>
     public async Task<JsonNode> FinishedAsync(long copy)
     {
         for (var limit = DateTime.UtcNow.AddSeconds(30); DateTime.UtcNow < limit; await Task.Delay(20))
-            if ((await GetAsync($"copy/copies/{copy}")).Body is { } now && now["result"] is not null) return now;
+        {
+            if ((await GetAsync($"copy/copies/{copy}")).Body is { } now && now["result"] is not null)
+            {
+                return now;
+            }
+        }
+
         throw new TimeoutException();
     }
 
@@ -89,7 +98,13 @@ internal sealed class TestServer : IAsyncDisposable
     {
         Assert.Equal(200, started.Status);
         for (var limit = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < limit; await Task.Delay(20, TestContext.Current.CancellationToken))
-            if ((await GetAsync($"copy/operations/{started.Body!["operation"]}")).Body is { } now && now["result"] is not null) return now;
+        {
+            if ((await GetAsync($"copy/operations/{started.Body!["operation"]}")).Body is { } now && now["result"] is not null)
+            {
+                return now;
+            }
+        }
+
         throw new TimeoutException();
     }
 

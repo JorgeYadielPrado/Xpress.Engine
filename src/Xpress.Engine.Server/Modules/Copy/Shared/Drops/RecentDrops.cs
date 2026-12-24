@@ -20,7 +20,7 @@ internal sealed record RecentTarget(string Name, string? Device = null);
 /// <summary>Las últimas tiradas, primero la más nueva. Lo mismo tirado otra vez sube arriba en vez de repetirse.</summary>
 internal sealed class RecentDrops(CopyFolders folders, IOptions<JsonOptions> json, CopyEngine engine, SeenDevices devices, ILogger<RecentDrops> log)
 {
-    private const int Most = 50;
+    private const int _most = 50;
 
     private readonly JsonStore<List<RecentDrop>> _all = new(folders.Recent, json.Value.SerializerOptions, saved => saved ?? []);
 
@@ -33,7 +33,10 @@ internal sealed class RecentDrops(CopyFolders folders, IOptions<JsonOptions> jso
             .Select(t => new RecentTarget(t.Alias ?? DeviceLabels.NameIn(t.Labels, t.Root), devices.At(t.Root)?.Info.Id)).ToList();
         var recent = new RecentDrop(
             Guid.NewGuid().ToString("N"), DateTime.UtcNow, drop.Paths, targets, drop.Mode, drop.OnlyFiles, drop.Move is not null, drop.Structure, drop.CustomFolder, drop.Into);
-        try { await _all.ChangeAsync(all => [recent, .. all.Where(r => !Same(r, recent)).Take(Most - 1)]); }
+        try
+        {
+            await _all.ChangeAsync(all => [recent, .. all.Where(r => !Same(r, recent)).Take(_most - 1)]);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning(e, "Recent"); }
     }
 

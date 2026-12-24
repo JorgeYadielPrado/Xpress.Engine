@@ -5,9 +5,11 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="DeviceNotTarget" xml:space="preserve"><value>That device is not a target.</value></data>
   <data name="InvalidRequest" xml:space="preserve"><value>The request is not valid.</value></data>
   <data name="FieldMissing" xml:space="preserve"><value>Missing.</value></data>
   <data name="FieldInvalid" xml:space="preserve"><value>Not valid.</value></data>
+  <data name="NoteTooLong" xml:space="preserve"><value>The note is too long: {0} characters at most.</value></data>
   <data name="RouteNotFound" xml:space="preserve"><value>That route does not exist.</value></data>
   <data name="MethodNotAllowed" xml:space="preserve"><value>That route does not accept that method.</value></data>
   <data name="CopyNotFound" xml:space="preserve"><value>That copy does not exist.</value></data>
@@ -24,6 +26,7 @@
   <data name="ThisMac" xml:space="preserve"><value>This Mac</value></data>
   <data name="DeleteNotAllowed" xml:space="preserve"><value>Deleting is not allowed: turn it on in Devices.</value></data>
   <data name="FolderNotRemembered" xml:space="preserve"><value>Nothing is known about that folder yet.</value></data>
+  <data name="MoveNotAllowed" xml:space="preserve"><value>Moving what is on it is not allowed, only copying: turn it on in Devices.</value></data>
   <data name="OperationNotEnded" xml:space="preserve"><value>That operation has not ended.</value></data>
   <data name="OperationNotFound" xml:space="preserve"><value>There is no such operation.</value></data>
   <data name="AccessDenied" xml:space="preserve"><value>The system does not allow it.</value></data>
@@ -47,7 +50,9 @@
   <data name="ConsoleListening" xml:space="preserve"><value>xpress-engine-server listening on http://127.0.0.1:{0}</value></data>
   <data name="ConsoleStopTimeout" xml:space="preserve"><value>xpress-engine-server: shutdown did not finish in time; exiting anyway.</value></data>
   <data name="PathNotFound" xml:space="preserve"><value>It does not exist, or it cannot be opened from here.</value></data>
-  <data name="ClientPageAddressUnknown" xml:space="preserve"><value>This computer does not have that address.</value></data>
-  <data name="ClientPageNotOpen" xml:space="preserve"><value>Port {0} could not be opened: another program may be using it.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Something unexpected went wrong.</value></data>
+  <data name="PlaceNotFolder" xml:space="preserve"><value>There is no folder that can be read there.</value></data>
+  <data name="PlaceNotFound" xml:space="preserve"><value>That place is no longer in the index.</value></data>
+  <data name="PlaceOverlaps" xml:space="preserve"><value>It is already indexed, inside {0} or around it.</value></data>
+  <data name="SearchEmpty" xml:space="preserve"><value>Nothing to search for.</value></data>
 </root>

@@ -18,7 +18,10 @@ internal sealed class SharedReadWorker(PipelineContext io, BlockPool pool, Func<
         // Cada carril se encadena ya (en el hilo del coordinador), en el orden en que se repartió.
         var lanes = read.Lanes.Select(spec => new Lane(spec, io.Chains.Of(spec.Target), io.Tokens.Open(spec.Id, spec.Target))).ToList();
         foreach (var lane in lanes)
+        {
             io.Chains.Then(lane.Spec.Target, () => _writing.RunAsync(lane, read.Source, read.Length, bytes => io.Inbox.Post(new LaneWrote(lane.Spec.Id, bytes))));
+        }
+
         io.Chains.Track(ReadAsync(read, lanes));
     });
 

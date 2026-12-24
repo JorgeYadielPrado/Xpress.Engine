@@ -17,7 +17,11 @@ internal sealed class RefreshTarget : IEndpoint
     private static async Task<Result<Response>> HandleAsync(int id, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         var there = await target.Data.RefreshAsync();
         return new Response(there.Files, there.Bytes);
     }

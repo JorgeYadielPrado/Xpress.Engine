@@ -18,7 +18,7 @@ namespace Xpress.Engine.Copy.Features.Session;
 internal sealed class SessionFeature(EngineTimings timings, bool journal)
 {
     // Guardar nunca ocupa más de una décima parte del tiempo.
-    private const int Spacing = 10;
+    private const int _spacing = 10;
 
     private bool _dirty;
     private bool _busy;       // esperando el margen o guardando
@@ -30,21 +30,35 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
         routes.Request<CollectSession, SessionDraft>((r, turn) =>
         {
             _closed |= r.Closing;
-            if (r.ToSave) _dirty = false;
+            if (r.ToSave)
+            {
+                _dirty = false;
+            }
+
             var draft = new SessionDraft();
             turn.Publish(new Collecting(draft));
             return draft;
         });
         routes.Command<SaveDue>((_, turn) =>
         {
-            if (!_closed) turn.Run(new SaveSession());
+            if (!_closed)
+            {
+                turn.Run(new SaveSession());
+            }
         });
         routes.Command<SessionSaved>((saved, turn) =>
         {
             _busy = false;
             _took = saved.Took;
-            if (!saved.Saved) _dirty = true;
-            if (_dirty) Changed(turn);
+            if (!saved.Saved)
+            {
+                _dirty = true;
+            }
+
+            if (_dirty)
+            {
+                Changed(turn);
+            }
         });
 
         On<PathsToPlan>(routes);
@@ -73,8 +87,12 @@ internal sealed class SessionFeature(EngineTimings timings, bool journal)
     private void Changed(Turn turn)
     {
         _dirty = true;
-        if (!journal || _busy || _closed) return;
+        if (!journal || _busy || _closed)
+        {
+            return;
+        }
+
         _busy = true;
-        turn.After(_took * Spacing > timings.JournalDelay ? _took * Spacing : timings.JournalDelay, new SaveDue());
+        turn.After(_took * _spacing > timings.JournalDelay ? _took * _spacing : timings.JournalDelay, new SaveDue());
     }
 }

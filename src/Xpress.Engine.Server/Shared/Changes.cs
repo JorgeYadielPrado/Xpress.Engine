@@ -43,8 +43,19 @@ internal sealed class Changes<T> : IBindableFromHttpContext<Changes<T>>, IEndpoi
     private static void Merge(JsonObject data, JsonObject changes)
     {
         foreach (var (name, value) in changes)
-            if (value is null) data.Remove(name);
-            else if (value is JsonObject inner && data[name] is JsonObject current) Merge(current, inner);
-            else data[name] = value.DeepClone();
+        {
+            if (value is null)
+            {
+                data.Remove(name);
+            }
+            else if (value is JsonObject inner && data[name] is JsonObject current)
+            {
+                Merge(current, inner);
+            }
+            else
+            {
+                data[name] = value.DeepClone();
+            }
+        }
     }
 }

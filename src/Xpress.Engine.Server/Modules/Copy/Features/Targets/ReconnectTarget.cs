@@ -16,7 +16,11 @@ internal sealed class ReconnectTarget : IEndpoint
     private static async Task<Result> HandleAsync(int id, Request request, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         await target.Data.ReconnectAsync(request.Path);
         return Result.Done;
     }

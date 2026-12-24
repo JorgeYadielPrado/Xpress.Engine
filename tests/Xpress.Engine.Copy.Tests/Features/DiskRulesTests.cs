@@ -41,9 +41,17 @@ public sealed class DiskRulesTests
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Se hace con permisos de Unix");
         using var dir = new TempDir();
         var root = Directory.CreateDirectory(Path.Combine(dir.Path, "root")).FullName;
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(root, UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(root, UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
         Assert.True(Disks.Presence.Responds(root));
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
         Assert.False(Disks.Presence.Responds(Path.Combine(dir.Path, "no está")));
     }
 }

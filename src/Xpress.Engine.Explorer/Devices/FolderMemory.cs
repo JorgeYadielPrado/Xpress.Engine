@@ -31,14 +31,25 @@ internal sealed class FolderMemory(string root, int maxFolders)
 
         public void Remove(string path)
         {
-            if (ByName().Remove(FilePath.Name(path))) _inside = null;
+            if (ByName().Remove(FilePath.Name(path)))
+            {
+                _inside = null;
+            }
         }
 
         private Dictionary<string, Item> ByName()
         {
-            if (_byName is not null) return _byName;
+            if (_byName is not null)
+            {
+                return _byName;
+            }
+
             _byName = new Dictionary<string, Item>(items.Count, Paths.Comparer);
-            foreach (var item in items) _byName[FilePath.Name(item.Path)] = item;
+            foreach (var item in items)
+            {
+                _byName[FilePath.Name(item.Path)] = item;
+            }
+
             return _byName;
         }
     }
@@ -56,12 +67,33 @@ internal sealed class FolderMemory(string root, int maxFolders)
     private readonly List<Reading> _reading = [];
     private bool _forgotSome;
 
-    public int Count { get { lock (_sync) return _folders.Count; } }
+    public int Count
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _folders.Count;
+            }
+        }
+    }
 
-    public bool Knows(string folder) { lock (_sync) return _folders.ContainsKey(folder); }
+    public bool Knows(string folder)
+    {
+        lock (_sync)
+        {
+            return _folders.ContainsKey(folder);
+        }
+    }
 
     /// <summary>Lo que tiene una carpeta. Null si no se sabe.</summary>
-    public IReadOnlyList<Item>? Find(string folder) { lock (_sync) return _folders.TryGetValue(folder, out var known) ? [.. known.Items] : null; }
+    public IReadOnlyList<Item>? Find(string folder)
+    {
+        lock (_sync)
+        {
+            return _folders.TryGetValue(folder, out var known) ? [.. known.Items] : null;
+        }
+    }
 
     /// <summary>Lo que hay en una ruta: contesta si se sabe, y null si se sabe que no hay nada.</summary>
     public bool TryLook(string path, out Item? item)
@@ -69,7 +101,11 @@ internal sealed class FolderMemory(string root, int maxFolders)
         item = null;
         lock (_sync)
         {
-            if (FilePath.Parent(path) is not { } parent || !_folders.TryGetValue(parent, out var folder)) return false;
+            if (FilePath.Parent(path) is not { } parent || !_folders.TryGetValue(parent, out var folder))
+            {
+                return false;
+            }
+
             item = folder.Find(path);
             return true;
         }
@@ -79,13 +115,32 @@ internal sealed class FolderMemory(string root, int maxFolders)
     public List<Item> FilesAt(string path)
     {
         List<Item> files = [];
-        if (!TryLook(path, out var item) || item is not { } known) return files;
-        if (!known.IsFolder) return [known];
+        if (!TryLook(path, out var item) || item is not { } known)
+        {
+            return files;
+        }
+
+        if (!known.IsFolder)
+        {
+            return [known];
+        }
+
         var open = new Stack<string>([path]);
         while (open.TryPop(out var folder))
+        {
             foreach (var inside in Find(folder) ?? [])
-                if (!inside.IsFolder) files.Add(inside);
-                else if (!inside.IsLink) open.Push(inside.Path);
+            {
+                if (!inside.IsFolder)
+                {
+                    files.Add(inside);
+                }
+                else if (!inside.IsLink)
+                {
+                    open.Push(inside.Path);
+                }
+            }
+        }
+
         return files;
     }
 
@@ -94,7 +149,10 @@ internal sealed class FolderMemory(string root, int maxFolders)
     /// </summary>
     public (int? Items, long? Size) SizeOf(string folder)
     {
-        lock (_sync) return _folders.TryGetValue(folder, out var known) ? (known.Items.Count, Sum(known)) : (null, null);
+        lock (_sync)
+        {
+            return _folders.TryGetValue(folder, out var known) ? (known.Items.Count, Sum(known)) : (null, null);
+        }
     }
 
     private long? Sum(Folder folder)
@@ -102,7 +160,11 @@ internal sealed class FolderMemory(string root, int maxFolders)
         var (total, folders) = folder.Inside;
         foreach (var path in folders)
         {
-            if (!_folders.TryGetValue(path, out var inside) || Sum(inside) is not { } size) return null;
+            if (!_folders.TryGetValue(path, out var inside) || Sum(inside) is not { } size)
+            {
+                return null;
+            }
+
             total += size;
         }
         return total;
@@ -111,7 +173,11 @@ internal sealed class FolderMemory(string root, int maxFolders)
     public Reading Begin(string folder)
     {
         var reading = new Reading(folder);
-        lock (_sync) _reading.Add(reading);
+        lock (_sync)
+        {
+            _reading.Add(reading);
+        }
+
         return reading;
     }
 
@@ -121,13 +187,25 @@ internal sealed class FolderMemory(string root, int maxFolders)
         lock (_sync)
         {
             _reading.Remove(reading);
-            if (items is null) Drop(reading.Folder);
-            else if (!reading.IsOld) Keep(reading.Folder, items);
+            if (items is null)
+            {
+                Drop(reading.Folder);
+            }
+            else if (!reading.IsOld)
+            {
+                Keep(reading.Folder, items);
+            }
         }
     }
 
     /// <summary>No se pudo leer: se queda lo que se sabía.</summary>
-    public void Abandon(Reading reading) { lock (_sync) _reading.Remove(reading); }
+    public void Abandon(Reading reading)
+    {
+        lock (_sync)
+        {
+            _reading.Remove(reading);
+        }
+    }
 
     /// <summary>Está ahí. Si no se conocía la carpeta que lo contiene, solo se apunta que en la de más arriba hay una nueva.</summary>
     public void Put(Item item)
@@ -137,9 +215,20 @@ internal sealed class FolderMemory(string root, int maxFolders)
             for (var path = item.Path; FilePath.Parent(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
             {
                 Touch(parent);
-                if (!_folders.TryGetValue(parent, out var folder)) continue;
-                if (path == item.Path) folder.Put(item);
-                else if (folder.Find(path) is null) folder.Put(Item.NewFolder(path));
+                if (!_folders.TryGetValue(parent, out var folder))
+                {
+                    continue;
+                }
+
+                if (path == item.Path)
+                {
+                    folder.Put(item);
+                }
+                else if (folder.Find(path) is null)
+                {
+                    folder.Put(Item.NewFolder(path));
+                }
+
                 return;
             }
         }
@@ -153,7 +242,10 @@ internal sealed class FolderMemory(string root, int maxFolders)
             if (FilePath.Parent(path) is { } parent)
             {
                 Touch(parent);
-                if (_folders.TryGetValue(parent, out var folder)) folder.Remove(path);
+                if (_folders.TryGetValue(parent, out var folder))
+                {
+                    folder.Remove(path);
+                }
             }
             Drop(path);
         }
@@ -164,21 +256,39 @@ internal sealed class FolderMemory(string root, int maxFolders)
     {
         lock (_sync)
         {
-            foreach (var reading in _reading.Where(r => FilePath.IsIn(folder, r.Folder))) reading.IsOld = true;
+            foreach (var reading in _reading.Where(r => FilePath.IsIn(folder, r.Folder)))
+            {
+                reading.IsOld = true;
+            }
+
             return Drop(folder);
         }
     }
 
     private void Touch(string folder)
     {
-        foreach (var reading in _reading) if (Paths.Comparer.Equals(reading.Folder, folder)) reading.IsOld = true;
+        foreach (var reading in _reading)
+        {
+            if (Paths.Comparer.Equals(reading.Folder, folder))
+            {
+                reading.IsOld = true;
+            }
+        }
     }
 
     private void Keep(string path, IReadOnlyList<Item> items)
     {
         // Los parciales van y vienen con cada fichero: recordar uno sería enseñar algo que ya no está.
-        if (items.Any(IsPartial)) items = [.. items.Where(i => !IsPartial(i))];
-        if (_folders.Remove(path, out var before) && before.Age is { } age) _oldest.Remove(age);
+        if (items.Any(IsPartial))
+        {
+            items = [.. items.Where(i => !IsPartial(i))];
+        }
+
+        if (_folders.Remove(path, out var before) && before.Age is { } age)
+        {
+            _oldest.Remove(age);
+        }
+
         _folders[path] = new Folder(items) { Age = Paths.Comparer.Equals(path, root) ? null : _oldest.AddLast(path) };
         while (_folders.Count > maxFolders && _oldest.First is { } old)
         {
@@ -197,23 +307,42 @@ internal sealed class FolderMemory(string root, int maxFolders)
         {
             // Puede faltar una de en medio y quedar las de dentro: hay que mirarlas todas.
             dropped.AddRange(_folders.Keys.Where(f => FilePath.IsIn(path, f)));
-            foreach (var inside in dropped) DropOne(inside);
+            foreach (var inside in dropped)
+            {
+                DropOne(inside);
+            }
+
             return dropped;
         }
         var open = new Stack<string>([path]);
         while (open.TryPop(out var next))
         {
-            if (DropOne(next) is not { } folder) continue;
+            if (DropOne(next) is not { } folder)
+            {
+                continue;
+            }
+
             dropped.Add(next);
-            foreach (var inside in folder.Inside.Folders) open.Push(inside);
+            foreach (var inside in folder.Inside.Folders)
+            {
+                open.Push(inside);
+            }
         }
         return dropped;
     }
 
     private Folder? DropOne(string path)
     {
-        if (!_folders.Remove(path, out var folder)) return null;
-        if (folder.Age is { } age) _oldest.Remove(age);
+        if (!_folders.Remove(path, out var folder))
+        {
+            return null;
+        }
+
+        if (folder.Age is { } age)
+        {
+            _oldest.Remove(age);
+        }
+
         return folder;
     }
 }

@@ -33,11 +33,26 @@ internal sealed class LostSources(TimeSpan probeEvery)
     /// <summary>Algo falló: antes de nada, ¿está su origen? False si no se sabe de dónde se lee.</summary>
     public bool Check(AttemptFailed fact, Turn turn)
     {
-        if (!_volumes.TryGetValue(fact.Transfer.Id, out var volume)) return false;
-        if (!_watches.TryGetValue(volume, out var watch)) _watches[volume] = watch = new SourceWatch();
+        if (!_volumes.TryGetValue(fact.Transfer.Id, out var volume))
+        {
+            return false;
+        }
+
+        if (!_watches.TryGetValue(volume, out var watch))
+        {
+            _watches[volume] = watch = new SourceWatch();
+        }
+
         watch.Held.Add(fact);
-        if (watch.Down) turn.Publish(new WaitingForSource(fact.Transfer));
-        else Probe(volume, watch, turn);
+        if (watch.Down)
+        {
+            turn.Publish(new WaitingForSource(fact.Transfer));
+        }
+        else
+        {
+            Probe(volume, watch, turn);
+        }
+
         return true;
     }
 
@@ -46,24 +61,46 @@ internal sealed class LostSources(TimeSpan probeEvery)
     {
         if (!wanted)
         {
-            if (_wanted.Remove(volume) && !_open.ContainsKey(volume)) Forget(volume, turn);
+            if (_wanted.Remove(volume) && !_open.ContainsKey(volume))
+            {
+                Forget(volume, turn);
+            }
+
             return;
         }
         _wanted.Add(volume);
-        if (!_watches.TryGetValue(volume, out var watch)) _watches[volume] = watch = new SourceWatch();
-        if (watch.Down) return;
+        if (!_watches.TryGetValue(volume, out var watch))
+        {
+            _watches[volume] = watch = new SourceWatch();
+        }
+
+        if (watch.Down)
+        {
+            return;
+        }
+
         GoesAway(volume, watch, turn);
-        if (!watch.Probing) LookLater(volume, turn);
+        if (!watch.Probing)
+        {
+            LookLater(volume, turn);
+        }
     }
 
     public void ProbeAgain(string volume, Turn turn)
     {
-        if (_watches.TryGetValue(volume, out var watch)) Probe(volume, watch, turn);
+        if (_watches.TryGetValue(volume, out var watch))
+        {
+            Probe(volume, watch, turn);
+        }
     }
 
     private static void Probe(string volume, SourceWatch watch, Turn turn)
     {
-        if (watch.Probing) return;
+        if (watch.Probing)
+        {
+            return;
+        }
+
         watch.Probing = true;
         turn.Run(new ProbeSource(volume));
     }
@@ -74,18 +111,34 @@ internal sealed class LostSources(TimeSpan probeEvery)
     /// </summary>
     public IReadOnlyList<AttemptFailed> Probed(SourceProbed probed, Turn turn)
     {
-        if (!_watches.TryGetValue(probed.Volume, out var watch)) return [];
+        if (!_watches.TryGetValue(probed.Volume, out var watch))
+        {
+            return [];
+        }
+
         watch.Probing = false;
         if (probed.Responds)
         {
             _watches.Remove(probed.Volume);
             _wanted.Remove(probed.Volume);
-            if (!watch.Down) return watch.Held;
+            if (!watch.Down)
+            {
+                return watch.Held;
+            }
+
             turn.Publish(new SourceAway(probed.Volume, IsAway: false));
-            foreach (var fact in watch.Held) turn.Publish(new RetryReady(fact.Transfer.Id));
+            foreach (var fact in watch.Held)
+            {
+                turn.Publish(new RetryReady(fact.Transfer.Id));
+            }
+
             return [];
         }
-        if (!watch.Down) GoesAway(probed.Volume, watch, turn);
+        if (!watch.Down)
+        {
+            GoesAway(probed.Volume, watch, turn);
+        }
+
         LookLater(probed.Volume, turn);
         return [];
     }
@@ -94,7 +147,10 @@ internal sealed class LostSources(TimeSpan probeEvery)
     {
         watch.Down = true;
         turn.Publish(new SourceAway(volume, IsAway: true));
-        foreach (var fact in watch.Held) turn.Publish(new WaitingForSource(fact.Transfer));
+        foreach (var fact in watch.Held)
+        {
+            turn.Publish(new WaitingForSource(fact.Transfer));
+        }
     }
 
     private void LookLater(string volume, Turn turn) => turn.After(probeEvery, new ProbeSourceDue(volume), new ProbeKey(volume));
@@ -102,22 +158,48 @@ internal sealed class LostSources(TimeSpan probeEvery)
     /// <summary>Terminó, o se lee ya de otro sitio. Contesta si esperaba a su origen.</summary>
     public bool Leave(TransferId id, Turn turn)
     {
-        if (!_volumes.Remove(id, out var volume)) return false;
+        if (!_volumes.Remove(id, out var volume))
+        {
+            return false;
+        }
+
         var left = _open[volume] - 1;
-        if (left > 0) _open[volume] = left;
-        else _open.Remove(volume);
-        if (!_watches.TryGetValue(volume, out var watch)) return false;
+        if (left > 0)
+        {
+            _open[volume] = left;
+        }
+        else
+        {
+            _open.Remove(volume);
+        }
+
+        if (!_watches.TryGetValue(volume, out var watch))
+        {
+            return false;
+        }
+
         var waited = watch.Held.RemoveAll(f => f.Transfer.Id == id) > 0;
-        if (left <= 0 && !_wanted.Contains(volume)) Forget(volume, turn);
+        if (left <= 0 && !_wanted.Contains(volume))
+        {
+            Forget(volume, turn);
+        }
+
         return waited;
     }
 
     /// <summary>Ya nadie quiere nada de él: se deja de mirar. Lo que se tire después lo intentará de nuevas.</summary>
     private void Forget(string volume, Turn turn)
     {
-        if (!_watches.Remove(volume, out var watch)) return;
+        if (!_watches.Remove(volume, out var watch))
+        {
+            return;
+        }
+
         turn.CancelTimer(new ProbeKey(volume));
-        if (watch.Down) turn.Publish(new SourceAway(volume, IsAway: false, Forgotten: true));
+        if (watch.Down)
+        {
+            turn.Publish(new SourceAway(volume, IsAway: false, Forgotten: true));
+        }
     }
 
     /// <summary>La clave de la próxima sonda de un origen que no está.</summary>

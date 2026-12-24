@@ -29,7 +29,9 @@ internal sealed class PlanningWorker(ProbeKit kit, SourceScanner scanner, int? b
         try
         {
             await foreach (var scan in _queue.Reader.ReadAllAsync(closing).ConfigureAwait(false))
+            {
                 await RunAsync(scan).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (closing.IsCancellationRequested)
         {
@@ -61,7 +63,11 @@ internal sealed class PlanningWorker(ProbeKit kit, SourceScanner scanner, int? b
             }
             failures.AddRange(progress.Failures);
             folders.AddRange(progress.Folders);
-            if (answered) break;
+            if (answered)
+            {
+                break;
+            }
+
             files.AddRange(SourceScanner.Take(progress));
             before = [.. before, .. progress.SeenHere];
             left = Without(left, progress, failures);
@@ -85,7 +91,11 @@ internal sealed class PlanningWorker(ProbeKit kit, SourceScanner scanner, int? b
             }
             catch (TimeoutException)
             {
-                if (progress.Beats != before) continue;   // tarda, pero avanza
+                if (progress.Beats != before)
+                {
+                    continue;   // tarda, pero avanza
+                }
+
                 await quit.CancelAsync().ConfigureAwait(false);
                 progress.Stopped?.Dispose();   // no va a soltarlos él
                 kit.Abandoned.Track(running);
@@ -106,7 +116,10 @@ internal sealed class PlanningWorker(ProbeKit kit, SourceScanner scanner, int? b
         List<string> paths = [.. scan.Paths.Where(p => !done.Contains(p))];
         List<FixedFile> items = [.. (scan.Fixed ?? []).Where(f => !done.Contains(f.Source))];
         if (progress.Asking is ScanTarget hung)
+        {
             return scan with { Paths = paths, Fixed = items, Targets = [.. scan.Targets.Select(t => t.Id == hung.Id ? t with { Online = false } : t)] };
+        }
+
         var volume = scanner.VolumeOf(progress.Path!);
         bool Hangs(string path) => Paths.Comparer.Equals(path, progress.Path) || Paths.Comparer.Equals(scanner.VolumeOf(path), volume);
         failures.AddRange(paths.Concat(items.Select(f => f.Source)).Where(Hangs)

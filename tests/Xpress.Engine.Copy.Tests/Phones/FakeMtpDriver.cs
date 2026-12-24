@@ -66,13 +66,22 @@ internal sealed class FakeMtpDriver : ITargetDriver
     {
         get
         {
-            lock (_sync) return _objects.Where(o => o.Key != Paths.SessionMarker).ToDictionary(o => o.Key, o => o.Value.Data, StringComparer.OrdinalIgnoreCase);
+            lock (_sync)
+            {
+                return _objects.Where(o => o.Key != Paths.SessionMarker).ToDictionary(o => o.Key, o => o.Value.Data, StringComparer.OrdinalIgnoreCase);
+            }
         }
     }
 
     public bool HasMarker
     {
-        get { lock (_sync) return _objects.ContainsKey(Paths.SessionMarker); }
+        get
+        {
+            lock (_sync)
+            {
+                return _objects.ContainsKey(Paths.SessionMarker);
+            }
+        }
     }
 
     /// <summary>Quita el cable: lo que se estaba subiendo falla y su parcial queda a medias en el teléfono.</summary>
@@ -120,7 +129,11 @@ internal sealed class FakeMtpDriver : ITargetDriver
     public bool RootExists()
     {
         Task wait;
-        lock (_sync) wait = _hung ? _unhung.Task : Task.CompletedTask;
+        lock (_sync)
+        {
+            wait = _hung ? _unhung.Task : Task.CompletedTask;
+        }
+
         wait.Wait(TimeSpan.FromSeconds(30));
         return _plugged && !_hung;
     }
@@ -129,25 +142,37 @@ internal sealed class FakeMtpDriver : ITargetDriver
 
     public long? FreeSpace()
     {
-        lock (_sync) return _capacity - _objects.Values.Sum(o => (long)o.Data.Length);
+        lock (_sync)
+        {
+            return _capacity - _objects.Values.Sum(o => (long)o.Data.Length);
+        }
     }
 
     public IReadOnlyList<DriverFile?> Stat(IReadOnlyList<string> paths)
     {
         EnsurePlugged();
         lock (_sync)
+        {
             return [.. paths.Select(p => Lost?.Invoke(Check(p)) != true && _objects.TryGetValue(Check(p), out var o) ? new DriverFile(o.Data.Length, o.Date) : (DriverFile?)null)];
+        }
     }
 
     public IDriverPart Start(DriverWrite write, Action<string> left)
     {
         EnsurePlugged();
         if (Volatile.Read(ref GoneOnOpen) > 0 && Interlocked.Decrement(ref GoneOnOpen) >= 0)
+        {
             throw new ReasonException(ReasonCode.TargetDisconnected);
+        }
+
         var partial = PartNames.Fixed(Check(write.Path));
         lock (_sync)
         {
-            if (_open is not null) Violations.Add($"Dos subidas a la vez: {_open.Path} y {partial}");
+            if (_open is not null)
+            {
+                Violations.Add($"Dos subidas a la vez: {_open.Path} y {partial}");
+            }
+
             _objects.Remove(partial);   // el de un intento anterior se reemplaza
             var upload = new Upload(this, Check(write.Path), partial, write);
             _open = upload;
@@ -157,8 +182,16 @@ internal sealed class FakeMtpDriver : ITargetDriver
 
     public bool DeletePart(string path)
     {
-        if (!RootExists()) return false;
-        lock (_sync) _objects.Remove(Check(path));
+        if (!RootExists())
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            _objects.Remove(Check(path));
+        }
+
         return true;
     }
 
@@ -168,17 +201,31 @@ internal sealed class FakeMtpDriver : ITargetDriver
     public bool TryReadMarker(out Guid? marker)
     {
         marker = null;
-        if (RootExists() && MarkerBusy) return false;
-        if (!RootExists()) return true;
+        if (RootExists() && MarkerBusy)
+        {
+            return false;
+        }
+
+        if (!RootExists())
+        {
+            return true;
+        }
+
         lock (_sync)
+        {
             marker = _objects.TryGetValue(Paths.SessionMarker, out var o) && Guid.TryParse(System.Text.Encoding.UTF8.GetString(o.Data), out var id) ? id : null;
+        }
+
         return true;
     }
 
     public void WriteMarker(Guid sessionId)
     {
         EnsurePlugged();
-        lock (_sync) _objects[Paths.SessionMarker] = new MtpObject(_nextId++, System.Text.Encoding.UTF8.GetBytes(sessionId.ToString("D")), DateTime.UtcNow);
+        lock (_sync)
+        {
+            _objects[Paths.SessionMarker] = new MtpObject(_nextId++, System.Text.Encoding.UTF8.GetBytes(sessionId.ToString("D")), DateTime.UtcNow);
+        }
     }
 
     // ───────── por dentro ─────────
@@ -192,21 +239,33 @@ internal sealed class FakeMtpDriver : ITargetDriver
 
     private void EnsurePlugged()
     {
-        if (!_plugged) throw new IOException("MTP: el dispositivo no está conectado.");
+        if (!_plugged)
+        {
+            throw new IOException("MTP: el dispositivo no está conectado.");
+        }
     }
 
     /// <summary>Las rutas llegan relativas y con «/»: nunca absolutas, con «\» ni con «..».</summary>
     private string Check(string path)
     {
         if (Path.IsPathRooted(path) || path.Contains('\\') || path.Split('/').Contains(".."))
-            lock (_sync) Violations.Add($"Ruta no válida para el driver: {path}");
+        {
+            lock (_sync)
+            {
+                Violations.Add($"Ruta no válida para el driver: {path}");
+            }
+        }
+
         return path;
     }
 
     private async Task WaitWhileHungAsync(CancellationToken ct)
     {
         Task wait;
-        lock (_sync) wait = _hung ? _unhung.Task : Task.CompletedTask;
+        lock (_sync)
+        {
+            wait = _hung ? _unhung.Task : Task.CompletedTask;
+        }
         // Colgado: no vuelve hasta que se cancela (o el teléfono contesta otra vez).
         await wait.WaitAsync(ct).ConfigureAwait(false);
     }
@@ -229,10 +288,26 @@ internal sealed class FakeMtpDriver : ITargetDriver
             await Task.Yield();   // como un cable: nunca termina en el mismo hilo
             lock (device._sync)
             {
-                if (Lost || !device._plugged) throw new IOException("MTP: el dispositivo no está conectado.");
-                if (_closed) { device.Violations.Add($"Escritura en una subida cerrada: {partial}"); return; }
-                if (offset != Data.Length) device.Violations.Add($"Escritura fuera de orden en {partial}: {offset} tras {Data.Length}");
-                if (Data.Length + data.Length > write.Length) device.Violations.Add($"Más datos de los declarados en {partial}");
+                if (Lost || !device._plugged)
+                {
+                    throw new IOException("MTP: el dispositivo no está conectado.");
+                }
+
+                if (_closed)
+                {
+                    device.Violations.Add($"Escritura en una subida cerrada: {partial}");
+                    return;
+                }
+                if (offset != Data.Length)
+                {
+                    device.Violations.Add($"Escritura fuera de orden en {partial}: {offset} tras {Data.Length}");
+                }
+
+                if (Data.Length + data.Length > write.Length)
+                {
+                    device.Violations.Add($"Más datos de los declarados en {partial}");
+                }
+
                 Data.Write(data.Span);
             }
         }
@@ -242,7 +317,11 @@ internal sealed class FakeMtpDriver : ITargetDriver
             await device.WaitWhileHungAsync(CancellationToken.None).ConfigureAwait(false);
             lock (device._sync)
             {
-                if (Lost || !device._plugged) throw new IOException("MTP: el dispositivo no está conectado.");
+                if (Lost || !device._plugged)
+                {
+                    throw new IOException("MTP: el dispositivo no está conectado.");
+                }
+
                 Close();
                 if (Data.Length != write.Length)
                 {
@@ -257,7 +336,10 @@ internal sealed class FakeMtpDriver : ITargetDriver
                 var renamed = device._objects[partial] with { Id = device._nextId++ };
                 device._objects.Remove(partial);
                 device._objects[final] = renamed;
-                if (renamed.Id != id) device.IdChanges++;
+                if (renamed.Id != id)
+                {
+                    device.IdChanges++;
+                }
             }
         }
 
@@ -265,8 +347,16 @@ internal sealed class FakeMtpDriver : ITargetDriver
         {
             lock (device._sync)
             {
-                if (Lost || !device._plugged) return ValueTask.FromResult(false);   // se borrará al volver
-                if (!_closed) device.Reverts++;   // Revert: el teléfono descarta el objeto
+                if (Lost || !device._plugged)
+                {
+                    return ValueTask.FromResult(false);   // se borrará al volver
+                }
+
+                if (!_closed)
+                {
+                    device.Reverts++;   // Revert: el teléfono descarta el objeto
+                }
+
                 Close();
                 device._objects.Remove(partial);
                 return ValueTask.FromResult(true);
@@ -276,7 +366,10 @@ internal sealed class FakeMtpDriver : ITargetDriver
         private void Close()
         {
             _closed = true;
-            if (ReferenceEquals(device._open, this)) device._open = null;
+            if (ReferenceEquals(device._open, this))
+            {
+                device._open = null;
+            }
         }
     }
 }

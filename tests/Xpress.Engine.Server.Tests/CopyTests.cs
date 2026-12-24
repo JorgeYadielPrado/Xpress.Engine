@@ -36,7 +36,12 @@ public sealed class CopyTests
         var target = await server.AddTargetAsync(dst.Path);
         var copy = (await server.PostAsync("copy/copies", new
         {
-            paths = new[] { file }, targets = new[] { target }, structure = "customFolder", customFolder = "Hoy", into = "Cliente", move = "delete",
+            paths = new[] { file },
+            targets = new[] { target },
+            structure = "customFolder",
+            customFolder = "Hoy",
+            into = "Cliente",
+            move = "delete",
         })).Body!;
         await server.FinishedAsync((long)copy["id"]!);
         Assert.Equal(["Cliente/Hoy/Serie/1.bin"], Assertions.Files(dst.Path));
@@ -107,7 +112,11 @@ public sealed class CopyTests
         await server.PostAsync("copy/pause");
         var copy = (long)(await server.PostAsync("copy/copies", new { paths = new[] { src.File("1.bin", 10), src.File("2.bin", 20) }, targets = new[] { target } })).Body!["id"]!;
         System.Text.Json.Nodes.JsonArray work;
-        while ((work = (await server.GetAsync($"copy/targets/{target}/work")).Body!.AsArray()).Count < 2) await Task.Delay(10, TestContext.Current.CancellationToken);
+        while ((work = (await server.GetAsync($"copy/targets/{target}/work")).Body!.AsArray()).Count < 2)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         Assert.True((bool)(await server.GetAsync("copy/snapshot")).Body!["isPaused"]!);
         var file = (long)work[0]!["id"]!;
         Assert.True((bool)(await server.DeleteAsync($"copy/files/{file}")).Body!["cancelled"]!);
@@ -130,10 +139,18 @@ public sealed class CopyTests
         var id = (long)(await server.PostAsync("copy/copies", new { paths = new[] { src.File("1.bin", 10) }, targets = new[] { target } })).Body!["id"]!;
         if (wholeTarget)
         {
-            while ((int)(await server.GetAsync("copy/targets")).Body![0]!["files"]!["total"]! == 0) await Task.Delay(10, TestContext.Current.CancellationToken);
+            while ((int)(await server.GetAsync("copy/targets")).Body![0]!["files"]!["total"]! == 0)
+            {
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
             Assert.Equal(200, (await server.PostAsync($"copy/targets/{target}/cancel")).Status);
         }
-        else Assert.Equal(200, (await server.DeleteAsync($"copy/copies/{id}")).Status);
+        else
+        {
+            Assert.Equal(200, (await server.DeleteAsync($"copy/copies/{id}")).Status);
+        }
+
         Assert.Equal(1, (int)(await server.FinishedAsync(id))["result"]!["cancelled"]!);
         Assert.Empty(Assertions.Files(dst.Path));
     }

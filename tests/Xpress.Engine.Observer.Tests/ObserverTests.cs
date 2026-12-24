@@ -6,7 +6,7 @@ namespace Xpress.Engine.Observer.Tests;
 public sealed class ObserverTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(20);
 
     /// <summary>Un observador y todo lo que ha contado.</summary>
     private sealed class Kit : IDisposable
@@ -22,7 +22,10 @@ public sealed class ObserverTests
                 await foreach (var changes in Observer.ReadAsync())
                 {
                     Batches++;
-                    lock (_all) _all.AddRange(changes);
+                    lock (_all)
+                    {
+                        _all.AddRange(changes);
+                    }
                 }
             });
         }
@@ -43,10 +46,17 @@ public sealed class ObserverTests
         /// <summary>Espera a que se cuente algo así.</summary>
         public async Task<Change> SeesAsync(Func<Change, bool> what)
         {
-            var until = DateTime.UtcNow + Limit;
+            var until = DateTime.UtcNow + _limit;
             while (true)
             {
-                lock (_all) if (_all.Find(c => what(c)) is { } seen) return seen;
+                lock (_all)
+                {
+                    if (_all.Find(c => what(c)) is { } seen)
+                    {
+                        return seen;
+                    }
+                }
+
                 Assert.True(DateTime.UtcNow < until, $"No se contó. Se contó: {string.Join(", ", Take())}");
                 await Task.Delay(20, Ct);
             }
@@ -55,7 +65,7 @@ public sealed class ObserverTests
         public void Dispose()
         {
             Observer.Dispose();
-            Assert.True(_reading.Wait(Limit));   // quien lee termina
+            Assert.True(_reading.Wait(_limit));   // quien lee termina
         }
     }
 
@@ -67,7 +77,7 @@ public sealed class ObserverTests
         dir.File("Dentro/x.bin", 10);
         using var kit = new Kit();
         using var watching = kit.Observer.Observe(dir.Path, deep: false);
-        Assert.True(await watching.Started.WaitAsync(Limit, Ct));
+        Assert.True(await watching.Started.WaitAsync(_limit, Ct));
         string At(string name) => Path.Combine(dir.Path, name);
 
         File.WriteAllText(At("b.bin"), "x");
@@ -94,10 +104,14 @@ public sealed class ObserverTests
     public async Task A_whole_disk_tells_what_happens_at_any_depth_and_a_thousand_are_a_few_batches()
     {
         using var dir = new TempDir("dir");
-        for (var i = 0; i < 1_000; i++) dir.File($"a/b/c/{i}.bin", 1);
+        for (var i = 0; i < 1_000; i++)
+        {
+            dir.File($"a/b/c/{i}.bin", 1);
+        }
+
         using var kit = new Kit();
         using var watching = kit.Observer.Observe(dir.Path, deep: true);
-        Assert.True(await watching.Started.WaitAsync(Limit, Ct));
+        Assert.True(await watching.Started.WaitAsync(_limit, Ct));
         Directory.Delete(Path.Combine(dir.Path, "a", "b"), recursive: true);
         await kit.SeesAsync(c => c is { Kind: ChangeKind.Gone } && c.Path == Path.Combine(dir.Path, "a", "b") || c.Kind == ChangeKind.Lost);
         Assert.InRange(kit.Batches, 1, 20);
@@ -111,7 +125,7 @@ public sealed class ObserverTests
         using var kit = new Kit();
         var first = kit.Observer.Observe(one.Path, deep: true);
         using var second = kit.Observer.Observe(other.Path, deep: true);
-        Assert.True(await first.Started.WaitAsync(Limit, Ct) && await second.Started.WaitAsync(Limit, Ct));
+        Assert.True(await first.Started.WaitAsync(_limit, Ct) && await second.Started.WaitAsync(_limit, Ct));
         first.Dispose();
         Assert.False(first.IsListening);
         one.File("a.bin", 1);
@@ -125,7 +139,7 @@ public sealed class ObserverTests
     {
         using var kit = new Kit();
         using var watching = kit.Observer.Observe(Path.Combine(Path.GetTempPath(), $"no-está-{Guid.NewGuid():N}"), deep: true);
-        Assert.False(await watching.Started.WaitAsync(Limit, Ct));
+        Assert.False(await watching.Started.WaitAsync(_limit, Ct));
         Assert.False(watching.IsListening);
     }
 
@@ -142,7 +156,11 @@ public sealed class ObserverTests
             One(ChangeKind.Appeared, "a"), One(ChangeKind.Changed, "a"), One(ChangeKind.Changed, "a"),   // crece: aparece una vez
             One(ChangeKind.Changed, "b"), One(ChangeKind.Gone, "b"),
             One(ChangeKind.Renamed, "c", "a"), One(ChangeKind.Appeared, "a"),   // otro «a»: no es el de antes
-        }) gathered.Add(change);
+        })
+        {
+            gathered.Add(change);
+        }
+
         Assert.Equal([One(ChangeKind.Appeared, "a"), One(ChangeKind.Gone, "b"), One(ChangeKind.Renamed, "c", "a"), One(ChangeKind.Appeared, "a")], gathered.Take());
         Assert.True(gathered.IsEmpty);
     }
@@ -152,7 +170,11 @@ public sealed class ObserverTests
     {
         var gathered = new Gathered(5);
         gathered.Add(One(ChangeKind.Gone, "x", root: "otro"));
-        for (var i = 0; i < 100; i++) gathered.Add(One(ChangeKind.Gone, $"{i}"));
+        for (var i = 0; i < 100; i++)
+        {
+            gathered.Add(One(ChangeKind.Gone, $"{i}"));
+        }
+
         Assert.Equal([One(ChangeKind.Lost, "r"), One(ChangeKind.Gone, "x", root: "otro")], gathered.Take());
         gathered.Add(One(ChangeKind.Gone, "1"));
         Assert.Equal([One(ChangeKind.Gone, "1")], gathered.Take());

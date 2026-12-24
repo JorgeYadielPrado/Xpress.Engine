@@ -10,20 +10,20 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// <summary>Qué errores son definitivos (<see cref="AttemptErrors"/>): se decide por el código, nunca por el dispositivo.</summary>
 public sealed class AttemptErrorsTests
 {
-    private static readonly TransferId Id = new(1);
-    private const int Win = unchecked((int)0x80070000);
+    private static readonly TransferId _id = new(1);
+    private const int _win = unchecked((int)0x80070000);
 
-    private static WriteFailed Of(IIoErrors system, Exception e) => new AttemptErrors(Disks.Everywhere(errors: system)).Of(Id, e, ["/usb/a", "/src/a"], CancellationToken.None);
+    private static WriteFailed Of(IIoErrors system, Exception e) => new AttemptErrors(Disks.Everywhere(errors: system)).Of(_id, e, ["/usb/a", "/src/a"], CancellationToken.None);
 
     private static IIoErrors System(string name) => name switch { "Windows" => new WindowsPlatform(), "Mac" => new MacPlatform(), _ => new LinuxPlatform() };
 
     // Los de cada sistema, desde cualquiera.
     [Theory]
-    [InlineData("Windows", Win | 112, ReasonCode.DiskFull)]
-    [InlineData("Windows", Win | 39, ReasonCode.DiskFull)]
-    [InlineData("Windows", Win | 223, ReasonCode.FileTooLarge)]
-    [InlineData("Windows", Win | 123, ReasonCode.InvalidName)]
-    [InlineData("Windows", Win | 32, null)]     // fichero en uso
+    [InlineData("Windows", _win | 112, ReasonCode.DiskFull)]
+    [InlineData("Windows", _win | 39, ReasonCode.DiskFull)]
+    [InlineData("Windows", _win | 223, ReasonCode.FileTooLarge)]
+    [InlineData("Windows", _win | 123, ReasonCode.InvalidName)]
+    [InlineData("Windows", _win | 32, null)]     // fichero en uso
     [InlineData("Windows", 28, null)]           // un código que no es suyo
     [InlineData("Mac", 28, ReasonCode.DiskFull)]
     [InlineData("Mac", 27, ReasonCode.FileTooLarge)]
@@ -39,7 +39,7 @@ public sealed class AttemptErrorsTests
     }
 
     [Theory]
-    [InlineData("Windows", Win | 64)]
+    [InlineData("Windows", _win | 64)]
     [InlineData("Mac", 50)]
     [InlineData("Linux", 100)]
     public void A_cut_path_is_looked_at_before_spending_an_attempt(string system, int code)

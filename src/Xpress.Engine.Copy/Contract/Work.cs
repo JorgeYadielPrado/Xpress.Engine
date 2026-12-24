@@ -43,4 +43,6 @@ internal sealed record NoRoomItem(TransferId Id, string Path, string Source, lon
 /// <param name="First">Se pidió copiarlo primero.</param>
 /// <param name="Code">Por qué falló, si falló (el texto lo da la interfaz por el código).</param>
 /// <param name="Detail">El mensaje del sistema, si lo hay: con «Other» es lo único que dice qué pasó.</param>
-internal sealed record WorkItem(TransferId Id, string Path, long Length, WorkState State, bool First = false, ReasonCode? Code = null, string? Detail = null);
+/// <param name="Source">El fichero de origen; null si ya estaba en el destino y no se sabe de cuál salió.</param>
+internal sealed record WorkItem(
+    TransferId Id, string Path, long Length, WorkState State, bool First = false, ReasonCode? Code = null, string? Detail = null, string? Source = null);

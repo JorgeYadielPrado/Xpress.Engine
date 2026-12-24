@@ -29,7 +29,11 @@ internal sealed class ExplorerUnderTest(CopyEngine engine, CopyTarget target, st
     public async Task<Task> ThrowAsync(string path, int files)
     {
         var job = engine.Copy([path], [target]);
-        while (await target.WorkCountAsync() < files) await Task.Delay(10);
+        while (await target.WorkCountAsync() < files)
+        {
+            await Task.Delay(10);
+        }
+
         return job.Completion;
     }
 
@@ -68,7 +72,8 @@ internal sealed class ExplorerUnderTest(CopyEngine engine, CopyTarget target, st
         {
             var done = await _explorer.Remove(plans).Completion;
             return new Deleted(done.Files, done.Bytes, [.. done.Failed.Select(f => f.Path)]);
-        });
+        }
+        );
     }
 
     public async ValueTask DisposeAsync()

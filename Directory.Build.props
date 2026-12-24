@@ -5,6 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Reglas de estilo al compilar: con TreatWarningsAsErrors, lo que no las cumple no compila. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <!-- Nada sale como paquete: la única puerta es la API del servidor. -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>

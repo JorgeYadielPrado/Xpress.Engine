@@ -28,15 +28,27 @@ internal sealed class Walker(DeviceTable devices)
             cancel.ThrowIfCancellationRequested();
             var walked = await ReadAsync(next.Path, walk).ConfigureAwait(false);
             yield return walked;
-            if (next.Level >= walk.Levels) continue;
+            if (next.Level >= walk.Levels)
+            {
+                continue;
+            }
+
             foreach (var item in walked.Items ?? [])
-                if (item is { IsFolder: true, IsLink: false } && walk.Enters(item) && devices.Of(item.Path) == device) open.Enqueue((item.Path, next.Level + 1));
+            {
+                if (item is { IsFolder: true, IsLink: false } && walk.Enters(item) && devices.Of(item.Path) == device)
+                {
+                    open.Enqueue((item.Path, next.Level + 1));
+                }
+            }
         }
     }
 
     private static async Task<Walked> ReadAsync(string folder, Walk walk)
     {
-        try { return new Walked(folder, await walk.Read(folder).ConfigureAwait(false)); }
+        try
+        {
+            return new Walked(folder, await walk.Read(folder).ConfigureAwait(false));
+        }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException and not NoAnswerException) { return new Walked(folder, null, e.Message); }
     }
 }

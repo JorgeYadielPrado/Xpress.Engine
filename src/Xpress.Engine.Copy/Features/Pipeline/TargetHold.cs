@@ -20,16 +20,29 @@ internal sealed class TargetHold
     /// <summary>La cierra o la abre. Solo lo llama el hilo del coordinador.</summary>
     public void Set(bool held)
     {
-        if (held == _held) return;
+        if (held == _held)
+        {
+            return;
+        }
+
         _held = held;
-        if (held) _closed = _door.WaitAsync();
+        if (held)
+        {
+            _closed = _door.WaitAsync();
+        }
         else
         {
             var closed = _closed;
             _closed = Task.CompletedTask;
             // Si aún esperaba a entrar, sale en cuanto entre.
-            if (closed.IsCompletedSuccessfully) _door.Release();
-            else closed.ContinueWith(_ => _door.Release(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            if (closed.IsCompletedSuccessfully)
+            {
+                _door.Release();
+            }
+            else
+            {
+                closed.ContinueWith(_ => _door.Release(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
         }
     }
 

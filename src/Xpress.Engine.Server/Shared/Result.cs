@@ -13,7 +13,7 @@ internal sealed record Error([property: JsonIgnore] int Status, string Code, str
 /// <summary>Lo que tiene todo resultado, traiga datos o no.</summary>
 internal interface IResultWithError
 {
-    Error? Error { get; }
+    public Error? Error { get; }
 }
 
 /// <summary>Lo que contesta toda ruta que no devuelve datos: bien, o por qué no.</summary>

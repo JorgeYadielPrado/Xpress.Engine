@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Platforms;
 internal interface IDiskFiles
 {
     /// <summary>Cada cuántos bytes escritos se vuelca al disco mientras se escribe (<see cref="long.MaxValue"/>: solo al final).</summary>
-    long FlushEvery { get; }
+    public long FlushEvery { get; }
 
     /// <summary>
     /// Crea un fichero nuevo para escribirlo entero, en exclusiva y asíncrono. Con <see cref="WriteMode.Unbuffered"/>, posición,
@@ -14,35 +14,35 @@ internal interface IDiskFiles
     /// crearlo o al escribir) un error que reconoce <see cref="IIoErrors.IsUnbufferedRejected"/>.
     /// </summary>
     /// <param name="length">Lo que va a medir.</param>
-    SafeFileHandle Create(string path, long length, WriteMode mode);
+    public SafeFileHandle Create(string path, long length, WriteMode mode);
 
     /// <summary>La alineación de una escritura sin caché: cubre los sectores de 512 B y de 4 KB.</summary>
-    const int Alignment = 4096;
+    public const int Alignment = 4096;
 
     /// <summary>
     /// Copiar un fichero entero ya deja la fecha del origen (Windows). Ponerla otra vez fallaría en uno de solo lectura, que
     /// se copia de solo lectura.
     /// </summary>
-    bool CopyKeepsDate => false;
+    public bool CopyKeepsDate => false;
 
     /// <summary>Asegura en el dispositivo lo que el sistema tiene en caché de un fichero abierto.</summary>
-    void Flush(SafeFileHandle handle);
+    public void Flush(SafeFileHandle handle);
 
     /// <summary>
     /// Asegura en el dispositivo un fichero ya cerrado y su carpeta (que el renombrado sobreviva a un
     /// apagón): lo que se hace antes de quitar un origen.
     /// </summary>
-    void Secure(string path);
+    public void Secure(string path);
 
     /// <summary>
     /// Borra un fichero. Contesta si ya no está: un disco puede no reconocer el nombre con que él mismo lo
     /// lista, y entonces no lo borra ni da error. Si no se puede (permisos, ocupado), lanza.
     /// </summary>
-    bool DeleteFile(string path);
+    public bool DeleteFile(string path);
 
     /// <summary>Borra una carpeta vacía. Contesta si ya no está, como <see cref="DeleteFile"/>.</summary>
-    bool DeleteEmptyFolder(string path);
+    public bool DeleteEmptyFolder(string path);
 
     /// <summary>Oculta un fichero del motor (la marca de sesión). En macOS y Linux ya lo oculta su punto inicial.</summary>
-    void Hide(string path);
+    public void Hide(string path);
 }

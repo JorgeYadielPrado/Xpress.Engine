@@ -8,19 +8,19 @@ internal enum WorkKind { Delete, Recycle, Copy, Move, Rename, Sync, Remove, Lear
 /// <summary>Algo que se hace por detrás y se sigue por su id.</summary>
 internal interface ITracked
 {
-    WorkKind Kind { get; }
+    public WorkKind Kind { get; }
 
     /// <summary>Lo que se pidió.</summary>
-    IReadOnlyList<string> Paths { get; }
+    public IReadOnlyList<string> Paths { get; }
 
-    OperationState State { get; }
+    public OperationState State { get; }
 
     /// <summary>Termina siempre y nunca falla.</summary>
-    Task<OperationResult> Completion { get; }
+    public Task<OperationResult> Completion { get; }
 
-    Task<OperationProgress> ProgressAsync();
+    public Task<OperationProgress> ProgressAsync();
 
-    void Cancel();
+    public void Cancel();
 }
 
 /// <summary>Una operación del explorador.</summary>

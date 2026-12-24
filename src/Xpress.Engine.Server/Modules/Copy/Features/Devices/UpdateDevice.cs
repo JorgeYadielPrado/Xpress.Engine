@@ -1,6 +1,6 @@
-using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 using DeviceKind = Xpress.Engine.Devices.DeviceKind;
@@ -14,8 +14,9 @@ internal sealed class UpdateDevice : IEndpoint
     /// <param name="Alias">El nombre que se le pone; vacío, se le quita.</param>
     /// <param name="Visible">Es un destino en cuanto se conecta.</param>
     /// <param name="CanDelete">Se puede borrar en él.</param>
+    /// <param name="CanMove">Se puede mover lo que hay en él; si no, solo se copia. Mover borra el original: también hace falta que se pueda borrar.</param>
     /// <param name="ReadsAhead">Se lee algo de él por adelantado; cuánto, lo dice su tipo.</param>
-    internal sealed record Request(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null, bool? ReadsAhead = null);
+    internal sealed record Request(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null, bool? CanMove = null, bool? ReadsAhead = null);
 
     public void Map(IEndpointRouteBuilder api) => api.MapPatch("/devices", HandleAsync)
         .WithName("updateDevice").WithSummary("Changes the kind, the alias, or what is allowed on a device; it is remembered.")
@@ -24,13 +25,18 @@ internal sealed class UpdateDevice : IEndpoint
     private static async Task<Result> HandleAsync(string id, Request request, SeenDevices devices, DeviceChoices choices, DeviceAttacher attacher, DeviceWatcher watcher, CopyEngine engine, FileExplorer explorer)
     {
         var found = devices.Find(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         var info = found.Data.Info;
         await choices.ChangeAsync(id, c => new DeviceChoice(
             request.Kind is null ? c.Kind : request.Kind == info.Kind ? null : request.Kind,
             request.Alias is null ? c.Alias : request.Alias.Trim() is { Length: > 0 } alias ? alias.ToUpperInvariant() : null,
             request.Visible ?? c.Visible,
             request.CanDelete ?? c.CanDelete,
+            request.CanMove ?? c.CanMove,
             request.ReadsAhead ?? c.ReadsAhead));
         if (devices.Find(id) is { Ok: true, Data: { } device })
         {
@@ -40,7 +46,10 @@ internal sealed class UpdateDevice : IEndpoint
                 target.SetAlias(device.Alias);
             }
             attacher.Retry(device);
-            if (request.ReadsAhead is not null) await explorer.SetAheadAsync(info.Root, device.ReadsAhead);
+            if (request.ReadsAhead is not null)
+            {
+                await explorer.SetAheadAsync(info.Root, device.ReadsAhead);
+            }
         }
         watcher.LookNow();
         return Result.Done;

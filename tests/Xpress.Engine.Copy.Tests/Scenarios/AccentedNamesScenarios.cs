@@ -9,17 +9,17 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class AccentedNamesScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static IEngineUnderTest Create() => Engines.Create(new EngineSetup());
     /// <summary>Termina así; si no, el fallo dice todo lo que vio el motor (una vez falló a ratos y no se supo por qué).</summary>
     private static async Task EndsAsync(IEngineUnderTest engine, IJobUnderTest job, Outcome expected)
     {
-        var done = await Task.WhenAny(job.Completion, Task.Delay(Timeout, Ct)) == job.Completion ? await job.Completion : null;
+        var done = await Task.WhenAny(job.Completion, Task.Delay(_timeout, Ct)) == job.Completion ? await job.Completion : null;
         Assert.True(done == expected, $"Esperado {expected}\nTerminó {done?.ToString() ?? "no"}\n{string.Join('\n', engine.Seen)}");
     }
 
-    private const string Untouchable = "\u0958.txt";   // ni compuesto ni descompuesto vuelve a ser el que se escribió
+    private const string _untouchable = "\u0958.txt";   // ni compuesto ni descompuesto vuelve a ser el que se escribió
 
     [Fact]
     public async Task Deleting_by_the_listed_name_deletes_or_says_it_did_not()
@@ -36,7 +36,7 @@ public sealed class AccentedNamesScenarios
         Assert.Empty(disk.Listed(""));
         Assert.True(Platform.Current.DeleteFile(Path.Combine(disk.Root, "no está.txt")));
 
-        disk.File(Untouchable);
+        disk.File(_untouchable);
         Assert.False(Platform.Current.DeleteFile(Assert.Single(disk.Listed(""))));
         Assert.Single(disk.Listed(""));
     }
@@ -51,7 +51,7 @@ public sealed class AccentedNamesScenarios
         disk.File("Show/Álbum/ñu.txt");
         await using var engine = Create();
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(disk.Root)], new CopySetup { Mode = SyncMode.Mirror });
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(["Canción.txt"], disk.Listed("Show").Select(f => Path.GetFileName(f).Normalize()));
         Assert.Equal(2, (await job.EventsAsync()).Count(e => e.Kind == "FileDeleted"));
@@ -66,7 +66,7 @@ public sealed class AccentedNamesScenarios
         File.SetLastWriteTimeUtc(disk.File("Show/ayer/Canción.txt", File.ReadAllBytes(file)), File.GetLastWriteTimeUtc(file));
         await using var engine = Create();
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(disk.Root)], new CopySetup { Mode = SyncMode.Sync });
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
 
         Assert.Single(await job.EventsAsync(), e => e.Kind == "FileMoved");
         Assert.Equal(["Año"], disk.Listed("Show").Select(f => Path.GetFileName(f).Normalize()));
@@ -94,7 +94,7 @@ public sealed class AccentedNamesScenarios
     {
         await using var disk = await ExFatDisk.CreateAsync();
         using var a = new TempDir("a");
-        disk.File("Show/" + Untouchable);
+        disk.File("Show/" + _untouchable);
         await using var engine = Create();
         var job = engine.Copy([Path.Combine(disk.Root, "Show")], [await engine.AddTargetAsync(a.Path)], new CopySetup { Move = true });
 
@@ -118,7 +118,7 @@ public sealed class AccentedNamesScenarios
         engine.Pause(target);
         var first = engine.Copy([here], [target]);
         var second = engine.Copy([samePath ? Assert.Single(disk.Listed("Show")) : Path.Combine(disk.Root, "Show")], [target]);
-        await second.Completion.WaitAsync(Timeout, Ct);                      // con el primero aún esperando
+        await second.Completion.WaitAsync(_timeout, Ct);                      // con el primero aún esperando
         engine.Resume(target);
 
         await EndsAsync(engine, first, new Outcome(1, 0, 0, 0));
@@ -135,7 +135,7 @@ public sealed class AccentedNamesScenarios
         using var src = new TempDir("src");
         disk.File("Canción.txt.0123abcd.xpart");
         await using var engine = Create();
-        await engine.Copy([src.File("otra.txt", 5_000)], [await engine.AddTargetAsync(disk.Root)]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([src.File("otra.txt", 5_000)], [await engine.AddTargetAsync(disk.Root)]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(["otra.txt"], disk.Listed("").Select(Path.GetFileName));
     }
 }

@@ -1,5 +1,5 @@
-using Xpress.Engine.Server.Modules.Copy.Shared.Drops;
 using Xpress.Engine.Server.Modules.Copy.Shared;
+using Xpress.Engine.Server.Modules.Copy.Shared.Drops;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -14,7 +14,11 @@ internal sealed class ForgetRecent : IEndpoint
 
     private static async Task<Result> HandleAsync(string id, RecentDrops recent, CopyErrors errors)
     {
-        if (!await recent.RemoveAsync(id)) return errors.RecentNotFound;
+        if (!await recent.RemoveAsync(id))
+        {
+            return errors.RecentNotFound;
+        }
+
         return Result.Done;
     }
 }

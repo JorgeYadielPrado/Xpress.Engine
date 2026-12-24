@@ -24,19 +24,33 @@ internal sealed class ReadersFeature(TimeSpan? pauseLimit = null)
         routes.Command<PauseReader>((c, turn) => Change(c.Volume, r => r.Paused = c.Paused, turn));
         routes.Command<ReaderPauseDue>((c, turn) =>
         {
-            if (_readers.GetValueOrDefault(c.Volume) is not { Paused: true }) return;
+            if (_readers.GetValueOrDefault(c.Volume) is not { Paused: true })
+            {
+                return;
+            }
+
             Change(c.Volume, r => r.Paused = false, turn);
             turn.Publish(new PauseRanOut(null, c.Volume));
         });
         routes.Fact<PauseLimitChanged>((f, turn) =>
         {
             _pauseLimit = f.Limit;
-            foreach (var (volume, reader) in _readers) if (reader.Paused) Count(volume, turn);
+            foreach (var (volume, reader) in _readers)
+            {
+                if (reader.Paused)
+                {
+                    Count(volume, turn);
+                }
+            }
         });
         routes.Command<SetParallel>((c, turn) => Change(c.Volume, r => r.Parallel = c.Parallel, turn));
         routes.Request<AddHelper, bool>((r, turn) =>
         {
-            if (Of(r.Volume).Find(r.Disk) is not null) return false;
+            if (Of(r.Volume).Find(r.Disk) is not null)
+            {
+                return false;
+            }
+
             Change(r.Volume, s => s.Helpers.Add(new Helper(r.Disk, r.Folders)), turn);
             turn.Publish(new HelperHas(r.Volume, r.Disk, r.Files));
             return true;
@@ -52,17 +66,30 @@ internal sealed class ReadersFeature(TimeSpan? pauseLimit = null)
         routes.Fact<TransfersQueued>((f, turn) =>
         {
             foreach (var group in f.Transfers.GroupBy(q => q.Volume, Paths.Comparer))
+            {
                 Look(group.Key, group.Select(q => new WantedFile(q.Transfer.SourcePath, q.Transfer.Length, q.LastWriteUtc)), turn);
+            }
         });
         routes.Command<HelperLooked>((c, turn) =>
         {
-            if (_readers.GetValueOrDefault(c.Volume)?.Find(c.Disk) is not null) turn.Publish(new HelperHas(c.Volume, c.Disk, c.Files));
+            if (_readers.GetValueOrDefault(c.Volume)?.Find(c.Disk) is not null)
+            {
+                turn.Publish(new HelperHas(c.Volume, c.Disk, c.Files));
+            }
         });
         routes.Fact<HelpedReadDone>((f, turn) =>
         {
-            if (_readers.GetValueOrDefault(f.Volume)?.Find(f.Disk) is not { } helper) return;
+            if (_readers.GetValueOrDefault(f.Volume)?.Find(f.Disk) is not { } helper)
+            {
+                return;
+            }
+
             helper.Failures = f.Worked ? 0 : helper.Failures + 1;
-            if (helper.Failures < FailuresAllowed) return;
+            if (helper.Failures < FailuresAllowed)
+            {
+                return;
+            }
+
             Drop(f.Volume, f.Disk, turn);
             turn.Publish(new HelperGaveUp(f.Volume, f.Disk));
         });
@@ -98,15 +125,23 @@ internal sealed class ReadersFeature(TimeSpan? pauseLimit = null)
             r.Paused |= paused;
             r.Parallel = Math.Max(r.Parallel, parallel);
             foreach (var helper in helpers)
+            {
                 if (!Paths.Comparer.Equals(helper.Disk, switched.To) && r.Find(helper.Disk) is null && MatchRules.Follow(helper.Folders, switched.Folders) is { } pair)
+                {
                     r.Helpers.Add(new Helper(helper.Disk, pair));
+                }
+            }
         }, turn);
         Look(switched.To, switched.Open.Select(s => new WantedFile(s.Transfer.SourcePath, s.Transfer.Length, s.LastWriteUtc)), turn);
     }
 
     private ReaderSettings Of(string volume)
     {
-        if (!_readers.TryGetValue(volume, out var reader)) _readers[volume] = reader = new ReaderSettings();
+        if (!_readers.TryGetValue(volume, out var reader))
+        {
+            _readers[volume] = reader = new ReaderSettings();
+        }
+
         return reader;
     }
 
@@ -115,16 +150,29 @@ internal sealed class ReadersFeature(TimeSpan? pauseLimit = null)
         var reader = Of(volume);
         var paused = reader.Paused;
         change(reader);
-        if (reader.Paused && !paused) Count(volume, turn);
-        else if (paused && !reader.Paused) turn.CancelTimer(new PauseClock(volume));
+        if (reader.Paused && !paused)
+        {
+            Count(volume, turn);
+        }
+        else if (paused && !reader.Paused)
+        {
+            turn.CancelTimer(new PauseClock(volume));
+        }
+
         turn.Publish(new ReaderChanged(volume, reader.Paused, reader.Parallel, [.. reader.Helpers.Select(h => h.Disk)]));
     }
 
     /// <summary>Empieza a contar su pausa, si tiene límite.</summary>
     private void Count(string volume, Turn turn)
     {
-        if (_pauseLimit is { } limit) turn.After(limit, new ReaderPauseDue(volume), new PauseClock(volume));
-        else turn.CancelTimer(new PauseClock(volume));
+        if (_pauseLimit is { } limit)
+        {
+            turn.After(limit, new ReaderPauseDue(volume), new PauseClock(volume));
+        }
+        else
+        {
+            turn.CancelTimer(new PauseClock(volume));
+        }
     }
 
     /// <summary>La clave del reloj de su pausa en el temporizador central.</summary>
@@ -132,15 +180,26 @@ internal sealed class ReadersFeature(TimeSpan? pauseLimit = null)
 
     private bool Drop(string volume, string disk, Turn turn)
     {
-        if (_readers.GetValueOrDefault(volume)?.Find(disk) is not { } helper) return false;
+        if (_readers.GetValueOrDefault(volume)?.Find(disk) is not { } helper)
+        {
+            return false;
+        }
+
         Change(volume, r => r.Helpers.Remove(helper), turn);
         return true;
     }
 
     private void Look(string volume, IEnumerable<WantedFile> files, Turn turn)
     {
-        if (_readers.GetValueOrDefault(volume) is not { Helpers.Count: > 0 } reader) return;
+        if (_readers.GetValueOrDefault(volume) is not { Helpers.Count: > 0 } reader)
+        {
+            return;
+        }
+
         List<WantedFile> wanted = [.. files.DistinctBy(f => f.Path, Paths.Comparer)];
-        foreach (var helper in reader.Helpers) turn.Run(new LookInHelper(volume, helper.Disk, helper.Folders, wanted));
+        foreach (var helper in reader.Helpers)
+        {
+            turn.Run(new LookInHelper(volume, helper.Disk, helper.Folders, wanted));
+        }
     }
 }

@@ -51,7 +51,10 @@ internal sealed class NativeBlockBuffer(IPages pages, int size) : BlockBuffer
 
         protected override void Dispose(bool disposing)
         {
-            if (Interlocked.Exchange(ref _pointer, 0) is not 0 and var pages) system.ReturnPages(pages, size);
+            if (Interlocked.Exchange(ref _pointer, 0) is not 0 and var pages)
+            {
+                system.ReturnPages(pages, size);
+            }
         }
     }
 }

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 using Xpress.Engine.Copy.Platforms;
 using Xpress.Engine.Copy.Platforms.Linux;
 using Xpress.Engine.Copy.Platforms.MacOS;

@@ -7,7 +7,11 @@ internal sealed class BadRequestHandler(ServerTexts texts) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception error, CancellationToken cancel)
     {
-        if (error is not BadHttpRequestException bad) return false;
+        if (error is not BadHttpRequestException bad)
+        {
+            return false;
+        }
+
         await context.AnswerAsync(texts.Error(ErrorCode.InvalidRequest) with { Fields = BadFields.Of(bad, texts) });
         return true;
     }

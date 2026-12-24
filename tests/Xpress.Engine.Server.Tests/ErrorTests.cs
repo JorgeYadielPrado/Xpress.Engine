@@ -61,7 +61,13 @@ public sealed class ErrorTests
     {
         var (was, body) = await answer;
         Assert.Equal((status, code), (was, (string?)body?["code"]));
-        if (text is not null) Assert.Equal(text, (string)body!["message"]!);
-        else Assert.NotEmpty((string)body!["message"]!);
+        if (text is not null)
+        {
+            Assert.Equal(text, (string)body!["message"]!);
+        }
+        else
+        {
+            Assert.NotEmpty((string)body!["message"]!);
+        }
     }
 }

@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
@@ -6,7 +5,7 @@ namespace Xpress.Engine.Explorer.Tests;
 /// <summary>Quitar tirando. Se va lo tirado, y nada más.</summary>
 public sealed class RemovalTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static string In(params string[] parts) => Path.Combine(parts);
 
@@ -29,7 +28,7 @@ public sealed class RemovalTests
         using var dst = new TempDir("dst");
         var show = Show(src);
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-        await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(show, 3)).WaitAsync(_timeout, Ct);
 
         var (seen, remove) = await explorer.PlanRemovalAsync(show);
         Assert.Equal(new(3, 600_000, 0, 0, 0), seen);
@@ -38,7 +37,7 @@ public sealed class RemovalTests
         Assert.Equal("", Left(dst.Path));
         Assert.Empty(await explorer.DeliveredAsync());
 
-        await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(show, 3)).WaitAsync(_timeout, Ct);
         Assert.Equal(3, (await explorer.DeliveredAsync()).Count);
     }
 
@@ -49,7 +48,7 @@ public sealed class RemovalTests
         using var dst = new TempDir("dst");
         var show = Show(src);
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-        await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(show, 3)).WaitAsync(_timeout, Ct);
         File.WriteAllBytes(In(dst.Path, "Show", "e3.bin"), new byte[1234]);
         dst.File("Show/T1/.DS_Store", 10);
         dst.File("Show/mio.txt", 10);
@@ -68,7 +67,7 @@ public sealed class RemovalTests
         using var dst = new TempDir("dst");
         var show = Show(src);
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-        await (await explorer.ThrowAsync(show, 3)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(show, 3)).WaitAsync(_timeout, Ct);
         Directory.CreateDirectory(In(dst.Path, "Docs"));
         TestDisk.MustBeTemporary(dst.Path);
         Directory.Move(In(dst.Path, "Show"), In(dst.Path, "Docs", "Show"));
@@ -92,7 +91,7 @@ public sealed class RemovalTests
         var (seen, remove) = await explorer.PlanRemovalAsync(show);
         Assert.Equal(new(0, 0, 0, 3, 3), seen);
         await remove();
-        await done.WaitAsync(Timeout, Ct);
+        await done.WaitAsync(_timeout, Ct);
         Assert.Empty(await explorer.BrowseAsync());
         explorer.Resume();
         Assert.Equal("", Left(dst.Path));
@@ -128,11 +127,14 @@ public sealed class RemovalTests
         await using var explorer = TestDisk.Explorer(engine);
         var target = await engine.AddTargetAsync(dst.Path);
         var job = engine.Copy([In(src.Path, "Big")], [target]);
-        while ((await engine.SnapshotAsync()).Targets[0].Running.Count == 0 && !job.Completion.IsCompleted) await Task.Yield();
+        while ((await engine.SnapshotAsync()).Targets[0].Running.Count == 0 && !job.Completion.IsCompleted)
+        {
+            await Task.Yield();
+        }
 
-        var result = await explorer.Remove(await explorer.PlanRemovalAsync([In(src.Path, "Big")], [target], cancel: Ct)).Completion.WaitAsync(Timeout, Ct);
+        var result = await explorer.Remove(await explorer.PlanRemovalAsync([In(src.Path, "Big")], [target], cancel: Ct)).Completion.WaitAsync(_timeout, Ct);
         Assert.Empty(result.Failed);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         Assert.DoesNotContain("grande", Left(dst.Path), StringComparison.Ordinal);
         Assert.Equal(0, await target.WorkCountAsync());
     }
@@ -148,7 +150,7 @@ public sealed class RemovalTests
         var target = await engine.AddTargetAsync(dst.Path);
         var plans = await explorer.PlanRemovalAsync([In(dst.Path, "Fotos")], [target], cancel: Ct);
         Assert.Equal((0, 1), (plans[0].Files.Count, plans[0].Different.Count));
-        await explorer.Remove(plans).Completion.WaitAsync(Timeout, Ct);
+        await explorer.Remove(plans).Completion.WaitAsync(_timeout, Ct);
         Assert.Contains("Fotos/a.jpg", Left(dst.Path), StringComparison.Ordinal);
     }
 
@@ -162,16 +164,20 @@ public sealed class RemovalTests
         await using var engine = TestDisk.Engine(src, dst);
         await using var explorer = TestDisk.Explorer(engine);
         var target = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         var plans = await explorer.PlanRemovalAsync([show], [target], cancel: Ct);
         src.File("Show/T1/e4.bin", 50_000, seed: 4);
         target.Pause();
         var before = await target.WorkCountAsync();
         var job = engine.Copy([show], [target]);
-        while (await target.WorkCountAsync() <= before) await Task.Delay(10, Ct);
-        Assert.Equal(3, (await explorer.Remove(plans).Completion.WaitAsync(Timeout, Ct)).Files);
+        while (await target.WorkCountAsync() <= before)
+        {
+            await Task.Delay(10, Ct);
+        }
+
+        Assert.Equal(3, (await explorer.Remove(plans).Completion.WaitAsync(_timeout, Ct)).Files);
         target.Resume();
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         Assert.Equal("Show Show/T1 Show/T1/e4.bin", Left(dst.Path));
     }
 }

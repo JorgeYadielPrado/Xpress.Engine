@@ -9,7 +9,7 @@ namespace Xpress.Engine.Explorer.Tests;
 [Collection(nameof(Alone))]
 public sealed class OutsideTests(ITestOutputHelper output)
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(20);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Un explorador sobre un disco, apuntando las carpetas que dice que cambian.</summary>
@@ -19,11 +19,15 @@ public sealed class OutsideTests(ITestOutputHelper output)
 
         public Kit(ExplorerOptions? options = null, params (string Path, int Length)[] files)
         {
-            foreach (var (path, length) in files) Disk.File(path, length);
+            foreach (var (path, length) in files)
+            {
+                Disk.File(path, length);
+            }
+
             Engine = TestDisk.Engine(new EngineOptions { HistoryDir = History.Path }, Source, Disk);
             Explorer = new FileExplorer(Engine, options ?? new ExplorerOptions());
             var told = Explorer.ReadChangesAsync();
-            _hearing = Task.Run(async () => { await foreach (var folder in told) Told.Enqueue(Path.GetRelativePath(Disk.Path, folder)); });
+            _hearing = Task.Run(async () => { await foreach (var folder in told) { Told.Enqueue(Path.GetRelativePath(Disk.Path, folder)); } });
         }
 
         public TempDir Source { get; } = new("src");
@@ -40,7 +44,11 @@ public sealed class OutsideTests(ITestOutputHelper output)
         /// <summary>Copia una carpeta al disco y espera a que ya se observe entero.</summary>
         public async Task<CopyTarget> DeliverAsync(int files, string pattern = "Show/lote/f{0}.bin")
         {
-            for (var i = 0; i < files; i++) Source.File(string.Format(pattern, i), 1_000, seed: i);
+            for (var i = 0; i < files; i++)
+            {
+                Source.File(string.Format(pattern, i), 1_000, seed: i);
+            }
+
             var target = await Engine.AddTargetAsync(Disk.Path);
             await Engine.Copy([Path.Combine(Source.Path, "Show")], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(60));
             await WatchedAsync();
@@ -84,7 +92,7 @@ public sealed class OutsideTests(ITestOutputHelper output)
         var clock = Stopwatch.StartNew();
         while (!await isSo())
         {
-            Assert.True(clock.Elapsed < Timeout, what);
+            Assert.True(clock.Elapsed < _timeout, what);
             await Task.Delay(50, Ct);
         }
     }
@@ -197,7 +205,7 @@ public sealed class OutsideTests(ITestOutputHelper output)
         await kit.DeliverAsync(3);
         await kit.Explorer.ListAsync(kit.At("Show", "lote"));
         await kit.Explorer.RenameAsync(kit.At("Show", "lote", "f0.bin"), "g0.bin");
-        await kit.Explorer.Delete([kit.At("Show", "lote", "f1.bin")]).Completion.WaitAsync(Timeout, Ct);
+        await kit.Explorer.Delete([kit.At("Show", "lote", "f1.bin")]).Completion.WaitAsync(_timeout, Ct);
         await kit.Explorer.ListAsync(kit.Disk.Path);   // lo que dice el motor de esos dos cambios ya se apuntó
         kit.Told.Clear();
         await Task.Delay(1_200, Ct);
@@ -215,8 +223,12 @@ public sealed class OutsideTests(ITestOutputHelper output)
         await using var kit = new Kit(new ExplorerOptions { RecordOutsideDeletes = records },
             ("Mio/a.bin", 1_000), ("Mio/b.bin", 2_000), ("Mio/app.bin", 4_000), ("Mio/T1/x.bin", 500), ("Mio/T2/z.bin", 700), ("Mio/bin.bin", 300));
         await kit.DeliverAsync(3);
-        foreach (var folder in new[] { "Mio", "Mio/T1", "Mio/T2" }) await kit.Explorer.ListAsync(kit.At(folder.Split('/')));
-        await kit.Explorer.Delete([kit.At("Mio", "app.bin"), kit.At("Show", "lote", "f2.bin")]).Completion.WaitAsync(Timeout, Ct);
+        foreach (var folder in new[] { "Mio", "Mio/T1", "Mio/T2" })
+        {
+            await kit.Explorer.ListAsync(kit.At(folder.Split('/')));
+        }
+
+        await kit.Explorer.Delete([kit.At("Mio", "app.bin"), kit.At("Show", "lote", "f2.bin")]).Completion.WaitAsync(_timeout, Ct);
         File.Delete(kit.At("Mio", "a.bin"));
         File.Move(kit.At("Mio", "b.bin"), kit.At("Mio", "b2.bin"));
         Directory.Delete(kit.At("Mio", "T1"), recursive: true);
@@ -239,15 +251,22 @@ public sealed class OutsideTests(ITestOutputHelper output)
     public async Task What_others_copy_goes_to_the_history_when_it_stops_growing()
     {
         await using var kit = new Kit(null, ("Fotos/vieja.jpg", 3_000_000));
-        for (var i = 0; i < 3; i++) kit.Source.File($"Show/g{i}.bin", 2_000_000, seed: i);
+        for (var i = 0; i < 3; i++)
+        {
+            kit.Source.File($"Show/g{i}.bin", 2_000_000, seed: i);
+        }
+
         await kit.DeliverAsync(3);
         await using (var stream = File.Create(kit.At("Fotos", "video.mp4")))
+        {
             for (var i = 0; i < 4; i++)
             {
                 stream.Write(new byte[1_000_000]);
                 stream.Flush();
                 await Task.Delay(400, Ct);
             }
+        }
+
         File.WriteAllText(kit.At("Fotos", "mini.txt"), "x");
         File.Move(kit.At("Fotos", "vieja.jpg"), kit.At("Fotos", "renombrada.jpg"));
         kit.Disk.File("Pelis/Nueva/peli.mkv", 2_000_000);
@@ -269,7 +288,10 @@ public sealed class OutsideTests(ITestOutputHelper output)
         await using var kit = new Kit(null, ("A/B/x.bin", 1));
         var (inside, memory) = (kit.At("A", "B"), new Devices.FolderMemory(kit.Disk.Path, 100));
         foreach (var folder in new[] { kit.Disk.Path, kit.At("A"), inside })
+        {
             memory.End(memory.Begin(folder), new Devices.LocalDisk(kit.Disk.Path, new Devices.LocalEditor(kit.Disk.Path, kit.Engine.TreeAt(kit.Disk.Path)!), _ => null).List(folder));
+        }
+
         Assert.Equal([kit.Disk.Path, kit.At("A"), inside], memory.Forget(kit.Disk.Path));
         Assert.False(memory.Knows(inside));
     }
@@ -283,7 +305,10 @@ public sealed class OutsideTests(ITestOutputHelper output)
         var away = kit.Disk.Path + "-fuera";
         TestDisk.MustBeTemporary(away);
         Directory.Move(kit.Disk.Path, away);
-        try { await Until(async () => !(await kit.Engine.SnapshotAsync()).Targets.Single().IsConnected, "se fue"); }
+        try
+        {
+            await Until(async () => !(await kit.Engine.SnapshotAsync()).Targets.Single().IsConnected, "se fue");
+        }
         finally { Directory.Move(away, kit.Disk.Path); }
         await Until(async () => (await kit.Engine.SnapshotAsync()).Targets.Single().IsConnected, "volvió");
         Assert.Equal(3, await kit.DoneAsync());
@@ -299,7 +324,11 @@ public sealed class OutsideTests(ITestOutputHelper output)
         async Task<TimeSpan> TimeAsync(bool watched)
         {
             await using var kit = new Kit(new ExplorerOptions { WatchOutside = watched });
-            for (var i = 0; i < 6_000; i++) kit.Source.File($"Show/{i / 100}/{i}.bin", 4_000);
+            for (var i = 0; i < 6_000; i++)
+            {
+                kit.Source.File($"Show/{i / 100}/{i}.bin", 4_000);
+            }
+
             var target = await kit.Engine.AddTargetAsync(kit.Disk.Path);
             await kit.Explorer.ListAsync(kit.Disk.Path);
             await Task.Delay(500, Ct);
@@ -308,7 +337,11 @@ public sealed class OutsideTests(ITestOutputHelper output)
             return clock.Elapsed;
         }
         var (alone, watched) = (TimeSpan.MaxValue, TimeSpan.MaxValue);
-        for (var i = 0; i < 2; i++) (alone, watched) = (Min(alone, await TimeAsync(false)), Min(watched, await TimeAsync(true)));
+        for (var i = 0; i < 2; i++)
+        {
+            (alone, watched) = (Min(alone, await TimeAsync(false)), Min(watched, await TimeAsync(true)));
+        }
+
         output.WriteLine($"sin observar {alone.TotalMilliseconds:0} ms, observando {watched.TotalMilliseconds:0} ms");
         Assert.True(watched < alone * 1.2 + TimeSpan.FromMilliseconds(100), $"sin observar {alone}, observando {watched}");
 

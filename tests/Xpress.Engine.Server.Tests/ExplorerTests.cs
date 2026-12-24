@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Xpress.Engine.Copy.Tests;
-using Xpress.Engine.Devices;
 
 namespace Xpress.Engine.Server.Tests;
 
@@ -81,10 +80,65 @@ public sealed class ExplorerTests : IDisposable
     {
         var file = _dir.File("a.txt", 5);
         await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_dir.Path).Source);
-        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null) await Task.Delay(20, TestContext.Current.CancellationToken);
+        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         await server.PatchAsync($"copy/devices?id={Path.GetFileName(_dir.Path)}", new { canDelete = false });
         var (status, error) = await server.PostAsync("copy/explorer/delete", new { paths = new[] { file } });
         Assert.Equal((409, "DeleteNotAllowed"), (status, (string)error!["code"]!));
+        Assert.True(File.Exists(file));
+    }
+
+    [Theory]
+    [InlineData(true, false, "MoveNotAllowed")]
+    [InlineData(false, true, "DeleteNotAllowed")]   // mover borra el original
+    public async Task Nothing_is_moved_from_where_it_is_not_allowed_but_it_is_copied(bool canDelete, bool canMove, string code)
+    {
+        var file = _dir.File("a.txt", 5);
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_dir.Path).Source);
+        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        await server.PatchAsync($"copy/devices?id={Path.GetFileName(_dir.Path)}", new { canDelete, canMove });
+        var target = await server.AddTargetAsync(_other.Path);
+
+        var (pasted, noPaste) = await server.PostAsync("copy/explorer/paste", new { paths = new[] { file }, folders = new[] { _other.Path }, move = true });
+        var (dropped, noDrop) = await server.PostAsync("copy/copies", new { paths = new[] { file }, targets = new[] { target }, move = "delete" });
+        Assert.Equal((409, code), (pasted, (string)noPaste!["code"]!));
+        Assert.Equal((409, code), (dropped, (string)noDrop!["code"]!));
+        Assert.Empty(Assertions.Files(_other.Path));
+
+        var copy = await server.PostAsync("copy/copies", new { paths = new[] { file }, targets = new[] { target } });
+        await server.FinishedAsync((long)copy.Body!["id"]!);
+        Assert.Equal(["a.txt"], Assertions.Files(_other.Path));
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task What_is_added_to_a_move_has_to_be_allowed_too()
+    {
+        var file = _dir.File("a.txt", 5);
+        using var free = new TempDir("free");
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_dir.Path).Source);
+        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        await server.PatchAsync($"copy/devices?id={Path.GetFileName(_dir.Path)}", new { canMove = false });
+        var target = await server.AddTargetAsync(_other.Path);
+        await server.PostAsync($"copy/targets/{target}/pause");
+        var id = (long)(await server.PostAsync("copy/copies", new { paths = new[] { free.File("b.txt", 5) }, targets = new[] { target }, move = "delete" })).Body!["id"]!;
+
+        var (status, error) = await server.PostAsync($"copy/copies/{id}/paths", new { paths = new[] { file } });
+        Assert.Equal((409, "MoveNotAllowed"), (status, (string)error!["code"]!));
+        await server.PostAsync($"copy/targets/{target}/resume");
+        await server.FinishedAsync(id);
+        Assert.Equal(["b.txt"], Assertions.Files(_other.Path));
         Assert.True(File.Exists(file));
     }
 
@@ -94,8 +148,16 @@ public sealed class ExplorerTests : IDisposable
         await using var server = await TestServer.StartAsync();
         await foreach (var news in server.WatchAsync(TestContext.Current.CancellationToken))
         {
-            if (news["changedFolders"]!.AsArray().Any(f => Path.GetFileName((string)f!) == Path.GetFileName(_dir.Path))) break;
-            if (news["snapshot"] is null || File.Exists(Path.Combine(_dir.Path, "a.txt"))) continue;
+            if (news["changedFolders"]!.AsArray().Any(f => Path.GetFileName((string)f!) == Path.GetFileName(_dir.Path)))
+            {
+                break;
+            }
+
+            if (news["snapshot"] is null || File.Exists(Path.Combine(_dir.Path, "a.txt")))
+            {
+                continue;
+            }
+
             Assert.Equal(200, (await server.PutAsync("copy/explorer/watched", new { folders = new[] { _dir.Path } })).Status);
             await server.GetAsync($"copy/explorer/list?path={Q(_dir.Path)}");
             _dir.File("a.txt", 5);

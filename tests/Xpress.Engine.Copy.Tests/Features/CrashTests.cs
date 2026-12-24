@@ -8,9 +8,9 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class CrashTests
 {
-    private const string Where = "XPRESS_CRASH_DIR";
-    private const int Files = 40;
-    private static readonly string[] Roots = ["a", "b"];
+    private const string _where = "XPRESS_CRASH_DIR";
+    private const int _files = 40;
+    private static readonly string[] _roots = ["a", "b"];
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -24,21 +24,32 @@ public sealed class CrashTests
     [InlineData(true)]
     public async Task Killed_for_a_long_while(bool move)
     {
-        for (var round = 0; round < 15; round++) await KillAsync(10, move, seed: 100 + round);
+        for (var round = 0; round < 15; round++)
+        {
+            await KillAsync(10, move, seed: 100 + round);
+        }
     }
 
     private static async Task KillAsync(int times, bool move, int seed)
     {
         using var dir = new TempDir("crash");
         using var kept = new TempDir("kept");
-        for (var i = 0; i < Files; i++)
+        for (var i = 0; i < _files; i++)
         {
             var size = i % 4 == 0 ? 3_000_000 + i : 90_000 + i;
             dir.File($"src/Show/{i:00}.bin", size, seed: i);
             kept.File($"Show/{i:00}.bin", size, seed: i);
         }
-        foreach (var root in Roots) Directory.CreateDirectory(Path.Combine(dir.Path, root));
-        if (move) dir.File("move", 1);
+        foreach (var root in _roots)
+        {
+            Directory.CreateDirectory(Path.Combine(dir.Path, root));
+        }
+
+        if (move)
+        {
+            dir.File("move", 1);
+        }
+
         dir.File("slow", 1);
         var (random, killed) = (new Random(seed), 0);
         for (var i = 0; i < times; i++)
@@ -46,7 +57,11 @@ public sealed class CrashTests
             using var child = Start(dir.Path);
             await UntilAsync(() => child.HasExited || File.Exists(Path.Combine(dir.Path, "ready")), "arranca");
             await Task.Delay(random.Next(0, 1_800), Ct);
-            if (child.HasExited) break;
+            if (child.HasExited)
+            {
+                break;
+            }
+
             child.Kill();
             await child.WaitForExitAsync(Ct);
             killed++;
@@ -64,14 +79,14 @@ public sealed class CrashTests
         }
         var errors = Path.Combine(dir.Path, "errors");
         Assert.True(File.Exists(Path.Combine(dir.Path, "done")), "No terminó. " + (File.Exists(errors) ? await File.ReadAllTextAsync(errors, Ct) : ""));
-        foreach (var root in Roots)
+        foreach (var root in _roots)
         {
             Assertions.SameTree(Path.Combine(kept.Path, "Show"), Path.Combine(dir.Path, root, "Show"));
             Assertions.NoPartials(Path.Combine(dir.Path, root));
         }
         // La cuenta dice lo que hay en cada disco, ni de más ni de menos.
         var bytes = new DirectoryInfo(Path.Combine(kept.Path, "Show")).EnumerateFiles().Sum(f => f.Length);
-        Assert.Equal($"{Files} {bytes}|{Files} {bytes}", await File.ReadAllTextAsync(Path.Combine(dir.Path, "done"), Ct));
+        Assert.Equal($"{_files} {bytes}|{_files} {bytes}", await File.ReadAllTextAsync(Path.Combine(dir.Path, "done"), Ct));
         Assert.Equal(!move, Directory.Exists(Path.Combine(dir.Path, "src", "Show")));
     }
 
@@ -81,24 +96,30 @@ public sealed class CrashTests
         foreach (var expected in Directory.EnumerateFiles(Path.Combine(kept, "Show")))
         {
             var name = Path.GetFileName(expected);
-            var copies = Roots.Select(r => Path.Combine(dir, r, "Show", name)).ToList();
-            foreach (var copy in copies.Where(File.Exists)) Assertions.SameFile(expected, copy);
+            var copies = _roots.Select(r => Path.Combine(dir, r, "Show", name)).ToList();
+            foreach (var copy in copies.Where(File.Exists))
+            {
+                Assertions.SameFile(expected, copy);
+            }
+
             Assert.True(File.Exists(Path.Combine(dir, "src", "Show", name)) || copies.All(File.Exists), $"Se perdió {name}");
         }
     }
 
-    private static bool IsChild => Environment.GetEnvironmentVariable(Where) is not null;
+    private static bool IsChild => Environment.GetEnvironmentVariable(_where) is not null;
 
     private static Process Start(string dir)
     {
         var exe = Path.Combine(AppContext.BaseDirectory, Assembly.GetExecutingAssembly().GetName().Name + (OperatingSystem.IsWindows() ? ".exe" : ""));
         var start = new ProcessStartInfo(exe, ["-method", $"{typeof(CrashTests).FullName}.{nameof(The_one_that_gets_killed)}", "-explicit", "only"])
         {
-            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
-        start.Environment[Where] = dir;
+        start.Environment[_where] = dir;
         var process = Process.Start(start)!;
-        process.OutputDataReceived += (_, line) => { if (line.Data?.Contains("[FAIL]", StringComparison.Ordinal) == true) File.AppendAllText(Path.Combine(dir, "errors"), line.Data); };
+        process.OutputDataReceived += (_, line) => { if (line.Data?.Contains("[FAIL]", StringComparison.Ordinal) == true) { File.AppendAllText(Path.Combine(dir, "errors"), line.Data); } };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         return process;
@@ -109,15 +130,19 @@ public sealed class CrashTests
     public async Task The_one_that_gets_killed()
     {
         Assert.SkipUnless(IsChild, "lo arranca Killed_again_and_again");
-        var dir = Environment.GetEnvironmentVariable(Where)!;
+        var dir = Environment.GetEnvironmentVariable(_where)!;
         var journal = Path.Combine(dir, "data", "session.json");
         var saved = SavedSession.Read(journal);
         var slow = File.Exists(Path.Combine(dir, "slow"));
         await using var engine = CopyEngine.Create(new EngineOptions { JournalPath = journal, KeepAwake = false },
             new EngineServices { Throttle = slow ? new Slow() : null });
         var targets = new List<CopyTarget>();
-        foreach (var root in Roots) targets.Add(await engine.AddTargetAsync(Path.Combine(dir, root)));
-        IReadOnlyList<CopyJob> jobs = saved is null
+        foreach (var root in _roots)
+        {
+            targets.Add(await engine.AddTargetAsync(Path.Combine(dir, root)));
+        }
+
+        var jobs = saved is null
             ? [engine.Copy([Path.Combine(dir, "src", "Show")], targets, new CopyOptions { Move = File.Exists(Path.Combine(dir, "move")) ? new MoveOptions() : null })]
             : await engine.RestoreAsync(saved);
         await UntilAsync(() => SavedSession.Read(journal) is not null, "apunta la sesión");
@@ -146,7 +171,11 @@ public sealed class CrashTests
         public async Task BeforeWriteAsync(TargetId target, int size)
         {
             await Task.Delay(100);
-            if (Interlocked.Increment(ref _writes) > 3) await Closing.Task;
+            if (Interlocked.Increment(ref _writes) > 3)
+            {
+                await Closing.Task;
+            }
+
             await Task.Delay(100);
         }
     }
@@ -194,10 +223,26 @@ public sealed class CrashTests
         using var b = new TempDir("b");
         using var data = new TempDir("data");
         var (path, cut) = (Path.Combine(data.Path, "session.json"), Path.Combine(data.Path, "corte.json"));
-        for (var i = 0; i < 6; i++) src.File($"One/{i}.bin", 50_000 + i, seed: i);
-        for (var i = 0; i < 6; i++) src.File($"One2/{i}.bin", 55_000 + i, seed: 30 + i);
-        for (var i = 0; i < 6; i++) src.File($"Two/{i}.bin", 60_000 + i, seed: 10 + i);
-        for (var i = 0; i < 3; i++) src.File($"Moved/{i}.bin", 70_000 + i, seed: 20 + i);
+        for (var i = 0; i < 6; i++)
+        {
+            src.File($"One/{i}.bin", 50_000 + i, seed: i);
+        }
+
+        for (var i = 0; i < 6; i++)
+        {
+            src.File($"One2/{i}.bin", 55_000 + i, seed: 30 + i);
+        }
+
+        for (var i = 0; i < 6; i++)
+        {
+            src.File($"Two/{i}.bin", 60_000 + i, seed: 10 + i);
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            src.File($"Moved/{i}.bin", 70_000 + i, seed: 20 + i);
+        }
+
         var stuck = new StuckAt("One2");
         await using (var engine = CopyEngine.Create(new EngineOptions { JournalPath = path, PlanBatch = batch, Timings = new EngineTimings { JournalDelay = TimeSpan.FromMilliseconds(30) } },
             new EngineServices { Filter = stuck, Throttle = new Slow() }))
@@ -206,7 +251,8 @@ public sealed class CrashTests
             engine.Copy([Path.Combine(src.Path, "One"), Path.Combine(src.Path, "One2")], [one, two]);
             var later = engine.Copy([Path.Combine(src.Path, "Two")], [one, two], new CopyOptions
             {
-                StructureOf = t => t == one.Id ? Structure.Custom("Cine").Within("Mías") : null, Retries = 7,
+                StructureOf = t => t == one.Id ? Structure.Custom("Cine").Within("Mías") : null,
+                Retries = 7,
             });
             var moved = engine.Copy([Path.Combine(src.Path, "Moved")], [two], new CopyOptions { Move = new MoveOptions() });
             await UntilAsync(() => SavedSession.Read(path) is { Drops.Count: 3 } now && (batch is null || now.Files > 0), "se apunta lo tirado");
@@ -216,7 +262,12 @@ public sealed class CrashTests
             stuck.Go.Set();
         }
         foreach (var root in new[] { a.Path, b.Path })
-            foreach (var folder in Directory.GetDirectories(root)) Directory.Delete(folder, recursive: true);
+        {
+            foreach (var folder in Directory.GetDirectories(root))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
 
         var saved = SavedSession.Read(cut)!;
         Assert.True(saved.Unfinished);
@@ -226,7 +277,13 @@ public sealed class CrashTests
         Assert.Equal(4, jobs.Count);
         await Task.WhenAll(jobs.Select(j => j.Completion)).WaitAsync(TimeSpan.FromSeconds(60), Ct);
         foreach (var root in new[] { a.Path, b.Path })
-            foreach (var folder in new[] { "One", "One2" }) Assertions.SameTree(Path.Combine(src.Path, folder), Path.Combine(root, folder));
+        {
+            foreach (var folder in new[] { "One", "One2" })
+            {
+                Assertions.SameTree(Path.Combine(src.Path, folder), Path.Combine(root, folder));
+            }
+        }
+
         Assertions.SameTree(Path.Combine(src.Path, "Two"), Path.Combine(a.Path, "Mías", "Cine", "Two"));
         Assertions.SameTree(Path.Combine(src.Path, "Two"), Path.Combine(b.Path, "Two"));
         Assert.Equal(3, Assertions.Files(Path.Combine(b.Path, "Moved")).Count);
@@ -241,7 +298,11 @@ public sealed class CrashTests
         using var src = new TempDir("src");
         using var a = new TempDir("a");
         using var b = new TempDir("b");
-        for (var i = 0; i < 5; i++) src.File($"One/{i}.bin", 50_000 + i, seed: i);
+        for (var i = 0; i < 5; i++)
+        {
+            src.File($"One/{i}.bin", 50_000 + i, seed: i);
+        }
+
         src.File("Two/x.bin", 10);
         SavedSession first, second;
         await using (var engine = CopyEngine.Create())
@@ -249,7 +310,11 @@ public sealed class CrashTests
             var target = await engine.AddTargetAsync(a.Path);
             target.Pause();
             engine.Copy([Path.Combine(src.Path, "One")], [target]);
-            while (await target.WorkCountAsync() < 5) await Task.Delay(5, Ct);
+            while (await target.WorkCountAsync() < 5)
+            {
+                await Task.Delay(5, Ct);
+            }
+
             first = (await engine.SessionAsync())!;
         }
         var stuck = new StuckAt("Two");
@@ -277,7 +342,11 @@ public sealed class CrashTests
         public bool IncludeFolder(string fullPath, FileAttributes attributes) => true;
         public bool IncludeFile(string fullPath, FileAttributes attributes, long length)
         {
-            if (Path.GetFileName(Path.GetDirectoryName(fullPath)) == folder) Go.Wait(TimeSpan.FromSeconds(20));
+            if (Path.GetFileName(Path.GetDirectoryName(fullPath)) == folder)
+            {
+                Go.Wait(TimeSpan.FromSeconds(20));
+            }
+
             return true;
         }
     }

@@ -59,7 +59,11 @@ internal sealed class CopyView(CopyEngine engine)
         List<CopyAt> files = [];
         foreach (var seen in await ConnectedAsync().ConfigureAwait(false))
         {
-            if (!FilePath.IsIn(seen.Root, folder) && !FilePath.IsIn(folder, seen.Root)) continue;
+            if (!FilePath.IsIn(seen.Root, folder) && !FilePath.IsIn(folder, seen.Root))
+            {
+                continue;
+            }
+
             var work = await engine.Target(seen.Id).WorkAsync().ConfigureAwait(false);
             files.AddRange(ToCopies(seen, work).Where(f => FilePath.IsIn(folder, f.Path)));
         }
@@ -80,7 +84,11 @@ internal sealed class CopyView(CopyEngine engine)
         var running = target.Running.ToDictionary(r => r.Id);
         foreach (var item in work)
         {
-            if (StateOf(item.State) is not { } state) continue;
+            if (StateOf(item.State) is not { } state)
+            {
+                continue;
+            }
+
             var progress = running.TryGetValue(item.Id, out var r) && r.Length > 0 ? Math.Clamp((double)r.Written / r.Length, 0, 1) : 0;
             yield return new CopyAt(FilePath.Join(target.Root, item.Path), item.Length, state, progress);
         }

@@ -13,12 +13,32 @@ internal static class TargetStates
     /// <summary>Terminado con ficheros sin copiar no es «terminado». Sin nada pendiente, «cancelado» dice más que «en pausa».</summary>
     public static TargetState StateOf(TargetSnapshot t)
     {
-        if (!t.IsConnected) return TargetState.Off;
+        if (!t.IsConnected)
+        {
+            return TargetState.Off;
+        }
+
         var open = HasWork(t);
-        if (!open && t.Endings.CancelledNow > 0) return TargetState.Cancelled;
-        if (t.IsPaused) return TargetState.Paused;
-        if (open) return t.Running.Count > 0 ? TargetState.Copy : TargetState.Queued;
-        if (t.FilesFailed > 0) return TargetState.Errors;
+        if (!open && t.Endings.CancelledNow > 0)
+        {
+            return TargetState.Cancelled;
+        }
+
+        if (t.IsPaused)
+        {
+            return TargetState.Paused;
+        }
+
+        if (open)
+        {
+            return t.Running.Count > 0 ? TargetState.Copy : TargetState.Queued;
+        }
+
+        if (t.FilesFailed > 0)
+        {
+            return TargetState.Errors;
+        }
+
         return t.Files.FilesTotal + t.Endings.Skipped > 0 ? TargetState.Done : TargetState.Idle;
     }
 }

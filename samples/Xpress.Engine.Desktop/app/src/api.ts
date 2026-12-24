@@ -37,9 +37,6 @@ export type SyncPreview = Api.PreviewCopyPlan;
 export type RemovePreview = Api.PreviewRemovalPlan;
 
 export type Share = Api.ShareView;
-/** La página para los clientes: solo lectura, en su propio puerto, apagada de fábrica. */
-export type ClientPage = Api.ClientPageView;
-
 export type Snapshot = Api.SnapshotView;
 export type LiveNews = Api.WatchLiveResponse;
 export type TargetState = Api.TargetState;
@@ -138,10 +135,6 @@ export const api = {
   /** Guarda solo lo que se pasa; devuelve los ajustes completos. */
   saveSettings: (change: SettingsChange) => patch<{ settings: AppSettings; restartRequired: boolean }>('/settings', change),
   memoryPresets: () => get<MemoryPresets>('/settings/memory-presets'),
-
-  clientPage: () => get<ClientPage>('/client-page'),
-  /** La abre en el navegador por esa dirección; la enciende si hace falta. */
-  openClientPage: (address: string) => post<ClientPage>('/client-page/open', { address }),
 
   copy: (drop: Drop) => post<Api.CopyStarted>('/copies', drop),
   /** Lo que haría en cada destino, sin tocar nada. */

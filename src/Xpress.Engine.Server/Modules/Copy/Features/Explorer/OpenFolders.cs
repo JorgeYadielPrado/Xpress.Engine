@@ -18,7 +18,10 @@ internal sealed class OpenFolders(FileExplorer explorer)
                 _open.Remove(closed, out var observed);
                 observed?.Dispose();
             }
-            foreach (var folder in folders.Except(_open.Keys).ToList()) _open[folder] = await explorer.ObserveAsync(folder);
+            foreach (var folder in folders.Except(_open.Keys).ToList())
+            {
+                _open[folder] = await explorer.ObserveAsync(folder);
+            }
         }
         finally { _turn.Release(); }
     }

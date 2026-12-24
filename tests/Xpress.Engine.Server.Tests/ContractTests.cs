@@ -15,7 +15,11 @@ public sealed class ContractTests
         var now = document.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
         var path = Path.Combine(Sources.Root, "openapi.json");
         var written = File.Exists(path) ? await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken) : "";
-        if (written.ReplaceLineEndings("\n") == now.ReplaceLineEndings("\n")) return;
+        if (written.ReplaceLineEndings("\n") == now.ReplaceLineEndings("\n"))
+        {
+            return;
+        }
+
         await File.WriteAllTextAsync(path, now, TestContext.Current.CancellationToken);
         Assert.Fail("El contrato cambió: openapi.json se acaba de reescribir. Repasa el diff y vuelve a pasar la prueba.");
     }

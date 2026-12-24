@@ -20,14 +20,20 @@ internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWor
     {
         if (_asked.TryGetValue(about, out var before) && !before.IsCompleted)
         {
-            try { await before.WaitAsync(Timings.ProbeTimeout, Time).ConfigureAwait(false); }
+            try
+            {
+                await before.WaitAsync(Timings.ProbeTimeout, Time).ConfigureAwait(false);
+            }
             catch (TimeoutException) { return (false, default); }
         }
         var asking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _asked[about] = asking.Task;
         return await TryAsync(() =>
         {
-            try { return probe(); }
+            try
+            {
+                return probe();
+            }
             finally { asking.TrySetResult(); }
         }).ConfigureAwait(false);
     }
@@ -52,7 +58,11 @@ internal sealed record ProbeKit(IInbox Inbox, BackgroundWork Work, BackgroundWor
         {
             // Uno que no es de disco es un error del motor o de quien lo usa: se deja constancia, y se contesta igual. Quien
             // pregunta siempre recibe respuesta: sin ella, dejaría de vigilar o de copiar para siempre.
-            if (e is not (IOException or UnauthorizedAccessException)) Work.Track(running);
+            if (e is not (IOException or UnauthorizedAccessException))
+            {
+                Work.Track(running);
+            }
+
             return (true, default);
         }
     }

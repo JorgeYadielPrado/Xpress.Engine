@@ -35,11 +35,17 @@ internal sealed class Operation
 
     private async Task<OperationResult> RunAsync(Func<Tally, CancellationToken, Task> work)
     {
-        try { await work(_tally, _cancel.Token).ConfigureAwait(false); }
+        try
+        {
+            await work(_tally, _cancel.Token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (_cancel.IsCancellationRequested) { return _tally.Result(cancelled: true); }
         catch (Exception e)
         {
-            foreach (var path in Paths) _tally.Failed(path, e.Message, files: 0);
+            foreach (var path in Paths)
+            {
+                _tally.Failed(path, e.Message, files: 0);
+            }
         }
         return _tally.Result(cancelled: false);
     }

@@ -11,7 +11,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Sessions;
 /// </summary>
 internal sealed class SavedSessions(CopyFolders folders, CopyErrors errors)
 {
-    private const string BadCharacters = "\\/:*?\"<>|";   // los de Windows, en cualquier sistema
+    private const string _badCharacters = "\\/:*?\"<>|";   // los de Windows, en cualquier sistema
 
     /// <summary>
     /// Antes de crear el motor, que escribe encima: lo que dejó la vez anterior se aparta. Si aún quedaba algo por decidir, se
@@ -23,14 +23,29 @@ internal sealed class SavedSessions(CopyFolders folders, CopyErrors errors)
         try
         {
             var older = Previous;
-            if (older is { Unfinished: false } && DateTimeOffset.UtcNow - older.SavedAt > remember) older = null;
+            if (older is { Unfinished: false } && DateTimeOffset.UtcNow - older.SavedAt > remember)
+            {
+                older = null;
+            }
+
             if (SavedSession.Read(folders.Session) is not { } last)
             {
-                if (older is null) Forget();
+                if (older is null)
+                {
+                    Forget();
+                }
+
                 return;
             }
-            if (older is { Unfinished: true }) older.Write(PathOf(FreeName(older.SavedAt.ToLocalTime().ToString("yyyy-MM-dd HH.mm", CultureInfo.InvariantCulture))));
-            else if (older is not null) last = last with { Targets = [.. last.Targets, .. older.Targets.Where(o => last.Targets.All(t => t.Session != o.Session))] };
+            if (older is { Unfinished: true })
+            {
+                older.Write(PathOf(FreeName(older.SavedAt.ToLocalTime().ToString("yyyy-MM-dd HH.mm", CultureInfo.InvariantCulture))));
+            }
+            else if (older is not null)
+            {
+                last = last with { Targets = [.. last.Targets, .. older.Targets.Where(o => last.Targets.All(t => t.Session != o.Session))] };
+            }
+
             last.Write(folders.Previous);
             SavedSession.Delete(folders.Session);
         }
@@ -51,9 +66,21 @@ internal sealed class SavedSessions(CopyFolders folders, CopyErrors errors)
     /// <summary>Pasa lo que quedó sin terminar a las guardadas, con ese nombre.</summary>
     public Result SaveUnfinished(string name, bool replace)
     {
-        if (!IsName(name)) return errors.SessionNameInvalid;
-        if (!Unfinished.Ok) return Unfinished.Error;
-        if (File.Exists(PathOf(name)) && !replace) return errors.SessionNameExists;
+        if (!IsName(name))
+        {
+            return errors.SessionNameInvalid;
+        }
+
+        if (!Unfinished.Ok)
+        {
+            return Unfinished.Error;
+        }
+
+        if (File.Exists(PathOf(name)) && !replace)
+        {
+            return errors.SessionNameExists;
+        }
+
         Directory.CreateDirectory(folders.Sessions);
         File.Move(folders.Previous, PathOf(name), overwrite: true);
         return Result.Done;
@@ -70,7 +97,11 @@ internal sealed class SavedSessions(CopyFolders folders, CopyErrors errors)
 
     public Result Delete(string name)
     {
-        if (!IsName(name) || !File.Exists(PathOf(name))) return errors.SessionNotFound;
+        if (!IsName(name) || !File.Exists(PathOf(name)))
+        {
+            return errors.SessionNotFound;
+        }
+
         File.Delete(PathOf(name));
         return Result.Done;
     }
@@ -82,5 +113,5 @@ internal sealed class SavedSessions(CopyFolders folders, CopyErrors errors)
 
     /// <summary>Vale de nombre de fichero en cualquier sistema.</summary>
     private static bool IsName(string name) =>
-        name.Length is > 0 and <= 80 && name.Trim() == name && !name.EndsWith('.') && !name.Any(c => char.IsControl(c) || BadCharacters.Contains(c));
+        name.Length is > 0 and <= 80 && name.Trim() == name && !name.EndsWith('.') && !name.Any(c => char.IsControl(c) || _badCharacters.Contains(c));
 }

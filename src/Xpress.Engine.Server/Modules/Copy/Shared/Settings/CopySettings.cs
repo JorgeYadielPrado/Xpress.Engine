@@ -66,7 +66,9 @@ internal sealed record CopySettings
         ForEngine();
         Structure.Check();
         if (Enum.GetValues<DeviceKind>().Any(kind => !ForDevice(kind).CanWrite(ForDevice(kind).WriteMode, Files.SharedChunk)))
+        {
             throw Texts.Error(m => new ArgumentException(m), TextKey.UnbufferedChunkAlignment);
+        }
     }
 
     /// <summary>Lo que se puede cambiar mientras copia.</summary>

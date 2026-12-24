@@ -32,7 +32,10 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
         routes.Fact<PhotoTaken>((f, _) =>
         {
             f.Draft.IsPaused = _engine;
-            foreach (var (id, target) in targets.All) (f.Draft.Of(id).IsPaused, f.Draft.Of(id).PausesAtNextFile) = (target.Gate.ShownPaused, target.Gate is { NextFile: true, MustHold: false });
+            foreach (var (id, target) in targets.All)
+            {
+                (f.Draft.Of(id).IsPaused, f.Draft.Of(id).PausesAtNextFile) = (target.Gate.ShownPaused, target.Gate is { NextFile: true, MustHold: false });
+            }
         });
         routes.Command<PauseTarget>((c, turn) =>
         {
@@ -43,15 +46,33 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
         routes.Command<SetPauseLimit>((c, turn) =>
         {
             _limit = c.Limit;
-            foreach (var (id, target) in targets.All) if (target.Gate.ByItself) Count(id, turn);
-            if (_engine) Count(null, turn);
+            foreach (var (id, target) in targets.All)
+            {
+                if (target.Gate.ByItself)
+                {
+                    Count(id, turn);
+                }
+            }
+
+            if (_engine)
+            {
+                Count(null, turn);
+            }
+
             turn.Publish(new PauseLimitChanged(c.Limit));
         });
         routes.Command<PauseDue>((c, turn) =>
         {
             // El reloj de esa pausa se quita al reanudar: si llega, sigue puesta.
-            if (c.Target is { } id) Resume(id, turn);
-            else SetEngine(false, turn);
+            if (c.Target is { } id)
+            {
+                Resume(id, turn);
+            }
+            else
+            {
+                SetEngine(false, turn);
+            }
+
             turn.Publish(new PauseRanOut(c.Target));
         });
         routes.Command<PauseAll>((_, turn) => SetEngine(true, turn));
@@ -62,10 +83,21 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
 
     private void SetEngine(bool paused, Turn turn)
     {
-        if (_engine == paused) return;
+        if (_engine == paused)
+        {
+            return;
+        }
+
         _engine = paused;
-        if (paused) Count(null, turn);
-        else turn.CancelTimer(new Clock(null));
+        if (paused)
+        {
+            Count(null, turn);
+        }
+        else
+        {
+            turn.CancelTimer(new Clock(null));
+        }
+
         Publish([.. targets.All.ToList().Select(t => Set(t.Key, t.Value.Gate.WithEngine(paused), turn, force: false))], turn);
     }
 
@@ -82,8 +114,14 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
     /// <summary>Empieza a contar una pausa (la de un destino o, sin él, la general), si tiene límite.</summary>
     private void Count(TargetId? target, Turn turn)
     {
-        if (_limit is { } limit) turn.After(limit, new PauseDue(target), new Clock(target));
-        else turn.CancelTimer(new Clock(target));
+        if (_limit is { } limit)
+        {
+            turn.After(limit, new PauseDue(target), new Clock(target));
+        }
+        else
+        {
+            turn.CancelTimer(new Clock(target));
+        }
     }
 
     /// <summary>La clave del reloj de una pausa en el temporizador central.</summary>
@@ -91,24 +129,46 @@ internal sealed class PauseFeature(TargetRegistry targets, TimeSpan? limit = nul
 
     private void Change(TargetId id, Func<PauseRules, PauseRules> change, Turn turn)
     {
-        if (targets.Find(id) is { } target) Publish([Set(id, change(target.Gate), turn, force: false)], turn);
+        if (targets.Find(id) is { } target)
+        {
+            Publish([Set(id, change(target.Gate), turn, force: false)], turn);
+        }
     }
 
     /// <summary>Guarda la pausa nueva; si cambia lo que puede hacer, devuelve su puerta (y si tiene que parar, lo corta).</summary>
     private TargetGate? Set(TargetId id, PauseRules after, Turn turn, bool force)
     {
-        if (targets.Find(id) is not { } target) return null;
+        if (targets.Find(id) is not { } target)
+        {
+            return null;
+        }
+
         var before = target.Gate;
         target.Gate = after;
-        if (!force && before.CanStartFile == after.CanStartFile && before.MustStop == after.MustStop && before.MustHold == after.MustHold) return null;
-        if (after.MustStop && (force || !before.MustStop)) turn.Run(new StopTarget(id));
-        if (after.MustHold != before.MustHold || (force && after.MustHold)) turn.Run(new HoldTarget(id, after.MustHold));
+        if (!force && before.CanStartFile == after.CanStartFile && before.MustStop == after.MustStop && before.MustHold == after.MustHold)
+        {
+            return null;
+        }
+
+        if (after.MustStop && (force || !before.MustStop))
+        {
+            turn.Run(new StopTarget(id));
+        }
+
+        if (after.MustHold != before.MustHold || (force && after.MustHold))
+        {
+            turn.Run(new HoldTarget(id, after.MustHold));
+        }
+
         return new TargetGate(id, after.CanStartFile, after.MustStop || after.MustHold);
     }
 
     private static void Publish(IReadOnlyList<TargetGate?> gates, Turn turn)
     {
         List<TargetGate> changed = [.. gates.OfType<TargetGate>()];
-        if (changed.Count > 0) turn.Publish(new TargetGatesChanged(changed));
+        if (changed.Count > 0)
+        {
+            turn.Publish(new TargetGatesChanged(changed));
+        }
     }
 }

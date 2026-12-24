@@ -8,7 +8,11 @@ public sealed class PickRulesTests
     private static SourceEntry Entry(long arrival, int fanout = 1, long first = 0)
     {
         var entry = new SourceEntry($"/src/f{arrival}", 10, new TransferId(arrival)) { FirstOrder = first };
-        for (var i = 0; i < fanout; i++) entry.Join(new TransferId(arrival * 100 + i), new TargetId(i + 1));
+        for (var i = 0; i < fanout; i++)
+        {
+            entry.Join(new TransferId(arrival * 100 + i), new TargetId(i + 1));
+        }
+
         return entry;
     }
 

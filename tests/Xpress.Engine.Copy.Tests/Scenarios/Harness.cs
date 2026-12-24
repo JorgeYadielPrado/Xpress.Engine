@@ -100,15 +100,29 @@ public sealed class IoTap
     public async Task ReadAsync(string path)
     {
         Interlocked.Increment(ref _reads);
-        if (BeforeRead is { } before) await before();
-        if (BeforeReadOf is { } of) await of(path);
+        if (BeforeRead is { } before)
+        {
+            await before();
+        }
+
+        if (BeforeReadOf is { } of)
+        {
+            await of(path);
+        }
     }
 
     public async Task WriteAsync(string root)
     {
         Interlocked.Increment(ref _writes);
-        if (BeforeWrite is { } before) await before();
-        if (BeforeWriteTo is { } to) await to(root);
+        if (BeforeWrite is { } before)
+        {
+            await before();
+        }
+
+        if (BeforeWriteTo is { } to)
+        {
+            await to(root);
+        }
     }
 }
 
@@ -229,150 +243,150 @@ public sealed record Switching(bool Switched, int Files, string? From, string? T
 public interface IJobUnderTest
 {
     /// <summary>Cómo va ahora, también cuando ya terminó.</summary>
-    Task<JobShown> ProgressAsync();
+    public Task<JobShown> ProgressAsync();
 
     /// <summary>Termina siempre, con el recuento final.</summary>
-    Task<Outcome> Completion { get; }
+    public Task<Outcome> Completion { get; }
 
     /// <summary>Los eventos de la tirada, desde su creación. Completos cuando <see cref="Completion"/> termina.</summary>
-    Task<IReadOnlyList<Observed>> EventsAsync();
+    public Task<IReadOnlyList<Observed>> EventsAsync();
 
     /// <summary>Añade rutas a la tirada. Si ya terminó, falla con <see cref="InvalidOperationException"/>.</summary>
-    Task AddAsync(IReadOnlyList<string> paths);
+    public Task AddAsync(IReadOnlyList<string> paths);
 
     /// <summary>Cancela lo que queda de la tirada.</summary>
-    void Cancel();
+    public void Cancel();
 }
 
 /// <summary>Un motor bajo prueba.</summary>
 public interface IEngineUnderTest : IAsyncDisposable
 {
     /// <summary>Registra un destino. Si su raíz no existe, falla con <see cref="DirectoryNotFoundException"/>.</summary>
-    Task<TargetRef> AddTargetAsync(string root, TargetSetup? setup = null);
+    public Task<TargetRef> AddTargetAsync(string root, TargetSetup? setup = null);
 
     /// <summary>Las rutas, relativas al destino y en orden, que la sesión dejó en él.</summary>
-    Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target);
+    public Task<IReadOnlyList<string>> DeliveredAsync(TargetRef target);
 
     /// <summary>Quita de lo entregado esas rutas sin tocar el disco; contesta cuántas.</summary>
-    Task<int> ForgetDeliveredAsync(TargetRef target, IReadOnlyList<string> paths);
+    public Task<int> ForgetDeliveredAsync(TargetRef target, IReadOnlyList<string> paths);
 
     /// <summary>Si un destino está conectado.</summary>
-    Task<bool> IsConnectedAsync(TargetRef target);
+    public Task<bool> IsConnectedAsync(TargetRef target);
 
     /// <summary>La sesión de un destino (la que escribe en su marca).</summary>
-    Task<Guid> SessionAsync(TargetRef target);
+    public Task<Guid> SessionAsync(TargetRef target);
 
     /// <summary>Reengancha a mano un destino desconectado en otra raíz.</summary>
-    Task ReconnectAsync(TargetRef target, string root);
+    public Task ReconnectAsync(TargetRef target, string root);
 
     /// <summary>Empieza una sesión nueva; falla con <see cref="InvalidOperationException"/> si tiene trabajo abierto.</summary>
-    Task<Guid> ResetSessionAsync(TargetRef target);
+    public Task<Guid> ResetSessionAsync(TargetRef target);
 
     /// <summary>Los destinos registrados (sus handles), sin los retirados.</summary>
-    Task<IReadOnlyList<object>> TargetsAsync();
+    public Task<IReadOnlyList<object>> TargetsAsync();
 
-    void SetAlias(TargetRef target, string? alias);
+    public void SetAlias(TargetRef target, string? alias);
 
-    Task<string?> AliasAsync(TargetRef target);
+    public Task<string?> AliasAsync(TargetRef target);
 
     /// <summary>RAM de trozos compartidos en uso ahora mismo (leída y aún sin escribir).</summary>
-    long RamInUse { get; }
+    public long RamInUse { get; }
 
     /// <summary>Bytes de memoria nativa que el motor tiene pedidos al sistema.</summary>
-    long NativeLiveBytes { get; }
+    public long NativeLiveBytes { get; }
 
     /// <summary>Pausa un destino: en el acto o, con <paramref name="atNextFile"/>, al terminar lo que copia.</summary>
-    void Pause(TargetRef target, bool atNextFile = false);
+    public void Pause(TargetRef target, bool atNextFile = false);
 
-    void Resume(TargetRef target);
+    public void Resume(TargetRef target);
 
     /// <summary>Pausa general.</summary>
-    void PauseAll();
+    public void PauseAll();
 
-    void ResumeAll();
+    public void ResumeAll();
 
     /// <summary>Si un destino se ve en pausa; sin destino, si hay pausa general.</summary>
-    Task<bool> IsPausedAsync(TargetRef? target = null);
+    public Task<bool> IsPausedAsync(TargetRef? target = null);
 
     /// <summary>Cancela todo lo abierto de un destino.</summary>
-    void Cancel(TargetRef target);
+    public void Cancel(TargetRef target);
 
     /// <summary>Tira rutas a unos destinos. Vuelve al momento.</summary>
     /// <summary>Las rutas completas de destino en el orden en que empezaron a copiarse, en todo el motor.</summary>
-    IReadOnlyList<string> Started { get; }
+    public IReadOnlyList<string> Started { get; }
 
     /// <summary>Todos los eventos del motor vistos hasta ahora, en orden.</summary>
-    IReadOnlyList<Observed> Seen { get; }
+    public IReadOnlyList<Observed> Seen { get; }
 
     /// <summary>La lista de trabajo de un destino.</summary>
-    Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target);
+    public Task<IReadOnlyList<WorkRow>> WorkAsync(TargetRef target);
 
     /// <summary>Cuántos ficheros tiene la lista de un destino.</summary>
-    Task<int> WorkCountAsync(TargetRef target);
+    public Task<int> WorkCountAsync(TargetRef target);
 
     /// <summary>Lo que dice un diario escrito por este motor (null: no hay, o está dañado).</summary>
-    Saved? ReadJournal(string path);
+    public Saved? ReadJournal(string path);
 
     /// <summary>Cómo se ve ahora un destino.</summary>
-    Task<Shown> ShowAsync(TargetRef target);
+    public Task<Shown> ShowAsync(TargetRef target);
 
     /// <summary>Lo que el cliente anota de un destino en el historial.</summary>
-    void SetLabels(TargetRef target, IReadOnlyDictionary<string, string> labels);
+    public void SetLabels(TargetRef target, IReadOnlyDictionary<string, string> labels);
 
     /// <summary>El historial de hoy de una carpeta.</summary>
-    IReadOnlyList<Noted> ReadHistory(string dir);
+    public IReadOnlyList<Noted> ReadHistory(string dir);
 
     /// <summary>Sigue la sesión de un diario escrito por este motor.</summary>
-    Task<IJobUnderTest> RestoreAsync(string path);
+    public Task<IJobUnderTest> RestoreAsync(string path);
 
     /// <summary>Lo que haría una tirada en un destino, sin tocar nada.</summary>
-    Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup);
+    public Task<Preview> PreviewAsync(IReadOnlyList<string> paths, TargetRef target, CopySetup setup);
 
     /// <summary>Vuelve a copiar lo que falló hacia un destino.</summary>
-    Task RetryFailedAsync(TargetRef target);
+    public Task RetryFailedAsync(TargetRef target);
 
     /// <summary>Da a otros destinos lo mismo que tiene uno.</summary>
-    Task<IJobUnderTest> CloneAsync(TargetRef from, IReadOnlyList<TargetRef> to, CopySetup? setup = null);
+    public Task<IJobUnderTest> CloneAsync(TargetRef from, IReadOnlyList<TargetRef> to, CopySetup? setup = null);
 
     /// <summary>Lo que no cupo en un destino, en orden.</summary>
-    Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target);
+    public Task<IReadOnlyList<WorkRow>> NoRoomAsync(TargetRef target);
 
     /// <summary>Vuelve a planificar lo que no cupo; null si no había nada.</summary>
-    Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target, string? onlyPath = null);
+    public Task<IJobUnderTest?> RequeueNoRoomAsync(TargetRef target, string? onlyPath = null);
 
     /// <summary>Vacía la lista de lo que no cupo. Contesta cuántos había.</summary>
-    Task<int> ClearNoRoomAsync(TargetRef target);
+    public Task<int> ClearNoRoomAsync(TargetRef target);
 
     /// <summary>Copia primero un fichero que espera.</summary>
-    Task<bool> CopyFirstAsync(TargetRef target, object id);
+    public Task<bool> CopyFirstAsync(TargetRef target, object id);
 
     /// <summary>Quita ficheros de la lista; contesta cuántos.</summary>
-    Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids);
+    public Task<int> RemoveFromWorkAsync(TargetRef target, IReadOnlyList<object> ids);
 
     /// <summary>Cancela un fichero de la lista; contesta si estaba vivo.</summary>
-    Task<bool> CancelFileAsync(TargetRef target, object id);
+    public Task<bool> CancelFileAsync(TargetRef target, object id);
 
     /// <summary>Pausa o sigue la lectura de un disco de origen.</summary>
-    void PauseReader(string volume);
+    public void PauseReader(string volume);
 
-    void ResumeReader(string volume);
+    public void ResumeReader(string volume);
 
     /// <summary>Cancela lo que falta por leer de un disco. Contesta cuánto.</summary>
-    Task<int> CancelReaderAsync(string volume);
+    public Task<int> CancelReaderAsync(string volume);
 
     /// <summary>Cuántos ficheros se leen a la vez de un disco.</summary>
-    void SetParallel(string volume, int parallel);
+    public void SetParallel(string volume, int parallel);
 
     /// <summary>Otro disco ayuda. Contesta cuántos ficheros tiene y dónde; null si no puede ayudar.</summary>
-    Task<(int Files, string Folder)?> AddHelperAsync(string volume, string folder);
+    public Task<(int Files, string Folder)?> AddHelperAsync(string volume, string folder);
 
     /// <summary>Lo pendiente de un disco se lee de otro.</summary>
-    Task<Switching> SwitchAsync(string volume, string folder);
+    public Task<Switching> SwitchAsync(string volume, string folder);
 
     /// <summary>Cambia la prioridad de un destino.</summary>
-    void SetPriority(TargetRef target, int priority);
+    public void SetPriority(TargetRef target, int priority);
 
-    IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null);
+    public IJobUnderTest Copy(IReadOnlyList<string> paths, IReadOnlyList<TargetRef> targets, CopySetup? setup = null);
 }
 
 /// <summary>Crea el motor de un escenario.</summary>

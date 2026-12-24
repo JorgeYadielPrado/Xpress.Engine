@@ -27,7 +27,11 @@ internal sealed class LetterlessVolumes(TimeProvider time)
     {
         lock (_sync)
         {
-            foreach (var gone in _seen.Keys.Except(volumes.Select(v => v.Name), StringComparer.OrdinalIgnoreCase).ToList()) _seen.Remove(gone);
+            foreach (var gone in _seen.Keys.Except(volumes.Select(v => v.Name), StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                _seen.Remove(gone);
+            }
+
             var listed = volumes.Where(IsListedByName).ToList();
             return [.. letters.Except(listed.Select(v => v.Letter).OfType<string>(), StringComparer.OrdinalIgnoreCase), .. listed.Select(v => v.Name)];
         }
@@ -35,8 +39,16 @@ internal sealed class LetterlessVolumes(TimeProvider time)
 
     private bool IsListedByName(WindowsVolume volume)
     {
-        if (!_seen.TryGetValue(volume.Name, out var seen)) _seen[volume.Name] = seen = new Seen();
-        if (seen.IsListed) return true;
+        if (!_seen.TryGetValue(volume.Name, out var seen))
+        {
+            _seen[volume.Name] = seen = new Seen();
+        }
+
+        if (seen.IsListed)
+        {
+            return true;
+        }
+
         if (volume.Letter is not null)
         {
             seen.Since = null;

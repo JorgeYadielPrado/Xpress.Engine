@@ -14,7 +14,11 @@ public sealed class AheadTests
     {
         public Kit(DeviceViews views)
         {
-            foreach (var dir in new[] { Disk, Memory }) dir.File("A/B/C/D/f.bin", 1_000);
+            foreach (var dir in new[] { Disk, Memory })
+            {
+                dir.File("A/B/C/D/f.bin", 1_000);
+            }
+
             Disk.File("Otra/X/f.bin", 10);
             Disk.File("Sistema/X/f.bin", 10);
             Engine = TestDisk.Engine(Disk, Memory);
@@ -38,7 +42,13 @@ public sealed class AheadTests
             }
             List<string> known = [];
             foreach (var folder in Directory.EnumerateDirectories(dir.Path, "*", SearchOption.AllDirectories).Prepend(dir.Path).Order(StringComparer.Ordinal))
-                if (await Explorer.RememberedAsync(folder) is not null) known.Add(Path.GetRelativePath(dir.Path, folder).Replace('\\', '/'));
+            {
+                if (await Explorer.RememberedAsync(folder) is not null)
+                {
+                    known.Add(Path.GetRelativePath(dir.Path, folder).Replace('\\', '/'));
+                }
+            }
+
             return string.Join(' ', known);
         }
 
@@ -106,7 +116,11 @@ public sealed class AheadTests
         Assert.Equal(". A A/B", await kit.KnownAsync(kit.Memory));
         await kit.Explorer.DisposeAsync();
         List<string> folders = [];
-        await foreach (var folder in told) folders.Add(Path.GetRelativePath(kit.Memory.Path, folder));
+        await foreach (var folder in told)
+        {
+            folders.Add(Path.GetRelativePath(kit.Memory.Path, folder));
+        }
+
         Assert.Equal([".", "A"], folders.Order(StringComparer.Ordinal));
     }
 }

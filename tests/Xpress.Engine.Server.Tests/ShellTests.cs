@@ -17,7 +17,11 @@ public sealed class ShellTests : IDisposable
     {
         var file = _src.File("a.bin", 5);
         await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path).Source, pipe: _pipe);
-        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null) await Task.Delay(20, TestContext.Current.CancellationToken);
+        while ((await server.GetAsync("copy/devices")).Body!.AsArray() is not [{ } device] || device["target"] is null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         await server.FinishedAsync((long)(await AskAsync(new { sources = new[] { file } }))["jobId"]!);
         Assert.Equal(["a.bin"], Names());
         await server.FinishedAsync((long)(await AskAsync(new { sources = new[] { _src.File("b.bin", 5) }, target = Path.Combine(_usb.Path, "x") }))["jobId"]!);
@@ -37,7 +41,10 @@ public sealed class ShellTests : IDisposable
     public async Task No_request_in_a_row_is_lost()
     {
         await using var server = await TestServer.StartAsync(pipe: _pipe);
-        for (var i = 0; i < 300; i++) Assert.Equal("JSON no válido.", (string)(await SendAsync("{ roto"))["error"]!);
+        for (var i = 0; i < 300; i++)
+        {
+            Assert.Equal("JSON no válido.", (string)(await SendAsync("{ roto"))["error"]!);
+        }
     }
 
     [Theory]
@@ -55,7 +62,10 @@ public sealed class ShellTests : IDisposable
     public async Task What_is_not_there_cannot_be_opened()
     {
         await using var server = await TestServer.StartAsync();
-        foreach (var path in new[] { Path.Combine(_src.Path, "x"), "x", "https://x.com" }) Assert.Equal(404, (await server.PostAsync("copy/explorer/open", new { path })).Status);
+        foreach (var path in new[] { Path.Combine(_src.Path, "x"), "x", "https://x.com" })
+        {
+            Assert.Equal(404, (await server.PostAsync("copy/explorer/open", new { path })).Status);
+        }
     }
 
     /// <summary>Qué ficheros hay en el dispositivo, estén en la carpeta que estén.</summary>

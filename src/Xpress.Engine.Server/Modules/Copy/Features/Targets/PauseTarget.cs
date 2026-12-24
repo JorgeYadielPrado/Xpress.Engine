@@ -18,7 +18,11 @@ internal sealed class PauseTarget : IEndpoint
     private static async Task<Result> HandleAsync(int id, TargetFinder targets, CopyEngine engine, SettingsStore settings)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         var kind = DeviceLabels.KindIn((await engine.SnapshotAsync()).Targets.FirstOrDefault(t => t.Id == target.Data.Id)?.Labels);
         target.Data.Pause(kind == DeviceKind.Phone ? settings.Current.Devices.PhonePause : PauseAt.Now);
         return Result.Done;

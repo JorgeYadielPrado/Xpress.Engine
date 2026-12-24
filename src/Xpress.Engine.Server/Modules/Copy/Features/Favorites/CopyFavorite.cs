@@ -20,16 +20,28 @@ internal sealed class CopyFavorite : IEndpoint
     private static async Task<Result<CopyStarted>> HandleAsync(string id, Request request, FavoriteStore favorites, SeenDevices devices, DeviceTargets places, DropStarter starter)
     {
         var found = favorites.Find(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         var drop = new CopyRequest(found.Data.Paths, request.Targets ?? []);
         if (found.Data.Device is { } place)
         {
             var device = devices.Find(place);
-            if (!device.Ok) return device.Error;
+            if (!device.Ok)
+            {
+                return device.Error;
+            }
+
             drop = new CopyRequest(request.Paths ?? [], [(await places.OfAsync(device.Data)).Value], Into: found.Data.Folder);
         }
         var started = await starter.StartAsync(drop);
-        if (started.Ok) await favorites.ChangeAsync(id, f => f with { LastUsed = DateTime.UtcNow });
+        if (started.Ok)
+        {
+            await favorites.ChangeAsync(id, f => f with { LastUsed = DateTime.UtcNow });
+        }
+
         return started;
     }
 }

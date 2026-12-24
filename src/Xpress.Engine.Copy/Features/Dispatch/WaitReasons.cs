@@ -9,7 +9,12 @@ internal sealed class WaitReasons(DispatchState state)
     {
         var reading = state.Reads.Values.Select(r => r.Volume).ToHashSet(Paths.Comparer);
         foreach (var (id, waiting) in state.Transfers)
-            if (!state.Running.Contains(id) && state.IsQueued(waiting) && HasReason(waiting, reading)) stock.Waits(id);
+        {
+            if (!state.Running.Contains(id) && state.IsQueued(waiting) && HasReason(waiting, reading))
+            {
+                stock.Waits(id);
+            }
+        }
     }
 
     private bool HasReason(Waiting waiting, HashSet<string> reading)

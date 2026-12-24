@@ -5,7 +5,7 @@ namespace Xpress.Engine.Copy;
 /// <summary>Qué aparato hay en una ruta. Es el único que lo decide.</summary>
 internal interface IDevices
 {
-    IDevice At(string path);
+    public IDevice At(string path);
 }
 
 /// <summary>
@@ -30,8 +30,16 @@ internal sealed class DeviceCatalog(DiskParts disk) : IDevices
     public IDevice At(string path)
     {
         if (!_known.IsEmpty)
+        {
             foreach (var (root, device) in _known)
-                if (Paths.Comparer.Equals(root, path) || DevicePath.IsInside(root, path)) return device;
+            {
+                if (Paths.Comparer.Equals(root, path) || DevicePath.IsInside(root, path))
+                {
+                    return device;
+                }
+            }
+        }
+
         return new DiskDevice(path, DeviceData.Unknown, disk);
     }
 

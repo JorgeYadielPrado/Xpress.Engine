@@ -1,7 +1,3 @@
-using Xpress.Engine.Copy.Core;
-using Xpress.Engine.Copy.Features.Planning;
-using Xpress.Engine.Copy.Features.Sync;
-
 namespace Xpress.Engine.Copy;
 
 /// <summary>Lo que haría una tirada, sin hacerla: para confirmar antes, o para saber dónde quedaría cada cosa.</summary>

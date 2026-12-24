@@ -1,4 +1,6 @@
 using Xpress.Engine.Copy.Core;
+using Xpress.Engine.Copy.Features.Admission;
+using Xpress.Engine.Copy.Features.AlreadyThere;
 using Xpress.Engine.Copy.Features.Changes;
 using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Dispatch;
@@ -14,8 +16,6 @@ using Xpress.Engine.Copy.Features.Notify;
 using Xpress.Engine.Copy.Features.Pause;
 using Xpress.Engine.Copy.Features.Pipeline;
 using Xpress.Engine.Copy.Features.Planning;
-using Xpress.Engine.Copy.Features.Admission;
-using Xpress.Engine.Copy.Features.AlreadyThere;
 using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Readers;
 using Xpress.Engine.Copy.Features.Retry;
@@ -131,7 +131,10 @@ internal sealed class Composition
         kept.Register(routes);
         routes.Effect<MakeWay>(way =>
         {
-            if (chains.Of(way.Target) is { Hold.IsHeld: true } line && (way.Always || line.IsAwaited)) tokens.MakeWay(way.Target, way.Keep);
+            if (chains.Of(way.Target) is { Hold.IsHeld: true } line && (way.Always || line.IsAwaited))
+            {
+                tokens.MakeWay(way.Target, way.Keep);
+            }
         });
         var abandoned = new BackgroundWork(faults.Add);   // lo colgado que se dejó atrás: cerrar no lo espera
         var guard = new IoGuard(options.StallTimeout, time, abandoned, closing.Token);
@@ -155,7 +158,10 @@ internal sealed class Composition
         new RamReturner(work, blocks.Trim, blocks.Native).Register(routes);
         new NotifyWorker(targets, time, language, events).Register(routes);
         var history = services.History is null && options.HistoryDir is { } dir ? new FileHistorySink(dir, platform, time) : null;
-        if ((services.History ?? history) is { } sink) new HistoryWorker(sink, time, language).Register(routes);
+        if ((services.History ?? history) is { } sink)
+        {
+            new HistoryWorker(sink, time, language).Register(routes);
+        }
 
         // La primera lectura de la RAM libre; luego la propia feature la repite cada segundo.
         inbox.Post(new SampleFreeRam());
@@ -188,10 +194,10 @@ internal sealed class Composition
     }
 
     /// <summary>Cuánto se espera, al cerrar, a que los trabajadores suelten lo que tienen entre manos.</summary>
-    private static readonly TimeSpan CloseLimit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _closeLimit = TimeSpan.FromSeconds(10);
 
     /// <summary>Margen para que lo abandonado suelte sus parciales. Con un disco colgado se cierra igual.</summary>
-    private static readonly TimeSpan AbandonedLimit = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _abandonedLimit = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Cierra las piezas en orden: guarda lo que falta, corta lo que está en marcha, da por cancelado lo que no acabó y suelta
@@ -201,18 +207,24 @@ internal sealed class Composition
     {
         await Journal.SaveLastAsync().ConfigureAwait(false);   // lo que falta, antes de cortar nada
         await Closing.CancelAsync().ConfigureAwait(false);
-        await Work.DrainAsync(CloseLimit, time).ConfigureAwait(false);
-        await Task.WhenAny(Kept.DropAllAsync(), Task.Delay(CloseLimit, time)).ConfigureAwait(false);
+        await Work.DrainAsync(_closeLimit, time).ConfigureAwait(false);
+        await Task.WhenAny(Kept.DropAllAsync(), Task.Delay(_closeLimit, time)).ConfigureAwait(false);
         // Lo que se cortó a mitad de una operación quita su parcial al volver: casi siempre, al momento.
-        await Probes.Abandoned.DrainAsync(AbandonedLimit, time).ConfigureAwait(false);
+        await Probes.Abandoned.DrainAsync(_abandonedLimit, time).ConfigureAwait(false);
         await Inbox.AskAsync(new CloseTransfers()).ConfigureAwait(false);
         await Inbox.AskAsync(new CloseJobs()).ConfigureAwait(false);
         await Coordinator.DisposeAsync().ConfigureAwait(false);
-        if (Awake is { } awake) await Task.WhenAny(awake.ReleaseAsync(), Task.Delay(CloseLimit, time)).ConfigureAwait(false);
+        // Lo que se pidió durante el cierre (la marca de un destino recién puesto) empezó después de la primera espera.
+        await Task.WhenAll(Work.DrainAsync(_abandonedLimit, time), Probes.Abandoned.DrainAsync(_abandonedLimit, time)).ConfigureAwait(false);
+        if (Awake is { } awake)
+        {
+            await Task.WhenAny(awake.ReleaseAsync(), Task.Delay(_closeLimit, time)).ConfigureAwait(false);
+        }
+
         if (History is { } history)
         {
             // Todo lo que pasó ya está encolado. Con su disco colgado se cierra igual.
-            await Task.WhenAny(history.DisposeAsync().AsTask(), Task.Delay(CloseLimit, time)).ConfigureAwait(false);
+            await Task.WhenAny(history.DisposeAsync().AsTask(), Task.Delay(_closeLimit, time)).ConfigureAwait(false);
         }
         Events.Complete();
         Blocks.Clear();

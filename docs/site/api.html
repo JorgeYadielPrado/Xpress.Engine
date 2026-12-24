@@ -16,7 +16,7 @@
 <p class="lead">El motor se usa por HTTP, desde cualquier lenguaje: escribes tu interfaz y <code>xpress-engine-server</code> pone la copia, las colas, la RAM y las desconexiones. Solo escucha en tu equipo.</p>
 
 <h2>Arrancar</h2>
-<pre><code>xpress-engine-server [--port 5199] [--page-port 5202] [--data carpeta] [--parent pid] [--pipe [nombre]]</code></pre>
+<pre><code>xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--pipe [nombre]]</code></pre>
 <p>Con <code>--parent</code> se cierra cuando se cierra tu app. Hace falta .NET 11 con ASP.NET Core para compilarlo.</p>
 <div class="note"><p>Los discos, memorias y celulares conectados pasan solos a ser destinos, con una marca oculta (<code>.xpress-session</code>) para reconocerlos si se desconectan. No se copia nada en ellos hasta que lo pidas.</p></div>
 
@@ -70,7 +70,7 @@ $p.Dispose()</code></pre>
 <p class="lead">The engine is used over HTTP, from any language: you write your interface and <code>xpress-engine-server</code> brings the copying, queues, RAM and disconnections. It only listens on your computer.</p>
 
 <h2>Starting it</h2>
-<pre><code>xpress-engine-server [--port 5199] [--page-port 5202] [--data folder] [--parent pid] [--pipe [name]]</code></pre>
+<pre><code>xpress-engine-server [--port 5199] [--data folder] [--parent pid] [--pipe [name]]</code></pre>
 <p>With <code>--parent</code> it closes when your app closes. Building it takes .NET 11 with ASP.NET Core.</p>
 <div class="note"><p>Connected disks, memory sticks and phones become targets by themselves, with a hidden marker (<code>.xpress-session</code>) to recognise them if they are disconnected. Nothing is copied to them until you ask.</p></div>
 

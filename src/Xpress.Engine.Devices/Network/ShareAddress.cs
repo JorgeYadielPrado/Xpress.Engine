@@ -14,7 +14,11 @@ internal static class ShareAddress
         var a = address.Trim();
         var at = a.IndexOf('@');
         var slash = a.Length > 2 ? a.IndexOf('/', 2) : -1;
-        if (a.StartsWith("//", StringComparison.Ordinal) && at > 1 && (slash < 0 || at < slash)) a = "//" + a[(at + 1)..];
+        if (a.StartsWith("//", StringComparison.Ordinal) && at > 1 && (slash < 0 || at < slash))
+        {
+            a = "//" + a[(at + 1)..];
+        }
+
         return Path.TrimEndingDirectorySeparator(a).ToLowerInvariant();
     }
 

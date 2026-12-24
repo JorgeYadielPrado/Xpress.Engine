@@ -22,7 +22,11 @@ internal sealed class CompareFolders : IEndpoint
     {
         var options = new CompareOptions
         {
-            Deep = request.Deep, Contents = request.Contents, IgnoreDates = request.IgnoreDates, Tolerance = TimeSpan.FromMilliseconds(request.ToleranceMs), Hidden = request.Hidden,
+            Deep = request.Deep,
+            Contents = request.Contents,
+            IgnoreDates = request.IgnoreDates,
+            Tolerance = TimeSpan.FromMilliseconds(request.ToleranceMs),
+            Hidden = request.Hidden,
         };
         return Task.FromResult<Result<OperationStarted>>(operations.Add(new Reading<Comparison>(WorkKind.Compare, [request.Left, request.Right],
             (progress, cancel) => explorer.Tools.CompareAsync(request.Left, request.Right, options, progress, cancel))));

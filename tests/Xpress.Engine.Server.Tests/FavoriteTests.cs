@@ -46,7 +46,11 @@ public sealed class FavoriteTests : IDisposable
     public async Task A_place_is_kept_even_if_its_device_is_hidden()
     {
         await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path, DeviceKind.Boot, "PC", system: true).Source);
-        while ((await server.GetAsync("copy/devices")).Body!.AsArray().Count == 0) await Task.Delay(20, TestContext.Current.CancellationToken);
+        while ((await server.GetAsync("copy/devices")).Body!.AsArray().Count == 0)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         var added = (await server.PostAsync("copy/favorites", new { device = Path.GetFileName(_usb.Path), folder = "Fotos/" })).Body!;
         Assert.Equal("Fotos", (string)added["folder"]!);
         await CopiedAsync(server, $"copy/favorites/{added["id"]}/copy", new { paths = new[] { _src.File("a.bin", 5) } });
@@ -65,7 +69,11 @@ public sealed class FavoriteTests : IDisposable
         Assert.Equal(200, (await server.PostAsync("copy/shares", new { path = _usb.Path })).Status);
         Assert.Equal(409, (await server.PostAsync("copy/shares", new { path = _usb.Path })).Status);
         JsonArray devices;
-        while ((devices = (await server.GetAsync("copy/devices")).Body!.AsArray()).Count == 0 || devices[0]!["target"] is null) await Task.Delay(20, TestContext.Current.CancellationToken);
+        while ((devices = (await server.GetAsync("copy/devices")).Body!.AsArray()).Count == 0 || devices[0]!["target"] is null)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         Assert.Equal("network", (string)devices[0]!["kind"]!);
         Assert.True((bool)(await server.GetAsync("copy/shares")).Body![0]!["isConnected"]!);
         Assert.Empty((await server.DeleteAsync($"copy/shares?path={Uri.EscapeDataString(_usb.Path)}")).Body!.AsArray());

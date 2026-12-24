@@ -58,7 +58,10 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>Lo último que se vio en esa carpeta (ruta con «/», «» la raíz), o null si nunca se miró.</summary>
     public Seen? SeenAt(string storageId, string path)
     {
-        lock (_sync) return _seen.TryGetValue(Key(storageId, path), out var seen) ? seen : null;
+        lock (_sync)
+        {
+            return _seen.TryGetValue(Key(storageId, path), out var seen) ? seen : null;
+        }
     }
 
     private static string Key(string storageId, string path) => storageId + "/" + path;
@@ -81,17 +84,31 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>¿Tiene ahora la conexión abierta? (para el diagnóstico y los tests).</summary>
     public bool IsOpen
     {
-        get { lock (_sync) return _session is not null; }
+        get
+        {
+            lock (_sync)
+            {
+                return _session is not null;
+            }
+        }
     }
 
     // Se soltó el teléfono: si nadie lo vuelve a coger en IdleClose, se cierra la conexión.
     private void Released()
     {
         Interlocked.Exchange(ref _releasedTicks, DateTime.UtcNow.Ticks);
-        if (IdleClose == Timeout.InfiniteTimeSpan) return;
+        if (IdleClose == Timeout.InfiniteTimeSpan)
+        {
+            return;
+        }
+
         lock (_sync)
         {
-            if (_session is null) return;
+            if (_session is null)
+            {
+                return;
+            }
+
             _idleTimer ??= new Timer(_ => CloseIfIdle());
             _idleTimer.Change(IdleClose, Timeout.InfiniteTimeSpan);
         }
@@ -100,13 +117,21 @@ internal sealed class MtpPhone(IMtpConnector connector)
     // Desde el temporizador: solo si está libre ahora y lleva IdleClose sin usarse (y no sube nada).
     private void CloseIfIdle()
     {
-        if (!_gate.Wait(0)) return;   // en uso: al soltarlo se vuelve a armar
+        if (!_gate.Wait(0))
+        {
+            return;   // en uso: al soltarlo se vuelve a armar
+        }
+
         try
         {
             var idle = DateTime.UtcNow - new DateTime(Interlocked.Read(ref _releasedTicks), DateTimeKind.Utc);
             if (idle < IdleClose || _uploading is not null)
             {
-                lock (_sync) _idleTimer?.Change(IdleClose - idle > TimeSpan.Zero ? IdleClose - idle : IdleClose, Timeout.InfiniteTimeSpan);
+                lock (_sync)
+                {
+                    _idleTimer?.Change(IdleClose - idle > TimeSpan.Zero ? IdleClose - idle : IdleClose, Timeout.InfiniteTimeSpan);
+                }
+
                 return;
             }
             Drop();
@@ -127,7 +152,11 @@ internal sealed class MtpPhone(IMtpConnector connector)
     public Lease Enter(string pnpId, TimeSpan timeout, TimeSpan? patience = null)
     {
         // Ocupado: no es un fallo del fichero, el motor lo vuelve a encolar sin gastar reintentos.
-        if (!Wait(timeout)) throw new ReasonException(ReasonCode.DeviceBusy);
+        if (!Wait(timeout))
+        {
+            throw new ReasonException(ReasonCode.DeviceBusy);
+        }
+
         return new Lease(this, pnpId) { Patience = patience };
     }
 
@@ -148,9 +177,9 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// </summary>
     private void OnUnreachable() => Interlocked.Exchange(ref _hungUntilTicks, (DateTime.UtcNow + HungPause).Ticks);
 
-    private const int BusyAttempts = 5;
-    private static readonly TimeSpan BusyPause = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan LongestBusyPause = TimeSpan.FromSeconds(1);
+    private const int _busyAttempts = 5;
+    private static readonly TimeSpan _busyPause = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan _longestBusyPause = TimeSpan.FromSeconds(1);
 
     /// <summary>Lo coge solo si está libre ahora mismo; si no, null (está copiando).</summary>
     public Lease? TryEnter(string pnpId) => _gate.Wait(0) ? new Lease(this, pnpId) : null;
@@ -160,9 +189,16 @@ internal sealed class MtpPhone(IMtpConnector connector)
     {
         // Quien ya espera (el explorador que crea o borra) pasa antes que quien llega (la copia, que
         // pide el teléfono para el fichero siguiente): si no, la copia se lo quedaría fichero tras fichero.
-        if (Volatile.Read(ref _waiting) == 0 && _gate.Wait(0)) return true;
+        if (Volatile.Read(ref _waiting) == 0 && _gate.Wait(0))
+        {
+            return true;
+        }
+
         Interlocked.Increment(ref _waiting);
-        try { return _gate.Wait(timeout); }
+        try
+        {
+            return _gate.Wait(timeout);
+        }
         finally { Interlocked.Decrement(ref _waiting); }
     }
 
@@ -196,11 +232,14 @@ internal sealed class MtpPhone(IMtpConnector connector)
             var until = DateTime.UtcNow + Patience;
             for (var attempt = 1; ; attempt++)
             {
-                try { return Once(operation); }
-                catch (Exception e) when (IsBusy(e) && (until is { } limit ? DateTime.UtcNow < limit : attempt < BusyAttempts))
+                try
                 {
-                    var pause = BusyPause * attempt;
-                    Thread.Sleep(pause < LongestBusyPause ? pause : LongestBusyPause);
+                    return Once(operation);
+                }
+                catch (Exception e) when (IsBusy(e) && (until is { } limit ? DateTime.UtcNow < limit : attempt < _busyAttempts))
+                {
+                    var pause = _busyPause * attempt;
+                    Thread.Sleep(pause < _longestBusyPause ? pause : _longestBusyPause);
                 }
             }
         }
@@ -215,7 +254,10 @@ internal sealed class MtpPhone(IMtpConnector connector)
         {
             var session = _phone.Session(_pnpId);
             using var watch = new Timer(_ => _phone.OnHang(session), null, _phone.Watchdog, Timeout.InfiniteTimeSpan);
-            try { return operation(session); }
+            try
+            {
+                return operation(session);
+            }
             catch (Exception e) when (IsBusy(e))
             {
                 throw;   // ocupado no es un fallo de la conexión: se queda abierta
@@ -230,8 +272,15 @@ internal sealed class MtpPhone(IMtpConnector connector)
             catch (Exception e)
             {
                 _phone.Drop();
-                if (IsUnreachable(e)) _phone.OnUnreachable();
-                else _phone.CheckStillThere(_pnpId);
+                if (IsUnreachable(e))
+                {
+                    _phone.OnUnreachable();
+                }
+                else
+                {
+                    _phone.CheckStillThere(_pnpId);
+                }
+
                 throw;
             }
         }
@@ -241,13 +290,27 @@ internal sealed class MtpPhone(IMtpConnector connector)
         /// <summary>Lo que hay en una carpeta, por nombre (de la caché si ya se miró).</summary>
         public Dictionary<string, MtpEntry> List(string folderId)
         {
-            if (_phone._listings.TryGetValue(folderId, out var known)) return known;
+            if (_phone._listings.TryGetValue(folderId, out var known))
+            {
+                return known;
+            }
+
             var entries = Run(s => s.Children(folderId));
             var byName = new Dictionary<string, MtpEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in entries) byName.TryAdd(entry.Name, entry);
+            foreach (var entry in entries)
+            {
+                byName.TryAdd(entry.Name, entry);
+            }
+
             _phone._listings[folderId] = byName;
             if (_phone._pathOf.TryGetValue(folderId, out var key))
-                lock (_phone._sync) _phone._seen[key] = new Seen([.. byName.Values], DateTime.UtcNow);
+            {
+                lock (_phone._sync)
+                {
+                    _phone._seen[key] = new Seen([.. byName.Values], DateTime.UtcNow);
+                }
+            }
+
             return byName;
         }
 
@@ -269,7 +332,12 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 _phone._pathOf.Remove(id);
             }
             lock (_phone._sync)
-                foreach (var k in _phone._seen.Keys.Where(Under).ToList()) _phone._seen.Remove(k);
+            {
+                foreach (var k in _phone._seen.Keys.Where(Under).ToList())
+                {
+                    _phone._seen.Remove(k);
+                }
+            }
         }
 
         /// <summary>
@@ -282,7 +350,12 @@ internal sealed class MtpPhone(IMtpConnector connector)
             {
                 known[entry.Name] = entry;
                 if (_phone._pathOf.TryGetValue(parentId, out var parentKey))
-                    lock (_phone._sync) _phone._seen[parentKey] = new Seen([.. known.Values], DateTime.UtcNow);
+                {
+                    lock (_phone._sync)
+                    {
+                        _phone._seen[parentKey] = new Seen([.. known.Values], DateTime.UtcNow);
+                    }
+                }
             }
             if (entry.IsFolder && _phone._pathOf.TryGetValue(parentId, out var key))
             {
@@ -303,23 +376,42 @@ internal sealed class MtpPhone(IMtpConnector connector)
         public string? Folder(string storageId, string path, bool create)
         {
             _phone._pathOf.TryAdd(storageId, Key(storageId, ""));
-            if (path.Length == 0) return storageId;
+            if (path.Length == 0)
+            {
+                return storageId;
+            }
+
             var key = storageId + "/" + path;
-            if (_phone._folders.TryGetValue(key, out var cached)) return cached;
+            if (_phone._folders.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
             var current = storageId;
             var walked = "";
             foreach (var part in path.Split('/'))
             {
                 walked = walked.Length == 0 ? part : walked + "/" + part;
                 var walkedKey = storageId + "/" + walked;
-                if (_phone._folders.TryGetValue(walkedKey, out var id)) { current = id; continue; }
+                if (_phone._folders.TryGetValue(walkedKey, out var id))
+                {
+                    current = id;
+                    continue;
+                }
                 var entries = List(current);
                 if (entries.TryGetValue(part, out var entry))
                 {
-                    if (!entry.IsFolder) throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneNotAFolder, walked);
+                    if (!entry.IsFolder)
+                    {
+                        throw DeviceTexts.Error(m => new IOException(m), PhoneProblem.PhoneNotAFolder, walked);
+                    }
+
                     id = entry.Id;
                 }
-                else if (!create) return null;
+                else if (!create)
+                {
+                    return null;
+                }
                 else
                 {
                     var parent = current;
@@ -335,7 +427,11 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _released, 1) != 0) return;
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+            {
+                return;
+            }
+
             _phone._gate.Release();
             _phone.Released();
         }
@@ -347,8 +443,16 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// </summary>
     public bool Present(string pnpId, TimeSpan wait)
     {
-        if (!_gone) return true;
-        if (!Wait(wait)) return false;
+        if (!_gone)
+        {
+            return true;
+        }
+
+        if (!Wait(wait))
+        {
+            return false;
+        }
+
         try
         {
             Drop();
@@ -375,10 +479,22 @@ internal sealed class MtpPhone(IMtpConnector connector)
     private IMtpSession Session(string pnpId)
     {
         // Mismo teléfono en otro puerto (u otra conexión): se abre de nuevo.
-        if (_session is not null && !string.Equals(_pnpId, pnpId, StringComparison.OrdinalIgnoreCase)) Drop();
-        if (_session is { } open) return open;
+        if (_session is not null && !string.Equals(_pnpId, pnpId, StringComparison.OrdinalIgnoreCase))
+        {
+            Drop();
+        }
+
+        if (_session is { } open)
+        {
+            return open;
+        }
+
         var session = connector.Open(pnpId);
-        lock (_sync) _session = session;
+        lock (_sync)
+        {
+            _session = session;
+        }
+
         _pnpId = pnpId;
         return session;
     }
@@ -396,9 +512,15 @@ internal sealed class MtpPhone(IMtpConnector connector)
         _folders.Clear();
         _listings.Clear();
         _pathOf.Clear();   // lo visto (_seen) se queda: es la caché del explorador
-        if (session is null) return;
+        if (session is null)
+        {
+            return;
+        }
         // Si ya no está, cerrar lanza: da igual, queda cerrada.
-        try { session.Dispose(); }
+        try
+        {
+            session.Dispose();
+        }
         catch (Exception e) when (e is IOException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             LastCancelError = e;
@@ -409,7 +531,10 @@ internal sealed class MtpPhone(IMtpConnector connector)
     private void OnHang(IMtpSession session)
     {
         Interlocked.Exchange(ref _hungUntilTicks, (DateTime.UtcNow + HungPause).Ticks);
-        try { session.Cancel(); }
+        try
+        {
+            session.Cancel();
+        }
         catch (Exception e)   // desde un temporizador: nunca puede escapar
         {
             LastCancelError = e;

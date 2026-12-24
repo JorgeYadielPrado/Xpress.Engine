@@ -21,7 +21,11 @@ internal sealed class MoveWork : IEndpoint
     private static async Task<Result<Response>> HandleAsync(int id, Request request, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         TransferId? before = request.Before is { } file ? new TransferId(file) : null;
         return new Response(await target.Data.MoveInWorkAsync([.. request.Ids.Select(i => new TransferId(i))], before));
     }

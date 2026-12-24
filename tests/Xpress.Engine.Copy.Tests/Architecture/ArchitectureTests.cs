@@ -32,13 +32,15 @@ public sealed class ArchitectureTests
         Assert.True(heavy.Count == 0, "Demasiadas dependencias: " + string.Join(", ", heavy));
     }
 
+    private static string Lines(int count) => string.Concat(Enumerable.Repeat(";\n", count));
+
     [Fact]
     public void Each_rule_catches_its_violation()
     {
         var bad = new SourceFile[]
         {
-            new("Core/Big.cs", "partial class Big {}\n" + new string('\n', SourceRules.MaxLines)),
-            new("CopyEngine.cs", new string('\n', SourceRules.MaxFacadeLines)),
+            new("Core/Big.cs", "partial class Big {}\n" + Lines(SourceRules.MaxLines)),
+            new("CopyEngine.cs", Lines(SourceRules.MaxFacadeLines + 1)),
             new("Features/Transfers/TransferRules.cs", "class TransferRules { void A() { lock (x) {} File.Exists(\"a\"); } }"),
             new("Features/Transfers/TransferState.cs", "internal sealed class TransferTable {}"),
             new("Features/Transfers/TransferMessages.cs", "internal sealed record TransferEnded(long Id) : IFact;"),
@@ -92,7 +94,11 @@ public sealed class ArchitectureTests
     internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Xpress.Engine.slnx"))) dir = dir.Parent;
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Xpress.Engine.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
         return dir?.FullName ?? throw new InvalidOperationException("Xpress.Engine.slnx not found");
     }
 }

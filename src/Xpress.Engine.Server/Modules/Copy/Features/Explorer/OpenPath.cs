@@ -16,9 +16,20 @@ internal sealed class OpenPath : IEndpoint
 
     private static Task<Result> HandleAsync(Request request, CopyErrors errors)
     {
-        if (!Path.IsPathFullyQualified(request.Path) || !Path.Exists(request.Path)) return Task.FromResult<Result>(errors.PathNotFound);
-        if (request.Reveal) Desktop.Reveal(request.Path);
-        else Desktop.Open(request.Path);
+        if (!Path.IsPathFullyQualified(request.Path) || !Path.Exists(request.Path))
+        {
+            return Task.FromResult<Result>(errors.PathNotFound);
+        }
+
+        if (request.Reveal)
+        {
+            Desktop.Reveal(request.Path);
+        }
+        else
+        {
+            Desktop.Open(request.Path);
+        }
+
         return Task.FromResult<Result>(Result.Done);
     }
 }

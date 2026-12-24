@@ -47,7 +47,9 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     {
         var full = _devices.Existing(root);
         if (await _inbox.AskAsync(new ReconnectTarget(Id, full)).ConfigureAwait(false) is { } refused)
+        {
             throw Texts.Error(m => new InvalidOperationException(m), refused, full);
+        }
     }
 
     /// <summary>Su sesión: la que escribe en su marca. Null si se retiró.</summary>
@@ -102,7 +104,10 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// </summary>
     public async Task SetWriteModeAsync(WriteMode mode)
     {
-        if (await _inbox.AskAsync(new SetWriteMode(Id, mode)).ConfigureAwait(false) is { } error) throw Texts.Error(m => new ArgumentException(m), error);
+        if (await _inbox.AskAsync(new SetWriteMode(Id, mode)).ConfigureAwait(false) is { } error)
+        {
+            throw Texts.Error(m => new ArgumentException(m), error);
+        }
     }
 
     // ───────── su lista de trabajo ─────────
@@ -154,7 +159,11 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     public async Task<CopyJob?> RetryFailedAsync()
     {
         var job = _jobs.Open();
-        if (await _inbox.AskAsync(new RetryFailed(Id, job.Id)).ConfigureAwait(false)) return job;
+        if (await _inbox.AskAsync(new RetryFailed(Id, job.Id)).ConfigureAwait(false))
+        {
+            return job;
+        }
+
         _jobs.Discard(job);
         return null;
     }
@@ -198,7 +207,11 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     public Task<TargetChange> ChangeAsync(IReadOnlyList<string> paths, bool waitForOpen = false, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.PathOutsideTarget, "");
+        if (paths.Count == 0)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.PathOutsideTarget, "");
+        }
+
         List<string> items = [.. paths.Select(p => ChangeRules.Normalize(p) ?? throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.PathOutsideTarget, p))];
         return TargetChange.StartAsync(new ChangeTicket(Id, items, waitForOpen), _inbox, _disk, cancel);
     }

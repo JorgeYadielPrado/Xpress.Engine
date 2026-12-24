@@ -9,10 +9,18 @@ internal sealed class DeviceNames(ServerTexts texts)
     /// <summary>«DATOS (D:)» en una letra de Windows, «Disco local (D:)» si no tiene etiqueta; en los demás, su etiqueta o su carpeta.</summary>
     public string Of(DeviceInfo device)
     {
-        if (device.IsSystem && !IsLetter(device.Root)) return texts.Text(OperatingSystem.IsMacOS() ? "ThisMac" : "ThisComputer");
+        if (device.IsSystem && !IsLetter(device.Root))
+        {
+            return texts.Text(OperatingSystem.IsMacOS() ? "ThisMac" : "ThisComputer");
+        }
+
         var label = string.IsNullOrWhiteSpace(device.Label) ? null : device.Label.Trim();
         var generic = texts.Text(device.Kind == DeviceKind.Network ? "NetworkDrive" : "LocalDisk");
-        if (IsLetter(device.Root)) return $"{label ?? generic} ({device.Root.TrimEnd('\\')})";
+        if (IsLetter(device.Root))
+        {
+            return $"{label ?? generic} ({device.Root.TrimEnd('\\')})";
+        }
+
         return label ?? (Path.GetFileName(Path.TrimEndingDirectorySeparator(device.Root)) is { Length: > 0 } folder ? folder : $"{generic} ({device.Root})");
     }
 

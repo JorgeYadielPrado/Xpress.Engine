@@ -3,13 +3,15 @@
 Cómo están hechos los motores de `src/` y por qué. Si vas a cambiar algo, empieza por aquí; las reglas que no se rompen están en
 [`CLAUDE.md`](../CLAUDE.md).
 
-## Los cinco proyectos
+## Los siete proyectos
 
 | Proyecto | Qué hace | Conoce a |
 |---|---|---|
 | `Xpress.Engine.Copy` | Copia de unos orígenes a muchos destinos a la vez. Solo la BCL | nadie |
 | `Xpress.Engine.Observer` | Avisa de lo que cambia en unas carpetas o en un disco, lo haga quien lo haga. Solo la BCL | nadie |
 | `Xpress.Engine.Explorer` | Explorador de archivos sin interfaz, con varios paneles. Copia con el motor, por su API | `Copy`, `Observer` |
+| `Xpress.Engine.Index` | Los nombres de discos enteros en memoria: buscar al momento, estén conectados o no. Solo la BCL | `Observer` |
+| `Xpress.Engine.Convert` | Convierte vídeo y audio con FFmpeg, en procesos aparte. Solo la BCL | nadie |
 | `Xpress.Engine.Devices` | Qué dispositivos hay (tipo, bus, identidad), los celulares por MTP y las carpetas de red | `Copy` |
 | `Xpress.Engine.Server` | El ejecutable `xpress-engine-server`: la API HTTP, **la única puerta** | todos |
 
@@ -117,13 +119,27 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `WriteMode` | `Buffered` | Con la caché del sistema |
 | `SmallFiles` | `Direct`, hasta 1 MB | Cómo van los pequeños |
 | `AutoRequeueNoRoom` | sí | Lo que no cupo vuelve solo cuando hay sitio |
-| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` |
+| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session`. Detrás de la sesión lleva la nota del cliente (`DeviceNotes`), si puso alguna |
 | **Memoria** | | |
 | `Preset` · `Mode` · `Blocks` | `Advanced` · `Bounded` · `Managed` | |
 | `ProcessRam` + `ExtraRam` | 512 MB + 256 MB | Por destino compartido |
 | `KeepFreeRam` | 1 GB | Lo que la copia nunca ocupa |
 | `SharedRam` | la del equipo − `KeepFreeRam` | Techo total |
 | `LimitRam` | no | Usar siempre el tope por destino |
+| **El índice** | | |
+| `Readers` | 4 | Carpetas que se leen a la vez en un disco |
+| `UpdateEvery` · `SaveEvery` | 2 s · 1 min | Cuánto se juntan los cambios antes de mirarlos y antes de guardarlos |
+| `RereadEvery` | 1 h | Donde el sistema no avisa de los cambios (red), cada cuánto se lee entero |
+| **Convertir** | | |
+| `Parallel` | 2, hasta 8 | Cuántos a la vez |
+| `StallTimeout` | 2 min | Sin avanzar ni gastar procesador, se da por atascado |
+| `Format` | `Mp4` | Con `Auto`: H.264 y AAC en MP4, MKV y TS; MPEG-4 y MP3 en AVI; MPEG-2 y MP2 en MPG |
+| `Width` · `Height` · `Fit` | los suyos · `Inside` | Nunca se agranda ni se deforma si no se pide |
+| `Quality` · `Effort` | 70 · `Balanced` | La misma escala para todos los códecs; 70, donde ya no se nota la diferencia |
+| `NeverRaise` | sí | No pedir más tasa ni fotogramas de los que trae |
+| `Acceleration` | `Auto` | La tarjeta, si de verdad funciona; si falla con uno, se repite sin ella |
+| Sonido | 160 kbps, 2 canales | Una pista, la del idioma preferido |
+| Subtítulos · marca | ninguno | |
 
 ## Explorador, observador y dispositivos
 
@@ -133,9 +149,34 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 - **Observador:** junta los avisos del sistema y los entrega por lotes.
 - **Dispositivos:** `Detection/`, `Phones/`, `Network/` y `Platforms/`. Se pregunta a cada volumen con plazo: uno colgado no frena la lista.
 
+## El índice
+
+- **En memoria:** `Names/NameStore` guarda cada nombre como un número que dice en qué carpeta está, con todas las letras seguidas. Buscar es repasar
+  ese bloque: más de un millón de nombres, 132 MB y menos de 50 ms por búsqueda (carpeta de usuario de un Mac M4 Pro, 24-12-2026).
+- **Cada sitio se cuida solo** (`Places/Place`), en su propia tarea: enseña lo guardado al arrancar, lo lee otra vez por detrás, escucha los cambios
+  con el observador y mira solo las carpetas que cambiaron. Un disco colgado solo se para a sí mismo.
+- **Un disco que se va** se sigue buscando, marcado como no conectado, y al volver se reconoce aunque cambie de letra (nombre, formato y tamaño) y se
+  lee otra vez. No se escribe nada en él.
+- **No molesta a la copia:** en cada disco se lee un solo sitio a la vez y, si se está copiando en él, va carpeta a carpeta con esperas
+  (`IDiskTraffic`, que contesta el módulo de copiar).
+- **No entra** lo oculto, lo del sistema ni los enlaces a carpetas; desde un disco no se pasa a otro montado dentro.
+- **Leer** 1,1 millones de nombres cuesta 6,8 s en ese Mac. Por hacer: leer de golpe la tabla de NTFS y su diario en Windows (pide permisos de
+  administrador), y en Linux, avisar cuando un disco tiene más carpetas de las que el sistema deja escuchar.
+
+## Convertir
+
+- **FFmpeg va en sus propios procesos**, con menos prioridad que la copia. Si se cae o se cuelga, falla solo ese fichero. Se le pasa la orden dato a
+  dato, sin comillas, y los subtítulos se copian antes con un nombre sencillo y en UTF-8: un nombre raro no la rompe.
+- **Un fichero está hecho cuando se ha comprobado.** Se escribe en `<nombre>.xpart`; al acabar se mira que dure lo mismo que el original y tenga su
+  imagen y su sonido, y solo entonces se le pone su nombre. El porcentaje nunca decide nada, y un original cortado se dice, no se entrega.
+- **La cola** (`Jobs/JobQueue`) se guarda en el disco: tras un apagón sigue sola. Pausar detiene el proceso donde esté y deja su hueco a otro;
+  cancelar vuelve cuando ya no queda nada suyo.
+- **La tarjeta gráfica** se prueba comprimiendo de verdad una muestra, no por su nombre.
+- **Por hacer:** probarlo en Windows con NVIDIA, Intel y AMD.
+
 ## El servidor
 
-Vertical: `Modules/Copy/Features/<Función>/`, un fichero por ruta. Todo contesta con el mismo `Result` y lo que pasa se avisa por un canal
+Vertical: `Modules/<Módulo>/Features/<Función>/`, un fichero por ruta. Todo contesta con el mismo `Result` y lo que pasa se avisa por un canal
 abierto. Sus reglas y sus rutas están en [`api.md`](api.md).
 
 `XPRESS_DEMO_MBPS` y `XPRESS_DEMO_READ_MBPS` frenan la escritura y la lectura, para ver la app copiar despacio.

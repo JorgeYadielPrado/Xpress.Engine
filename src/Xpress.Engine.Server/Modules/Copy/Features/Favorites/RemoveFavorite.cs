@@ -14,7 +14,11 @@ internal sealed class RemoveFavorite : IEndpoint
 
     private static async Task<Result> HandleAsync(string id, FavoriteStore favorites, CopyErrors errors)
     {
-        if (!await favorites.RemoveAsync(id)) return errors.FavoriteNotFound;
+        if (!await favorites.RemoveAsync(id))
+        {
+            return errors.FavoriteNotFound;
+        }
+
         return Result.Done;
     }
 }

@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class NoRoomScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed class Disk(long capacity)
@@ -30,7 +30,11 @@ public sealed class NoRoomScenarios
 
     private static string MakeShow(TempDir src, params long[] sizes)
     {
-        for (var i = 0; i < sizes.Length; i++) src.File($"Show/{Name(i)}", sizes[i], seed: i);
+        for (var i = 0; i < sizes.Length; i++)
+        {
+            src.File($"Show/{Name(i)}", sizes[i], seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -46,7 +50,11 @@ public sealed class NoRoomScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        foreach (var name in new[] { "Cap 10", "Cap 2", "Cap 1" }) src.File($"Serie/{name}.bin", 10_000, seed: name.Length);
+        foreach (var name in new[] { "Cap 10", "Cap 2", "Cap 1" })
+        {
+            src.File($"Serie/{name}.bin", 10_000, seed: name.Length);
+        }
+
         await using var engine = Engines.Create(new EngineSetup());
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = true });
         engine.Pause(target);
@@ -57,7 +65,7 @@ public sealed class NoRoomScenarios
         Assert.Equal(natural, (await engine.WorkAsync(target)).Select(w => Path.GetFileName(w.Path)));
 
         engine.Resume(target);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(natural, (await job.EventsAsync()).Where(e => e.Kind == "FileCompleted").Select(e => Path.GetFileName(e.Path)));
     }
 
@@ -73,7 +81,7 @@ public sealed class NoRoomScenarios
 
         var job = engine.Copy([show], [target]);
 
-        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 2), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 2), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal([Rel(0)], Assertions.Files(dst.Path).Select(f => f.Replace('/', Path.DirectorySeparatorChar)));
         Assert.Equal([Rel(1), Rel(2)], await Waiting(engine, target));
         Assert.Equal([Rel(0)], await engine.DeliveredAsync(target));      // los contadores dicen lo que hay
@@ -104,8 +112,8 @@ public sealed class NoRoomScenarios
         await WaitUntilAsync(async () => (await engine.NoRoomAsync(target)).Count == 1, "la segunda no cabe: la primera ya ocupa su sitio");
 
         engine.Resume(target);
-        Assert.Equal(new Outcome(1, 0, 0, 0), await first.Completion.WaitAsync(Timeout, Ct));
-        Assert.Equal(new Outcome(0, 0, 0, 0, NoRoom: 1), await second.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await first.Completion.WaitAsync(_timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 0, 0, NoRoom: 1), await second.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal([Path.Combine("Two", "b.bin")], await Waiting(engine, target));
     }
 
@@ -121,7 +129,7 @@ public sealed class NoRoomScenarios
         var a = await engine.AddTargetAsync(small.Path);
         var b = await engine.AddTargetAsync(big.Path);
 
-        Assert.Equal(new Outcome(4, 0, 0, 0, NoRoom: 2), await engine.Copy([show], [a, b]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 0, 0, NoRoom: 2), await engine.Copy([show], [a, b]).Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(show, Path.Combine(big.Path, "Show"));
         Assert.Empty(await engine.NoRoomAsync(b));
     }
@@ -136,11 +144,11 @@ public sealed class NoRoomScenarios
         var disk = new Disk(450_000);
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = disk.Free });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { ManualNoRoom = true });
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal([Rel(1), Rel(2)], await Waiting(engine, target));
 
         var job = await engine.RequeueNoRoomAsync(target, Rel(2));
-        Assert.Equal(new Outcome(1, 0, 0, 0), await job!.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await job!.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal([Rel(1)], await Waiting(engine, target));
         Assert.Null(await engine.RequeueNoRoomAsync(target, "no está"));
     }
@@ -155,17 +163,17 @@ public sealed class NoRoomScenarios
         var disk = new Disk(450_000);
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = disk.Free });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { ManualNoRoom = true });
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
 
         disk.Capacity = 700_000;                                            // sitio para B, no para C
         var job = await engine.RequeueNoRoomAsync(target);
         Assert.NotNull(job);
-        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 1), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 1), await job.Completion.WaitAsync(_timeout, Ct));
         Assert.Equal([Rel(2)], await Waiting(engine, target));
         await WaitUntilAsync(() => Task.FromResult(engine.Seen.Any(e => e is { Kind: "NoRoomRequeued", Code: "Manual", Text: "2" })), "aviso");
 
         disk.Capacity = 10_000_000;
-        await (await engine.RequeueNoRoomAsync(target))!.Completion.WaitAsync(Timeout, Ct);
+        await (await engine.RequeueNoRoomAsync(target))!.Completion.WaitAsync(_timeout, Ct);
         Assert.Empty(await engine.NoRoomAsync(target));
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
         Assertions.NoPartials(dst.Path);
@@ -182,7 +190,7 @@ public sealed class NoRoomScenarios
         var show = MakeShow(src, 100_000, 300_000, 200_000);
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = new Disk(450_000).Free, FreeSpaceInterval = TimeSpan.FromMilliseconds(50) });
         var target = await engine.AddTargetAsync(dst.Path);
-        Assert.Equal(new Outcome(2, 0, 0, 0, NoRoom: 1), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(2, 0, 0, 0, NoRoom: 1), await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct));
 
         File.Delete(Path.Combine(dst.Path, Rel(1)));
 
@@ -201,7 +209,7 @@ public sealed class NoRoomScenarios
         var show = MakeShow(src, 100_000, 300_000, 200_000);
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = new Disk(450_000).Free, FreeSpaceInterval = TimeSpan.FromMilliseconds(50) });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { ManualNoRoom = true });
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
 
         File.Delete(Path.Combine(dst.Path, Rel(1)));
         await Task.Delay(500, Ct);
@@ -219,10 +227,10 @@ public sealed class NoRoomScenarios
         var show = MakeShow(src, 100_000, 500_000, 200_000, 50_000);
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = new Disk(450_000).Free });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { ManualNoRoom = true });
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal([Rel(1), Rel(2), Rel(3)], await Waiting(engine, target));
 
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal([Rel(1), Rel(2), Rel(3)], await Waiting(engine, target));
         Assert.Equal(4, await engine.WorkCountAsync(target));
 
@@ -245,7 +253,7 @@ public sealed class NoRoomScenarios
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = _ => throws ? throw new IOException("sin respuesta") : null });
         var target = await engine.AddTargetAsync(dst.Path);
 
-        Assert.Equal(new Outcome(3, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 0, 0), await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
     }
 
@@ -258,11 +266,11 @@ public sealed class NoRoomScenarios
         var show = MakeShow(src, 100_000, 500_000);
         await using var engine = Engines.Create(new EngineSetup { FreeSpace = new Disk(450_000).Free });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { ManualNoRoom = true });
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         File.Delete(Path.Combine(show, Name(1)));
 
         var job = await engine.RequeueNoRoomAsync(target);
-        await job!.Completion.WaitAsync(Timeout, Ct);
+        await job!.Completion.WaitAsync(_timeout, Ct);
         Assert.Contains(await job.EventsAsync(), e => e.Kind == "ItemFailed");
         await WaitUntilAsync(async () => await engine.WorkCountAsync(target) == 1, "sale de la lista");
         Assert.Empty(await engine.NoRoomAsync(target));

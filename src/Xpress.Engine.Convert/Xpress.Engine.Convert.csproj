@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Convierte vídeo y audio con FFmpeg, que va en su propio proceso. No conoce ni el motor de copiar ni los demás. -->
+  <PropertyGroup>
+    <RootNamespace>Xpress.Engine.Convert</RootNamespace>
+    <Description>Una cola que convierte vídeo y audio con FFmpeg, y que solo da por bueno lo que comprueba.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Todo es interno, como el motor. -->
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xpress.Engine.Server" />
+    <InternalsVisibleTo Include="Xpress.Engine.Convert.Tests" />
+  </ItemGroup>
+</Project>

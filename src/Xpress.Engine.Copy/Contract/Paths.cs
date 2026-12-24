@@ -13,8 +13,15 @@ internal static class Paths
     /// </summary>
     public static string Fold(string path)
     {
-        if (System.Text.Ascii.IsValid(path)) return path;
-        try { return path.Replace("\uFEFF", "", StringComparison.Ordinal).Normalize(System.Text.NormalizationForm.FormC); }
+        if (System.Text.Ascii.IsValid(path))
+        {
+            return path;
+        }
+
+        try
+        {
+            return path.Replace("\uFEFF", "", StringComparison.Ordinal).Normalize(System.Text.NormalizationForm.FormC);
+        }
         catch (ArgumentException) { return path; }   // no es Unicode válido: tal cual
     }
 
@@ -40,7 +47,14 @@ internal static class Paths
     /// <summary>Si <paramref name="path"/>, o alguna carpeta que la contiene, es de esas.</summary>
     public static bool IsAt(Func<string, bool> has, string path)
     {
-        for (var at = path; !string.IsNullOrEmpty(at); at = Path.GetDirectoryName(at)) if (has(at)) return true;
+        for (var at = path; !string.IsNullOrEmpty(at); at = Path.GetDirectoryName(at))
+        {
+            if (has(at))
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 

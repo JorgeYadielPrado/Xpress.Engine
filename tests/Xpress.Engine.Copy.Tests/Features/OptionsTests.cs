@@ -7,7 +7,7 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class OptionsTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -101,12 +101,15 @@ public sealed class OptionsTests
 
         var job = engine.Copy([empty], [await engine.AddTargetAsync(dst.Path)]);
         var events = new List<CopyEvent>();
-        await foreach (var e in job.ReadEventsAsync(Ct)) events.Add(e);
+        await foreach (var e in job.ReadEventsAsync(Ct))
+        {
+            events.Add(e);
+        }
 
         var skipped = Assert.Single(events.OfType<FileSkipped>());
         Assert.Equal(ReasonCode.EmptyFile, skipped.Code);
         Assert.Equal("Fichero vacío (0 bytes): no se copia.", skipped.Reason);
-        Assert.Equal(new JobResult(0, 1, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new JobResult(0, 1, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
     }
 
     [Fact]
@@ -114,7 +117,11 @@ public sealed class OptionsTests
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 40; i++) src.File($"Show/{i:00}.bin", 2_000_000, seed: i);
+        for (var i = 0; i < 40; i++)
+        {
+            src.File($"Show/{i:00}.bin", 2_000_000, seed: i);
+        }
+
         var engine = CopyEngine.Create();
         var job = engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]);
 
@@ -122,12 +129,40 @@ public sealed class OptionsTests
 
         // Según cuándo llegue el cierre, la tirada pudo no planificar nada: lo que importa es que
         // termina, que no deja parciales y que todo lo que tiene su nombre final está entero.
-        var result = await job.Completion.WaitAsync(Timeout, Ct);
+        var result = await job.Completion.WaitAsync(_timeout, Ct);
         Assert.InRange(result.Completed + result.Cancelled, 0, 40);
         Assert.Equal(0, result.Failed);
         Assertions.NoPartials(dst.Path);
         var landed = Assertions.Files(dst.Path);
         Assert.Equal(result.Completed, landed.Count);
-        foreach (var file in landed) Assertions.SameFile(Path.Combine(src.Path, file), Path.Combine(dst.Path, file));
+        foreach (var file in landed)
+        {
+            Assertions.SameFile(Path.Combine(src.Path, file), Path.Combine(dst.Path, file));
+        }
+    }
+
+    // Cerrado en cualquier momento de la copia: ni un parcial, tampoco el de la marca, y lo que llegó, contado.
+    [Fact]
+    public async Task Closing_at_any_moment_leaves_nothing_behind_and_counts_what_landed()
+    {
+        using var src = new TempDir("src");
+        for (var i = 0; i < 6; i++)
+        {
+            src.File($"Show/{i:00}.bin", 300_000, seed: i);
+        }
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, 300), new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = Ct }, async (n, cancel) =>
+        {
+            using var dst = new TempDir("dst");
+            var engine = CopyEngine.Create();
+            var job = engine.Copy([Path.Combine(src.Path, "Show")], [await engine.AddTargetAsync(dst.Path)]);
+            await Task.Delay(n % 12, cancel);
+            await engine.DisposeAsync();
+
+            var result = await job.Completion.WaitAsync(_timeout, cancel);
+            Assert.Equal(0, result.Failed);
+            Assertions.NoPartials(dst.Path);
+            Assert.Equal(result.Completed, Assertions.Files(dst.Path).Count);
+        });
     }
 }

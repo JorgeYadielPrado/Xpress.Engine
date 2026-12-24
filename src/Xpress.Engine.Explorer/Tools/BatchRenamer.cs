@@ -49,7 +49,10 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
             var taken = new FreeNames(there.Where(n => !leaving.Contains(n)));
             foreach (var i in here.Where(Leaves))
             {
-                if (!taken.IsTaken(steps[i].NewName)) taken.Take(steps[i].NewName, isFolder: true);
+                if (!taken.IsTaken(steps[i].NewName))
+                {
+                    taken.Take(steps[i].NewName, isFolder: true);
+                }
                 else
                 {
                     steps[i] = steps[i] with { Problem = Texts.Format(TextKey.AlreadyExists, steps[i].NewName) };
@@ -65,14 +68,20 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
     public Operation Start(IReadOnlyList<RenameStep> steps)
     {
         List<RenameStep> todo = [.. steps.Where(s => s.Problem is null && !s.IsSame).Select(s => new RenameStep(FilePath.Full(s.Path), Requested.Name(s.NewName))).DistinctBy(s => s.Path, Paths.Comparer)];
-        foreach (var step in todo) Requested.NotWholeDisk(devices, step.Path);
+        foreach (var step in todo)
+        {
+            Requested.NotWholeDisk(devices, step.Path);
+        }
+
         return new Operation(OperationKind.Rename, [.. todo.Select(s => s.Path)], async (tally, cancel) =>
         {
             tally.Begin();
             tally.Expect(todo.Count);
             // De las carpetas más hondas a las de arriba: si se cambia también la que los contiene, su ruta aún vale.
             foreach (var folder in todo.GroupBy(s => FilePath.Parent(s.Path)!, Paths.Comparer).OrderByDescending(g => g.Key.Length))
+            {
                 await RenameInAsync(folder.Key, [.. folder], tally, cancel).ConfigureAwait(false);
+            }
         });
     }
 
@@ -86,7 +95,10 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
         }
         catch (InvalidOperationException e)
         {
-            foreach (var step in steps) tally.Failed(step.Path, e.Message, files: 1);   // algo de ahí se copia: no se toca nada de esa carpeta
+            foreach (var step in steps)
+            {
+                tally.Failed(step.Path, e.Message, files: 1);   // algo de ahí se copia: no se toca nada de esa carpeta
+            }
         }
     }
 }

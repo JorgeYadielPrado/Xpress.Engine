@@ -31,14 +31,20 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         routes.Command<UnwatchJob>((c, _) => _sinks.Remove(c.Job));
         routes.Observe<TransferStarted>(f =>
         {
-            if (f.From == 0) Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer));   // si no, solo sigue
+            if (f.From == 0)
+            {
+                Send(f.Transfer.JobId, new FileStarted(Now, f.Transfer));   // si no, solo sigue
+            }
         });
         routes.Observe<TransferEnded>(f =>
         {
             // Lo que no cabe se avisa junto (FilesNoRoom): pueden ser miles. Lo de una sesión guardada (sin
             // tirada) ya se avisó cuando pasó.
             // Lo copiado lo dice FileDelivered, que sabe si es una recopia.
-            if (f.Ending is not (Ending.NoRoom or Ending.Completed) && f.Transfer.JobId != default) Send(f.Transfer.JobId, Map(f));
+            if (f.Ending is not (Ending.NoRoom or Ending.Completed) && f.Transfer.JobId != default)
+            {
+                Send(f.Transfer.JobId, Map(f));
+            }
         });
         routes.Observe<FileDelivered>(f => Send(f.Transfer.JobId, new FileCompleted(Now, f.Transfer, f.IsRecopy)));
         routes.Observe<WaitingForSource>(f => Send(f.Transfer.JobId,
@@ -48,7 +54,10 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         // Lo cortado porque su destino se fue vuelve a la cola: se avisa por qué.
         routes.Observe<TransferRequeued>(f =>
         {
-            if (!places.IsConnected(f.Transfer.TargetId)) Disconnected(f.Transfer);
+            if (!places.IsConnected(f.Transfer.TargetId))
+            {
+                Disconnected(f.Transfer);
+            }
         });
         routes.Observe<TargetWentOffline>(f => hub.Publish(new TargetDisconnected(Now, f.Target, f.Root)));
         routes.Observe<TargetCameBack>(f => hub.Publish(new TargetReconnected(Now, f.Target, f.OldRoot, f.NewRoot, f.How)));
@@ -57,9 +66,20 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         routes.Observe<TargetSynced>(OnSynced);
         routes.Observe<DeliveredChanged>(f =>
         {
-            if (f.By == ChangedBy.Job) return;   // lo de una tirada lo cuenta ella, con lo que no era de la sesión
-            foreach (var m in f.Moved) hub.Publish(new FileMoved(Now, default, f.Target, m.From, m.To, m.Length));
-            foreach (var d in f.Gone) hub.Publish(new FileDeleted(Now, default, f.Target, d.Path, d.Length));
+            if (f.By == ChangedBy.Job)
+            {
+                return;   // lo de una tirada lo cuenta ella, con lo que no era de la sesión
+            }
+
+            foreach (var m in f.Moved)
+            {
+                hub.Publish(new FileMoved(Now, default, f.Target, m.From, m.To, m.Length));
+            }
+
+            foreach (var d in f.Gone)
+            {
+                hub.Publish(new FileDeleted(Now, default, f.Target, d.Path, d.Length));
+            }
         });
         routes.Observe<FailedBack>(f => Send(f.Job, new FailedRequeued(Now, f.Job, f.Target, f.Files, f.Auto)));
         routes.Observe<NoRoomCut>(f => Send(f.Job, new FilesNoRoom(Now, f.Job, f.Target, f.Files, f.Bytes)));
@@ -74,7 +94,10 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         routes.Observe<StuckFound>(f => hub.Publish(new EngineRecovered(Now, f.Target, f.Transfers.Count)));
         routes.Observe<SourceAway>(f =>
         {
-            if (!f.Forgotten) hub.Publish(new SourceAvailability(Now, f.Volume, f.IsAway));
+            if (!f.Forgotten)
+            {
+                hub.Publish(new SourceAvailability(Now, f.Volume, f.IsAway));
+            }
         });
         routes.Observe<PauseRanOut>(f => hub.Publish(new PauseExpired(Now, f.Target, f.Volume)));
         routes.Observe<TargetSlowed>(f => hub.Publish(new TargetSlow(Now, f.Target, f.IsSlow)));
@@ -98,27 +121,51 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
     private void OnSynced(TargetSynced f)
     {
         var target = f.Outcome.Target;
-        foreach (var m in f.Outcome.Moved) Send(f.Job, new FileMoved(Now, f.Job, target, m.From, m.To, m.Length));
-        foreach (var d in f.Outcome.Deleted) Send(f.Job, new FileDeleted(Now, f.Job, target, d.Path, d.Length));
-        foreach (var x in f.Outcome.Failed) Send(f.Job, new ItemFailed(Now, f.Job, x.Path, x.Code, Texts.Reason(x.Code, x.Detail, language.Current)));
-        if (f.Outcome.Refused is { } why) Send(f.Job, new ItemFailed(Now, f.Job, f.Root, why, Texts.Reason(why, f.Outcome.Detail, language.Current)));
+        foreach (var m in f.Outcome.Moved)
+        {
+            Send(f.Job, new FileMoved(Now, f.Job, target, m.From, m.To, m.Length));
+        }
+
+        foreach (var d in f.Outcome.Deleted)
+        {
+            Send(f.Job, new FileDeleted(Now, f.Job, target, d.Path, d.Length));
+        }
+
+        foreach (var x in f.Outcome.Failed)
+        {
+            Send(f.Job, new ItemFailed(Now, f.Job, x.Path, x.Code, Texts.Reason(x.Code, x.Detail, language.Current)));
+        }
+
+        if (f.Outcome.Refused is { } why)
+        {
+            Send(f.Job, new ItemFailed(Now, f.Job, f.Root, why, Texts.Reason(why, f.Outcome.Detail, language.Current)));
+        }
     }
 
     private void OnPlanned(PlanFinished f)
     {
         foreach (var failure in f.Failures)
+        {
             Send(f.JobId, new ItemFailed(Now, f.JobId, failure.Path, failure.Code, Texts.Reason(failure.Code, failure.Detail, language.Current)));
+        }
     }
 
     private void OnJobEnded(JobEnded f)
     {
         Send(f.Id, new JobFinished(Now, f.Id, f.Result));
-        if (_sinks.Remove(f.Id, out var sink)) sink.Finish(f.Result);
+        if (_sinks.Remove(f.Id, out var sink))
+        {
+            sink.Finish(f.Result);
+        }
     }
 
     private void Send(JobId job, CopyEvent e)
     {
-        if (_sinks.TryGetValue(job, out var sink)) sink.Write(e);
+        if (_sinks.TryGetValue(job, out var sink))
+        {
+            sink.Write(e);
+        }
+
         hub.Publish(e);
     }
 }

@@ -16,7 +16,11 @@ public sealed class SpeedTests(ITestOutputHelper output)
     public async Task Deleting_thousands_is_quick()
     {
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 5_000; i++) dst.File($"Lote/{i / 100}/{i}.bin", 10);
+        for (var i = 0; i < 5_000; i++)
+        {
+            dst.File($"Lote/{i / 100}/{i}.bin", 10);
+        }
+
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         var clock = Stopwatch.StartNew();
         Assert.Equal(5_000, (await explorer.DeleteAsync(["Lote"])).Files);
@@ -29,9 +33,21 @@ public sealed class SpeedTests(ITestOutputHelper output)
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 20_000; i++) dst.File($"Mucho/{i}.bin", 10);
-        for (var i = 0; i < 3_000; i++) dst.File($"Mucho/c{i}/x.bin", 10);
-        for (var i = 0; i < 20_000; i++) src.File($"Mucho/n{i}.bin", 10);
+        for (var i = 0; i < 20_000; i++)
+        {
+            dst.File($"Mucho/{i}.bin", 10);
+        }
+
+        for (var i = 0; i < 3_000; i++)
+        {
+            dst.File($"Mucho/c{i}/x.bin", 10);
+        }
+
+        for (var i = 0; i < 20_000; i++)
+        {
+            src.File($"Mucho/n{i}.bin", 10);
+        }
+
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         explorer.Pause();
         _ = await explorer.ThrowAsync(Path.Combine(src.Path, "Mucho"), 20_000);

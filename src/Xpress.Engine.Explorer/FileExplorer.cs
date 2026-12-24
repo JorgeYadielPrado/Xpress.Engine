@@ -73,7 +73,11 @@ internal sealed class FileExplorer : IAsyncDisposable
     public void Connect(string root, IFileDevice device, ITargetDriver? driver = null, DeviceType type = DeviceType.Phone)
     {
         ArgumentNullException.ThrowIfNull(device);
-        if (driver is not null) _sender.Connect(root, driver);
+        if (driver is not null)
+        {
+            _sender.Connect(root, driver);
+        }
+
         _devices.Connect(root, device, type);
     }
 
@@ -211,8 +215,16 @@ internal sealed class FileExplorer : IAsyncDisposable
     {
         await _operations.CloseAsync().ConfigureAwait(false);
         await _ahead.DisposeAsync().ConfigureAwait(false);
-        if (_outside is not null) await _outside.DisposeAsync().ConfigureAwait(false);
-        if (_observations is not null) await _observations.DisposeAsync().ConfigureAwait(false);
+        if (_outside is not null)
+        {
+            await _outside.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_observations is not null)
+        {
+            await _observations.DisposeAsync().ConfigureAwait(false);
+        }
+
         await _watch.DisposeAsync().ConfigureAwait(false);
         _devices.News.Close();
     }

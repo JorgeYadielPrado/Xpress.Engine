@@ -17,7 +17,10 @@ internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter
         var found = await FindAsync(session).ConfigureAwait(false);
         var ids = await kit.Inbox.AskAsync(new RestoreTargets(found)).ConfigureAwait(false);
         var bySession = new Dictionary<Guid, TargetId>();
-        for (var i = 0; i < ids.Count; i++) bySession[session.Targets[i].Session] = ids[i];
+        for (var i = 0; i < ids.Count; i++)
+        {
+            bySession[session.Targets[i].Session] = ids[i];
+        }
 
         var job = jobs.Open();
         kit.Inbox.Post(new RestoreMoves(job.Id, [.. session.Moves.Select(m => new RestoredMove(m,
@@ -42,7 +45,10 @@ internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter
     private CopyJob? Again(SavedDrop drop, Dictionary<Guid, TargetId> bySession)
     {
         var structures = drop.Targets.Where(t => bySession.ContainsKey(t.Session)).DistinctBy(t => t.Session).ToDictionary(t => bySession[t.Session], t => t.Structure);
-        if (structures.Count == 0 || drop.Paths.Count == 0) return null;
+        if (structures.Count == 0 || drop.Paths.Count == 0)
+        {
+            return null;
+        }
         // Un origen solo se quita si todos sus destinos se pueden seguir y hay cómo quitarlo.
         var canMove = structures.Count == drop.Targets.Count && (drop.Options.Move?.Removal != SourceRemoval.Recycle || recycles);
         var job = jobs.Open();
@@ -66,7 +72,10 @@ internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter
             if (root is null && looked.Any(l => Paths.Comparer.Equals(l.Root, target.Root) && l.Seen is { Read: true, Session: null } seen && (!target.HadMarker || seen.Damaged)))
             {
                 var there = await kit.TryAsync(() => devices.At(target.Root).HasAny(target.Root, [.. target.Delivered.Select(d => (d.Path, d.Length))])).ConfigureAwait(false);
-                if (there.Value) root = target.Root;
+                if (there.Value)
+                {
+                    root = target.Root;
+                }
             }
             found.Add(new FoundTarget(target, root));
         }

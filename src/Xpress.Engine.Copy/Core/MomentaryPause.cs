@@ -15,19 +15,27 @@ internal sealed record GoOn(IReadOnlyCollection<TargetId> Targets) : ICommand;
 internal sealed class MomentaryPause(IInbox inbox)
 {
     /// <summary>Lo que se espera a que acabe el trozo en curso. Es una ayuda, no una condición: si no acaba, se hace igual.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _slice = TimeSpan.FromMilliseconds(50);
 
     /// <summary>Para esos destinos hasta que se suelte lo que devuelve. Hay que soltarlo siempre; dos veces no importa.</summary>
     /// <param name="alive">Se llama de vez en cuando mientras se espera: quien vigila sabe que no es un disco colgado.</param>
     public async Task<IDisposable> StopAsync(IReadOnlyCollection<TargetId> targets, Action? alive = null)
     {
-        if (targets.Count == 0) return new Stopped(null, targets);
-        var quiet = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!inbox.Post(new StopAMoment(targets, () => quiet.TrySetResult()))) return new Stopped(null, targets);   // el motor se cierra
-        for (var waited = TimeSpan.Zero; waited < Patience && !quiet.Task.IsCompleted; waited += Slice)
+        if (targets.Count == 0)
         {
-            await quiet.Task.WaitAsync(Slice).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return new Stopped(null, targets);
+        }
+
+        var quiet = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!inbox.Post(new StopAMoment(targets, () => quiet.TrySetResult())))
+        {
+            return new Stopped(null, targets);   // el motor se cierra
+        }
+
+        for (var waited = TimeSpan.Zero; waited < _patience && !quiet.Task.IsCompleted; waited += _slice)
+        {
+            await quiet.Task.WaitAsync(_slice).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             alive?.Invoke();
         }
         return new Stopped(inbox, targets);

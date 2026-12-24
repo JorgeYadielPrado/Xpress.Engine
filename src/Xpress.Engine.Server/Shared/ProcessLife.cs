@@ -7,7 +7,7 @@ namespace Xpress.Engine.Server.Shared;
 internal static class ProcessLife
 {
     /// <summary>Lo que se deja al cierre ordenado.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(20);
 
     /// <summary>Si la app que lo arrancó muere de golpe, se cierra: si no, el puerto se queda ocupado.</summary>
     public static void StopWithParent(this WebApplication app, int id)
@@ -17,7 +17,10 @@ internal static class ProcessLife
             var parent = Process.GetProcessById(id);
             parent.EnableRaisingEvents = true;
             parent.Exited += (_, _) => app.Lifetime.StopApplication();
-            if (parent.HasExited) app.Lifetime.StopApplication();
+            if (parent.HasExited)
+            {
+                app.Lifetime.StopApplication();
+            }
         }
         catch (ArgumentException) { app.Lifetime.StopApplication(); }   // ya no estaba
     }
@@ -29,8 +32,9 @@ internal static class ProcessLife
     public static void ExitForSure(this WebApplication app) => app.Lifetime.ApplicationStopping.Register(() =>
         new Thread(() =>
         {
-            Thread.Sleep(Patience);
+            Thread.Sleep(_patience);
             Console.Error.WriteLine(app.Services.GetRequiredService<ServerTexts>().Text("ConsoleStopTimeout"));
             Environment.Exit(0);
-        }) { IsBackground = true, Name = "safe shutdown" }.Start());
+        })
+        { IsBackground = true, Name = "safe shutdown" }.Start());
 }

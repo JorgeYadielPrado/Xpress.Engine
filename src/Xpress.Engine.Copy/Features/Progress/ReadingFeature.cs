@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Features.Progress;
 /// </summary>
 internal sealed class ReadingFeature(ReadMeter meter)
 {
-    private static readonly TimeSpan Gap = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _gap = TimeSpan.FromSeconds(1);
 
     /// <summary>Lo leído de un disco para un lector: el suyo, o uno que le ayuda.</summary>
     private sealed class DiskTotals
@@ -28,7 +28,11 @@ internal sealed class ReadingFeature(ReadMeter meter)
 
         public DiskTotals Of(string disk)
         {
-            if (!Disks.TryGetValue(disk, out var totals)) Disks[disk] = totals = new DiskTotals();
+            if (!Disks.TryGetValue(disk, out var totals))
+            {
+                Disks[disk] = totals = new DiskTotals();
+            }
+
             return totals;
         }
     }
@@ -47,20 +51,37 @@ internal sealed class ReadingFeature(ReadMeter meter)
         routes.Fact<ReadEnded>((f, turn) =>
         {
             Pass(turn);
-            if (!_reads.Remove(f.Read, out var read)) return;
+            if (!_reads.Remove(f.Read, out var read))
+            {
+                return;
+            }
+
             var disk = Of(read.Volume).Of(read.Disk);
             disk.Ended += meter.Take(f.Read);
-            if (f.Worked) disk.Files++;
+            if (f.Worked)
+            {
+                disk.Files++;
+            }
         });
         // Es la misma lectura, de otro disco: conserva quién es y lo que llevaba.
         routes.Fact<SourceSwitched>((f, _) =>
         {
-            if (!_readers.Remove(f.From, out var reader)) return;
+            if (!_readers.Remove(f.From, out var reader))
+            {
+                return;
+            }
+
             reader.Previous = f.From;
-            if (reader.Disks.Remove(f.From, out var own)) reader.Disks[f.To] = own;
+            if (reader.Disks.Remove(f.From, out var own))
+            {
+                reader.Disks[f.To] = own;
+            }
+
             _readers[f.To] = reader;
             foreach (var (id, read) in _reads.Where(r => Paths.Comparer.Equals(r.Value.Volume, f.From)).ToList())
+            {
                 _reads[id] = read with { Volume = f.To, Disk = Paths.Comparer.Equals(read.Disk, f.From) ? f.To : read.Disk };
+            }
         });
         routes.Fact<SpeedSampled>((_, turn) => Pass(turn));
         routes.Fact<PhotoTaken>((f, turn) =>
@@ -82,7 +103,11 @@ internal sealed class ReadingFeature(ReadMeter meter)
 
     private ReadingOfVolume Of(string volume)
     {
-        if (!_readers.TryGetValue(volume, out var reader)) _readers[volume] = reader = new ReadingOfVolume();
+        if (!_readers.TryGetValue(volume, out var reader))
+        {
+            _readers[volume] = reader = new ReadingOfVolume();
+        }
+
         return reader;
     }
 
@@ -95,11 +120,17 @@ internal sealed class ReadingFeature(ReadMeter meter)
     private void Pass(Turn turn)
     {
         foreach (var (volume, reader) in _readers)
+        {
             foreach (var (disk, totals) in reader.Disks)
             {
-                if (Going(volume, disk).Any()) totals.LastRead = turn.Now;
-                var reading = turn.Now - totals.LastRead < Gap;   // entre un fichero y el siguiente sigue leyendo
+                if (Going(volume, disk).Any())
+                {
+                    totals.LastRead = turn.Now;
+                }
+
+                var reading = turn.Now - totals.LastRead < _gap;   // entre un fichero y el siguiente sigue leyendo
                 totals.Speed.Pass(turn.Now, Bytes(volume, disk, totals), reading, reading);
             }
+        }
     }
 }

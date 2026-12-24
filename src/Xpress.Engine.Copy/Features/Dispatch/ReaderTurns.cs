@@ -29,9 +29,18 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     {
         NeedsRam = false;
         // Primero cada disco lo suyo; luego, si le queda sitio, ayuda a otros.
-        foreach (var (name, volume) in state.Volumes) Serve(new ReadPath(name, volume, name, null), turn);
         foreach (var (name, volume) in state.Volumes)
-            foreach (var (disk, files) in state.Reader(name).Helpers) Serve(new ReadPath(name, volume, disk, files), turn);
+        {
+            Serve(new ReadPath(name, volume, name, null), turn);
+        }
+
+        foreach (var (name, volume) in state.Volumes)
+        {
+            foreach (var (disk, files) in state.Reader(name).Helpers)
+            {
+                Serve(new ReadPath(name, volume, disk, files), turn);
+            }
+        }
     }
 
     /// <summary>De qué cola se lee y con qué disco. <paramref name="Has"/>: lo que tiene, si es uno que ayuda.</summary>
@@ -39,14 +48,21 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
 
     private void Serve(ReadPath from, Turn turn)
     {
-        if (!state.WantsReading(from.Name) || !state.CanRead(from.Disk)) return;
+        if (!state.WantsReading(from.Name) || !state.CanRead(from.Disk))
+        {
+            return;
+        }
+
         var atOnce = state.Reader(from.Name).Parallel;
         while (state.Reads.Values.Count(r => Paths.Comparer.Equals(r.Disk, from.Disk)) is var busy && busy < atOnce)
         {
             // Una lectura de más (un disco que ayuda, o la segunda del mismo) solo sirve a quien no tiene nada en RAM
             // que escribir: para los demás, leer doble es gastar RAM y mover el cabezal.
             var extra = busy > 0 || from.Has is not null;
-            if (!TryRead(from, slot => slot.CanReceive && (!extra || slot.LaneBytes == 0), turn)) return;
+            if (!TryRead(from, slot => slot.CanReceive && (!extra || slot.LaneBytes == 0), turn))
+            {
+                return;
+            }
         }
     }
 
@@ -60,11 +76,19 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         ReadOption? best = null;
         foreach (var (id, slot) in state.Targets)
         {
-            if (!isReady(slot) || !HasRoom(slot)) continue;   // quien solo cabe con la extra no la empieza
+            if (!isReady(slot) || !HasRoom(slot))
+            {
+                continue;   // quien solo cabe con la extra no la empieza
+            }
+
             foreach (var entry in from.Queue.FirstOf(id, from.Has is null ? PickRules.Window : PickRules.HelperWindow))
+            {
                 if (seen.Add(entry) && from.Has?.ContainsKey(entry.Path) != false
                     && Option(entry, isReady) is { Ready: > 0 } option && (best is not { } current || PickRules.Beats(option, current)))
+                {
                     best = option;
+                }
+            }
         }
         return best is { } chosen && Start(from, chosen.Entry, isReady, turn);
     }
@@ -74,14 +98,29 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         int ready = 0, total = 0, priority = int.MinValue;
         foreach (var member in entry.Members)
         {
-            if (state.Transfers[member.Id].Route != Route.Shared) continue;
+            if (state.Transfers[member.Id].Route != Route.Shared)
+            {
+                continue;
+            }
             // Los destinos se preparan a la vez y cada uno acaba cuando le toca: empezar con el primero sería leer el
             // fichero otra vez para los demás.
-            if (state.IsAboutToStart(member.Target)) return default;
+            if (state.IsAboutToStart(member.Target))
+            {
+                return default;
+            }
+
             var slot = state.Targets[member.Target];
-            if (!isReady(slot)) continue;   // parado o en otra lectura: no cuenta, ni para dejar el fichero atrás
+            if (!isReady(slot))
+            {
+                continue;   // parado o en otra lectura: no cuenta, ni para dejar el fichero atrás
+            }
+
             total++;
-            if (!Fits(slot)) continue;
+            if (!Fits(slot))
+            {
+                continue;
+            }
+
             ready++;
             priority = Math.Max(priority, slot.Priority);
         }
@@ -105,11 +144,24 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     {
         foreach (var read in state.Reads.Values)
         {
-            if (!read.Targets.Contains(held)) continue;
-            if (read.LanesLeft.Keys.Any(id => state.Transfers[id].Info.TargetId is var other && other != held && !state.IsHeld(other))) return true;
+            if (!read.Targets.Contains(held))
+            {
+                continue;
+            }
+
+            if (read.LanesLeft.Keys.Any(id => state.Transfers[id].Info.TargetId is var other && other != held && !state.IsHeld(other)))
+            {
+                return true;
+            }
+
             foreach (var (volume, queue) in state.Volumes)
+            {
                 if ((Paths.Comparer.Equals(volume, read.Volume) || Paths.Comparer.Equals(volume, read.Disk))
-                    && queue.Any(id => id != held && state.Targets[id] is { CanReceive: true } slot && HasRoom(slot) && WaitsForReader(queue, id))) return true;
+                    && queue.Any(id => id != held && state.Targets[id] is { CanReceive: true } slot && HasRoom(slot) && WaitsForReader(queue, id)))
+                {
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -168,19 +220,35 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// </summary>
     public ActiveRead? Done(long id, bool failed, Turn turn)
     {
-        if (!state.Reads.Remove(id, out var read)) return null;
+        if (!state.Reads.Remove(id, out var read))
+        {
+            return null;
+        }
+
         turn.Publish(new ReadEnded(id, Worked: !failed));
-        foreach (var target in read.Targets) state.Targets[target].InRead = false;
+        foreach (var target in read.Targets)
+        {
+            state.Targets[target].InRead = false;
+        }
+
         read.ReadDone = true;
         Return(read);
-        if (failed && read.Helped && state.Reader(read.Volume).Helpers.TryGetValue(read.Disk, out var has)) has.Remove(read.Path);
+        if (failed && read.Helped && state.Reader(read.Volume).Helpers.TryGetValue(read.Disk, out var has))
+        {
+            has.Remove(read.Path);
+        }
+
         return read;
     }
 
     /// <summary>Un carril escribió un trozo: ese sitio ya vale para recibir más.</summary>
     public void Wrote(TransferId id, TargetSlot slot, int bytes)
     {
-        if (!state.LaneReads.TryGetValue(id, out var read)) return;
+        if (!state.LaneReads.TryGetValue(id, out var read))
+        {
+            return;
+        }
+
         var left = Math.Min(bytes, read.LanesLeft[id]);
         read.LanesLeft[id] -= left;
         slot.LaneBytes -= left;
@@ -190,7 +258,11 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// <summary>Lo que se está leyendo mide otra cosa que al planificarlo.</summary>
     public void Resized(TransferResized fact, TargetSlot slot)
     {
-        if (!state.LaneReads.TryGetValue(fact.Transfer.Id, out var read)) return;
+        if (!state.LaneReads.TryGetValue(fact.Transfer.Id, out var read))
+        {
+            return;
+        }
+
         var left = read.LanesLeft[fact.Transfer.Id];
         var now = Math.Max(0, left + fact.Transfer.Length - fact.Before);
         read.LanesLeft[fact.Transfer.Id] = now;
@@ -201,7 +273,11 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     public void LaneClosed(TransferInfo info, TargetSlot slot)
     {
         slot.Lanes--;
-        if (!state.LaneReads.Remove(info.Id, out var read) || !read.LanesLeft.Remove(info.Id, out var left)) return;
+        if (!state.LaneReads.Remove(info.Id, out var read) || !read.LanesLeft.Remove(info.Id, out var left))
+        {
+            return;
+        }
+
         slot.LaneBytes -= left;
         Return(read);
     }
@@ -212,7 +288,11 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
     /// </summary>
     private void Return(ActiveRead read)
     {
-        if (!read.ReadDone) return;
+        if (!read.ReadDone)
+        {
+            return;
+        }
+
         var needed = (int)Math.Min(read.Budget, (read.LanesLeft.Values.DefaultIfEmpty(0).Max() + chunk - 1) / chunk);
         state.Reserved -= read.Budget - needed;
         read.Budget = needed;

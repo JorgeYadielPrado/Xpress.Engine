@@ -6,8 +6,8 @@ namespace Xpress.Engine.Copy.Features.Progress;
 /// </summary>
 internal sealed class TargetSpeed
 {
-    private static readonly TimeSpan Step = TimeSpan.FromSeconds(1);
-    private const int Steps = 3;
+    private static readonly TimeSpan _step = TimeSpan.FromSeconds(1);
+    private const int _steps = 3;
 
     private readonly Queue<double> _recent = new();
     private DateTimeOffset _at;
@@ -19,7 +19,7 @@ internal sealed class TargetSpeed
 
     public long Bytes { get; private set; }
 
-    public double Average => Working >= Step ? Bytes / Working.TotalSeconds : 0;
+    public double Average => Working >= _step ? Bytes / Working.TotalSeconds : 0;
 
     public double Current => _recent.Count == 0 ? 0 : _recent.Average();
 
@@ -36,7 +36,11 @@ internal sealed class TargetSpeed
         var bytes = written - _counted;
         (_at, _counted) = (now, written);
         Bytes += bytes;
-        if (working) Working += time;
+        if (working)
+        {
+            Working += time;
+        }
+
         if (!working || !writing)
         {
             // No pasa nada en el dispositivo: 0 al momento, y al volver no arrastra lo de antes.
@@ -46,9 +50,17 @@ internal sealed class TargetSpeed
         }
         _stepBytes += bytes;
         _stepTime += time;
-        if (_stepTime < Step) return;
+        if (_stepTime < _step)
+        {
+            return;
+        }
+
         _recent.Enqueue(_stepBytes / _stepTime.TotalSeconds);
-        if (_recent.Count > Steps) _recent.Dequeue();
+        if (_recent.Count > _steps)
+        {
+            _recent.Dequeue();
+        }
+
         (_stepBytes, _stepTime) = (0, TimeSpan.Zero);
     }
 

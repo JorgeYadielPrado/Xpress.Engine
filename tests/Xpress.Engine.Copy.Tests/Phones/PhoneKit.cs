@@ -18,14 +18,22 @@ internal static class PhoneKit
         StallTimeout = stall ?? TimeSpan.FromSeconds(30),
         Timings = new EngineTimings
         {
-            TargetWatchEvery = TimeSpan.FromMilliseconds(50), DeviceProbeWindow = TimeSpan.FromMilliseconds(100), DeviceProbeEvery = TimeSpan.FromMilliseconds(20),
-            ProbeTimeout = probe ?? TimeSpan.FromSeconds(2), ProbeBackoff = TimeSpan.FromMilliseconds(100), BusyPause = TimeSpan.FromMilliseconds(100),
+            TargetWatchEvery = TimeSpan.FromMilliseconds(50),
+            DeviceProbeWindow = TimeSpan.FromMilliseconds(100),
+            DeviceProbeEvery = TimeSpan.FromMilliseconds(20),
+            ProbeTimeout = probe ?? TimeSpan.FromSeconds(2),
+            ProbeBackoff = TimeSpan.FromMilliseconds(100),
+            BusyPause = TimeSpan.FromMilliseconds(100),
         },
     });
 
     public static string Show(TempDir src, int files, int size)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/{(i % 2 == 0 ? "" : "Extras/")}e{i}.bin", size + i * 1000, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/{(i % 2 == 0 ? "" : "Extras/")}e{i}.bin", size + i * 1000, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -35,7 +43,10 @@ internal static class PhoneKit
         var expected = Directory.EnumerateFiles(show, "*", SearchOption.AllDirectories)
             .ToDictionary(f => "Show/" + Path.GetRelativePath(show, f).Replace('\\', '/'), File.ReadAllBytes);
         Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), phone.Keys.Order(StringComparer.Ordinal));
-        foreach (var (path, data) in expected) Assert.True(data.AsSpan().SequenceEqual(phone[path]), path);
+        foreach (var (path, data) in expected)
+        {
+            Assert.True(data.AsSpan().SequenceEqual(phone[path]), path);
+        }
     }
 
     public static bool HasPartials(IReadOnlyDictionary<string, byte[]> phone) => phone.Keys.Any(k => k.EndsWith(".xpart", StringComparison.Ordinal));
@@ -62,7 +73,10 @@ internal static class PhoneKit
         var next = events.MoveNextAsync().AsTask();   // apuntado ya, antes de volver
         _ = Task.Run(async () =>
         {
-            for (; await next; next = events.MoveNextAsync().AsTask()) log.Enqueue(events.Current);
+            for (; await next; next = events.MoveNextAsync().AsTask())
+            {
+                log.Enqueue(events.Current);
+            }
         }, Ct);
         return log;
     }

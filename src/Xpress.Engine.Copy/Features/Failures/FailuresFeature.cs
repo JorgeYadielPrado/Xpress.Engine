@@ -54,7 +54,10 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
                 // Si esperaba a que volviera el de antes, ya no hace falta.
                 var waited = _sources.Leave(switched.Transfer.Id, turn);
                 _sources.Reads(switched.Transfer.Id, f.To);
-                if (waited) turn.Publish(new RetryReady(switched.Transfer.Id));
+                if (waited)
+                {
+                    turn.Publish(new RetryReady(switched.Transfer.Id));
+                }
             }
         });
         routes.Fact<AttemptFailed>(OnFailed);
@@ -62,48 +65,85 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         routes.Command<ProbeSourceDue>((c, turn) => _sources.ProbeAgain(c.Volume, turn));
         routes.Command<SourceProbed>((c, turn) =>
         {
-            foreach (var fact in _sources.Probed(c, turn)) Doubt(fact, turn);
+            foreach (var fact in _sources.Probed(c, turn))
+            {
+                Doubt(fact, turn);
+            }
         });
         routes.Fact<DeviceCheckDone>(OnDeviceChecked);
         routes.Fact<TargetWentOffline>((f, turn) =>
         {
             // Lo que esperaba la vigilancia de ese destino ya lo sabe: espera a que vuelva.
-            if (_inDoubt.Remove(f.Target, out var held)) foreach (var fact in held) WaitForDevice(fact, turn);
+            if (_inDoubt.Remove(f.Target, out var held))
+            {
+                foreach (var fact in held)
+                {
+                    WaitForDevice(fact, turn);
+                }
+            }
         });
         routes.Fact<TargetCameBack>((f, _) => _targets.Works(f.Target));
         routes.Command<LateAnswer>((c, turn) =>
         {
-            if (_targets.Works(c.Target)) turn.Publish(new TargetAnswers(c.Target));
+            if (_targets.Works(c.Target))
+            {
+                turn.Publish(new TargetAnswers(c.Target));
+            }
         });
         routes.Command<RetryDue>((c, turn) =>
         {
             _retrying.Remove(c.Id);
-            if (_attempts.ContainsKey(c.Id) || _busy.Contains(c.Id)) turn.Publish(new RetryReady(c.Id));
+            if (_attempts.ContainsKey(c.Id) || _busy.Contains(c.Id))
+            {
+                turn.Publish(new RetryReady(c.Id));
+            }
         });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var volume in _sources.Away) f.Draft.Reader(volume).IsAway = true;
+            foreach (var volume in _sources.Away)
+            {
+                f.Draft.Reader(volume).IsAway = true;
+            }
         });
         routes.Fact<TakingStock>((f, _) =>
         {
-            foreach (var id in _retrying.Concat(_sources.Held).Concat(_last.Aside)) f.Stock.Waits(id);
-            foreach (var fact in _inDoubt.Values.SelectMany(h => h)) f.Stock.Waits(fact.Transfer.Id);
+            foreach (var id in _retrying.Concat(_sources.Held).Concat(_last.Aside))
+            {
+                f.Stock.Waits(id);
+            }
+
+            foreach (var fact in _inDoubt.Values.SelectMany(h => h))
+            {
+                f.Stock.Waits(fact.Transfer.Id);
+            }
         });
     }
 
     private void OnFailed(AttemptFailed fact, Turn turn)
     {
-        if (!places.IsConnected(fact.Transfer.TargetId)) WaitForDevice(fact, turn);   // se fue: su error, sea el que sea, no es del fichero
-        else if (fact.Permanent) Count(fact, turn);
-        else if (fact.Device == FaultKind.Busy) WaitForTurn(fact.Transfer, turn);
+        if (!places.IsConnected(fact.Transfer.TargetId))
+        {
+            WaitForDevice(fact, turn);   // se fue: su error, sea el que sea, no es del fichero
+        }
+        else if (fact.Permanent)
+        {
+            Count(fact, turn);
+        }
+        else if (fact.Device == FaultKind.Busy)
+        {
+            WaitForTurn(fact.Transfer, turn);
+        }
         else if (fact.Device == FaultKind.Gone)
         {
             turn.Publish(new DeviceGone(fact.Transfer.TargetId));
             WaitForDevice(fact, turn);
         }
         // Un disco que se saca puede dar cualquier error: siempre se mira el origen, y si está, el destino.
-        else if (fact.Code == ReasonCode.TargetDisconnected || !_sources.Check(fact, turn)) Doubt(fact, turn);
+        else if (fact.Code == ReasonCode.TargetDisconnected || !_sources.Check(fact, turn))
+        {
+            Doubt(fact, turn);
+        }
     }
 
     /// <summary>Espera a saber si su destino sigue ahí (una vigilancia por destino aunque fallen muchos).</summary>
@@ -124,11 +164,21 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     /// </summary>
     private void OnDeviceChecked(DeviceCheckDone done, Turn turn)
     {
-        if (!_inDoubt.Remove(done.Target, out var held)) return;
+        if (!_inDoubt.Remove(done.Target, out var held))
+        {
+            return;
+        }
+
         foreach (var fact in held)
         {
-            if (!done.Responds) WaitForDevice(fact, turn);
-            else Count(fact, turn);
+            if (!done.Responds)
+            {
+                WaitForDevice(fact, turn);
+            }
+            else
+            {
+                Count(fact, turn);
+            }
         }
     }
 
@@ -137,7 +187,11 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
 
     private void WaitForTurn(TransferInfo info, Turn turn)
     {
-        if (_busy.Add(info.Id)) turn.Publish(new WaitingForTurn(info));
+        if (_busy.Add(info.Id))
+        {
+            turn.Publish(new WaitingForTurn(info));
+        }
+
         _retrying.Add(info.Id);
         turn.After(timings.BusyPause, new RetryDue(info.Id), new RetryKey(info.Id));
     }
@@ -145,10 +199,22 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     private void OnEnded(TransferEnded fact, Turn turn)
     {
         var info = fact.Transfer;
-        if (fact.Ending == Ending.Completed) _targets.Works(info.TargetId);
+        if (fact.Ending == Ending.Completed)
+        {
+            _targets.Works(info.TargetId);
+        }
+
         _retrying.Remove(info.Id);
-        if (_attempts.Remove(info.Id) | _busy.Remove(info.Id)) turn.CancelTimer(new RetryKey(info.Id));
-        if (_inDoubt.TryGetValue(info.TargetId, out var doubted)) doubted.RemoveAll(f => f.Transfer.Id == info.Id);
+        if (_attempts.Remove(info.Id) | _busy.Remove(info.Id))
+        {
+            turn.CancelTimer(new RetryKey(info.Id));
+        }
+
+        if (_inDoubt.TryGetValue(info.TargetId, out var doubted))
+        {
+            doubted.RemoveAll(f => f.Transfer.Id == info.Id);
+        }
+
         _sources.Leave(info.Id, turn);
         _last.Ends(info);
         StartLastRound(info, turn);
@@ -165,7 +231,11 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         if (fact.Permanent || hung || (attempt > retries && (retries == 0 || !_last.SetAside(info))))
         {
             turn.Publish(new GaveUp(info.Id, fact.Code, fact.Detail, fact.Permanent));
-            if (hung) turn.Publish(new TargetHung(info.TargetId));
+            if (hung)
+            {
+                turn.Publish(new TargetHung(info.TargetId));
+            }
+
             return;
         }
         _attempts[info.Id] = attempt;
@@ -176,7 +246,10 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
             return;
         }
         var delay = delays.Count == 0 ? TimeSpan.Zero : delays[Math.Min(attempt, delays.Count) - 1];
-        if (delay <= TimeSpan.Zero) turn.Publish(new RetryReady(info.Id));
+        if (delay <= TimeSpan.Zero)
+        {
+            turn.Publish(new RetryReady(info.Id));
+        }
         else
         {
             _retrying.Add(info.Id);
@@ -187,7 +260,10 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
     /// <summary>Si a su destino no le queda otra cosa de esa tirada, los apartados se intentan una vez más.</summary>
     private void StartLastRound(TransferInfo info, Turn turn)
     {
-        foreach (var id in _last.TakeIfDone(info)) turn.Publish(new RetryReady(id));
+        foreach (var id in _last.TakeIfDone(info))
+        {
+            turn.Publish(new RetryReady(id));
+        }
     }
 
     /// <summary>La clave de la espera de un reintento en el temporizador central.</summary>

@@ -44,15 +44,26 @@ internal sealed class ContentReader
         while (true)
         {
             var counts = await Task.WhenAll(one.ReadAsync(_one, cancel), other.ReadAsync(_other, cancel)).ConfigureAwait(false);
-            if (counts[0] != counts[1] || !_one.AsSpan(0, counts[0]).SequenceEqual(_other.AsSpan(0, counts[1]))) return false;
+            if (counts[0] != counts[1] || !_one.AsSpan(0, counts[0]).SequenceEqual(_other.AsSpan(0, counts[1])))
+            {
+                return false;
+            }
+
             read(counts[0]);
-            if (counts[0] < _one.Length) return true;
+            if (counts[0] < _one.Length)
+            {
+                return true;
+            }
         }
     }
 
     private void Prepare()
     {
-        if (_one.Length > 0) return;
+        if (_one.Length > 0)
+        {
+            return;
+        }
+
         (_one, _other) = (GC.AllocateUninitializedArray<byte>(Content.Chunk), GC.AllocateUninitializedArray<byte>(Content.Chunk));
     }
 }

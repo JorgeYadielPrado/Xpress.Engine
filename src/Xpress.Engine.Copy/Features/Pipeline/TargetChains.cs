@@ -20,11 +20,17 @@ internal sealed class TargetChains(BackgroundWork work, IInbox inbox, TimeSpan l
         {
             var line = Of(hold.Target);
             line.Hold.Set(hold.Held);
-            if (hold.Held && line.IsAwaited) inbox.Post(new InTheWay(hold.Target));
+            if (hold.Held && line.IsAwaited)
+            {
+                inbox.Post(new InTheWay(hold.Target));
+            }
         });
         routes.Fact<PhotoTaken>((f, _) =>
         {
-            foreach (var (id, line) in _lines) f.Draft.Of(id).Ram = f.Draft.Of(id).Ram with { InUse = line.Ram.Used };
+            foreach (var (id, line) in _lines)
+            {
+                f.Draft.Of(id).Ram = f.Draft.Of(id).Ram with { InUse = line.Ram.Used };
+            }
         });
         routes.Effect<WhenQuiet>(when => work.Track(TellAsync(Task.WhenAll(when.Targets.Select(t => Of(t).Hold.Quiet).ToList()), when.Reached)));
         routes.Effect<ForgetTarget>(forget => _lines.Remove(forget.Target));
@@ -49,7 +55,11 @@ internal sealed class TargetChains(BackgroundWork work, IInbox inbox, TimeSpan l
     /// <summary>Lo que lleva un destino.</summary>
     public TargetLine Of(TargetId target)
     {
-        if (!_lines.TryGetValue(target, out var line)) _lines[target] = line = new TargetLine();
+        if (!_lines.TryGetValue(target, out var line))
+        {
+            _lines[target] = line = new TargetLine();
+        }
+
         return line;
     }
 

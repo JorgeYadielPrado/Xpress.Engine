@@ -1,11 +1,10 @@
-using Xpress.Engine.Copy.Features.Admission;
 using Xpress.Engine.Copy.Core;
+using Xpress.Engine.Copy.Features.Admission;
 using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Failures;
 using Xpress.Engine.Copy.Features.Pipeline;
 using Xpress.Engine.Copy.Features.Readers;
 using Xpress.Engine.Copy.Features.Session;
-using Xpress.Engine.Copy.Features.Targets;
 using Xpress.Engine.Copy.Features.Watchdog;
 using Xpress.Engine.Copy.Features.WorkList;
 
@@ -66,26 +65,44 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var t in _state.Open.Values.Where(t => !_state.Cancelling.Contains(t.Info.Id)).OrderBy(t => t.Info.Id.Value))
+            {
                 f.Draft.Of(t.Info.TargetId).Pending.Add(new SavedFile(t.Info.SourcePath, t.Relative, t.Info.Length, t.LastWriteUtc, t.Volume));
+            }
         });
         routes.Fact<GaveUp>((f, turn) => End(f.Id, Ending.Failed, f.Code, f.Detail, turn));
         routes.Fact<RetryReady>((f, turn) =>
         {
-            if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id)) turn.Run(new LookAtSource(f.Id, open.Info.SourcePath, open.Volume));
+            if (_state.Open.TryGetValue(f.Id, out var open) && !_state.Running.Contains(f.Id))
+            {
+                turn.Run(new LookAtSource(f.Id, open.Info.SourcePath, open.Volume));
+            }
         });
         routes.Command<SourceLooked>(OnSourceLooked);
         routes.Fact<TakingStock>((f, _) =>
         {
-            foreach (var (id, open) in _state.Open) f.Stock.Open.Add(new StockItem(id, open.Info.TargetId, _state.Running.Contains(id)));
-            foreach (var parked in _state.Parked.Values) f.Stock.Waits(parked.Transfer.Id);   // a que se corte el que ocupa su ruta
+            foreach (var (id, open) in _state.Open)
+            {
+                f.Stock.Open.Add(new StockItem(id, open.Info.TargetId, _state.Running.Contains(id)));
+            }
+
+            foreach (var parked in _state.Parked.Values)
+            {
+                f.Stock.Waits(parked.Transfer.Id);   // a que se corte el que ocupa su ruta
+            }
         });
         routes.Fact<StuckFound>(OnStuck);
         routes.Fact<TargetHung>((f, turn) =>
         {
             foreach (var (id, _) in _state.Open.Where(o => o.Value.Info.TargetId == f.Target).ToList())
             {
-                if (!_state.Running.Contains(id)) End(id, Ending.Failed, ReasonCode.TargetHung, null, turn);
-                else if (!_state.Cancelling.Contains(id) && _state.Hanging.Add(id)) turn.Run(new StopTransfer(id));
+                if (!_state.Running.Contains(id))
+                {
+                    End(id, Ending.Failed, ReasonCode.TargetHung, null, turn);
+                }
+                else if (!_state.Cancelling.Contains(id) && _state.Hanging.Add(id))
+                {
+                    turn.Run(new StopTransfer(id));
+                }
             }
         });
         routes.Command<SourceIsNow>((c, turn) => Resize(c.Id, c.Length, turn));
@@ -102,11 +119,18 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         var (files, bytes) = (0, 0L);
         foreach (var before in ReadFrom(request.From).ToList())
         {
-            if (!request.Files.TryGetValue(before.Info.SourcePath, out var there)) continue;
+            if (!request.Files.TryGetValue(before.Info.SourcePath, out var there))
+            {
+                continue;
+            }
+
             var now = before with { Info = before.Info with { SourcePath = there.FullPath, LastWriteUtc = there.LastWriteUtc }, LastWriteUtc = there.LastWriteUtc, Volume = there.Volume };
             _state.Open[now.Info.Id] = now;
             (files, bytes) = (files + 1, bytes + now.Info.Length);
-            if (!parked.Contains(now.Info.Id)) open.Add(new SwitchedTransfer(now.Info, before.Info.SourcePath, now.LastWriteUtc));
+            if (!parked.Contains(now.Info.Id))
+            {
+                open.Add(new SwitchedTransfer(now.Info, before.Info.SourcePath, now.LastWriteUtc));
+            }
         }
         turn.Publish(new SourceSwitched(request.From, request.To, request.Folders, request.Files, open));
         return (files, bytes);
@@ -132,18 +156,36 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             if (skip is { } code)
             {
                 var ended = new TransferEnded(info, file.Relative, code == ReasonCode.NoRoom ? Ending.NoRoom : Ending.Skipped, code, file.At, WasQueued: false, file.Source.LastWriteUtc);
-                if (code == ReasonCode.NoRoom) outside.Add(ended);
-                else turn.Publish(ended);
+                if (code == ReasonCode.NoRoom)
+                {
+                    outside.Add(ended);
+                }
+                else
+                {
+                    turn.Publish(ended);
+                }
+
                 continue;
             }
             var next = new QueuedTransfer(info, file.Relative, file.Source.Volume, file.Source.LastWriteUtc, file.Source.Drop);
             var waits = owner is { } before && Displace(before, next, turn);
             _state.Open[info.Id] = new OpenTransfer(info, file.Relative, file.Source.LastWriteUtc, file.Source.Volume);
             work?.Takes(file.Relative, info.Id);
-            if (!waits) queued.Add(next);
+            if (!waits)
+            {
+                queued.Add(next);
+            }
         }
-        if (queued.Count > 0) turn.Publish(new TransfersQueued(queued));
-        foreach (var ended in outside) turn.Publish(ended);
+        if (queued.Count > 0)
+        {
+            turn.Publish(new TransfersQueued(queued));
+        }
+
+        foreach (var ended in outside)
+        {
+            turn.Publish(ended);
+        }
+
         turn.Publish(new FilesTaken(plan.Job, plan.Scan, plan.Last));
     }
 
@@ -156,21 +198,33 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     {
         if (_state.Running.Contains(owner))
         {
-            if (!_state.Cancelling.Contains(owner) && _state.Replaced.Add(owner)) turn.Run(new StopTransfer(owner));
+            if (!_state.Cancelling.Contains(owner) && _state.Replaced.Add(owner))
+            {
+                turn.Run(new StopTransfer(owner));
+            }
+
             _state.Parked[owner] = next;
             return true;
         }
         // Si él mismo esperaba a que se cortara otro, el nuevo hereda su sitio.
         var behind = _state.Parked.Where(p => p.Value.Transfer.Id == owner).Select(p => (TransferId?)p.Key).FirstOrDefault();
         End(owner, Ending.Skipped, ReasonCode.Replaced, null, turn);
-        if (behind is { } running) _state.Parked[running] = next;
+        if (behind is { } running)
+        {
+            _state.Parked[running] = next;
+        }
+
         return behind is not null;
     }
 
     /// <summary>Volvió en otra raíz: lo suyo abierto va a la nueva (nada de él se está copiando).</summary>
     private void OnCameBack(TargetCameBack back, Turn turn)
     {
-        if (Paths.Comparer.Equals(back.OldRoot, back.NewRoot)) return;
+        if (Paths.Comparer.Equals(back.OldRoot, back.NewRoot))
+        {
+            return;
+        }
+
         foreach (var (id, open) in _state.Open.Where(o => o.Value.Info.TargetId == back.Target).ToList())
         {
             var moved = DevicePath.Moved(back.OldRoot, back.NewRoot, open.Info.DestinationPath);
@@ -191,8 +245,15 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             turn.Publish(new GaveUp(info.Id, file.Code ?? ReasonCode.Other, null, Permanent: true));
             turn.Publish(new TransferEnded(info, file.Path, Ending.Failed, file.Code ?? ReasonCode.Other, null, WasQueued: false));
         }
-        foreach (var file in saved.Delivered) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false, file.LastWriteUtc));
-        foreach (var file in saved.NoRoom) turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.NoRoom, ReasonCode.NoRoom, null, WasQueued: false));
+        foreach (var file in saved.Delivered)
+        {
+            turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.Completed, null, null, WasQueued: false, file.LastWriteUtc));
+        }
+
+        foreach (var file in saved.NoRoom)
+        {
+            turn.Publish(new TransferEnded(InfoOf(file), file.Path, Ending.NoRoom, ReasonCode.NoRoom, null, WasQueued: false));
+        }
 
         TransferInfo InfoOf(SavedFile file) => new(_state.NextId(), default, restored.Target, file.Source, DevicePath.Join(targets.RootOf(restored.Target)!, file.Path), file.Length);
     }
@@ -215,12 +276,26 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     {
         if (!failed.Cancelled)
         {
-            if (!_state.Open.TryGetValue(failed.Id, out var attempt)) return;
+            if (!_state.Open.TryGetValue(failed.Id, out var attempt))
+            {
+                return;
+            }
+
             _state.Running.Remove(failed.Id);
             // Cancelado mientras fallaba: termina como cancelado, sin reintentos.
-            if (_state.Cancelling.Contains(failed.Id)) End(failed.Id, Ending.Cancelled, null, null, turn);
-            else if (_state.Replaced.Contains(failed.Id)) End(failed.Id, Ending.Skipped, ReasonCode.Replaced, null, turn);
-            else turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network, failed.Device));
+            if (_state.Cancelling.Contains(failed.Id))
+            {
+                End(failed.Id, Ending.Cancelled, null, null, turn);
+            }
+            else if (_state.Replaced.Contains(failed.Id))
+            {
+                End(failed.Id, Ending.Skipped, ReasonCode.Replaced, null, turn);
+            }
+            else
+            {
+                turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network, failed.Device));
+            }
+
             return;
         }
         // Cortada: al cerrar o porque alguien la canceló, termina; si no, la cortó una pausa y vuelve a la cola.
@@ -239,7 +314,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             End(failed.Id, Ending.Failed, ReasonCode.TargetHung, null, turn);
             return;
         }
-        if (!_state.Open.TryGetValue(failed.Id, out var open)) return;
+        if (!_state.Open.TryGetValue(failed.Id, out var open))
+        {
+            return;
+        }
+
         _state.Running.Remove(failed.Id);
         turn.Publish(new TransferRequeued(open.Info));
     }
@@ -249,10 +328,23 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     {
         foreach (var id in stuck.Transfers)
         {
-            if (!_state.Open.TryGetValue(id, out var open)) continue;
-            if (!stuck.Lost) turn.Run(new StopTransfer(id));
-            else if (_state.Cancelling.Contains(id)) End(id, Ending.Cancelled, null, null, turn);
-            else if (_state.Replaced.Contains(id)) End(id, Ending.Skipped, ReasonCode.Replaced, null, turn);
+            if (!_state.Open.TryGetValue(id, out var open))
+            {
+                continue;
+            }
+
+            if (!stuck.Lost)
+            {
+                turn.Run(new StopTransfer(id));
+            }
+            else if (_state.Cancelling.Contains(id))
+            {
+                End(id, Ending.Cancelled, null, null, turn);
+            }
+            else if (_state.Replaced.Contains(id))
+            {
+                End(id, Ending.Skipped, ReasonCode.Replaced, null, turn);
+            }
             else
             {
                 _state.Running.Remove(id);
@@ -270,7 +362,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         var cancelled = 0;
         foreach (var id in ids)
         {
-            if (!_state.Open.ContainsKey(id)) continue;
+            if (!_state.Open.ContainsKey(id))
+            {
+                continue;
+            }
+
             cancelled++;
             if (_state.Kept.Remove(id))
             {
@@ -285,7 +381,10 @@ internal sealed class TransfersFeature(TargetRegistry targets)
                 End(id, Ending.Cancelled, null, null, turn);
                 continue;
             }
-            if (_state.Cancelling.Add(id)) turn.Run(new StopTransfer(id));
+            if (_state.Cancelling.Add(id))
+            {
+                turn.Run(new StopTransfer(id));
+            }
         }
         return cancelled;
     }
@@ -293,7 +392,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     /// <summary>Vuelve a la cola con el tamaño que tiene ahora su origen; si ya no está, falla.</summary>
     private void OnSourceLooked(SourceLooked looked, Turn turn)
     {
-        if (!_state.Open.TryGetValue(looked.Id, out var open) || _state.Running.Contains(looked.Id)) return;
+        if (!_state.Open.TryGetValue(looked.Id, out var open) || _state.Running.Contains(looked.Id))
+        {
+            return;
+        }
+
         if (looked.IsAway)
         {
             turn.Publish(new AttemptFailed(open.Info, ReasonCode.SourceUnavailable, null, Permanent: false, Network: true));   // esperará a que vuelva
@@ -310,7 +413,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
 
     private void Resize(TransferId id, long length, Turn turn)
     {
-        if (!_state.Open.TryGetValue(id, out var open) || open.Info.Length == length) return;
+        if (!_state.Open.TryGetValue(id, out var open) || open.Info.Length == length)
+        {
+            return;
+        }
+
         var info = open.Info with { Length = length, LastWriteUtc = null };   // cambió, y no se sabe cuándo
         _state.Open[id] = open with { Info = info };
         turn.Publish(new TransferResized(info, open.Info.Length));
@@ -319,25 +426,42 @@ internal sealed class TransfersFeature(TargetRegistry targets)
     private int OnClose(CloseTransfers command, Turn turn)
     {
         var open = _state.Open.Keys.ToList();
-        foreach (var id in open) End(id, Ending.Cancelled, ReasonCode.EngineClosed, null, turn);
+        foreach (var id in open)
+        {
+            End(id, Ending.Cancelled, ReasonCode.EngineClosed, null, turn);
+        }
+
         return open.Count;
     }
 
     private void End(TransferId id, Ending ending, ReasonCode? code, string? detail, Turn turn)
     {
-        if (!_state.Open.Remove(id, out var transfer)) return;   // ya terminó (p. ej. cancelada al cerrar)
+        if (!_state.Open.Remove(id, out var transfer))
+        {
+            return;   // ya terminó (p. ej. cancelada al cerrar)
+        }
         // Su ruta puede ser ya de quien lo sustituye.
         targets.Find(transfer.Info.TargetId)?.Work.Leaves(transfer.Relative, id);
         _state.Running.Remove(id);
         _state.Cancelling.Remove(id);
         _state.Replaced.Remove(id);
         _state.Hanging.Remove(id);
-        if (_state.Kept.Remove(id)) turn.Run(new DropKept(id));
+        if (_state.Kept.Remove(id))
+        {
+            turn.Run(new DropKept(id));
+        }
+
         var parked = _state.Parked.Where(p => p.Value.Transfer.Id == id).Select(p => (TransferId?)p.Key).FirstOrDefault();
-        if (parked is { } running) _state.Parked.Remove(running);
+        if (parked is { } running)
+        {
+            _state.Parked.Remove(running);
+        }
+
         turn.Publish(new TransferEnded(transfer.Info, transfer.Relative, ending, code, detail, WasQueued: parked is null, transfer.LastWriteUtc));
         // Le toca a quien esperaba esta ruta, con la que tenga ahora (y el origen que tenga ahora).
         if (_state.Parked.Remove(id, out var next) && _state.Open.TryGetValue(next.Transfer.Id, out var open))
+        {
             turn.Publish(new TransfersQueued([next with { Transfer = open.Info, LastWriteUtc = open.LastWriteUtc, Volume = open.Volume ?? next.Volume }]));
+        }
     }
 }

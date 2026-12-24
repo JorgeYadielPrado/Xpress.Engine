@@ -5,9 +5,9 @@ namespace Xpress.Engine.Copy.Tests.Phones;
 /// <summary>Un celular como destino: no es una carpeta, hace una sola cosa a la vez, no guarda la fecha y se quita sin avisar.</summary>
 public sealed class PhoneTests
 {
-    private const string Address = "mtp://C541A071/SID-%7B10001%7D/";
+    private const string _address = "mtp://C541A071/SID-%7B10001%7D/";
 
-    private static FakeMtpDriver Phone(long capacity = 1L << 40) => new(capacity, Address);
+    private static FakeMtpDriver Phone(long capacity = 1L << 40) => new(capacity, _address);
 
     // Lo que hay en él, en cuanto deja de tocarlo.
     private static void Ok(string show, FakeMtpDriver phone)
@@ -39,7 +39,7 @@ public sealed class PhoneTests
         Ok(show, phone);
         Assertions.SameTree(src.Path, dst.Path);
         Assert.True(phone.HasMarker);
-        await UntilAsync(() => log.OfType<FileCompleted>().Any(e => e.Transfer.DestinationPath == Address + "Show/e0.bin"), "se dice con su dirección");
+        await UntilAsync(() => log.OfType<FileCompleted>().Any(e => e.Transfer.DestinationPath == _address + "Show/e0.bin"), "se dice con su dirección");
         Assert.Equal(6, (await target.InventoryAsync()).Files);
     }
 
@@ -73,7 +73,11 @@ public sealed class PhoneTests
 
         Assert.True((await job.Ends()).Cancelled > 0);
         await UntilAsync(() => !HasPartials(phone.Files), "sin parciales");
-        foreach (var (path, data) in phone.Files) Assert.Equal(File.ReadAllBytes(Path.Combine(src.Path, path)), data);
+        foreach (var (path, data) in phone.Files)
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Combine(src.Path, path)), data);
+        }
+
         Assert.Empty(phone.Violations);
     }
 
@@ -265,7 +269,7 @@ public sealed class PhoneTests
             await UntilAsync(async () => !await target.IsConnectedAsync(), "desconectado");
             saved = (await first.SessionAsync())!;
         }
-        Assert.Equal(Address.TrimEnd('/'), Assert.Single(saved.Targets).Root.TrimEnd('/'));
+        Assert.Equal(_address.TrimEnd('/'), Assert.Single(saved.Targets).Root.TrimEnd('/'));
 
         await using var engine = NewEngine();
         var job = (await engine.RestoreAsync(saved))[0];
@@ -301,7 +305,11 @@ public sealed class PhoneTests
         var once = 0;
         phone.BeforeWrite = (_, bytes) =>
         {
-            if (bytes < written || phone.Files.Count < files || Interlocked.Exchange(ref once, 1) != 0) return;
+            if (bytes < written || phone.Files.Count < files || Interlocked.Exchange(ref once, 1) != 0)
+            {
+                return;
+            }
+
             act();
             reached.TrySetResult();
         };

@@ -1,5 +1,3 @@
-using Xpress.Engine.Copy.Features.Pause;
-
 namespace Xpress.Engine.Copy.Tests.Features;
 
 /// <summary>

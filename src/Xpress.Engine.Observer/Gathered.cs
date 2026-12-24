@@ -11,17 +11,28 @@ internal sealed class Gathered(int most)
 
     public void Add(Change change)
     {
-        if (_lost.Contains(change.Root)) return;   // ya no se sabe nada de ahí: uno más no dice nada
+        if (_lost.Contains(change.Root))
+        {
+            return;   // ya no se sabe nada de ahí: uno más no dice nada
+        }
+
         if (change.Kind == ChangeKind.Lost || _changes.Count >= most)
         {
             Lose(change.Root);
             return;
         }
-        if (change.Kind == ChangeKind.Renamed) _last.Clear();   // desde aquí las rutas son otras: lo de antes no se toca
+        if (change.Kind == ChangeKind.Renamed)
+        {
+            _last.Clear();   // desde aquí las rutas son otras: lo de antes no se toca
+        }
         else if (_last.TryGetValue((change.Root, change.Path), out var at))
         {
             // Aparecer y seguir creciendo es aparecer. En lo demás manda lo último.
-            if (_changes[at].Kind != ChangeKind.Appeared || change.Kind != ChangeKind.Changed) _changes[at] = change;
+            if (_changes[at].Kind != ChangeKind.Appeared || change.Kind != ChangeKind.Changed)
+            {
+                _changes[at] = change;
+            }
+
             return;
         }
         _last[(change.Root, change.Path)] = _changes.Count;

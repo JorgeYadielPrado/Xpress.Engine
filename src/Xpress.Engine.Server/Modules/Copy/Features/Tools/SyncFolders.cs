@@ -20,11 +20,19 @@ internal sealed class SyncFolders : IEndpoint
     private static async Task<Result<OperationStarted>> HandleAsync(long id, Request request, FileExplorer explorer, SeenDevices devices, RunningOperations operations)
     {
         var found = await operations.FoundAsync<Comparison>(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         var actions = request.Steps.ToDictionary(s => s.Path, s => s.Action);
         List<SyncStep> steps = [.. found.Data.All.Where(d => actions.ContainsKey(d.Path)).Select(d => new SyncStep(d, actions[d.Path]))];
         string[] deletesIn = [.. steps.Select(s => s.Action switch { SyncAction.DeleteLeft => found.Data.Left, SyncAction.DeleteRight => found.Data.Right, _ => "" }).Where(f => f.Length > 0).Distinct()];
-        if (devices.RefusesDelete(deletesIn) is { } refused) return refused;
+        if (devices.RefusesDelete(deletesIn) is { } refused)
+        {
+            return refused;
+        }
+
         return operations.Add(explorer.Tools.Sync(found.Data, steps, request.ToTrash));
     }
 }

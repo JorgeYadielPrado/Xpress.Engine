@@ -21,7 +21,10 @@ internal sealed partial class FreedesktopRecycleBin(string? homeTrash = null, Fu
     {
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var isDirectory = Directory.Exists(full);
-        if (!isDirectory && !File.Exists(full)) throw new FileNotFoundException(null, full);
+        if (!isDirectory && !File.Exists(full))
+        {
+            throw new FileNotFoundException(null, full);
+        }
 
         var mount = MountOf(full);
         var trash = homeTrash is not null || mount == MountOf(_homeTrash) ? _homeTrash : _topTrash(mount);
@@ -39,7 +42,11 @@ internal sealed partial class FreedesktopRecycleBin(string? homeTrash = null, Fu
             var candidate = n == 1 ? name : $"{Path.GetFileNameWithoutExtension(name)}.{n}{Path.GetExtension(name)}";
             infoPath = Path.Combine(info, candidate + ".trashinfo");
             trashed = Path.Combine(files, candidate);
-            if (File.Exists(trashed) || Directory.Exists(trashed)) continue;
+            if (File.Exists(trashed) || Directory.Exists(trashed))
+            {
+                continue;
+            }
+
             try
             {
                 using var stream = new FileStream(infoPath, FileMode.CreateNew, FileAccess.Write);
@@ -55,8 +62,14 @@ internal sealed partial class FreedesktopRecycleBin(string? homeTrash = null, Fu
 
         try
         {
-            if (isDirectory) Directory.Move(full, trashed);
-            else File.Move(full, trashed);
+            if (isDirectory)
+            {
+                Directory.Move(full, trashed);
+            }
+            else
+            {
+                File.Move(full, trashed);
+            }
         }
         catch
         {
@@ -72,8 +85,14 @@ internal sealed partial class FreedesktopRecycleBin(string? homeTrash = null, Fu
         foreach (var b in Encoding.UTF8.GetBytes(path))
         {
             var c = (char)b;
-            if (char.IsAsciiLetterOrDigit(c) || c is '/' or '-' or '_' or '.' or '~') builder.Append(c);
-            else builder.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
+            if (char.IsAsciiLetterOrDigit(c) || c is '/' or '-' or '_' or '.' or '~')
+            {
+                builder.Append(c);
+            }
+            else
+            {
+                builder.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
+            }
         }
         return builder.ToString();
     }
@@ -90,7 +109,10 @@ internal sealed partial class FreedesktopRecycleBin(string? homeTrash = null, Fu
     {
         var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
         if (string.IsNullOrEmpty(data))
+        {
             data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        }
+
         return Path.Combine(data, "Trash");
     }
 

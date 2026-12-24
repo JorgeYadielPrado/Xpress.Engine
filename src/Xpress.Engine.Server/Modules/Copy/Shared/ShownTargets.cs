@@ -3,7 +3,7 @@ using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
 namespace Xpress.Engine.Server.Modules.Copy.Shared;
 
-/// <summary>Qué destinos se enseñan: los mismos en la lista, en la foto y en la página de los clientes.</summary>
+/// <summary>Qué destinos se enseñan: los mismos en la lista y en la foto.</summary>
 internal sealed class ShownTargets(SeenDevices devices)
 {
     /// <summary>

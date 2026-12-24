@@ -19,7 +19,7 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class WatchdogTests
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan _limit = TimeSpan.FromMinutes(2);
 
     public enum Way { Small, Shared, Isolated }
 
@@ -49,10 +49,10 @@ public sealed class WatchdogTests
             new TransfersFeature(_targets).Register(routes);
             new FailuresFeature(_targets, new EngineTimings()).Register(routes);
             new DispatchFeature(_targets, new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, 1L << 30, 1L << 28, 0, 0, false), 7 * 1024 * 1024).Register(routes);
-            new WatchdogFeature(Limit).Register(routes);
-            routes.Request<Emit, bool>((e, turn) => { foreach (var fact in e.Facts) turn.Publish(fact); return true; });
-            routes.Observe<TransferEnded>(f => { lock (Ended) Ended.Add(f); });
-            routes.Observe<StuckFound>(f => { lock (Stuck) Stuck.Add(f); });
+            new WatchdogFeature(_limit).Register(routes);
+            routes.Request<Emit, bool>((e, turn) => { foreach (var fact in e.Facts) { turn.Publish(fact); } return true; });
+            routes.Observe<TransferEnded>(f => { lock (Ended) { Ended.Add(f); } });
+            routes.Observe<StuckFound>(f => { lock (Stuck) { Stuck.Add(f); } });
             routes.Effect<WriteFile>(Note);
             routes.Effect<CopyIsolated>(Note);
             routes.Effect<ReadShared>(Note);
@@ -64,12 +64,21 @@ public sealed class WatchdogTests
             routes.Effect<StopTransfer>(stop =>
             {
                 Note(stop);
-                if (AnswersWhenCut) _rig!.Post(new WriteFailed(stop.Id, ReasonCode.Other, null, Cancelled: true));
+                if (AnswersWhenCut)
+                {
+                    _rig!.Post(new WriteFailed(stop.Id, ReasonCode.Other, null, Cancelled: true));
+                }
             });
             _rig = new Rig(routes, Time, (e, _) => throw e);
         }
 
-        private void Note(IEffect effect) { lock (Asked) Asked.Add(effect); }
+        private void Note(IEffect effect)
+        {
+            lock (Asked)
+            {
+                Asked.Add(effect);
+            }
+        }
 
         public async Task<TargetId> TargetAsync()
         {
@@ -106,8 +115,20 @@ public sealed class WatchdogTests
             }
         }
 
-        public int Copies() { lock (Asked) return Asked.Count(e => e is WriteFile or CopyIsolated or ReadShared); }
-        public bool Has<T>() { lock (Asked) return Asked.OfType<T>().Any(); }
+        public int Copies()
+        {
+            lock (Asked)
+            {
+                return Asked.Count(e => e is WriteFile or CopyIsolated or ReadShared);
+            }
+        }
+        public bool Has<T>()
+        {
+            lock (Asked)
+            {
+                return Asked.OfType<T>().Any();
+            }
+        }
         public ValueTask DisposeAsync() => _rig.DisposeAsync();
     }
 
@@ -132,12 +153,16 @@ public sealed class WatchdogTests
         await engine.SettleAsync();
         Assert.Equal(1, engine.Copies());
 
-        await engine.PassAsync(Limit - TimeSpan.FromSeconds(10));
+        await engine.PassAsync(_limit - TimeSpan.FromSeconds(10));
         Assert.Empty(engine.Stuck);
         await engine.PassAsync(TimeSpan.FromSeconds(40));
         Assert.False(Assert.Single(engine.Stuck).Lost);
         // El lector compartido también tiene que decir que acabó: es otra pieza, y aquí sí lo dice.
-        if (way == Way.Shared) engine.Post(new SharedReadDone(1, Failed: false));
+        if (way == Way.Shared)
+        {
+            engine.Post(new SharedReadDone(1, Failed: false));
+        }
+
         await engine.SettleAsync();
         Assert.Equal(2, engine.Copies());
         Assert.Empty(engine.Ended);
@@ -153,7 +178,7 @@ public sealed class WatchdogTests
         await using var engine = new Engine(way) { AnswersWhenCut = false };
         var target = await engine.TargetAsync();
         await engine.CopyAsync(target, "a", SizeOf(way));
-        await engine.PassAsync(Limit * 2 + TimeSpan.FromSeconds(60));
+        await engine.PassAsync(_limit * 2 + TimeSpan.FromSeconds(60));
 
         Assert.Equal([false, true], engine.Stuck.Select(s => s.Lost));
         Assert.True(engine.Has<ForgetTarget>());
@@ -174,7 +199,7 @@ public sealed class WatchdogTests
         await engine.CopyAsync(target, "a", 1_000);
         await engine.SettleAsync();
         engine.Post(new CancelTarget(target));
-        await engine.PassAsync(Limit * 2 + TimeSpan.FromSeconds(60));
+        await engine.PassAsync(_limit * 2 + TimeSpan.FromSeconds(60));
         Assert.Equal(Ending.Cancelled, Assert.Single(engine.Ended).Ending);
     }
 
@@ -190,7 +215,7 @@ public sealed class WatchdogTests
         engine.Post(new WriteFailed(id, ReasonCode.Other, "x", Cancelled: false));
         await engine.SettleAsync();
         await engine.TellAsync(new DeviceCheckDone(target, Responds: true));
-        await engine.PassAsync(Limit + TimeSpan.FromSeconds(60));
+        await engine.PassAsync(_limit + TimeSpan.FromSeconds(60));
         Assert.True(Assert.Single(engine.Stuck).Lost);
         Assert.Equal(2, engine.Copies());
     }
@@ -204,7 +229,11 @@ public sealed class WatchdogTests
         await using var engine = new Engine(way);
         var target = await engine.TargetAsync();
         ICommand pause = everything ? new PauseAll() : new PauseTarget(target, PauseAt.Now);
-        if (!copying) engine.Post(pause);
+        if (!copying)
+        {
+            engine.Post(pause);
+        }
+
         await engine.CopyAsync(target, "a", SizeOf(way));
         await engine.CopyAsync(target, "b", SizeOf(way));
         await engine.SettleAsync();
@@ -212,14 +241,21 @@ public sealed class WatchdogTests
         {
             engine.Post(pause);
             // Uno compartido se corta y vuelve a la cola; el aislado se queda en el mismo byte.
-            if (way != Way.Isolated) engine.Post(new WriteFailed(FirstOf(engine), ReasonCode.Other, null, Cancelled: true));
-            if (way == Way.Shared) engine.Post(new SharedReadDone(1, Failed: false));
+            if (way != Way.Isolated)
+            {
+                engine.Post(new WriteFailed(FirstOf(engine), ReasonCode.Other, null, Cancelled: true));
+            }
+
+            if (way == Way.Shared)
+            {
+                engine.Post(new SharedReadDone(1, Failed: false));
+            }
         }
         await engine.PassAsync(TimeSpan.FromMinutes(10));
         Assert.Empty(engine.Stuck);
 
         engine.Post(everything ? new ResumeAll() : new ResumeTarget(target));
-        await engine.PassAsync(Limit - TimeSpan.FromSeconds(20));
+        await engine.PassAsync(_limit - TimeSpan.FromSeconds(20));
         Assert.Empty(engine.Stuck);
         Assert.True(engine.Copies() > 0);
     }
@@ -251,12 +287,16 @@ public sealed class WatchdogTests
     {
         await using var engine = new Engine(Way.Isolated);
         var target = await engine.TargetAsync();
-        if (why == "pausado") engine.Post(new PauseTarget(target, PauseAt.Now));
+        if (why == "pausado")
+        {
+            engine.Post(new PauseTarget(target, PauseAt.Now));
+        }
+
         await engine.CopyAsync(target, "a", 20_000_000);
         await engine.CopyAsync(target, "b", 20_000_000);   // espera a que acabe el primero
         await engine.SettleAsync();
         var id = why == "pausado" ? default : engine.Asked.OfType<CopyIsolated>().Single().Id;
-        IDisposable? ask = why == "preguntado" ? engine.Meter.Asks(target) : null;
+        var ask = why == "preguntado" ? engine.Meter.Asks(target) : null;
         long upTo = 0;
         for (var hour = 0; hour < 3; hour++)
         {
@@ -271,7 +311,10 @@ public sealed class WatchdogTests
             var ticks = 0;
             await engine.PassAsync(TimeSpan.FromMinutes(20), () =>
             {
-                if (why is "lento" or "detrás" && ++ticks % 18 == 0) engine.Meter.Wrote(target, id, 1, ++upTo);   // un byte cada minuto y medio
+                if (why is "lento" or "detrás" && ++ticks % 18 == 0)
+                {
+                    engine.Meter.Wrote(target, id, 1, ++upTo);   // un byte cada minuto y medio
+                }
             });
         }
         Assert.Empty(engine.Stuck);

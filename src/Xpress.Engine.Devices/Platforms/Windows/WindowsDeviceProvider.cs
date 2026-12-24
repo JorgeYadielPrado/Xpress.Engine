@@ -25,15 +25,21 @@ internal sealed class WindowsDeviceProvider : VolumeProvider
 
     protected override DeviceInfo? Describe(string root, string format, long total)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
         var isSystem = string.Equals(root, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase);
         var name = IsLetterless(root) ? root : WindowsVolumes.NameOf(root);
         var (label, serial) = WindowsVolumes.Describe(root);
         var type = WindowsVolumes.TypeOf(root);
 
         if (type == DriveType.Network)
+        {
             return new DeviceInfo(name ?? root, root, label, DeviceKind.Network, DeviceBus.Network, false, false, format, total, 0, null,
                 DeviceIdentity.Of(("VolumeSerial", serial)));
+        }
 
         var disk = WindowsVolumes.DiskOf(root);
         var bus = BusOf(disk?.Bus);

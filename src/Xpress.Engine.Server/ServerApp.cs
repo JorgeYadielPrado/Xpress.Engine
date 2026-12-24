@@ -1,6 +1,10 @@
 using System.Net;
+using Xpress.Engine.Convert;
 using Xpress.Engine.Copy;
+using Xpress.Engine.Index;
+using Xpress.Engine.Server.Modules.Convert;
 using Xpress.Engine.Server.Modules.Copy;
+using Xpress.Engine.Server.Modules.Index;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -17,6 +21,8 @@ internal static class ServerApp
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services
             .AddCopyModule(options.ForCopy)
+            .AddIndexModule(options.IndexFolder)
+            .AddConvertModule(options.ConvertFolder, options.ToolsFolder)
             .AddWebAccess()
             .AddJsonFormat()
             .AddContract()
@@ -24,6 +30,8 @@ internal static class ServerApp
 
         var app = builder.Build();
         app.Services.GetRequiredService<CopyEngine>();   // desde ya: se cierra aunque nadie pida nada
+        app.Services.GetRequiredService<DiskIndex>();     // desde ya: se pone al día
+        app.Services.GetRequiredService<ConvertEngine>();   // desde ya: sigue con lo que quedó en la cola
         app.UseCors();
         app.UseErrorHandling();
         app.MapOpenApi("/v1/openapi.json");

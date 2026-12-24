@@ -17,7 +17,11 @@ internal sealed class UpdateFavorite : IEndpoint
     private static async Task<Result<FavoriteView>> HandleAsync(string id, Request request, FavoriteStore favorites, FavoriteViews views)
     {
         var changed = await favorites.ChangeAsync(id, f => f with { Name = request.Name?.Trim() is { Length: > 0 } name ? name : f.Name }, request.Index);
-        if (!changed.Ok) return changed.Error;
+        if (!changed.Ok)
+        {
+            return changed.Error;
+        }
+
         return await views.OfAsync(changed.Data);
     }
 }

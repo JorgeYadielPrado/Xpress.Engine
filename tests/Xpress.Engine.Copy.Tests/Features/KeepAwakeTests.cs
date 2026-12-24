@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// <summary>Que el equipo no se duerma mientras quede algo por copiar.</summary>
 public sealed class KeepAwakeTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed class Watched : IKeepAwake
@@ -42,8 +42,12 @@ public sealed class KeepAwakeTests
         var target = await engine.AddTargetAsync(dst.Path);
         await Task.Delay(100, Ct);
         Assert.Equal(0, awake.Starts);                      // con un disco puesto y nada que copiar, puede dormirse
-        for (var i = 0; i < 20; i++) src.File($"Show/{i}.bin", 100_000 + i, seed: i);
-        await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct);
+        for (var i = 0; i < 20; i++)
+        {
+            src.File($"Show/{i}.bin", 100_000 + i, seed: i);
+        }
+
+        await engine.Copy([Path.Combine(src.Path, "Show")], [target]).Completion.WaitAsync(_timeout, Ct);
         await UntilAsync(() => !awake.IsHeld);
         Assert.Equal(1, awake.Starts);                      // una vez, no una por fichero
     }
@@ -59,11 +63,15 @@ public sealed class KeepAwakeTests
         var target = await engine.AddTargetAsync(dst.Path);
         target.Pause();
         var job = engine.Copy([src.File("a.bin", 2_000_000)], [target]);
-        while (await target.WorkCountAsync() == 0) await Task.Delay(5, Ct);
+        while (await target.WorkCountAsync() == 0)
+        {
+            await Task.Delay(5, Ct);
+        }
+
         await Task.Delay(300, Ct);
         Assert.True(awake.IsHeld);
         target.Resume();
-        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
         await UntilAsync(() => !awake.IsHeld);
         Assert.Equal(1, awake.Starts);
     }
@@ -85,7 +93,7 @@ public sealed class KeepAwakeTests
         await Task.Delay(1_500, Ct);
         Assert.True(awake.IsHeld);
         away.Root = null;
-        Assert.Equal(1, (await job.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
         await UntilAsync(() => !awake.IsHeld);
     }
 
@@ -114,7 +122,7 @@ public sealed class KeepAwakeTests
 
         var off = new Watched();
         await using var quiet = CopyEngine.Create(new EngineOptions { KeepAwake = false }, new EngineServices { Awake = off });
-        await quiet.Copy([file], [await quiet.AddTargetAsync(dst.Path)]).Completion.WaitAsync(Timeout, Ct);
+        await quiet.Copy([file], [await quiet.AddTargetAsync(dst.Path)]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(0, off.Starts);
     }
 
@@ -124,7 +132,11 @@ public sealed class KeepAwakeTests
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "pmset, solo en macOS");
         var name = "Xpress prueba " + Guid.NewGuid().ToString("N");
-        using (Platform.Current.Start(name)) Assert.Contains(name, Assertions_());
+        using (Platform.Current.Start(name))
+        {
+            Assert.Contains(name, Assertions_());
+        }
+
         Assert.DoesNotContain(name, Assertions_());
 
         static string Assertions_()
@@ -138,7 +150,7 @@ public sealed class KeepAwakeTests
 
     private static async Task UntilAsync(Func<bool> condition)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < limit, "No llegó");

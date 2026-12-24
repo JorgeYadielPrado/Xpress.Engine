@@ -3,14 +3,18 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// <summary>Clonar un disco en otros y volver a copiar lo que falló, a mano o solo cuando el disco vuelve.</summary>
 public sealed class CloneAndRetryScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly int Eio = OperatingSystem.IsWindows() ? unchecked((int)0x8007001F) : 5;
-    private static readonly int DiskFull = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
+    private static readonly int _eio = OperatingSystem.IsWindows() ? unchecked((int)0x8007001F) : 5;
+    private static readonly int _diskFull = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
 
     private static string MakeShow(TempDir src, int files = 4)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/s1/e{i}.bin", 100_000, seed: i + 1);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/s1/e{i}.bin", 100_000, seed: i + 1);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -37,12 +41,12 @@ public sealed class CloneAndRetryScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var ta = await engine.AddTargetAsync(a.Path);
         TargetRef[] others = [await engine.AddTargetAsync(b.Path), await engine.AddTargetAsync(c.Path)];
-        await engine.Copy([show], [ta], new CopySetup { Layout = Layout.Preserve }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [ta], new CopySetup { Layout = Layout.Preserve }).Completion.WaitAsync(_timeout, Ct);
 
         // Usarían otra estructura, pero el clon respeta las rutas del modelo.
         var job = await engine.CloneAsync(ta, others, new CopySetup { Layout = Layout.OnlyFiles });
 
-        Assert.Equal(new Outcome(8, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(8, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(a.Path, b.Path);
         Assertions.SameTree(a.Path, c.Path);
     }
@@ -62,7 +66,7 @@ public sealed class CloneAndRetryScenarios
         await WaitUntilAsync(async () => await engine.WorkCountAsync(ta) == 4, "en cola");
         await engine.CancelFileAsync(ta, (await engine.WorkAsync(ta))[0].Id);
 
-        Assert.Equal(new Outcome(3, 0, 0, 0), await (await engine.CloneAsync(ta, [tb])).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 0, 0), await (await engine.CloneAsync(ta, [tb])).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(["Show/s1/e1.bin", "Show/s1/e2.bin", "Show/s1/e3.bin"], Assertions.Files(b.Path));
     }
 
@@ -76,11 +80,14 @@ public sealed class CloneAndRetryScenarios
         var show = MakeShow(src);
         await using var engine = Engines.Create(new EngineSetup());
         var ta = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([show], [ta], new CopySetup { Move = moved }).Completion.WaitAsync(Timeout, Ct);
-        if (!moved) File.Delete(Path.Combine(show, "s1", "e1.bin"));
+        await engine.Copy([show], [ta], new CopySetup { Move = moved }).Completion.WaitAsync(_timeout, Ct);
+        if (!moved)
+        {
+            File.Delete(Path.Combine(show, "s1", "e1.bin"));
+        }
 
         var job = await engine.CloneAsync(ta, [await engine.AddTargetAsync(b.Path)]);
-        Assert.Equal(moved ? new Outcome(0, 0, 4, 0) : new Outcome(3, 0, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(moved ? new Outcome(0, 0, 4, 0) : new Outcome(3, 0, 1, 0), await job.Completion.WaitAsync(_timeout, Ct));
         var failed = (await job.EventsAsync()).Where(e => e.Kind == "ItemFailed").ToList();
         Assert.Equal(moved ? 4 : 1, failed.Count);
         Assert.All(failed, f => Assert.Equal(moved ? "SourceMoved" : "SourceMissing", f.Code));
@@ -96,7 +103,7 @@ public sealed class CloneAndRetryScenarios
         await using var engine = Engines.Create(new EngineSetup());
         var ta = await engine.AddTargetAsync(a.Path);
         var tb = await engine.AddTargetAsync(b.Path);
-        await engine.Copy([MakeShow(src)], [ta]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([MakeShow(src)], [ta]).Completion.WaitAsync(_timeout, Ct);
 
         await Assert.ThrowsAsync<ArgumentException>(() => engine.CloneAsync(ta, [ta, tb]));
         await Assert.ThrowsAsync<ArgumentException>(() => engine.CloneAsync(ta, [tb], new CopySetup { Move = true }));
@@ -113,10 +120,10 @@ public sealed class CloneAndRetryScenarios
         using var a = new TempDir("a");
         var show = MakeShow(src);
         var writes = 0;
-        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("mal", permanent ? DiskFull : Eio) : Task.CompletedTask };
+        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("mal", permanent ? _diskFull : _eio) : Task.CompletedTask };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap, DeviceProbeWindow = TimeSpan.FromMilliseconds(50) });
         var target = await engine.AddTargetAsync(a.Path);
-        Assert.Equal(new Outcome(3, 0, 1, 0), await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 1, 0), await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(_timeout, Ct));
         Assert.Single(await engine.WorkAsync(target), w => w.State == "Failed");
 
         await engine.RetryFailedAsync(target);
@@ -136,13 +143,15 @@ public sealed class CloneAndRetryScenarios
         using var a = new TempDir("a");
         var show = MakeShow(src);
         var (writes, away) = (0, 0);
-        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("mal", permanent ? DiskFull : Eio) : Task.CompletedTask };
+        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("mal", permanent ? _diskFull : _eio) : Task.CompletedTask };
         await using var engine = Engines.Create(new EngineSetup
         {
-            Tap = tap, DeviceProbeWindow = TimeSpan.FromMilliseconds(50), Unplugged = _ => Volatile.Read(ref away) == 1,
+            Tap = tap,
+            DeviceProbeWindow = TimeSpan.FromMilliseconds(50),
+            Unplugged = _ => Volatile.Read(ref away) == 1,
         });
         var target = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(_timeout, Ct);
 
         Volatile.Write(ref away, 1);
         await WaitUntilAsync(async () => !await engine.IsConnectedAsync(target), "se va");
@@ -168,10 +177,10 @@ public sealed class CloneAndRetryScenarios
         using var a = new TempDir("a");
         var show = MakeShow(src);
         var writes = 0;
-        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("lleno", DiskFull) : Task.CompletedTask };
+        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? throw new IOException("lleno", _diskFull) : Task.CompletedTask };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
         var target = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
         var failed = (await engine.WorkAsync(target)).Single(w => w.State == "Failed");
         Assert.Equal(1, await engine.RemoveFromWorkAsync(target, [failed.Id]));
 
@@ -188,10 +197,10 @@ public sealed class CloneAndRetryScenarios
         using var a = new TempDir("a");
         var file = src.File("uno.bin", 100_000);
         var writes = 0;
-        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 1 ? throw new IOException("lleno", DiskFull) : Task.CompletedTask };
+        var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 1 ? throw new IOException("lleno", _diskFull) : Task.CompletedTask };
         await using var engine = Engines.Create(new EngineSetup { Tap = tap });
         var target = await engine.AddTargetAsync(a.Path);
-        Assert.Equal(new Outcome(0, 0, 1, 0, Kept: 1), await engine.Copy([file], [target], new CopySetup { Move = true }).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 1, 0, Kept: 1), await engine.Copy([file], [target], new CopySetup { Move = true }).Completion.WaitAsync(_timeout, Ct));
 
         await engine.RetryFailedAsync(target);
         await WaitUntilAsync(() => Task.FromResult(!File.Exists(file)), "el origen se quita");
@@ -210,14 +219,14 @@ public sealed class CloneAndRetryScenarios
         var show = MakeShow(src);
         await using var engine = Engines.Create(new EngineSetup());
         var target = await engine.AddTargetAsync(a.Path);
-        await engine.Copy([show], [target]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
 
         for (var i = 0; i < 4; i++)
         {
             var copy = again.File($"Show/s1/e{i}.bin", i == 0 ? 150_000 : 100_000, seed: i + 1);
             File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(Path.Combine(show, "s1", $"e{i}.bin")));
         }
-        Assert.Equal(new Outcome(1, 3, 0, 0), await engine.Copy([Path.Combine(again.Path, "Show")], [target]).Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 3, 0, 0), await engine.Copy([Path.Combine(again.Path, "Show")], [target]).Completion.WaitAsync(_timeout, Ct));
         Assert.Equal(4, (await engine.DeliveredAsync(target)).Count);
         Assert.Equal(4, await engine.WorkCountAsync(target));
         Assertions.SameTree(Path.Combine(again.Path, "Show"), Path.Combine(a.Path, "Show"));
@@ -231,6 +240,6 @@ public sealed class CloneAndRetryScenarios
         using var a = new TempDir("a");
         await using var engine = Engines.Create(new EngineSetup());
         var job = engine.Copy([MakeShow(src), Path.Combine(src.Path, "no-existe")], [await engine.AddTargetAsync(a.Path)]);
-        Assert.Equal(new Outcome(4, 0, 1, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(4, 0, 1, 0), await job.Completion.WaitAsync(_timeout, Ct));
     }
 }

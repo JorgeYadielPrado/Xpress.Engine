@@ -1,7 +1,6 @@
 using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer;
 using Xpress.Engine.Explorer.Devices.RecycleBins;
-using Xpress.Engine.Server.Modules.Copy.Features.ClientPage;
 using Xpress.Engine.Server.Modules.Copy.Features.Devices;
 using Xpress.Engine.Server.Modules.Copy.Features.Explorer;
 using Xpress.Engine.Server.Modules.Copy.Features.Favorites;
@@ -15,6 +14,7 @@ using Xpress.Engine.Server.Modules.Copy.Shared.Drops;
 using Xpress.Engine.Server.Modules.Copy.Shared.Favorites;
 using Xpress.Engine.Server.Modules.Copy.Shared.Operations;
 using Xpress.Engine.Server.Modules.Copy.Shared.Settings;
+using Xpress.Engine.Server.Shared;
 using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 
 namespace Xpress.Engine.Server.Modules.Copy;
@@ -33,6 +33,7 @@ internal static class CopyModule
         .AddSingleton<TargetFinder>()
         .AddSingleton<ReaderFinder>()
         .AddSingleton<CopyErrors>()
+        .AddSingleton<IDiskTraffic, DiskTraffic>()
         .AddSingleton<SavedSessions>()
         .AddSingleton<SessionContinuer>()
         .AddHostedService<ReturningDevices>()
@@ -58,9 +59,6 @@ internal static class CopyModule
         .AddSingleton<ShellRequests>()
         .AddHostedService<ShellPipe>()
         .AddSingleton<SnapshotTaker>()
-        .AddSingleton<ProgressTaker>()
-        .AddSingleton<ClientPageServer>()
-        .AddHostedService(s => s.GetRequiredService<ClientPageServer>())
         .AddExceptionHandler<CopyErrorHandler>()
         .AddExceptionHandler<ExplorerErrorHandler>();
 

@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class ReconnectScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
@@ -21,16 +21,27 @@ public sealed class ReconnectScenarios
 
     private static string MakeShow(TempDir src, int files = 6)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", 300_000, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", 300_000, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
     private static Guid? MarkerIn(string root)
     {
         var path = Path.Combine(root, Assertions.SessionMarker);
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
         string[] lines;
-        try { lines = File.ReadAllLines(path); }
+        try
+        {
+            lines = File.ReadAllLines(path);
+        }
         catch (IOException) { return null; }   // se está escribiendo
         return lines.Length >= 2 && Guid.TryParse(lines[1], out var id) ? id : null;
     }
@@ -53,14 +64,26 @@ public sealed class ReconnectScenarios
 
         public Task BeforeWriteTo(string path)
         {
-            if (path != root || Interlocked.Increment(ref _writes) != nth) return Task.CompletedTask;
+            if (path != root || Interlocked.Increment(ref _writes) != nth)
+            {
+                return Task.CompletedTask;
+            }
+
             Volatile.Write(ref _unplugged, 1);
             Moved = Task.Run(async () =>
             {
-                while (await Engine!.IsConnectedAsync(Target!)) await Task.Delay(10, Ct);
+                while (await Engine!.IsConnectedAsync(Target!))
+                {
+                    await Task.Delay(10, Ct);
+                }
+
                 for (var attempt = 0; ; attempt++)
                 {
-                    try { Directory.Move(root, movedTo); break; }
+                    try
+                    {
+                        Directory.Move(root, movedTo);
+                        break;
+                    }
                     catch (IOException) when (attempt < 200) { await Task.Delay(25, Ct); }
                 }
                 Volatile.Write(ref _unplugged, 0);
@@ -103,7 +126,7 @@ public sealed class ReconnectScenarios
         var again = await engine.AddTargetAsync(newRoot);                   // el cliente lo detecta y lo registra
 
         Assert.Equal(tb.Handle, again.Handle);                               // misma sesión, no un destino nuevo
-        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(show, Path.Combine(newRoot, "Show"));
         Assertions.NoPartials(newRoot);
         Assert.Contains(engine.Seen, e => e is { Kind: "TargetReconnected", Code: "Marker" } && e.Path == newRoot);
@@ -136,7 +159,7 @@ public sealed class ReconnectScenarios
         // A mano: el destino nuevo (vacío) sobra y se retira.
         await engine.ReconnectAsync(tb, newRoot);
         Assert.True(await engine.IsConnectedAsync(tb));
-        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(show, Path.Combine(newRoot, "Show"));
         Assert.DoesNotContain(lookalike.Handle, await engine.TargetsAsync());
         Assert.Contains(engine.Seen, e => e is { Kind: "TargetReconnected", Code: "Manual" });
@@ -162,7 +185,7 @@ public sealed class ReconnectScenarios
         var again = await engine.AddTargetAsync(newRoot, new TargetSetup { NoSessionMarker = true, Identity = [("VolumeSerial", "1111")] });
 
         Assert.Equal(tb.Handle, again.Handle);
-        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(6, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         Assertions.SameTree(show, Path.Combine(newRoot, "Show"));
         Assert.Contains(engine.Seen, e => e is { Kind: "TargetReconnected", Code: "Identity" });
     }
@@ -183,7 +206,7 @@ public sealed class ReconnectScenarios
         var t2 = await engine.AddTargetAsync(b2.Path, clone);
         await WaitUntilAsync(() => Task.FromResult(engine.Seen.Any(e => e.Kind == "DuplicateIdentity")), "aviso de datos repetidos");   // solo aviso
 
-        await engine.Copy([x], [t1, t2]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([x], [t1, t2]).Completion.WaitAsync(_timeout, Ct);
 
         // Se van los dos con trabajo pendiente.
         engine.Pause(t1);
@@ -210,7 +233,7 @@ public sealed class ReconnectScenarios
 
         engine.Cancel(t1);
         engine.Cancel(t2);
-        Assert.Equal(new Outcome(0, 0, 0, 2), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(0, 0, 0, 2), await job.Completion.WaitAsync(_timeout, Ct));
         Directory.Delete(b1.Path + ".fuera", recursive: true);
         Directory.Delete(b2.Path + ".fuera", recursive: true);
     }
@@ -226,7 +249,7 @@ public sealed class ReconnectScenarios
         await using (var engine = Engines.Create(new EngineSetup()))
         {
             var a = await engine.AddTargetAsync(dst.Path);
-            await engine.Copy([show], [a]).Completion.WaitAsync(Timeout, Ct);
+            await engine.Copy([show], [a]).Completion.WaitAsync(_timeout, Ct);
             first = await engine.SessionAsync(a);
         }
         Assert.Equal(first, MarkerIn(dst.Path));
@@ -256,7 +279,7 @@ public sealed class ReconnectScenarios
         var show = MakeShow(src, files: 3);
         await using var engine = Engines.Create(new EngineSetup());
         var a = await engine.AddTargetAsync(dst.Path);
-        await engine.Copy([show], [a]).Completion.WaitAsync(Timeout, Ct);
+        await engine.Copy([show], [a]).Completion.WaitAsync(_timeout, Ct);
         var old = await engine.SessionAsync(a);
 
         var fresh = await engine.ResetSessionAsync(a);
@@ -284,7 +307,7 @@ public sealed class ReconnectScenarios
         await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ResetSessionAsync(a));
 
         engine.Resume(a);
-        Assert.Equal(new Outcome(3, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(3, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
     }
 
     // El alias: ninguno por defecto, el que se le da en mayúsculas, y vacío lo quita.
@@ -319,7 +342,11 @@ public sealed class ReconnectScenarios
         {
             BeforeWriteTo = async root =>
             {
-                if (root != b.Path) return;
+                if (root != b.Path)
+                {
+                    return;
+                }
+
                 if (Interlocked.Increment(ref writes) == 2)
                 {
                     // Se lo llevan con el parcial abierto: lo que escribe sigue yendo al disco que se fue.
@@ -327,7 +354,10 @@ public sealed class ReconnectScenarios
                     Volatile.Write(ref unplugged, 1);
                     gone.TrySetResult();
                 }
-                if (Volatile.Read(ref unplugged) == 1) await Task.Delay(50, Ct);
+                if (Volatile.Read(ref unplugged) == 1)
+                {
+                    await Task.Delay(50, Ct);
+                }
             },
         };
         await using var engine = Engines.Create(new EngineSetup
@@ -339,7 +369,7 @@ public sealed class ReconnectScenarios
         var tb = await engine.AddTargetAsync(b.Path, new TargetSetup { Isolated = true });
 
         var job = engine.Copy([big], [tb]);
-        await gone.Task.WaitAsync(Timeout, Ct);
+        await gone.Task.WaitAsync(_timeout, Ct);
         await WaitUntilAsync(async () => !await engine.IsConnectedAsync(tb), "b queda desconectado");
         await Task.Delay(300, Ct);                                           // el intento cortado ya contestó
         Assert.NotEmpty(Directory.EnumerateFiles(away, "*.xpart", SearchOption.AllDirectories));
@@ -347,7 +377,7 @@ public sealed class ReconnectScenarios
         Volatile.Write(ref unplugged, 0);
         Directory.Move(away, b.Path);
 
-        Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(1, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
         await WaitUntilAsync(() => Task.FromResult(!Directory.EnumerateFiles(b.Path, "*.xpart", SearchOption.AllDirectories).Any()), "sin parciales");
         Assertions.SameFile(big, Path.Combine(b.Path, "big.bin"));
     }

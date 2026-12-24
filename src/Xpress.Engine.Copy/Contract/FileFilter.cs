@@ -7,10 +7,10 @@ namespace Xpress.Engine.Copy;
 internal interface IFileFilter
 {
     /// <summary>Si se entra en esa subcarpeta.</summary>
-    bool IncludeFolder(string fullPath, FileAttributes attributes);
+    public bool IncludeFolder(string fullPath, FileAttributes attributes);
 
     /// <summary>Si se copia ese fichero.</summary>
-    bool IncludeFile(string fullPath, FileAttributes attributes, long length);
+    public bool IncludeFile(string fullPath, FileAttributes attributes, long length);
 }
 
 /// <summary>

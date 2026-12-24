@@ -6,7 +6,7 @@ namespace Xpress.Engine.Devices.Tests;
 /// <summary>Los volúmenes de Windows sin letra: cuándo salen y cuáles no. Son reglas puras, se prueban en cualquier sistema.</summary>
 public sealed class LetterlessVolumesTests
 {
-    private const string Disk = @"\\?\Volume{1}\", Stick = @"\\?\Volume{2}\";
+    private const string _disk = @"\\?\Volume{1}\", _stick = @"\\?\Volume{2}\";
 
     private sealed class Clock : TimeProvider
     {
@@ -21,11 +21,11 @@ public sealed class LetterlessVolumesTests
     {
         var clock = new Clock();
         var volumes = new LetterlessVolumes(clock);
-        WindowsVolume[] there = [new(Disk, null), new(@"\\?\Volume{c}\", @"C:\")];
+        WindowsVolume[] there = [new(_disk, null), new(@"\\?\Volume{c}\", @"C:\")];
 
         Assert.Equal([@"C:\", @"Z:\"], volumes.Roots([@"C:\", @"Z:\"], there));
         clock.Pass(LetterlessVolumes.Grace);
-        Assert.Equal([@"C:\", @"Z:\", Disk], volumes.Roots([@"C:\", @"Z:\"], there));
+        Assert.Equal([@"C:\", @"Z:\", _disk], volumes.Roots([@"C:\", @"Z:\"], there));
     }
 
     // Recién puesta, Windows tarda un momento en darle la letra.
@@ -35,11 +35,11 @@ public sealed class LetterlessVolumesTests
         var clock = new Clock();
         var volumes = new LetterlessVolumes(clock);
 
-        Assert.Empty(volumes.Roots([], [new(Stick, null)]));
+        Assert.Empty(volumes.Roots([], [new(_stick, null)]));
         clock.Pass(TimeSpan.FromSeconds(1));
-        Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(Stick, @"E:\")]));
+        Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(_stick, @"E:\")]));
         clock.Pass(LetterlessVolumes.Grace);
-        Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(Stick, @"E:\")]));
+        Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(_stick, @"E:\")]));
     }
 
     [Fact]
@@ -47,13 +47,13 @@ public sealed class LetterlessVolumesTests
     {
         var clock = new Clock();
         var volumes = new LetterlessVolumes(clock);
-        volumes.Roots([], [new(Disk, null)]);
+        volumes.Roots([], [new(_disk, null)]);
         clock.Pass(LetterlessVolumes.Grace);
-        Assert.Equal([Disk], volumes.Roots([], [new(Disk, null)]));
+        Assert.Equal([_disk], volumes.Roots([], [new(_disk, null)]));
 
-        Assert.Equal([Disk], volumes.Roots([@"E:\"], [new(Disk, @"E:\")]));
+        Assert.Equal([_disk], volumes.Roots([@"E:\"], [new(_disk, @"E:\")]));
         Assert.Empty(volumes.Roots([], []));   // lo quitan
-        Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(Disk, @"E:\")]));
+        Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(_disk, @"E:\")]));
     }
 
     [Theory]
@@ -92,7 +92,11 @@ public sealed class LetterlessVolumesTests
     [Fact]
     public void By_its_name_a_volume_says_the_same_as_by_its_letter()
     {
-        if (!OperatingSystem.IsWindows()) { Assert.Skip("Solo Windows."); return; }
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Solo Windows.");
+            return;
+        }
         var letter = Path.GetPathRoot(Environment.SystemDirectory)!;
         var volume = Assert.Single(WindowsVolumes.All(), v => letter.Equals(v.Letter, StringComparison.OrdinalIgnoreCase));
 

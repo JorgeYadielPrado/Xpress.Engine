@@ -12,7 +12,11 @@ internal static class PlanningRules
             foreach (var file in files)
             {
                 var place = file.Placements.FirstOrDefault(p => p.Target == target);
-                if (place is null) continue;
+                if (place is null)
+                {
+                    continue;
+                }
+
                 planned.Add(new PlannedFile(target, file.Source, place.Relative, place.Destination, SkipReason(file.Source, place, options, copyEmptyFiles)));
             }
         }
@@ -21,10 +25,21 @@ internal static class PlanningRules
 
     private static ReasonCode? SkipReason(SourceFile source, Placement place, CopyOptions options, bool copyEmptyFiles)
     {
-        if (source.Length == 0 && !copyEmptyFiles) return ReasonCode.EmptyFile;
-        if (Paths.Comparer.Equals(source.FullPath, place.Destination)) return ReasonCode.SameFile;
+        if (source.Length == 0 && !copyEmptyFiles)
+        {
+            return ReasonCode.EmptyFile;
+        }
+
+        if (Paths.Comparer.Equals(source.FullPath, place.Destination))
+        {
+            return ReasonCode.SameFile;
+        }
+
         if ((options.SkipIdentical || options.Mode != CopyMode.Copy) && place.Existing is { } there && source.Stamp.IsSame(there, options.IdenticalTolerance))
+        {
             return ReasonCode.AlreadyThere;
+        }
+
         return null;
     }
 
@@ -34,7 +49,11 @@ internal static class PlanningRules
     /// </summary>
     public static SyncOrder? SyncOrderFor(IReadOnlyList<ScannedFolder> folders, bool incomplete, IReadOnlyList<ScanTarget> targets, CopyOptions options)
     {
-        if (options.Mode == CopyMode.Copy) return null;
+        if (options.Mode == CopyMode.Copy)
+        {
+            return null;
+        }
+
         var scopes = targets.ToDictionary(t => t.Id, t =>
         {
             var found = folders.Select(f => Path.GetDirectoryName(

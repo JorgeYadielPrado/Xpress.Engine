@@ -1,4 +1,3 @@
-using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Explorer.Tests;
@@ -6,13 +5,17 @@ namespace Xpress.Engine.Explorer.Tests;
 /// <summary>Crear, cambiar de nombre y borrar.</summary>
 public sealed class ChangeTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static string In(params string[] parts) => Path.Combine(parts);
 
     private static string Show(TempDir src)
     {
-        for (var i = 1; i <= 3; i++) src.File($"Show/e{i}.bin", 50_000, seed: i);
+        for (var i = 1; i <= 3; i++)
+        {
+            src.File($"Show/e{i}.bin", 50_000, seed: i);
+        }
+
         return In(src.Path, "Show");
     }
 
@@ -22,7 +25,7 @@ public sealed class ChangeTests
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-        await (await explorer.ThrowAsync(Show(src), 3)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(Show(src), 3)).WaitAsync(_timeout, Ct);
 
         Assert.Equal("Serie", await explorer.RenameAsync("Show", "Serie"));
         Assert.Equal([In("Serie", "e1.bin"), In("Serie", "e2.bin"), In("Serie", "e3.bin")], (await explorer.DeliveredAsync()).Order());
@@ -59,14 +62,14 @@ public sealed class ChangeTests
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-        await (await explorer.ThrowAsync(Show(src), 3)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(Show(src), 3)).WaitAsync(_timeout, Ct);
 
         // Lo que ya no estaba no es un fallo, ni cuenta como borrado.
         var done = await explorer.DeleteAsync([In("Show", "e1.bin"), "no está"]);
         Assert.Equal((1, 50_000L, 0), (done.Files, done.Bytes, done.Failed.Count));
         Assert.Equal(2, (await explorer.DeliveredAsync()).Count);
 
-        await (await explorer.ThrowAsync(Show(src), 1)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(Show(src), 1)).WaitAsync(_timeout, Ct);
         Assert.Equal(3, (await explorer.DeliveredAsync()).Count);
         Assert.Equal(3, (await explorer.DeleteAsync(["Show"])).Files);
         Assert.Empty(await explorer.DeliveredAsync());
@@ -90,7 +93,7 @@ public sealed class ChangeTests
         Assert.Equal(1, (await explorer.DeleteAsync([In("Show", "viejo.bin")])).Files);   // lo de al lado, sí
 
         explorer.Resume();
-        await done.WaitAsync(Timeout, Ct);
+        await done.WaitAsync(_timeout, Ct);
         Assert.Equal(3, (await explorer.DeliveredAsync()).Count);
     }
 
@@ -114,7 +117,10 @@ public sealed class ChangeTests
     [Fact]
     public async Task What_will_not_go_does_not_hold_back_the_rest()
     {
-        if (OperatingSystem.IsWindows()) Assert.Skip("Sin permisos POSIX para que no se deje");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Sin permisos POSIX para que no se deje");
+        }
         else
         {
             using var dst = new TempDir("dst");

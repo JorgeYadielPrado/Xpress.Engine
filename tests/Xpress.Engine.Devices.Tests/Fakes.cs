@@ -15,7 +15,10 @@ internal sealed class TempDir : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(Path, recursive: true); }
+        try
+        {
+            Directory.Delete(Path, recursive: true);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* el SO puede tenerla aún abierta; es temporal */ }
     }
 }

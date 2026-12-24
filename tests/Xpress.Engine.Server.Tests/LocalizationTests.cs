@@ -9,14 +9,14 @@ namespace Xpress.Engine.Server.Tests;
 /// </summary>
 public sealed partial class LocalizationTests
 {
-    private static readonly string Src = Path.GetDirectoryName(Sources.Root)!;
+    private static readonly string _src = Path.GetDirectoryName(Sources.Root)!;
 
-    // Literales con letras en español que no son textos: nombres de carpeta ya guardados en disco.
-    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "historial", "registro", "sesiones" };
+    // Literales que parecen español y no son textos: nombres de carpeta ya guardados en disco, y códigos de idioma (portugués y alemán).
+    private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal) { "historial", "registro", "sesiones", "por", "de" };
 
     // Palabras que solo salen en un texto en español. Sin «no», «a», «red»…: también son inglés.
     // En minúsculas y comparadas tal cual: «DE» en un hexadecimal o «del» de una clase CSS no cuentan.
-    private static readonly HashSet<string> SpanishWords = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> _spanishWords = new(StringComparer.Ordinal)
     {
         "de", "la", "las", "los", "el", "se", "que", "una", "unos", "por", "para", "con", "sin", "ya", "hay",
         "está", "esta", "este", "eso", "esa", "ese", "fichero", "ficheros", "destino", "destinos", "origen",
@@ -39,12 +39,20 @@ public sealed partial class LocalizationTests
             {
                 number++;
                 var code = line.TrimStart();
-                if (code.StartsWith("//", StringComparison.Ordinal) || code.StartsWith('*')) continue;
+                if (code.StartsWith("//", StringComparison.Ordinal) || code.StartsWith('*'))
+                {
+                    continue;
+                }
+
                 foreach (Match literal in Literal().Matches(line))
                 {
                     var body = Interpolation().Replace(literal.Groups["body"].Value, " ");
-                    if (Allowed.Contains(body) || !LooksSpanish(body)) continue;
-                    offenders.Add($"{Path.GetRelativePath(Src, file)}:{number}: {literal.Value}");
+                    if (_allowed.Contains(body) || !LooksSpanish(body))
+                    {
+                        continue;
+                    }
+
+                    offenders.Add($"{Path.GetRelativePath(_src, file)}:{number}: {literal.Value}");
                 }
             }
         }
@@ -61,7 +69,9 @@ public sealed partial class LocalizationTests
             var (english, spanish) = (Entries(file), Entries(Path.ChangeExtension(file, ".es.resx")));
             Assert.Equal(english.Keys.Order(StringComparer.Ordinal), spanish.Keys.Order(StringComparer.Ordinal));
             foreach (var (key, text) in english)
-                Assert.True(Placeholders(text).SetEquals(Placeholders(spanish[key])), $"Marcadores distintos en {key} ({Path.GetRelativePath(Src, file)})");
+            {
+                Assert.True(Placeholders(text).SetEquals(Placeholders(spanish[key])), $"Marcadores distintos en {key} ({Path.GetRelativePath(_src, file)})");
+            }
         }
     }
 
@@ -69,19 +79,19 @@ public sealed partial class LocalizationTests
     [Fact]
     public void The_desktop_ui_never_decides_by_the_text_of_an_error()
     {
-        var ui = Path.Combine(Src, "..", "samples", "Xpress.Engine.Desktop", "app", "src");
+        var ui = Path.Combine(_src, "..", "samples", "Xpress.Engine.Desktop", "app", "src");
         var bad = Directory.EnumerateFiles(ui, "*.ts*", SearchOption.AllDirectories)
             .SelectMany(f => File.ReadLines(f).Select((line, i) => (Where: $"{Path.GetFileName(f)}:{i + 1}", line)))
             .Where(l => ByText().IsMatch(l.line)).Select(l => l.Where);
         Assert.Empty(bad);
     }
 
-    private static bool LooksSpanish(string text) => SpanishLetters().IsMatch(text) || Word().Matches(text).Any(w => SpanishWords.Contains(w.Value));
+    private static bool LooksSpanish(string text) => SpanishLetters().IsMatch(text) || Word().Matches(text).Any(w => _spanishWords.Contains(w.Value));
 
     private static IEnumerable<string> Files(string pattern)
     {
         var sep = Path.DirectorySeparatorChar;
-        return Directory.EnumerateFiles(Src, pattern, SearchOption.AllDirectories)
+        return Directory.EnumerateFiles(_src, pattern, SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal) && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal));
     }
 
@@ -101,7 +111,8 @@ public sealed partial class LocalizationTests
     [GeneratedRegex("[áéíóúñÁÉÍÓÚÑ¿¡«»]")]
     private static partial Regex SpanishLetters();
 
-    [GeneratedRegex(@"\p{L}+")]
+    // Sin lo que es una función de otro lenguaje: el «sin(» de un filtro de FFmpeg es un seno.
+    [GeneratedRegex(@"\p{L}+(?![\p{L}(])")]
     private static partial Regex Word();
 
     [GeneratedRegex(@"\{\d+[^}]*\}")]

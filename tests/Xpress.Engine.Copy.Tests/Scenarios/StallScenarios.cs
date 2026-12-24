@@ -6,14 +6,18 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class StallScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan Stall = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _stall = TimeSpan.FromMilliseconds(300);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly CopySetup FastRetries = new() { RetryDelays = [TimeSpan.FromMilliseconds(10)] };
+    private static readonly CopySetup _fastRetries = new() { RetryDelays = [TimeSpan.FromMilliseconds(10)] };
 
     private static string Show(TempDir src, int files, int size)
     {
-        for (var i = 0; i < files; i++) src.File($"Show/e{i}.bin", size, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Show/e{i}.bin", size, seed: i);
+        }
+
         return Path.Combine(src.Path, "Show");
     }
 
@@ -40,11 +44,11 @@ public sealed class StallScenarios
         var hang = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var writes = 0;
         var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 3 ? hang.Task : Task.CompletedTask };
-        await using var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 256 * 1024, StallTimeout = Stall });
+        await using var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 256 * 1024, StallTimeout = _stall });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated });
 
-        var job = engine.Copy([show], [target], FastRetries);
-        var result = await job.Completion.WaitAsync(Timeout, Ct);
+        var job = engine.Copy([show], [target], _fastRetries);
+        var result = await job.Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(0, result.Failed);
         OnlyStalls(await job.EventsAsync());
@@ -66,11 +70,11 @@ public sealed class StallScenarios
         var hang = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var writes = 0;
         var tap = new IoTap { BeforeWrite = () => Interlocked.Increment(ref writes) == 2 ? hang.Task : Task.CompletedTask };
-        await using var engine = Engines.Create(new EngineSetup { Tap = tap, StallTimeout = Stall });
+        await using var engine = Engines.Create(new EngineSetup { Tap = tap, StallTimeout = _stall });
         var target = await engine.AddTargetAsync(dst.Path);   // los pequeños, enteros (Direct)
 
-        var job = engine.Copy([show], [target], FastRetries);
-        var result = await job.Completion.WaitAsync(Timeout, Ct);
+        var job = engine.Copy([show], [target], _fastRetries);
+        var result = await job.Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(0, result.Failed);
         OnlyStalls(await job.EventsAsync());
@@ -88,12 +92,12 @@ public sealed class StallScenarios
         var show = Show(src, 3, 2 * 1024 * 1024);
         var hang = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tap = new IoTap { BeforeWriteTo = root => Same(root, a.Path) ? hang.Task : Task.CompletedTask };
-        await using var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 256 * 1024, StallTimeout = Stall });
+        await using var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 256 * 1024, StallTimeout = _stall });
         var hung = await engine.AddTargetAsync(a.Path);
         var ok = await engine.AddTargetAsync(b.Path);
 
         var job = engine.Copy([show], [hung, ok], new CopySetup { Retries = 0 });
-        var result = await job.Completion.WaitAsync(Timeout, Ct);
+        var result = await job.Completion.WaitAsync(_timeout, Ct);
 
         // El sano lo tiene todo; el colgado falla sus ficheros y la tirada termina.
         Assertions.SameTree(show, Path.Combine(b.Path, "Show"));
@@ -127,8 +131,8 @@ public sealed class StallScenarios
         await using var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 512 * 1024, StallTimeout = stall });
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated });
 
-        var job = engine.Copy([show], [target], FastRetries);
-        var limit = DateTime.UtcNow + Timeout;
+        var job = engine.Copy([show], [target], _fastRetries);
+        var limit = DateTime.UtcNow + _timeout;
         while (Volatile.Read(ref writes) < 1)
         {
             Assert.True(DateTime.UtcNow < limit, "No empezó a escribir.");
@@ -137,7 +141,7 @@ public sealed class StallScenarios
         engine.Pause(target, atNextFile: true);
         await Task.Delay(stall * 3, Ct);   // en pausa mucho más que el plazo
         engine.Resume(target);
-        var result = await job.Completion.WaitAsync(Timeout, Ct);
+        var result = await job.Completion.WaitAsync(_timeout, Ct);
 
         Assert.Equal(0, result.Failed);
         Assert.DoesNotContain(await job.EventsAsync(), e => e.Kind == "FileRetrying");
@@ -161,12 +165,12 @@ public sealed class StallScenarios
                 return hang.Task;   // nunca vuelve
             },
         };
-        var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 256 * 1024, StallTimeout = Stall });
+        var engine = Engines.Create(new EngineSetup { Tap = tap, SharedChunk = 256 * 1024, StallTimeout = _stall });
         var job = engine.Copy([show], [await engine.AddTargetAsync(dst.Path)]);
-        await writing.Task.WaitAsync(Timeout, Ct);
+        await writing.Task.WaitAsync(_timeout, Ct);
 
         await engine.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20), Ct);
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         hang.SetResult();
     }
 

@@ -11,7 +11,7 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedTarget> Targets, IReadOnlyList<SavedMove> Moves, IReadOnlyList<SavedDrop> Drops)
 {
-    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions _json = new() { Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>
     /// Ficheros sin copiar (pendientes, fallidos y que no cabían) en todos los destinos. De lo que aún no se recorrió
@@ -41,9 +41,13 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
     {
         try
         {
-            if (!File.Exists(path)) return null;
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
             using var stream = File.OpenRead(path);
-            var session = JsonSerializer.Deserialize<SavedSession>(stream, Json);
+            var session = JsonSerializer.Deserialize<SavedSession>(stream, _json);
             return session is { Targets: not null, Moves: not null, Drops: not null }
                 && session.Targets.All(t => t is { Root: not null, Config: not null, Identity: not null, Delivered: not null, Pending: not null, Failed: not null, NoRoom: not null })
                 && session.Moves.All(m => m is { Source: not null, Options: not null, Legs: not null })
@@ -96,7 +100,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
         var temp = path + ".tmp";
         using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            JsonSerializer.Serialize(stream, this, Json);
+            JsonSerializer.Serialize(stream, this, _json);
             stream.Flush(flushToDisk: disk is null);
             disk?.Flush(stream.SafeFileHandle);
         }
@@ -155,10 +159,10 @@ internal sealed record SavedDropTarget(Guid Session, Structure Structure);
 internal interface IJournalStore
 {
     /// <summary>La guarda en lugar de la anterior. Tiene que ser atómico: o la nueva, o la anterior entera.</summary>
-    void Save(SavedSession session);
+    public void Save(SavedSession session);
 
     /// <summary>No hay nada que recordar.</summary>
-    void Clear();
+    public void Clear();
 }
 
 /// <summary>De serie: un fichero.</summary>

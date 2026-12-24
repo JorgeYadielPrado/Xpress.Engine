@@ -1,17 +1,16 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Explorer.Tools;
 
 /// <summary>Las listas de sumas que se guardan junto a los ficheros (<c>.sha256</c>, <c>.md5</c>), como las escriben los demás programas. Puro.</summary>
 internal static class ChecksumRules
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(1);
 
     // «suma  nombre» o «suma *nombre», y la de BSD y macOS: «SHA256 (nombre) = suma».
-    private static readonly Regex Plain = new(@"^\\?([0-9a-fA-F]{32,128})[ \t]+\*?(.+)$", RegexOptions.CultureInvariant, Limit);
-    private static readonly Regex Bsd = new(@"^[A-Za-z0-9-]+ \((.+)\) = ([0-9a-fA-F]{32,128})$", RegexOptions.CultureInvariant, Limit);
+    private static readonly Regex _plain = new(@"^\\?([0-9a-fA-F]{32,128})[ \t]+\*?(.+)$", RegexOptions.CultureInvariant, _limit);
+    private static readonly Regex _bsd = new(@"^[A-Za-z0-9-]+ \((.+)\) = ([0-9a-fA-F]{32,128})$", RegexOptions.CultureInvariant, _limit);
 
     public static HashAlgorithmName NameOf(ChecksumKind kind) => kind switch
     {
@@ -31,10 +30,13 @@ internal static class ChecksumRules
         List<(string, string, ChecksumKind)> sums = [];
         foreach (var line in text.TrimStart('\uFEFF').Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var (name, value) = Bsd.Match(line) is { Success: true } b ? (b.Groups[1].Value, b.Groups[2].Value)
-                : Plain.Match(line) is { Success: true } p ? (p.Groups[2].Value, p.Groups[1].Value) : ("", "");
+            var (name, value) = _bsd.Match(line) is { Success: true } b ? (b.Groups[1].Value, b.Groups[2].Value)
+                : _plain.Match(line) is { Success: true } p ? (p.Groups[2].Value, p.Groups[1].Value) : ("", "");
             ChecksumKind? kind = value.Length switch { 32 => ChecksumKind.Md5, 40 => ChecksumKind.Sha1, 64 => ChecksumKind.Sha256, 128 => ChecksumKind.Sha512, _ => null };
-            if (kind is { } known) sums.Add((FilePath.Full(FilePath.Join(folder, name.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar))), value.ToLowerInvariant(), known));
+            if (kind is { } known)
+            {
+                sums.Add((FilePath.Full(FilePath.Join(folder, name.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar))), value.ToLowerInvariant(), known));
+            }
         }
         return sums;
     }

@@ -51,7 +51,10 @@ internal sealed class Routes
     {
         ArgumentNullException.ThrowIfNull(run);
         if (_runners.ContainsKey(typeof(T)))
+        {
             throw Texts.Error(m => new InvalidOperationException(m), TextKey.EffectHasTwoRunners, typeof(T).Name);
+        }
+
         _runners[typeof(T)] = e => run((T)e);
     }
 
@@ -75,12 +78,18 @@ internal sealed class Routes
     private void Own(Type type)
     {
         if (_commands.ContainsKey(type) || _requests.ContainsKey(type))
+        {
             throw Texts.Error(m => new InvalidOperationException(m), TextKey.CommandHasTwoOwners, type.Name);
+        }
     }
 
     private static List<T> List<T>(Dictionary<Type, List<T>> map, Type type)
     {
-        if (!map.TryGetValue(type, out var list)) map[type] = list = [];
+        if (!map.TryGetValue(type, out var list))
+        {
+            map[type] = list = [];
+        }
+
         return list;
     }
 }

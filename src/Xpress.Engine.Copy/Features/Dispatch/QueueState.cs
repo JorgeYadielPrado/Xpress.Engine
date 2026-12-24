@@ -40,7 +40,7 @@ internal sealed class SourceEntry(string path, long length, TransferId first, Da
 /// </summary>
 internal sealed class VolumeQueue
 {
-    private static readonly Comparer<SourceEntry> Order = Comparer<SourceEntry>.Create((a, b) => Place(a).CompareTo(Place(b)));
+    private static readonly Comparer<SourceEntry> _order = Comparer<SourceEntry>.Create((a, b) => Place(a).CompareTo(Place(b)));
 
     private readonly Dictionary<(string Path, long From), SourceEntry> _byPath = new(PathAndFrom.Instance);
     private readonly Dictionary<TargetId, SortedSet<SourceEntry>> _byTarget = [];
@@ -62,7 +62,11 @@ internal sealed class VolumeQueue
             Bytes += entry.Length - entry.From;
         }
         entry.Join(info.Id, info.TargetId);
-        if (!_byTarget.TryGetValue(info.TargetId, out var his)) _byTarget[info.TargetId] = his = new SortedSet<SourceEntry>(Order);
+        if (!_byTarget.TryGetValue(info.TargetId, out var his))
+        {
+            _byTarget[info.TargetId] = his = new SortedSet<SourceEntry>(_order);
+        }
+
         his.Add(entry);
         return entry;
     }
@@ -70,9 +74,20 @@ internal sealed class VolumeQueue
     public void Leave(SourceEntry entry, TransferId id)
     {
         var member = entry.Members.Find(m => m.Id == id);
-        if (!entry.Members.Remove(member)) return;
-        if (!entry.Members.Exists(m => m.Target == member.Target)) _byTarget[member.Target].Remove(entry);
-        if (entry.Members.Count == 0 && _byPath.Remove((entry.Path, entry.From))) Bytes -= entry.Length - entry.From;
+        if (!entry.Members.Remove(member))
+        {
+            return;
+        }
+
+        if (!entry.Members.Exists(m => m.Target == member.Target))
+        {
+            _byTarget[member.Target].Remove(entry);
+        }
+
+        if (entry.Members.Count == 0 && _byPath.Remove((entry.Path, entry.From)))
+        {
+            Bytes -= entry.Length - entry.From;
+        }
     }
 
     /// <summary>Si algún destino de los que esperan algo aquí es así.</summary>
@@ -84,11 +99,22 @@ internal sealed class VolumeQueue
     /// <summary>Pasa la entrada delante de todo, detrás de lo pedido primero antes que ella.</summary>
     public void MoveFirst(SourceEntry entry, long order)
     {
-        if (entry.FirstOrder != 0 && entry.FirstOrder <= order) return;
+        if (entry.FirstOrder != 0 && entry.FirstOrder <= order)
+        {
+            return;
+        }
+
         var targets = entry.Members.Select(m => m.Target).Distinct().ToList();
-        foreach (var target in targets) _byTarget[target].Remove(entry);
+        foreach (var target in targets)
+        {
+            _byTarget[target].Remove(entry);
+        }
+
         entry.FirstOrder = order;
-        foreach (var target in targets) _byTarget[target].Add(entry);
+        foreach (var target in targets)
+        {
+            _byTarget[target].Add(entry);
+        }
     }
 
     private static (long, long, long) Place(SourceEntry entry) => (PickRules.FirstKey(entry.FirstOrder), entry.First.Value, entry.From);
@@ -115,7 +141,11 @@ internal sealed class OwnQueue
 
     public void Add(string volume, TransferId id)
     {
-        if (!_byVolume.TryGetValue(volume, out var waiting)) _byVolume[volume] = waiting = [];
+        if (!_byVolume.TryGetValue(volume, out var waiting))
+        {
+            _byVolume[volume] = waiting = [];
+        }
+
         waiting[PlaceOf(id)] = id;
     }
 
@@ -141,8 +171,18 @@ internal sealed class OwnQueue
     private void Move(IReadOnlyList<(string Volume, TransferId Id)> moved, Func<int, (long, long)> place)
     {
         var waited = moved.Select(m => Remove(m.Volume, m.Id)).ToList();
-        for (var i = 0; i < moved.Count; i++) _places[moved[i].Id] = place(i);
-        for (var i = 0; i < moved.Count; i++) if (waited[i]) Add(moved[i].Volume, moved[i].Id);
+        for (var i = 0; i < moved.Count; i++)
+        {
+            _places[moved[i].Id] = place(i);
+        }
+
+        for (var i = 0; i < moved.Count; i++)
+        {
+            if (waited[i])
+            {
+                Add(moved[i].Volume, moved[i].Id);
+            }
+        }
     }
 
     private (long, long) PlaceOf(TransferId id) => _places.TryGetValue(id, out var place) ? place : (long.MaxValue, id.Value);
@@ -152,7 +192,13 @@ internal sealed class OwnQueue
     {
         KeyValuePair<(long, long), TransferId>? next = null;
         foreach (var (volume, waiting) in _byVolume)
-            if (waiting.Count > 0 && canRead(volume) && waiting.First() is var first && (next is not { } best || first.Key.CompareTo(best.Key) < 0)) next = first;
+        {
+            if (waiting.Count > 0 && canRead(volume) && waiting.First() is var first && (next is not { } best || first.Key.CompareTo(best.Key) < 0))
+            {
+                next = first;
+            }
+        }
+
         return next?.Value;
     }
 }

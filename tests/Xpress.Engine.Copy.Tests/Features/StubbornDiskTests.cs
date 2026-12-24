@@ -76,7 +76,11 @@ public sealed class StubbornDiskTests
         public void Secure(string path) => throw new NotSupportedException();
         public bool DeleteFile(string path)
         {
-            if (Volatile.Read(ref _flushing) == 1) throw new IOException("en uso");
+            if (Volatile.Read(ref _flushing) == 1)
+            {
+                throw new IOException("en uso");
+            }
+
             File.Delete(path);
             return true;
         }
@@ -101,7 +105,11 @@ public sealed class StubbornDiskTests
         Assert.Single(Directory.GetFiles(dir.Path));
 
         answers.Set();
-        for (var i = 0; i < 250 && Directory.GetFiles(dir.Path).Length > 0; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        for (var i = 0; i < 250 && Directory.GetFiles(dir.Path).Length > 0; i++)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
         Assert.Empty(Directory.GetFiles(dir.Path));
     }
 

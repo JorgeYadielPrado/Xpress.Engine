@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Resources;
-using Xpress.Engine.Copy.Features.Pipeline;
 
 [assembly: NeutralResourcesLanguage("en")]
 
@@ -41,6 +40,7 @@ internal enum TextKey
     TargetHasWork,
     TargetStillConnected,
     TargetPathInUse,
+    NoteTooLong,
     UnknownTarget,
     MoveNeedsRecycleBin,
     CloneSourceIsTarget,
@@ -72,13 +72,13 @@ internal static class Texts
     /// <summary>Y los datos de su texto.</summary>
     internal const string ArgsData = "Xpress.Engine.Copy.TextArgs";
 
-    private static readonly ResourceManager Strings = new("Xpress.Engine.Copy.Resources.Strings", typeof(Texts).Assembly);
+    private static readonly ResourceManager _strings = new("Xpress.Engine.Copy.Resources.Strings", typeof(Texts).Assembly);
 
     /// <summary>El texto de una clave, con sus marcadores rellenos, en <paramref name="culture"/> (o el de la UI).</summary>
     public static string Format(TextKey key, CultureInfo? culture, params object?[] args)
     {
         culture ??= CultureInfo.CurrentUICulture;
-        var text = Strings.GetString(key.ToString(), culture) ?? key.ToString();
+        var text = _strings.GetString(key.ToString(), culture) ?? key.ToString();
         return args.Length == 0 ? text : string.Format(culture, text, args);
     }
 
@@ -89,13 +89,13 @@ internal static class Texts
     public static string Reason(ReasonCode code, string? detail, CultureInfo? culture)
     {
         culture ??= CultureInfo.CurrentUICulture;
-        var text = Strings.GetString("Reason_" + code, culture) ?? code.ToString();
+        var text = _strings.GetString("Reason_" + code, culture) ?? code.ToString();
         return string.Format(culture, text, detail ?? "");
     }
 
     /// <summary>La frase de un evento (<c>Event_&lt;nombre&gt;</c>).</summary>
     public static string Event(string name, CultureInfo culture, params object?[] args) =>
-        string.Format(culture, Strings.GetString("Event_" + name, culture) ?? name, args);
+        string.Format(culture, _strings.GetString("Event_" + name, culture) ?? name, args);
 
     /// <summary>Un tamaño legible: 512 B, 3,4 MB, 1,2 GB.</summary>
     public static string Size(long bytes, CultureInfo culture)
@@ -103,7 +103,11 @@ internal static class Texts
         string[] units = ["B", "KB", "MB", "GB", "TB"];
         double value = bytes;
         var unit = 0;
-        for (; Math.Abs(value) >= 1024 && unit < units.Length - 1; unit++) value /= 1024;
+        for (; Math.Abs(value) >= 1024 && unit < units.Length - 1; unit++)
+        {
+            value /= 1024;
+        }
+
         return string.Format(culture, "{0:0.#} {1}", value, units[unit]);
     }
 

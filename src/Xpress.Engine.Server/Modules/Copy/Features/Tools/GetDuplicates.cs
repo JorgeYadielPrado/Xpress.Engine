@@ -22,7 +22,11 @@ internal sealed class GetDuplicates : IEndpoint
     private static async Task<Result<Response>> HandleAsync(long id, RunningOperations operations)
     {
         var found = await operations.FoundAsync<Duplicates>(id);
-        if (!found.Ok) return found.Error;
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
         return new Response([.. found.Data.Groups.Select(g => new Group(g.Length, g.Spare, EntryView.Of(g.Files)))], Failure.Of(found.Data.Unread));
     }
 }

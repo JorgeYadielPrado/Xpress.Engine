@@ -8,10 +8,10 @@ namespace Xpress.Engine.Devices.Phones;
 internal interface IWpd
 {
     /// <summary>Los identificadores PnP de los dispositivos portátiles conectados ahora.</summary>
-    IReadOnlyList<string> Devices();
+    public IReadOnlyList<string> Devices();
 
     /// <summary>Datos del dispositivo y de sus almacenamientos. Lanza si no se puede abrir.</summary>
-    WpdDevice Read(string pnpId);
+    public WpdDevice Read(string pnpId);
 }
 
 /// <summary>Un dispositivo portátil tal como lo cuenta WPD.</summary>

@@ -1,5 +1,4 @@
 using Xpress.Engine.Copy;
-using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Modules.Copy.Shared.Settings;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;

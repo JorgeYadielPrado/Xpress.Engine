@@ -29,7 +29,11 @@ internal sealed class FavoriteStore(CopyFolders folders, IOptions<JsonOptions> j
         await _all.ChangeAsync(all =>
         {
             var at = all.FindIndex(f => f.Id == id);
-            if (at < 0) return all;
+            if (at < 0)
+            {
+                return all;
+            }
+
             var changed = change(all[at]);
             List<Favorite> others = [.. all.Where(f => f.Id != id)];
             others.Insert(Math.Clamp(index ?? at, 0, others.Count), changed);

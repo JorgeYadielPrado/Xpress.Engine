@@ -30,7 +30,11 @@ internal sealed class RunningOperations(CopyErrors errors)
     /// <summary>Lo que encontró una lectura larga, cuando ha acabado. Si falló, lanza lo que le pasó.</summary>
     public async Task<Result<T>> FoundAsync<T>(long id) where T : class
     {
-        if (!_all.TryGetValue(id, out var operation) || operation.Work is not Reading<T> reading) return errors.OperationNotFound;
+        if (!_all.TryGetValue(id, out var operation) || operation.Work is not Reading<T> reading)
+        {
+            return errors.OperationNotFound;
+        }
+
         return reading.Found is { IsCompleted: true, IsCanceled: false } ? await reading.Found : errors.OperationNotEnded;
     }
 

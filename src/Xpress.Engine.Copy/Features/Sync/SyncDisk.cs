@@ -16,7 +16,11 @@ internal sealed class SyncDisk(IDevices devices)
             foreach (var file in TreeOf(request).Files(DevicePath.Join(request.Root, scope), TreeLook.Visible))
             {
                 beat();
-                if (Paths.IsEngineFile(file.Path)) continue;
+                if (Paths.IsEngineFile(file.Path))
+                {
+                    continue;
+                }
+
                 var relative = DevicePath.Relative(request.Root, file.Path);
                 present[relative] = new PresentFile(relative, file.Length, file.LastWriteUtc ?? default);
             }
@@ -34,18 +38,38 @@ internal sealed class SyncDisk(IDevices devices)
         string At(string relative) => DevicePath.Join(request.Root, relative);
         foreach (var m in move)
         {
-            if (stop.IsCancellationRequested) return;
-            if (Try(m.From, ReasonCode.MoveFailed, () => tree.Move(At(m.From), At(m.To)))) done.Moved.Enqueue(m);
+            if (stop.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (Try(m.From, ReasonCode.MoveFailed, () => tree.Move(At(m.From), At(m.To))))
+            {
+                done.Moved.Enqueue(m);
+            }
         }
         foreach (var d in delete)
         {
-            if (stop.IsCancellationRequested) return;
+            if (stop.IsCancellationRequested)
+            {
+                return;
+            }
+
             if (Try(d.Path, ReasonCode.DeleteFailed, () =>
             {
-                if (!tree.DeleteFile(At(d.Path), evenReadOnly: true)) throw new IOException(At(d.Path));
-            })) done.Deleted.Enqueue(d);
+                if (!tree.DeleteFile(At(d.Path), evenReadOnly: true))
+                {
+                    throw new IOException(At(d.Path));
+                }
+            }))
+            {
+                done.Deleted.Enqueue(d);
+            }
         }
-        foreach (var scope in request.Scopes) tree.DeleteEmptyInside(At(scope), beat, stop);
+        foreach (var scope in request.Scopes)
+        {
+            tree.DeleteEmptyInside(At(scope), beat, stop);
+        }
 
         bool Try(string relative, ReasonCode code, Action change)
         {

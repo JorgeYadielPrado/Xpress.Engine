@@ -7,21 +7,25 @@ namespace Xpress.Engine.Explorer.Views;
 /// <summary>Recorre una carpeta entera para contestar algo: qué tiene ese nombre, o cuánto ocupa. En modo virtual, solo lo que se sabe.</summary>
 internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch watch, Walker walker)
 {
-    private const int MostFound = 5_000;
-    private const int MostFlat = 100_000;
+    private const int _mostFound = 5_000;
+    private const int _mostFlat = 100_000;
 
     public async Task<Found> SearchAsync(string query, string folder, SearchOptions options, CancellationToken cancel)
     {
         var filter = new NameFilter(query);
-        if (filter.IsEmpty) throw Texts.Error(m => new ArgumentException(m), TextKey.SearchMissing);
-        var found = await CollectAsync(FilePath.Full(folder), filter, onlyFiles: false, options with { Limit = Math.Clamp(options.Limit, 1, MostFound) }, cancel).ConfigureAwait(false);
+        if (filter.IsEmpty)
+        {
+            throw Texts.Error(m => new ArgumentException(m), TextKey.SearchMissing);
+        }
+
+        var found = await CollectAsync(FilePath.Full(folder), filter, onlyFiles: false, options with { Limit = Math.Clamp(options.Limit, 1, _mostFound) }, cancel).ConfigureAwait(false);
         return found with { Entries = [.. found.Entries.OrderBy(e => e.Path, NaturalOrder.Instance)] };
     }
 
     /// <summary>Todos los ficheros de una carpeta y las de dentro, en una sola lista.</summary>
     public async Task<Found> FlattenAsync(string folder, ViewOptions options, CancellationToken cancel)
     {
-        var search = new SearchOptions { Limit = MostFlat, Hidden = options.Hidden, Skipped = options.Skipped };
+        var search = new SearchOptions { Limit = _mostFlat, Hidden = options.Hidden, Skipped = options.Skipped };
         var found = await CollectAsync(FilePath.Full(folder), new NameFilter(options.Filter), onlyFiles: true, search, cancel).ConfigureAwait(false);
         return found with { Entries = ListingRules.Sort(found.Entries, options) };
     }
@@ -38,9 +42,19 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
         var enough = options.Limit + 1 + coming.Count(c => c.IsLive);
         await foreach (var walked in walker.WalkAsync(device, folder, new Walk(device.ScanAsync, Enters), cancel).ConfigureAwait(false))
         {
-            if (walked.Items is null) unread++;
-            else found.AddRange(walked.Items.Where(i => Shows(i) && !(onlyFiles && i.IsFolder) && filter.Matches(FilePath.Name(i.Path))));
-            if (found.Count >= enough) break;
+            if (walked.Items is null)
+            {
+                unread++;
+            }
+            else
+            {
+                found.AddRange(walked.Items.Where(i => Shows(i) && !(onlyFiles && i.IsFolder) && filter.Matches(FilePath.Name(i.Path))));
+            }
+
+            if (found.Count >= enough)
+            {
+                break;
+            }
         }
         List<Entry> entries = [.. ListingRules.Files(found, coming, options.Hidden, device.View.FromMemory).Where(e => filter.Matches(e.Name)).Take(options.Limit + 1)];
         return new Found([.. entries.Take(options.Limit)], entries.Count > options.Limit, unread);
@@ -61,7 +75,11 @@ internal sealed class Finder(DeviceTable devices, CopyView copies, CopyWatch wat
             var device = await ReadyAsync(path).ConfigureAwait(false);
             // La raíz de un disco no está dentro de nada: es una carpeta.
             var item = Paths.Comparer.Equals(path, device.Root) ? new Item(path, true, 0, default, false) : await device.LookAsync(path).ConfigureAwait(false);
-            if (item is not { } asked) throw Texts.Error(m => new FileNotFoundException(m), TextKey.FileGone, path);
+            if (item is not { } asked)
+            {
+                throw Texts.Error(m => new FileNotFoundException(m), TextKey.FileGone, path);
+            }
+
             if (asked is { IsFolder: false } or { IsLink: true })
             {
                 sum = sum with { Files = sum.Files + 1, Bytes = sum.Bytes + asked.Length };

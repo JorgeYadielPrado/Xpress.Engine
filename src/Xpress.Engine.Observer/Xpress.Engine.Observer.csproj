@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Xpress.Engine.Explorer" />
     <InternalsVisibleTo Include="Xpress.Engine.Explorer.Tests" />
+    <InternalsVisibleTo Include="Xpress.Engine.Index" />
     <InternalsVisibleTo Include="Xpress.Engine.Observer.Tests" />
   </ItemGroup>
 </Project>

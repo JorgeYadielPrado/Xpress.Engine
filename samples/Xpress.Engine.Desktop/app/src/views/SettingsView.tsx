@@ -46,6 +46,19 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
   };
   const deletable = devices.filter(canDelete).length;
   const allDelete = devices.length > 0 && deletable === devices.length;
+  // «Mover»: se puede mover lo que hay en él. Mover borra el original: sin «Eliminar» no hay nada que elegir.
+  const [pendingMove, setPendingMove] = useState<Record<string, boolean>>({});
+  const canMove = (d: Device) => canDelete(d) && (pendingMove[d.id] ?? d.canMove);
+  const setCanMove = (list: Device[], value: boolean) => {
+    const free = list.filter(canDelete);
+    setPendingMove(p => ({ ...p, ...Object.fromEntries(free.map(d => [d.id, value])) }));
+    Promise.all(free.map(d => api.setDevice(d.id, { canMove: value }))).catch(e => {
+      setPendingMove(p => { const next = { ...p }; free.forEach(d => delete next[d.id]); return next; });
+      fail(e);
+    });
+  };
+  const movable = devices.filter(canMove).length;
+  const allMove = deletable > 0 && movable === deletable;
   const shown = devices.filter(visible).length;
   const all = devices.length > 0 && shown === devices.length;
 
@@ -74,9 +87,9 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
   return (
     <div className="page wide">
       <h2>Dispositivos</h2>
-      <p className="mute">Los visibles salen en Destinos y reciben copias. Un dispositivo oculto no se usa hasta que lo vuelvas a marcar; se recuerda al volver a conectarlo. «Eliminar» deja borrar desde el explorador de la app. «Indexar» hace que el explorador conozca ese dispositivo por adelantado; cuánto se indexa se elige por categoría en Configuración. Clic derecho para cambiar el tipo.</p>
+      <p className="mute">Los visibles salen en Destinos y reciben copias. Un dispositivo oculto no se usa hasta que lo vuelvas a marcar; se recuerda al volver a conectarlo. «Eliminar» deja borrar desde el explorador de la app. «Mover» deja mover lo que hay en él; sin marcar, solo se copia. «Indexar» hace que el explorador conozca ese dispositivo por adelantado; cuánto se indexa se elige por categoría en Configuración. Clic derecho para cambiar el tipo.</p>
       <table className="devtable">
-        <colgroup><col /><col className="c-check" /><col className="c-check" /><col className="c-index" /></colgroup>
+        <colgroup><col /><col className="c-check" /><col className="c-check" /><col className="c-check" /><col className="c-index" /></colgroup>
         <thead>
           <tr>
             <th>Dispositivo</th>
@@ -89,6 +102,12 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
               <span>Eliminar</span>
               <input type="checkbox" className="bigchk" checked={allDelete} ref={el => { if (el) el.indeterminate = deletable > 0 && !allDelete; }}
                 aria-label={allDelete ? 'No dejar eliminar en ninguno' : 'Dejar eliminar en todos'} onChange={() => setCanDelete(devices, !allDelete)} />
+            </th>
+            <th className="c vis" data-tip={allMove ? 'No dejar mover de ninguno' : 'Dejar mover de todos'} data-tip-end="">
+              <span>Mover</span>
+              <input type="checkbox" className="bigchk" checked={allMove} disabled={deletable === 0}
+                ref={el => { if (el) el.indeterminate = movable > 0 && !allMove; }}
+                aria-label={allMove ? 'No dejar mover de ninguno' : 'Dejar mover de todos'} onChange={() => setCanMove(devices, !allMove)} />
             </th>
             <th className="c vis" data-tip={allIndex ? 'No indexar ninguno' : 'Indexar todos (con la profundidad de su categoría)'} data-tip-end="">
               <span>Indexar</span>
@@ -122,6 +141,11 @@ export function SettingsView({ devices, fail }: { devices: Device[]; fail: (e: u
               <td className="c" onClick={e => { e.stopPropagation(); setCanDelete([d], !canDelete(d)); }}>
                 <input type="checkbox" className="bigchk" checked={canDelete(d)} aria-label={`Eliminar en ${d.name} desde el explorador`}
                   onClick={e => e.stopPropagation()} onChange={() => setCanDelete([d], !canDelete(d))} />
+              </td>
+              <td className="c" onClick={e => { e.stopPropagation(); setCanMove([d], !canMove(d)); }}
+                data-tip={canDelete(d) ? undefined : 'Mover borra el original: marca antes «Eliminar»'} data-tip-end="">
+                <input type="checkbox" className="bigchk" checked={canMove(d)} disabled={!canDelete(d)} aria-label={`Mover desde ${d.name}`}
+                  onClick={e => e.stopPropagation()} onChange={() => setCanMove([d], !canMove(d))} />
               </td>
               <td className="c" onClick={e => e.stopPropagation()} data-tip={indexTip(d)} data-tip-end="">
                 <input type="checkbox" className="bigchk" checked={indexing(d)} aria-label={`Indexar ${d.name}`}

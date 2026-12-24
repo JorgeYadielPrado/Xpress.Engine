@@ -74,21 +74,21 @@ internal sealed record StopTransfer(TransferId Id) : IEffect;
 /// <summary>A quién se le dice lo que se va leyendo de un fichero. Tras cada trozo: vuelve al momento.</summary>
 internal interface IReadWatch
 {
-    void Got(int bytes);
+    public void Got(int bytes);
 
     /// <summary>Se espera a los destinos, o ya no.</summary>
-    void Waits(bool waiting);
+    public void Waits(bool waiting);
 }
 
 /// <summary>A quién se le dice lo que se va escribiendo. Lo llaman muchos hilos, tras cada trozo: vuelve al momento.</summary>
 internal interface IWriteMeter
 {
     /// <param name="upTo">Lo escrito de ese fichero en este intento.</param>
-    void Wrote(TargetId target, TransferId transfer, int bytes, long upTo);
+    public void Wrote(TargetId target, TransferId transfer, int bytes, long upTo);
 
     /// <summary>
     /// Se le pide algo al dispositivo de un destino (un trozo, asegurar lo escrito): hasta que se suelta, se espera a que
     /// conteste. Un destino hace una cosa cada vez.
     /// </summary>
-    IDisposable Asks(TargetId target);
+    public IDisposable Asks(TargetId target);
 }

@@ -6,9 +6,9 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class HungDiskScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(40);
-    private static readonly TimeSpan Stall = TimeSpan.FromMilliseconds(250);
-    private static readonly CopyOptions Fast = new() { Retries = 1, RetryDelays = [TimeSpan.Zero] };
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(40);
+    private static readonly TimeSpan _stall = TimeSpan.FromMilliseconds(250);
+    private static readonly CopyOptions _fast = new() { Retries = 1, RetryDelays = [TimeSpan.Zero] };
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed class Hangs : IIoThrottle, IDeviceProbe
@@ -26,14 +26,22 @@ public sealed class HungDiskScenarios
 
         public Task BeforeWriteAsync(TargetId target, int size)
         {
-            if (target != Target) return Task.CompletedTask;
+            if (target != Target)
+            {
+                return Task.CompletedTask;
+            }
+
             Interlocked.Increment(ref _writes);
             return _answer.Task;
         }
 
         private void Ask(string root)
         {
-            if (root != DeadRoot) return;
+            if (root != DeadRoot)
+            {
+                return;
+            }
+
             Interlocked.Increment(ref _probes);
             _wake.Wait();
         }
@@ -47,7 +55,7 @@ public sealed class HungDiskScenarios
 
     private static CopyEngine Create(Hangs hangs, TimeSpan? backoff = null) => CopyEngine.Create(new EngineOptions
     {
-        StallTimeout = Stall,
+        StallTimeout = _stall,
         SharedChunk = 256 * 1024,
         Timings = new EngineTimings { DeviceProbeWindow = TimeSpan.FromMilliseconds(50), ProbeTimeout = TimeSpan.FromMilliseconds(200), ProbeBackoff = backoff ?? TimeSpan.FromSeconds(10), FreeSpaceInterval = TimeSpan.FromMilliseconds(200) },
     }, new EngineServices { Throttle = hangs, Devices = hangs });
@@ -63,7 +71,11 @@ public sealed class HungDiskScenarios
         using var src = new TempDir("src");
         using var bad = new TempDir("bad");
         using var good = new TempDir("good");
-        for (var i = 0; i < 60; i++) src.File($"Show/{i:00}.bin", size, seed: i);
+        for (var i = 0; i < 60; i++)
+        {
+            src.File($"Show/{i:00}.bin", size, seed: i);
+        }
+
         var hangs = new Hangs();
         await using var engine = Create(hangs);
         var hung = await engine.AddTargetAsync(bad.Path, new TargetConfig { Read = isolated ? ReadMode.Isolated : ReadMode.Shared });
@@ -71,7 +83,7 @@ public sealed class HungDiskScenarios
         hangs.Target = hung.Id;
         var show = Path.Combine(src.Path, "Show");
 
-        var result = await engine.Copy([show], [hung, fine], Fast).Completion.WaitAsync(Timeout, Ct);
+        var result = await engine.Copy([show], [hung, fine], _fast).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((60, 60), (result.Completed, result.Failed));
         Assertions.SameTree(show, Path.Combine(good.Path, "Show"));
         Assert.InRange(hangs.Writes, 1, 12);
@@ -90,11 +102,15 @@ public sealed class HungDiskScenarios
     {
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 12; i++) src.File($"Show/{i:00}.bin", 300_000, seed: i);
+        for (var i = 0; i < 12; i++)
+        {
+            src.File($"Show/{i:00}.bin", 300_000, seed: i);
+        }
+
         var hangs = new Now();
-        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = Stall, Timings = new EngineTimings { DeviceProbeWindow = TimeSpan.FromMilliseconds(50) } }, new EngineServices { Throttle = hangs });
+        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = _stall, Timings = new EngineTimings { DeviceProbeWindow = TimeSpan.FromMilliseconds(50) } }, new EngineServices { Throttle = hangs });
         var target = await engine.AddTargetAsync(dst.Path);
-        var result = await engine.Copy([Path.Combine(src.Path, "Show")], [target], new CopyOptions { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
+        var result = await engine.Copy([Path.Combine(src.Path, "Show")], [target], new CopyOptions { Retries = 0 }).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((6, 6), (result.Completed, result.Failed));
     }
 
@@ -112,14 +128,22 @@ public sealed class HungDiskScenarios
         using var dead = new TempDir("dead");
         using var src = new TempDir("src");
         using var dst = new TempDir("dst");
-        for (var i = 0; i < 6; i++) dead.File($"{i}.bin", 1_500_000, seed: i);
-        for (var i = 0; i < 6; i++) src.File($"b{i}.bin", 1_500_000, seed: 10 + i);
+        for (var i = 0; i < 6; i++)
+        {
+            dead.File($"{i}.bin", 1_500_000, seed: i);
+        }
+
+        for (var i = 0; i < 6; i++)
+        {
+            src.File($"b{i}.bin", 1_500_000, seed: 10 + i);
+        }
+
         var hangs = new Hangs { Source = dead.Path };
         await using var engine = Create(hangs);
         var target = await engine.AddTargetAsync(dst.Path);
-        var bad = await engine.Copy([dead.Path], [target], new CopyOptions { Retries = 0 }).Completion.WaitAsync(Timeout, Ct);
+        var bad = await engine.Copy([dead.Path], [target], new CopyOptions { Retries = 0 }).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(6, bad.Failed);
-        var good = await engine.Copy([src.Path], [target], Fast).Completion.WaitAsync(Timeout, Ct);
+        var good = await engine.Copy([src.Path], [target], _fast).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((6, 0), (good.Completed, good.Failed));
         hangs.Answer();
     }
@@ -132,8 +156,8 @@ public sealed class HungDiskScenarios
         using var dst = new TempDir("dst");
         var file = src.File("a.bin", 3_000_000);
         var fails = new HangsThenFails();
-        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = Stall, SharedChunk = 256 * 1024 }, new EngineServices { Throttle = fails });
-        var result = await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)], Fast).Completion.WaitAsync(Timeout, Ct);
+        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = _stall, SharedChunk = 256 * 1024 }, new EngineServices { Throttle = fails });
+        var result = await engine.Copy([file], [await engine.AddTargetAsync(dst.Path)], _fast).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(1, result.Completed);
         fails.Late.SetException(new IOException("ya no está"));
         await UntilAsync(async () => (await engine.SnapshotAsync()).RamInUse == 0, "suelta la RAM");
@@ -180,7 +204,7 @@ public sealed class HungDiskScenarios
         using var dst = new TempDir("dst");
         await using var engine = CopyEngine.Create(null, new EngineServices { Devices = new SlowRoom() });
         var target = await engine.AddTargetAsync(dst.Path);   // ya está preguntando cuánto queda
-        var result = await engine.Copy([src.File("a.bin", 2_000_000)], [target]).Completion.WaitAsync(Timeout, Ct);
+        var result = await engine.Copy([src.File("a.bin", 2_000_000)], [target]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((0, 1), (result.Completed, result.NoRoom));
     }
 
@@ -190,7 +214,11 @@ public sealed class HungDiskScenarios
         public bool IncludeFolder(string fullPath, FileAttributes attributes) => true;
         public bool IncludeFile(string fullPath, FileAttributes attributes, long length)
         {
-            if (fullPath.StartsWith(dead, StringComparison.Ordinal)) wake.Wait();
+            if (fullPath.StartsWith(dead, StringComparison.Ordinal))
+            {
+                wake.Wait();
+            }
+
             return true;
         }
     }
@@ -208,22 +236,22 @@ public sealed class HungDiskScenarios
         var after = src.File("despues.bin", 10_001);
         using var wake = new ManualResetEventSlim();
         var pieces = new HangingVolumes(dead.Path, wake);
-        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = Stall }, new EngineServices { Filter = pieces, Volumes = pieces });
+        await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = _stall }, new EngineServices { Filter = pieces, Volumes = pieces });
         var target = await engine.AddTargetAsync(dst.Path);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var first = engine.Copy([Path.Combine(dead.Path, "x"), Path.Combine(src.Path, "Bien"), Path.Combine(dead.Path, "y")], [target]);
         var second = engine.Copy([after], [target]);
 
-        var result = await first.Completion.WaitAsync(Timeout, Ct);
+        var result = await first.Completion.WaitAsync(_timeout, Ct);
         Assert.True((result.Completed, result.Failed) == (1, 2), $"{result}");
-        Assert.Equal(1, (await second.Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await second.Completion.WaitAsync(_timeout, Ct)).Completed);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
         wake.Set();
     }
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {what}");

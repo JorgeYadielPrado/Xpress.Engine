@@ -18,9 +18,15 @@ internal sealed class CopyGuard(CopyEngine engine)
             foreach (var target in (await engine.SnapshotAsync().ConfigureAwait(false)).Targets.Where(t => t.IsConnected))
             {
                 if (paths.FirstOrDefault(p => FilePath.IsIn(p, target.Root)) is { } over)
+                {
                     throw Texts.Error(m => new InvalidOperationException(m), TextKey.TargetInside, FilePath.Name(over));
+                }
+
                 List<string> inside = [.. paths.Where(p => FilePath.IsIn(target.Root, p)).Select(p => FilePath.Below(target.Root, p))];
-                if (inside.Count > 0) permit.Add(target.Root, await StartAsync(engine.Target(target.Id), inside, waitForOpen, cancel).ConfigureAwait(false));
+                if (inside.Count > 0)
+                {
+                    permit.Add(target.Root, await StartAsync(engine.Target(target.Id), inside, waitForOpen, cancel).ConfigureAwait(false));
+                }
             }
             return permit;
         }
@@ -33,7 +39,10 @@ internal sealed class CopyGuard(CopyEngine engine)
 
     private async Task<TargetChange> StartAsync(CopyTarget target, List<string> paths, bool waitForOpen, CancellationToken cancel)
     {
-        try { return await target.ChangeAsync(paths, waitForOpen, cancel).ConfigureAwait(false); }
+        try
+        {
+            return await target.ChangeAsync(paths, waitForOpen, cancel).ConfigureAwait(false);
+        }
         catch (InvalidOperationException e) when (e is not ObjectDisposedException) { throw new InvalidOperationException(engine.Describe(e), e); }
     }
 }
@@ -48,11 +57,17 @@ internal sealed class CopyPermit : IAsyncDisposable
     /// <summary>Se cambió de nombre o de carpeta: lo que el motor entregó ahí sigue contando en su ruta nueva, si es del mismo destino.</summary>
     public void Renamed(string from, string to)
     {
-        foreach (var (root, change) in _changes.Where(c => FilePath.IsIn(c.Root, from) && FilePath.IsIn(c.Root, to))) change.Renamed(FilePath.Below(root, from), FilePath.Below(root, to));
+        foreach (var (root, change) in _changes.Where(c => FilePath.IsIn(c.Root, from) && FilePath.IsIn(c.Root, to)))
+        {
+            change.Renamed(FilePath.Below(root, from), FilePath.Below(root, to));
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var (_, change) in _changes) await change.DisposeAsync().ConfigureAwait(false);
+        foreach (var (_, change) in _changes)
+        {
+            await change.DisposeAsync().ConfigureAwait(false);
+        }
     }
 }

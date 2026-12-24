@@ -8,14 +8,21 @@ namespace Xpress.Engine.Copy.Tests.Features;
 /// </summary>
 public sealed class TargetDoorTests
 {
-    private static readonly TargetId A = new(1), B = new(2);
-    private static readonly DeviceIdentity Usb = DeviceIdentity.Of(("SerialNumber", "AAA"), ("VolumeSerial", "1111"));
+    private static readonly TargetId _a = new(1), _b = new(2);
+    private static readonly DeviceIdentity _usb = DeviceIdentity.Of(("SerialNumber", "AAA"), ("VolumeSerial", "1111"));
 
     private static Target Entry(string root, bool connected, bool markerEver = false, bool marker = true, DeviceIdentity? identity = null)
     {
-        var target = new Target(A, Disks.At(root, identity), new TargetConfig { SessionMarker = marker }, Guid.NewGuid(), connected);
-        if (markerEver && connected) target.Mark.Placed();
-        else if (markerEver) target.Mark.WasThere();
+        var target = new Target(_a, Disks.At(root, identity), new TargetConfig { SessionMarker = marker }, Guid.NewGuid(), connected);
+        if (markerEver && connected)
+        {
+            target.Mark.Placed();
+        }
+        else if (markerEver)
+        {
+            target.Mark.WasThere();
+        }
+
         return target;
     }
 
@@ -27,16 +34,16 @@ public sealed class TargetDoorTests
     public void Its_marker_brings_a_disconnected_target_back_wherever_it_is()
     {
         var a = Entry("/old", connected: false, markerEver: true);
-        Assert.Equal(new Registration(Arrival.Back, A, ReconnectHow.Marker), Decide(new() { [A] = a }, "/new", a.Session));
+        Assert.Equal(new Registration(Arrival.Back, _a, ReconnectHow.Marker), Decide(new() { [_a] = a }, "/new", a.Session));
     }
 
     [Fact]
     public void A_connected_target_with_its_marker_elsewhere_is_not_moved_the_newcomer_is_a_twin()
     {
         var a = Entry("/old", connected: true, markerEver: true);
-        var decision = Decide(new() { [A] = a }, "/new", a.Session);
+        var decision = Decide(new() { [_a] = a }, "/new", a.Session);
         Assert.Equal(Arrival.New, decision.Arrival);
-        Assert.Equal(A, decision.Twin);
+        Assert.Equal(_a, decision.Twin);
         Assert.Null(decision.Adopt);
     }
 
@@ -44,37 +51,37 @@ public sealed class TargetDoorTests
     public void In_its_own_root_a_marked_target_is_the_same_only_with_its_marker()
     {
         var a = Entry("/usb", connected: true, markerEver: true);
-        Assert.Equal(Arrival.Same, Decide(new() { [A] = a }, "/usb", a.Session).Arrival);
-        var other = Decide(new() { [A] = a }, "/usb", marker: null);
+        Assert.Equal(Arrival.Same, Decide(new() { [_a] = a }, "/usb", a.Session).Arrival);
+        var other = Decide(new() { [_a] = a }, "/usb", marker: null);
         Assert.Equal(Arrival.New, other.Arrival);
-        Assert.Equal(A, other.Displaced);
+        Assert.Equal(_a, other.Displaced);
     }
 
     [Fact]
     public void In_its_own_root_an_unmarked_target_is_judged_by_its_identity()
     {
-        var a = Entry("/usb", connected: true, marker: false, identity: Usb);
-        Assert.Equal(Arrival.Same, Decide(new() { [A] = a }, "/usb", identity: Usb).Arrival);
-        Assert.Equal(Arrival.Same, Decide(new() { [A] = a }, "/usb").Arrival);   // sin datos, no hay con qué dudar
-        Assert.Equal(A, Decide(new() { [A] = a }, "/usb", identity: DeviceIdentity.Of(("SerialNumber", "BBB"))).Displaced);
+        var a = Entry("/usb", connected: true, marker: false, identity: _usb);
+        Assert.Equal(Arrival.Same, Decide(new() { [_a] = a }, "/usb", identity: _usb).Arrival);
+        Assert.Equal(Arrival.Same, Decide(new() { [_a] = a }, "/usb").Arrival);   // sin datos, no hay con qué dudar
+        Assert.Equal(_a, Decide(new() { [_a] = a }, "/usb", identity: DeviceIdentity.Of(("SerialNumber", "BBB"))).Displaced);
     }
 
     [Fact]
     public void Without_marker_identity_and_files_bring_back_one_that_never_had_a_marker()
     {
-        var a = Entry("/old", connected: false, marker: false, identity: Usb);
-        var back = Decide(new() { [A] = a }, "/new", identity: DeviceIdentity.Of(("VolumeSerial", "1111")), evidenced: A);
-        Assert.Equal(new Registration(Arrival.Back, A, ReconnectHow.Identity), back);
+        var a = Entry("/old", connected: false, marker: false, identity: _usb);
+        var back = Decide(new() { [_a] = a }, "/new", identity: DeviceIdentity.Of(("VolumeSerial", "1111")), evidenced: _a);
+        Assert.Equal(new Registration(Arrival.Back, _a, ReconnectHow.Identity), back);
         // Sin sus ficheros, o con una clave común distinta: nuevo.
-        Assert.Equal(Arrival.New, Decide(new() { [A] = a }, "/new", identity: Usb).Arrival);
-        Assert.Equal(Arrival.New, Decide(new() { [A] = a }, "/new", identity: DeviceIdentity.Of(("SerialNumber", "AAA"), ("VolumeSerial", "2222")), evidenced: A).Arrival);
+        Assert.Equal(Arrival.New, Decide(new() { [_a] = a }, "/new", identity: _usb).Arrival);
+        Assert.Equal(Arrival.New, Decide(new() { [_a] = a }, "/new", identity: DeviceIdentity.Of(("SerialNumber", "AAA"), ("VolumeSerial", "2222")), evidenced: _a).Arrival);
     }
 
     [Fact]
     public void A_session_that_had_its_marker_is_never_recognised_without_it()
     {
-        var a = Entry("/old", connected: false, markerEver: true, identity: Usb);
-        Assert.Equal(Arrival.New, Decide(new() { [A] = a }, "/new", identity: Usb, evidenced: A).Arrival);
+        var a = Entry("/old", connected: false, markerEver: true, identity: _usb);
+        Assert.Equal(Arrival.New, Decide(new() { [_a] = a }, "/new", identity: _usb, evidenced: _a).Arrival);
     }
 
     [Fact]
@@ -82,12 +89,12 @@ public sealed class TargetDoorTests
     {
         var targets = new Dictionary<TargetId, Target>
         {
-            [A] = Entry("/a", connected: false, marker: false, identity: Usb),
-            [B] = Entry("/b", connected: false, marker: false, identity: Usb),
+            [_a] = Entry("/a", connected: false, marker: false, identity: _usb),
+            [_b] = Entry("/b", connected: false, marker: false, identity: _usb),
         };
-        var decision = Decide(targets, "/new", identity: Usb, evidenced: [A, B]);
+        var decision = Decide(targets, "/new", identity: _usb, evidenced: [_a, _b]);
         Assert.Equal(Arrival.New, decision.Arrival);
-        Assert.Equal([A, B], decision.Candidates);
+        Assert.Equal([_a, _b], decision.Candidates);
     }
 
     [Fact]
@@ -100,36 +107,44 @@ public sealed class TargetDoorTests
 
     // ───────── los que ya están ─────────
 
-    private static readonly Guid Session = Guid.NewGuid();
+    private static readonly Guid _session = Guid.NewGuid();
 
-    private static TargetSeen There(Guid? marker, bool read = true, bool evidence = false) => new(A, RootAnswer.There, read, marker, evidence);
+    private static TargetSeen There(Guid? marker, bool read = true, bool evidence = false) => new(_a, RootAnswer.There, read, marker, evidence);
 
-    private static readonly TargetSeen Gone = new(A, RootAnswer.Gone, false, null, false);
-    private static readonly TargetSeen Unknown = new(A, RootAnswer.Unknown, false, null, false);
+    private static readonly TargetSeen _gone = new(_a, RootAnswer.Gone, false, null, false);
+    private static readonly TargetSeen _unknown = new(_a, RootAnswer.Unknown, false, null, false);
 
     private static Verdict Connected(TargetSeen seen, bool markerOnDisk = true, int missing = 0)
     {
-        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Session);
-        if (markerOnDisk) target.Mark.Placed();
+        var target = new Target(_a, Disks.At("/usb"), new TargetConfig(), _session);
+        if (markerOnDisk)
+        {
+            target.Mark.Placed();
+        }
+
         target.Mark.Missing = missing;
         return TargetDoor.Judge(target, seen);
     }
 
     private static Verdict Away(TargetSeen seen, bool markerEver = true)
     {
-        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Session, connected: false);
-        if (markerEver) target.Mark.WasThere();
+        var target = new Target(_a, Disks.At("/usb"), new TargetConfig(), _session, connected: false);
+        if (markerEver)
+        {
+            target.Mark.WasThere();
+        }
+
         return TargetDoor.Judge(target, seen);
     }
 
     [Fact]
-    public void A_connected_target_whose_root_is_gone_is_disconnected() => Assert.Equal(Verdict.Disconnect, Connected(Gone));
+    public void A_connected_target_whose_root_is_gone_is_disconnected() => Assert.Equal(Verdict.Disconnect, Connected(_gone));
 
     [Fact]
     public void A_probe_that_does_not_answer_changes_nothing()
     {
-        Assert.Equal(Verdict.Keep, Connected(Unknown));
-        Assert.Equal(Verdict.Keep, Away(Unknown));
+        Assert.Equal(Verdict.Keep, Connected(_unknown));
+        Assert.Equal(Verdict.Keep, Away(_unknown));
     }
 
     [Fact]
@@ -146,7 +161,7 @@ public sealed class TargetDoorTests
     public void A_busy_device_that_does_not_let_read_its_marker_is_kept()
     {
         Assert.Equal(Verdict.Keep, Connected(There(null, read: false), missing: 5));
-        var target = new Target(A, Disks.At("/usb"), new TargetConfig(), Session);
+        var target = new Target(_a, Disks.At("/usb"), new TargetConfig(), _session);
         target.Mark.Placed();
         Assert.Equal(0, TargetDoor.Missing(target, There(null, read: false)));
         Assert.Equal(1, TargetDoor.Missing(target, There(null)));
@@ -157,7 +172,7 @@ public sealed class TargetDoorTests
         Assert.Equal(Verdict.Keep, Connected(There(Guid.NewGuid()), markerOnDisk: false));
 
     [Fact]
-    public void It_comes_back_by_its_marker() => Assert.Equal(Verdict.BackByMarker, Away(There(Session)));
+    public void It_comes_back_by_its_marker() => Assert.Equal(Verdict.BackByMarker, Away(There(_session)));
 
     [Fact]
     public void Another_marker_or_no_marker_after_having_one_never_comes_back()
@@ -179,13 +194,13 @@ public sealed class TargetDoorTests
     public void A_device_that_leaves_and_comes_back_elsewhere_is_the_same_target()
     {
         var targets = new TargetRegistry();
-        var usb = targets.Add(Disks.At("/usb", Usb), new TargetConfig(), Session);
+        var usb = targets.Add(Disks.At("/usb", _usb), new TargetConfig(), _session);
         usb.Mark.Placed();
         usb.Proof.Add("Show/e1.mkv", 10);
         usb.Leave();
         Assert.Equal(("/usb", false), (targets.RootOf(usb.Id), targets.IsConnected(usb.Id)));
         usb.ComeBack("/otro");
         Assert.Same(usb, Assert.Single(targets.All).Value);
-        Assert.Equal(("/otro", true, Session, 1), (targets.RootOf(usb.Id), targets.IsConnected(usb.Id), usb.Session, usb.Proof.Files.Count));
+        Assert.Equal(("/otro", true, _session, 1), (targets.RootOf(usb.Id), targets.IsConnected(usb.Id), usb.Session, usb.Proof.Files.Count));
     }
 }

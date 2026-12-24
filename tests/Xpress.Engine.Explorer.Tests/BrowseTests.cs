@@ -8,13 +8,17 @@ namespace Xpress.Engine.Explorer.Tests;
 /// <summary>Ver y buscar.</summary>
 public sealed class BrowseTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static string In(params string[] parts) => Path.Combine(parts);
 
     private static string Show(TempDir src)
     {
-        foreach (var (name, i) in new[] { "e1.bin", "e2.bin", "e10.bin" }.Select((n, i) => (n, i))) src.File($"Show/{name}", 50_000 + i, seed: i);
+        foreach (var (name, i) in new[] { "e1.bin", "e2.bin", "e10.bin" }.Select((n, i) => (n, i)))
+        {
+            src.File($"Show/{name}", 50_000 + i, seed: i);
+        }
+
         src.File("Show/Extra/Canción.bin", 7_000, seed: 9);
         return In(src.Path, "Show");
     }
@@ -28,7 +32,7 @@ public sealed class BrowseTests
         dst.File("Otra/x.bin", 1_000);
         dst.File("suelto.txt", 10);
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-        await (await explorer.ThrowAsync(Show(src), 4)).WaitAsync(Timeout, Ct);
+        await (await explorer.ThrowAsync(Show(src), 4)).WaitAsync(_timeout, Ct);
 
         Assert.Equal([new("Otra", true, 0, "None"), new("Show", true, 0, "None"), new("suelto.txt", false, 10, "None")], await explorer.BrowseAsync());
         Assert.Equal([
@@ -55,7 +59,7 @@ public sealed class BrowseTests
         Assert.Equal([In("Show", "Extra", "Canción.bin")], (await explorer.SearchAsync("cancion")).Rows.Select(r => r.Path));
 
         explorer.Resume();
-        await done.WaitAsync(Timeout, Ct);
+        await done.WaitAsync(_timeout, Ct);
         Assert.All((await explorer.BrowseAsync("Show")).Skip(1), r => Assert.Equal("Delivered", r.State));
     }
 
@@ -83,7 +87,11 @@ public sealed class BrowseTests
     public async Task Searching_takes_every_word_without_case_or_accents()
     {
         using var dst = new TempDir("dst");
-        foreach (var name in new[] { "Fotos/Mamá en la Playa.jpg", "Fotos/playa.png", "Fotos/2024/PLAYA_mama 2.jpg", "Otra/mama playa.txt", "Mama/Playa/x.txt" }) dst.File(name, 10);
+        foreach (var name in new[] { "Fotos/Mamá en la Playa.jpg", "Fotos/playa.png", "Fotos/2024/PLAYA_mama 2.jpg", "Otra/mama playa.txt", "Mama/Playa/x.txt" })
+        {
+            dst.File(name, 10);
+        }
+
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
 
         var (rows, truncated) = await explorer.SearchAsync("playa MAMÁ", "Fotos");
@@ -106,7 +114,11 @@ public sealed class BrowseTests
         disk.File("c.avi", 20);
         disk.File("Z/x", 1);
         disk.Hidden(".oculto", 5);
-        foreach (var (name, day) in new[] { ("b.txt", 1), ("a.zip", 3), ("c.avi", 2) }) File.SetLastWriteTimeUtc(In(disk.Path, name), new DateTime(2020, 1, day, 0, 0, 0, DateTimeKind.Utc));
+        foreach (var (name, day) in new[] { ("b.txt", 1), ("a.zip", 3), ("c.avi", 2) })
+        {
+            File.SetLastWriteTimeUtc(In(disk.Path, name), new DateTime(2020, 1, day, 0, 0, 0, DateTimeKind.Utc));
+        }
+
         await using var engine = CopyEngine.Create();
         var explorer = new FileExplorer(engine);
         async Task<string> Names(ViewOptions options) => string.Join(' ', (await explorer.ListAsync(disk.Path, options)).Entries.Select(e => e.Name));
@@ -132,16 +144,23 @@ public sealed class BrowseTests
         var (a, b) = (Directory.CreateDirectory(In(disk.Path, "Discos", "A")).FullName, Directory.CreateDirectory(In(disk.Path, "Discos", "B")).FullName);
         await using var engine = CopyEngine.Create();
         CopyTarget[] targets = [await engine.AddTargetAsync(a), await engine.AddTargetAsync(b)];
-        foreach (var t in targets) t.Pause();
+        foreach (var t in targets)
+        {
+            t.Pause();
+        }
+
         var job = engine.Copy([Show(src)], targets);
-        while (await targets[0].WorkCountAsync() + await targets[1].WorkCountAsync() < 8) await Task.Delay(10, Ct);
+        while (await targets[0].WorkCountAsync() + await targets[1].WorkCountAsync() < 8)
+        {
+            await Task.Delay(10, Ct);
+        }
 
         var explorer = new FileExplorer(engine);
         Assert.Equal([("A", 4), ("B", 4)], (await explorer.ListAsync(In(disk.Path, "Discos"))).Entries.Select(e => (e.Name, e.Pending)));
         Assert.Equal([("Discos", 8)], (await explorer.ListAsync(disk.Path)).Entries.Select(e => (e.Name, e.Pending)));
         Assert.Equal(2, (await explorer.SearchAsync("e10", disk.Path, cancel: Ct)).Entries.Count);
         job.Cancel();
-        await job.Completion.WaitAsync(Timeout, Ct);
+        await job.Completion.WaitAsync(_timeout, Ct);
         Assert.All((await explorer.ListAsync(disk.Path)).Entries, e => Assert.Equal(0, e.Pending));
     }
 
@@ -217,13 +236,23 @@ public sealed class BrowseTests
         Panel[] panels = [explorer.OpenPanel(In(root, "a")), explorer.OpenPanel(In(root, "b"))];
         disk.Answer.Reset();
         for (var i = 0; i < 3; i++)
-            foreach (var panel in panels) await Assert.ThrowsAsync<NoAnswerException>(() => panel.RefreshAsync().WaitAsync(Timeout, Ct));
+        {
+            foreach (var panel in panels)
+            {
+                await Assert.ThrowsAsync<NoAnswerException>(() => panel.RefreshAsync().WaitAsync(_timeout, Ct));
+            }
+        }
+
         Assert.Equal(1, disk.Asked);
 
         disk.Answer.Set();
         for (var i = 0; ; i++)
         {
-            try { Assert.Empty((await panels[1].RefreshAsync()).Entries); break; }
+            try
+            {
+                Assert.Empty((await panels[1].RefreshAsync()).Entries);
+                break;
+            }
             catch (IOException) when (i < 100) { await Task.Delay(20, Ct); }
         }
         disk.Here = false;

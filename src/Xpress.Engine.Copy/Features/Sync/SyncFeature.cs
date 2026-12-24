@@ -1,8 +1,6 @@
 using Xpress.Engine.Copy.Core;
-using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Jobs;
 using Xpress.Engine.Copy.Features.Planning;
-using Xpress.Engine.Copy.Features.Targets;
 using Xpress.Engine.Copy.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Features.Sync;
@@ -25,7 +23,13 @@ internal sealed class SyncFeature(ITargetPlaces places, ITargetWork work)
         routes.Fact<JobCancelled>((f, turn) =>
         {
             _cancelled.Add(f.Job);
-            foreach (var (scan, plan) in _running) if (plan.Job == f.Job) turn.Run(new StopSync(scan));
+            foreach (var (scan, plan) in _running)
+            {
+                if (plan.Job == f.Job)
+                {
+                    turn.Run(new StopSync(scan));
+                }
+            }
         });
         routes.Fact<JobEnded>((f, _) => _cancelled.Remove(f.Id));
     }
@@ -45,8 +49,14 @@ internal sealed class SyncFeature(ITargetPlaces places, ITargetWork work)
         var requests = new List<SyncRequest>();
         foreach (var view in Views(order.Scopes.Keys))
         {
-            if (SyncRules.Refuses(order, view) is { } why) turn.Publish(new TargetSynced(plan.Job, view.Root, new SyncOutcome(view.Target, [], [], [], why)));
-            else requests.Add(SyncRules.RequestFor(order, view, plan.Files));
+            if (SyncRules.Refuses(order, view) is { } why)
+            {
+                turn.Publish(new TargetSynced(plan.Job, view.Root, new SyncOutcome(view.Target, [], [], [], why)));
+            }
+            else
+            {
+                requests.Add(SyncRules.RequestFor(order, view, plan.Files));
+            }
         }
         _running[plan.Scan] = plan;
         turn.Run(new SyncTargets(plan.Scan, requests));
@@ -54,7 +64,11 @@ internal sealed class SyncFeature(ITargetPlaces places, ITargetWork work)
 
     private void OnSynced(TargetsSynced synced, Turn turn)
     {
-        if (!_running.Remove(synced.Scan, out var plan)) return;
+        if (!_running.Remove(synced.Scan, out var plan))
+        {
+            return;
+        }
+
         var files = new List<PlannedFile>();
         foreach (var outcome in synced.Outcomes)
         {

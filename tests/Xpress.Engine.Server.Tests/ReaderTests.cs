@@ -16,7 +16,11 @@ public sealed class ReaderTests
         await server.PostAsync($"copy/targets/{target}/pause");
         await server.PostAsync("copy/copies", new { paths = new[] { src.File("a.bin", 10), src.File("b.bin", 20) }, targets = new[] { target } });
         JsonNode? reader;
-        while ((reader = await SeenAsync(server)) is null) await Task.Delay(10, TestContext.Current.CancellationToken);
+        while ((reader = await SeenAsync(server)) is null)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         var path = $"copy/readers/{(string)reader["id"]!}";
 
         await server.PostAsync($"{path}/pause");

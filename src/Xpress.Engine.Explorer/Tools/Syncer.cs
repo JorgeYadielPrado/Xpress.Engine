@@ -14,7 +14,7 @@ internal sealed class Syncer(Deleter deleter, Paster paster)
     {
         deleter.CheckTrash(toTrash);
         List<string> gone = [.. PathsOf(SyncAction.DeleteLeft, d => d.Left), .. PathsOf(SyncAction.DeleteRight, d => d.Right)];
-        IReadOnlyList<string> deletes = gone.Count > 0 ? deleter.Check(gone) : [];
+        var deletes = gone.Count > 0 ? deleter.Check(gone) : [];
         var copies = Copies(SyncAction.CopyToRight, d => d.Left, comparison.Right).Concat(Copies(SyncAction.CopyToLeft, d => d.Right, comparison.Left)).ToList();
         return new Operation(OperationKind.Sync, [comparison.Left, comparison.Right], async (tally, cancel) =>
         {
@@ -22,7 +22,10 @@ internal sealed class Syncer(Deleter deleter, Paster paster)
             // Primero se borra: lo que llega puede necesitar ese sitio.
             await deleter.DeleteAsync(deletes, new DeleteOptions { ToTrash = toTrash }, tally, cancel).ConfigureAwait(false);
             cancel.ThrowIfCancellationRequested();
-            if (copies.Count > 0) await paster.CopyEachAsync(copies, new PasteOptions { Existing = Existing.Replace }, tally, cancel).ConfigureAwait(false);
+            if (copies.Count > 0)
+            {
+                await paster.CopyEachAsync(copies, new PasteOptions { Existing = Existing.Replace }, tally, cancel).ConfigureAwait(false);
+            }
         });
 
         IEnumerable<string> PathsOf(SyncAction action, Func<Difference, Entry?> side) => steps.Where(s => s.Action == action)

@@ -15,8 +15,16 @@ internal sealed class CancelOperation : IEndpoint
     private static async Task<Result> HandleAsync(long id, RunningOperations operations)
     {
         var found = operations.Find(id);
-        if (!found.Ok) return found.Error;
-        if (found.Data.Work.State == OperationState.Done) operations.Forget(id);
+        if (!found.Ok)
+        {
+            return found.Error;
+        }
+
+        if (found.Data.Work.State == OperationState.Done)
+        {
+            operations.Forget(id);
+        }
+
         found.Data.Work.Cancel();
         await found.Data.Work.Completion;
         return Result.Done;

@@ -27,7 +27,10 @@ internal sealed record PipelineContext(
     /// </summary>
     public void Note(Exception e)
     {
-        if (!AttemptErrors.IsExpected(e)) Chains.Track(Task.FromException(e));
+        if (!AttemptErrors.IsExpected(e))
+        {
+            Chains.Track(Task.FromException(e));
+        }
     }
 
     public Task BeforeReadAsync(string path, int size) => Throttle?.BeforeReadAsync(path, size) ?? Task.CompletedTask;

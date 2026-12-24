@@ -14,7 +14,7 @@ internal sealed class MemoryFeature(MemoryProfile created)
     /// <summary>Cada cuánto se mira la RAM libre del sistema.</summary>
     internal static readonly TimeSpan SampleEvery = TimeSpan.FromSeconds(1);
 
-    private static readonly object SampleKey = new();
+    private static readonly object _sampleKey = new();
 
     private readonly long _ceiling = created.SharedRam;
     private MemoryProfile _current = created;
@@ -29,7 +29,7 @@ internal sealed class MemoryFeature(MemoryProfile created)
         {
             _free = read.Bytes;
             turn.Publish(new FreeRamChanged(read.Bytes));
-            turn.After(SampleEvery, new SampleFreeRam(), SampleKey);
+            turn.After(SampleEvery, new SampleFreeRam(), _sampleKey);
         });
         routes.Fact<PhotoTaken>((f, _) => f.Draft.SystemFreeRam = _free);
     }

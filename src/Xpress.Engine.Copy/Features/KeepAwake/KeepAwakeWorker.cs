@@ -20,6 +20,9 @@ internal sealed class KeepAwakeWorker(BackgroundWork work, IKeepAwake system, La
         var held = _held;
         _held = null;
         held?.Dispose();
-        if (on) _held = system.Start(Texts.Format(TextKey.KeepAwakeReason, language.Current));
+        if (on)
+        {
+            _held = system.Start(Texts.Format(TextKey.KeepAwakeReason, language.Current));
+        }
     }
 }

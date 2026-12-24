@@ -15,7 +15,7 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Cuántas veces más rápido que la copia real debe ir el coordinador, como mínimo.</summary>
-    private const double RequiredHeadroom = 10;
+    private const double _requiredHeadroom = 10;
 
     private sealed record Start(long Id, int Target) : ICommand;
     private sealed record Finish(long Id) : ICommand;
@@ -47,7 +47,11 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
         });
         routes.Command<Finish>((c, turn) =>
         {
-            if (!running.Remove(c.Id, out var target)) return;
+            if (!running.Remove(c.Id, out var target))
+            {
+                return;
+            }
+
             turn.Publish(new Ended(c.Id, target, 4096));
         });
         routes.Fact<Started>((f, _) => { workList.Add(f.Id); openByJob[1]++; idleTargets.Remove(f.Target); });
@@ -55,7 +59,7 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
         routes.Fact<Ended>((_, _) => openByJob[1]--);
         routes.Fact<Ended>((f, _) => workList.Remove(f.Id));
         routes.Fact<Ended>((f, _) => moveLedger[f.Id] = moveLedger.GetValueOrDefault(f.Id) + 1);
-        routes.Fact<Ended>((f, _) => { if (openByJob[1] == 0) idleTargets.Add(f.Target); });
+        routes.Fact<Ended>((f, _) => { if (openByJob[1] == 0) { idleTargets.Add(f.Target); } });
         routes.Observe<Started>(hub.Publish);
         routes.Observe<Ended>(hub.Publish);
         routes.Request<Snapshot, (int, long)>((_, _) => (running.Count, delivered));
@@ -71,8 +75,8 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
 
         output.WriteLine($"Copia real, pequeños a 3 destinos: {copyRate:N0} transferencias/s");
         output.WriteLine($"Coordinador, ciclo completo por transferencia: {coordinatorRate:N0} transferencias/s");
-        output.WriteLine($"Holgura: {headroom:N1}x (mínimo {RequiredHeadroom}x)");
-        Assert.True(headroom >= RequiredHeadroom, $"Holgura {headroom:N1}x < {RequiredHeadroom}x.");
+        output.WriteLine($"Holgura: {headroom:N1}x (mínimo {_requiredHeadroom}x)");
+        Assert.True(headroom >= _requiredHeadroom, $"Holgura {headroom:N1}x < {_requiredHeadroom}x.");
     }
 
     /// <summary>Transferencias por segundo del coordinador: 50.000 ficheros a 3 destinos, desde 4 hilos.</summary>
@@ -94,7 +98,10 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
                 coordinator.Post(new Start(i, (int)(i % targets)));
                 coordinator.Post(new Finish(i));
                 // La UI pide la foto de vez en cuando mientras se copia.
-                if (i % 5_000 == 0) await coordinator.AskAsync(new Snapshot());
+                if (i % 5_000 == 0)
+                {
+                    await coordinator.AskAsync(new Snapshot());
+                }
             }
         }, Ct)));
         var (running, delivered) = await coordinator.AskAsync(new Snapshot());
@@ -116,7 +123,10 @@ public sealed class CoordinatorGateTests(ITestOutputHelper output)
         using var a = new TempDir("a");
         using var b = new TempDir("b");
         using var c = new TempDir("c");
-        for (var i = 0; i < files; i++) src.File($"Fotos/{i / 100:000}/IMG_{i:0000}.jpg", 4096, seed: i);
+        for (var i = 0; i < files; i++)
+        {
+            src.File($"Fotos/{i / 100:000}/IMG_{i:0000}.jpg", 4096, seed: i);
+        }
 
         await using var engine = CopyEngine.Create();
         CopyTarget[] targets = [await engine.AddTargetAsync(a.Path), await engine.AddTargetAsync(b.Path), await engine.AddTargetAsync(c.Path)];

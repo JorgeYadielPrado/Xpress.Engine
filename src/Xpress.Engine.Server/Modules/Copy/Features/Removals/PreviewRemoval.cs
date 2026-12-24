@@ -1,8 +1,8 @@
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Modules.Copy.Shared.Drops;
 using Xpress.Engine.Server.Modules.Copy.Shared.Operations;
-using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -26,7 +26,11 @@ internal sealed class PreviewRemoval : IEndpoint
     private static async Task<Result<List<Plan>>> HandleAsync(CopyRequest request, FileExplorer explorer, TargetFinder targets, DropRules rules, SeenDevices devices, CancellationToken cancel)
     {
         var from = await targets.FindAsync(request.Targets);
-        if (!from.Ok) return from.Error;
+        if (!from.Ok)
+        {
+            return from.Error;
+        }
+
         var plans = await explorer.PlanRemovalAsync(request.Paths, from.Data, await rules.OptionsAsync(request), cancel);
         return plans.Select(p => new Plan(p.Target.Value, p.Files.Count, p.Bytes, [.. p.Different.Select(d => d.Path)], p.Missing, p.InWork.Count, Failure.Of(p.Unread),
             p.Problem ?? devices.RefusesDelete([p.Root])?.Message)).ToList();

@@ -33,7 +33,7 @@ internal static partial class SourceRules
     /// Justo: la entrada del motor creció de 96 a 296 líneas sin que saltara nada. Si no cabe, lo nuevo va en su pieza; esto no
     /// se sube.
     /// </summary>
-    public const int MaxFacadeLines = 220;
+    public const int MaxFacadeLines = 180;
 
     /// <summary>Ficheros que pueden usar <c>lock</c>, con su porqué. Todo lo demás es del coordinador.</summary>
     public static readonly IReadOnlyDictionary<string, string> LockAllowed = new Dictionary<string, string>
@@ -59,22 +59,22 @@ internal static partial class SourceRules
     /// Los únicos que miran en qué sistema corre el motor: quien lo monta y la comparación de rutas, que no cambia ni
     /// toca el disco.
     /// </summary>
-    private static readonly string[] PlatformReaders = ["Composition.cs", "Contract/Paths.cs"];
+    private static readonly string[] _platformReaders = ["Composition.cs", "Contract/Paths.cs"];
 
     /// <summary>
     /// Los únicos que abren ficheros fuera de <c>Devices/</c> y <c>Platforms/</c>: los que guardan lo del propio motor. Un
     /// aparato, como origen o como destino, solo se toca por <c>IDevice</c>.
     /// </summary>
-    private static readonly string[] OwnFiles = ["Features/History/FileHistorySink.cs", "Contract/History.cs", "Contract/SavedSession.cs"];
+    private static readonly string[] _ownFiles = ["Features/History/FileHistorySink.cs", "Contract/History.cs", "Contract/SavedSession.cs"];
 
     [GeneratedRegex(@"(?<![\w.])(File|Directory)\.|\bnew (FileInfo|DirectoryInfo)\(")]
     private static partial Regex TouchesADisk();
 
-    private static readonly string[] ForbiddenInRules =
+    private static readonly string[] _forbiddenInRules =
         ["await ", "async ", "lock (", "Task", "System.IO", "File.", "Directory.", "Thread", "TimeProvider", "GetUtcNow", "Channel"];
 
     /// <summary>Lo que solo puede aparecer en <c>Platforms/</c>: preguntar el sistema o llamar a sus API nativas.</summary>
-    private static readonly string[] PlatformOnly = ["OperatingSystem.Is", "DllImport", "LibraryImport", "Marshal."];
+    private static readonly string[] _platformOnly = ["OperatingSystem.Is", "DllImport", "LibraryImport", "Marshal."];
 
     public static IEnumerable<string> Check(IReadOnlyList<SourceFile> files)
     {
@@ -82,36 +82,68 @@ internal static partial class SourceRules
         {
             var code = Code(file.Text);
             if (!file.Path.StartsWith("Platforms/", StringComparison.Ordinal))
-                foreach (var token in PlatformOnly.Where(t => code.Contains(t, StringComparison.Ordinal)))
+            {
+                foreach (var token in _platformOnly.Where(t => code.Contains(t, StringComparison.Ordinal)))
+                {
                     yield return $"{file.Path}: usa '{token}'; lo de un sistema va en Platforms/<Sistema>/.";
-            if (code.Contains("Platform.Current", StringComparison.Ordinal) && !PlatformReaders.Contains(file.Path))
-                yield return $"{file.Path}: coge 'Platform.Current'; lo del sistema se recibe por el constructor.";
-            if (!file.Path.StartsWith("Devices/", StringComparison.Ordinal) && !file.Path.StartsWith("Platforms/", StringComparison.Ordinal)
-                && !OwnFiles.Contains(file.Path) && TouchesADisk().Match(code) is { Success: true } touch)
-                yield return $"{file.Path}: usa '{touch.Value}'; un aparato solo se toca por IDevice.";
-            if (Partial().IsMatch(code)) yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
+                }
+            }
 
-            var lines = file.Text.Split('\n').Length;
+            if (code.Contains("Platform.Current", StringComparison.Ordinal) && !_platformReaders.Contains(file.Path))
+            {
+                yield return $"{file.Path}: coge 'Platform.Current'; lo del sistema se recibe por el constructor.";
+            }
+
+            if (!file.Path.StartsWith("Devices/", StringComparison.Ordinal) && !file.Path.StartsWith("Platforms/", StringComparison.Ordinal)
+                && !_ownFiles.Contains(file.Path) && TouchesADisk().Match(code) is { Success: true } touch)
+            {
+                yield return $"{file.Path}: usa '{touch.Value}'; un aparato solo se toca por IDevice.";
+            }
+
+            if (Partial().IsMatch(code))
+            {
+                yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
+            }
+
+            // Solo las que dicen algo: una llave sola o una línea en blanco no hacen más largo un fichero.
+            var lines = file.Text.Split('\n').Count(line => line.Trim() is not ("" or "{" or "}"));
             // Lo que ve quien usa el motor solo valida y pide: si crece, es que se le está metiendo lógica.
             var max = file.Path is "CopyEngine.cs" || file.Path.StartsWith("Api/", StringComparison.Ordinal) ? MaxFacadeLines : MaxLines;
-            if (lines > max) yield return $"{file.Path}: {lines} líneas (máximo {max}).";
+            if (lines > max)
+            {
+                yield return $"{file.Path}: {lines} líneas (máximo {max}).";
+            }
 
             if (code.Contains("lock (", StringComparison.Ordinal) && !LockAllowed.ContainsKey(file.Path))
+            {
                 yield return $"{file.Path}: usa 'lock'; el estado es del coordinador (si es una pieza hoja, va en LockAllowed con su porqué).";
+            }
 
             if (file.IsRules)
-                foreach (var token in ForbiddenInRules.Where(t => code.Contains(t, StringComparison.Ordinal)))
+            {
+                foreach (var token in _forbiddenInRules.Where(t => code.Contains(t, StringComparison.Ordinal)))
+                {
                     yield return $"{file.Path}: las reglas son puras y usan '{token.Trim()}'.";
+                }
+            }
         }
 
         foreach (var file in files.Where(f => f.Feature is not null))
+        {
             foreach (var (fact, owners) in Owners)
+            {
                 if (!owners.Contains(file.Feature) && Regex.IsMatch(Code(file.Text), $@"\b(Fact|Observe|On)<{fact}>"))
+                {
                     yield return $"{file.Path}: reacciona a '{fact}', que es cosa de {string.Join(", ", owners)}; ¿se repite una regla?";
+                }
+            }
+        }
 
         // Junto a la entrada del motor, solo quien lo monta: lo demás va en la carpeta de lo que hace.
         foreach (var file in files.Where(f => !f.Path.Contains('/') && f.Path is not ("CopyEngine.cs" or "Composition.cs")))
+        {
             yield return $"{file.Path}: suelto en la raíz; va en su carpeta (Api/, Requests/, Features/<X>/…).";
+        }
 
         // Una feature solo ve de otra sus comandos y hechos (*Messages.cs), nunca su estado ni sus trabajadores.
         var privateTypes = files
@@ -123,8 +155,12 @@ internal static partial class SourceRules
         {
             var code = Code(file.Text);
             foreach (var (owner, name) in privateTypes.Where(p => p.Item1 != file.Feature))
+            {
                 if (Regex.IsMatch(code, $@"\b{Regex.Escape(name)}\b"))
+                {
                     yield return $"{file.Path}: usa '{name}', que es de Features/{owner} y no está en sus mensajes.";
+                }
+            }
         }
     }
 

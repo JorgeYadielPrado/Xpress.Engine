@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Platforms;
 /// </summary>
 internal interface IPages
 {
-    nint TakePages(int length);
+    public nint TakePages(int length);
 
-    void ReturnPages(nint pages, int length);
+    public void ReturnPages(nint pages, int length);
 }

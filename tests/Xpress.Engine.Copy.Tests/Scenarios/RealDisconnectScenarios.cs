@@ -9,7 +9,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class RealDisconnectScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(3);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory, InlineData(false), InlineData(true)]
@@ -17,7 +17,11 @@ public sealed class RealDisconnectScenarios
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("XPRESS_REAL_DISCONNECT") == "1" && !OperatingSystem.IsLinux(), "Solo con XPRESS_REAL_DISCONNECT=1 en macOS o Windows.");
         using var src = new TempDir("src");
-        for (var i = 0; i < 12; i++) src.File($"Show/e{i:00}.bin", 6 * 1024 * 1024, seed: i);
+        for (var i = 0; i < 12; i++)
+        {
+            src.File($"Show/e{i:00}.bin", 6 * 1024 * 1024, seed: i);
+        }
+
         var show = Path.Combine(src.Path, "Show");
         await using var disk = await VirtualDisk.CreateAsync(isolated ? "XPISO" : "XPSHR");
 
@@ -28,7 +32,11 @@ public sealed class RealDisconnectScenarios
         {
             BeforeWrite = () =>
             {
-                if (Interlocked.Increment(ref writes) == 20) middle.TrySetResult();
+                if (Interlocked.Increment(ref writes) == 20)
+                {
+                    middle.TrySetResult();
+                }
+
                 return Task.Delay(100);
             },
         };
@@ -36,7 +44,7 @@ public sealed class RealDisconnectScenarios
         var setup = new TargetSetup { Isolated = isolated, IsolatedRead = isolated ? (1024 * 1024, 8L * 1024 * 1024) : null };
         var target = await engine.AddTargetAsync(disk.Root, setup);
         var job = engine.Copy([show], [target]);
-        await middle.Task.WaitAsync(Timeout, Ct);
+        await middle.Task.WaitAsync(_timeout, Ct);
         await disk.DetachAsync();
 
         await UntilAsync(async () => !await engine.IsConnectedAsync(target), "desconectado");
@@ -45,22 +53,27 @@ public sealed class RealDisconnectScenarios
         // Quien usa el motor registra el disco que aparece, como siempre: la marca lo reconoce.
         var root = await disk.AttachAsync();
         Assert.Equal(target.Handle, (await engine.AddTargetAsync(root, setup)).Handle);
-        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(Timeout, Ct));
+        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
 
         // macOS deja sus «._» en exFAT, como al copiar con el Finder: no son de la copia.
-        foreach (var dot in Directory.EnumerateFiles(root, "._*", SearchOption.AllDirectories)) File.Delete(dot);
+        foreach (var dot in Directory.EnumerateFiles(root, "._*", SearchOption.AllDirectories))
+        {
+            File.Delete(dot);
+        }
+
         Assertions.SameTree(show, Path.Combine(root, "Show"));
         Assertions.NoPartials(root);
         foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Show")))
         {
-            using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            { }
             File.Delete(file);
         }
     }
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No se cumplió: {what}");
@@ -78,18 +91,31 @@ public sealed class RealDisconnectScenarios
         public static async Task<VirtualDisk> CreateAsync(string label)
         {
             var disk = new VirtualDisk(new TempDir("disk"), label);
-            if (OperatingSystem.IsMacOS()) await RunAsync("hdiutil", "create", "-size", "200m", "-fs", "ExFAT", "-volname", label, "-o", disk._image);
+            if (OperatingSystem.IsMacOS())
+            {
+                await RunAsync("hdiutil", "create", "-size", "200m", "-fs", "ExFAT", "-volname", label, "-o", disk._image);
+            }
             else
+            {
                 await DiskPartAsync($"create vdisk file=\"{disk._image}\" maximum=200 type=expandable", $"select vdisk file=\"{disk._image}\"",
                     "attach vdisk", "create partition primary", $"format fs=exfat quick label={label}", "assign", "detach vdisk");
+            }
+
             await disk.AttachAsync();
             return disk;
         }
 
         public async Task<string> AttachAsync()
         {
-            if (OperatingSystem.IsMacOS()) await RunAsync("hdiutil", "attach", _image, "-nobrowse");
-            else await DiskPartAsync($"select vdisk file=\"{_image}\"", "attach vdisk");
+            if (OperatingSystem.IsMacOS())
+            {
+                await RunAsync("hdiutil", "attach", _image, "-nobrowse");
+            }
+            else
+            {
+                await DiskPartAsync($"select vdisk file=\"{_image}\"", "attach vdisk");
+            }
+
             await UntilAsync(() => Task.FromResult(DriveInfo.GetDrives().Any(IsThis)), $"aparece {label}");
             return Root = DriveInfo.GetDrives().First(IsThis).RootDirectory.FullName;
         }
@@ -103,7 +129,11 @@ public sealed class RealDisconnectScenarios
 
         public async ValueTask DisposeAsync()
         {
-            if (Directory.Exists(Root)) await DetachAsync();
+            if (Directory.Exists(Root))
+            {
+                await DetachAsync();
+            }
+
             home.Dispose();
         }
 

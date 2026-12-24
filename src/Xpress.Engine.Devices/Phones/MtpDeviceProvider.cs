@@ -53,14 +53,29 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     /// </summary>
     public MtpTargetDriver? DriverFor(string root)
     {
-        if (_connector is null || !root.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)) return null;
-        var parts = root[Scheme.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2) return null;
+        if (_connector is null || !root.StartsWith(_scheme, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var parts = root[_scheme.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2)
+        {
+            return null;
+        }
+
         lock (_sync)
         {
-            if (_drivers.TryGetValue(root, out var known)) return known;
+            if (_drivers.TryGetValue(root, out var known))
+            {
+                return known;
+            }
+
             if (!_phones.TryGetValue(parts[0], out var phone))
+            {
                 _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause, IdleClose = IdleClose };
+            }
+
             var driver = new MtpTargetDriver(root, phone, () => Locate(root)) { ProbeWait = PhoneWait };
             _drivers[root] = driver;
             return driver;
@@ -71,12 +86,20 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     internal MtpLocation? Locate(string root)
     {
         lock (_sync)
+        {
             foreach (var entry in _entries.Values)
-                if (entry.Locations.TryGetValue(root, out var where)) return where;
+            {
+                if (entry.Locations.TryGetValue(root, out var where))
+                {
+                    return where;
+                }
+            }
+        }
+
         return null;
     }
 
-    private const string Scheme = "mtp://";
+    private const string _scheme = "mtp://";
 
     /// <summary>Lo que puede tardar una operación con el teléfono antes de darla por colgada y cancelarla. Por defecto, 60 s.</summary>
     public TimeSpan Watchdog { get; init; } = TimeSpan.FromSeconds(60);
@@ -132,10 +155,17 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                 // Sin esperarla: lo que se lea sale en la siguiente lista. Refresh nunca lanza.
                 _ = Task.Run(() =>
                 {
-                    try { Refresh(); }
+                    try
+                    {
+                        Refresh();
+                    }
                     finally
                     {
-                        lock (_sync) { _running = false; _nextUtc = DateTime.UtcNow + Interval; }
+                        lock (_sync)
+                        {
+                            _running = false;
+                            _nextUtc = DateTime.UtcNow + Interval;
+                        }
                     }
                 });
             }
@@ -149,7 +179,10 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     /// </summary>
     internal void Refresh()
     {
-        lock (_refreshing) RefreshOnce();
+        lock (_refreshing)
+        {
+            RefreshOnce();
+        }
     }
 
     private readonly Lock _refreshing = new();
@@ -157,7 +190,10 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     private void RefreshOnce()
     {
         IReadOnlyList<string> ids;
-        try { ids = [.. _wpd.Devices().Where(id => !IsDiskVolume(id))]; }
+        try
+        {
+            ids = [.. _wpd.Devices().Where(id => !IsDiskVolume(id))];
+        }
         catch (Exception e)   // sin WPD no hay teléfonos; se avisa una vez y se sigue probando
         {
             Report("WPD", ref _listError, e);
@@ -170,9 +206,18 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
         lock (_sync)
         {
             foreach (var gone in _entries.Keys.Where(k => !ids.Contains(k, StringComparer.OrdinalIgnoreCase)).ToList())
+            {
                 _entries.Remove(gone);
+            }
+
             foreach (var id in ids)
-                if (!_entries.ContainsKey(id)) _entries[id] = new Entry();
+            {
+                if (!_entries.ContainsKey(id))
+                {
+                    _entries[id] = new Entry();
+                }
+            }
+
             due = ids.Where(id => now >= _entries[id].NextUtc).ToList();
         }
 
@@ -182,17 +227,31 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
             // le quita el turno (MTP hace una cosa a la vez: «ocupado», 0x800700AA). Si está
             // copiando, no se le pregunta: vale lo último que se supo.
             MtpPhone? phone;
-            lock (_sync) phone = _entries.TryGetValue(id, out var known) && known.PhoneKey is { } key ? _phones.GetValueOrDefault(key) : null;
+            lock (_sync)
+            {
+                phone = _entries.TryGetValue(id, out var known) && known.PhoneKey is { } key ? _phones.GetValueOrDefault(key) : null;
+            }
+
             MtpPhone.Lease? lease = null;
             if (phone is not null && (lease = phone.TryEnter(id)) is null)
             {
-                lock (_sync) if (_entries.TryGetValue(id, out var busy)) busy.NextUtc = DateTime.UtcNow + RetryInterval;
+                lock (_sync)
+                {
+                    if (_entries.TryGetValue(id, out var busy))
+                    {
+                        busy.NextUtc = DateTime.UtcNow + RetryInterval;
+                    }
+                }
+
                 continue;
             }
 
             WpdDevice? read = null;
             Exception? error = null;
-            try { read = _wpd.Read(id); }
+            try
+            {
+                read = _wpd.Read(id);
+            }
             catch (Exception e)   // un teléfono que no responde no frena a los demás: se reintenta
             {
                 error = e;
@@ -202,7 +261,10 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
             Entry? entry;
             lock (_sync)
             {
-                if (!_entries.TryGetValue(id, out entry)) continue;   // se quitó mientras se leía
+                if (!_entries.TryGetValue(id, out entry))
+                {
+                    continue;   // se quitó mientras se leía
+                }
                 // Un fallo al leer no es «se fue»: sigue en la lista de WPD, así que vale lo último
                 // bueno. Solo una lectura buena sin almacenamientos (bloqueado, «Solo cargar») lo quita.
                 if (read is not null)
@@ -213,8 +275,14 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                 }
                 entry.NextUtc = DateTime.UtcNow + (error is not null || entry.Devices.Count == 0 ? RetryInterval : InfoInterval);
             }
-            if (error is null) entry.Error = null;
-            else Report(id, ref entry.Error, error);
+            if (error is null)
+            {
+                entry.Error = null;
+            }
+            else
+            {
+                Report(id, ref entry.Error, error);
+            }
         }
     }
 
@@ -229,7 +297,11 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
 
     private void Report(string name, ref string? last, Exception e)
     {
-        if (last == e.Message) return;
+        if (last == e.Message)
+        {
+            return;
+        }
+
         last = e.Message;
         ReadFailed?.Invoke(name, e);
     }
@@ -242,14 +314,31 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     internal static string Initials(string description)
     {
         var words = description.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (words.Length < 2) return description;
+        if (words.Length < 2)
+        {
+            return description;
+        }
+
         var result = new System.Text.StringBuilder();
         foreach (var word in words)
         {
-            if (!char.IsLetterOrDigit(word[0])) continue;
-            if (word.Length > 1 && word.All(c => char.IsUpper(c) || char.IsDigit(c))) result.Append(word);   // sigla
-            else if (word.Length <= 3 && word.All(char.IsLower)) continue;                                  // enlace
-            else result.Append(char.ToUpperInvariant(word[0]));
+            if (!char.IsLetterOrDigit(word[0]))
+            {
+                continue;
+            }
+
+            if (word.Length > 1 && word.All(c => char.IsUpper(c) || char.IsDigit(c)))
+            {
+                result.Append(word);   // sigla
+            }
+            else if (word.Length <= 3 && word.All(char.IsLower))
+            {
+                continue;                                  // enlace
+            }
+            else
+            {
+                result.Append(char.ToUpperInvariant(word[0]));
+            }
         }
         return result.Length < 2 ? description : result.ToString();
     }
@@ -257,14 +346,22 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     /// <summary>Un dispositivo por almacenamiento; nada si no es MTP o no enseña almacenamientos.</summary>
     internal static IReadOnlyList<DeviceInfo> Describe(string pnpId, WpdDevice device, System.Globalization.CultureInfo? culture = null)
     {
-        if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase)) return [];
+        if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
         var name = Clean(device.FriendlyName) ?? Clean(device.Model) ?? DeviceTexts.Get("PhoneDefaultName", culture);
         var model = string.Join(' ', new[] { Clean(device.Manufacturer), Clean(device.Model) }.OfType<string>());
         var serial = Clean(device.Serial);
         var result = new List<DeviceInfo>();
         foreach (var storage in device.Storages)
         {
-            if (storage.Capacity <= 0) continue;   // sin medio (ranura SD vacía)
+            if (storage.Capacity <= 0)
+            {
+                continue;   // sin medio (ranura SD vacía)
+            }
+
             var storageKey = StorageKey(storage);
             var description = Clean(storage.Description);
             result.Add(new DeviceInfo(
@@ -290,16 +387,23 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     internal static Dictionary<string, MtpLocation> Locations(string pnpId, WpdDevice device)
     {
         var result = new Dictionary<string, MtpLocation>(StringComparer.OrdinalIgnoreCase);
-        if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase)) return result;
+        if (device.Protocol is null || !device.Protocol.StartsWith("MTP", StringComparison.OrdinalIgnoreCase))
+        {
+            return result;
+        }
+
         foreach (var storage in device.Storages.Where(s => s.Capacity > 0))
+        {
             result[RootFor(pnpId, device, storage)] = new MtpLocation(pnpId, storage.ObjectId, Math.Clamp(storage.Free, 0, storage.Capacity), storage.Capacity);
+        }
+
         return result;
     }
 
     private static string StorageKey(WpdStorage storage) => Clean(storage.PersistentId) ?? storage.ObjectId;
 
     private static string RootFor(string pnpId, WpdDevice device, WpdStorage storage) =>
-        $"{Scheme}{PhoneKey(pnpId, device)}/{Uri.EscapeDataString(StorageKey(storage))}/";
+        $"{_scheme}{PhoneKey(pnpId, device)}/{Uri.EscapeDataString(StorageKey(storage))}/";
 
     /// <summary>La clave del teléfono en sus raíces (y en <see cref="DriverFor"/>): su serie, o su id PnP.</summary>
     private static string PhoneKey(string pnpId, WpdDevice device) => Uri.EscapeDataString(Clean(device.Serial) ?? pnpId);

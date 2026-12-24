@@ -10,7 +10,7 @@ public sealed class BackgroundAndHubTests
     public async Task Background_work_is_drained_and_its_failures_are_reported()
     {
         var faults = new List<Exception>();
-        var work = new BackgroundWork((e, _) => { lock (faults) faults.Add(e); });
+        var work = new BackgroundWork((e, _) => { lock (faults) { faults.Add(e); } });
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         work.Track(release.Task);
         work.Track(Task.FromException(new IOException("disk")));
@@ -30,14 +30,26 @@ public sealed class BackgroundAndHubTests
         var hub = new EventHub<int>();
         using var fast = hub.Subscribe();
         using var slow = hub.Subscribe();
-        for (var i = 0; i < 10_000; i++) hub.Publish(i);
+        for (var i = 0; i < 10_000; i++)
+        {
+            hub.Publish(i);
+        }
+
         hub.Complete();
 
         var fastSeen = new List<int>();
-        await foreach (var e in fast.Reader.ReadAllAsync(Ct)) fastSeen.Add(e);
+        await foreach (var e in fast.Reader.ReadAllAsync(Ct))
+        {
+            fastSeen.Add(e);
+        }
+
         Assert.Equal(10_000, fastSeen.Count);
         var slowSeen = 0;
-        while (slow.Reader.TryRead(out _)) slowSeen++;
+        while (slow.Reader.TryRead(out _))
+        {
+            slowSeen++;
+        }
+
         Assert.Equal(10_000, slowSeen);
 
         // Quien se suscribe tras cerrar nace cerrado y no espera para siempre.

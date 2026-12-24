@@ -8,8 +8,8 @@ namespace Xpress.Engine.Copy.Features.Session;
 /// </summary>
 internal sealed class JournalWorker(ProbeKit kit, IJournalStore? store) : IDisposable
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan ClosingLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _limit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _closingLimit = TimeSpan.FromSeconds(5);
 
     private readonly SemaphoreSlim _turn = new(1);
     private bool _closed;
@@ -21,9 +21,13 @@ internal sealed class JournalWorker(ProbeKit kit, IJournalStore? store) : IDispo
         await _turn.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_closed) return;
+            if (_closed)
+            {
+                return;
+            }
+
             var started = kit.Time.GetTimestamp();
-            var saved = await StoreAsync(new CollectSession(ToSave: true), Limit).ConfigureAwait(false);
+            var saved = await StoreAsync(new CollectSession(ToSave: true), _limit).ConfigureAwait(false);
             kit.Inbox.Post(new SessionSaved(saved, kit.Time.GetElapsedTime(started)));
         }
         finally
@@ -35,13 +39,20 @@ internal sealed class JournalWorker(ProbeKit kit, IJournalStore? store) : IDispo
     /// <summary>Lo que hay ahora, antes de cortar nada.</summary>
     public async Task SaveLastAsync()
     {
-        if (store is null) return;
+        if (store is null)
+        {
+            return;
+        }
         // Si el guardado de antes está colgado, no se espera por él.
-        if (!await _turn.WaitAsync(ClosingLimit).ConfigureAwait(false)) return;
+        if (!await _turn.WaitAsync(_closingLimit).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
             _closed = true;
-            await StoreAsync(new CollectSession(ToSave: true, Closing: true), ClosingLimit).ConfigureAwait(false);
+            await StoreAsync(new CollectSession(ToSave: true, Closing: true), _closingLimit).ConfigureAwait(false);
         }
         finally
         {
@@ -54,8 +65,15 @@ internal sealed class JournalWorker(ProbeKit kit, IJournalStore? store) : IDispo
         var draft = await kit.Inbox.AskAsync(collect).ConfigureAwait(false);
         var (answered, saved) = await kit.TryAsync(() =>
         {
-            if (draft.Build(kit.Time.GetUtcNow()) is { } session) store!.Save(session);
-            else store!.Clear();
+            if (draft.Build(kit.Time.GetUtcNow()) is { } session)
+            {
+                store!.Save(session);
+            }
+            else
+            {
+                store!.Clear();
+            }
+
             return true;
         }, limit).ConfigureAwait(false);
         return answered && saved;

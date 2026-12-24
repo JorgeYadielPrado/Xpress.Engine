@@ -1,7 +1,7 @@
 using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Jobs;
-using Xpress.Engine.Copy.Features.Transfers;
 using Xpress.Engine.Copy.Features.Notify;
+using Xpress.Engine.Copy.Features.Transfers;
 
 namespace Xpress.Engine.Copy;
 
@@ -26,7 +26,11 @@ internal sealed class CopyJob
     /// <summary>Cómo va ahora, también cuando ya terminó.</summary>
     public async Task<JobProgress> ProgressAsync()
     {
-        if (!Completion.IsCompleted && await _inbox.AskAsync(new GetJobProgress(Id)).ConfigureAwait(false) is { } going) return going.Build();
+        if (!Completion.IsCompleted && await _inbox.AskAsync(new GetJobProgress(Id)).ConfigureAwait(false) is { } going)
+        {
+            return going.Build();
+        }
+
         var done = await Completion.ConfigureAwait(false);
         var files = done.Completed + done.Skipped + done.Failed + done.Cancelled + done.NoRoom;
         return new JobProgress(files, done.Bytes, files, done.Bytes, 0, IsPlanned: true, IsFinished: true);
@@ -39,10 +43,16 @@ internal sealed class CopyJob
     public async Task AddAsync(IReadOnlyList<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        if (paths.Count == 0) throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
+        if (paths.Count == 0)
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
+        }
+
         var full = paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
         if (!await _inbox.AskAsync(new AddToJob(Id, full)).ConfigureAwait(false))
+        {
             throw Texts.Error(m => new InvalidOperationException(m), TextKey.JobFinished);
+        }
     }
 
     /// <summary>Cancela todo lo que queda de la tirada en todos sus destinos, también lo que aún se planifique.</summary>

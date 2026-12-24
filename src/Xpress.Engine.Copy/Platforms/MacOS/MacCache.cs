@@ -13,7 +13,7 @@ namespace Xpress.Engine.Copy.Platforms.MacOS;
 /// </summary>
 internal static class MacCache
 {
-    private const int NoCache = 48;   // F_NOCACHE
+    private const int _noCache = 48;   // F_NOCACHE
 
     public static void TurnOff(SafeFileHandle handle)
     {
@@ -23,13 +23,19 @@ internal static class MacCache
         {
             var fd = (int)handle.DangerousGetHandle();
             var result = RuntimeInformation.ProcessArchitecture == Architecture.Arm64
-                ? fcntl(fd, NoCache, 0, 0, 0, 0, 0, 0, 1)
-                : fcntl(fd, NoCache, 1);
-            if (result < 0) throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+                ? fcntl(fd, _noCache, 0, 0, 0, 0, 0, 0, 1)
+                : fcntl(fd, _noCache, 1);
+            if (result < 0)
+            {
+                throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+            }
         }
         finally
         {
-            if (added) handle.DangerousRelease();
+            if (added)
+            {
+                handle.DangerousRelease();
+            }
         }
     }
 

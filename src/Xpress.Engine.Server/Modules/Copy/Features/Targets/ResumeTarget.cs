@@ -14,7 +14,11 @@ internal sealed class ResumeTarget : IEndpoint
     private static async Task<Result> HandleAsync(int id, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         target.Data.Resume();
         return Result.Done;
     }

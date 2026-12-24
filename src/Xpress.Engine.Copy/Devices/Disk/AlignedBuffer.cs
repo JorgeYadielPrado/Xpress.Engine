@@ -14,9 +14,17 @@ internal sealed class AlignedBuffer
 
     public ReadOnlyMemory<byte> Align(ReadOnlyMemory<byte> data)
     {
-        if (data.Length % IDiskFiles.Alignment == 0 && IsAligned(data)) return data;
+        if (data.Length % IDiskFiles.Alignment == 0 && IsAligned(data))
+        {
+            return data;
+        }
+
         var length = (int)RoundUp(data.Length);
-        if (_own.Length < length) _own = Allocate(length);
+        if (_own.Length < length)
+        {
+            _own = Allocate(length);
+        }
+
         data.CopyTo(_own);
         _own.Span[data.Length..length].Clear();
         return _own[..length];

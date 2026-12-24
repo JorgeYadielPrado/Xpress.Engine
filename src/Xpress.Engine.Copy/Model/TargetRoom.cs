@@ -51,8 +51,15 @@ internal sealed class TargetRoom
     /// </summary>
     public void Measured(long? bytes, long epoch)
     {
-        if (bytes is not { } free || epoch != Epoch) return;
-        if (_running.Count == 0 || Free is null || free > Free) Free = free;
+        if (bytes is not { } free || epoch != Epoch)
+        {
+            return;
+        }
+
+        if (_running.Count == 0 || Free is null || free > Free)
+        {
+            Free = free;
+        }
     }
 
     public void Started(TransferId id)
@@ -63,7 +70,10 @@ internal sealed class TargetRoom
 
     public void Stopped(TransferId id)
     {
-        if (_running.Remove(id)) Epoch++;
+        if (_running.Remove(id))
+        {
+            Epoch++;
+        }
     }
 
     /// <summary>Se escribió entero: eso ocupa, hasta la próxima medida.</summary>
@@ -81,12 +91,18 @@ internal sealed class TargetRoom
 
     public void RemovePath(string relative)
     {
-        if (_byPath.TryGetValue(relative, out var node)) Remove(node);
+        if (_byPath.TryGetValue(relative, out var node))
+        {
+            Remove(node);
+        }
     }
 
     public void Remove(TransferId id)
     {
-        if (_byId.TryGetValue(id, out var node)) Remove(node);
+        if (_byId.TryGetValue(id, out var node))
+        {
+            Remove(node);
+        }
     }
 
     public void Clear()

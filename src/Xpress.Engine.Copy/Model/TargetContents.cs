@@ -35,7 +35,10 @@ internal sealed class TargetContents
     /// <summary>Va hacia esa ruta, pero su origen mide ahora otra cosa.</summary>
     public void Resize(string relative, TransferId id, long length)
     {
-        if (At(relative) is { State: KnownState.Open } file && file.Id == id && file.Length != length) Put(file with { Length = length });
+        if (At(relative) is { State: KnownState.Open } file && file.Id == id && file.Length != length)
+        {
+            Put(file with { Length = length });
+        }
     }
 
     /// <summary>Está en el destino: llegó, o ya estaba. Si otro va hacia esa ruta, sigue yendo.</summary>
@@ -45,24 +48,43 @@ internal sealed class TargetContents
         var at = At(file.Relative);
         // El mismo fichero, visto otra vez sin saber con qué se tiró: se conserva lo que se sabía.
         if (at is not null && file.Drop is null && Paths.Comparer.Equals(at.Source, file.Source) && (at.Id == file.Id || at.State == KnownState.Delivered))
+        {
             file = file with { Job = at.Job, Drop = at.Drop, LastWriteUtc = file.LastWriteUtc ?? at.LastWriteUtc };
-        if (at is { State: KnownState.Open } && at.Id != file.Id) Set(at with { Before = file });
-        else Put(file);
+        }
+
+        if (at is { State: KnownState.Open } && at.Id != file.Id)
+        {
+            Set(at with { Before = file });
+        }
+        else
+        {
+            Put(file);
+        }
     }
 
     /// <summary>El que iba hacia esa ruta ya no va: vuelve a contar lo que había en ella.</summary>
     public void Drop(string relative, TransferId id)
     {
-        if (At(relative) is not { State: KnownState.Open } file || file.Id != id) return;
+        if (At(relative) is not { State: KnownState.Open } file || file.Id != id)
+        {
+            return;
+        }
+
         Take(relative);
-        if (file.Before is { } before) Add(before);
+        if (file.Before is { } before)
+        {
+            Add(before);
+        }
     }
 
     /// <summary>Sigue en la lista sin ir en camino: falló o no cabe. Si en su ruta hay algo, manda eso.</summary>
     public void Outside(KnownFile file)
     {
         Drop(file.Relative, file.Id);
-        if (At(file.Relative) is null) Put(file with { State = KnownState.Outside });
+        if (At(file.Relative) is null)
+        {
+            Put(file with { State = KnownState.Outside });
+        }
     }
 
     /// <summary>Se copió hacia esa ruta. Contesta si es la primera vez en la sesión.</summary>
@@ -83,10 +105,26 @@ internal sealed class TargetContents
     {
         var left = gone.Select(g => Still(g.Relative, g.Version)).OfType<KnownFile>().ToList();
         var renamed = moved.Select(m => (File: Still(m.Relative, m.Version), m.To)).Where(m => m.File is not null).Select(m => (File: m.File!, m.To)).ToList();
-        foreach (var file in left) Forget(file.Relative);
-        foreach (var (file, _) in renamed) Forget(file.Relative);
-        foreach (var (file, to) in renamed.Where(m => _copied.Contains(m.File.Relative))) _copied.Add(to);   // es el mismo, en otra ruta
-        foreach (var (file, to) in renamed) Deliver(file with { Relative = to });
+        foreach (var file in left)
+        {
+            Forget(file.Relative);
+        }
+
+        foreach (var (file, _) in renamed)
+        {
+            Forget(file.Relative);
+        }
+
+        foreach (var (file, to) in renamed.Where(m => _copied.Contains(m.File.Relative)))
+        {
+            _copied.Add(to);   // es el mismo, en otra ruta
+        }
+
+        foreach (var (file, to) in renamed)
+        {
+            Deliver(file with { Relative = to });
+        }
+
         return ([.. left.Select(f => new SyncFile(f.Relative, f.Length))], [.. renamed.Select(m => new SyncMove(m.File.Relative, m.To, m.File.Length))]);
     }
 
@@ -99,9 +137,19 @@ internal sealed class TargetContents
 
     private void Forget(string relative)
     {
-        if (At(relative) is not { } file) return;
-        if (file.State == KnownState.Delivered) Take(relative);
-        else Set(file with { Before = null });
+        if (At(relative) is not { } file)
+        {
+            return;
+        }
+
+        if (file.State == KnownState.Delivered)
+        {
+            Take(relative);
+        }
+        else
+        {
+            Set(file with { Before = null });
+        }
     }
 
     // ───────── la lista ─────────
@@ -124,26 +172,49 @@ internal sealed class TargetContents
     {
         Set(file);
         var kind = Kind(file.Relative, file.Length);
-        if (!_byKind.TryGetValue(kind, out var groups)) _byKind[kind] = groups = [];
-        if (!groups.TryGetValue(file.Thrown, out var paths)) groups[file.Thrown] = paths = [];
+        if (!_byKind.TryGetValue(kind, out var groups))
+        {
+            _byKind[kind] = groups = [];
+        }
+
+        if (!groups.TryGetValue(file.Thrown, out var paths))
+        {
+            groups[file.Thrown] = paths = [];
+        }
+
         paths.Add(file.Relative);
     }
 
     private void Take(string relative)
     {
-        if (!_byPath.Remove(relative, out var file)) return;
+        if (!_byPath.Remove(relative, out var file))
+        {
+            return;
+        }
+
         Counts = Counts.Minus(Share(file));
         var kind = Kind(file.Relative, file.Length);
         var groups = _byKind[kind];
         var paths = groups[file.Thrown];
         paths.Remove(file.Relative);
-        if (paths.Count == 0) groups.Remove(file.Thrown);
-        if (groups.Count == 0) _byKind.Remove(kind);
+        if (paths.Count == 0)
+        {
+            groups.Remove(file.Thrown);
+        }
+
+        if (groups.Count == 0)
+        {
+            _byKind.Remove(kind);
+        }
     }
 
     private void Set(KnownFile file)
     {
-        if (At(file.Relative) is { } old) Counts = Counts.Minus(Share(old));
+        if (At(file.Relative) is { } old)
+        {
+            Counts = Counts.Minus(Share(old));
+        }
+
         _byPath[file.Relative] = file;
         Counts = Counts.Plus(Share(file));
     }
@@ -152,7 +223,11 @@ internal sealed class TargetContents
     private static FileCounts Share(KnownFile file)
     {
         var (here, coming) = (file.Here, file.State == KnownState.Open);
-        if (here is null && !coming) return FileCounts.None;
+        if (here is null && !coming)
+        {
+            return FileCounts.None;
+        }
+
         var there = here?.Length ?? 0;
         return here is not null && coming ? new FileCounts(1, there, 1, file.Length, 1, there)
             : new FileCounts(here is null ? 0 : 1, there, 1, coming ? file.Length : there, 0, 0);

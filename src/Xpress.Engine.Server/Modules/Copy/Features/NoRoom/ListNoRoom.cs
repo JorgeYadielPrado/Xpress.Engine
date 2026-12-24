@@ -18,7 +18,11 @@ internal sealed class ListNoRoom : IEndpoint
     private static async Task<Result<List<Item>>> HandleAsync(int id, TargetFinder targets)
     {
         var target = await targets.FindAsync(id);
-        if (!target.Ok) return target.Error;
+        if (!target.Ok)
+        {
+            return target.Error;
+        }
+
         return (await target.Data.NoRoom.ItemsAsync()).Select(f => new Item(f.Id.Value, f.Path, f.Source, f.Length)).ToList();
     }
 }

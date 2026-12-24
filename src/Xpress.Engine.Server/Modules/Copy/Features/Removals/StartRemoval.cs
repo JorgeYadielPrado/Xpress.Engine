@@ -1,8 +1,8 @@
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Modules.Copy.Shared.Drops;
 using Xpress.Engine.Server.Modules.Copy.Shared.Operations;
-using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -22,7 +22,11 @@ internal sealed class StartRemoval : IEndpoint
     private static async Task<Result<Response>> HandleAsync(CopyRequest request, FileExplorer explorer, TargetFinder targets, DropRules rules, SeenDevices devices, RunningOperations operations, CancellationToken cancel)
     {
         var from = await targets.FindAsync(request.Targets);
-        if (!from.Ok) return from.Error;
+        if (!from.Ok)
+        {
+            return from.Error;
+        }
+
         var plans = (await explorer.PlanRemovalAsync(request.Paths, from.Data, await rules.OptionsAsync(request), cancel))
             .Where(p => p.Problem is null && p.Files.Count + p.InWork.Count > 0 && devices.RefusesDelete([p.Root]) is null).ToList();
         return new Response(plans.Count == 0 ? null : operations.Add(explorer.Remove(plans)).Operation, plans.Count);

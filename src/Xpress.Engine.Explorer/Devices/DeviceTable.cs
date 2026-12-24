@@ -33,7 +33,11 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
 
     private string RootOf(string path)
     {
-        if (_connected.Keys.Where(root => FilePath.IsIn(root, path)).MaxBy(root => root.Length) is { } connected) return connected;
+        if (_connected.Keys.Where(root => FilePath.IsIn(root, path)).MaxBy(root => root.Length) is { } connected)
+        {
+            return connected;
+        }
+
         return DevicePath.IsAddress(path) ? throw Texts.Error(m => new InvalidOperationException(m), TextKey.NotConnected) : FilePath.Full(rootOf(path));
     }
 
@@ -60,22 +64,37 @@ internal sealed class DeviceTable(Func<string, string> rootOf, Func<string, IFil
     {
         _views = _views.With(type, view);
         List<Device> changed = [.. All.Where(d => d.Type == type)];
-        foreach (var device in changed) device.SetView(ViewFor(device));
+        foreach (var device in changed)
+        {
+            device.SetView(ViewFor(device));
+        }
+
         return changed;
     }
 
     /// <summary>Si de este en concreto se lee algo por adelantado; cuánto, lo dice su tipo. Null, también si se lee.</summary>
     public void SetAhead(Device device, bool? reads)
     {
-        if (reads is { } own) _ahead[device.Root] = own;
-        else _ahead.TryRemove(device.Root, out _);
+        if (reads is { } own)
+        {
+            _ahead[device.Root] = own;
+        }
+        else
+        {
+            _ahead.TryRemove(device.Root, out _);
+        }
+
         device.SetView(ViewFor(device));
     }
 
     private DiskView ViewFor(Device device)
     {
         var view = _views.For(device.Type);
-        if (!_ahead.TryGetValue(device.Root, out var reads)) return view;
+        if (!_ahead.TryGetValue(device.Root, out var reads))
+        {
+            return view;
+        }
+
         return view with { Ahead = !reads ? Ahead.Off : view.Ahead == Ahead.Off ? Ahead.Root : view.Ahead };
     }
 }

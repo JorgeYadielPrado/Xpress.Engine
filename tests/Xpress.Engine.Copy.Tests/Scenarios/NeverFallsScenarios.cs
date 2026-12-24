@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Tests.Scenarios;
 /// </summary>
 public sealed class NeverFallsScenarios
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(20);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static Exception Strange(int kind) => kind switch
@@ -21,8 +21,16 @@ public sealed class NeverFallsScenarios
     {
         var data = new TheoryData<bool, bool, int>();
         foreach (var isolated in new[] { false, true })
+        {
             foreach (var reading in new[] { false, true })
-                for (var kind = 0; kind < 4; kind++) data.Add(isolated, reading, kind);
+            {
+                for (var kind = 0; kind < 4; kind++)
+                {
+                    data.Add(isolated, reading, kind);
+                }
+            }
+        }
+
         return data;
     }
 
@@ -39,13 +47,13 @@ public sealed class NeverFallsScenarios
         var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated });
         var fast = new CopySetup { Retries = 1, RetryDelays = [TimeSpan.Zero] };
 
-        var bad = await engine.Copy([src.File("grande.bin", 3_000_000), src.File("foto.jpg", 5_000)], [target], fast).Completion.WaitAsync(Timeout, Ct);
+        var bad = await engine.Copy([src.File("grande.bin", 3_000_000), src.File("foto.jpg", 5_000)], [target], fast).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((0, 2), (bad.Completed, bad.Failed));
         Assertions.NoPartials(dst.Path);
 
         Volatile.Write(ref broken, false);
         var good = src.File("bien.bin", 3_000_001);
-        Assert.Equal(1, (await engine.Copy([good], [target], fast).Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await engine.Copy([good], [target], fast).Completion.WaitAsync(_timeout, Ct)).Completed);
         Assertions.SameFile(good, Path.Combine(dst.Path, "bien.bin"));
         Assert.Equal(0, engine.RamInUse);
     }
@@ -79,13 +87,18 @@ public sealed class NeverFallsScenarios
         var (probe, pieces) = (new BadProbe(), new BadPieces());
         await using var engine = CopyEngine.Create(null, new EngineServices
         {
-            Devices = probe, Memory = probe, Filter = pieces, History = pieces, Journal = pieces, RecycleBin = pieces,
+            Devices = probe,
+            Memory = probe,
+            Filter = pieces,
+            History = pieces,
+            Journal = pieces,
+            RecycleBin = pieces,
         });
         var target = await engine.AddTargetAsync(dst.Path);
         src.File("filtro/a.bin", 1_000);
-        Assert.Equal(1, (await engine.Copy([Path.Combine(src.Path, "filtro")], [target]).Completion.WaitAsync(Timeout, Ct)).Failed);
+        Assert.Equal(1, (await engine.Copy([Path.Combine(src.Path, "filtro")], [target]).Completion.WaitAsync(_timeout, Ct)).Failed);
 
-        var moved = await engine.Copy([src.File("mover.bin", 2_000_000)], [target], new CopyOptions { Move = new MoveOptions { Removal = SourceRemoval.Recycle } }).Completion.WaitAsync(Timeout, Ct);
+        var moved = await engine.Copy([src.File("mover.bin", 2_000_000)], [target], new CopyOptions { Move = new MoveOptions { Removal = SourceRemoval.Recycle } }).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal((1, 0, 1), (moved.Completed, moved.SourcesRemoved, moved.SourcesKept));
         Assert.True(File.Exists(Path.Combine(src.Path, "mover.bin")));
 
@@ -97,7 +110,7 @@ public sealed class NeverFallsScenarios
         probe.Broken = false;
         var again = src.File("otra.bin", 2_000_001);
         await UntilAsync(() => target.IsConnectedAsync(), "sigue vigilando");
-        Assert.Equal(1, (await engine.Copy([again], [target]).Completion.WaitAsync(Timeout, Ct)).Completed);
+        Assert.Equal(1, (await engine.Copy([again], [target]).Completion.WaitAsync(_timeout, Ct)).Completed);
     }
 
     // Mirar un disco da un error raro una vez: la vigilancia sigue, y se entera de que se va y de que vuelve.
@@ -120,7 +133,7 @@ public sealed class NeverFallsScenarios
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)
     {
-        var limit = DateTime.UtcNow + Timeout;
+        var limit = DateTime.UtcNow + _timeout;
         while (!await condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"No llegó: {what}");
