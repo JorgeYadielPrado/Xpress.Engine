@@ -32,7 +32,9 @@ internal static class ServerApp
         app.Services.GetRequiredService<CopyEngine>();   // desde ya: se cierra aunque nadie pida nada
         app.Services.GetRequiredService<DiskIndex>();     // desde ya: se pone al día
         app.Services.GetRequiredService<ConvertEngine>();   // desde ya: sigue con lo que quedó en la cola
+        app.UseOnlyFromHere();   // antes que nada: a otra página no se le hace caso
         app.UseCors();
+        app.UseAccessKey(options.Key);   // después de CORS: el navegador pregunta primero, y sin clave
         app.UseErrorHandling();
         app.MapOpenApi("/v1/openapi.json");
         app.MapGroup("/v1").WithResultStatus().MapEndpoints();

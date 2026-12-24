@@ -48,6 +48,21 @@ public sealed class ErrorTests
         Assert.Equal(fields, error["fields"] is { } wrong ? string.Join(' ', wrong.AsObject().Select(f => $"{f.Key}: {f.Value}")) : null);
     }
 
+    [Theory]
+    [InlineData(null, null, true)]   // un programa
+    [InlineData("tauri://localhost", null, true)]
+    [InlineData("http://tauri.localhost", null, true)]
+    [InlineData("http://localhost:5173", null, true)]
+    [InlineData("https://example.com", null, false)]
+    [InlineData("https://localhost.example.com", null, false)]
+    [InlineData("null", null, false)]   // una página encerrada en otra
+    [InlineData(null, "example.com", false)]   // un nombre de fuera que apunta aquí
+    public async Task A_web_page_from_outside_cannot_give_orders(string? origin, string? host, bool heard)
+    {
+        await using var server = await TestServer.StartAsync();
+        Assert.Equal(heard ? (404, "TargetNotFound") : (403, "NotFromHere"), await server.OrderFromAsync(origin, host));
+    }
+
     [Fact]
     public async Task What_nobody_expected_says_nothing_of_the_inside_and_the_server_goes_on()
     {

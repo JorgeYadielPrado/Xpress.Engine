@@ -55,6 +55,7 @@ public sealed class LostSourceScenarios
             SharedChunk = 64 * 1024,
             SourceProbeEvery = TimeSpan.FromMilliseconds(100),
             DeviceProbeWindow = TimeSpan.FromMilliseconds(50),
+            Unplugged = root => _gone && Paths.Comparer.Equals(root, E),   // desde que falla la primera lectura: en Windows la carpeta tarda en irse
             VolumeOf = p => p.StartsWith(E, StringComparison.Ordinal) ? E : p.StartsWith(F, StringComparison.Ordinal) ? F : Path.GetPathRoot(p)!,
             Tap = new IoTap
             {

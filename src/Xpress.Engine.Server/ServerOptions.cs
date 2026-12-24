@@ -1,5 +1,6 @@
 using Xpress.Engine.Server.Modules.Copy;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
+using Xpress.Engine.Server.Shared;
 
 namespace Xpress.Engine.Server;
 
@@ -10,7 +11,8 @@ namespace Xpress.Engine.Server;
 /// <param name="Pipe">Por dónde pide copias la shell; null, no puede.</param>
 /// <param name="ToolsFolder">Dónde están FFmpeg y ffprobe; null, junto al programa o los del sistema.</param>
 /// <param name="ParentId">La app que lo arrancó: si muere de golpe, el servidor se cierra.</param>
-internal sealed record ServerOptions(int Port, string DataFolder, DeviceSource Devices, string? Pipe = null, int? ParentId = null, string? ToolsFolder = null)
+/// <param name="Key">La clave que hay que traer para que conteste; null, no hace falta.</param>
+internal sealed record ServerOptions(int Port, string DataFolder, DeviceSource Devices, string? Pipe = null, int? ParentId = null, string? ToolsFolder = null, string? Key = null)
 {
     /// <summary>La carpeta de datos de siempre.</summary>
     private static string DefaultFolder =>
@@ -34,7 +36,8 @@ internal sealed record ServerOptions(int Port, string DataFolder, DeviceSource D
             DeviceSource.System,
             args.Contains("--pipe") ? After("--pipe") ?? DefaultPipe : null,
             Number("--parent"),
-            After("--ffmpeg"));
+            After("--ffmpeg"),
+            AccessKey.FromEnvironment());
 
         int? Number(string name) => int.TryParse(After(name), out var number) ? number : null;
 

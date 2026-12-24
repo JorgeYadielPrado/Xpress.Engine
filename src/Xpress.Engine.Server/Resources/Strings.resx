@@ -12,6 +12,8 @@
   <data name="NoteTooLong" xml:space="preserve"><value>The note is too long: {0} characters at most.</value></data>
   <data name="RouteNotFound" xml:space="preserve"><value>That route does not exist.</value></data>
   <data name="MethodNotAllowed" xml:space="preserve"><value>That route does not accept that method.</value></data>
+  <data name="NotFromHere" xml:space="preserve"><value>Only an app on this computer can ask for that.</value></data>
+  <data name="KeyRequired" xml:space="preserve"><value>The key of the app that started the server is required.</value></data>
   <data name="CopyNotFound" xml:space="preserve"><value>That copy does not exist.</value></data>
   <data name="ReaderNotFound" xml:space="preserve"><value>That reader does not exist.</value></data>
   <data name="NoUnfinishedCopy" xml:space="preserve"><value>Nothing was left unfinished.</value></data>

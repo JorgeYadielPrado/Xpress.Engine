@@ -21,7 +21,17 @@ public sealed class ContractTests
         }
 
         await File.WriteAllTextAsync(path, now, TestContext.Current.CancellationToken);
-        Assert.Fail("El contrato cambió: openapi.json se acaba de reescribir. Repasa el diff y vuelve a pasar la prueba.");
+        Assert.Fail($"El contrato cambió: openapi.json se acaba de reescribir. Repasa el diff y vuelve a pasar la prueba. {FirstChange(written, now)}");
+    }
+
+    /// <summary>Dónde empieza a ser distinto: en la CI no se ve el fichero reescrito.</summary>
+    private static string FirstChange(string written, string now)
+    {
+        var (before, after) = (written.ReplaceLineEndings("\n").Split('\n'), now.ReplaceLineEndings("\n").Split('\n'));
+        var at = before.Zip(after).TakeWhile(l => l.First == l.Second).Count();
+        return $"Línea {at + 1}. Escrito:\n{Around(before)}\nAhora:\n{Around(after)}";
+
+        string Around(string[] lines) => string.Join('\n', lines.Skip(Math.Max(0, at - 6)).Take(14));
     }
 
     [Fact]

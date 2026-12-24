@@ -11,6 +11,8 @@ internal enum ErrorCode
     InvalidRequest,
     RouteNotFound,
     MethodNotAllowed,
+    NotFromHere,
+    KeyRequired,
     Unexpected,
 }
 
@@ -46,6 +48,8 @@ internal sealed class ServerTexts(Func<CultureInfo> language)
 
     private static int StatusOf(ErrorCode code) => code switch
     {
+        ErrorCode.KeyRequired => StatusCodes.Status401Unauthorized,
+        ErrorCode.NotFromHere => StatusCodes.Status403Forbidden,
         ErrorCode.RouteNotFound => StatusCodes.Status404NotFound,
         ErrorCode.MethodNotAllowed => StatusCodes.Status405MethodNotAllowed,
         ErrorCode.Unexpected => StatusCodes.Status500InternalServerError,

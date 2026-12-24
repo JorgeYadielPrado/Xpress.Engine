@@ -70,6 +70,7 @@ public sealed class BrowseTests
         dst.File("a.mkv.0a1b2c3d.xpart", 1_000);
         dst.Hidden(".oculto", 10);
         dst.File(Assertions.SessionMarker, 0);
+        dst.File(Assertions.SessionMarker + ".4b525460.xpart", 0);   // la marca, mientras se escribe
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         // El motor limpia los parciales suyos solo al copiar: aquí no se ha copiado nada.
         Assert.Equal([new("a.mkv.0a1b2c3d.xpart", false, 1_000, "Partial")], await explorer.BrowseAsync());

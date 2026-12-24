@@ -49,6 +49,22 @@ internal sealed class TestServer : IAsyncDisposable
         return response.Headers.Contains("Access-Control-Allow-Origin");
     }
 
+    /// <summary>Una orden sin datos, como la que podría mandar una página web. Devuelve su estado y su código de error.</summary>
+    /// <param name="host">El nombre con el que llama a este equipo; sin él, el de siempre.</param>
+    public async Task<(int Status, string? Code)> OrderFromAsync(string? origin, string? host = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "copy/targets/99/pause");
+        request.Headers.Host = host;
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        using var response = await _http.SendAsync(request, TestContext.Current.CancellationToken);
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        return ((int)response.StatusCode, (string?)body["error"]?["code"]);
+    }
+
     /// <summary>El contrato, tal cual: es un documento, no una respuesta de la API.</summary>
     public async Task<JsonObject> ContractAsync() =>
         JsonNode.Parse(await _http.GetStringAsync("openapi.json", TestContext.Current.CancellationToken))!.AsObject();

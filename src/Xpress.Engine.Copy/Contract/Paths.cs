@@ -28,8 +28,9 @@ internal static class Paths
     /// <summary>La marca de sesión del motor en la raíz de un destino: nunca se copia ni se pisa.</summary>
     public const string SessionMarker = ".xpress-session";
 
-    /// <summary>Si es la marca de sesión.</summary>
-    public static bool IsMarker(string path) => Path.GetFileName(path).Equals(SessionMarker, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Si es la marca de sesión, también mientras se escribe.</summary>
+    public static bool IsMarker(string path) =>
+        Path.GetFileName(PartNames.IsOurs(path) ? PartNames.FileOf(path) : path).Equals(SessionMarker, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Los atributos con que el sistema oculta algo.</summary>
     public const FileAttributes Hidden = FileAttributes.Hidden | FileAttributes.System;

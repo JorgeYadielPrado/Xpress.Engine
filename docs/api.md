@@ -18,6 +18,9 @@ gh release download vX.Y.Z -R terranigma22/Xpress.Engine -p "xpress-engine-serve
 - Los nombres son los que espera Tauri en `externalBin`, como lo lleva la demo.
 - Se arranca con `xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--ffmpeg carpeta]`; con `--parent`, se cierra solo al
   cerrarse quien lo lanzó. Sin `--ffmpeg`, busca FFmpeg en la carpeta `ffmpeg` que tenga al lado y, si no, el del sistema.
+- Para que solo le conteste a tu app, ponle una clave al azar en la variable de entorno `XPRESS_ENGINE_KEY` al arrancarlo, nueva cada
+  vez, y mándala en cada petición en la cabecera `X-Api-Key` (en el canal `/live`, también vale `?key=`). Sin la variable, contesta a cualquier programa
+  de este equipo. A una página web de fuera no le contesta nunca. El pipe de la shell no la pide: lo protege el sistema, solo para tu usuario.
 - Se le habla solo por HTTP. Los tipos del cliente se generan de `openapi.json` (la demo: `node scripts/api-types.mjs`).
 
 ## Las reglas
@@ -30,7 +33,7 @@ gh release download vX.Y.Z -R terranigma22/Xpress.Engine -p "xpress-engine-serve
 5. **Una sola respuesta para todo**, el `Result`: `{ ok: true, data }`, o `{ ok: true }` si no hay nada que dar, o
    `{ ok: false, error: { code, message } }`. La app mira `ok` y decide por `code`; `message` es el texto traducido.
    Si es un dato de la petición, `error.fields` dice cuál y qué le pasa: `{ "paths": "Falta." }`.
-   200 si va bien; 400 petición mal hecha, 404 no existe, 409 ahora no se puede, 500 algo que nadie previó, 503 el dispositivo no está o no contesta.
+   200 si va bien; 400 petición mal hecha, 401 falta la clave, 403 lo pide una página web que no es de este equipo, 404 no existe, 409 ahora no se puede, 500 algo que nadie previó, 503 el dispositivo no está o no contesta.
    La única excepción es el canal `/live`: sus avisos van sin envolver.
 6. **Lo que tarda no hace esperar:** contesta con su id, y se sigue por el canal.
 7. **Fechas en UTC, tamaños en bytes, tiempos en milisegundos.** El formato lo pone la app.
@@ -183,8 +186,3 @@ como `Result`; ninguna ruta atrapa excepciones, y las que haya las contestan los
 
 Lo vigilan pruebas (`ServerArchitectureTests`, `ContractTests`): una ruta por fichero, que contesta con `Result`, menos de 100 líneas, una función no usa otra ni un módulo a otro, cada ruta
 tiene nombre y dice qué hace, y el contrato no cambia sin querer.
-
-## Por decidir
-
-**Una clave para entrar.** Hoy cualquier programa del equipo, y en algunas órdenes sin datos (como pausar) también una página web abierta en
-   el navegador, puede mandar al servidor. Propuesta: una clave nueva en cada arranque, que el servidor le da a quien lo lanzó.
