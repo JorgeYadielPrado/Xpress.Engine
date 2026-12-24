@@ -9,7 +9,7 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Xpress.Engine.Convert/Xpress.Engine.Convert.csproj" />
@@ -22,7 +22,7 @@
   <!-- Los comentarios del código son para quien lo lee, no para el contrato: sin esto saldrían en openapi.json. -->
   <Target Name="KeepCommentsOutOfTheContract" BeforeTargets="CoreCompile">
     <ItemGroup>
-      <Analyzer Remove="$(PkgMicrosoft_AspNetCore_OpenApi)/analyzers/dotnet/cs/Microsoft.AspNetCore.OpenApi.SourceGenerators.dll" />
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
     </ItemGroup>
   </Target>
 </Project>

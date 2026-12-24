@@ -76,7 +76,8 @@ public sealed class PasteTests
         slow.Pause();
         await using var explorer = TestDisk.Explorer(engine);
         var operation = explorer.Paste([In(a.Path, "Show")], [b.Path, c.Path]);
-        while (!File.Exists(In(c.Path, "Show (2)", "x.bin")))
+        // El fichero ya tiene su nombre un momento antes de que se cuente.
+        while (!File.Exists(In(c.Path, "Show (2)", "x.bin")) || (await operation.ProgressAsync()).Files == 0)
         {
             await Task.Delay(10, Ct);
         }
