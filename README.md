@@ -1,13 +1,16 @@
 # Xpress Engine
 
-**Motor de copia multi-destino**, multiplataforma (Windows, macOS y Linux), con una API HTTP local.
+**Copiar, buscar y convertir**, en Windows, macOS y Linux, con una API HTTP local.
 
-Copia de un origen a muchos destinos a la vez, sin cuellos de botella: lee cada fichero una sola vez y lo reparte a todos. Su objetivo es
-que cualquiera pueda crear un copiador escribiendo solo la interfaz, en el lenguaje que quiera.
+- **Copiar** de un origen a muchos destinos a la vez, sin cuellos de botella: cada fichero se lee una sola vez y se reparte a todos.
+- **Buscar** al momento en discos enteros, también en los que no están conectados.
+- **Convertir** vídeo y audio con FFmpeg, con su cola.
+
+Su objetivo es que cualquiera pueda crear un copiador escribiendo solo la interfaz, en el lenguaje que quiera.
 
 ## Ejemplo mínimo
 
-Arranca el servidor (escucha solo en este equipo):
+Hace falta [.NET 11](https://dotnet.microsoft.com/download). Arranca el servidor (escucha solo en este equipo):
 
 ```bash
 dotnet run --project src/Xpress.Engine.Server
@@ -40,10 +43,22 @@ Todo contesta igual: `{ "ok": true, "data": … }` o `{ "ok": false, "error": { 
 cualquier lenguaje.
 
 ```text
-xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--pipe [nombre]]
+xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--ffmpeg carpeta] [--pipe [nombre]]
 ```
 
 `--parent` lo cierra cuando se cierra tu app, y `--pipe` deja [pedir copias desde la shell](docs/pipe.md).
+
+### Un solo ejecutable
+
+Para repartirlo con tu app, sin que haga falta .NET en el otro equipo:
+
+```bash
+dotnet publish src/Xpress.Engine.Server -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
+```
+
+Con `osx-arm64`, `osx-x64` o `linux-x64` sale el de los demás sistemas. Cómo usarlo desde otro proyecto, en
+[`docs/api.md`](docs/api.md#usarlo-desde-otro-proyecto).
 
 ## Cómo copia
 
@@ -57,6 +72,38 @@ xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--pipe [nomb
 - **Memoria a medida.** Tres niveles según el equipo; lo que no se usa vuelve al sistema.
 - **Pausar** se puede en general, por destino o por disco de origen, y sigue en el mismo byte.
 
+## Buscar en todo
+
+Indexa un disco una vez y encuentra por el nombre al momento; los cambios los sigue solo. Un disco guardado en un cajón también sale.
+
+```bash
+curl -X POST http://127.0.0.1:5199/v1/index/places \
+  -H "Content-Type: application/json" -d '{"path":"/Volumes/Series"}'
+```
+
+```bash
+curl "http://127.0.0.1:5199/v1/index/search?text=norte%20*.mkv&limit=20"
+```
+
+Las palabras van en cualquier orden, sin tildes ni mayúsculas, y se filtra por tipo, tamaño y sitio. El mismo fichero en varios discos sale
+una vez, con todas sus copias.
+
+## Convertir
+
+Con FFmpeg, que no viene dentro: usa el del equipo o el de `--ffmpeg carpeta`. `GET /v1/convert/tools` dice si está y qué tarjetas
+gráficas comprimen de verdad.
+
+```bash
+curl -X POST http://127.0.0.1:5199/v1/convert/jobs \
+  -H "Content-Type: application/json" \
+  -d '{"files":[{"source":"/Volumes/Series/Norte 1x01.mkv","output":"/Volumes/Series/Norte 1x01.mp4"}],"profile":{"format":"mp4"}}'
+```
+
+- **Antes de empezar**, qué pistas lleva, cuánto ocupará y un fotograma tal como quedará.
+- **Subtítulos** pegados a la imagen o en su pista, **marca de agua**, resolución, calidad y códec.
+- **La cola** se ordena, se pausa y sigue por donde iba; de 1 a 8 a la vez.
+- **Solo da por hecho lo que ha comprobado**: uno a medias nunca queda con su nombre final.
+
 ## Qué más sabe hacer
 
 - **Copiar, diferencias, espejo y sincronizar**, viendo antes qué haría cada uno.
@@ -65,6 +112,8 @@ xpress-engine-server [--port 5199] [--data carpeta] [--parent pid] [--pipe [nomb
 - **Lista de trabajo** por destino: copiar primero, quitar, reintentar.
 - **Otro disco que ayuda a leer**, si tiene los mismos ficheros.
 - **Sesiones** que se guardan y se retoman, e historial de cada día.
+- **Una nota tuya en cada dispositivo**: un texto que viaja con él y que lee otro equipo.
+- **Carpetas de red** y celulares (por MTP, en Windows) como un dispositivo más.
 
 Los valores por defecto están pensados para equipos modestos: la tabla está en
 [`docs/arquitectura.md`](docs/arquitectura.md#valores-por-defecto).
