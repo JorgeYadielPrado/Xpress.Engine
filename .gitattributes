@@ -1,4 +1,2 @@
-# Generados: iguales en todos los sistemas (los comprueban OpenApiTests y api-types.mjs --check).
-docs/site/openapi.json text eol=lf
-samples/Xpress.Engine.Desktop/app/src/api.gen.ts text eol=lf
-api/*.txt text eol=lf
+# En todos los sistemas, los finales de línea que pide .editorconfig: con CRLF, en Windows, el formato no compila.
+* text=auto eol=lf
