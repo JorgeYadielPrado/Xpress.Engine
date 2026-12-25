@@ -10,13 +10,14 @@ public sealed class MtpTargetDriverTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static (MtpDeviceProvider Provider, MtpTargetDriver Driver) Connect(FakeMtpPhone phone, TimeSpan? idleClose = null)
+    private static (MtpDeviceProvider Provider, MtpTargetDriver Driver) Connect(FakeMtpPhone phone, TimeSpan? idleClose = null, TimeSpan? phoneWait = null)
     {
         var provider = new MtpDeviceProvider(phone, phone)
         {
             IdleClose = idleClose ?? TimeSpan.FromSeconds(2),
             InfoInterval = TimeSpan.Zero,    // cada repaso vuelve a leerlo (si puede)
             RetryInterval = TimeSpan.Zero,
+            PhoneWait = phoneWait ?? TimeSpan.FromSeconds(30),
         };
         provider.Refresh();
         var root = Assert.Single(provider.List()).Root;
@@ -54,6 +55,29 @@ public sealed class MtpTargetDriverTests
         Assert.Equal(5, driver.List("Show")!.Count);   // mirar otra vez lo abre
         Assert.Equal(before + 2, phone.Opened);
         Assert.Empty(phone.Violations);
+    }
+
+    // Al fallar soltó el teléfono, y para quitar lo suyo lo vuelve a pedir: nunca habla con él mientras lo tiene otro.
+    [Fact]
+    public async Task A_file_that_could_not_be_finished_is_cleaned_only_with_the_phone_in_hand()
+    {
+        var phone = new FakeMtpPhone { BusyRenames = 5 };
+        var (_, driver) = Connect(phone, phoneWait: TimeSpan.FromMilliseconds(100));
+        var part = driver.Start(new DriverWrite("a.bin", 10, DateTime.UtcNow, WriteMode.Buffered), _ => { });
+        await part.WriteAsync(new byte[10], 0, Ct);
+        var busy = await Assert.ThrowsAsync<ReasonException>(async () => await part.CompleteAsync());
+        Assert.Equal(ReasonCode.DeviceBusy, busy.Code);
+
+        using (driver.Phone.Enter(FakeMtpPhone.PnpId, TimeSpan.FromSeconds(1)))
+        {
+            Assert.False(await part.AbortAsync());
+            Assert.Equal(part.Path, Assert.Single(phone.Files).Key);
+        }
+
+        Assert.True(await part.AbortAsync());
+        Assert.Empty(phone.Files);
+        using var free = driver.Phone.TryEnter(FakeMtpPhone.PnpId);
+        Assert.NotNull(free);
     }
 
     [Fact]

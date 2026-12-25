@@ -425,6 +425,23 @@ internal sealed class MtpPhone(IMtpConnector connector)
             return current;
         }
 
+        /// <summary>Vuelve a coger el teléfono si ya se soltó. False: lo tiene otro, y sin él no se le habla.</summary>
+        public bool Retake(TimeSpan timeout)
+        {
+            if (Volatile.Read(ref _released) == 0)
+            {
+                return true;
+            }
+
+            if (!_phone.Wait(timeout))
+            {
+                return false;
+            }
+
+            Volatile.Write(ref _released, 0);
+            return true;
+        }
+
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _released, 1) != 0)

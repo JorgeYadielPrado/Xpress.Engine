@@ -134,17 +134,21 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         var black = new SubtitleStyle(Size: 30, Color: "#000000");
         Assert.True(await BrightestAsync(black) < 40);
         Assert.True(await BrightestAsync(black with { Background = "#FFFFFF" }) > 180);
-        Assert.InRange(await BrightestAsync(black with { Background = "#FFFFFF", BackgroundOpacity = 50 }), 90, 170);
+        var half = await LightAsync(black with { Background = "#FFFFFF", BackgroundOpacity = 50 });
+        var most = string.Join(", ", half.CountBy(light => light).OrderByDescending(light => light.Value).Take(8));
+        Assert.True(half.Max() is > 90 and < 170, $"La caja a medias no está a medias. Luz y puntos: {most}");
 
         // La sombra es negra: quita luz alrededor de la letra, y aquí solo se comprueba que FFmpeg la admite.
         Assert.True(await BrightestAsync(new SubtitleStyle(Size: 30, Shadow: 4)) > 180);
 
-        async Task<int> BrightestAsync(SubtitleStyle style)
+        async Task<int> BrightestAsync(SubtitleStyle style) => (await LightAsync(style)).Max();
+
+        async Task<byte[]> LightAsync(SubtitleStyle style)
         {
             await ConvertAsync(_samples.Dark, "a.mp4", new ConvertProfile(Subtitles: new SubtitleProfile(SubtitleMode.Burn, ["es"], style)));
             var light = await Samples.LightAsync(Output("a.mp4"), 1);
             File.Delete(Output("a.mp4"));
-            return light.Max();
+            return light;
         }
     }
 

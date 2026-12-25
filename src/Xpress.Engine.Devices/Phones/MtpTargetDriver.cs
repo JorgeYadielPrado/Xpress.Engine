@@ -115,7 +115,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
             lease.Forget(folder);
             var upload = lease.Run(s => s.CreateFile(folder, partName, write.Length, write.LastWriteUtc));
             lease.Uploading(write.Path);
-            return new Part(lease, upload, write, folder, folderPath, name);
+            return new Part(lease, upload, write, folder, folderPath, name, ProbeWait);
         }
         catch (Exception e) when (MtpPhone.IsBusy(e))
         {
@@ -270,7 +270,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
         e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException;
 
     /// <summary>Una subida abierta: tiene el teléfono cogido hasta que se completa o se aborta.</summary>
-    private sealed class Part(MtpPhone.Lease lease, IMtpUpload upload, DriverWrite write, string folder, string folderPath, string name) : IDriverPart
+    private sealed class Part(MtpPhone.Lease lease, IMtpUpload upload, DriverWrite write, string folder, string folderPath, string name, TimeSpan wait) : IDriverPart
     {
         private long _written;
         private bool _committed;
@@ -366,6 +366,12 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
 
         public ValueTask<bool> AbortAsync()
         {
+            // Al completarse, bien o mal, se soltó el teléfono: puede tenerlo ya otro fichero.
+            if (!lease.Retake(wait))
+            {
+                return ValueTask.FromResult(false);
+            }
+
             try
             {
                 if (!_committed && _uploadOpen)
