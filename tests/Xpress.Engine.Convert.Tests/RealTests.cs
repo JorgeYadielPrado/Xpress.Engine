@@ -135,8 +135,9 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         Assert.True(await BrightestAsync(black) < 40);
         Assert.True(await BrightestAsync(black with { Background = "#FFFFFF" }) > 180);
         var half = await LightAsync(black with { Background = "#FFFFFF", BackgroundOpacity = 50 });
-        var most = string.Join(", ", half.CountBy(light => light).OrderByDescending(light => light.Value).Take(8));
-        Assert.True(half.Max() is > 90 and < 170, $"La caja a medias no está a medias. Luz y puntos: {most}");
+        // Se mira la caja entera, no su punto más claro: en Windows unos pocos sueltos salen más.
+        var (medium, bright) = (half.Count(light => light is > 90 and < 170), half.Count(light => light >= 170));
+        Assert.True(medium > 1_000 && bright < medium / 10, $"La caja a medias no está a medias: {medium} puntos sí y {bright} de más");
 
         // La sombra es negra: quita luz alrededor de la letra, y aquí solo se comprueba que FFmpeg la admite.
         Assert.True(await BrightestAsync(new SubtitleStyle(Size: 30, Shadow: 4)) > 180);

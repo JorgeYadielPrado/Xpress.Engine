@@ -57,7 +57,11 @@ public sealed class ObserverTests
                     }
                 }
 
-                Assert.True(DateTime.UtcNow < until, $"No se contó. Se contó: {string.Join(", ", Take())}");
+                if (DateTime.UtcNow >= until)
+                {
+                    Assert.Fail($"No se contó. Se contó: {string.Join(", ", Take())}");
+                }
+
                 await Task.Delay(20, Ct);
             }
         }

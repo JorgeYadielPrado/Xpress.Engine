@@ -106,6 +106,12 @@ public sealed class StallScenarios
         Assertions.NoPartials(a.Path);
         hang.SetResult();
         await Task.Delay(200, Ct);
+        // Lo abandonado despierta y se limpia; un equipo cargado tarda más en hacerlo.
+        for (var until = DateTime.UtcNow + _timeout; DateTime.UtcNow < until && Directory.EnumerateFiles(a.Path, "*.xpart", SearchOption.AllDirectories).Any();)
+        {
+            await Task.Delay(50, Ct);
+        }
+
         Assertions.NoPartials(a.Path);
         Assert.Equal(0, engine.RamInUse);
     }
