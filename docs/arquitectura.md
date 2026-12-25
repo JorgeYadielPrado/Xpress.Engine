@@ -139,7 +139,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `NeverRaise` | sí | No pedir más tasa ni fotogramas de los que trae |
 | `Acceleration` | `Auto` | La tarjeta, si de verdad funciona; si falla con uno, se repite sin ella |
 | Sonido | 160 kbps, 2 canales | Una pista, la del idioma preferido |
-| Subtítulos · marca | ninguno | |
+| Subtítulos · marca | ninguno | Pegados: letra blanca de 20 con borde negro de 2, sin sombra (`Shadow`) ni caja detrás (`Background`) |
 
 ## Explorador, observador y dispositivos
 

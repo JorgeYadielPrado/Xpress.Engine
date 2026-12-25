@@ -113,6 +113,27 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
     }
 
     [Fact]
+    public async Task Burned_subtitles_can_have_a_box_or_a_shadow()
+    {
+        // Letra negra sobre un vídeo oscuro: lo único claro que puede verse es la caja, y a medias si deja ver.
+        var black = new SubtitleStyle(Size: 30, Color: "#000000");
+        Assert.True(await BrightestAsync(black) < 40);
+        Assert.True(await BrightestAsync(black with { Background = "#FFFFFF" }) > 180);
+        Assert.InRange(await BrightestAsync(black with { Background = "#FFFFFF", BackgroundOpacity = 50 }), 90, 170);
+
+        // La sombra es negra: quita luz alrededor de la letra, y aquí solo se comprueba que FFmpeg la admite.
+        Assert.True(await BrightestAsync(new SubtitleStyle(Size: 30, Shadow: 4)) > 180);
+
+        async Task<int> BrightestAsync(SubtitleStyle style)
+        {
+            await ConvertAsync(_samples.Dark, "a.mp4", new ConvertProfile(Subtitles: new SubtitleProfile(SubtitleMode.Burn, ["es"], style)));
+            var light = await Samples.LightAsync(Output("a.mp4"), 1);
+            File.Delete(Output("a.mp4"));
+            return light.Max();
+        }
+    }
+
+    [Fact]
     public async Task Subtitles_inside_with_an_odd_name_are_burned_too()
     {
         var made = await ConvertAsync(_samples.Rich, "a, b'; [c].mp4", new ConvertProfile(Subtitles: new SubtitleProfile(SubtitleMode.Burn, ["es"])));

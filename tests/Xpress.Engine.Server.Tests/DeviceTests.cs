@@ -19,6 +19,7 @@ public sealed class DeviceTests : IDisposable
         await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path, label: "CINE").Plug(_disk.Path, DeviceKind.External).Source);
         var devices = await UntilAsync(server, d => d.All(x => x!["target"] is not null));
         Assert.Equal(["CINE", Path.GetFileName(_disk.Path)], devices.Select(d => (string)d!["name"]!));
+        Assert.Equal(["CINE", null], devices.Select(d => (string?)d!["label"]));   // sin etiqueta, no se inventa
         var targets = (await server.GetAsync("copy/targets")).Body!.AsArray();
         Assert.Equal([("CINE", "memory", true), (Path.GetFileName(_disk.Path), "external", false)],
             targets.Select(t => ((string)t!["name"]!, (string)t["kind"]!, (bool)t["isIsolated"]!)).OrderByDescending(t => t.Item2));

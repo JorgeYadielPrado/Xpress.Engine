@@ -90,6 +90,7 @@ public sealed class PlanTests
         Assert.All(Enum.GetValues<OutputFormat>(), format => Assert.True(FormatRules.Admits(new ConvertProfile(format))));
         Assert.Null(ProfileCheck.BadField(new ConvertProfile(Watermark: new Watermark("/a.png"), Subtitles: new SubtitleProfile(SubtitleMode.Burn, Style: new SubtitleStyle()))));
         Assert.Equal("subtitles.style.color", ProfileCheck.BadField(new ConvertProfile(Subtitles: new SubtitleProfile(Style: new SubtitleStyle(Color: "red':x")))));
+        Assert.Equal("subtitles.style.background", ProfileCheck.BadField(new ConvertProfile(Subtitles: new SubtitleProfile(Style: new SubtitleStyle(Background: "black")))));
     }
 }
 

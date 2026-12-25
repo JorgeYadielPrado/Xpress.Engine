@@ -9,6 +9,8 @@ internal static class VideoFilters
     private const string _toNormalColors =
         "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
 
+    private const int _boxMargin = 3;
+
     /// <param name="burned">El fichero de texto que se pega, junto a la orden; null si no hay o son dibujos.</param>
     /// <param name="logoInput">Qué entrada es la marca; null, no hay.</param>
     /// <returns>El filtro entero; el resultado se llama <c>[v]</c>.</returns>
@@ -65,7 +67,7 @@ internal static class VideoFilters
         List<string> parts =
         [
             $"FontSize={style.Size}", $"Bold={(style.IsBold ? 1 : 0)}", $"PrimaryColour={ColorOf(style.Color)}", $"OutlineColour={ColorOf(style.OutlineColor)}",
-            $"Outline={style.Outline}", "BorderStyle=1", "Shadow=0", $"MarginV={style.Margin}",
+            $"Outline={style.Outline}", $"MarginV={style.Margin}", .. BackOf(style),
         ];
         // El nombre de una letra acaba dentro de la orden: solo lo que puede llevar un nombre.
         if (style.Font is { } font)
@@ -76,6 +78,12 @@ internal static class VideoFilters
         return $":force_style='{string.Join(',', parts)}'";
     }
 
-    /// <summary>De «#RRGGBB» a como lo escribe ASS, al revés.</summary>
-    private static string ColorOf(string color) => $"&H00{color[5..7]}{color[3..5]}{color[1..3]}".ToUpperInvariant();
+    /// <summary>Lo de detrás de la letra. En una caja (4), la sombra es lo que la caja sobresale.</summary>
+    private static string[] BackOf(SubtitleStyle style) => style.Background is { } background
+        ? ["BorderStyle=4", $"BackColour={ColorOf(background, style.BackgroundOpacity)}", $"Shadow={_boxMargin}"]
+        : ["BorderStyle=1", "BackColour=&H00000000", $"Shadow={style.Shadow}"];
+
+    /// <summary>De «#RRGGBB» a como lo escribe ASS: al revés, y delante lo que deja ver.</summary>
+    private static string ColorOf(string color, int opacity = 100) =>
+        $"&H{255 - (255 * opacity / 100):X2}{color[5..7]}{color[3..5]}{color[1..3]}".ToUpperInvariant();
 }

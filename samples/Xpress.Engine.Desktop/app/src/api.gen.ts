@@ -275,6 +275,7 @@ export interface DeviceSettings {
 export interface DeviceView {
   id: string;
   name: string;
+  label: string | null;
   alias: string | null;
   root: string;
   totalBytes: number;
@@ -1402,6 +1403,9 @@ export interface SubtitleStyle {
   outlineColor?: string;
   outline?: number;
   margin?: number;
+  shadow?: number;
+  background?: string | null;
+  backgroundOpacity?: number;
 }
 
 export interface SubtitleTrack {

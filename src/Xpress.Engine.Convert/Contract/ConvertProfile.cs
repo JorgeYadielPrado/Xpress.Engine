@@ -58,6 +58,9 @@ internal sealed record SubtitleProfile(SubtitleMode Mode = SubtitleMode.None, IR
 /// <param name="Font">Null, la del sistema.</param>
 /// <param name="Color">«#RRGGBB».</param>
 /// <param name="Margin">Desde abajo.</param>
+/// <param name="Shadow">Cuánto se separa la sombra; 0, sin ella. Con fondo no se ve: la tapa.</param>
+/// <param name="Background">«#RRGGBB» de una caja detrás de la letra; null, sin caja.</param>
+/// <param name="BackgroundOpacity">Cuánto tapa la caja: de 1 a 100.</param>
 internal sealed record SubtitleStyle(
     string? Font = null,
     int Size = 20,
@@ -65,7 +68,10 @@ internal sealed record SubtitleStyle(
     string Color = "#FFFFFF",
     string OutlineColor = "#000000",
     int Outline = 2,
-    int Margin = 18);
+    int Margin = 18,
+    int Shadow = 0,
+    string? Background = null,
+    int BackgroundOpacity = 100);
 
 /// <summary>Una imagen encima del vídeo.</summary>
 /// <param name="Image">Su ruta completa.</param>

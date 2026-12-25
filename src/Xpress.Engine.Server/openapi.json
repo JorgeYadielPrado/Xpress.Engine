@@ -6524,6 +6524,7 @@
         "required": [
           "id",
           "name",
+          "label",
           "alias",
           "root",
           "totalBytes",
@@ -6549,6 +6550,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "alias": {
             "type": [
@@ -11591,6 +11598,22 @@
             "type": "integer",
             "format": "int32",
             "default": 18
+          },
+          "shadow": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "background": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backgroundOpacity": {
+            "type": "integer",
+            "format": "int32",
+            "default": 100
           }
         }
       },
