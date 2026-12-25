@@ -169,7 +169,8 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
   dato, sin comillas, y los subtítulos se copian antes con un nombre sencillo y en UTF-8: un nombre raro no la rompe.
 - **Un fichero está hecho cuando se ha comprobado.** Se escribe en `<nombre>.xpart`; al acabar se mira que dure lo mismo que el original y tenga su
   imagen y su sonido, y solo entonces se le pone su nombre. El porcentaje nunca decide nada, y un original cortado se dice, no se entrega.
-- **La cola** (`Jobs/JobQueue`) se guarda en el disco: tras un apagón sigue sola. Pausar detiene el proceso donde esté y deja su hueco a otro;
+- **La cola** (`Jobs/JobQueue`) se guarda en el disco, asegurada: tras un apagón sigue sola, y lo que iba empieza de cero. Si matan al motor,
+  FFmpeg muere con él (en Windows, `Platforms/Windows/WindowsFamily`). Pausar detiene el proceso donde esté y deja su hueco a otro;
   cancelar vuelve cuando ya no queda nada suyo.
 - **La tarjeta gráfica** se prueba comprimiendo de verdad una muestra, no por su nombre.
 - **Por hacer:** probarlo en Windows con NVIDIA, Intel y AMD.

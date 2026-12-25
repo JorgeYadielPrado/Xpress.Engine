@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using Xpress.Engine.Convert.Platforms.Windows;
 
 namespace Xpress.Engine.Convert.Tools;
 
@@ -77,8 +78,22 @@ internal sealed class ProcessTools(ConvertOptions options) : ITools
         }
 
         var process = Process.Start(start)!;
+        DieTogether(process);
         StepAside(process);
         return process;
+    }
+
+    /// <summary>Si matan al motor, que no siga solo. En los demás sistemas se cierra al no tener a quién contarle cómo va.</summary>
+    private static void DieTogether(Process process)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                WindowsFamily.Add(process);
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }   // ya acabó
     }
 
     /// <summary>Usa todo el procesador que sobre, pero no se lo quita a quien está copiando ni a la ventana.</summary>

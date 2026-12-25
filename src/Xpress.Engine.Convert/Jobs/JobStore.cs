@@ -81,7 +81,14 @@ internal sealed class JobStore(string folder)
         {
             Directory.CreateDirectory(folder);
             var temp = _path + ".tmp";
-            await File.WriteAllBytesAsync(temp, JsonSerializer.SerializeToUtf8Bytes(queue, _json)).ConfigureAwait(false);
+            var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
+            await using (file.ConfigureAwait(false))
+            {
+                await file.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(queue, _json)).ConfigureAwait(false);
+                // Sin esto, un apagón puede dejar el nombre bueno con el contenido a medias.
+                file.Flush(flushToDisk: true);
+            }
+
             File.Move(temp, _path, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // sin sitio para guardarla, se sigue convirtiendo; se vuelve a intentar al próximo cambio
