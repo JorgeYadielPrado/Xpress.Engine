@@ -8,15 +8,16 @@ namespace Xpress.Engine.Server.Modules.Convert.Features.Files;
 /// <summary>Qué hay en un fichero y, con ese perfil, qué pistas irían, cuánto ocuparía y si se puede. No convierte nada.</summary>
 internal sealed class AnalyzeFile : IEndpoint
 {
-    /// <param name="Audio">La pista elegida a mano; sin ella, la que toque por idioma.</param>
-    /// <param name="Subtitle">Los subtítulos elegidos a mano, o «none»; sin ellos, los que toquen por idioma.</param>
-    internal sealed record Request(string Source, ConvertProfile Profile, string? Audio = null, string? Subtitle = null);
+    /// <param name="AudioTracks">Las pistas elegidas a mano, la principal primero; vacía, sin sonido; sin ella, las que toquen por idioma.</param>
+    /// <param name="SubtitleTracks">Los subtítulos elegidos a mano, el principal primero; vacía, ninguno; sin ella, los que toquen por idioma.</param>
+    internal sealed record Request(string Source, ConvertProfile Profile, IReadOnlyList<string>? AudioTracks = null, IReadOnlyList<string>? SubtitleTracks = null);
 
     /// <param name="Media">Null si no se pudo leer.</param>
-    /// <param name="Audio">La pista que iría.</param>
-    /// <param name="Subtitle">Los subtítulos que irían.</param>
+    /// <param name="AudioTracks">Las pistas que irían, la principal primero.</param>
+    /// <param name="SubtitleTracks">Los subtítulos que irían, el principal primero.</param>
     /// <param name="Problem">Por qué no se puede; null si se puede.</param>
-    internal sealed record Response(MediaFile? Media, SizeEstimate? Estimate, string? Audio, string? Subtitle, Problem? Problem);
+    internal sealed record Response(
+        MediaFile? Media, SizeEstimate? Estimate, IReadOnlyList<string> AudioTracks, IReadOnlyList<string> SubtitleTracks, Problem? Problem);
 
     public void Map(IEndpointRouteBuilder api) => api.MapPost("/analyze", HandleAsync)
         .WithName("analyzeFile").WithSummary("What is inside a file and what it would become with a profile: tracks, size, and whether it can be done.")
@@ -34,7 +35,7 @@ internal sealed class AnalyzeFile : IEndpoint
             return wrong;
         }
 
-        var seen = await engine.AnalyzeAsync(new ConvertRequest(request.Source, "", request.Profile, request.Audio, request.Subtitle), cancel);
-        return new Response(seen.Media, seen.Estimate, seen.Audio, seen.Subtitle, errors.Tell(seen.Problem, seen.Detail));
+        var seen = await engine.AnalyzeAsync(new ConvertRequest(request.Source, "", request.Profile, request.AudioTracks, request.SubtitleTracks), cancel);
+        return new Response(seen.Media, seen.Estimate, seen.AudioTracks ?? [], seen.SubtitleTracks ?? [], errors.Tell(seen.Problem, seen.Detail));
     }
 }

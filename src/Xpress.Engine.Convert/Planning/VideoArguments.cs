@@ -22,6 +22,7 @@ internal static class VideoArguments
             .. Rates.Kbps(video, wanted, codec) is { } kbps
                 ? Fixed(kbps, codec)
                 : [.. ByQuality(wanted.Quality, codec, acceleration), .. Capped(Rates.Limit(video, wanted, codec), codec, acceleration)],
+            .. KeyFrames(codec),
             .. Compatible(codec, profile.Format),
         ];
     }
@@ -36,6 +37,9 @@ internal static class VideoArguments
         (_, Acceleration.Amd) => ["-quality", Pick(effort, "speed", "balanced", "quality")],
         (_, Acceleration.Apple) => [],
         (VideoCodec.H264 or VideoCodec.Hevc, _) => ["-preset", Pick(effort, "veryfast", "medium", "slow")],
+        // Medido: «trellis» se nota y casi no tarda más; lo demás tarda mucho más y apenas gana.
+        (VideoCodec.Mpeg4, _) when effort == Effort.Balanced => ["-trellis", "2"],
+        (VideoCodec.Mpeg4, _) when effort == Effort.Best => ["-trellis", "2", "-cmp", "2", "-subcmp", "2", "-mbd", "rd"],
         _ => effort == Effort.Best ? ["-trellis", "2", "-cmp", "2", "-subcmp", "2"] : [],
     };
 
@@ -66,8 +70,16 @@ internal static class VideoArguments
     private static IEnumerable<string> Compatible(VideoCodec codec, OutputFormat format) => codec switch
     {
         VideoCodec.Mpeg4 when format == OutputFormat.Avi => ["-bf", "0", "-vtag", "XVID"],
-        VideoCodec.Mpeg1 or VideoCodec.Mpeg2 => ["-g", "15"],
         VideoCodec.Hevc when format == OutputFormat.Mp4 => ["-tag:v", "hvc1"],
+        _ => [],
+    };
+
+    /// <summary>Cada cuánto va una imagen entera. De serie son 12, y en eso se irían los kilobits que le faltan al resto.</summary>
+    private static string[] KeyFrames(VideoCodec codec) => codec switch
+    {
+        VideoCodec.Mpeg4 => ["-g", "250"],
+        // Un reproductor de discos no admite más.
+        VideoCodec.Mpeg1 or VideoCodec.Mpeg2 => ["-g", "15"],
         _ => [],
     };
 

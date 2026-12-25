@@ -9,9 +9,10 @@ namespace Xpress.Engine.Server.Modules.Convert.Features.Jobs;
 internal sealed class AddJobs : IEndpoint
 {
     /// <param name="Output">La ruta completa del resultado, con su extensión. Su carpeta se crea si hace falta.</param>
-    /// <param name="Audio">La pista elegida a mano; sin ella, la que toque por idioma.</param>
-    /// <param name="Subtitle">Los subtítulos elegidos a mano, o «none»; sin ellos, los que toquen por idioma.</param>
-    internal sealed record File(string Source, string Output, string? Audio = null, string? Subtitle = null);
+    /// <param name="AudioTracks">Las pistas elegidas a mano, la principal primero; vacía, sin sonido; sin ella, las que toquen por idioma.</param>
+    /// <param name="SubtitleTracks">Los subtítulos elegidos a mano, el principal primero; vacía, ninguno; sin ella, los que toquen por idioma.</param>
+    internal sealed record File(
+        string Source, string Output, IReadOnlyList<string>? AudioTracks = null, IReadOnlyList<string>? SubtitleTracks = null);
 
     /// <param name="Overwrite">Cambiar los que ya existan, cada uno cuando el nuevo está terminado.</param>
     /// <param name="ProfileName">Cómo se llama el perfil, para enseñarlo en la cola.</param>
@@ -51,7 +52,7 @@ internal sealed class AddJobs : IEndpoint
         }
 
         var added = engine.Queue.Add(request.Files.Select(file => new ConvertRequest(
-            file.Source, file.Output, request.Profile, file.Audio, file.Subtitle, request.Overwrite, request.ProfileName)));
+            file.Source, file.Output, request.Profile, file.AudioTracks, file.SubtitleTracks, request.Overwrite, request.ProfileName)));
         return added.Select(one => new Item(one.Source, one.Id, errors.Tell(one.Problem))).ToList();
     }
 }

@@ -120,7 +120,7 @@ public sealed class ConvertTests
 
         await using var server = await TestServer.StartAsync(tools: tools);
         var seen = (await server.PostAsync("convert/analyze", new { source, profile = _mp4 })).Body!;
-        Assert.Equal((320, "1"), ((int)seen["media"]!["video"]!["width"]!, (string)seen["audio"]!));
+        Assert.Equal((320, "1"), ((int)seen["media"]!["video"]!["width"]!, (string)seen["audioTracks"]![0]!));
         Assert.True((long)seen["estimate"]!["bytes"]! > 0);
         Assert.StartsWith("data:image/jpeg;base64,", (string)(await server.PostAsync("convert/preview", new { source, profile = _mp4, sample = "Hola" })).Body!["image"]!);
 

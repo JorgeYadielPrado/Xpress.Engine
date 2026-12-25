@@ -12,6 +12,7 @@
   <data name="NoAudio" xml:space="preserve"><value>It has no sound.</value></data>
   <data name="NoSubtitles" xml:space="preserve"><value>It has no text subtitles.</value></data>
   <data name="TrackMissing" xml:space="preserve"><value>That track is not in the file.</value></data>
+  <data name="SubtitleNotInFormat" xml:space="preserve"><value>That format cannot carry those subtitles.</value></data>
   <data name="CodecNotInFormat" xml:space="preserve"><value>That format does not take that codec.</value></data>
   <data name="WatermarkMissing" xml:space="preserve"><value>The watermark image is not there.</value></data>
   <data name="OutputExists" xml:space="preserve"><value>There is already a file with that name.</value></data>

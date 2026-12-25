@@ -14,8 +14,8 @@ public sealed class PlanTests
 
     private static MediaFile Media(IReadOnlyList<AudioTrack> audio, params SubtitleTrack[] subtitles) => new("/x/peli.mkv", 1000, 100, _fullHd, audio, subtitles);
 
-    private static ConvertRequest Wanting(SubtitleMode mode, OutputFormat format = OutputFormat.Mp4, string? audio = null, string? subtitle = null) => new(
-        "/x/peli.mkv", "/y/peli.mp4", new ConvertProfile(format, Audio: new AudioProfile(Languages: ["es"]), Subtitles: new SubtitleProfile(mode, ["es"])), audio, subtitle);
+    private static ConvertRequest Wanting(SubtitleMode mode, OutputFormat format = OutputFormat.Mp4, string[]? audio = null, string[]? subtitles = null) => new(
+        "/x/peli.mkv", "/y/peli.mp4", new ConvertProfile(format, Audio: new AudioProfile(Languages: ["es"]), Subtitles: new SubtitleProfile(mode, ["es"])), audio, subtitles);
 
     [Theory]
     [InlineData(1280, 720, FrameFitName.Inside, 1280, 720, 1280, 720)]
@@ -46,8 +46,8 @@ public sealed class PlanTests
     {
         var media = Media([Sound("1", "eng", isDefault: true), Sound("2", "lat")]);
         Assert.Equal("2", TrackPicker.Pick(media, Wanting(SubtitleMode.None))!.Audio.Single().Id);
-        Assert.Equal("1", TrackPicker.Pick(media, Wanting(SubtitleMode.None, audio: "1"))!.Audio.Single().Id);
-        Assert.Null(TrackPicker.Pick(media, Wanting(SubtitleMode.None, audio: "9")));
+        Assert.Equal("1", TrackPicker.Pick(media, Wanting(SubtitleMode.None, audio: ["1"]))!.Audio.Single().Id);
+        Assert.Null(TrackPicker.Pick(media, Wanting(SubtitleMode.None, audio: ["9"])));
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public sealed class PlanTests
         Assert.Equal("5", TrackPicker.Pick(Media([Sound("1", "spa")], subtitles), Wanting(SubtitleMode.Burn))!.Burned!.Id);
         Assert.Equal("4", TrackPicker.Pick(Media([Sound("1", "eng")], subtitles), Wanting(SubtitleMode.Burn))!.Burned!.Id);
         Assert.Null(TrackPicker.Pick(Media([Sound("1", "spa")], subtitles[..2]), Wanting(SubtitleMode.Burn))!.Burned);
-        Assert.Equal("3", TrackPicker.Pick(Media([Sound("1", "spa")], subtitles), Wanting(SubtitleMode.Burn, subtitle: "3"))!.Burned!.Id);
-        Assert.Null(TrackPicker.Pick(Media([Sound("1", "eng")], subtitles), Wanting(SubtitleMode.Burn, subtitle: ConvertRequest.NoSubtitle))!.Burned);
+        Assert.Equal("3", TrackPicker.Pick(Media([Sound("1", "spa")], subtitles), Wanting(SubtitleMode.Burn, subtitles: ["3"]))!.Burned!.Id);
+        Assert.Null(TrackPicker.Pick(Media([Sound("1", "eng")], subtitles), Wanting(SubtitleMode.Burn, subtitles: []))!.Burned);
     }
 
     [Fact]
@@ -68,6 +68,35 @@ public sealed class PlanTests
         Assert.Equal(["4"], TrackPicker.Pick(media, Wanting(SubtitleMode.Keep))!.Kept.Select(one => one.Id));
         Assert.Equal(["4", "3"], TrackPicker.Pick(media, Wanting(SubtitleMode.Keep, OutputFormat.Mkv))!.Kept.Select(one => one.Id));
         Assert.Empty(TrackPicker.Pick(media, Wanting(SubtitleMode.Keep, OutputFormat.Avi))!.Kept);
+    }
+
+    [Fact]
+    public void Several_tracks_go_in_the_order_they_were_picked()
+    {
+        var media = Media([Sound("1", "eng", isDefault: true), Sound("2", "spa"), Sound("3", "fra")], Text("4", "eng"), Text("5", "spa"), Text("6", "fra"));
+        var kept = TrackPicker.Pick(media, Wanting(SubtitleMode.None, OutputFormat.Mkv, ["3", "1"], ["6", "4"]))!;
+        Assert.Equal(["3", "1"], kept.Audio.Select(one => one.Id));
+        Assert.Equal(["6", "4"], kept.Kept.Select(one => one.Id));   // elegidos a mano van, aunque el perfil no lleve
+        Assert.True(kept.Kept[0].IsDefault);
+
+        var burned = TrackPicker.Pick(media, Wanting(SubtitleMode.Burn, OutputFormat.Mkv, subtitles: ["5", "6"]))!;
+        Assert.Equal(("5", "6"), (burned.Burned!.Id, burned.Kept.Single().Id));
+
+        Assert.Empty(TrackPicker.Pick(media, Wanting(SubtitleMode.Keep, OutputFormat.Mkv, [], []))!.Audio);
+        Assert.Equal(["3"], TrackPicker.Pick(media, Wanting(SubtitleMode.None, OutputFormat.Mp3, ["3", "1"]))!.Audio.Select(one => one.Id));
+    }
+
+    [Fact]
+    public void Subtitles_that_do_not_fit_in_the_format_are_said_and_not_dropped()
+    {
+        var media = Media([Sound("1", "eng")], Text("3", "eng", isImage: true), Text("4", "spa"));
+        Assert.Equal(ConvertProblem.SubtitleNotInFormat, Problem(OutputFormat.Mp4, "3"));
+        Assert.Equal(ConvertProblem.SubtitleNotInFormat, Problem(OutputFormat.Avi, "4"));
+        Assert.Equal(ConvertProblem.SubtitleNotInFormat, Problem(OutputFormat.Srt, "3"));
+        Assert.Null(Problem(OutputFormat.Mkv, "3"));
+        Assert.Null(Problem(OutputFormat.Mp4, "4"));
+
+        ConvertProblem? Problem(OutputFormat format, string subtitle) => Feasible.FindProblem(media, Wanting(SubtitleMode.None, format, subtitles: [subtitle]), out _);
     }
 
     [Fact]
@@ -91,6 +120,18 @@ public sealed class PlanTests
         Assert.Null(ProfileCheck.BadField(new ConvertProfile(Watermark: new Watermark("/a.png"), Subtitles: new SubtitleProfile(SubtitleMode.Burn, Style: new SubtitleStyle()))));
         Assert.Equal("subtitles.style.color", ProfileCheck.BadField(new ConvertProfile(Subtitles: new SubtitleProfile(Style: new SubtitleStyle(Color: "red':x")))));
         Assert.Equal("subtitles.style.background", ProfileCheck.BadField(new ConvertProfile(Subtitles: new SubtitleProfile(Style: new SubtitleStyle(Background: "black")))));
+    }
+
+    [Theory]
+    [InlineData("Fast", false)]
+    [InlineData("Balanced", true)]
+    [InlineData("Best", true)]
+    public void An_avi_spends_its_bits_on_the_picture(string effort, bool isRefined)
+    {
+        var profile = new ConvertProfile(OutputFormat.Avi, new VideoProfile(Kbps: 1200, Effort: Enum.Parse<Effort>(effort)));
+        var arguments = string.Join(' ', VideoArguments.Of(_fullHd, profile, Acceleration.Off));
+        Assert.Contains("-g 250", arguments, StringComparison.Ordinal);
+        Assert.Equal(isRefined, arguments.Contains("-trellis 2", StringComparison.Ordinal));
     }
 }
 

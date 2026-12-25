@@ -26,6 +26,10 @@ internal static class FormatRules
 
     public static Rule Of(OutputFormat format) => _rules[format];
 
+    /// <summary>Si puede llevar esos subtítulos. Los que son dibujos, solo un MKV.</summary>
+    public static bool Keeps(OutputFormat format, SubtitleTrack subtitle) =>
+        subtitle.IsImage ? format == OutputFormat.Mkv : format == OutputFormat.Srt || Of(format).KeepsSubtitles;
+
     public static VideoCodec VideoOf(ConvertProfile profile) =>
         profile.Video?.Codec is { } codec and not VideoCodec.Auto ? codec : Of(profile.Format).Video.FirstOrDefault();
 

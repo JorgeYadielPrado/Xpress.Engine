@@ -5524,17 +5524,23 @@
           "output": {
             "type": "string"
           },
-          "audio": {
+          "audioTracks": {
             "type": [
               "null",
-              "string"
-            ]
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           },
-          "subtitle": {
+          "subtitleTracks": {
             "type": [
               "null",
-              "string"
-            ]
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5676,17 +5682,23 @@
           "profile": {
             "$ref": "#/components/schemas/ConvertProfile"
           },
-          "audio": {
+          "audioTracks": {
             "type": [
               "null",
-              "string"
-            ]
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           },
-          "subtitle": {
+          "subtitleTracks": {
             "type": [
               "null",
-              "string"
-            ]
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5694,8 +5706,8 @@
         "required": [
           "media",
           "estimate",
-          "audio",
-          "subtitle",
+          "audioTracks",
+          "subtitleTracks",
           "problem"
         ],
         "type": "object",
@@ -5720,17 +5732,17 @@
               }
             ]
           },
-          "audio": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "audioTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "subtitle": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "subtitleTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "problem": {
             "oneOf": [
@@ -6032,6 +6044,7 @@
           "noAudio",
           "noSubtitles",
           "trackMissing",
+          "subtitleNotInFormat",
           "codecNotInFormat",
           "watermarkMissing",
           "outputExists",

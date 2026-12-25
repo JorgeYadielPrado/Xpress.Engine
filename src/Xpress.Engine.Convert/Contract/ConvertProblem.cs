@@ -14,6 +14,9 @@ internal enum ConvertProblem
     /// <summary>La pista pedida no está en el fichero.</summary>
     TrackMissing,
 
+    /// <summary>Ese formato no puede llevar esos subtítulos.</summary>
+    SubtitleNotInFormat,
+
     /// <summary>Ese formato no admite ese códec.</summary>
     CodecNotInFormat,
     WatermarkMissing,

@@ -163,6 +163,10 @@ Vídeo y audio con FFmpeg. El motor no guarda perfiles ni inventa nombres: cada 
 Un perfil es `{ "format": "mp4" }`; lo que no se dice va de serie ([valores](arquitectura.md#valores-por-defecto)). Con `format: "mp3"` sale solo el
 sonido y con `"srt"`, solo los subtítulos.
 
+Las pistas se eligen en cada fichero con `audioTracks` y `subtitleTracks`: los ids, en el orden en que van. La primera es la principal: la que suena, o
+la que se ve, al abrirlo; si el perfil pega los subtítulos, se pega la primera y las demás van como pistas. Sin decirlo, las que toquen por idioma;
+con una lista vacía, ninguna. Los subtítulos que no caben en el formato no se quitan callando: `SubtitleNotInFormat`.
+
 ## Las carpetas
 
 ```

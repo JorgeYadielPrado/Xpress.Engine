@@ -46,7 +46,7 @@ internal sealed class PreviewMaker(ITools tools, MediaReader reader, string work
             return ConvertProblem.NoVideo;
         }
 
-        return Feasible.FindProblem(media, new ConvertRequest(source, "", profile, Subtitle: ConvertRequest.NoSubtitle), out _);
+        return Feasible.FindProblem(media, new ConvertRequest(source, "", profile, SubtitleTracks: []), out _);
     }
 
     private async Task<Preview> DrawAsync(MediaFile media, ConvertProfile profile, double second, string? sample, CancellationToken cancel)

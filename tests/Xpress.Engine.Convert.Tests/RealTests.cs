@@ -39,9 +39,9 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         }
     }
 
-    private async Task<MediaFile> ConvertAsync(string source, string name, ConvertProfile profile, string? audio = null, string? subtitle = null)
+    private async Task<MediaFile> ConvertAsync(string source, string name, ConvertProfile profile, string[]? audio = null, string[]? subtitles = null)
     {
-        var job = await EndAsync(_engine, new ConvertRequest(source, Output(name), profile, audio, subtitle));
+        var job = await EndAsync(_engine, new ConvertRequest(source, Output(name), profile, audio, subtitles));
         Assert.True(job.State == JobState.Done, $"{job.Problem}: {job.Detail}");
         Assert.Equal([Output(name)], Directory.GetFiles(Path.Combine(_dir.Path, "out")));
         return (await _engine.AnalyzeAsync(new ConvertRequest(Output(name), "", new ConvertProfile()), Cancel)).Media!;
@@ -98,6 +98,21 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         Assert.DoesNotContain("publicidad", System.Text.Encoding.UTF8.GetString(tags.Output));
     }
 
+    [Theory]
+    [InlineData("mp4")]
+    [InlineData("mkv")]
+    public async Task The_first_picked_tracks_are_the_main_ones(string format)
+    {
+        var media = (await _engine.AnalyzeAsync(new ConvertRequest(_samples.Rich, "", new ConvertProfile()), Cancel)).Media!;
+        var (sounds, texts) = (media.Audio.Reverse().ToList(), media.Subtitles.Where(one => !one.IsImage).Reverse().ToList());
+        Assert.True(sounds.Count > 1 && texts.Count > 1);
+
+        var made = await ConvertAsync(_samples.Rich, "a." + format, new ConvertProfile(Enum.Parse<OutputFormat>(format, ignoreCase: true)), [.. sounds.Select(one => one.Id)], [.. texts.Select(one => one.Id)]);
+        Assert.Equal(sounds.Select(one => one.Language), made.Audio.Select(one => one.Language));
+        Assert.Equal(texts.Select(one => one.Language), made.Subtitles.Select(one => one.Language));
+        Assert.Equal([true, .. sounds.Skip(1).Select(_ => false)], made.Audio.Select(one => one.IsDefault));
+    }
+
     [Fact]
     public async Task Subtitles_beside_the_video_are_burned_and_can_be_taken_out()
     {
@@ -108,7 +123,7 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         Assert.True(light[(light.Length / 2)..].Max() > 180);
 
         File.Delete(Output("a.mp4"));
-        await ConvertAsync(_samples.Dark, "a.mp4", burn, subtitle: ConvertRequest.NoSubtitle);
+        await ConvertAsync(_samples.Dark, "a.mp4", burn, subtitles: []);
         Assert.True((await Samples.LightAsync(Output("a.mp4"), 1)).Max() < 40);
     }
 
@@ -156,7 +171,7 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
     public async Task The_watermark_is_where_it_should_and_leaves_on_time(string effect)
     {
         var mark = new Watermark(_samples.Logo, WatermarkPlace.TopLeft, Margin: 0, WidthPercent: 20, Seconds: 2, Effect: Enum.Parse<WatermarkEffect>(effect), EffectSeconds: 0.5);
-        await ConvertAsync(_samples.Dark, "a.mp4", new ConvertProfile(Watermark: mark), subtitle: ConvertRequest.NoSubtitle);
+        await ConvertAsync(_samples.Dark, "a.mp4", new ConvertProfile(Watermark: mark), subtitles: []);
         var (during, after) = (await Samples.LightAsync(Output("a.mp4"), 1), await Samples.LightAsync(Output("a.mp4"), 3));
         Assert.True(during[60 * 640 + 60] > 200);      // dentro del cuadrado de 128
         Assert.True(during[60 * 640 + 300] < 40);      // al lado

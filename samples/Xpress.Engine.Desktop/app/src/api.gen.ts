@@ -30,8 +30,8 @@ export interface AddHelperResponse {
 export interface AddJobsFile {
   source: string;
   output: string;
-  audio?: string | null;
-  subtitle?: string | null;
+  audioTracks?: string[] | null;
+  subtitleTracks?: string[] | null;
 }
 
 export interface AddJobsItem {
@@ -72,15 +72,15 @@ export type Ahead = 'off' | 'root' | 'two' | 'full';
 export interface AnalyzeFileRequest {
   source: string;
   profile: ConvertProfile;
-  audio?: string | null;
-  subtitle?: string | null;
+  audioTracks?: string[] | null;
+  subtitleTracks?: string[] | null;
 }
 
 export interface AnalyzeFileResponse {
   media: MediaFile | null;
   estimate: SizeEstimate | null;
-  audio: string | null;
-  subtitle: string | null;
+  audioTracks: string[];
+  subtitleTracks: string[];
   problem: Problem | null;
 }
 
@@ -157,7 +157,7 @@ export interface CompareFoldersRequest {
   hidden?: boolean;
 }
 
-export type ConvertProblem = 'toolsMissing' | 'sourceMissing' | 'notMedia' | 'noVideo' | 'noAudio' | 'noSubtitles' | 'trackMissing' | 'codecNotInFormat' | 'watermarkMissing' | 'outputExists' | 'outputIsSource' | 'outputTaken' | 'outputNotWritable' | 'noRoom' | 'stalled' | 'toolFailed' | 'incomplete' | 'tracksLost' | 'unexpected';
+export type ConvertProblem = 'toolsMissing' | 'sourceMissing' | 'notMedia' | 'noVideo' | 'noAudio' | 'noSubtitles' | 'trackMissing' | 'subtitleNotInFormat' | 'codecNotInFormat' | 'watermarkMissing' | 'outputExists' | 'outputIsSource' | 'outputTaken' | 'outputNotWritable' | 'noRoom' | 'stalled' | 'toolFailed' | 'incomplete' | 'tracksLost' | 'unexpected';
 
 export interface ConvertProfile {
   format?: OutputFormat;

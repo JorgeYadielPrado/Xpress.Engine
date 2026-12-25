@@ -6,44 +6,74 @@ namespace Xpress.Engine.Convert.Planning;
 /// <param name="Audio">La principal, primero.</param>
 /// <param name="Burned">Los subtítulos que se pegan en la imagen.</param>
 /// <param name="Kept">Los que van como pistas, el principal primero.</param>
-internal sealed record PickedTracks(IReadOnlyList<AudioTrack> Audio, SubtitleTrack? Burned, IReadOnlyList<SubtitleTrack> Kept);
+internal sealed record PickedTracks(IReadOnlyList<AudioTrack> Audio, SubtitleTrack? Burned, IReadOnlyList<SubtitleTrack> Kept)
+{
+    /// <summary>Todos, el principal primero.</summary>
+    public IEnumerable<SubtitleTrack> Subtitles => Burned is null ? Kept : Kept.Prepend(Burned);
+}
 
 /// <summary>Qué sonido y qué subtítulos van: los que se pidieron o, si no se dijo, los que toquen por idioma.</summary>
 internal static class TrackPicker
 {
-    /// <returns>Las pistas, o null si una de las pedidas no está.</returns>
+    /// <returns>Las pistas, o null si una de las pedidas no está. Si el formato puede con ellas lo dice <see cref="Feasible"/>.</returns>
     public static PickedTracks? Pick(MediaFile media, ConvertRequest request)
     {
-        var (audioProfile, subtitles) = (request.Profile.Audio ?? new(), request.Profile.Subtitles ?? new());
-        var main = request.Audio is null ? MainAudio(media, audioProfile) : media.Audio.FirstOrDefault(one => one.Id == request.Audio);
-        if (request.Audio is not null && main is null)
+        var profile = request.Profile;
+        var audio = request.AudioTracks is { } sounds ? Find(media.Audio, sounds, one => one.Id) : AudioOf(media, profile.Audio ?? new());
+        if (audio is null)
         {
             return null;
         }
 
-        var isSrt = request.Profile.Format == OutputFormat.Srt;
-        SubtitleTrack? subtitle = null;
-        if (request.Subtitle is not (null or ConvertRequest.NoSubtitle))
+        var subtitles = request.SubtitleTracks is { } texts ? Find(media.Subtitles, texts, one => one.Id) : SubtitlesOf(media, audio, profile);
+        if (subtitles is null)
         {
-            subtitle = media.Subtitles.FirstOrDefault(one => one.Id == request.Subtitle);
-            if (subtitle is null)
-            {
-                return null;
-            }
-        }
-        else if (request.Subtitle is null && (isSrt || subtitles.Mode != SubtitleMode.None))
-        {
-            subtitle = isSrt ? Best(media.Subtitles.Where(one => !one.IsImage), subtitles.Languages) : MainSubtitle(media, main, subtitles);
+            return null;
         }
 
-        IReadOnlyList<AudioTrack> audio = main is null ? [] : audioProfile.KeepAll ? [main, .. media.Audio.Where(one => one != main)] : [main];
-        return subtitles.Mode switch
+        // Quien los ha elegido quiere ver el primero sin buscarlo en el menú.
+        if (request.SubtitleTracks is not null && subtitles is [var main, .. var others])
         {
-            _ when isSrt => new PickedTracks([], null, subtitle is null ? [] : [subtitle]),
-            SubtitleMode.Burn => new PickedTracks(audio, subtitle, []),
-            SubtitleMode.Keep when request.Subtitle != ConvertRequest.NoSubtitle && FormatRules.Of(request.Profile.Format).KeepsSubtitles =>
-                new PickedTracks(audio, null, [.. Keepable(media, request.Profile.Format).OrderByDescending(one => one == subtitle)]),
-            _ => new PickedTracks(audio, null, []),
+            subtitles = [main with { IsDefault = true }, .. others];
+        }
+
+        return profile.Format switch
+        {
+            OutputFormat.Srt => new PickedTracks([], null, [.. subtitles.Take(1)]),
+            OutputFormat.Mp3 => new PickedTracks([.. audio.Take(1)], null, []),
+            _ when profile.Subtitles?.Mode == SubtitleMode.Burn => new PickedTracks(audio, subtitles.FirstOrDefault(), [.. subtitles.Skip(1)]),
+            _ => new PickedTracks(audio, null, subtitles),
+        };
+    }
+
+    /// <summary>Las pedidas, en su orden; null si falta alguna.</summary>
+    private static List<T>? Find<T>(IReadOnlyList<T> tracks, IReadOnlyList<string> ids, Func<T, string> idOf) where T : class
+    {
+        var found = ids.Distinct().Select(id => tracks.FirstOrDefault(one => idOf(one) == id)).OfType<T>().ToList();
+        return found.Count == ids.Distinct().Count() ? found : null;
+    }
+
+    private static List<AudioTrack> AudioOf(MediaFile media, AudioProfile profile) => MainAudio(media, profile) switch
+    {
+        null => [],
+        var main when profile.KeepAll => [main, .. media.Audio.Where(one => one != main)],
+        var main => [main],
+    };
+
+    private static List<SubtitleTrack> SubtitlesOf(MediaFile media, IReadOnlyList<AudioTrack> audio, ConvertProfile profile)
+    {
+        var wanted = profile.Subtitles ?? new();
+        if (profile.Format == OutputFormat.Srt)
+        {
+            return Best(media.Subtitles.Where(one => !one.IsImage), wanted.Languages) is { } text ? [text] : [];
+        }
+
+        var main = wanted.Mode == SubtitleMode.None ? null : MainSubtitle(media, audio.FirstOrDefault(), wanted);
+        return wanted.Mode switch
+        {
+            SubtitleMode.Burn when main is not null => [main],
+            SubtitleMode.Keep => [.. media.Subtitles.Where(one => FormatRules.Keeps(profile.Format, one)).OrderByDescending(one => one == main)],
+            _ => [],
         };
     }
 
@@ -61,8 +91,4 @@ internal static class TrackPicker
 
     private static SubtitleTrack? Best(IEnumerable<SubtitleTrack> tracks, IReadOnlyList<string>? languages) => tracks
         .OrderBy(one => Languages.Rank(one.Language, languages)).ThenBy(one => one.IsForced).ThenByDescending(one => one.File is not null).FirstOrDefault();
-
-    /// <summary>Un MP4 solo guarda subtítulos de texto.</summary>
-    private static IEnumerable<SubtitleTrack> Keepable(MediaFile media, OutputFormat format) =>
-        media.Subtitles.Where(one => !one.IsImage || format == OutputFormat.Mkv);
 }

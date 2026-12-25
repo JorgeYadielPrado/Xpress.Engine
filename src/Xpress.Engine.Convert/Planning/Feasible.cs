@@ -19,11 +19,6 @@ internal static class Feasible
             return ConvertProblem.NoVideo;
         }
 
-        if (profile.Format == OutputFormat.Mp3 && media.Audio.Count == 0)
-        {
-            return ConvertProblem.NoAudio;
-        }
-
         if (profile.Watermark is { } mark && !File.Exists(mark.Image))
         {
             return ConvertProblem.WatermarkMissing;
@@ -33,6 +28,16 @@ internal static class Feasible
         if (tracks is null)
         {
             return ConvertProblem.TrackMissing;
+        }
+
+        if (profile.Format == OutputFormat.Mp3 && tracks.Audio.Count == 0)
+        {
+            return ConvertProblem.NoAudio;
+        }
+
+        if (tracks.Kept.Any(one => !FormatRules.Keeps(profile.Format, one)))
+        {
+            return ConvertProblem.SubtitleNotInFormat;
         }
 
         return profile.Format == OutputFormat.Srt && tracks.Kept.Count == 0 ? ConvertProblem.NoSubtitles : null;

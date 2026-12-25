@@ -21,8 +21,8 @@ internal sealed class Analyzer(MediaReader reader)
         return found with
         {
             Estimate = SizeGuess.Of(media, request.Profile, tracks!),
-            Audio = tracks!.Audio.FirstOrDefault()?.Id,
-            Subtitle = (tracks.Burned ?? tracks.Kept.FirstOrDefault())?.Id,
+            AudioTracks = [.. tracks!.Audio.Select(one => one.Id)],
+            SubtitleTracks = [.. tracks.Subtitles.Select(one => one.Id)],
         };
     }
 }

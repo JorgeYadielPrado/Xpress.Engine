@@ -12,6 +12,7 @@
   <data name="NoAudio" xml:space="preserve"><value>No tiene sonido.</value></data>
   <data name="NoSubtitles" xml:space="preserve"><value>No tiene subtítulos de texto.</value></data>
   <data name="TrackMissing" xml:space="preserve"><value>Esa pista no está en el fichero.</value></data>
+  <data name="SubtitleNotInFormat" xml:space="preserve"><value>Ese formato no puede llevar esos subtítulos.</value></data>
   <data name="CodecNotInFormat" xml:space="preserve"><value>Ese formato no admite ese códec.</value></data>
   <data name="WatermarkMissing" xml:space="preserve"><value>La imagen de la marca no está.</value></data>
   <data name="OutputExists" xml:space="preserve"><value>Ya hay un fichero con ese nombre.</value></data>
