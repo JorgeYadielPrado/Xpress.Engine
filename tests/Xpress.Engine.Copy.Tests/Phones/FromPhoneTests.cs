@@ -179,6 +179,23 @@ public sealed class FromPhoneTests
         Assert.Empty(Assertions.Files(dst.Path));
     }
 
+    // Se cancela mientras se le pregunta: cuando contesta «ocupado», ya no hay nada que esperar.
+    [Fact]
+    public async Task Cancelled_while_it_is_being_asked_it_does_not_wait_for_it()
+    {
+        using var dst = new TempDir("dst");
+        await using var engine = NewEngine();
+        var phone = Phone(engine, 3, 1_000);
+        var target = await engine.AddTargetAsync(dst.Path);
+        var asked = new TaskCompletionSource<CopyJob>(TaskCreationOptions.RunContinuationsAsynchronously);
+        phone.BeforeBusy = () => asked.Task.Result.Cancel();
+        phone.Busy = true;
+        var job = engine.Copy([_show], [target]);
+        asked.SetResult(job);
+        Assert.Equal((0, 0), (await job.Ends()) is var r ? (r.Completed, r.Failed) : default);
+        Assert.Empty(Assertions.Files(dst.Path));
+    }
+
     [Fact]
     public async Task Copying_to_it_and_from_it_at_once_takes_turns()
     {

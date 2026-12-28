@@ -74,6 +74,9 @@ internal sealed class FakeMtpDriver : ITargetDriver, IDriverSource
     /// <summary>Lo tiene otro programa: a todo lo que se le pregunta contesta «ocupado».</summary>
     public volatile bool Busy;
 
+    /// <summary>Se llama antes de contestar «ocupado»: para actuar justo mientras se le pregunta.</summary>
+    public Action? BeforeBusy { get; set; }
+
     /// <summary>Al preguntarle por esta ruta falla, sin más.</summary>
     public string? Broken { get; set; }
 
@@ -343,6 +346,7 @@ internal sealed class FakeMtpDriver : ITargetDriver, IDriverSource
 
         if (Busy || _open is not null || _reading is not null)
         {
+            BeforeBusy?.Invoke();
             Interlocked.Increment(ref _busyAnswers);
             throw new ReasonException(ReasonCode.DeviceBusy);
         }

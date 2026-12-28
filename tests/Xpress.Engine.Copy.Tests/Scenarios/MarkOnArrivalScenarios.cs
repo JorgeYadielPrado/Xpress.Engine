@@ -12,10 +12,9 @@ public sealed class MarkOnArrivalScenarios : IDisposable
 
     private static async Task<string> MarkAsync(TempDir dir, string has)
     {
-        var mark = MarkOf(dir);
         for (var limit = DateTime.UtcNow + _timeout; ; await Task.Delay(20, TestContext.Current.CancellationToken))
         {
-            if (File.Exists(mark) && await File.ReadAllTextAsync(mark, TestContext.Current.CancellationToken) is var text && text.Contains(has, StringComparison.Ordinal))
+            if (Assertions.MarkText(dir.Path) is { } text && text.Contains(has, StringComparison.Ordinal))
             {
                 return text;
             }
@@ -69,19 +68,13 @@ public sealed class MarkOnArrivalScenarios : IDisposable
         await using var engine = CopyEngine.Create();
         var target = await engine.AddTargetAsync(_usb.Path);
         target.SetAlias("Ana");
-        File.Copy(await PathOfAsync(), MarkOf(_other));
+        await File.WriteAllTextAsync(MarkOf(_other), await MarkAsync(_usb, "ANA"), TestContext.Current.CancellationToken);
 
         var clone = await engine.AddTargetAsync(_other.Path);
         Assert.NotEqual(target, clone);
         Assert.Null(await clone.AliasAsync());
         Assert.DoesNotContain("ANA", await MarkAsync(_other, $"{await clone.SessionAsync():D}"), StringComparison.Ordinal);
         await Assert.ThrowsAsync<InvalidOperationException>(() => target.ReconnectAsync(_other.Path));
-
-        async Task<string> PathOfAsync()
-        {
-            await MarkAsync(_usb, "ANA");
-            return MarkOf(_usb);
-        }
     }
 
     // La que trae la de otra copia la conserva hasta que se le copie algo: con ella se puede seguir.

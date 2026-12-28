@@ -19,6 +19,9 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles,
     // Orígenes que esta sesión movió: si alguien los pide, se le dice que se movieron, no que no existen.
     private readonly HashSet<string> _moved = new(Paths.Comparer);
 
+    // Lo cancelado mientras se recorría: lo que falte ya no se espera.
+    private readonly HashSet<JobId> _cancelled = [];
+
     /// <summary>Un recorrido que no ha acabado.</summary>
     /// <param name="scan">Lo que se recorre, o lo que falta.</param>
     /// <param name="policy">Null: no se mira lo repetido.</param>
@@ -71,6 +74,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles,
         });
         routes.Fact<JobCancelled>((f, turn) =>
         {
+            _cancelled.Add(f.Job);
             foreach (var open in _scanning.Values.Where(o => o.Scan.Job == f.Job && o.IsWaiting).ToList())
             {
                 StopWaiting(open, turn);
@@ -79,6 +83,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles,
         });
         routes.Fact<JobEnded>((f, turn) =>
         {
+            _cancelled.Remove(f.Id);
             foreach (var open in _scanning.Values.Where(o => o.Scan.Job == f.Id && o.IsWaiting).ToList())
             {
                 StopWaiting(open, turn);
@@ -116,12 +121,12 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles,
         }
 
         var away = scan.Failures.Where(f => f.Away is not null || f.Code == ReasonCode.DeviceBusy).ToList();
-        if (away.Count > 0)
+        if (away.Count > 0 && !_cancelled.Contains(scan.Job))
         {
             Wait(open, scan, away, turn);
             return;
         }
-        open.Failures.AddRange(scan.Failures);
+        open.Failures.AddRange(scan.Failures.Where(f => !away.Contains(f)));
         if (scan.Last)
         {
             Finish(open, scan.Files, turn, scan.Folders);

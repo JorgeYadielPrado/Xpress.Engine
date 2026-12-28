@@ -98,7 +98,7 @@ public sealed class DeviceTests : IDisposable
         {
             await UntilAsync(server, d => d[0]!["target"] is not null);
             await server.PatchAsync($"copy/devices?id={id}", new { alias = "Ana" });
-            Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => File.Exists(mark) && File.ReadAllText(mark).Contains("ANA", StringComparison.Ordinal), TimeSpan.FromSeconds(10))));
+            Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => Assertions.MarkText(_usb.Path)?.Contains("ANA", StringComparison.Ordinal) == true, TimeSpan.FromSeconds(10))));
         }
 
         await using (var other = await TestServer.StartAsync(data: elsewhere.Path, devices: devices.Source))

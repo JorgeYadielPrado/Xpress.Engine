@@ -33,10 +33,15 @@ internal static class DevicePaths
     /// <summary>
     /// La ruta acabada en un solo separador, para comparar prefijos. «C:\» y «/» ya lo llevan:
     /// <see cref="Path.TrimEndingDirectorySeparator(string)"/> no se lo quita a una raíz, así que
-    /// sumarle otro daba «C:\\» y nada estaba nunca dentro del disco del sistema en Windows.
+    /// sumarle otro daba «C:\\» y nada estaba nunca dentro del disco del sistema en Windows. Una dirección va siempre con «/».
     /// </summary>
     public static string WithSeparator(string path)
     {
+        if (DevicePath.IsAddress(path))
+        {
+            return path.TrimEnd('/') + '/';
+        }
+
         var p = Path.TrimEndingDirectorySeparator(path);
         return Path.EndsInDirectorySeparator(p) ? p : p + Path.DirectorySeparatorChar;
     }

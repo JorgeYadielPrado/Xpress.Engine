@@ -20,6 +20,8 @@ public sealed class DeviceHelpersTests
         var volume = Path.GetPathRoot(Path.GetTempPath())!;
         Assert.Equal(volume, DevicePaths.WithSeparator(volume));
         Assert.Equal(Path.Combine(volume, "x") + Path.DirectorySeparatorChar, DevicePaths.WithSeparator(Path.Combine(volume, "x") + Path.DirectorySeparatorChar));
+        Assert.Equal("mtp://serie/almacén/", DevicePaths.WithSeparator("mtp://serie/almacén"));
+        Assert.Equal("mtp://serie/almacén/", DevicePaths.WithSeparator("mtp://serie/almacén/"));
         Assert.True(DevicePaths.IsValidFolder(Path.GetTempPath()));
         Assert.False(DevicePaths.IsValidFolder("mtp://serie/almacén/"));
         Assert.False(DevicePaths.IsValidFolder("suelta"));

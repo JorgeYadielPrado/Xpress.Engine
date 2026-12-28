@@ -59,6 +59,20 @@ internal static class Assertions
     /// <summary>La marca de sesión del motor en la raíz de un destino: no es contenido copiado.</summary>
     public const string SessionMarker = ".xpress-session";
 
+    /// <summary>Lo que dice la marca, sin estorbar a quien la escribe. Null: no está, o la tiene abierta el motor y hay que volver a mirar.</summary>
+    public static string? MarkText(string root)
+    {
+        try
+        {
+            using var mark = new StreamReader(new FileStream(System.IO.Path.Combine(root, SessionMarker), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return mark.ReadToEnd();
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Lo que hay en un destino, sin la marca (tampoco a medio escribir), con rutas relativas y '/'.</summary>
     public static List<string> Files(string root) =>
         Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
