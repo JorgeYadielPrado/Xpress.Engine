@@ -12,7 +12,7 @@ namespace Xpress.Engine.Copy.Features.Connection;
 /// los desconectados; tras un error, una vigilancia corta (<see cref="EngineTimings.DeviceProbeWindow"/>)
 /// dice si fue una desconexión. Desconectado, el destino para (como una pausa) y sus ficheros esperan sin
 /// gastar intentos; vuelve solo con certeza (<see cref="TargetDoor"/>). También deja la marca de
-/// sesión antes del primer fichero, y en ella la nota del cliente.
+/// sesión en cuanto se conecta (si ya trae otra, antes del primer fichero), y en ella su alias y la nota del cliente.
 /// </summary>
 internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings timings)
 {
@@ -35,6 +35,10 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
             else if (f.Adopted)
             {
                 Ready(target, turn);
+            }
+            else if (f.IsClean && target.Device.Can.IsFolder && !target.IsMarked)
+            {
+                Write(target, turn);   // desde ya: si cambia de letra o lo quitan, se sabe cuál es
             }
 
             Schedule(turn);
@@ -92,6 +96,13 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         routes.Fact<DeviceInDoubt>(OnDoubt);
         routes.Command<DeviceChecked>(OnChecked);
         routes.Command<MarkerWritten>(OnMarkerWritten);
+        routes.Fact<AliasChanged>((f, turn) =>
+        {
+            if (targets.Find(f.Target) is { } target)
+            {
+                Rewrite(target, turn);
+            }
+        });
         routes.Command<SetNote>((c, turn) =>
         {
             if (targets.Find(c.Target) is not { } target)
@@ -100,7 +111,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
             }
 
             target.Mark.Note = c.Note;
-            WriteNote(target, turn);
+            Rewrite(target, turn);
         });
         routes.Fact<PhotoTaken>((f, _) =>
         {
@@ -129,7 +140,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         var looks = targets.All
             .Where(d => d.Value.Watch.QuietUntil <= turn.Now)
             .Select(d => new TargetLook(d.Key, d.Value.Device.Root, d.Value.IsConnected,
-                ReadMarker: !d.Value.IsConnected || d.Value.Mark.IsOnDevice, d.Value.Proof.Files))
+                ReadMarker: !d.Value.IsConnected || d.Value.Marked is not null, d.Value.Proof.Files))
             .ToList();
         if (looks.Count == 0)
         {
@@ -213,7 +224,13 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
 
     private void EnsureMarker(TargetId id, Turn turn)
     {
-        if (targets.Find(id) is not { } target || target.IsMarked || target.Mark.IsWriting || !target.IsConnected)
+        if (targets.Find(id) is not { } target || target.IsMarked)
+        {
+            return;
+        }
+
+        target.Mark.IsNeeded = true;
+        if (target.Mark.IsWriting || !target.IsConnected)
         {
             return;
         }
@@ -221,19 +238,24 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         Write(target, turn);
     }
 
-    /// <summary>Una nota nueva se lleva a la marca que ya está. Sin marca todavía, irá con ella; sin el aparato, cuando vuelva.</summary>
-    private static void WriteNote(Target target, Turn turn)
+    /// <summary>
+    /// Un alias o una nota nuevos se llevan a la marca que ya está. Sin marca todavía, irán con ella; sin el aparato, cuando vuelva. A uno que
+    /// trae la de otra copia, un alias se le escribe ya, sin quitarle esa copia.
+    /// </summary>
+    private static void Rewrite(Target target, Turn turn)
     {
-        if (target.Mark is { Note: not null, IsOnDevice: true, IsWriting: false } && target.IsConnected)
+        var mark = target.Mark;
+        if (target.IsConnected && !mark.IsWriting && ((mark.IsOnDevice && mark.Note is not null) || (target.Marked is not null && mark.Alias != target.Alias)))
         {
-            Write(target, turn);
+            Write(target, turn, mark.IsOnDevice ? null : mark.Brought);
         }
     }
 
-    private static void Write(Target target, Turn turn)
+    private static void Write(Target target, Turn turn, Guid? brought = null)
     {
+        var session = brought ?? target.Session;
         target.Mark.IsWriting = true;
-        turn.Run(new WriteMarker(target.Id, target.Device.Root, target.Session, target.Mark.Note));
+        turn.Run(new WriteMarker(target.Id, target.Device.Root, session, target.Alias, target.Mark.Note));
     }
 
     private void OnMarkerWritten(MarkerWritten written, Turn turn)
@@ -245,10 +267,25 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         }
 
         target.Mark.IsWriting = false;
-        // Si el aparato no la guarda, no se insiste: la nota no frena nada.
+        // Si el aparato no los guarda, no se insiste: ni el alias ni la nota frenan nada.
+        target.Mark.Alias = asked.Alias;
         if (target.Mark.Note == asked.Note && target.IsConnected)
         {
             target.Mark.Note = null;
+        }
+
+        if (asked.Session == target.Mark.Brought)
+        {
+            if (target.Mark.IsNeeded)
+            {
+                EnsureMarker(target.Id, turn);   // se le tiró algo mientras
+            }
+            else
+            {
+                Rewrite(target, turn);
+            }
+
+            return;
         }
 
         if (asked.Session != target.Session)
@@ -261,7 +298,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
             FirstWritten(target, written.Written, turn);
         }
 
-        WriteNote(target, turn);
+        Rewrite(target, turn);
     }
 
     private static void FirstWritten(Target target, bool isThere, Turn turn)
@@ -272,7 +309,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
             turn.Publish(new MarkerPlaced(target.Id));
         }
         // No la admite (lleno, solo lectura): se sigue sin ella. Si se acaba de ir, ya se verá al volver.
-        else if (target.IsConnected)
+        else if (target is { IsConnected: true, Mark.IsNeeded: true })
         {
             target.Mark.Refused();
         }
@@ -315,7 +352,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         }
         Ready(target, turn);
         EnsureMarker(target.Id, turn);
-        WriteNote(target, turn);
+        Rewrite(target, turn);
     }
 
     private static void Ready(Target target, Turn turn) =>

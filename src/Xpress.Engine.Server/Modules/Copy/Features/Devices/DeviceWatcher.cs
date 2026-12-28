@@ -8,7 +8,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Devices;
 
 /// <summary>Mira cada poco qué hay conectado. Lo que falle en una vuelta no quita la siguiente.</summary>
 internal sealed class DeviceWatcher(
-    DeviceSource source, NetworkShares shares, SeenDevices seen, DeviceAttacher attacher, LostFolders folders, CopyEngine engine, SettingsStore settings, ILogger<DeviceWatcher> log) : BackgroundService
+    DeviceSource source, VolumeIds ids, NetworkShares shares, SeenDevices seen, DeviceAttacher attacher, LostFolders folders, CopyEngine engine, SettingsStore settings, ILogger<DeviceWatcher> log) : BackgroundService
 {
     private static readonly TimeSpan _every = TimeSpan.FromSeconds(1.5);
 
@@ -25,7 +25,7 @@ internal sealed class DeviceWatcher(
             try
             {
                 var found = await Task.Run(List, stopping).WaitAsync(stopping);   // el sistema puede tardar: no retiene el cierre
-                seen.Found(found);
+                seen.Found(await ids.GiveAsync(found));
                 await folders.RestoreAsync(seen.Now);
                 await attacher.AttachAsync(seen.Now);
             }

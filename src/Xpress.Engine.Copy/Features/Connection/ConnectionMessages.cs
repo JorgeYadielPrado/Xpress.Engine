@@ -58,8 +58,9 @@ internal sealed record CheckDevice(TargetId Target, string Root) : IEffect;
 internal sealed record DeviceChecked(TargetId Target, bool Responds) : ICommand;
 
 /// <summary>Dejar la marca de sesión en la raíz de un destino.</summary>
+/// <param name="Alias">El nombre que se le puso.</param>
 /// <param name="Note">La nota del cliente. Null: la que tenga.</param>
-internal sealed record WriteMarker(TargetId Target, string Root, Guid Session, string? Note) : IEffect;
+internal sealed record WriteMarker(TargetId Target, string Root, Guid Session, string? Alias, string? Note) : IEffect;
 
 /// <summary>Se intentó dejar la marca: si quedó.</summary>
 internal sealed record MarkerWritten(WriteMarker Asked, bool Written) : ICommand;

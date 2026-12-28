@@ -43,7 +43,7 @@ public sealed class LetterlessVolumesTests
     }
 
     [Fact]
-    public void One_that_gets_a_letter_later_is_never_two_devices()
+    public void One_that_gets_a_letter_later_goes_on_by_it_and_is_never_two_devices()
     {
         var clock = new Clock();
         var volumes = new LetterlessVolumes(clock);
@@ -51,8 +51,6 @@ public sealed class LetterlessVolumesTests
         clock.Pass(LetterlessVolumes.Grace);
         Assert.Equal([_disk], volumes.Roots([], [new(_disk, null)]));
 
-        Assert.Equal([_disk], volumes.Roots([@"E:\"], [new(_disk, @"E:\")]));
-        Assert.Empty(volumes.Roots([], []));   // lo quitan
         Assert.Equal([@"E:\"], volumes.Roots([@"E:\"], [new(_disk, @"E:\")]));
     }
 

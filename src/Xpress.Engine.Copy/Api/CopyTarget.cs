@@ -40,17 +40,24 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     public Task<bool> IsConnectedAsync() => _inbox.AskAsync(new GetConnected(Id));
 
     /// <summary>
-    /// Lo reengancha a mano, desconectado, en otra raíz (el cliente sabe que es él). Un destino vacío que se
-    /// registró en esa raíz mientras tanto sobra y se retira.
+    /// Lo reengancha a mano, desconectado, en otra raíz (el cliente sabe que es él). Conectado, solo si las dos raíces son
+    /// el mismo disco (acaban de darle letra): sigue por la nueva. Un destino vacío que se registró en ella mientras tanto sobra
+    /// y se retira.
     /// </summary>
     public async Task ReconnectAsync(string root)
     {
         var full = _devices.Existing(root);
-        if (await _inbox.AskAsync(new ReconnectTarget(Id, full)).ConfigureAwait(false) is { } refused)
+        if (await _inbox.AskAsync(new ReconnectTarget(Id, full, await IsSameDiskAsync(full).ConfigureAwait(false))).ConfigureAwait(false) is { } refused)
         {
             throw Texts.Error(m => new InvalidOperationException(m), refused, full);
         }
     }
+
+    private async Task<bool> IsSameDiskAsync(string root) =>
+        await SessionAsync().ConfigureAwait(false) is { } session
+        && await _inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is { } now
+        && !Paths.Comparer.Equals(now, root)
+        && await Task.Run(() => _devices.At(root).Marker.IsSame(root, now)).ConfigureAwait(false);
 
     /// <summary>Su sesión: la que escribe en su marca. Null si se retiró.</summary>
     public Task<Guid?> SessionAsync() => _inbox.AskAsync(new GetSession(Id));

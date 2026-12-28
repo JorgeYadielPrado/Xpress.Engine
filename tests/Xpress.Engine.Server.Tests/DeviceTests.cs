@@ -3,6 +3,7 @@ using Xpress.Engine.Copy.Tests;
 using Xpress.Engine.Devices;
 using Xpress.Engine.Devices.Tests;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
+using Paths = Xpress.Engine.Copy.Paths;
 
 namespace Xpress.Engine.Server.Tests;
 
@@ -63,6 +64,83 @@ public sealed class DeviceTests : IDisposable
         }
     }
 
+    // Dos memorias sin número de serie en el mismo puerto: Windows les da el mismo id.
+    [Fact]
+    public async Task Another_one_with_the_same_id_inherits_nothing()
+    {
+        var devices = new FakeDevices().Plug(_usb.Path, id: "puerto", serial: "1");
+        await using var server = await TestServer.StartAsync(devices: devices.Source);
+        await UntilAsync(server, d => d[0]!["target"] is not null);
+        await server.PatchAsync("copy/devices?id=puerto", new { alias = "Ana", canDelete = false, canMove = false });
+
+        devices.Unplug(_usb.Path);
+        devices.Plug(_disk.Path, id: "puerto", serial: "2");
+        var other = (await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == _disk.Path && one["target"] is not null))[0]!;
+        Assert.Equal("puerto#2", (string)other["id"]!);
+        Assert.Null(other["alias"]);
+        Assert.True((bool)other["canDelete"]! && (bool)other["canMove"]!);
+
+        devices.Unplug(_disk.Path);
+        devices.Plug(_usb.Path, id: "puerto", serial: "1");
+        var first = (await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == _usb.Path && one["target"] is not null))[0]!;
+        Assert.Equal(("puerto", "ANA", false), ((string)first["id"]!, (string?)first["alias"], (bool)first["canDelete"]!));
+    }
+
+    [Fact]
+    public async Task The_alias_goes_in_its_mark_and_comes_back_if_the_mark_is_deleted()
+    {
+        var mark = Path.Combine(_usb.Path, Paths.SessionMarker);
+        using var data = new TempDir("data");
+        using var elsewhere = new TempDir("data");
+        var devices = new FakeDevices().Plug(_usb.Path);
+        var id = Path.GetFileName(_usb.Path);
+        await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
+        {
+            await UntilAsync(server, d => d[0]!["target"] is not null);
+            await server.PatchAsync($"copy/devices?id={id}", new { alias = "Ana" });
+            Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => File.Exists(mark) && File.ReadAllText(mark).Contains("ANA", StringComparison.Ordinal), TimeSpan.FromSeconds(10))));
+        }
+
+        await using (var other = await TestServer.StartAsync(data: elsewhere.Path, devices: devices.Source))
+        {
+            Assert.Equal("ANA", (string?)(await UntilAsync(other, d => d[0]!["target"] is not null))[0]!["alias"]);
+        }
+
+        File.Delete(mark);
+        await using (var again = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
+        {
+            Assert.Equal("ANA", (string?)(await UntilAsync(again, d => d[0]!["target"] is not null))[0]!["alias"]);
+        }
+    }
+
+    // Windows tarda en darle letra: sale por su nombre interno, y luego por la letra.
+    [Fact]
+    public async Task One_that_changes_its_root_goes_on_being_the_same_target()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Los enlaces piden permisos.");
+        var letter = _disk.Path + "-letra";
+        Directory.CreateSymbolicLink(letter, _usb.Path);
+        try
+        {
+            var devices = new FakeDevices().Plug(_usb.Path, id: "uno", serial: "1");
+            await using var server = await TestServer.StartAsync(devices: devices.Source);
+            var target = (int)(await UntilAsync(server, d => d[0]!["target"] is not null))[0]!["target"]!;
+            await server.PatchAsync("copy/devices?id=uno", new { alias = "Ana" });
+            Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => File.Exists(Path.Combine(_usb.Path, Paths.SessionMarker)), TimeSpan.FromSeconds(10))));
+
+            // Pegar por la letra antes de que se note no hace otro.
+            Assert.Equal(target, (int)(await server.PostAsync("copy/targets", new { path = letter })).Body!["id"]!);
+
+            devices.Unplug(_usb.Path);
+            devices.Plug(letter, id: "uno", serial: "1");
+            var device = (await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == letter && one["target"] is not null))[0]!;
+            Assert.Equal((target, "ANA"), ((int)device["target"]!, (string?)device["alias"]));
+            var only = Assert.Single((await server.GetAsync("copy/targets")).Body!.AsArray())!;
+            Assert.Equal((letter, true), ((string)only["root"]!, (bool)only["isConnected"]!));
+        }
+        finally { Directory.Delete(letter); }
+    }
+
     [Fact]
     public async Task A_program_leaves_a_text_on_a_device_and_reads_it_back()
     {
@@ -71,7 +149,7 @@ public sealed class DeviceTests : IDisposable
             .First(d => d!["target"] is not null)!["target"]!;
         var note = $"copy/devices/note?id={Path.GetFileName(_usb.Path)}";
 
-        Assert.Null((await server.GetAsync(note)).Body!["note"]);
+        Assert.True(string.IsNullOrEmpty((string?)(await server.GetAsync(note)).Body!["note"]));
         Assert.Equal(200, (await server.PutAsync(note, new { note = "de Marta" })).Status);
         await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { _src.File("a.bin", 5) }, targets = new[] { target } })).Body!["id"]!);
 

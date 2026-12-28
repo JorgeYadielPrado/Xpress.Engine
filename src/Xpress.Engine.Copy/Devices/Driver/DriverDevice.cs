@@ -48,7 +48,7 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
 
     public DateTimeOffset? WrittenAt(string root) => driver.MarkerWrittenUtc();
 
-    public void Write(string root, Guid session, string? note) => driver.WriteMarker(session);
+    public void Write(string root, Guid session, string? alias, string? note) => driver.WriteMarker(session);
 
     /// <summary>En él solo cabe la sesión.</summary>
     public DeviceNote? Note(string root) => null;

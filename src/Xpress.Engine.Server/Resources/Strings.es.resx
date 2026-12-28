@@ -24,6 +24,7 @@
   <data name="DeviceNotFound" xml:space="preserve"><value>Ese dispositivo no está conectado.</value></data>
   <data name="LocalDisk" xml:space="preserve"><value>Disco local</value></data>
   <data name="NetworkDrive" xml:space="preserve"><value>Unidad de red</value></data>
+  <data name="SameDisk" xml:space="preserve"><value>Es el mismo disco que «{0}», que ya está en la lista.</value></data>
   <data name="ThisComputer" xml:space="preserve"><value>Este equipo</value></data>
   <data name="ThisMac" xml:space="preserve"><value>Este Mac</value></data>
   <data name="DeleteNotAllowed" xml:space="preserve"><value>No deja borrar: actívalo en Dispositivos.</value></data>

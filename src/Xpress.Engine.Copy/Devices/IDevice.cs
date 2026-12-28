@@ -95,7 +95,8 @@ internal sealed record DeviceData
 /// <param name="Read">El aparato dejó leer. Si no (ocupado, desconectándose), no se sabe nada: no es lo mismo que no tenerla.</param>
 /// <param name="Session">La sesión que dice.</param>
 /// <param name="Damaged">Está, pero estropeada (se sacó mientras se escribía): es de una copia nuestra, no se sabe de cuál.</param>
-internal readonly record struct MarkerSeen(bool Read, Guid? Session, bool Damaged = false);
+/// <param name="Alias">El nombre que se le puso al aparato: va con él, esté donde esté.</param>
+internal readonly record struct MarkerSeen(bool Read, Guid? Session, bool Damaged = false, string? Alias = null);
 
 /// <summary>La marca de sesión en la raíz de un aparato.</summary>
 internal interface IDeviceMarker
@@ -107,8 +108,15 @@ internal interface IDeviceMarker
     public DateTimeOffset? WrittenAt(string root);
 
     /// <summary>La deja, ya asegurada en el aparato: si lo sacan un momento después, tiene que estar.</summary>
+    /// <param name="alias">El nombre que se le puso; null, ninguno.</param>
     /// <param name="note">Lo que el cliente quiere dejar escrito detrás; null, lo que hubiera. Un aparato que no sabe guardarlo no lo guarda.</param>
-    public void Write(string root, Guid session, string? note = null);
+    public void Write(string root, Guid session, string? alias = null, string? note = null);
+
+    /// <summary>
+    /// Si dos raíces son el mismo disco visto por dos caminos (su letra y su nombre interno): lo que se escribe en una aparece en la otra. Dos
+    /// clonados tienen los mismos datos, pero esto no. Si no se puede escribir, no se sabe: false.
+    /// </summary>
+    public bool IsSame(string root, string other) => false;
 
     /// <summary>La nota del cliente, o null si no hay marca o no se deja leer.</summary>
     public DeviceNote? Note(string root);

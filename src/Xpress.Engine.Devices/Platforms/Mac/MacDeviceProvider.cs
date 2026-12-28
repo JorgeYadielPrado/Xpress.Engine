@@ -67,7 +67,7 @@ internal sealed class MacDeviceProvider : VolumeProvider
         }
 
         var label = Str("VolumeName") ?? (isSystem ? null : Path.GetFileName(root));
-        return new DeviceInfo(uuid ?? root, root, label, kind, bus, removable, isSystem, format, total, 0, Str("MediaName"),
+        return new DeviceInfo(uuid ?? (isSystem ? root : NoId), root, label, kind, bus, removable, isSystem, format, total, 0, Str("MediaName"),
             DeviceIdentity.Of(("VolumeUUID", uuid), ("DiskUUID", Str("DiskUUID"))));
     }
 

@@ -119,7 +119,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `WriteMode` | `Buffered` | Con la caché del sistema |
 | `SmallFiles` | `Direct`, hasta 1 MB | Cómo van los pequeños |
 | `AutoRequeueNoRoom` | sí | Lo que no cupo vuelve solo cuando hay sitio |
-| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session`. Detrás de la sesión lleva la nota del cliente (`DeviceNotes`), si puso alguna |
+| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` en cuanto se conecta. Lleva la sesión, su alias y la nota del cliente (`DeviceNotes`), si puso alguna. Si trae la de otra copia, esa se conserva hasta que se le copie algo |
 | **Memoria** | | |
 | `Preset` · `Mode` · `Blocks` | `Advanced` · `Bounded` · `Managed` | |
 | `ProcessRam` + `ExtraRam` | 512 MB + 256 MB | Por destino compartido |

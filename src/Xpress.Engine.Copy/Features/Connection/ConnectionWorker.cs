@@ -51,7 +51,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
             return new TargetSeen(look.Target, RootAnswer.Gone, false, null, false);
         }
 
-        var (read, marker, damaged) = look.ReadMarker ? device.Marker.Look(look.Root) : new(false, null);
+        var (read, marker, damaged, _) = look.ReadMarker ? device.Marker.Look(look.Root) : new(false, null);
         var evidence = !look.Connected && marker is null && device.HasAny(look.Root, look.Sample);
         return new TargetSeen(look.Target, RootAnswer.There, read, marker, evidence, damaged);
     }
@@ -104,7 +104,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
     {
         try
         {
-            devices.At(write.Root).Marker.Write(write.Root, write.Session, write.Note);
+            devices.At(write.Root).Marker.Write(write.Root, write.Session, write.Alias, write.Note);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

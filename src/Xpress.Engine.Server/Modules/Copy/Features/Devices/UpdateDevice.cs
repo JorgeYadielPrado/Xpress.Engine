@@ -33,14 +33,22 @@ internal sealed class UpdateDevice : IEndpoint
         var info = found.Data.Info;
         await choices.ChangeAsync(id, c => new DeviceChoice(
             request.Kind is null ? c.Kind : request.Kind == info.Kind ? null : request.Kind,
-            request.Alias is null ? c.Alias : request.Alias.Trim() is { Length: > 0 } alias ? alias.ToUpperInvariant() : null,
+            c.Alias,
+            c.AliasOf,
             request.Visible ?? c.Visible,
             request.CanDelete ?? c.CanDelete,
             request.CanMove ?? c.CanMove,
             request.ReadsAhead ?? c.ReadsAhead));
+        List<CopyTarget> targets = [.. (await engine.SnapshotAsync()).Targets.Where(t => found.Data.Holds(t.Root) && DeviceLabels.KindIn(t.Labels) is not null).Select(t => engine.Target(t.Id))];
+        if (request.Alias is not null)
+        {
+            var alias = request.Alias.Trim() is { Length: > 0 } text ? text.ToUpperInvariant() : null;
+            await (found.Data.IsFolder && targets.Count > 0 ? devices.NamedAsync(info, alias) : devices.RememberAsync(info, alias));
+        }
+
         if (devices.Find(id) is { Ok: true, Data: { } device })
         {
-            foreach (var target in (await engine.SnapshotAsync()).Targets.Where(t => device.Holds(t.Root) && DeviceLabels.KindIn(t.Labels) is not null).Select(t => engine.Target(t.Id)))
+            foreach (var target in targets)
             {
                 target.SetLabels(DeviceLabels.Of(device));
                 target.SetAlias(device.Alias);

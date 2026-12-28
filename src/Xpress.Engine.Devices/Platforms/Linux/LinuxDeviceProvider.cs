@@ -96,7 +96,7 @@ internal sealed class LinuxDeviceProvider : VolumeProvider
         var uuid = name is null ? null : LinkTo("/dev/disk/by-uuid", name);
         var label = (name is null ? null : LinkTo("/dev/disk/by-label", name)?.Replace("\\x20", " ")) ?? (isSystem ? null : Path.GetFileName(root));
         var model = disk is null ? null : Read($"/sys/block/{disk}/device/model");
-        return new DeviceInfo(uuid ?? root, root, label, kind, bus, removable, isSystem, format, total, 0, model,
+        return new DeviceInfo(uuid ?? (isSystem ? root : NoId), root, label, kind, bus, removable, isSystem, format, total, 0, model,
             DeviceIdentity.Of(("VolumeUUID", uuid)));
     }
 

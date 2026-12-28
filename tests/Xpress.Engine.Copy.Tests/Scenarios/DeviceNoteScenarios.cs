@@ -25,7 +25,7 @@ public sealed class DeviceNoteScenarios
         }
     }
 
-    // A uno al que nunca se le copió no se le deja nada: la nota va con la marca, en su primer fichero.
+    // La marca se le deja al conectarlo, y la nota va en ella.
     [Fact]
     public async Task It_goes_with_the_mark_and_another_engine_reads_it()
     {
@@ -36,8 +36,7 @@ public sealed class DeviceNoteScenarios
         {
             var target = await engine.AddTargetAsync(usb.Path);
             engine.Notes.Write(target, _note);
-            await target.IsConnectedAsync();
-            Assert.Empty(Directory.GetFileSystemEntries(usb.Path));
+            await NoteAsync(engine, usb.Path, n => n.Text == _note);
             await CopyAsync(engine, target, src.File("a.bin", 5_000));
             session = await target.SessionAsync();
         }

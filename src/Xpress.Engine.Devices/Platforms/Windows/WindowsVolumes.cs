@@ -97,6 +97,15 @@ internal static unsafe partial class WindowsVolumes
         return GetVolumeNameForVolumeMountPointW(root, name, _nameSize) != 0 ? new string(name) : null;
     }
 
+    /// <summary>La carpeta de red de una letra (<c>\\nas\series</c>). Null si no se sabe. No pregunta al servidor.</summary>
+    public static string? ShareOf(string root)
+    {
+        const int size = 1024;
+        var name = stackalloc char[size];
+        var length = size;
+        return WNetGetConnectionW(root.TrimEnd('\\'), name, ref length) == 0 ? new string(name) : null;
+    }
+
     /// <summary>La partición en que está (<see cref="PartitionRules"/>). Vacía si no contesta.</summary>
     public static ReadOnlySpan<byte> Partition(string root)
     {
@@ -144,6 +153,9 @@ internal static unsafe partial class WindowsVolumes
     private const uint _ioctlDiskGetPartitionInfoEx = 0x00070048;
     private const uint _fileShareReadWrite = 0x1 | 0x2;
     private const uint _openExisting = 3;
+
+    [LibraryImport("mpr.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int WNetGetConnectionW(string letter, char* share, ref int size);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint FindFirstVolumeW(char* name, int size);

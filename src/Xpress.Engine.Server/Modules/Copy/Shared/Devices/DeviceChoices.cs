@@ -6,7 +6,9 @@ using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
 /// <summary>Lo que se eligió para un dispositivo. Lo que no, es lo suyo de serie.</summary>
-internal sealed record DeviceChoice(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null, bool? CanMove = null, bool? ReadsAhead = null);
+/// <param name="Alias">Copia del que va en su marca, por si se la borran.</param>
+/// <param name="AliasOf">El número de serie del volumen que lo tiene: Windows da a veces el mismo id a dos memorias, y un alias nunca es de otra.</param>
+internal sealed record DeviceChoice(DeviceKind? Kind = null, string? Alias = null, string? AliasOf = null, bool? Visible = null, bool? CanDelete = null, bool? CanMove = null, bool? ReadsAhead = null);
 
 /// <summary>Lo elegido para cada dispositivo, por su id: se recuerda al volver a conectarlo.</summary>
 internal sealed class DeviceChoices(CopyFolders folders, IOptions<JsonOptions> json)

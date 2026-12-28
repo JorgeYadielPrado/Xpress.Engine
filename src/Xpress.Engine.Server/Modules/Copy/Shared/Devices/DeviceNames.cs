@@ -6,7 +6,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 /// <summary>Cómo se llama un dispositivo.</summary>
 internal sealed class DeviceNames(ServerTexts texts)
 {
-    /// <summary>«DATOS (D:)» en una letra de Windows, «Disco local (D:)» si no tiene etiqueta; en los demás, su etiqueta o su carpeta.</summary>
+    /// <summary>«DATOS (D:)» en una letra de Windows, «Disco local (D:)» si no tiene etiqueta, «Disco local» si tampoco letra; en los demás, su etiqueta o su carpeta.</summary>
     public string Of(DeviceInfo device)
     {
         if (device.IsSystem && !IsLetter(device.Root))
@@ -21,6 +21,11 @@ internal sealed class DeviceNames(ServerTexts texts)
             return $"{label ?? generic} ({device.Root.TrimEnd('\\')})";
         }
 
+        if (label is null && IsUnnamed(device.Root))
+        {
+            return generic;
+        }
+
         return label ?? (Path.GetFileName(Path.TrimEndingDirectorySeparator(device.Root)) is { Length: > 0 } folder ? folder : $"{generic} ({device.Root})");
     }
 
@@ -32,6 +37,9 @@ internal sealed class DeviceNames(ServerTexts texts)
         var parent = Path.GetFileName(Path.GetDirectoryName(trimmed) ?? "");
         return name.Length == 0 ? root : parent is "" or "Volumes" ? name : $"{parent} · {name}";
     }
+
+    /// <summary>Sin letra: su raíz es el nombre interno de Windows, que no se enseña a nadie.</summary>
+    private static bool IsUnnamed(string root) => root.StartsWith(@"\\?\", StringComparison.Ordinal);
 
     private static bool IsLetter(string root) => OperatingSystem.IsWindows() && root.Length is 2 or 3 && root[1] == ':';
 }

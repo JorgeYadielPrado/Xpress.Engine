@@ -9,6 +9,9 @@ namespace Xpress.Engine.Devices;
 /// </summary>
 internal abstract class VolumeProvider : IDeviceProvider
 {
+    /// <summary>El id de uno que no dice cuál es: se le da uno mientras siga montado.</summary>
+    protected const string NoId = "";
+
     private readonly Lock _sync = new();
     private readonly Dictionary<string, Volume> _volumes = new(StringComparer.OrdinalIgnoreCase);
 
@@ -84,6 +87,11 @@ internal abstract class VolumeProvider : IDeviceProvider
             known = Read(root, volume);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { known = null; }   // no está listo, o se acaba de ir
+        if (known is null)
+        {
+            volume.Described = null;   // un lector vacío: lo que pongan luego puede ser otro, aunque mida lo mismo
+        }
+
         lock (_sync)
         {
             volume.Known = known;
@@ -108,7 +116,11 @@ internal abstract class VolumeProvider : IDeviceProvider
         {
             var described = TryDescribe(root, format, total);
             volume.RetryAt = described is null ? Environment.TickCount64 + (long)RetryAfter.TotalMilliseconds : 0;
-            volume.Described = described ?? new DeviceInfo(root, root, null, DeviceKind.External, DeviceBus.Unknown, false, false, format, total, free, null, DeviceIdentity.Empty);
+            volume.Described = described ?? new DeviceInfo(NoId, root, null, DeviceKind.External, DeviceBus.Unknown, false, false, format, total, free, null, DeviceIdentity.Empty);
+            if (volume.Described.Id == NoId)
+            {
+                volume.Described = volume.Described with { Id = Guid.NewGuid().ToString() };
+            }
         }
         return volume.Described with { FreeBytes = free, FileSystem = VolumeRules.FileSystemName(volume.Described.FileSystem) };
     }
@@ -133,5 +145,5 @@ internal abstract class VolumeProvider : IDeviceProvider
 
     /// <summary>Un recurso de red ya montado: se reconoce por de dónde viene, aunque vuelva montado en otra ruta.</summary>
     protected static DeviceInfo Share(string root, string format, long total, string? source) =>
-        new(root, root, Path.GetFileName(root), DeviceKind.Network, DeviceBus.Network, false, false, format, total, 0, null, ShareAddress.IdentityOf(source));
+        new(source is null ? NoId : $"share:{ShareAddress.KeyOf(source)}", root, Path.GetFileName(root), DeviceKind.Network, DeviceBus.Network, false, false, format, total, 0, null, ShareAddress.IdentityOf(source));
 }

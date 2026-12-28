@@ -12,7 +12,9 @@ namespace Xpress.Engine.Copy.Features.Targets;
 /// <param name="MarkedAt">Cuándo se escribió esa marca.</param>
 /// <param name="Moved">El destino de esa marca figura en otra raíz, y ya no está allí: es este.</param>
 /// <param name="Damaged">Su marca está estropeada.</param>
+/// <param name="Alias">El alias que dice su marca.</param>
 /// <param name="Evidenced">Candidatos por identidad (<see cref="FindByIdentity"/>) con ficheros suyos en esta raíz.</param>
+/// <param name="IsSame">El destino de esa marca está en otra raíz, y es este mismo disco visto por otro camino.</param>
 internal sealed record RegisterTarget(
     IDevice Device,
     TargetConfig Config,
@@ -20,9 +22,11 @@ internal sealed record RegisterTarget(
     DateTimeOffset? MarkedAt = null,
     bool Moved = false,
     bool Damaged = false,
-    IReadOnlyList<TargetId>? Evidenced = null) : IRequest<TargetId>;
+    string? Alias = null,
+    IReadOnlyList<TargetId>? Evidenced = null,
+    bool IsSame = false) : IRequest<TargetId>;
 
-/// <summary>Dónde está conectado el destino de esa sesión. Null: no lo hay, o no está conectado.</summary>
+/// <summary>Dónde está conectado el destino de esa marca. Null: no lo hay, o no está conectado.</summary>
 internal sealed record WhereIsSession(Guid Session) : IRequest<string?>;
 
 /// <summary>Un destino desconectado que podría ser el dispositivo que llega, con lo que dejó en él (para probarlo).</summary>
@@ -36,7 +40,8 @@ internal sealed record FindByIdentity(DeviceIdentity Identity, bool Damaged = fa
 /// <param name="Online">False: viene de una sesión guardada y su dispositivo no está; espera.</param>
 /// <param name="HadMarker">Tuvo su marca (sesión guardada): solo se le reconoce por ella.</param>
 /// <param name="Adopted">Su sesión es la de la marca que ya tenía (de otro arranque): la marca ya está.</param>
-internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false, bool Online = true, bool HadMarker = false, DeviceIdentity? Identity = null) : IFact;
+/// <param name="IsClean">No trae marca, o la que trae es copia de la de otro que está conectado: se le deja ya la suya.</param>
+internal sealed record TargetRegistered(TargetId Id, string Root, TargetConfig Config, Guid Session = default, bool Adopted = false, bool Online = true, bool HadMarker = false, DeviceIdentity? Identity = null, bool IsClean = false) : IFact;
 
 /// <summary>Un destino desconectado es el dispositivo que llega a esa raíz: lo reengancha quien lleva la conexión.</summary>
 internal sealed record TargetReclaimed(TargetId Id, string Root, ReconnectHow How) : IFact;
@@ -63,7 +68,8 @@ internal sealed record Duplicated(TargetId NewTarget, TargetId Existing) : IFact
 /// Reengancha a mano un destino desconectado en otra raíz. Un destino vacío registrado en esa raíz sobra y
 /// se retira. Contesta null si se hizo, o por qué no.
 /// </summary>
-internal sealed record ReconnectTarget(TargetId Target, string Root) : IRequest<TextKey?>;
+/// <param name="IsSame">Es el mismo disco por otro camino (le dieron letra): vale también conectado.</param>
+internal sealed record ReconnectTarget(TargetId Target, string Root, bool IsSame = false) : IRequest<TextKey?>;
 
 /// <summary>Empieza una sesión nueva en un destino sin trabajo abierto: lo entregado se olvida. Contesta la sesión, o por qué no.</summary>
 internal sealed record ResetSession(TargetId Target) : IRequest<(Guid? Session, TextKey? Error)>;

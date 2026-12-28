@@ -10,6 +10,8 @@ namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, CopyEngine engine, CopyErrors errors)
 {
     private readonly ConcurrentDictionary<string, Exception> _problems = new(StringComparer.OrdinalIgnoreCase);
+    // El que dice la marca de cada destino, por su raíz y solo mientras siga ahí el mismo.
+    private readonly ConcurrentDictionary<string, (string Id, string? Alias)> _aliases = new(StringComparer.OrdinalIgnoreCase);
     private volatile IReadOnlyList<DeviceInfo> _found = [];
 
     public IReadOnlyList<Device> Now => [.. _found.Select(Of)];
@@ -36,6 +38,44 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
         {
             _problems.TryRemove(gone, out _);
         }
+
+        foreach (var gone in _aliases.Where(a => !devices.Any(d => d.Id == a.Value.Id && a.Key.Equals(d.Root, StringComparison.OrdinalIgnoreCase))).ToList())
+        {
+            _aliases.TryRemove(gone);
+        }
+    }
+
+    /// <summary>El alias que tiene en su marca. Se guarda además aquí, para devolvérselo si se la borran.</summary>
+    public async Task NamedAsync(DeviceInfo info, string? alias)
+    {
+        _aliases[info.Root] = (info.Id, alias);
+        await RememberAsync(info, alias);
+    }
+
+    /// <summary>Recuerda el alias de uno que no es destino, o de un celular, que no tiene marca.</summary>
+    public async Task RememberAsync(DeviceInfo info, string? alias)
+    {
+        var of = alias is null ? null : SerialOf(info);
+        if (choices.Of(info.Id) is var now && (now.Alias != alias || now.AliasOf != of))
+        {
+            await choices.ChangeAsync(info.Id, c => c with { Alias = alias, AliasOf = of });
+        }
+    }
+
+    /// <summary>Lo que distingue a ese volumen de cualquier otro; null, no se sabe.</summary>
+    private static string? SerialOf(DeviceInfo info) =>
+        info.Identity.Values.GetValueOrDefault("VolumeSerial") ?? info.Identity.Values.GetValueOrDefault("VolumeUUID");
+
+    private string? AliasOf(DeviceInfo info, DeviceChoice chosen)
+    {
+        if (_aliases.TryGetValue(info.Root, out var its) && its.Id == info.Id)
+        {
+            return its.Alias;
+        }
+
+        // Los que no se cambian por otro (el del equipo, un celular, una carpeta de red) son siempre el de su id.
+        var isFixed = info.IsSystem || info.Kind is DeviceKind.Phone or DeviceKind.Network;
+        return isFixed || (chosen.AliasOf is { } serial && serial == SerialOf(info)) ? chosen.Alias : null;
     }
 
     /// <summary>Por qué no se pudo usar como destino; null, ya se puede.</summary>
@@ -54,7 +94,7 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     private Device Of(DeviceInfo info)
     {
         var chosen = choices.Of(info.Id);
-        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, chosen.Alias, chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem, chosen.CanMove ?? true, chosen.ReadsAhead,
+        return new Device(info, names.Of(info), chosen.Kind ?? info.Kind, AliasOf(info, chosen), chosen.Visible ?? !info.IsSystem, chosen.CanDelete ?? !info.IsSystem, chosen.CanMove ?? true, chosen.ReadsAhead,
             _problems.TryGetValue(info.Root, out var why) ? engine.Describe(why) : null);
     }
 }

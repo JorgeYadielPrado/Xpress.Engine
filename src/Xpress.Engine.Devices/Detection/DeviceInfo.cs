@@ -58,7 +58,7 @@ internal enum DeviceBus
 /// Un volumen montado. El engine no formatea nada: tamaños en bytes; el nombre para mostrar lo
 /// construye la interfaz con <see cref="Label"/> y <see cref="Root"/>.
 /// </summary>
-/// <param name="Id">Identificador estable del volumen (GUID o UUID); si el sistema no da ninguno, la raíz.</param>
+/// <param name="Id">Identificador estable del volumen (GUID o UUID); si el sistema no da ninguno, uno que vale mientras siga montado. Nunca la letra ni la ruta, que cambian de dueño.</param>
 /// <param name="Root">Raíz montada («D:\», «/Volumes/DATOS»).</param>
 /// <param name="Label">Etiqueta del volumen, o null si no tiene.</param>
 /// <param name="Kind">Tipo detectado por el bus del disco físico.</param>

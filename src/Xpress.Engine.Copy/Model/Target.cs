@@ -19,6 +19,7 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>Cómo se escribe en él lo próximo que se empiece.</summary>
     public WriteMode WriteMode { get; set; } = config.WriteMode;
 
+    /// <summary>El nombre que se le puso. Va en su marca: es del aparato, no de la letra en que esté.</summary>
     public string? Alias { get; set; }
     public string Name => Alias ?? Device.Root;
 
@@ -59,6 +60,12 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
 
     /// <summary>Por lo que a la marca toca, puede empezar ficheros: no la lleva, ya está, o el aparato no la admite.</summary>
     public bool IsMarked => !Config.SessionMarker || Mark.IsOnDevice || Mark.IsRefused;
+
+    /// <summary>Lo que tiene que decir su marca si sigue siendo él: la suya o, mientras no se le copie nada, la que trajo. Null: no lleva.</summary>
+    public Guid? Marked => Mark.IsOnDevice ? Session : Mark.Brought;
+
+    /// <summary>Esa marca es la suya, o la que trajo.</summary>
+    public bool IsKnownBy(Guid mark) => Session == mark || Mark.Brought == mark;
 
     /// <summary>Tuvo la marca en su aparato: solo se le reconoce por ella.</summary>
     public bool OnlyByMark => Config.SessionMarker && Mark.WasEver;
@@ -110,6 +117,18 @@ internal sealed class TargetMark
     /// <summary>El aparato no la admite (lleno, solo lectura): se sigue sin ella.</summary>
     public bool IsRefused { get; private set; }
 
+    /// <summary>
+    /// La de otra copia que ya traía al conectarlo. No se pisa hasta copiarle algo: con ella se puede seguir la que quedó a medias. Mientras, sirve
+    /// para saber que es él.
+    /// </summary>
+    public Guid? Brought { get; set; }
+
+    /// <summary>Se le va a copiar algo: sin poder escribirla, se sigue sin ella. Al conectarlo solo se intenta.</summary>
+    public bool IsNeeded { get; set; }
+
+    /// <summary>El alias que dice.</summary>
+    public string? Alias { get; set; }
+
     /// <summary>Se está escribiendo.</summary>
     public bool IsWriting { get; set; }
 
@@ -122,6 +141,7 @@ internal sealed class TargetMark
     public void Placed()
     {
         (IsOnDevice, WasEver) = (true, true);
+        Brought = null;
         Missing = 0;
     }
 
@@ -129,6 +149,15 @@ internal sealed class TargetMark
     public void WasThere() => WasEver = true;
 
     public void Refused() => IsRefused = true;
+
+    /// <summary>Un alias como se guarda: en mayúsculas, en una línea y sin pasarse. Null: ninguno.</summary>
+    public static string? CleanAlias(string? alias)
+    {
+        var clean = new string([.. (alias ?? "").Select(c => char.IsControl(c) ? ' ' : c)]).Trim();
+        return clean.Length == 0 ? null : clean[..Math.Min(clean.Length, _longestAlias)].ToUpperInvariant();
+    }
+
+    private const int _longestAlias = 200;
 
     public void Outdated()
     {

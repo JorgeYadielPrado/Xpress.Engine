@@ -31,13 +31,13 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
             throw Texts.Error(m => new ArgumentException(m), why);
         }
 
-        var (read, marker, damaged) = device.Marker.Look(full);
+        var (read, marker, damaged, alias) = device.Marker.Look(full);
         if (!read)
         {
             throw new ReasonException(ReasonCode.MarkerUnreadable, full);
         }
 
-        var moved = marker is { } session && await HasMovedAsync(session, full).ConfigureAwait(false);
+        var before = marker is { } session ? await BeforeAsync(session, full).ConfigureAwait(false) : Before.Nowhere;
         var markedAt = marker is null ? null : device.Marker.WrittenAt(full);
         // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen allí sus ficheros.
         IReadOnlyList<TargetId> evidenced = [];
@@ -46,18 +46,31 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
             var candidates = await kit.Inbox.AskAsync(new FindByIdentity(device.Data.Identity, damaged)).ConfigureAwait(false);
             evidenced = [.. candidates.Where(c => device.HasAny(full, c.Sample)).Select(c => c.Target)];
         }
-        return await kit.Inbox.AskAsync(new RegisterTarget(device, config, marker, markedAt, moved, damaged, evidenced)).ConfigureAwait(false);
+        return await kit.Inbox.AskAsync(new RegisterTarget(device, config, marker, markedAt, before == Before.Left, damaged, alias, evidenced, IsSame: before == Before.Same)).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// La sesión de esa marca figura conectada en otra raíz: si allí ya no está, es que cambió de sitio antes de que se notara.
-    /// Si sigue, este es otro con la marca copiada. Si allí no contestan, no se sabe: se vuelve a intentar.
-    /// </summary>
-    private async Task<bool> HasMovedAsync(Guid session, string root)
+    /// <summary>Qué pasa con la otra raíz en la que figura conectado el destino de una marca.</summary>
+    private enum Before
+    {
+        /// <summary>No figura en otra.</summary>
+        Nowhere,
+
+        /// <summary>Allí ya no está: cambió de sitio antes de que se notara.</summary>
+        Left,
+
+        /// <summary>Allí sigue, y es este mismo disco por otro camino.</summary>
+        Same,
+
+        /// <summary>Allí sigue, y es otro: la marca está copiada.</summary>
+        Copied,
+    }
+
+    /// <summary>Si en la otra raíz no contestan, no se sabe: se vuelve a intentar.</summary>
+    private async Task<Before> BeforeAsync(Guid session, string root)
     {
         if (await kit.Inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is not { } before || Paths.Comparer.Equals(before, root))
         {
-            return false;
+            return Before.Nowhere;
         }
 
         var (answered, seen) = await kit.TryAsync(() =>
@@ -65,6 +78,17 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
             var there = devices.At(before);
             return there.Presence.RootExists(before) ? there.Marker.Look(before) : new MarkerSeen(true, null);
         }).ConfigureAwait(false);
-        return answered && seen.Read ? seen.Session != session : throw new ReasonException(ReasonCode.MarkerUnreadable, before);
+        if (!answered || !seen.Read)
+        {
+            throw new ReasonException(ReasonCode.MarkerUnreadable, before);
+        }
+
+        if (seen.Session != session)
+        {
+            return Before.Left;
+        }
+
+        var (_, isSame) = await kit.TryAsync(() => devices.At(root).Marker.IsSame(root, before)).ConfigureAwait(false);
+        return isSame ? Before.Same : Before.Copied;
     }
 }

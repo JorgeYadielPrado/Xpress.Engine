@@ -23,6 +23,9 @@ internal sealed record Newcomer(string Root, Guid? Marker, bool MarkerValid, Dev
     /// <summary>El destino de su marca figura en otra raíz, y ya no está allí.</summary>
     public bool Moved { get; init; }
 
+    /// <summary>El destino de su marca está en otra raíz, y es este mismo por otro camino.</summary>
+    public bool IsSame { get; init; }
+
     /// <summary>Trae una marca estropeada: es de una copia nuestra, no se sabe de cuál.</summary>
     public bool Damaged { get; init; }
 
@@ -73,7 +76,7 @@ internal static class TargetDoor
         var (root, marker, markerValid, identity) = device;
         // 1. Su marca: es ese destino. Desconectado, vuelve (esté donde esté); conectado en esa raíz, es él. Si figura en
         //    otra y ya no está allí, es que volvió antes de que nadie notara que se fue.
-        var owner = marker is { } session ? targets.FirstOrDefault(t => t.Value.Session == session) : default;
+        var owner = marker is { } session ? targets.FirstOrDefault(t => t.Value.IsKnownBy(session)) : default;
         if (owner.Value is { IsConnected: false })
         {
             return new(Arrival.Back, owner.Key, ReconnectHow.Marker);
@@ -84,7 +87,7 @@ internal static class TargetDoor
             return new(Arrival.Back, owner.Key, ReconnectHow.Marker, Displaced: owner.Key);
         }
 
-        if (owner.Value is { } found && Paths.Comparer.Equals(found.Device.Root, root))
+        if (owner.Value is { } found && (device.IsSame || Paths.Comparer.Equals(found.Device.Root, root)))
         {
             return new(Arrival.Same, owner.Key);
         }
@@ -135,9 +138,9 @@ internal static class TargetDoor
     /// </summary>
     private static bool IsSameDevice(Target existing, Guid? marker, DeviceIdentity identity)
     {
-        if (existing.Mark.IsOnDevice || (marker is not null && existing.Mark.WasEver))
+        if (existing.Marked is not null || (marker is not null && existing.Mark.WasEver))
         {
-            return marker == existing.Session;
+            return marker is { } its && existing.IsKnownBy(its);
         }
 
         return identity.IsEmpty || existing.Device.Data.Identity.IsEmpty || existing.Device.Data.Identity.Matches(identity);
@@ -166,7 +169,7 @@ internal static class TargetDoor
                 return Verdict.Disconnect;
             }
             // Uno ocupado que no deja leer no es uno sin marca: ni cuenta ni se da por otro.
-            if (!target.Mark.IsOnDevice || !seen.MarkerRead || seen.Marker == target.Session)
+            if (target.Marked is null || !seen.MarkerRead || (seen.Marker is { } its && target.IsKnownBy(its)))
             {
                 return Verdict.Keep;
             }
@@ -193,6 +196,6 @@ internal static class TargetDoor
 
     /// <summary>Cuenta las vueltas seguidas sin su marca (se mira solo si la dejó y se pudo leer).</summary>
     public static int Missing(Target target, TargetSeen seen) =>
-        !target.IsConnected || !target.Mark.IsOnDevice || seen.Root != RootAnswer.There || !seen.MarkerRead ? target.Mark.Missing
+        !target.IsConnected || target.Marked is null || seen.Root != RootAnswer.There || !seen.MarkerRead ? target.Mark.Missing
         : seen.Marker is null ? target.Mark.Missing + 1 : 0;
 }

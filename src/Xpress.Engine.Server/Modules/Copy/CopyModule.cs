@@ -39,6 +39,7 @@ internal static class CopyModule
         .AddSingleton<SessionContinuer>()
         .AddHostedService<ReturningDevices>()
         .AddSingleton<DeviceChoices>()
+        .AddSingleton<VolumeIds>()
         .AddSingleton<DeviceNames>()
         .AddSingleton<SeenDevices>()
         .AddSingleton<ShownTargets>()

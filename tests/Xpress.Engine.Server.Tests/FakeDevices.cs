@@ -12,9 +12,9 @@ internal sealed class FakeDevices : IDeviceProvider
 
     public IReadOnlyList<DeviceInfo> List() => _all;
 
-    public FakeDevices Plug(string root, DeviceKind kind = DeviceKind.Memory, string? label = null, bool system = false)
+    public FakeDevices Plug(string root, DeviceKind kind = DeviceKind.Memory, string? label = null, bool system = false, string? id = null, string? serial = null)
     {
-        _all = [.. _all, new DeviceInfo(Path.GetFileName(root), root, label, kind, DeviceBus.Usb, true, system, "exFAT", 1000, 500, null, Xpress.Engine.Copy.DeviceIdentity.Of(("VolumeSerial", Path.GetFileName(root))))];
+        _all = [.. _all, new DeviceInfo(id ?? Path.GetFileName(root), root, label, kind, DeviceBus.Usb, true, system, "exFAT", 1000, 500, null, Xpress.Engine.Copy.DeviceIdentity.Of(("VolumeSerial", serial ?? Path.GetFileName(root))))];
         return this;
     }
 
