@@ -1,7 +1,7 @@
 # El servidor del engine (xpress-engine-server) suelto, para usarlo desde otro proyecto: al subir una etiqueta v*,
-# un binario autocontenido por sistema (no hace falta .NET instalado) en la release de esa etiqueta, con su contrato
+# un binario autocontenido por sistema (no hace falta .NET instalado) y otro sin .NET dentro, en la release de esa etiqueta, con su contrato
 # (openapi.json) y SHA256SUMS. Lanzado a mano, deja lo mismo en «Artifacts» sin crear release.
-# Los nombres son los que espera Tauri en externalBin: xpress-engine-server-<triple>[.exe].
+# Los nombres son los que espera Tauri en externalBin: xpress-engine-server-<triple>[.exe]; el que va sin .NET, con -framework-dependent detrás.
 name: Release
 
 on:
@@ -57,6 +57,12 @@ jobs:
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out/server
           mkdir -p dist
           cp "out/server/Xpress.Engine.Server${{ matrix.exe }}" "dist/xpress-engine-server-${{ matrix.triple }}${{ matrix.exe }}"
+      # Para una app que ya lleva su .NET: unos 4 MB en vez de 110.
+      - name: Publicar el servidor sin .NET dentro
+        run: |
+          dotnet publish src/Xpress.Engine.Server -c Release -r ${{ matrix.rid }} --self-contained false \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/small
+          cp "out/small/Xpress.Engine.Server${{ matrix.exe }}" "dist/xpress-engine-server-${{ matrix.triple }}-framework-dependent${{ matrix.exe }}"
       - uses: actions/upload-artifact@v7
         with:
           name: xpress-engine-server-${{ matrix.triple }}
