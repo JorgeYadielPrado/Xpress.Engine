@@ -22,9 +22,6 @@ internal sealed class ListRecent : IEndpoint
         var here = devices.Now.Where(d => d.TargetIn(targets) is not null).ToDictionary(d => d.Info.Id, d => d.TargetIn(targets)!.Id.Value);
         // Mirar si están puede tardar: un disco dormido o de red.
         return await Task.Run(() => recent.All.Select(r => new Response(
-            r, [.. r.Targets.Where(t => t.Device is not null && here.ContainsKey(t.Device)).Select(t => here[t.Device!])], r.Paths.All(IsThere))).ToList());
-
-        // A un celular no se le pregunta por cada cosa: puede estar copiando. Basta con que esté.
-        bool IsThere(string path) => DevicePath.IsAddress(path) ? devices.At(path) is not null : Path.Exists(path);
+            r, [.. r.Targets.Where(t => t.Device is not null && here.ContainsKey(t.Device)).Select(t => here[t.Device!])], r.Paths.All(devices.IsThere))).ToList());
     }
 }

@@ -247,6 +247,8 @@ public sealed class DeviceTests : IDisposable
         Assert.Equal(phone.Files["Fotos/c.jpg"], File.ReadAllBytes(Path.Combine(dst.Path, "Fotos", "c.jpg")));
         Assert.True(File.Exists(Path.Combine(dst.Path, "Fotos", "b.bin")));
         Assert.True((bool)(await server.GetAsync("copy/recent")).Body!.AsArray()[0]!["isAvailable"]!);   // se puede repetir
+        var favorite = (await server.PostAsync("copy/favorites", new { paths = new[] { root + "Fotos" } })).Body!;   // y guardar para otra vez
+        Assert.Equal(("Fotos", true), ((string)favorite["name"]!, (bool)favorite["isAvailable"]!));
         Assert.Empty(phone.Violations);
     }
 

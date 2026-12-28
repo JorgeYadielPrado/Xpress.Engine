@@ -28,7 +28,7 @@ internal sealed class FavoriteViews(CopyEngine engine, SeenDevices devices)
     private FavoriteView Of(Favorite f, IReadOnlyList<TargetSnapshot> targets)
     {
         var device = devices.Now.FirstOrDefault(d => d.Info.Id == f.Device);
-        List<string> missing = [.. f.Paths.Where(p => !Path.Exists(p))];
+        List<string> missing = [.. f.Paths.Where(p => !devices.IsThere(p))];
         return new FavoriteView(f.Id, f.Name, f.Paths, f.Device, f.Folder, f.Device is null ? missing.Count == 0 : device is not null, missing, device?.TargetIn(targets)?.Id.Value, f.LastUsed);
     }
 }

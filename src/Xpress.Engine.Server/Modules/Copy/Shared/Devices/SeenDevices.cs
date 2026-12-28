@@ -30,6 +30,9 @@ internal sealed class SeenDevices(DeviceChoices choices, DeviceNames names, Copy
     /// <summary>El dispositivo en el que está esa ruta; null, en ninguno conocido.</summary>
     public Device? At(string path) => Now.Where(d => d.Holds(path)).MaxBy(d => d.Info.Root.Length);
 
+    /// <summary>Lo que se copia de ahí está. A un celular no se le pregunta por cada cosa, que puede estar copiando: basta con que esté él.</summary>
+    public bool IsThere(string path) => DevicePath.IsAddress(path) ? At(path) is not null : Path.Exists(path);
+
     /// <summary>Los que hay ahora. De uno que ya no está se olvida lo que le pasaba.</summary>
     public void Found(IReadOnlyList<DeviceInfo> devices)
     {

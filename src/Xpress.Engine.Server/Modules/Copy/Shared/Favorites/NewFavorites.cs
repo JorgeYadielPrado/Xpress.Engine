@@ -9,7 +9,7 @@ internal sealed class NewFavorites(SeenDevices devices, CopyErrors errors, Serve
 {
     public Result<Favorite> OfPaths(IReadOnlyList<string> paths, string? name)
     {
-        if (!paths.All(Path.Exists))
+        if (!paths.All(devices.IsThere))
         {
             return errors.FavoritePathMissing;
         }
