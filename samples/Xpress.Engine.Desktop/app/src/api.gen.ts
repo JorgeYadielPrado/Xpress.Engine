@@ -132,6 +132,10 @@ export interface CheckChecksumsRequest {
   list: string;
 }
 
+export interface CheckRenamesRequest {
+  steps: RenameStepView[];
+}
+
 export type ChecksumKind = 'sha256' | 'md5' | 'sha1' | 'sha512';
 
 export interface ClearNoRoomResponse {

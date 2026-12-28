@@ -118,6 +118,7 @@ Se piden, se siguen como una operación y, al acabar, lo que encontraron se preg
 | Ruta | Qué hace |
 |---|---|
 | `POST /rename/preview` · `POST /rename` | Cambiar muchos nombres: cómo quedarían, y hacerlo |
+| `POST /rename/check` | Con los nombres ya decididos por quien llama: cuáles no se puede y por qué |
 | `POST /compare` · `GET /compare/{id}` | Comparar dos carpetas |
 | `POST /compare/{id}/preview` · `/compare/{id}/sync` | Igualarlas: qué se haría, y hacerlo |
 | `POST /duplicates` · `GET /duplicates/{id}` | Ficheros repetidos |

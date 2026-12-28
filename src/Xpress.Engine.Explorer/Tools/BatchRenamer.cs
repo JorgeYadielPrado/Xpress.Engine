@@ -10,14 +10,31 @@ namespace Xpress.Engine.Explorer.Tools;
 internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
 {
     /// <summary>Cómo quedaría cada uno, en su orden. No cambia nada.</summary>
-    public async Task<IReadOnlyList<RenameStep>> PreviewAsync(IReadOnlyList<string> paths, RenameRule rule)
+    public Task<IReadOnlyList<RenameStep>> PreviewAsync(IReadOnlyList<string> paths, RenameRule rule)
     {
-        var (rules, all) = (new RenameRules(rule), Requested.Each(paths));
+        var rules = new RenameRules(rule);
+        return CheckAsync(Requested.Each(paths), (item, i) => Step(rules, item, i));
+    }
+
+    /// <summary>Cuáles de esos nombres, puestos a mano o por otro programa, no se puede y por qué. No cambia nada.</summary>
+    public Task<IReadOnlyList<RenameStep>> CheckAsync(IReadOnlyList<RenameStep> wanted)
+    {
+        var names = new Dictionary<string, string>(Paths.Comparer);
+        foreach (var step in wanted)
+        {
+            names[FilePath.Full(step.Path)] = step.NewName.Trim();
+        }
+
+        return CheckAsync(Requested.Each([.. names.Keys]), (item, _) => Step(item.Path, names[item.Path]));
+    }
+
+    private async Task<IReadOnlyList<RenameStep>> CheckAsync(IReadOnlyList<string> all, Func<Item, int, RenameStep> stepOf)
+    {
         var steps = new RenameStep[all.Count];
         for (var i = 0; i < all.Count; i++)
         {
             Requested.NotWholeDisk(devices, all[i]);
-            steps[i] = await devices.Of(all[i]).CheckAsync(all[i]).ConfigureAwait(false) is { } item ? Step(rules, item, i)
+            steps[i] = await devices.Of(all[i]).CheckAsync(all[i]).ConfigureAwait(false) is { } item ? stepOf(item, i)
                 : new RenameStep(all[i], FilePath.Name(all[i]), Texts.Format(TextKey.FileGone, FilePath.Name(all[i])));
         }
         foreach (var folder in Enumerable.Range(0, steps.Length).GroupBy(i => FilePath.Parent(steps[i].Path)!, Paths.Comparer))
@@ -32,11 +49,12 @@ internal sealed class BatchRenamer(DeviceTable devices, CopyGuard guard)
     {
         try
         {
-            var name = rules.NameOf(item, index);
-            return new RenameStep(item.Path, name, Requested.NameProblem(name));
+            return Step(item.Path, rules.NameOf(item, index));
         }
         catch (RegexMatchTimeoutException) { return new RenameStep(item.Path, FilePath.Name(item.Path), Texts.Format(TextKey.InvalidRule)); }
     }
+
+    private static RenameStep Step(string path, string name) => new(path, name, Requested.NameProblem(name));
 
     /// <summary>Marca los que chocan con otro. Uno que no se puede se queda con su nombre, y eso puede chocar con el de otro: se repite hasta que cuadre.</summary>
     private static void MarkTaken(RenameStep[] steps, IReadOnlyList<int> here, IEnumerable<string> names)

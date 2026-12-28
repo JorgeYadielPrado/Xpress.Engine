@@ -109,6 +109,10 @@ public sealed class ToolTests
         // Uno que no cambia se queda con su nombre, aunque otro lo quiera.
         var chain = await explorer.Tools.PreviewRenameAsync([a, b], new() { Find = "^a$|^b$", IsRegex = true, Template = "b", Extension = "txt" });
         Assert.Equal([false, true], chain.Select(s => s.Problem is null));
+        // Con los nombres ya decididos se avisa de lo mismo.
+        var given = await explorer.Tools.CheckRenameAsync([new(a, "igual.txt"), new(b, "IGUAL.txt"), new(In(dir.Path, "no está.txt"), "c.txt")]);
+        Assert.Equal([true, false, false], given.Select(s => s.Problem is null));
+        Assert.Equal([false, true], (await explorer.Tools.CheckRenameAsync([new(a, ""), new(b, " a.txt ")])).Select(s => s.NewName == "a.txt"));
         var late = await explorer.Tools.Rename([new(a, "b.txt")]).Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(a, Assert.Single(late.Failed).Path);
         Assert.Equal("FOTOS 2024/dos.jpg=1 a.txt=a b.txt=b", Tree(dir.Path));

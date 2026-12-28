@@ -17,6 +17,8 @@ public sealed class ToolTests : IDisposable
         var steps = (await server.PostAsync("copy/tools/rename/preview", new { paths, template = "foto {n:00}" })).Body!;
         Assert.Equal(["foto 01.txt", "foto 02.txt"], steps.AsArray().Select(s => (string)s!["newName"]!));
         Assert.Equal("InvalidRule", (string)(await server.PostAsync("copy/tools/rename/preview", new { paths, find = "(", isRegex = true })).Body!["code"]!);
+        var check = new { steps = new[] { new { path = paths[0], newName = "a/b.txt" }, new { path = paths[1], newName = "tres.txt" } } };
+        Assert.Equal([false, true], (await server.PostAsync("copy/tools/rename/check", check)).Body!.AsArray().Select(s => s!["problem"] is null));
         await EndedAsync(server, await server.PostAsync("copy/tools/rename", new { steps }));
         Assert.Equal(["foto 01.txt", "foto 02.txt"], Assertions.Files(_left.Path).Order());
     }

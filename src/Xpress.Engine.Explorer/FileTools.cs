@@ -28,6 +28,9 @@ internal sealed class FileTools
     /// <exception cref="ArgumentException">La regla no se entiende.</exception>
     public Task<IReadOnlyList<RenameStep>> PreviewRenameAsync(IReadOnlyList<string> paths, RenameRule rule) => _renamer.PreviewAsync(paths, rule);
 
+    /// <summary>Cuáles de esos nombres, ya decididos, no se puede poner y por qué: no valen, o chocan con otro. No cambia nada.</summary>
+    public Task<IReadOnlyList<RenameStep>> CheckRenameAsync(IReadOnlyList<RenameStep> steps) => _renamer.CheckAsync(steps);
+
     /// <summary>
     /// Cambia los nombres. Vale lo que dio <see cref="PreviewRenameAsync"/> o una lista a mano, también si unos se pasan el nombre a otros. Los que tienen
     /// un problema se dejan. En una carpeta en la que algo de lo pedido se está copiando no cambia ninguno, y lo dice.
