@@ -12,17 +12,19 @@ internal static class ProcessLife
     /// <summary>Si la app que lo arrancó muere de golpe, se cierra: si no, el puerto se queda ocupado.</summary>
     public static void StopWithParent(this WebApplication app, int id)
     {
+        // Se coge ya: `app.Lifetime` lo pide cada vez, y si la app muere con el servidor a medio cerrar ya no hay a quién pedírselo.
+        var lifetime = app.Lifetime;
         try
         {
             var parent = Process.GetProcessById(id);
             parent.EnableRaisingEvents = true;
-            parent.Exited += (_, _) => app.Lifetime.StopApplication();
+            parent.Exited += (_, _) => lifetime.StopApplication();
             if (parent.HasExited)
             {
-                app.Lifetime.StopApplication();
+                lifetime.StopApplication();
             }
         }
-        catch (ArgumentException) { app.Lifetime.StopApplication(); }   // ya no estaba
+        catch (ArgumentException) { lifetime.StopApplication(); }   // ya no estaba
     }
 
     /// <summary>
@@ -30,11 +32,14 @@ internal static class ProcessLife
     /// dispositivo.
     /// </summary>
     public static void ExitForSure(this WebApplication app) => app.Lifetime.ApplicationStopping.Register(() =>
+    {
+        var text = app.Services.GetRequiredService<ServerTexts>().Text("ConsoleStopTimeout");   // ahora: luego puede no quedar a quién pedirlo
         new Thread(() =>
         {
             Thread.Sleep(_patience);
-            Console.Error.WriteLine(app.Services.GetRequiredService<ServerTexts>().Text("ConsoleStopTimeout"));
+            Console.Error.WriteLine(text);
             Environment.Exit(0);
         })
-        { IsBackground = true, Name = "safe shutdown" }.Start());
+        { IsBackground = true, Name = "safe shutdown" }.Start();
+    });
 }
