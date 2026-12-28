@@ -174,7 +174,7 @@ Vídeo y audio con FFmpeg. El motor no guarda perfiles ni inventa nombres: cada 
 | `GET /tools` | Si está FFmpeg, su versión y qué tarjetas comprimen de verdad en este equipo (las prueba; la primera vez tarda un momento) |
 | `GET /formats` | Los formatos que salen y qué códecs admite cada uno, el de serie primero |
 | `POST /files` | Lo que se puede convertir de unas rutas, mirando dentro de las carpetas: solo vídeo y sonido, por su extensión. Con `folders`, solo lo que lleve alguno de esos nombres en su ruta, sin mirar mayúsculas ni tildes; `relative` sirve para repetir su árbol en otro sitio. Como mucho, 5.000 |
-| `POST /analyze` | De un fichero y un perfil: qué pistas lleva, cuáles irían, cuánto ocupará (`isExact` con una tasa fija) y, en `problem`, por qué no se puede |
+| `POST /analyze` | De un fichero y un perfil: qué pistas lleva y qué lleva escrito (`tags`: título, artista, álbum y número), cuáles irían, cuánto ocupará (`isExact` con una tasa fija) y, en `problem`, por qué no se puede |
 | `POST /preview` | Un fotograma tal como quedará, con la marca y la letra de los subtítulos, listo para una imagen |
 | `GET /jobs` · `POST /jobs` | La cola, en su orden; poner ficheros con un perfil y, en `profileName`, cómo se llama, que la cola devuelve con sus ajustes. Contesta uno a uno cuál no se admitió y por qué. Se pregunta cada segundo mientras se mira |
 | `POST /jobs/pause` · `/resume` · `/cancel` · `/retry` · `/remove` · `/move` | Con los ids elegidos. `resume` los pone a esperar su turno, y siguen por donde iban; `cancel` contesta cuando no queda nada a medias; `remove` no toca lo ya convertido |

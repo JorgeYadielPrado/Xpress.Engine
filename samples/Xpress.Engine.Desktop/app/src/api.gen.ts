@@ -647,6 +647,14 @@ export interface MediaFile {
   video: VideoTrack | null;
   audio: AudioTrack[];
   subtitles: SubtitleTrack[];
+  tags?: MediaTags | null;
+}
+
+export interface MediaTags {
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  track: number | null;
 }
 
 export type MemoryMode = 'throughput' | 'bounded';

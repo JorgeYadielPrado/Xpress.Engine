@@ -8401,6 +8401,52 @@
             "items": {
               "$ref": "#/components/schemas/SubtitleTrack"
             }
+          },
+          "tags": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MediaTags"
+              }
+            ]
+          }
+        }
+      },
+      "MediaTags": {
+        "required": [
+          "title",
+          "artist",
+          "album",
+          "track"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "artist": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "album": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "track": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

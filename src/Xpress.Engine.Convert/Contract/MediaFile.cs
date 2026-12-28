@@ -5,13 +5,19 @@ namespace Xpress.Engine.Convert;
 /// <param name="Seconds">Lo que dura; null si no lo dice.</param>
 /// <param name="Video">Null si solo lleva sonido.</param>
 /// <param name="Subtitles">Los de dentro y los que tiene al lado con su mismo nombre.</param>
+/// <param name="Tags">Lo que lleva escrito de qué es; null si nada.</param>
 internal sealed record MediaFile(
     string Path,
     long Length,
     double? Seconds,
     VideoTrack? Video,
     IReadOnlyList<AudioTrack> Audio,
-    IReadOnlyList<SubtitleTrack> Subtitles);
+    IReadOnlyList<SubtitleTrack> Subtitles,
+    MediaTags? Tags = null);
+
+/// <summary>Lo que lleva escrito dentro de qué es, tal como lo puso quien lo hizo. Cada dato, null si no está.</summary>
+/// <param name="Track">Qué número tiene en su disco.</param>
+internal sealed record MediaTags(string? Title, string? Artist, string? Album, int? Track);
 
 /// <param name="Stream">Su número dentro del fichero.</param>
 /// <param name="Width">Los puntos que tiene.</param>

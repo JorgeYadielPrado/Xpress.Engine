@@ -18,7 +18,19 @@ internal static class MediaBuilder
         var video = streams.FirstOrDefault(one => one.Type == "video" && !one.Is("attached_pic") && one is { Width: > 0, Height: > 0 });
         var inside = streams.Where(one => one.Type == "subtitle").Select(ToSubtitle);
         return new MediaFile(
-            path, length, Number(probe.Format?.Duration), video is null ? null : ToVideo(video, probe.Format, audio), audio, [.. inside, .. SubtitleFiles.Beside(path)]);
+            path, length, Number(probe.Format?.Duration), video is null ? null : ToVideo(video, probe.Format, audio), audio, [.. inside, .. SubtitleFiles.Beside(path)],
+            ToTags(probe.Format, video is null ? streams.FirstOrDefault(one => one.Type == "audio") : null));
+    }
+
+    /// <param name="song">En una canción, su sonido: algunos formatos (Ogg, Opus) lo escriben ahí. En un vídeo sería el nombre de la pista.</param>
+    private static MediaTags? ToTags(Probe.FormatInfo? format, Probe.Stream? song)
+    {
+        // «3/12»: la tercera de doce.
+        var track = int.TryParse(Tag("track")?.Split('/')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : (int?)null;
+        var tags = new MediaTags(Tag("title"), Tag("artist") ?? Tag("album_artist"), Tag("album"), track);
+        return tags == new MediaTags(null, null, null, null) ? null : tags;
+
+        string? Tag(string name) => format?.Tag(name) ?? song?.Tag(name);
     }
 
     private static VideoTrack ToVideo(Probe.Stream stream, Probe.FormatInfo? format, List<AudioTrack> audio)
