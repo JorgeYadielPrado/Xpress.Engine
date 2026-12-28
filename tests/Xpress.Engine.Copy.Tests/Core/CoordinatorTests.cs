@@ -183,12 +183,24 @@ public sealed class CoordinatorTests
         await Settle(coordinator);
         Assert.Empty(fired);
 
-        for (var i = 0; i < 6; i++)
+        // Contesta antes de poner el temporizador: si el reloj se le adelanta, lo vencido sale con el siguiente paso.
+        for (var limit = DateTime.UtcNow + _limit; Count() < 3 && DateTime.UtcNow < limit;)
         {
             time.Advance(TimeSpan.FromSeconds(10));
             await Settle(coordinator);
         }
+
+        time.Advance(TimeSpan.FromSeconds(60));
+        await Settle(coordinator);
         Assert.Equal(["a", "b", "retry"], fired);
+
+        int Count()
+        {
+            lock (fired)
+            {
+                return fired.Count;
+            }
+        }
     }
 
     private sealed record Schedule : IRequest<int>;

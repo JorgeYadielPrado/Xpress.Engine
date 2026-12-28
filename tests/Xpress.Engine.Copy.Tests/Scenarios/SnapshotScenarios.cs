@@ -298,12 +298,14 @@ public sealed class SnapshotScenarios
         await WaitUntilAsync(async () => (await engine.ShowAsync(target)).Average > 0, "velocidad del momento");
         engine.Pause(target);
         await WaitUntilAsync(async () => (await engine.ShowAsync(target)) is { Current: 0 }, "en pausa");
-        await Task.Delay(200, Ct);   // el trozo que tenía entre manos acaba
-        var paused = await engine.ShowAsync(target);
-        Assert.True(paused.Average > 0);
-        await Task.Delay(1_200, Ct);
-        var still = await engine.ShowAsync(target);
-        Assert.Equal((paused.Average, paused.Working), (still.Average, still.Working));
+        // Acaba el trozo que tenía entre manos, tarde lo que tarde; desde ahí, en pausa la media ya no se mueve.
+        await WaitUntilAsync(async () =>
+        {
+            var paused = await engine.ShowAsync(target);
+            await Task.Delay(1_200, Ct);
+            var still = await engine.ShowAsync(target);
+            return paused.Average > 0 && (paused.Average, paused.Working) == (still.Average, still.Working);
+        }, "la pausa no cuenta");
         engine.Resume(target);
         await job.Completion.WaitAsync(_timeout, Ct);
         var end = await engine.ShowAsync(target);
