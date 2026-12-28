@@ -93,6 +93,28 @@ public sealed class ChangeScenarios
     }
 
     // Lo que se copia o espera turno no se toca; cancelado, se espera a que suelte su parcial.
+    // El Explorador repasa el destino entero al abrirse: si cae a mitad de una cadena de nombres, lo que está de paso no se fue.
+    [Fact]
+    public async Task What_is_being_renamed_is_not_taken_for_gone_by_who_looks_meanwhile()
+    {
+        using var src = new TempDir("src");
+        using var usb = new TempDir("usb");
+        await using var engine = CopyEngine.Create();
+        var target = await engine.AddTargetAsync(usb.Path);
+        await engine.Copy([src.File("a.bin", 10)], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        var (now, aside) = (Path.Combine(usb.Path, "a.bin"), Path.Combine(usb.Path, "de-paso"));
+
+        await using (var change = await target.ChangeAsync(["a.bin", "de-paso", "b.bin"], cancel: TestContext.Current.CancellationToken))
+        {
+            File.Move(now, aside);
+            Assert.Equal(1, (await target.RefreshAsync()).Files);
+            File.Move(aside, Path.Combine(usb.Path, "b.bin"));
+            change.Renamed("a.bin", "b.bin");
+        }
+
+        Assert.Equal(["b.bin"], await target.DeliveredAsync());
+    }
+
     [Fact]
     public async Task What_is_being_copied_cannot_be_touched_until_it_ends()
     {

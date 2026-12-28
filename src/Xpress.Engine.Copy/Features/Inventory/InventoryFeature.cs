@@ -76,7 +76,11 @@ internal sealed class InventoryFeature(TargetRegistry targets)
         {
             if (Of(r.Target) is { } contents)
             {
-                Tell(r.Target, contents.Report([.. r.Gone.Select(g => (g.Relative, g.Version))], [.. r.Moved.Select(m => (m.What.Relative, m.What.Version, m.To))]), r.By, turn);
+                // Lo que la app está cambiando ahora puede faltar solo de paso (una cadena de nombres): lo dirá ella al acabar.
+                var isPassing = r.By == ChangedBy.App ? _ => false : (Func<string, bool>)(path => targets.TouchedOf(r.Target)?.IsNow(path) == true);
+                Tell(r.Target, contents.Report(
+                    [.. r.Gone.Where(g => !isPassing(g.Relative)).Select(g => (g.Relative, g.Version))],
+                    [.. r.Moved.Where(m => !isPassing(m.What.Relative)).Select(m => (m.What.Relative, m.What.Version, m.To))]), r.By, turn);
                 turn.Publish(new DiskChecked(r.Target));
             }
 
