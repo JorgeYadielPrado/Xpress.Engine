@@ -100,6 +100,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         {
             if (targets.Find(f.Target) is { } target)
             {
+                target.Mark.IsAliasRefused = false;
                 Rewrite(target, turn);
             }
         });
@@ -117,7 +118,8 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         {
             foreach (var (id, target) in targets.All)
             {
-                f.Draft.Of(id).IsConnected = target.IsConnected;
+                var draft = f.Draft.Of(id);
+                (draft.IsConnected, draft.CarriesAlias) = (target.IsConnected, target.CarriesAlias);
             }
         });
         routes.Request<GetPlace, string?>((r, _) => targets.Find(r.Target) is { } d && d.IsConnected ? d.Device.Root : null);
@@ -245,7 +247,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
     private static void Rewrite(Target target, Turn turn)
     {
         var mark = target.Mark;
-        if (target.IsConnected && !mark.IsWriting && ((mark.IsOnDevice && mark.Note is not null) || (target.Marked is not null && mark.Alias != target.Alias)))
+        if (target.IsConnected && !mark.IsWriting && ((mark.IsOnDevice && mark.Note is not null) || (target.Marked is not null && mark.Alias != target.Alias && !mark.IsAliasRefused)))
         {
             Write(target, turn, mark.IsOnDevice ? null : mark.Brought);
         }
@@ -268,7 +270,12 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
 
         target.Mark.IsWriting = false;
         // Si el aparato no los guarda, no se insiste: ni el alias ni la nota frenan nada.
-        target.Mark.Alias = asked.Alias;
+        target.Mark.IsAliasRefused = !written.Written && asked.Alias == target.Alias;
+        if (written.Written)
+        {
+            target.Mark.Alias = asked.Alias;
+        }
+
         if (target.Mark.Note == asked.Note && target.IsConnected)
         {
             target.Mark.Note = null;
@@ -352,6 +359,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         }
         Ready(target, turn);
         EnsureMarker(target.Id, turn);
+        target.Mark.IsAliasRefused = false;
         Rewrite(target, turn);
     }
 

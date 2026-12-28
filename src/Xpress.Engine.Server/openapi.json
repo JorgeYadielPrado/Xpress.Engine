@@ -6833,7 +6833,8 @@
           "canMove",
           "readsAhead",
           "ahead",
-          "problem"
+          "problem",
+          "maybe"
         ],
         "type": "object",
         "properties": {
@@ -6924,6 +6925,15 @@
               "null",
               "string"
             ]
+          },
+          "maybe": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Lookalike"
+            }
           }
         }
       },
@@ -8286,6 +8296,21 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "Lookalike": {
+        "required": [
+          "id",
+          "alias"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
           }
         }
       },

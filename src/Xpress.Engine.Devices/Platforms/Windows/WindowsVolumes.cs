@@ -72,8 +72,8 @@ internal static unsafe partial class WindowsVolumes
             }
 
             var format = stackalloc char[_labelSize];
-            var known = GetVolumeInformationW(root, null, 0, out _, out _, out _, format, _labelSize) != 0;
-            return new VolumeSize(total, free, known ? new string(format) : "");
+            var known = GetVolumeInformationW(root, null, 0, out var serial, out _, out _, format, _labelSize) != 0;
+            return new VolumeSize(total, free, known ? new string(format) : "", known ? serial : 0);
         }
         finally { _ = SetThreadErrorMode(before, out _); }
     }

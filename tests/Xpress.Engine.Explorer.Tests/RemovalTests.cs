@@ -106,7 +106,17 @@ public sealed class RemovalTests
         using var dst = new TempDir("dst");
         await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
         TestDisk.MustBeTemporary(dst.Path);
-        Directory.Delete(dst.Path, recursive: true);
+        while (Directory.Exists(dst.Path))
+        {
+            try
+            {
+                Directory.Delete(dst.Path, recursive: true);
+            }
+            catch (IOException)
+            {
+                await Task.Delay(10, Ct);   // aún está escribiendo ahí su marca
+            }
+        }
         for (var i = 0; !(await explorer.PlanRemovalAsync(show)).Seen.Refused; i++)
         {
             Assert.True(i < 300, "se sigue dando por conectado");

@@ -12,7 +12,8 @@ namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 /// <param name="CanMove">Se puede mover lo que hay en él. Mover borra el original: también hace falta que se pueda borrar.</param>
 /// <param name="ReadsAhead">Si se lee algo de él por adelantado; null, lo que diga su tipo.</param>
 /// <param name="Problem">Por qué no se pudo usar como destino.</param>
-internal sealed record Device(DeviceInfo Info, string Name, DeviceKind Kind, string? Alias, bool Visible, bool CanDelete, bool CanMove, bool? ReadsAhead, string? Problem)
+/// <param name="Maybe">Los que puede ser, si no se sabe.</param>
+internal sealed record Device(DeviceInfo Info, string Name, DeviceKind Kind, string? Alias, bool Visible, bool CanDelete, bool CanMove, bool? ReadsAhead, string? Problem, IReadOnlyList<Lookalike> Maybe)
 {
     /// <summary>Lo monta el sistema como una carpeta. Un celular, no.</summary>
     public bool IsFolder => !DevicePath.IsAddress(Info.Root);

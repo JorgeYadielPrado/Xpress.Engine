@@ -29,6 +29,7 @@ internal abstract class VolumeProvider : IDeviceProvider
         public bool? IsForFiles;       // si es de guardar ficheros; null, no se ha mirado
         public DeviceInfo? Known;      // lo que sale en la lista; null, no está listo
         public DeviceInfo? Described;  // lo que no cambia mientras está montado
+        public uint Serial;            // el del que se describió
         public long RetryAt;           // si no se dejó mirar, desde cuándo se prueba otra vez
     }
 
@@ -105,17 +106,18 @@ internal abstract class VolumeProvider : IDeviceProvider
             return null;
         }
 
-        if (VolumeSize.Of(root) is not { } size || size.Total <= 0)
+        if (Measure(root) is not { } size || size.Total <= 0)
         {
             return null;
         }
 
-        var (total, free, format) = size;
-        // Si cambió de tamaño, es otro en el mismo sitio.
-        if (volume.Described is null || volume.Described.TotalBytes != total || volume.RetryAt != 0 && Environment.TickCount64 >= volume.RetryAt)
+        var (total, free, format, serial) = size;
+        // Si cambió de tamaño o de número de serie, es otro en el mismo sitio.
+        if (volume.Described is null || volume.Described.TotalBytes != total || volume.Serial != serial || volume.RetryAt != 0 && Environment.TickCount64 >= volume.RetryAt)
         {
             var described = TryDescribe(root, format, total);
             volume.RetryAt = described is null ? Environment.TickCount64 + (long)RetryAfter.TotalMilliseconds : 0;
+            volume.Serial = serial;
             volume.Described = described ?? new DeviceInfo(NoId, root, null, DeviceKind.External, DeviceBus.Unknown, false, false, format, total, free, null, DeviceIdentity.Empty);
             if (volume.Described.Id == NoId)
             {
@@ -124,6 +126,9 @@ internal abstract class VolumeProvider : IDeviceProvider
         }
         return volume.Described with { FreeBytes = free, FileSystem = VolumeRules.FileSystemName(volume.Described.FileSystem) };
     }
+
+    /// <summary>Lo que mide y lo que le queda. Null si no está listo.</summary>
+    protected virtual VolumeSize? Measure(string root) => VolumeSize.Of(root);
 
     private DeviceInfo? TryDescribe(string root, string format, long total)
     {

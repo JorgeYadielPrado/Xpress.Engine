@@ -22,7 +22,7 @@ internal sealed class UpdateDevice : IEndpoint
         .WithName("updateDevice").WithSummary("Changes the kind, the alias, or what is allowed on a device; it is remembered.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
-    private static async Task<Result> HandleAsync(string id, Request request, SeenDevices devices, DeviceChoices choices, DeviceAttacher attacher, DeviceWatcher watcher, CopyEngine engine, FileExplorer explorer)
+    private static async Task<Result> HandleAsync(string id, Request request, SeenDevices devices, DeviceAliases aliases, DeviceChoices choices, DeviceAttacher attacher, DeviceWatcher watcher, CopyEngine engine, FileExplorer explorer)
     {
         var found = devices.Find(id);
         if (!found.Ok)
@@ -31,19 +31,22 @@ internal sealed class UpdateDevice : IEndpoint
         }
 
         var info = found.Data.Info;
-        await choices.ChangeAsync(id, c => new DeviceChoice(
-            request.Kind is null ? c.Kind : request.Kind == info.Kind ? null : request.Kind,
-            c.Alias,
-            c.AliasOf,
-            request.Visible ?? c.Visible,
-            request.CanDelete ?? c.CanDelete,
-            request.CanMove ?? c.CanMove,
-            request.ReadsAhead ?? c.ReadsAhead));
+        await choices.ChangeAsync(id, c => c with
+        {
+            Kind = request.Kind is null ? c.Kind : request.Kind == info.Kind ? null : request.Kind,
+            Visible = request.Visible ?? c.Visible,
+            CanDelete = request.CanDelete ?? c.CanDelete,
+            CanMove = request.CanMove ?? c.CanMove,
+            ReadsAhead = request.ReadsAhead ?? c.ReadsAhead,
+        });
         List<CopyTarget> targets = [.. (await engine.SnapshotAsync()).Targets.Where(t => found.Data.Holds(t.Root) && DeviceLabels.KindIn(t.Labels) is not null).Select(t => engine.Target(t.Id))];
         if (request.Alias is not null)
         {
-            var alias = request.Alias.Trim() is { Length: > 0 } text ? text.ToUpperInvariant() : null;
-            await (found.Data.IsFolder && targets.Count > 0 ? devices.NamedAsync(info, alias) : devices.RememberAsync(info, alias));
+            await aliases.NameAsync(found.Data, TargetMark.CleanAlias(request.Alias));
+        }
+        else if (request.Visible == false && found.Data.Alias is { } its)
+        {
+            await aliases.NameAsync(found.Data, its);   // deja de ser destino: nadie más mirará su marca
         }
 
         if (devices.Find(id) is { Ok: true, Data: { } device })

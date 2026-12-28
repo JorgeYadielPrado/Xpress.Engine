@@ -64,6 +64,9 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>Lo que tiene que decir su marca si sigue siendo él: la suya o, mientras no se le copie nada, la que trajo. Null: no lleva.</summary>
     public Guid? Marked => Mark.IsOnDevice ? Session : Mark.Brought;
 
+    /// <summary>Su alias está escrito en él: se sabrá en cualquier equipo. En lo que no es una carpeta no cabe.</summary>
+    public bool CarriesAlias => IsConnected && Device.Can.IsFolder && Marked is not null && Mark.Alias == Alias;
+
     /// <summary>Esa marca es la suya, o la que trajo.</summary>
     public bool IsKnownBy(Guid mark) => Session == mark || Mark.Brought == mark;
 
@@ -128,6 +131,9 @@ internal sealed class TargetMark
 
     /// <summary>El alias que dice.</summary>
     public string? Alias { get; set; }
+
+    /// <summary>El de ahora no se pudo escribir (lleno, solo lectura): no se insiste hasta que cambie o vuelva a conectarse.</summary>
+    public bool IsAliasRefused { get; set; }
 
     /// <summary>Se está escribiendo.</summary>
     public bool IsWriting { get; set; }

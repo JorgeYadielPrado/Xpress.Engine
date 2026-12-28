@@ -133,7 +133,7 @@ internal sealed class NetworkShareProvider : IDeviceProvider
             return null;
         }
 
-        var (total, free, format) = VolumeSize.Of(path) ?? new(0, 0, "");
+        var (total, free, format, _) = VolumeSize.Of(path) ?? new(0, 0, "");
         format = VolumeRules.FileSystemName(format);
         var key = ShareAddress.KeyOf(path);
         return new DeviceInfo($"share:{key}", path, Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),

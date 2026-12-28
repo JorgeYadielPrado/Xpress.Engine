@@ -7,7 +7,7 @@ using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
 /// <summary>Hace destino a un dispositivo: cómo se copia a él lo dicen los ajustes de su tipo.</summary>
-internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, DeviceSource source, FileExplorer explorer, SeenDevices seen, ServerTexts texts)
+internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, DeviceSource source, FileExplorer explorer, SeenDevices seen, DeviceAliases aliases, Lookalikes lookalikes, ServerTexts texts)
 {
     /// <summary>El destino que ya es, o uno nuevo si aún no lo era.</summary>
     public async Task<TargetId> OfAsync(Device device) =>
@@ -27,6 +27,7 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
             TotalBytes = info.TotalBytes,
         };
         var config = settings.Current.ForDevice(device.Kind);
+        var mark = await aliases.MarkOfAsync(device);   // antes de que se le ponga una
         CopyTarget target;
         if (device.IsFolder)
         {
@@ -40,17 +41,17 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
             explorer.Connect(info.Root, link.Files, link.Driver);
         }
 
-        // Manda el de su marca; sin él (se la borraron), el que se recuerda de ese mismo volumen.
-        var alias = device.IsFolder ? await target.AliasAsync() ?? device.Alias : device.Alias;
-        if (alias is not null)
+        if (aliases.For(info, mark) is { } its)
         {
-            target.SetAlias(alias);
+            target.SetAlias(its);
+        }
+        else if (device.IsFolder && mark is null)
+        {
+            lookalikes.Doubt(info, seen.Now.Where(d => d.Info.Root != info.Root).Select(d => d.Alias).ToHashSet());
         }
 
-        if (device.IsFolder)
-        {
-            await seen.NamedAsync(info, alias);
-        }
+        var alias = await target.AliasAsync();
+        aliases.Marked(info, alias);
 
         target.SetLabels(DeviceLabels.Of(device with { Alias = alias }));
 

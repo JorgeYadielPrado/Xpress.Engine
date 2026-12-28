@@ -18,9 +18,10 @@ namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 /// <param name="ReadsAhead">Si se eligió que se lea algo de él por adelantado; no viene si es lo de su tipo.</param>
 /// <param name="Ahead">Cómo va lo que se lee; no viene si aún no se ha mirado.</param>
 /// <param name="Problem">Por qué no se pudo usar como destino.</param>
+/// <param name="Maybe">Llegó sin marca y puede ser uno de estos: ponerle su alias dice que es él; dejarlo vacío, que es otro. No viene si no hay duda.</param>
 internal sealed record DeviceView(
     string Id, string Name, string? Label, string? Alias, string Root, long TotalBytes, long FreeBytes, string Format, bool IsSystem, int? Target,
-    DeviceKind Kind, DeviceKind DetectedKind, DeviceBus Bus, string? Model, bool Visible, bool CanDelete, bool CanMove, bool? ReadsAhead, DeviceView.AheadNow? Ahead, string? Problem)
+    DeviceKind Kind, DeviceKind DetectedKind, DeviceBus Bus, string? Model, bool Visible, bool CanDelete, bool CanMove, bool? ReadsAhead, DeviceView.AheadNow? Ahead, string? Problem, IReadOnlyList<Lookalike>? Maybe)
 {
     /// <param name="Folders">Las carpetas que ya se conocen.</param>
     /// <param name="Pending">Las que faltan.</param>
@@ -31,6 +32,6 @@ internal sealed record DeviceView(
         var info = device.Info;
         return new DeviceView(info.Id, device.Name, string.IsNullOrWhiteSpace(info.Label) ? null : info.Label.Trim(), device.Alias, info.Root, info.TotalBytes, info.FreeBytes, info.FileSystem, info.IsSystem,
             device.TargetIn(targets)?.Id.Value, device.Kind, info.Kind, info.Bus, info.Model, device.Visible, device.CanDelete, device.CanMove, device.ReadsAhead,
-            explorer.AheadOf(info.Root) is { } ahead ? new AheadNow(ahead.Depth, ahead.Folders, ahead.Pending) : null, device.Problem);
+            explorer.AheadOf(info.Root) is { } ahead ? new AheadNow(ahead.Depth, ahead.Folders, ahead.Pending) : null, device.Problem, device.Maybe.Count > 0 ? device.Maybe : null);
     }
 }

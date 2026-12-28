@@ -61,4 +61,26 @@ public sealed class VolumeProviderTests
         provider.List();
         Assert.Equal(2, asked);   // sabido qué es, no se le pregunta más mientras siga montado
     }
+
+    // Dos memorias iguales: sale una y entra la otra en la misma letra entre dos vueltas.
+    [Fact]
+    public void Another_one_as_big_in_the_same_place_is_not_the_first()
+    {
+        var provider = new Swapped(_good) { Inside = 1 };
+        Assert.Equal("1", Assert.Single(provider.List()).Label);
+        provider.Inside = 2;
+        Assert.Equal("2", Assert.Single(provider.List()).Label);
+    }
+
+    private sealed class Swapped(string root) : VolumeProvider
+    {
+        public uint Inside { get; set; }
+
+        protected override IEnumerable<string> Mounted() => [root];
+
+        protected override VolumeSize? Measure(string root) => new(1000, 500, "exFAT", Inside);
+
+        protected override DeviceInfo? Describe(string root, string format, long total) =>
+            new($"{Inside}", root, $"{Inside}", DeviceKind.Memory, DeviceBus.Usb, true, false, format, total, 0, null, DeviceIdentity.Empty);
+    }
 }

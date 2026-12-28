@@ -305,6 +305,7 @@ export interface DeviceView {
   readsAhead: boolean | null;
   ahead: DeviceViewAheadNow | null;
   problem: string | null;
+  maybe: Lookalike[] | null;
 }
 
 export interface DeviceViewAheadNow {
@@ -621,6 +622,11 @@ export interface ListWorkItem {
   code: ReasonCode | null;
   reason: string | null;
   source: string | null;
+}
+
+export interface Lookalike {
+  id: string;
+  alias: string;
 }
 
 export interface MeasurePathsRequest {
