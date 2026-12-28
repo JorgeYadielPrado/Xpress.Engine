@@ -24,7 +24,8 @@ internal sealed class FileReading(PipelineContext io)
         order.Pool.ReadStarted();
         try
         {
-            stamp = await LookAsync(order.Source).ConfigureAwait(false);
+            using var source = await io.Guard.RunAsync(() => io.Devices.At(order.Source).Reader.Open(order.Source), late => late.Dispose()).ConfigureAwait(false);
+            stamp = await LookAsync(source).ConfigureAwait(false);
             // El de un ayudante tiene que ser el mismo; el de siempre se copia como está ahora, aunque haya cambiado en la cola.
             if (order.Original is not null && stamp.Length != order.Length)
             {
@@ -36,8 +37,8 @@ internal sealed class FileReading(PipelineContext io)
                 lane.Opened(order.Original is { } original ? stamp with { LastWriteUtc = original } : stamp);
             }
 
-            await ReadAsync(order, stamp.Length).ConfigureAwait(false);
-            if (await LookAsync(order.Source).ConfigureAwait(false) != stamp)
+            await ReadAsync(source, order, stamp.Length).ConfigureAwait(false);
+            if (await LookAsync(source).ConfigureAwait(false) != stamp)
             {
                 throw new ReasonException(ReasonCode.SourceChanged);
             }
@@ -61,12 +62,10 @@ internal sealed class FileReading(PipelineContext io)
         return failure is null;
     }
 
-    private Task<Stamp> LookAsync(string source) => io.Guard.RunAsync(() => io.Devices.At(source).Files.Look(source) is { } seen
-        ? new Stamp(seen.Length, seen.LastWriteUtc ?? default) : throw new FileNotFoundException(null, source));
+    private Task<Stamp> LookAsync(IOpenFile source) => io.Guard.RunAsync(() => source.Look() is var seen ? new Stamp(seen.Length, seen.LastWriteUtc ?? default) : default);
 
-    private async Task ReadAsync(ReadOrder order, long length)
+    private async Task ReadAsync(IOpenFile source, ReadOrder order, long length)
     {
-        using var source = await io.Guard.RunAsync(() => io.Devices.At(order.Source).Reader.Open(order.Source), late => late.Dispose()).ConfigureAwait(false);
         for (var offset = order.From; offset < length;)
         {
             var size = (int)Math.Min(order.Pool.Chunk, length - offset);

@@ -206,12 +206,26 @@ internal interface IDeviceTree
 /// <summary>Leer ficheros de un aparato.</summary>
 internal interface IDeviceReader
 {
+    /// <summary>Qué hay en una ruta de la que se quiere copiar. Null: nada, o no se deja mirar.</summary>
+    /// <exception cref="ReasonException">Está con otra cosa o ya no atiende, y no se sabe (un celular).</exception>
+    public SourceSeen? Look(string path);
+
+    /// <summary>Los ficheros que hay que copiar de una carpeta, con los de dentro (<see cref="IDeviceTree.Files"/>).</summary>
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter filter);
+
     public IOpenFile Open(string path);
 }
+
+/// <summary>Algo que se quiere copiar.</summary>
+/// <param name="File">Cómo es, si es un fichero.</param>
+internal readonly record struct SourceSeen(bool IsFolder, FileSeen File = default);
 
 /// <summary>Un fichero abierto para leerlo. Puede cambiar o desaparecer mientras: no se bloquea a nadie.</summary>
 internal interface IOpenFile : IDisposable
 {
+    /// <summary>Cómo es ahora el fichero de esa ruta. Si ya no está, lanza.</summary>
+    public FileSeen Look();
+
     /// <summary>Contesta cuánto leyó; 0, no hay más.</summary>
     public ValueTask<int> ReadAsync(Memory<byte> into, long offset, CancellationToken cancel);
 }

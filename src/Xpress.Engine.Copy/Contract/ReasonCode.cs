@@ -15,6 +15,12 @@ internal enum ReasonCode
     /// <summary>Origen y destino son el mismo fichero.</summary>
     SameFile,
 
+    /// <summary>El origen y el destino son el mismo celular, que solo hace una cosa a la vez.</summary>
+    SameDevice,
+
+    /// <summary>El celular del que se copia ya no está. No se le espera, como a un disco: quien lo trajo se lo pudo llevar.</summary>
+    SourceDisconnected,
+
     /// <summary>Ya hay una copia hacia esa ruta del destino.</summary>
     AlreadyQueued,
 

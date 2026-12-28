@@ -9,10 +9,10 @@ internal sealed record DeviceTraits
     /// </summary>
     public bool OneThingAtATime { get; init; }
 
-    /// <summary>Deja leer lo que tienen dentro sus ficheros. Si no, no se copia desde él.</summary>
+    /// <summary>Deja mirar lo que tienen dentro sus ficheros (sumas, comparar contenidos). Copiar desde él es otra cosa: lo lee el motor.</summary>
     public bool LetsRead { get; init; } = true;
 
-    /// <summary>Puede cambiar algo de carpeta sin copiarlo. Si no, solo de nombre.</summary>
+    /// <summary>Puede cambiar algo de carpeta sin copiarlo. Si no, solo de nombre, y de él se copia sin quitarle nada.</summary>
     public bool MovesAcrossFolders { get; init; } = true;
 
     /// <summary>Guarda la fecha de lo que se le copia. Si no, la que dice no sirve para saber si es el mismo fichero: solo el tamaño.</summary>

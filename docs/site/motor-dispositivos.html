@@ -36,6 +36,7 @@
 <p>En Windows se copia a celulares por MTP como a un destino más. MTP hace <strong>una sola cosa a la vez</strong>, y de ahí salen sus reglas:</p>
 <ul>
   <li>Lo demás espera a que acabe el fichero en curso; nunca lo corta.</li>
+  <li>También se copia desde él: cada fichero se lee una vez para todos los destinos, y nunca mientras se escribe en él. Si se desconecta, lo que faltaba falla y dice por qué.</li>
   <li>Sin copiar, el celular se suelta a los 2 segundos, para que el Explorador de Windows pueda usarlo.</li>
   <li>De serie se mira de memoria, sin tocarlo.</li>
 </ul>
@@ -60,7 +61,7 @@
 <h2>Lo que no hace</h2>
 <ul>
   <li>No expulsa ni formatea.</li>
-  <li>No lee de un celular: solo copia hacia él. Y en macOS y Linux aún no hay celulares.</li>
+  <li>De un celular se copia, pero no se mueve ni se borra lo copiado. Y en macOS y Linux aún no hay celulares.</li>
 </ul>
 </div>
 

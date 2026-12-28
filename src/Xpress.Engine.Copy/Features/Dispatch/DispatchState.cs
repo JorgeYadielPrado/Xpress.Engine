@@ -55,8 +55,11 @@ internal sealed class TargetSlot(TargetConfig config, Func<bool> canStart)
     /// </summary>
     public long LaneBytes { get; set; }
 
-    /// <summary>Se le puede leer algo, si además le cabe: ni parado ni en otra lectura.</summary>
-    public bool CanReceive => CanStart && !InRead;
+    /// <summary>
+    /// Se le puede leer algo, si además le cabe: ni parado ni en otra lectura. Uno que copia por su cuenta no lee para sí mientras tanto: haría
+    /// esperar a los demás de la lectura lo que le quede de su fichero.
+    /// </summary>
+    public bool CanReceive => CanStart && !InRead && !(Busy && Config.Read == ReadMode.Isolated);
 
     /// <summary>No tiene nada entre manos ni leyéndose para él.</summary>
     public bool IsFree => CanStart && !Busy && !InRead && Lanes == 0;
@@ -105,6 +108,15 @@ internal sealed class DispatchState(ITargetPlaces places, MemoryProfile memory)
 
     /// <summary>Cómo escribe un destino ese fichero.</summary>
     public WriteMode WriteOf(TransferInfo info) => Targets[info.TargetId].Config.ModeFor(places.WriteModeOf(info.TargetId), info.Length);
+
+    /// <summary>Puede empezar ficheros: ni parado ni, si es un celular, leyéndose de él.</summary>
+    public bool CanStart(TargetId id) => places.CanStart(id) && !(DevicePath.LineOf(RootOf(id)) is { } phone && IsRead(phone));
+
+    /// <summary>Un celular hace una sola cosa a la vez: de uno que está con algo no se empieza a leer.</summary>
+    public bool IsLineFree(string volume) => DevicePath.LineOf(volume) is not { } phone
+        || !IsRead(phone) && !Targets.Any(t => (t.Value.Busy || t.Value.Lanes > 0) && Paths.Comparer.Equals(DevicePath.LineOf(RootOf(t.Key)), phone));
+
+    private bool IsRead(string phone) => Reads.Values.Any(r => Paths.Comparer.Equals(DevicePath.LineOf(r.Disk), phone));
 
     /// <summary>Lo que escribe está parado, sin cortar.</summary>
     public bool IsHeld(TargetId id) => places.IsHeld(id);

@@ -86,6 +86,9 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
 - **Lectura compartida** (discos): un lector por volumen de origen lee cada fichero una vez y reparte los trozos, sin copiarlos, a todos los
   destinos. Cada destino escribe los suyos en orden, de uno en uno.
 - **Lectura aislada** (memorias y celulares): el destino lee por su cuenta, con su trozo y su RAM. Uno lento no frena a los demás.
+- **Desde un celular** (`IDriverSource`): hace una sola cosa a la vez, así que cada fichero se lee una vez para todos, también para los
+  aislados, y nunca mientras se escribe en él; ocupado, espera su turno sin frenar lo demás. Solo se copia: no se mueve ni se borra nada de él.
+  Si se desconecta no se le espera: lo suyo falla con `SourceDisconnected`.
 - **Pequeños** (hasta 1 MB, en discos): cada disco los copia él mismo, enteros. Escribir varios a la vez en un disco mecánico es más lento.
 - **Memoria:** antes de empezar, cada lectura reserva su RAM del techo. En `Bounded`, un fichero que no cabe entero va al paso de su destino más
   lento; en `Throughput`, los rápidos se adelantan. Lo que no se usa vuelve al sistema cada 5 s copiando y a los 2 s sin copiar.

@@ -36,7 +36,10 @@ internal static class Paths
     public const FileAttributes Hidden = FileAttributes.Hidden | FileAttributes.System;
 
     /// <summary>Si nace oculto solo por su nombre, sin mirar el disco: en macOS y Linux, con un punto delante; en Windows, nunca.</summary>
-    public static bool IsHiddenByName(string path) => Platforms.Platform.Current.HidesByName && Path.GetFileName(path).StartsWith('.');
+    public static bool IsHiddenByName(string path) => Platforms.Platform.Current.HidesByName && HasDotName(path);
+
+    /// <summary>Un punto delante: así se oculta algo en macOS, en Linux y en un celular, lo mire quien lo mire.</summary>
+    public static bool HasDotName(string path) => Path.GetFileName(path).StartsWith('.');
 
     /// <summary>¿Está <paramref name="path"/> dentro de <paramref name="root"/>?</summary>
     public static bool IsUnder(string root, string path)

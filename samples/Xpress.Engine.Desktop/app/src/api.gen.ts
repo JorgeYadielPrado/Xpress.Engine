@@ -820,7 +820,7 @@ export interface ReadDeviceNoteResponse {
 
 export type ReaderState = 'reading' | 'waitingWriters' | 'waitingTargets' | 'finished' | 'paused' | 'away';
 
-export type ReasonCode = 'other' | 'emptyFile' | 'sameFile' | 'alreadyQueued' | 'alreadyThere' | 'sourceMissing' | 'sourceChanged' | 'incompleteWrite' | 'diskFull' | 'fileTooLarge' | 'invalidName' | 'pathTooLong' | 'noRoom' | 'sourceUnavailable' | 'stalled' | 'targetDisconnected' | 'alreadyOnTarget' | 'pathTaken' | 'replaced' | 'rootScope' | 'sourceIncomplete' | 'deleteFailed' | 'moveFailed' | 'targetUnreadable' | 'movedInPlace' | 'sourceMoved' | 'moveIncomplete' | 'moveCancelled' | 'sourceChangedBeforeRemoval' | 'removeFailed' | 'sourceSwitched' | 'helperMismatch' | 'targetHung' | 'deviceBusy' | 'markerUnreadable' | 'unbufferedNotSupported' | 'engineClosed' | 'deletedOutside' | 'copiedOutside' | null;
+export type ReasonCode = 'other' | 'emptyFile' | 'sameFile' | 'sameDevice' | 'sourceDisconnected' | 'alreadyQueued' | 'alreadyThere' | 'sourceMissing' | 'sourceChanged' | 'incompleteWrite' | 'diskFull' | 'fileTooLarge' | 'invalidName' | 'pathTooLong' | 'noRoom' | 'sourceUnavailable' | 'stalled' | 'targetDisconnected' | 'alreadyOnTarget' | 'pathTaken' | 'replaced' | 'rootScope' | 'sourceIncomplete' | 'deleteFailed' | 'moveFailed' | 'targetUnreadable' | 'movedInPlace' | 'sourceMoved' | 'moveIncomplete' | 'moveCancelled' | 'sourceChangedBeforeRemoval' | 'removeFailed' | 'sourceSwitched' | 'helperMismatch' | 'targetHung' | 'deviceBusy' | 'markerUnreadable' | 'unbufferedNotSupported' | 'engineClosed' | 'deletedOutside' | 'copiedOutside' | null;
 
 export interface RecentDrop {
   id: string;

@@ -30,6 +30,11 @@ internal static class PlanningRules
             return ReasonCode.EmptyFile;
         }
 
+        if (DevicePath.LineOf(source.FullPath) is { } phone && Paths.Comparer.Equals(phone, DevicePath.LineOf(place.Destination)))
+        {
+            return ReasonCode.SameDevice;
+        }
+
         if (Paths.Comparer.Equals(source.FullPath, place.Destination))
         {
             return ReasonCode.SameFile;
@@ -57,7 +62,7 @@ internal static class PlanningRules
         var scopes = targets.ToDictionary(t => t.Id, t =>
         {
             var found = folders.Select(f => Path.GetDirectoryName(
-                StructureRules.Relative(t.Structure, options.OnlyFiles, f.Volume, f.Path, true, Path.Combine(f.Path, "x"))) ?? "").ToList();
+                StructureRules.Relative(t.Structure, options.OnlyFiles, f.Volume, f.Path, true, DevicePath.Join(f.Path, "x"))) ?? "").ToList();
             return found.Contains("") ? null : (IReadOnlyList<string>)[.. found.Distinct(Paths.Comparer)];
         });
         return new SyncOrder(options.Mode, options.IdenticalTolerance, incomplete, scopes, [.. folders.Select(f => f.Path)]);

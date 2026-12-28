@@ -37,13 +37,24 @@ internal sealed class MemoryDevice(string root, DeviceData data, DiskParts parts
 }
 
 /// <summary>Las partes de lo que el sistema monta como una carpeta. No guardan nada de un disco: valen para todos.</summary>
-internal sealed class DiskParts(IDiskFiles system, IIoErrors errors, IDeviceProbe presence)
+internal sealed class DiskParts
 {
-    public IDeviceProbe Presence { get; } = presence;
-    public DiskMarker Marker { get; } = new(system);
-    public DiskFiles Files { get; } = new(system);
-    public DiskReader Reader { get; } = new();
-    public DiskWriter Writer { get; } = new(system, errors);
-    public DiskTree Tree { get; } = new(system);
-    public DiskErrors Errors { get; } = new(errors);
+    public DiskParts(IDiskFiles system, IIoErrors errors, IDeviceProbe presence)
+    {
+        Presence = presence;
+        Marker = new DiskMarker(system);
+        Files = new DiskFiles(system);
+        Tree = new DiskTree(system);
+        Reader = new DiskReader(Files, Tree);
+        Writer = new DiskWriter(system, errors);
+        Errors = new DiskErrors(errors);
+    }
+
+    public IDeviceProbe Presence { get; }
+    public DiskMarker Marker { get; }
+    public DiskFiles Files { get; }
+    public DiskReader Reader { get; }
+    public DiskWriter Writer { get; }
+    public DiskTree Tree { get; }
+    public DiskErrors Errors { get; }
 }

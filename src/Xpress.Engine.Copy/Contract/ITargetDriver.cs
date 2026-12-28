@@ -46,6 +46,9 @@ internal interface ITargetDriver
 
     /// <summary>Recorrer y borrar en él. Null: no sabe, y entonces no se puede dejar como el origen (espejo, sincronizar).</summary>
     public IDriverTree? Tree => null;
+
+    /// <summary>Leer de él. Null: no sabe, y de él no se copia.</summary>
+    public IDriverSource? Source => null;
 }
 
 /// <summary>Lo que sabe hacer un <see cref="ITargetDriver"/>.</summary>
@@ -96,6 +99,33 @@ internal interface IDriverTree
 
     /// <summary>Borra un fichero, o una carpeta vacía.</summary>
     public void Delete(string path);
+}
+
+/// <summary>
+/// Copiar desde un aparato que no es una carpeta. Nada de esto espera mucho: si está con otra cosa, <see cref="ReasonCode.DeviceBusy"/>,
+/// y se vuelve a pedir después.
+/// </summary>
+internal interface IDriverSource
+{
+    /// <summary>Qué hay en una ruta: un fichero o una carpeta («»: la raíz). Null: nada.</summary>
+    public DriverEntry? Find(string path);
+
+    /// <summary>Todo lo que hay dentro de una carpeta, también en las de dentro.</summary>
+    /// <param name="wants">Lo que interesa; en una carpeta que no, no se entra.</param>
+    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants);
+
+    /// <summary>Abre un fichero. Mientras no se cierre, el aparato es suyo.</summary>
+    public IDriverReading Open(string path);
+}
+
+/// <summary>Un fichero que se está leyendo, en orden y de una en una. Se puede cerrar en cualquier momento, también a mitad de una lectura.</summary>
+internal interface IDriverReading : IDisposable
+{
+    /// <summary>Cómo es ahora.</summary>
+    public DriverFile Look();
+
+    /// <summary>Lo siguiente, que tiene que ser <paramref name="offset"/>. Contesta cuánto leyó; 0, no hay más.</summary>
+    public int Read(Memory<byte> into, long offset);
 }
 
 internal sealed record DriverEntry(string Path, bool IsFolder, long Length, DateTime? LastWriteUtc);

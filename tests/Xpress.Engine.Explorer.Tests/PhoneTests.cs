@@ -146,7 +146,7 @@ public sealed class PhoneTests
         await using var kit = new Kit();
         kit.Phone.Put("DCIM/a.jpg", new byte[10]);
         kit.Phone.Put("Otra/b.jpg", new byte[10]);
-        foreach (var (to, move) in new[] { (dst.Path, false), (dst.Path, true), (At("Otra"), false), (At("Otra"), true) })
+        foreach (var (to, move) in new[] { (dst.Path, true), (At("Otra"), false), (At("Otra"), true) })
         {
             var result = await kit.Explorer.Paste([At("DCIM", "a.jpg")], to, new PasteOptions { Move = move }).Completion.WaitAsync(Limit, Ct);
             Assert.Equal((0, At("DCIM", "a.jpg")), (result.Files, Assert.Single(result.Failed).Path));
@@ -178,6 +178,40 @@ public sealed class PhoneTests
         Assert.Equal((4, 0, 0), (plan.Files.Count, plan.Different.Count, plan.Missing));
         Assert.Empty((await kit.Explorer.Remove([plan]).Completion.WaitAsync(Limit, Ct)).Failed);
         Assert.Equal(["DCIM/a.jpg"], kit.Phone.Files.Keys);
+    }
+
+    [Fact]
+    public async Task What_it_has_can_be_pasted_in_a_folder_of_this_computer()
+    {
+        using var dst = new TempDir("dst");
+        await using var kit = new Kit();
+        var data = Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7)).ToArray();
+        kit.Phone.Put("DCIM/Camera/a.jpg", data);
+        kit.Phone.Put("DCIM/b.jpg", new byte[20]);
+        var pasted = await kit.Explorer.Paste([At("DCIM")], dst.Path).Completion.WaitAsync(Limit, Ct);
+        Assert.Equal((2, 0), (pasted.Files, pasted.Failed.Count));
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(dst.Path, "DCIM", "Camera", "a.jpg")));
+        Assert.Equal(["DCIM/Camera/a.jpg", "DCIM/b.jpg"], Assertions.Files(dst.Path));
+        Assert.Equal(2, kit.Phone.Files.Count);
+    }
+
+    [Fact]
+    public async Task Unplugged_while_it_is_read_the_paste_ends_saying_why()
+    {
+        using var dst = new TempDir("dst");
+        await using var kit = new Kit();
+        kit.Phone.Put("DCIM/a.jpg", new byte[1_000_000]);
+        kit.Phone.BeforeRead = (_, read) =>
+        {
+            if (read > 100_000)
+            {
+                kit.Phone.Unplug();
+            }
+        };
+        var pasted = await kit.Explorer.Paste([At("DCIM")], dst.Path).Completion.WaitAsync(Limit, Ct);
+        Assert.Equal((0, At("DCIM", "a.jpg")), (pasted.Files, Assert.Single(pasted.Failed).Path));
+        await UntilAsync(() => !Directory.EnumerateFiles(dst.Path, "*", SearchOption.AllDirectories).Any(f => f.EndsWith(".xpart", StringComparison.Ordinal)), "sin parciales");
+        Assert.Empty(Assertions.Files(dst.Path));
     }
 
     [Fact]

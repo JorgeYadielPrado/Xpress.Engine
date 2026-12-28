@@ -10,6 +10,7 @@ namespace Xpress.Engine.Copy.Features.Dispatch;
 /// <list type="bullet">
 /// <item>un disco nunca tiene más lecturas compartidas a la vez de las que se pidieron: una, si no se pidió más;</item>
 /// <item>de un disco en pausa no empieza ninguna;</item>
+/// <item>de un celular no se lee mientras se copia a él, ni al revés: solo hace una cosa a la vez;</item>
 /// <item>un destino nunca está en dos lecturas a la vez;</item>
 /// <item>un destino con su RAM llena no entra en la lectura siguiente: no frena a los demás, y ese fichero lo
 /// leerá después para él;</item>
@@ -54,7 +55,7 @@ internal sealed class ReaderTurns(DispatchState state, int chunk)
         }
 
         var atOnce = state.Reader(from.Name).Parallel;
-        while (state.Reads.Values.Count(r => Paths.Comparer.Equals(r.Disk, from.Disk)) is var busy && busy < atOnce)
+        while (state.IsLineFree(from.Disk) && state.Reads.Values.Count(r => Paths.Comparer.Equals(r.Disk, from.Disk)) is var busy && busy < atOnce)
         {
             // Una lectura de más (un disco que ayuda, o la segunda del mismo) solo sirve a quien no tiene nada en RAM
             // que escribir: para los demás, leer doble es gastar RAM y mover el cabezal.

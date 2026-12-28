@@ -17,6 +17,12 @@ internal sealed class ScanProgress
     /// <summary>Lo tirado que ya se recorrió entero.</summary>
     public ConcurrentDictionary<string, bool> Done { get; } = new(Paths.Comparer);
 
+    /// <summary>
+    /// Los celulares que no contestan (con otra cosa, o ya no están) y por qué: no se les pregunta otra vez en este recorrido, que esperar por
+    /// cada fichero sería no acabar.
+    /// </summary>
+    public ConcurrentDictionary<string, ReasonCode> Silent { get; } = new(Paths.Comparer);
+
     /// <summary>Lo ya visto de lo que se está recorriendo.</summary>
     public ConcurrentQueue<string> SeenHere { get; private set; } = new();
 

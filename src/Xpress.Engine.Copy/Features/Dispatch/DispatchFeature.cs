@@ -42,7 +42,7 @@ internal sealed class DispatchFeature
 
     public void Register(Routes routes)
     {
-        routes.Fact<TargetRegistered>((f, _) => _state.Targets[f.Id] = new TargetSlot(f.Config, () => _places.CanStart(f.Id)));
+        routes.Fact<TargetRegistered>((f, _) => _state.Targets[f.Id] = new TargetSlot(f.Config, () => _state.CanStart(f.Id)));
         routes.Fact<TransfersQueued>(OnQueued);
         routes.Fact<TransferEnded>(OnEnded);
         routes.Command<SharedReadDone>((c, turn) =>
@@ -304,10 +304,10 @@ internal sealed class DispatchFeature
         }
     }
 
-    /// <summary>Un destino parado estorba a los demás. Uno aislado no: su lector es solo suyo.</summary>
+    /// <summary>Un destino parado estorba a los demás de su lectura. Lo que lee uno aislado para sí, no.</summary>
     private void AskForWay(TargetId id, bool forRam, Turn turn)
     {
-        if (_state.Targets.TryGetValue(id, out var slot) && slot.Config.Read != ReadMode.Isolated && _asked.Add(id))
+        if (_state.Targets.TryGetValue(id, out var slot) && (slot.Config.Read != ReadMode.Isolated || slot.Lanes > 0) && _asked.Add(id))
         {
             turn.After(Grace, new MakeWayDue(id, forRam));
         }
@@ -336,7 +336,9 @@ internal sealed class DispatchFeature
         {
             var info = queued.Transfer;
             var config = _state.Targets[info.TargetId].Config;
-            var route = config.Read == ReadMode.Isolated ? Route.Isolated
+            // De un celular se lee una sola vez para todos, también para quien copia por su cuenta: solo hace una cosa a la vez, y es lento.
+            var route = DevicePath.IsAddress(queued.Volume) ? Route.Shared
+                : config.Read == ReadMode.Isolated ? Route.Isolated
                 : config.CopiesDirect(info.Length) ? Route.Direct : Route.Shared;
             _state.Enqueue(_state.Put(new Waiting(info, route, queued.Volume, queued.LastWriteUtc)));
         }
@@ -389,7 +391,7 @@ internal sealed class DispatchFeature
 
         Stop(waiting);
         _state.Dequeue(waiting);
-        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer, From = fact.From }));
+        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer, From = DevicePath.IsAddress(waiting.Volume) ? 0 : fact.From }));   // de un celular, siempre desde el principio
         Dispatch(turn);
     }
 

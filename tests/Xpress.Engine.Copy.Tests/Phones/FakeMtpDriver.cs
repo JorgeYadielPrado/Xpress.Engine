@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Xpress.Engine.Copy.Tests.Phones;
 
 /// <summary>
@@ -8,20 +10,22 @@ namespace Xpress.Engine.Copy.Tests.Phones;
 /// <item>el objeto solo aparece al confirmarlo (<c>Commit</c>) con todo lo declarado; cancelar hace
 /// <c>Revert</c> y el objeto desaparece;</item>
 /// <item>renombrar cambia el id del objeto (el driver lo vuelve a buscar);</item>
-/// <item>una sola operación a la vez: dos subidas abiertas a la vez es un error del engine;</item>
+/// <item>una sola operación a la vez: dos ficheros abiertos a la vez, de subida o de bajada, es un error del engine;</item>
+/// <item>lo que se baja sale en orden; mientras, preguntarle qué tiene contesta «ocupado»;</item>
 /// <item>se puede quitar el cable a mitad (lo que se estaba subiendo queda como <c>.xpart</c> a medias)
 /// o colgar (nada vuelve hasta que se cancela, como <c>IPortableDevice.Cancel</c>);</item>
 /// <item>no guarda la fecha del origen: pone la de su reloj.</item>
 /// </list>
 /// Su raíz es una ruta que no existe en el disco: si el engine la abriera por su cuenta, no vería nada.
 /// </summary>
-internal sealed class FakeMtpDriver : ITargetDriver
+internal sealed class FakeMtpDriver : ITargetDriver, IDriverSource
 {
     private readonly Lock _sync = new();
     private readonly Dictionary<string, MtpObject> _objects = new(StringComparer.OrdinalIgnoreCase);
     private readonly long _capacity;
     private int _nextId = 1;
     private Upload? _open;
+    private Download? _reading;
     private TaskCompletionSource _unhung = Done();
     private volatile bool _plugged = true;
     private volatile bool _hung;
@@ -60,6 +64,34 @@ internal sealed class FakeMtpDriver : ITargetDriver
 
     /// <summary>Se llama al empezar cada escritura (ruta del parcial, bytes ya escritos): para cortar en un momento exacto.</summary>
     public Action<string, long>? BeforeWrite { get; set; }
+
+    /// <summary>Se llama al empezar cada lectura (ruta, bytes ya leídos).</summary>
+    public Action<string, long>? BeforeRead { get; set; }
+
+    /// <summary>Cuántas veces se abrió cada fichero para leerlo.</summary>
+    public ConcurrentDictionary<string, int> Opened { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Lo tiene otro programa: a todo lo que se le pregunta contesta «ocupado».</summary>
+    public volatile bool Busy;
+
+    /// <summary>Al preguntarle por esta ruta falla, sin más.</summary>
+    public string? Broken { get; set; }
+
+    /// <summary>Cuántas veces contestó «ocupado» al preguntarle qué tiene.</summary>
+    public int BusyAnswers => Volatile.Read(ref _busyAnswers);
+
+    private int _busyAnswers;
+
+    /// <summary>Pone un fichero en el teléfono.</summary>
+    public void Put(string path, byte[] data)
+    {
+        lock (_sync)
+        {
+            _objects[path] = new MtpObject(_nextId++, data, _date);
+        }
+    }
+
+    private static readonly DateTime _date = new(2024, 3, 9, 12, 0, 0, DateTimeKind.Utc);
 
     /// <summary>Los ficheros completos del teléfono, sin la marca: ruta → contenido.</summary>
     public IReadOnlyDictionary<string, byte[]> Files
@@ -168,6 +200,11 @@ internal sealed class FakeMtpDriver : ITargetDriver
         var partial = PartNames.Fixed(Check(write.Path));
         lock (_sync)
         {
+            if (_reading is not null)
+            {
+                Violations.Add($"Se sube {partial} mientras se lee {_reading.Path}");
+            }
+
             if (_open is not null)
             {
                 Violations.Add($"Dos subidas a la vez: {_open.Path} y {partial}");
@@ -228,6 +265,89 @@ internal sealed class FakeMtpDriver : ITargetDriver
         }
     }
 
+    // ───────── leer de él ─────────
+
+    public IDriverSource Source => this;
+
+    public DriverEntry? Find(string path)
+    {
+        lock (_sync)
+        {
+            EnsureFree();
+            Break(path);
+            return path.Length == 0 ? new DriverEntry("", true, 0, null)
+                : _objects.TryGetValue(Check(path), out var o) ? new DriverEntry(path, false, o.Data.Length, o.Date)
+                : _objects.Keys.Any(k => k.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)) ? new DriverEntry(path, true, 0, null) : null;
+        }
+    }
+
+    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants)
+    {
+        lock (_sync)
+        {
+            EnsureFree();
+            Break(folder + "/");
+            var root = folder.Length == 0 ? "" : folder + "/";
+            var inside = _objects.Where(o => o.Key.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList();
+            var folders = inside.SelectMany(o => FoldersOf(o.Key)).Where(f => f.Length > root.Length).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(f => new DriverEntry(f, true, 0, null)).ToList();
+            var refused = folders.Where(f => !wants(f)).Select(f => f.Path + "/").ToList();
+            return [.. folders.Concat(inside.Select(o => new DriverEntry(o.Key, false, o.Value.Data.Length, o.Value.Date)).Where(wants))
+                .Where(e => !refused.Any(r => (e.Path + "/").StartsWith(r, StringComparison.OrdinalIgnoreCase)))];
+        }
+
+        static IEnumerable<string> FoldersOf(string path)
+        {
+            for (var at = path.IndexOf('/', StringComparison.Ordinal); at > 0; at = path.IndexOf('/', at + 1))
+            {
+                yield return path[..at];
+            }
+        }
+    }
+
+    public IDriverReading Open(string path)
+    {
+        lock (_sync)
+        {
+            EnsurePlugged();
+            if (_open is not null || _reading is not null)
+            {
+                Violations.Add($"Se lee {path} mientras está con {_open?.Path ?? _reading?.Path}");
+            }
+
+            if (!_objects.TryGetValue(Check(path), out var o))
+            {
+                throw new FileNotFoundException(null, path);
+            }
+
+            Opened.AddOrUpdate(path, 1, (_, times) => times + 1);
+            return _reading = new Download(this, path, o);
+        }
+    }
+
+    private void Break(string path)
+    {
+        if (path == Broken)
+        {
+            throw new IOException("MTP: error 0x80042009");
+        }
+    }
+
+    /// <summary>Con el candado: con un fichero abierto, o en manos de otro, no contesta.</summary>
+    private void EnsureFree()
+    {
+        if (!_plugged)
+        {
+            throw new ReasonException(ReasonCode.TargetDisconnected);
+        }
+
+        if (Busy || _open is not null || _reading is not null)
+        {
+            Interlocked.Increment(ref _busyAnswers);
+            throw new ReasonException(ReasonCode.DeviceBusy);
+        }
+    }
+
     // ───────── por dentro ─────────
 
     private static TaskCompletionSource Done()
@@ -271,6 +391,59 @@ internal sealed class FakeMtpDriver : ITargetDriver
     }
 
     private sealed record MtpObject(int Id, byte[] Data, DateTime Date);
+
+    /// <summary>Un fichero que se está bajando.</summary>
+    private sealed class Download(FakeMtpDriver device, string path, MtpObject o) : IDriverReading
+    {
+        private long _at;
+
+        public string Path => path;
+
+        public DriverFile Look()
+        {
+            device.EnsurePlugged();
+            lock (device._sync)
+            {
+                return device._objects.TryGetValue(path, out var now) ? new DriverFile(now.Data.Length, now.Date) : throw new FileNotFoundException(null, path);
+            }
+        }
+
+        public int Read(Memory<byte> into, long offset)
+        {
+            device.BeforeRead?.Invoke(path, offset);
+            Task wait;
+            lock (device._sync)
+            {
+                wait = device._hung ? device._unhung.Task : Task.CompletedTask;
+            }
+
+            wait.Wait(TimeSpan.FromSeconds(30));
+            device.EnsurePlugged();
+            lock (device._sync)
+            {
+                if (offset != _at)
+                {
+                    device.Violations.Add($"Lectura fuera de orden en {path}: {offset} tras {_at}");
+                }
+
+                var piece = o.Data.AsMemory((int)offset, (int)Math.Min(into.Length, o.Data.Length - offset));
+                piece.CopyTo(into);
+                _at = offset + piece.Length;
+                return piece.Length;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (device._sync)
+            {
+                if (ReferenceEquals(device._reading, this))
+                {
+                    device._reading = null;
+                }
+            }
+        }
+    }
 
     /// <summary>Una subida en curso: <c>SendObjectInfo</c> con el tamaño y después los datos, en orden.</summary>
     private sealed class Upload(FakeMtpDriver device, string final, string partial, DriverWrite write) : IDriverPart

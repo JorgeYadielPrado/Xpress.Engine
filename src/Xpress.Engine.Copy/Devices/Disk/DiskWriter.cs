@@ -100,7 +100,8 @@ internal class DiskPart(IDiskFiles system, PartFile file) : IPart
             throw new ReasonException(ReasonCode.SourceChanged);
         }
 
-        if (Part.Handle is not null || !system.CopyKeepsDate)
+        // Un celular puede no decir la fecha de lo suyo: se queda la de ahora.
+        if (lastWriteUtc != default && (Part.Handle is not null || !system.CopyKeepsDate))
         {
             File.SetLastWriteTimeUtc(Path, lastWriteUtc);
         }

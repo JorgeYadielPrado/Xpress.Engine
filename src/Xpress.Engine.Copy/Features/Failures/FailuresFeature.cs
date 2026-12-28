@@ -67,7 +67,14 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         {
             foreach (var fact in _sources.Probed(c, turn))
             {
-                Doubt(fact, turn);
+                if (c.Responds)
+                {
+                    Doubt(fact, turn);
+                }
+                else
+                {
+                    Count(fact with { Code = ReasonCode.SourceDisconnected, Detail = null }, turn);
+                }
             }
         });
         routes.Fact<DeviceCheckDone>(OnDeviceChecked);

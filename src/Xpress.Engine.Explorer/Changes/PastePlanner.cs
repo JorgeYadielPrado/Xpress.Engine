@@ -44,7 +44,7 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
                 continue;
             }
             var name = FilePath.Name(path);
-            if (Refusal(devices.Of(path).Traits, whole) is { } refusal)
+            if (Refusal(path, folder, options.Move, whole) is { } refusal)
             {
                 NotPasted(item, refusal);
                 continue;
@@ -126,8 +126,11 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         }
     }
 
-    /// <summary>Por qué ese aparato no deja sacar de ahí sus cosas. Null si deja.</summary>
-    private static TextKey? Refusal(DeviceTraits from, bool whole) => whole ? from.MovesAcrossFolders ? null : TextKey.CannotMove : from.LetsRead ? null : TextKey.CannotRead;
+    /// <summary>Por qué no se puede llevar eso ahí. Null si se puede: de un celular se copia, pero no se quita nada, ni se lee mientras se escribe en él.</summary>
+    private TextKey? Refusal(string path, string folder, bool move, bool whole) => devices.Of(path).Traits.MovesAcrossFolders ? null
+        : whole ? TextKey.CannotMove
+        : move ? TextKey.OnlyCopied
+        : DevicePath.LineOf(path) is { } phone && Paths.Comparer.Equals(phone, DevicePath.LineOf(folder)) ? TextKey.SameDevice : null;
 
     /// <summary>Lo que se quiere pegar y ya tiene allí a otro con su nombre.</summary>
     public async Task<IReadOnlyList<Clash>> ClashesAsync(IReadOnlyList<string> sources, string folder)

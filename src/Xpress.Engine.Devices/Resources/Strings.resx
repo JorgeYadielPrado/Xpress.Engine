@@ -11,6 +11,7 @@
   <data name="PhoneNoResponse" xml:space="preserve"><value>MTP: the phone did not respond and the operation was cancelled.</value></data>
   <data name="PhoneNotAFolder" xml:space="preserve"><value>MTP: «{0}» is a file, not a folder.</value></data>
   <data name="PhoneUploadClosed" xml:space="preserve"><value>MTP: the upload is already closed.</value></data>
+  <data name="PhoneReadNotSequential" xml:space="preserve"><value>MTP: read at {0} after {1} bytes.</value></data>
   <data name="PhoneWriteNotSequential" xml:space="preserve"><value>MTP: write at {0} after {1} bytes.</value></data>
   <data name="PhoneNotSaved" xml:space="preserve"><value>MTP: the phone did not save «{0}».</value></data>
   <data name="PhoneFolderMissing" xml:space="preserve"><value>MTP: the folder «{0}» is not there.</value></data>

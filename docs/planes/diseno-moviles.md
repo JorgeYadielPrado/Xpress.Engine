@@ -4,7 +4,8 @@
 
 **Estado:** M1 hecho y probado; M2 hecho en código, pendiente de probar con un teléfono real (2026-12-09).
 M3, el explorador del teléfono, hecho en código (2026-12-13); falta probarlo con un teléfono real.
-Lo que sigue es el diseño original. Los drivers (MTP) eran fase posterior
+**Copiar desde el teléfono**, hecho en código (2026-12-28): solo copiar, de principio a fin y sin `GetPartialObject64`; falta probarlo con
+teléfonos reales. Lo que sigue es el diseño original. Los drivers (MTP) eran fase posterior
 en CLAUDE.md: nada de esto se implementa sin aprobarlo.
 
 Relacionado: `docs/planes/diseno-agente-remoto.md` (copiar a otros PC por la red). Ese diseño y este
@@ -136,7 +137,7 @@ Como en la suite: explorar el celular para su copia, sin cortar nada.
   carpeta (MTP no mueve). Borrar una carpeta usa `DeleteWithRecursion`.
 - Renombrar o borrar una carpeta olvida sus ids y los de dentro (`Lease.ForgetTree`): la copia
   siguiente no escribe en un id que ya no existe.
-- Abrir un fichero del teléfono o mostrarlo en el Finder no está: sería leer de él (M4).
+- Abrir un fichero del teléfono o mostrarlo en el Finder no está: antes se copia.
 
 ## 3. El engine: `ITargetDriver`
 
@@ -285,7 +286,7 @@ mente. Conviene empezar por el teléfono, que es el caso que ya existe en el Cop
    del `--bench` se mide con el Copier y el mismo teléfono y set de ficheros antes de M2.
 2. Respondida: el Copier solo comprueba que exista el nombre. Propuesta: nombre y tamaño (sección 4).
 3. ¿La interop va en un paquete propio (`Xpress.Engine.Mtp`) o en `Xpress.Engine.Copy.Windows`?
-4. ¿Interesa M4 (reanudar desde un punto y leer del teléfono) o basta con copiar hacia él?
+4. Respondida en parte: leer del teléfono, hecho. Queda reanudar desde un punto.
 5. ¿macOS y Linux con teléfonos son necesarios, o Windows basta para el uso real?
 6. Respondida en parte: el teléfono que usas deja renombrar. Se confirma con la matriz de teléfonos en
    M2. Si apareciera alguno que no deja, se rechaza con un error claro (sección 2).

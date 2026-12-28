@@ -238,6 +238,15 @@ public sealed class DeviceTests : IDisposable
         Assert.Equal(root.TrimEnd('/'), (string)seen["parent"]!);
         await server.PostAsync("copy/explorer/rename", new { path = root + "Fotos/a.jpg", name = "c.jpg" });
         Assert.Contains("Fotos/c.jpg", phone.Files.Keys);
+
+        // Y de él se copia a otro destino.
+        using var dst = new TempDir("dst");
+        var disk = await server.AddTargetAsync(dst.Path);
+        var taken = await server.PostAsync("copy/copies", new { paths = new[] { root + "Fotos" }, targets = new[] { disk } });
+        await server.FinishedAsync((long)taken.Body!["id"]!);
+        Assert.Equal(phone.Files["Fotos/c.jpg"], File.ReadAllBytes(Path.Combine(dst.Path, "Fotos", "c.jpg")));
+        Assert.True(File.Exists(Path.Combine(dst.Path, "Fotos", "b.bin")));
+        Assert.True((bool)(await server.GetAsync("copy/recent")).Body!.AsArray()[0]!["isAvailable"]!);   // se puede repetir
         Assert.Empty(phone.Violations);
     }
 

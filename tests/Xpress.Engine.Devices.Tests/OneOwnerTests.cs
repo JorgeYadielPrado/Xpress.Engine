@@ -19,7 +19,7 @@ public sealed partial class OneOwnerTests
     [InlineData("qué atributos ocultan", @"FileAttributes\.System\b", "Copy/Contract/Paths.cs")]
     // EmptyFolders pregunta otra cosa: qué restos no cuentan para dar una carpeta por vacía, también en Windows. Y en un celular
     // el punto oculta siempre, sea cual sea el sistema del equipo.
-    [InlineData("qué nombre oculta", @"StartsWith\('\.'\)", "Copy/Contract/Paths.cs", "Explorer/Changes/EmptyFolders.cs", "Server/Modules/Copy/Shared/Devices/PhoneDevice.cs")]
+    [InlineData("qué nombre oculta", @"StartsWith\('\.'\)", "Copy/Contract/Paths.cs", "Explorer/Changes/EmptyFolders.cs")]
     [InlineData("qué está dentro de qué", @"\+ Path\.DirectorySeparatorChar, (StringComparison|Paths\.Comparison)|\[root\.Length\]")]
     [InlineData("qué es una dirección", @"Contains\(""://""", "Copy/Devices/DevicePath.cs")]
     public void Each_rule_is_written_only_by_its_owner(string rule, string written, params string[] owners)

@@ -30,7 +30,7 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
 
         List<CopyTarget> targets = [.. files.Select(f => f.Target).Distinct()];
         Check([.. files.Select(f => f.Source)], targets, options);
-        var placed = files.GroupBy(f => (Source: Path.GetFullPath(f.Source), To: Inside(f.Path))).Select(g =>
+        var placed = files.GroupBy(f => (Source: DevicePath.Full(f.Source), To: Inside(f.Path))).Select(g =>
             new FixedFile(g.Key.Source, g.Key.To, [.. g.Select(f => f.Target.Id).Distinct()], new KnownSource(g.First().Length, g.First().LastWriteUtc, Volume: null))).ToList();
         var job = jobs.Open();
         inbox.Post(new StartFixedJob(job.Id, placed, [.. targets.Select(t => t.Id)], options));
@@ -120,12 +120,17 @@ internal sealed class CopyStarter(IInbox inbox, JobStarter jobs, bool recycles)
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveOnlyCopies);
         }
 
+        if (options.Move is not null && paths.Any(DevicePath.IsAddress))
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNotFromPhone);
+        }
+
         if (options.Move is { Removal: SourceRemoval.Recycle } && !recycles)
         {
             throw Texts.Error(m => new ArgumentException(m, nameof(options)), TextKey.MoveNeedsRecycleBin);
         }
 
-        return paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
+        return paths.Select(p => DevicePath.Full(p)).ToList();
     }
 
     /// <summary>Los ids de dos motores se repiten: con un destino ajeno se copiaría a otro disco.</summary>

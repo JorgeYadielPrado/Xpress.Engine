@@ -11,8 +11,12 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
 {
     private readonly ConcurrentDictionary<string, ITargetDriver> _drivers = new(Paths.Comparer);
 
-    /// <summary>Con quién se escribe en un aparato que no es una carpeta de este equipo.</summary>
-    public void Connect(string root, ITargetDriver driver) => _drivers[FilePath.Full(root)] = driver;
+    /// <summary>Con quién se copia, a él y desde él, en un aparato que no es una carpeta de este equipo.</summary>
+    public void Connect(string root, ITargetDriver driver)
+    {
+        _drivers[FilePath.Full(root)] = driver;
+        engine.Connect(driver);
+    }
 
     /// <summary>Termina cuando todo acabó; al cancelar, cuando ya paró de verdad.</summary>
     public async Task SendAsync(IReadOnlyList<(Item Item, string To)> files, bool move, Tally tally, CancellationToken cancel)

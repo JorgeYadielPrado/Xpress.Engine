@@ -127,6 +127,11 @@ internal sealed class CopyReader
     private async Task<(string Folder, string Disk)> OtherDiskAsync(string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        if (DevicePath.IsAddress(folder) || DevicePath.IsAddress(Volume))
+        {
+            throw Texts.Error(m => new ArgumentException(m, nameof(folder)), TextKey.ReaderNotAPhone);
+        }
+
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var disk = await _finder.DiskOfAsync(full).ConfigureAwait(false)
             ?? throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.ReaderFolderMissing, full);

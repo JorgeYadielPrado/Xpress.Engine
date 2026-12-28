@@ -79,14 +79,14 @@ internal sealed class Composition
         var ids = new JobIds();
         var platform = Platform.Current;   // el único sitio que lo pregunta: cada pieza recibe solo su parte
         var store = services.Journal ?? (options.JournalPath is { } path ? new FileJournalStore(path, platform) : null);
-        var volumes = services.Volumes ?? platform;
+        var volumes = new AllVolumes(services.Volumes ?? platform);
 
         var memory = MemoryPresets.Resolve(options.Memory, MemoryPresets.MachineRam(), options.SharedChunk);
 
         new MemoryFeature(memory).Register(routes);
         new IdleRam().Register(routes);
         var devices = new DeviceCatalog(new DiskParts(platform, platform, services.Devices ?? new SystemDevices(platform)));
-        var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter(), new MomentaryPause(inbox));
+        var scanner = new SourceScanner(volumes, devices, services.Filter ?? new HiddenAndSystemFilter(), new MomentaryPause(inbox), time);
         var targets = new TargetRegistry();
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
@@ -98,7 +98,7 @@ internal sealed class Composition
         new PauseFeature(targets, options.PauseLimit).Register(routes);
         new InventoryFeature(targets).Register(routes);   // antes que Jobs: lo entregado se avisa antes de que la tirada termine
         new JobsFeature().Register(routes);
-        new PlanningFeature(targets, options.CopyEmptyFiles).Register(routes);
+        new PlanningFeature(targets, options.CopyEmptyFiles, options.Timings.BusyPause).Register(routes);
         new UnplannedDrops().Register(routes);
         new AlreadyThereFeature(targets, targets).Register(routes);
         new AdmissionFeature().Register(routes);

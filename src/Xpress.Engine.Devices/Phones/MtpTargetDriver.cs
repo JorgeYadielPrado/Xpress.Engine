@@ -20,7 +20,7 @@ namespace Xpress.Engine.Devices;
 /// termine el fichero en curso (<see cref="EditWait"/>).
 /// </para>
 /// </summary>
-internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
+internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree, IDriverSource
 {
     private readonly MtpPhone _phone;
     private readonly Func<MtpLocation?> _locate;
@@ -53,6 +53,8 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
     public DriverAbilities Can { get; } = new() { OneThingAtATime = true };
 
     public IDriverTree Tree => this;
+
+    public IDriverSource Source => this;
 
     /// <summary>Lo que espera una sonda (la marca, qué hay) a que termine el fichero en curso. Por defecto, 30 s.</summary>
     public TimeSpan ProbeWait { get; init; } = TimeSpan.FromSeconds(30);
@@ -114,7 +116,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
 
             lease.Forget(folder);
             var upload = lease.Run(s => s.CreateFile(folder, partName, write.Length, write.LastWriteUtc));
-            lease.Uploading(write.Path);
+            lease.Copying(write.Path);
             return new Part(lease, upload, write, folder, folderPath, name, ProbeWait);
         }
         catch (Exception e) when (MtpPhone.IsBusy(e))
@@ -359,7 +361,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
             finally
             {
                 CloseUpload();
-                lease.Uploading(null);
+                lease.Copying(null);
                 lease.Dispose();
             }
         }
@@ -397,7 +399,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree
             finally
             {
                 CloseUpload();
-                lease.Uploading(null);
+                lease.Copying(null);
                 lease.Dispose();
             }
         }

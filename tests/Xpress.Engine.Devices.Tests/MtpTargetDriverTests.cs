@@ -105,6 +105,75 @@ public sealed class MtpTargetDriverTests
         Assert.Empty(phone.Violations);
     }
 
+    // Mientras se lee un fichero, el teléfono es suyo: lo demás oye «ocupado» y no lo corta.
+    [Fact]
+    public void A_file_is_read_in_order_and_the_phone_is_its_own_until_it_is_closed()
+    {
+        var phone = new FakeMtpPhone();
+        var data = Enumerable.Range(0, 100_000).Select(i => (byte)i).ToArray();
+        phone.Put("DCIM/Camera/a.jpg", data);
+        phone.Put("DCIM/Camera/.oculto/b.jpg", new byte[10]);
+        var (_, driver) = Connect(phone, phoneWait: TimeSpan.FromMilliseconds(100));
+        IDriverSource source = driver;
+        Assert.True(source.Find("")!.IsFolder);
+        Assert.True(source.Find("DCIM/Camera")!.IsFolder);
+        Assert.Null(source.Find("DCIM/no está"));
+        Assert.Equal(["DCIM/Camera", "DCIM/Camera/a.jpg"], source.Inside("DCIM", e => !e.Path.EndsWith(".oculto", StringComparison.Ordinal)).Select(e => e.Path).Order());
+
+        using (var reading = source.Open("DCIM/Camera/a.jpg"))
+        {
+            Assert.Equal(new DriverFile(100_000, new DateTime(2024, 3, 9, 12, 0, 0, DateTimeKind.Utc)), reading.Look());
+            var read = new byte[data.Length];
+            var at = 0;
+            while (reading.Read(read.AsMemory(at), at) is > 0 and var got)
+            {
+                at += got;
+                Assert.Null(driver.Phone.TryEnter(FakeMtpPhone.PnpId));
+            }
+
+            Assert.Equal(data, read);
+            Assert.Throws<IOException>(() => reading.Read(new byte[10], 5));
+        }
+
+        Assert.False(phone.IsReading);
+        using (driver.Phone.TryEnter(FakeMtpPhone.PnpId))
+        {
+        }
+
+        Assert.Throws<FileNotFoundException>(() => source.Open("DCIM/no está.jpg"));
+        phone.Unplug();
+        Assert.ThrowsAny<Exception>(() => source.Open("DCIM/Camera/a.jpg"));
+        phone.Plug();
+        Assert.Empty(phone.Violations);
+    }
+
+    // El motor deja la lectura (cancelar, no contesta) sin esperar a que vuelva: el teléfono se suelta cuando vuelve, no antes.
+    [Fact]
+    public async Task Closing_in_the_middle_of_a_read_lets_go_of_the_phone_when_it_returns()
+    {
+        var phone = new FakeMtpPhone();
+        phone.Put("a.jpg", new byte[1_000]);
+        var (_, driver) = Connect(phone);
+        using var go = new ManualResetEventSlim();
+        using var inside = new ManualResetEventSlim();
+        phone.BeforeRead = (_, _) =>
+        {
+            inside.Set();
+            go.Wait(TimeSpan.FromSeconds(30));
+        };
+        var reading = ((IDriverSource)driver).Open("a.jpg");
+        var read = Task.Run(() => reading.Read(new byte[1_000], 0), Ct);
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(30), Ct));
+        reading.Dispose();
+        Assert.Null(driver.Phone.TryEnter(FakeMtpPhone.PnpId));
+        go.Set();
+        await read;
+        using var free = driver.Phone.TryEnter(FakeMtpPhone.PnpId);
+        Assert.NotNull(free);
+        Assert.False(phone.IsReading);
+        Assert.Empty(phone.Violations);
+    }
+
     [Fact]
     public async Task Renaming_and_deleting_folders_never_leaves_stale_ids_for_the_copy()
     {

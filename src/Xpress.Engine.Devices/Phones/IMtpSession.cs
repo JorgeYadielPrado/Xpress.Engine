@@ -18,7 +18,8 @@ internal interface IMtpConnector
 internal interface IMtpSession : IDisposable
 {
     /// <summary>Los objetos de una carpeta (o de un almacenamiento).</summary>
-    public IReadOnlyList<MtpEntry> Children(string parentId);
+    /// <param name="beat">Se llama por cada uno: con miles de fotos tarda, pero contesta.</param>
+    public IReadOnlyList<MtpEntry> Children(string parentId, Action beat);
 
     /// <summary>Un objeto por su id, o null si el teléfono no lo tiene (solo él, sin leer su carpeta).</summary>
     public MtpEntry? Entry(string objectId);
@@ -37,6 +38,9 @@ internal interface IMtpSession : IDisposable
 
     /// <summary>Borra un objeto.</summary>
     public void Delete(string objectId);
+
+    /// <summary>Abre un fichero para leerlo de principio a fin.</summary>
+    public IMtpDownload OpenFile(string objectId);
 
     /// <summary>Lee un fichero pequeño entero (la marca de sesión), hasta <paramref name="max"/> bytes.</summary>
     public byte[] Read(string objectId, int max);
@@ -59,6 +63,16 @@ internal interface IMtpUpload : IDisposable
 
     /// <summary>Descarta la subida: el teléfono no guarda el objeto (si el teléfono cumple).</summary>
     public void Revert();
+}
+
+/// <summary>Un fichero que se está leyendo. Los datos salen en orden: MTP no deja elegir desde dónde.</summary>
+internal interface IMtpDownload : IDisposable
+{
+    /// <summary>Tamaño de lectura que prefiere el teléfono (0 si no lo dijo).</summary>
+    public int OptimalBufferSize { get; }
+
+    /// <summary>Lo siguiente. Contesta cuánto leyó; 0, no hay más.</summary>
+    public int Read(Span<byte> into);
 }
 
 /// <summary>Un objeto de una carpeta del teléfono.</summary>

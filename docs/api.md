@@ -107,7 +107,7 @@ en el propio dispositivo, para reconocerla después o en otro equipo.
 | `PUT /watched` | Qué carpetas tiene abiertas la app: las que cambian llegan por el canal (`changedFolders`). Se pide antes de leerlas |
 | `POST /folders` · `POST /rename` | Crear carpeta, cambiar un nombre. En un celular ocupado espera al fichero en curso; mientras, sale marcado en la lista |
 | `POST /skip` | Unas carpetas pasan a saltarse en todos los de su tipo, o vuelven |
-| `POST /delete` · `/paste` · `/learn` | Operaciones |
+| `POST /delete` · `/paste` · `/learn` | Operaciones. De un celular se puede pegar en cualquier otro sitio, pero no mover |
 | `POST /open` | Abrir un fichero o una carpeta en este equipo, o enseñarlo en su carpeta |
 | `POST /paste/preview` | Qué choca antes de pegar |
 

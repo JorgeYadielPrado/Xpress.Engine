@@ -22,6 +22,6 @@ internal sealed class WaitReasons(DispatchState state)
         var slot = state.Targets[waiting.Info.TargetId];
         return !slot.IsFree                                          // parado, o con algo entre manos
             || !state.CanRead(waiting.Volume)                        // su origen, en pausa
-            || (waiting.Route == Route.Shared && (reading.Contains(waiting.Volume) || state.Reserved > 0));   // el lector o la RAM, ocupados
+            || (waiting.Route == Route.Shared && (reading.Contains(waiting.Volume) || state.Reserved > 0 || !state.IsLineFree(waiting.Volume)));   // el lector o la RAM, ocupados
     }
 }

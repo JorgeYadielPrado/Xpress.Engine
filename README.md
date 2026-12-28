@@ -66,7 +66,8 @@ Con `osx-arm64`, `osx-x64` o `linux-x64` sale el de los demás sistemas. Cómo u
 - **Una sola lectura.** Cada disco de origen se lee una vez y se reparte a todos los destinos. Las memorias y los celulares leen por su cuenta:
   uno lento no frena a los demás.
 - **Un fichero con su nombre final siempre está entero.** Se escribe en un `.xpart`, se comprueba y solo entonces se renombra.
-- **Desconectar es una pausa.** El destino que se va conserva lo suyo y sigue solo al volver. Si se va el origen, se le espera.
+- **Desconectar es una pausa.** El destino que se va conserva lo suyo y sigue solo al volver. Si se va el disco de origen, se le espera;
+  si es un celular, no: lo que faltaba falla y lo dice.
 - **Un error falla solo lo suyo.** Se reintenta, y al final se dice qué no se copió y por qué. Un disco colgado no afecta a los demás.
 - **No repite.** Omite lo que ya está igual en el destino.
 - **«No caben».** Lo que no cabe espera en su lista, en orden, y se copia solo cuando hay sitio.

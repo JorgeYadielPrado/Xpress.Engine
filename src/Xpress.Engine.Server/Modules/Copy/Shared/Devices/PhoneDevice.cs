@@ -41,5 +41,5 @@ internal sealed class PhoneDevice(string root, MtpTargetDriver driver) : IFileDe
 
     private IReadOnlyList<Item>? ToItems(IReadOnlyList<DriverEntry>? entries) => entries is null ? null : [.. entries.Select(ToItem)];
 
-    private Item ToItem(DriverEntry entry) => new(FilePath.Join(root, entry.Path), entry.IsFolder, entry.Length, entry.LastWriteUtc ?? DateTime.MinValue, FilePath.Name(entry.Path).StartsWith('.'));
+    private Item ToItem(DriverEntry entry) => new(FilePath.Join(root, entry.Path), entry.IsFolder, entry.Length, entry.LastWriteUtc ?? DateTime.MinValue, Paths.HasDotName(entry.Path));
 }

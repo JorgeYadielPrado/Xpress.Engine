@@ -43,7 +43,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
 
     private IPortableDeviceProperties Properties => _properties ??= _content.Properties();
 
-    public IReadOnlyList<MtpEntry> Children(string parentId)
+    public IReadOnlyList<MtpEntry> Children(string parentId, Action beat)
     {
         WindowsWpd.EnsureCom();
         var result = new List<MtpEntry>();
@@ -53,6 +53,8 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
             {
                 result.Add(entry);
             }
+
+            beat();
         }
 
         return result;
@@ -191,7 +193,7 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         }
     }
 
-    public byte[] Read(string objectId, int max)
+    public IMtpDownload OpenFile(string objectId)
     {
         WindowsWpd.EnsureCom();
         var resources = _content.Transfer();
@@ -199,35 +201,22 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         {
             uint optimal = 0;
             resources.GetStream(objectId, Keys.ResourceDefault, _stgmRead, &optimal, out var stream);
-            try
-            {
-                var buffer = new byte[max];
-                var total = 0;
-                fixed (byte* p = buffer)
-                {
-                    while (total < max)
-                    {
-                        uint read = 0;
-                        var hr = stream.Read(p + total, (uint)(max - total), &read);
-                        if (hr < 0)
-                        {
-                            Marshal.ThrowExceptionForHR(hr);
-                        }
-
-                        if (read == 0)
-                        {
-                            break;
-                        }
-
-                        total += (int)read;
-                    }
-                }
-
-                return buffer.AsSpan(0, total).ToArray();
-            }
-            finally { WindowsWpd.Release(stream); }
+            return new Download(stream, (int)Math.Min(optimal, int.MaxValue));
         }
         finally { WindowsWpd.Release(resources); }
+    }
+
+    public byte[] Read(string objectId, int max)
+    {
+        using var file = OpenFile(objectId);
+        var buffer = new byte[max];
+        var total = 0;
+        while (total < max && file.Read(buffer.AsSpan(total)) is > 0 and var read)
+        {
+            total += read;
+        }
+
+        return buffer.AsSpan(0, total).ToArray();
     }
 
     public void Cancel()
@@ -318,6 +307,29 @@ internal sealed unsafe class WindowsMtpSession(IPortableDevice device) : IMtpSes
         public void Commit() => stream.Commit(0);
 
         public void Revert() => stream.Revert();
+
+        public void Dispose() => WindowsWpd.Release(stream);
+    }
+
+    private sealed class Download(IStream stream, int optimal) : IMtpDownload
+    {
+        public int OptimalBufferSize => optimal;
+
+        public int Read(Span<byte> into)
+        {
+            WindowsWpd.EnsureCom();   // cada trozo puede venir de otro hilo
+            uint read = 0;
+            fixed (byte* p = into)
+            {
+                var hr = stream.Read(p, (uint)into.Length, &read);
+                if (hr < 0)
+                {
+                    Marshal.ThrowExceptionForHR(hr);
+                }
+            }
+
+            return (int)read;
+        }
 
         public void Dispose() => WindowsWpd.Release(stream);
     }

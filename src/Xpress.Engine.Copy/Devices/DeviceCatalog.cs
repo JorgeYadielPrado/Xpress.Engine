@@ -24,6 +24,16 @@ internal sealed class DeviceCatalog(DiskParts disk) : IDevices
         return device;
     }
 
+    /// <summary>Se puede leer de él, sea o no un destino. Si ya se le conoce, no cambia nada.</summary>
+    public void Know(ITargetDriver driver)
+    {
+        var known = _known.GetValueOrDefault(DevicePath.Root(driver.Root)) as DriverDevice;
+        if (known?.Speaks(driver) != true)
+        {
+            Add(driver, known?.Data ?? DeviceData.Unknown);
+        }
+    }
+
     /// <summary>El cliente dice qué hay ahí.</summary>
     public void Add(IDevice device) => _known[device.Root] = device;
 

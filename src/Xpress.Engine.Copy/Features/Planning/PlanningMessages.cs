@@ -16,7 +16,7 @@ internal sealed record Placement(TargetId Target, string Relative, string Destin
 /// <summary>Un fichero del origen y dónde va en cada destino.</summary>
 internal sealed record ScannedFile(SourceFile Source, IReadOnlyList<Placement> Placements);
 
-/// <summary>Algo tirado que no se pudo recorrer.</summary>
+/// <summary>Algo tirado que no se pudo recorrer. Con <see cref="ReasonCode.DeviceBusy"/>, aún no: su celular está con otra cosa.</summary>
 /// <param name="Away">El disco en el que está, que no responde: no es que no exista, y se espera a que vuelva.</param>
 internal sealed record ScanFailure(string Path, ReasonCode Code, string? Detail, string? Away = null);
 
@@ -44,6 +44,9 @@ internal sealed record ScanSources(JobId Job, long Scan, IReadOnlyList<string> P
 /// Los lotes de un recorrido llegan en orden, y los recorridos, en el orden en que se tiraron.
 /// </summary>
 internal sealed record SourcesScanned(JobId Job, long Scan, IReadOnlyList<ScannedFile> Files, IReadOnlyList<ScanFailure> Failures, bool Last = true, IReadOnlyList<ScannedFolder>? Folders = null) : ICommand;
+
+/// <summary>Le toca volver a mirar lo de un celular que estaba con otra cosa (lo entrega el temporizador central).</summary>
+internal sealed record ScanAgain(long Scan) : ICommand;
 
 /// <summary>Lo decidido para un fichero en un destino: copiarlo (Skip null) u omitirlo con su razón.</summary>
 /// <param name="At">Omitido por repetido: dónde está ya en el destino.</param>

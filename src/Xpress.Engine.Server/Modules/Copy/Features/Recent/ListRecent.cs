@@ -10,7 +10,7 @@ internal sealed class ListRecent : IEndpoint
 {
     /// <param name="Drop">Como se pidió.</param>
     /// <param name="Targets">Los destinos que son ahora sus dispositivos, los que lo sean.</param>
-    /// <param name="IsAvailable">Todo lo que se tiró sigue ahí.</param>
+    /// <param name="IsAvailable">Todo lo que se tiró sigue ahí; si es de un celular, que esté conectado.</param>
     internal sealed record Response(RecentDrop Drop, IReadOnlyList<int> Targets, bool IsAvailable);
 
     public void Map(IEndpointRouteBuilder api) => api.MapGet("/recent", HandleAsync)
@@ -22,6 +22,9 @@ internal sealed class ListRecent : IEndpoint
         var here = devices.Now.Where(d => d.TargetIn(targets) is not null).ToDictionary(d => d.Info.Id, d => d.TargetIn(targets)!.Id.Value);
         // Mirar si están puede tardar: un disco dormido o de red.
         return await Task.Run(() => recent.All.Select(r => new Response(
-            r, [.. r.Targets.Where(t => t.Device is not null && here.ContainsKey(t.Device)).Select(t => here[t.Device!])], r.Paths.All(Path.Exists))).ToList());
+            r, [.. r.Targets.Where(t => t.Device is not null && here.ContainsKey(t.Device)).Select(t => here[t.Device!])], r.Paths.All(IsThere))).ToList());
+
+        // A un celular no se le pregunta por cada cosa: puede estar copiando. Basta con que esté.
+        bool IsThere(string path) => DevicePath.IsAddress(path) ? devices.At(path) is not null : Path.Exists(path);
     }
 }

@@ -7,7 +7,7 @@ namespace Xpress.Engine.Devices.Phones;
 /// operaciones a la vez (MTP solo sabe hacer una). Lo comparten sus almacenamientos (interno y
 /// tarjeta SD son dos destinos, pero un solo teléfono).
 /// <para>
-/// Una subida tiene el candado desde que se abre hasta que se confirma o se descarta: lo demás
+/// Copiar un fichero, a él o desde él, tiene el candado desde que se abre hasta que se acaba con él: lo demás
 /// (mirar qué hay, la marca) espera a que termine el fichero en curso, nunca lo corta.
 /// </para>
 /// <para>
@@ -47,13 +47,13 @@ internal sealed class MtpPhone(IMtpConnector connector)
     // Con _sync (hoja), sin el candado del teléfono: lo último que se vio en cada carpeta, por ruta.
     // Sobrevive a Drop: es lo que enseña el explorador mientras el teléfono está ocupado.
     private readonly Dictionary<string, Seen> _seen = new(StringComparer.OrdinalIgnoreCase);
-    private volatile string? _uploading;
+    private volatile string? _copying;
 
     /// <summary>Lo que se vio en una carpeta y cuándo.</summary>
     internal sealed record Seen(IReadOnlyList<MtpEntry> Entries, DateTime AtUtc);
 
-    /// <summary>El fichero que se está subiendo ahora (su ruta dentro del almacenamiento), o null.</summary>
-    public string? Uploading => _uploading;
+    /// <summary>El fichero que se está copiando ahora, a él o desde él (su ruta dentro del almacenamiento), o null.</summary>
+    public string? Copying => _copying;
 
     /// <summary>Lo último que se vio en esa carpeta (ruta con «/», «» la raíz), o null si nunca se miró.</summary>
     public Seen? SeenAt(string storageId, string path)
@@ -114,7 +114,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
         }
     }
 
-    // Desde el temporizador: solo si está libre ahora y lleva IdleClose sin usarse (y no sube nada).
+    // Desde el temporizador: solo si está libre ahora y lleva IdleClose sin usarse (y no copia nada).
     private void CloseIfIdle()
     {
         if (!_gate.Wait(0))
@@ -125,7 +125,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
         try
         {
             var idle = DateTime.UtcNow - new DateTime(Interlocked.Read(ref _releasedTicks), DateTimeKind.Utc);
-            if (idle < IdleClose || _uploading is not null)
+            if (idle < IdleClose || _copying is not null)
             {
                 lock (_sync)
                 {
@@ -227,7 +227,9 @@ internal sealed class MtpPhone(IMtpConnector connector)
         /// borrar, leer). Si el teléfono contesta «ocupado» (otro programa lo está usando), espera un
         /// poco y la repite antes de darla por fallida: hasta <see cref="Patience"/>.
         /// </summary>
-        public T Run<T>(Func<IMtpSession, T> operation)
+        public T Run<T>(Func<IMtpSession, T> operation) => Run((session, _) => operation(session));
+
+        private T Run<T>(Func<IMtpSession, Action, T> operation)
         {
             var until = DateTime.UtcNow + Patience;
             for (var attempt = 1; ; attempt++)
@@ -250,13 +252,16 @@ internal sealed class MtpPhone(IMtpConnector connector)
         /// Hace una operación una sola vez, con plazo: las de una subida en curso (escribir, confirmar,
         /// descartar), que no se pueden repetir. Si falla, la conexión se cierra y se reabre la próxima vez.
         /// </summary>
-        public T Once<T>(Func<IMtpSession, T> operation)
+        public T Once<T>(Func<IMtpSession, T> operation) => Once((session, _) => operation(session));
+
+        /// <summary>Lo mismo, con algo a lo que llamar cada vez que contesta: su plazo empieza otra vez.</summary>
+        private T Once<T>(Func<IMtpSession, Action, T> operation)
         {
             var session = _phone.Session(_pnpId);
             using var watch = new Timer(_ => _phone.OnHang(session), null, _phone.Watchdog, Timeout.InfiniteTimeSpan);
             try
             {
-                return operation(session);
+                return operation(session, () => watch.Change(_phone.Watchdog, Timeout.InfiniteTimeSpan));
             }
             catch (Exception e) when (IsBusy(e))
             {
@@ -295,7 +300,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 return known;
             }
 
-            var entries = Run(s => s.Children(folderId));
+            var entries = Run((s, beat) => s.Children(folderId, beat));
             var byName = new Dictionary<string, MtpEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in entries)
             {
@@ -314,8 +319,8 @@ internal sealed class MtpPhone(IMtpConnector connector)
             return byName;
         }
 
-        /// <summary>Se empieza a subir ese fichero (o null: ya no se sube nada).</summary>
-        public void Uploading(string? path) => _phone._uploading = path;
+        /// <summary>Se empieza a copiar ese fichero, a él o desde él (o null: ya no se copia nada).</summary>
+        public void Copying(string? path) => _phone._copying = path;
 
         /// <summary>
         /// Una carpeta se renombró o se borró: se olvidan su id, los de dentro y lo que se vio en ellas.

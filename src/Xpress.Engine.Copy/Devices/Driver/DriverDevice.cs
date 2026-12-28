@@ -1,10 +1,10 @@
 namespace Xpress.Engine.Copy;
 
 /// <summary>
-/// Un aparato al que se le habla con un <see cref="ITargetDriver"/>. Solo es destino: de él no se lee. Traduce las rutas enteras del motor
+/// Un aparato al que se le habla con un <see cref="ITargetDriver"/>. Traduce las rutas enteras del motor
 /// a las de dentro del driver, y lo que contesta a lo que el motor entiende.
 /// </summary>
-internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDeviceErrors system) : IDevice, IDeviceProbe, IDeviceMarker, IDeviceFiles, IDeviceReader, IDeviceErrors
+internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDeviceErrors system) : IDevice, IDeviceProbe, IDeviceMarker, IDeviceFiles, IDeviceErrors
 {
     public DeviceData Data { get; } = data;
     public string Root { get; } = DevicePath.Root(driver.Root);
@@ -20,8 +20,8 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
     public IDeviceProbe Presence => this;
     public IDeviceMarker Marker => this;
     public IDeviceFiles Files => this;
-    public IDeviceReader Reader => this;
     public IDeviceErrors Errors => this;
+    public IDeviceReader Reader { get; } = new DriverReader(driver);
     public IDeviceWriter Writer { get; } = new DriverWriter(driver);
     public IDeviceTree? Tree { get; } = driver.Tree is { } tree ? new DriverDeviceTree(driver, tree) : null;
 
@@ -81,7 +81,7 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
 
     private DriverFile? Ask(string path) => driver.Stat([Inside(Root, path)])[0];
 
-    /// <summary>De él no se tira nada: no hace falta saberlo.</summary>
+    /// <summary>Solo se pregunta para leer de un disco en vez de otro, y eso con él no se hace.</summary>
     public bool FolderExists(string path) => false;
 
     /// <summary>Al completar un fichero ya quedó guardado en él.</summary>
@@ -91,7 +91,8 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
 
     public bool IsAlso(string path, string other) => false;
 
-    public IOpenFile Open(string path) => throw new NotSupportedException();
+    /// <summary>Quien le habla es este: no hay que volver a conocerlo.</summary>
+    public bool Speaks(ITargetDriver other) => ReferenceEquals(driver, other);
 
     // ───────── sus errores ─────────
 
@@ -102,6 +103,50 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
         ReasonCode.DiskFull or ReasonCode.FileTooLarge or ReasonCode.InvalidName or ReasonCode.PathTooLong => new(FaultKind.Permanent, reason.Code),
         _ => new(FaultKind.Other, reason.Code),
     };
+}
+
+/// <summary>Leer con un driver. Si ya no atiende, lo que no está es el origen: el destino no tiene la culpa.</summary>
+internal sealed class DriverReader(ITargetDriver driver) : IDeviceReader
+{
+    private IDriverSource Source => driver.Source ?? throw new NotSupportedException();
+
+    private string In(string path) => DriverDevice.Inside(driver.Root, path);
+
+    public SourceSeen? Look(string path) => Said(() => Source.Find(In(path)) is not { } entry ? (SourceSeen?)null
+        : entry.IsFolder ? new SourceSeen(true) : new SourceSeen(false, new FileSeen(entry.Length, entry.LastWriteUtc)));
+
+    /// <summary>Él no sabe de ocultos: lo es lo que empieza por un punto, como en su propio explorador.</summary>
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter filter) => Said(() => Source.Inside(In(folder), entry =>
+    {
+        var hidden = Paths.HasDotName(entry.Path) ? FileAttributes.Hidden : 0;
+        return entry.IsFolder ? filter.IncludeFolder(Out(entry.Path), FileAttributes.Directory | hidden) : filter.IncludeFile(Out(entry.Path), hidden, entry.Length);
+    })).Where(e => !e.IsFolder).Select(e => new FoundFile(Out(e.Path), e.Length, e.LastWriteUtc));
+
+    public IOpenFile Open(string path) => new OpenFile(Said(() => Source.Open(In(path))));
+
+    private string Out(string relative) => DevicePath.Join(driver.Root, relative);
+
+    private static T Said<T>(Func<T> operation)
+    {
+        try
+        {
+            return operation();
+        }
+        catch (ReasonException e) when (e.Code == ReasonCode.TargetDisconnected)
+        {
+            throw new ReasonException(ReasonCode.SourceDisconnected);
+        }
+    }
+
+    private sealed class OpenFile(IDriverReading reading) : IOpenFile
+    {
+        public FileSeen Look() => Said(reading.Look) is var file ? new FileSeen(file.Length, file.LastWriteUtc) : default;
+
+        /// <summary>Espera al cable: en su propio hilo, que quien lee tiene plazo y puede dejarla.</summary>
+        public ValueTask<int> ReadAsync(Memory<byte> into, long offset, CancellationToken cancel) => new(Task.Run(() => Said(() => reading.Read(into, offset)), cancel));
+
+        public void Dispose() => reading.Dispose();
+    }
 }
 
 /// <summary>Escribir con un driver.</summary>

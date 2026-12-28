@@ -48,7 +48,7 @@ internal sealed class CopyJob
             throw Texts.Error(m => new ArgumentException(m, nameof(paths)), TextKey.NothingToCopy);
         }
 
-        var full = paths.Select(p => Path.GetFullPath(Path.TrimEndingDirectorySeparator(p))).ToList();
+        var full = paths.Select(p => DevicePath.Full(p)).ToList();
         if (!await _inbox.AskAsync(new AddToJob(Id, full)).ConfigureAwait(false))
         {
             throw Texts.Error(m => new InvalidOperationException(m), TextKey.JobFinished);

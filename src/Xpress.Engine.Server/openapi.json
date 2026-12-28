@@ -9030,6 +9030,8 @@
           "other",
           "emptyFile",
           "sameFile",
+          "sameDevice",
+          "sourceDisconnected",
           "alreadyQueued",
           "alreadyThere",
           "sourceMissing",

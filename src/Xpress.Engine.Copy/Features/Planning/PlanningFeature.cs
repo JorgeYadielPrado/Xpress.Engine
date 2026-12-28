@@ -8,10 +8,10 @@ namespace Xpress.Engine.Copy.Features.Planning;
 
 /// <summary>
 /// Convierte lo tirado en ficheros por destino. El recorrido es E/S y lo hace su trabajador; aquí se
-/// decide, en el turno, con lo que trajo. Si el disco de algo tirado no está, se espera a que vuelva y se recorre entonces; lo de los
-/// demás discos sigue.
+/// decide, en el turno, con lo que trajo. Si el disco de algo tirado no está, se espera a que vuelva y se recorre entonces; si es de un celular
+/// que está con otra cosa, se vuelve a mirar en un rato. Lo de los demás sigue, y lo tirado después también.
 /// </summary>
-internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
+internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles, TimeSpan busyPause)
 {
     private readonly Dictionary<long, OpenScan> _scanning = [];
     private long _lastScan;
@@ -34,6 +34,12 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
 
         /// <summary>Los discos que le faltan para seguir.</summary>
         public HashSet<string> Away { get; } = new(Paths.Comparer);
+
+        /// <summary>Un celular está con otra cosa: se le vuelve a preguntar en un rato.</summary>
+        public bool IsBusy { get; set; }
+
+        /// <summary>Nadie lo recorre ahora: le falta un aparato.</summary>
+        public bool IsWaiting => IsBusy || Away.Count > 0;
     }
 
     public void Register(Routes routes)
@@ -55,9 +61,17 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
                 turn.Run(open.Scan);
             }
         });
+        routes.Command<ScanAgain>((c, turn) =>
+        {
+            if (_scanning.TryGetValue(c.Scan, out var open) && open.IsBusy)
+            {
+                StopWaiting(open, turn);
+                turn.Run(open.Scan);
+            }
+        });
         routes.Fact<JobCancelled>((f, turn) =>
         {
-            foreach (var open in _scanning.Values.Where(o => o.Scan.Job == f.Job && o.Away.Count > 0).ToList())
+            foreach (var open in _scanning.Values.Where(o => o.Scan.Job == f.Job && o.IsWaiting).ToList())
             {
                 StopWaiting(open, turn);
                 Finish(open, [], turn);
@@ -65,7 +79,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
         });
         routes.Fact<JobEnded>((f, turn) =>
         {
-            foreach (var open in _scanning.Values.Where(o => o.Scan.Job == f.Id && o.Away.Count > 0).ToList())
+            foreach (var open in _scanning.Values.Where(o => o.Scan.Job == f.Id && o.IsWaiting).ToList())
             {
                 StopWaiting(open, turn);
                 _scanning.Remove(open.Scan.Scan);
@@ -101,7 +115,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
             return;
         }
 
-        var away = scan.Failures.Where(f => f.Away is not null).ToList();
+        var away = scan.Failures.Where(f => f.Away is not null || f.Code == ReasonCode.DeviceBusy).ToList();
         if (away.Count > 0)
         {
             Wait(open, scan, away, turn);
@@ -118,7 +132,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
         }
     }
 
-    /// <summary>Lo de los discos que están sigue; lo demás se recorre cuando vuelvan. Si se va a borrar lo que sobra, hay que verlo todo junto.</summary>
+    /// <summary>Lo de los discos que están sigue; lo demás se recorre cuando vuelvan, o cuando acaben lo suyo. Si se va a borrar lo que sobra, hay que verlo todo junto.</summary>
     private void Wait(OpenScan open, SourcesScanned scan, List<ScanFailure> away, Turn turn)
     {
         if (!open.Scan.Strict)
@@ -129,9 +143,16 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
             }
 
             open.Failures.AddRange(scan.Failures.Except(away));
-            open.Scan = open.Scan with { Paths = [.. away.Select(f => f.Path)], Fixed = null };
+            var left = away.Select(f => f.Path).ToHashSet(Paths.Comparer);
+            open.Scan = open.Scan with { Paths = [.. open.Scan.Paths.Where(left.Contains)], Fixed = open.Scan.Fixed is { } items ? [.. items.Where(f => left.Contains(f.Source))] : null };
         }
-        foreach (var volume in away.Select(f => f.Away!).Distinct(Paths.Comparer).ToList())
+        if (away.Any(f => f.Away is null))
+        {
+            open.IsBusy = true;
+            turn.After(busyPause, new ScanAgain(open.Scan.Scan));
+        }
+
+        foreach (var volume in away.Select(f => f.Away).OfType<string>().Distinct(Paths.Comparer).ToList())
         {
             open.Away.Add(volume);
             turn.Publish(new SourceWanted(volume, IsWanted: true));
@@ -141,6 +162,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles)
     private void StopWaiting(OpenScan open, Turn turn, string? back = null)
     {
         List<string> away = [.. open.Away];
+        open.IsBusy = false;
         open.Away.Clear();
         foreach (var volume in away.Where(v => !Paths.Comparer.Equals(v, back) && !_scanning.Values.Any(o => o.Away.Contains(v))))
         {

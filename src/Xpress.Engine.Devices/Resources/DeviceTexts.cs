@@ -44,6 +44,7 @@ internal enum PhoneProblem
     PhoneNotAFolder,
     PhoneUploadClosed,
     PhoneWriteNotSequential,
+    PhoneReadNotSequential,
     PhoneNotSaved,
     PhoneFolderMissing,
     PhoneNameTaken,

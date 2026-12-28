@@ -8,6 +8,7 @@ namespace Xpress.Engine.Devices.Tests;
 /// <item>una subida declara su tamaño y recibe los datos en orden; el objeto solo aparece al
 /// confirmarla con todo lo declarado; <c>Revert</c> lo descarta;</item>
 /// <item>renombrar le cambia el id al objeto;</item>
+/// <item>una descarga da los datos en orden, y hasta cerrarla el teléfono es suyo;</item>
 /// <item>una operación a la vez: dos llamadas a la vez es un error del driver;</item>
 /// <item>se puede quitar el cable (lo que se subía queda a medias en el teléfono) o colgar (la
 /// escritura no vuelve hasta <c>Cancel</c>);</item>
@@ -86,6 +87,24 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     /// <summary>Antes de cada escritura (ruta del objeto, bytes ya escritos): para cortar en un momento exacto.</summary>
     public Action<string, long>? BeforeWrite { get; set; }
 
+    /// <summary>Antes de cada lectura (nombre, bytes ya leídos).</summary>
+    public Action<string, long>? BeforeRead { get; set; }
+
+    /// <summary>Lo que se está leyendo.</summary>
+    private Download? _reading;
+
+    /// <summary>¿Hay un fichero abierto para leer?</summary>
+    public bool IsReading
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _reading is not null;
+            }
+        }
+    }
+
     /// <summary>Los ficheros completos (sin la marca), por ruta.</summary>
     public Dictionary<string, byte[]> Files
     {
@@ -160,7 +179,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         // Como el Redmi: abrirlo mientras sube un fichero contesta «ocupado».
         lock (_sync)
         {
-            if (_objects.Values.Any(o => o.Upload is not null) || _inCall > 0)
+            if (_objects.Values.Any(o => o.Upload is not null) || _reading is not null || _inCall > 0)
             {
                 ReadsWhileBusy++;
                 throw Busy();
@@ -218,6 +237,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         public string Name { get; set; } = name;
         public bool IsFolder { get; } = folder;
         public MemoryStream Data { get; } = CopyOf(data);
+        public DateTime Date { get; } = new(2024, 3, 9, 12, 0, 0, DateTimeKind.Utc);
         public bool Committed { get; set; }
         public Upload? Upload { get; set; }
 
@@ -233,8 +253,9 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
     {
         private bool _closed;
 
-        public IReadOnlyList<MtpEntry> Children(string parentId) => Call(() =>
+        public IReadOnlyList<MtpEntry> Children(string parentId, Action beat) => Call(() =>
         {
+            NotReading("mirar una carpeta");
             // Un teléfono real tarda en listar: mientras, está ocupado (con el candado del falso cogido).
             if (phone.ListDelay > TimeSpan.Zero)
             {
@@ -257,16 +278,38 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 throw new System.Runtime.InteropServices.COMException("WPD: error al listar", unchecked((int)0x8004100E));
             }
             return (IReadOnlyList<MtpEntry>)phone._objects.Values.Where(o => o.Parent == parentId && o.Committed)
-                .Select(o => new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)).ToList();
+                .Select(o => { beat(); return EntryOf(o); }).ToList();
         });
 
         public MtpEntry? Entry(string objectId) => Call(() =>
             phone._objects.TryGetValue(objectId, out var o) && o.Committed
-                ? new MtpEntry(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, DateTime.UtcNow)
+                ? EntryOf(o)
                 : null);
+
+        private static MtpEntry EntryOf(Obj o) => new(o.Id, o.Name, o.IsFolder, o.IsFolder ? 0 : o.Data.Length, o.Date);
+
+        private void NotReading(string what)
+        {
+            if (phone._reading is { } reading)
+            {
+                phone.Violations.Add($"{what} mientras se lee {reading.Name}");
+            }
+        }
+
+        public IMtpDownload OpenFile(string objectId) => Call(() =>
+        {
+            NotReading("abrir otro");
+            if (phone._objects.Values.Any(o => o.Upload is not null))
+            {
+                phone.Violations.Add("Leer mientras se sube");
+            }
+
+            return (IMtpDownload)(phone._reading = new Download(phone, phone._objects[objectId]));
+        });
 
         public string CreateFolder(string parentId, string name) => Call(() =>
         {
+            NotReading("crear una carpeta");
             if (phone.ComCreateFailures > 0)
             {
                 phone.ComCreateFailures--;
@@ -284,6 +327,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
 
         public IMtpUpload CreateFile(string parentId, string name, long length, DateTime lastWriteUtc) => Call(() =>
         {
+            NotReading("subir");
             if (phone.BusyCreates > 0 && name != ".xpress-session")
             {
                 phone.BusyCreates--;
@@ -303,6 +347,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
 
         public void Rename(string objectId, string name) => Call(() =>
         {
+            NotReading("renombrar");
             if (phone.BusyRenames > 0)
             {
                 phone.BusyRenames--;
@@ -325,6 +370,7 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
         // Como DeleteWithRecursion: una carpeta se va con todo lo de dentro.
         public void Delete(string objectId) => Call(() =>
         {
+            NotReading("borrar");
             if (phone.BusyDeletes > 0)
             {
                 phone.BusyDeletes--;
@@ -409,6 +455,60 @@ internal sealed class FakeMtpPhone : IWpd, IMtpConnector
                 }
             }
             finally { Interlocked.Decrement(ref phone._inCall); }
+        }
+    }
+
+    private sealed class Download(FakeMtpPhone phone, Obj obj) : IMtpDownload
+    {
+        private int _at;
+
+        public string Name => obj.Name;
+
+        public int OptimalBufferSize => 48 * 1024;
+
+        public int Read(Span<byte> into)
+        {
+            phone.BeforeRead?.Invoke(obj.Name, _at);
+            ManualResetEventSlim? hang;
+            lock (phone._sync)
+            {
+                hang = phone._hang;
+            }
+
+            if (hang is not null)
+            {
+                hang.Wait(TimeSpan.FromSeconds(30));
+                throw new IOException("WPD: operación cancelada.");
+            }
+
+            lock (phone._sync)
+            {
+                if (!phone._plugged)
+                {
+                    throw new IOException("WPD: el dispositivo no está conectado.");
+                }
+
+                if (phone._reading != this)
+                {
+                    phone.Violations.Add($"Leer {obj.Name} ya cerrado");
+                }
+
+                var got = obj.Data.GetBuffer().AsSpan(_at, Math.Min(into.Length, (int)obj.Data.Length - _at));
+                got.CopyTo(into);
+                _at += got.Length;
+                return got.Length;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (phone._sync)
+            {
+                if (phone._reading == this)
+                {
+                    phone._reading = null;
+                }
+            }
         }
     }
 

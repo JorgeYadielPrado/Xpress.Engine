@@ -13,8 +13,12 @@ internal static class StructureRules
     /// <param name="thrownIsFolder">Si lo tirado es una carpeta.</param>
     /// <param name="file">El fichero (ruta completa, dentro de lo tirado o lo tirado mismo).</param>
     /// <returns>La ruta relativa dentro del destino.</returns>
-    public static string Relative(Structure structure, bool onlyFiles, string volumeRoot, string thrown, bool thrownIsFolder, string file) =>
-        Path.Combine(structure.Base, Inside(structure, onlyFiles, volumeRoot, thrown, thrownIsFolder, file));
+    public static string Relative(Structure structure, bool onlyFiles, string volumeRoot, string thrown, bool thrownIsFolder, string file)
+    {
+        // Las de un celular, como si su raíz fuera la de un disco.
+        string Local(string path) => DevicePath.IsAddress(volumeRoot) ? Path.DirectorySeparatorChar + DevicePath.Relative(volumeRoot, path) : path;
+        return Path.Combine(structure.Base, Inside(structure, onlyFiles, Local(volumeRoot), Local(thrown), thrownIsFolder, Local(file)));
+    }
 
     private static string Inside(Structure structure, bool onlyFiles, string volumeRoot, string thrown, bool thrownIsFolder, string file)
     {

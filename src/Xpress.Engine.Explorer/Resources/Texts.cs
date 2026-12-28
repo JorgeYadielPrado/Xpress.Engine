@@ -30,6 +30,8 @@ internal enum TextKey
     Busy,
     CannotRead,
     CannotMove,
+    OnlyCopied,
+    SameDevice,
     CannotWrite,
 }
 

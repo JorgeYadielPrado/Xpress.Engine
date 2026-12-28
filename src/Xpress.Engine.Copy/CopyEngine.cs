@@ -93,6 +93,16 @@ internal sealed class CopyEngine : IAsyncDisposable
         return Target(await _recognizer.AddAsync(driver, config ?? new TargetConfig(), data ?? DeviceData.Unknown).ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// Se puede copiar desde un aparato que no es una carpeta (un celular), por las rutas de dentro de su raíz, sin que sea un destino. Solo copiar:
+    /// de él no se quita nada, y si se va, lo suyo falla sin esperarlo.
+    /// </summary>
+    public void Connect(ITargetDriver source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        _parts.Devices.Know(source);
+    }
+
     /// <summary>Los destinos registrados, en orden de alta (sin los retirados).</summary>
     public async Task<IReadOnlyList<CopyTarget>> TargetsAsync() =>
         [.. (await _parts.Inbox.AskAsync(new ListTargets()).ConfigureAwait(false)).Select(Target)];

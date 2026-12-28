@@ -22,12 +22,12 @@ internal sealed partial class MtpTargetDriver
     public PhoneListing Browse(string folder)
     {
         var where = Need();
-        using var lease = _phone.Uploading is null ? TryEnter(where, BrowseWait) : _phone.TryEnter(where.PnpId);
+        using var lease = _phone.Copying is null ? TryEnter(where, BrowseWait) : _phone.TryEnter(where.PnpId);
         if (lease is not null)
         {
             return new PhoneListing(ListWith(lease, where, folder, recursive: false));
         }
-        // Ocupado subiendo: lo último que se vio (también lo de la copia).
+        // Ocupado copiando un fichero: lo último que se vio (también lo de la copia).
         return _phone.SeenAt(where.StorageId, folder) is { } seen
             ? new PhoneListing([.. seen.Entries.Where(Shown).Select(e => ToEntry(folder, e))], IsOld: true)
             : new PhoneListing(null, IsBusy: true);
@@ -241,7 +241,8 @@ internal sealed partial class MtpTargetDriver
     }
 
     /// <summary>Con el teléfono cogido: lo de una carpeta, y con <paramref name="recursive"/> lo de todas las de dentro.</summary>
-    private static List<DriverEntry>? ListWith(MtpPhone.Lease lease, MtpLocation where, string folder, bool recursive)
+    /// <param name="wants">Lo que interesa; en una carpeta que no, no se entra. Null: todo.</param>
+    private static List<DriverEntry>? ListWith(MtpPhone.Lease lease, MtpLocation where, string folder, bool recursive, Func<DriverEntry, bool>? wants = null)
     {
         var id = lease.Folder(where.StorageId, folder, create: false);
         if (id is null)
@@ -254,14 +255,18 @@ internal sealed partial class MtpTargetDriver
         pending.Enqueue((folder, id));
         while (pending.TryDequeue(out var current))
         {
-            foreach (var entry in lease.List(current.Id).Values.Where(Shown))
+            foreach (var entry in lease.List(current.Id).Values.Where(Shown).Select(e => ToEntry(current.Path, e)))
             {
-                result.Add(ToEntry(current.Path, entry));
+                if (wants?.Invoke(entry) == false)
+                {
+                    continue;
+                }
+
+                result.Add(entry);
                 if (recursive && entry.IsFolder)
                 {
-                    var child = current.Path.Length == 0 ? entry.Name : current.Path + "/" + entry.Name;
                     // Por Folder: así queda su ruta para lo visto y su id en la caché.
-                    pending.Enqueue((child, lease.Folder(where.StorageId, child, create: false)!));
+                    pending.Enqueue((entry.Path, lease.Folder(where.StorageId, entry.Path, create: false)!));
                 }
             }
         }

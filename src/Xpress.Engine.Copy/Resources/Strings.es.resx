@@ -15,6 +15,9 @@
   <data name="Reason_Other" xml:space="preserve"><value>{0}</value></data>
   <data name="Reason_EmptyFile" xml:space="preserve"><value>Fichero vacío (0 bytes): no se copia.</value></data>
   <data name="Reason_SameFile" xml:space="preserve"><value>Origen y destino son el mismo fichero.</value></data>
+  <data name="Reason_SameDevice" xml:space="preserve"><value>Un celular no puede copiarse a sí mismo.</value></data>
+  <data name="Reason_SourceDisconnected" xml:space="preserve"><value>El celular del que se copia ya no está conectado.</value></data>
+  <data name="MoveNotFromPhone" xml:space="preserve"><value>De un celular solo se puede copiar, no mover.</value></data>
   <data name="Reason_AlreadyQueued" xml:space="preserve"><value>Ya está en cola para este destino.</value></data>
   <data name="Reason_AlreadyThere" xml:space="preserve"><value>Ya está en el destino, idéntico.</value></data>
   <data name="Reason_SourceMissing" xml:space="preserve"><value>El origen no existe.</value></data>
@@ -85,6 +88,7 @@
   <data name="PathNotReserved" xml:space="preserve"><value>'{0}' no está entre las rutas que se pidieron.</value></data>
   <data name="ParallelOutOfRange" xml:space="preserve"><value>Entre 1 y {0} ficheros a la vez.</value></data>
   <data name="ReaderFolderMissing" xml:space="preserve"><value>'{0}' no existe o no responde.</value></data>
+  <data name="ReaderNotAPhone" xml:space="preserve"><value>Un celular no se puede cambiar por otro disco, ni leer por uno.</value></data>
   <data name="ReaderSameDisk" xml:space="preserve"><value>Es el mismo disco.</value></data>
   <data name="ReaderNothingPending" xml:space="preserve"><value>No queda nada por leer de este disco.</value></data>
   <data name="HelperHasNothing" xml:space="preserve"><value>Ese disco no tiene ninguno de los ficheros que faltan.</value></data>
