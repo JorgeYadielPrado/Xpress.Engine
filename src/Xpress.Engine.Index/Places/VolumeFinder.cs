@@ -32,12 +32,13 @@ internal sealed class VolumeFinder
     private static Spot? Find(string path, VolumeMark? mark, bool wasThere)
     {
         var drives = DriveInfo.GetDrives();
-        if (DriveOf(path, drives) is not { } home)
+        var home = DriveOf(path, drives);
+        if (home is null && Directory.Exists(path))
         {
-            return Directory.Exists(path) ? new Spot(path, path, null) : null;
+            return new Spot(path, path, null);
         }
 
-        if (Directory.Exists(path) && VolumeMark.Of(home) is var now && (mark is null || now == mark || wasThere && now == mark with { Label = now?.Label ?? "" }))
+        if (home is not null && Directory.Exists(path) && VolumeMark.Of(home) is var now && (mark is null || now == mark || wasThere && now == mark with { Label = now?.Label ?? "" }))
         {
             return new Spot(path, home.Name, now);
         }
@@ -46,7 +47,8 @@ internal sealed class VolumeFinder
         {
             return null;
         }
-        // El mismo disco puede haber vuelto con otra letra o en otra carpeta.
+        // El mismo disco puede haber vuelto con otra letra o en otra carpeta. En Windows, la letra de antes puede no existir ya.
+        var root = home?.Name ?? Path.GetPathRoot(path)!;
         foreach (var drive in drives)
         {
             if (VolumeMark.Of(drive) != mark)
@@ -54,7 +56,7 @@ internal sealed class VolumeFinder
                 continue;
             }
 
-            var moved = Path.Combine(drive.Name, Path.GetRelativePath(home.Name, path));
+            var moved = Path.Combine(drive.Name, Path.GetRelativePath(root, path));
             if (Directory.Exists(moved))
             {
                 return new Spot(Path.TrimEndingDirectorySeparator(Path.GetFullPath(moved)), drive.Name, mark);

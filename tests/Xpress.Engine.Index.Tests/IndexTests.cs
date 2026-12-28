@@ -364,4 +364,36 @@ public sealed class IndexTests
             _real.Read(folder, found);
         }
     }
+
+    [Fact]
+    public async Task A_disk_that_comes_back_with_another_letter_is_found()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Solo Windows tiene letras.");
+        var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
+        var free = Enumerable.Range('F', 21).Select(c => (char)c).Where(c => !used.Contains(c)).Take(2).ToArray();
+        await using var kit = new Kit();
+        kit.Disk.File("cine/Dune.mkv", 1);
+        try
+        {
+            Subst($"{free[0]}: \"{kit.Disk.Path}\"");
+            await kit.AddAsync($@"{free[0]}:\cine");
+            Subst($"{free[0]}: /d");
+            await UntilAsync(() => kit.Place.State == PlaceState.Away);
+
+            Subst($"{free[1]}: \"{kit.Disk.Path}\"");
+            await UntilAsync(() => kit.Place.State == PlaceState.Ready);
+            Assert.Equal($@"{free[1]}:\cine", kit.Place.Path);
+            Assert.Equal(["Dune.mkv"], kit.Names("dune"));
+        }
+        finally
+        {
+            Subst($"{free[1]}: /d");
+        }
+
+        static void Subst(string what)
+        {
+            using var done = Process.Start(new ProcessStartInfo("subst", what) { CreateNoWindow = true })!;
+            done.WaitForExit();
+        }
+    }
 }
