@@ -26,7 +26,7 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
     {
         var plan = new PastePlan();
         var open = new Queue<(Item Folder, string To, bool IsNew)>();
-        var there = await ThereAsync(folder).ConfigureAwait(false);
+        var there = await ThereAsync(folder, canBeMissing: options.Apart != Apart.No).ConfigureAwait(false);
         var names = new FreeNames(there.Keys);
         foreach (var path in sources)
         {
@@ -150,13 +150,13 @@ internal sealed class PastePlanner(DeviceTable devices, CopyView copies)
         static Entry ToEntry(Item i) => new(i.Path, i.IsFolder, i.Length, i.LastWriteUtc, i.IsHidden);
     }
 
-    /// <summary>Lo que hay en una carpeta y lo que va a llegar, por nombre. Lanza si no existe ni va a existir.</summary>
-    private async Task<Dictionary<string, Item>> ThereAsync(string folder)
+    /// <summary>Lo que hay en una carpeta y lo que va a llegar, por nombre. Lanza si no existe ni va a existir, salvo que pueda faltar.</summary>
+    private async Task<Dictionary<string, Item>> ThereAsync(string folder, bool canBeMissing = false)
     {
         var coming = await copies.InAsync(folder).ConfigureAwait(false);
         await devices.Of(folder).Edits.CreatedAsync(folder).ConfigureAwait(false);
         var items = await devices.Of(folder).ListAsync(folder).ConfigureAwait(false);
-        if (items is null && !coming.IsComing)
+        if (items is null && !coming.IsComing && !canBeMissing)
         {
             throw Texts.Error(m => new DirectoryNotFoundException(m), TextKey.FolderGone, folder);
         }

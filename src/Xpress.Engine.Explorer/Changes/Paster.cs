@@ -110,6 +110,21 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
             plans.Add(await planner.PlanAsync(items, folder, options, whole: false, tally, cancel).ConfigureAwait(false));
         }
 
+        IReadOnlyList<(Item, string)> pieces = [.. plans.SelectMany(p => p.Pieces)];
+        if (options.Apart != Apart.No)
+        {
+            await apart.SendAsync(pieces, options.Apart, tally, cancel).ConfigureAwait(false);   // las vacías, después: antes de su momento no se toca nada
+            await CreateEmptyAsync(plans, tally, cancel).ConfigureAwait(false);
+            return plans;
+        }
+
+        await CreateEmptyAsync(plans, tally, cancel).ConfigureAwait(false);
+        await sender.SendAsync(pieces, options.Move, tally, cancel).ConfigureAwait(false);
+        return plans;
+    }
+
+    private async Task CreateEmptyAsync(IReadOnlyList<PastePlan> plans, Tally tally, CancellationToken cancel)
+    {
         foreach (var empty in plans.SelectMany(p => p.EmptyFolders))
         {
             cancel.ThrowIfCancellationRequested();
@@ -119,10 +134,6 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
         }
-
-        IReadOnlyList<(Item, string)> pieces = [.. plans.SelectMany(p => p.Pieces)];
-        await (options.Apart != Apart.No ? apart.SendAsync(pieces, options.Apart, tally, cancel) : sender.SendAsync(pieces, options.Move, tally, cancel)).ConfigureAwait(false);
-        return plans;
     }
 
     /// <summary>Las carpetas del origen, de las más hondas a las de arriba. La que aún tiene algo, se queda.</summary>

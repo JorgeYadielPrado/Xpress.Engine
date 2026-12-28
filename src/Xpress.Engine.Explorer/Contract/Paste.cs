@@ -12,7 +12,8 @@ internal sealed record PasteOptions
     /// <summary>Qué se hace si allí ya hay algo con ese nombre. Por defecto se guardan los dos: nunca se pierde nada sin pedirlo.</summary>
     public Existing Existing { get; init; } = Existing.KeepBoth;
 
-    /// <summary>Copiar sin que sea trabajo del destino: no sale en su lista, sus cuentas ni su historial. No se puede mover así. Por defecto no.</summary>
+    /// <summary>Copiar sin que sea trabajo del destino: no sale en su lista, sus cuentas ni su historial. No se puede mover así. La carpeta
+    /// puede no existir: se crea cuando le toca. Por defecto no.</summary>
     public Apart Apart { get; init; }
 }
 

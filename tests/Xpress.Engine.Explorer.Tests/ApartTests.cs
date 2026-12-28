@@ -101,7 +101,7 @@ public sealed class ApartTests
         Assert.Equal(3, Assertions.Files(usb.Path).Count);
     }
 
-    /// <summary>Leído entero no es terminado: espera a que esté escrito.</summary>
+    /// <summary>Leído entero no es terminado: espera a que esté escrito. Hasta entonces, ni su carpeta.</summary>
     [Fact]
     public async Task At_the_end_it_waits_for_what_is_read_but_not_written()
     {
@@ -118,17 +118,20 @@ public sealed class ApartTests
             await Task.Delay(10, Ct);
         }
 
-        var operation = explorer.Paste([card], usb.Path, _apart with { Apart = Apart.AfterWork });
+        var folder = In(usb.Path, "Cartel");
+        Directory.CreateDirectory(In(src.Path, "Dentro", "Vacía"));
+        var operation = explorer.Paste([card, In(src.Path, "Dentro")], folder, _apart with { Apart = Apart.AfterWork });
         while (slow.Writes < 40)
         {
-            Assert.False(File.Exists(In(usb.Path, "a.jpg")));
+            Assert.False(Directory.Exists(folder));
             await Task.Delay(10, Ct);
         }
 
         Assert.Equal((false, OperationState.Waiting), (film.Completion.IsCompleted, operation.State));
         slow.IsFree = true;
         Assert.Equal(1, (await DoneAsync(operation)).Files);
-        Assert.True(film.Completion.IsCompleted);
+        Assertions.SameFile(card, In(folder, "a.jpg"));
+        Assert.True(film.Completion.IsCompleted && Directory.Exists(In(folder, "Dentro", "Vacía")));
     }
 
     [Fact]
