@@ -26,13 +26,13 @@ jobs:
             rid: win-x64
             triple: x86_64-pc-windows-msvc
             exe: .exe
+          # Los de Mac se compilan en Linux: .NET los hace y los firma desde ahí, y GitHub casi nunca tiene un Mac libre.
           - name: macOS Apple Silicon
-            os: macos-latest
+            os: ubuntu-latest
             rid: osx-arm64
             triple: aarch64-apple-darwin
-          # Intel se compila en el mismo Mac (Apple Silicon): .NET lo hace sin un Mac Intel.
           - name: macOS Intel
-            os: macos-latest
+            os: ubuntu-latest
             rid: osx-x64
             triple: x86_64-apple-darwin
           # 22.04: el binario funciona también en distribuciones algo más viejas.
