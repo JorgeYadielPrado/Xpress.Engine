@@ -50,6 +50,7 @@ Las de abajo van sin su prefijo: `POST /copies` es `POST /v1/copy/copies`.
 | `GET /snapshot` | La foto una vez, para quien no quiera el canal |
 | `GET /history/{día}` | El resumen de un día («Hoy») |
 | `GET /health` | Si está vivo y sano |
+| `POST /v1/server/close` | Cierra el servidor bien: guarda, corta todo a la vez y quita lo que quedó a medias. Contesta ya, y ha terminado cuando el proceso acaba: 20 s como mucho. Matarlo no quita lo que está a medias |
 
 Si el canal se corta, al volver se manda una foto nueva: la pantalla queda bien sin recuperar nada.
 
@@ -196,6 +197,7 @@ Xpress.Engine.Server/
       Shared/           lo que usan varias de sus funciones: encontrar un destino, cómo se ve, los errores de copiar
     Index/              buscar en todo lo indexado
     Convert/            convertir vídeo y audio
+    Server/             lo del propio servidor: cerrarlo
   Shared/               la base, que no sabe de ningún módulo: el resultado, encontrar las rutas, el JSON, el contrato
     Errors/             los manejadores globales y los textos
 ```

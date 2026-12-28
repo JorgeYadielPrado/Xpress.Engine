@@ -1334,6 +1334,7 @@ export interface SnapshotView {
   targets: TargetView[];
   readers: SnapshotViewReader[];
   operations: OperationView[];
+  moving: string[];
   ramInUse: number;
   ramCapacity: number;
   machine: SnapshotViewMachineRam;

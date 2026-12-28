@@ -5555,6 +5555,27 @@
           }
         }
       }
+    },
+    "/v1/server/close": {
+      "post": {
+        "tags": [
+          "Server/Life"
+        ],
+        "summary": "Saves, stops everything at once and ends the process.",
+        "operationId": "closeServer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12806,6 +12827,9 @@
     },
     {
       "name": "Index/Search"
+    },
+    {
+      "name": "Server/Life"
     }
   ]
 }

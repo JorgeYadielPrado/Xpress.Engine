@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Hosting;
 using Xpress.Engine.Server.Shared;
 
 namespace Xpress.Engine.Server.Tests;
@@ -32,5 +33,14 @@ public sealed class StartTests
         }
 
         Assert.True(app.Lifetime.ApplicationStopping.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task It_closes_when_asked()
+    {
+        IHostApplicationLifetime? life = null;
+        await using var server = await TestServer.StartAsync(app => life = app.Lifetime);
+        Assert.Equal(200, (await server.PostAsync("server/close")).Status);
+        Assert.True(life!.ApplicationStopping.IsCancellationRequested);
     }
 }
