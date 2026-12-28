@@ -51,7 +51,7 @@
         "tags": [
           "Convert/Files"
         ],
-        "summary": "What can be converted from some paths, looking inside the folders.",
+        "summary": "What can be converted from some paths, looking inside the folders; with folder names, only what has one of them in its path.",
         "operationId": "findConvertible",
         "requestBody": {
           "content": {
@@ -7234,6 +7234,15 @@
         "properties": {
           "paths": {
             "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folders": {
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "type": "string"
             }

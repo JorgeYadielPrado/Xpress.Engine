@@ -37,7 +37,8 @@ internal sealed class ConvertEngine : IAsyncDisposable
     public static IReadOnlyList<FormatInfo> Formats => FormatRules.All;
 
     /// <summary>Lo que se puede convertir de unas rutas, con lo de dentro de las carpetas.</summary>
-    public static FoundFiles Find(IEnumerable<string> paths, int most, CancellationToken cancel) => VideoFiles.Find(paths, most, cancel);
+    /// <param name="folders">Solo lo que lleve alguno de estos nombres en su ruta; sin ninguno, todo.</param>
+    public static FoundFiles Find(IEnumerable<string> paths, IReadOnlyList<string>? folders, int most, CancellationToken cancel) => VideoFiles.Find(paths, folders, most, cancel);
 
     /// <summary>Con qué cuenta este equipo. La primera vez prueba las tarjetas, y tarda un momento.</summary>
     public Task<ToolsInfo> LookAtToolsAsync(CancellationToken cancel = default) => _tools.LookAsync(cancel);

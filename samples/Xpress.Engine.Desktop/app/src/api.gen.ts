@@ -394,6 +394,7 @@ export interface FindDuplicatesRequest {
 
 export interface FindFilesRequest {
   paths: string[];
+  folders?: string[] | null;
 }
 
 export interface ForgetWorkRequest {

@@ -10,13 +10,14 @@ internal sealed class FindFiles : IEndpoint
     private const int _most = 5_000;
 
     /// <param name="Paths">Ficheros o carpetas.</param>
-    internal sealed record Request(IReadOnlyList<string> Paths);
+    /// <param name="Folders">Solo lo que lleve alguno de estos nombres en su ruta, sin mirar mayúsculas ni tildes; sin ninguno, todo.</param>
+    internal sealed record Request(IReadOnlyList<string> Paths, IReadOnlyList<string>? Folders = null);
 
     public void Map(IEndpointRouteBuilder api) => api.MapPost("/files", HandleAsync)
-        .WithName("findConvertible").WithSummary("What can be converted from some paths, looking inside the folders.");
+        .WithName("findConvertible").WithSummary("What can be converted from some paths, looking inside the folders; with folder names, only what has one of them in its path.");
 
     private static async Task<Result<FoundFiles>> HandleAsync(Request request, CancellationToken cancel)
     {
-        return await Task.Run(() => ConvertEngine.Find(request.Paths, _most, cancel), cancel);
+        return await Task.Run(() => ConvertEngine.Find(request.Paths, request.Folders, _most, cancel), cancel);
     }
 }

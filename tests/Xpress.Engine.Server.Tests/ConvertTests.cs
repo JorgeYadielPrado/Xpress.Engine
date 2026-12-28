@@ -51,6 +51,38 @@ public sealed class ConvertTests
     }
 
     [Fact]
+    public async Task Only_video_and_sound_are_taken_also_one_by_one()
+    {
+        await using var server = await TestServer.StartAsync();
+        using var dir = new TempDir("videos");
+        var paths = new[] { "a.MKV", "b.mp3", "VIDEO.DAT", "c.pdf", "d.jpg", "e.srt", "f.zip", "sin extension", "._a.mkv" }.Select(name => dir.File(name, 5)).ToArray();
+
+        var found = (await server.PostAsync("convert/files", new { paths })).Body!["files"]!.AsArray();
+        Assert.Equal(["a.MKV", "b.mp3", "VIDEO.DAT"], found.Select(one => (string)one!["relative"]!));
+        Assert.Empty((await server.PostAsync("convert/files", new { paths = paths[3..] })).Body!["files"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task With_folder_names_only_what_is_in_them_is_taken()
+    {
+        await using var server = await TestServer.StartAsync();
+        using var dir = new TempDir("videos");
+        dir.File("Semana/PASIÓN TURCA [12-03-2026]/1.mkv", 5);
+        dir.File("Semana/Niños/Nin\u0303os 2/1.mkv", 5);
+        dir.File("Semana/Otra/1.mkv", 5);
+        var paths = new[] { Path.Combine(dir.Path, "Semana") };
+
+        Assert.Equal(["PASIÓN TURCA [12-03-2026]"], await TakenAsync("pasion turca"));
+        Assert.Equal(["Niños", "PASIÓN TURCA [12-03-2026]"], await TakenAsync("Turca", " niños 2 "));
+        Assert.Empty(await TakenAsync("no está"));
+        Assert.Equal(3, (await TakenAsync()).Length);
+        Assert.Equal(3, (await TakenAsync("  ")).Length);
+
+        async Task<string[]> TakenAsync(params string[] folders) =>
+            [.. (await server.PostAsync("convert/files", new { paths, folders })).Body!["files"]!.AsArray().Select(one => ((string)one!["relative"]!).Split('/', '\\')[1]).Order(StringComparer.Ordinal)];
+    }
+
+    [Fact]
     public async Task The_queue_tells_which_profile_each_one_uses()
     {
         await using var server = await TestServer.StartAsync();
