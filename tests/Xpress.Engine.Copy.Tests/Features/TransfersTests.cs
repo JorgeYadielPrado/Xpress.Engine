@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Admission;
 using Xpress.Engine.Copy.Features.Connection;
+using Xpress.Engine.Copy.Features.Failures;
 using Xpress.Engine.Copy.Features.Planning;
 using Xpress.Engine.Copy.Features.Targets;
 using Xpress.Engine.Copy.Features.Transfers;
@@ -110,5 +111,48 @@ public sealed class TransfersTests
         Assert.Equal(1, files);
         Assert.Empty(Assert.Single(switched).Open);
         Assert.Equal(("/g/2/a", "/g"), (queued.Last().Transfer.SourcePath, queued.Last().Volume));
+    }
+
+    // Antes de reintentarlo se mira su origen, y mientras se cambia de disco: que en el de antes ya no esté no lo da por perdido.
+    [Fact]
+    public async Task What_was_looked_at_in_the_old_disk_is_looked_at_again_in_the_new_one()
+    {
+        var target = new TargetId(1);
+        var queued = new ConcurrentQueue<QueuedTransfer>();
+        var requeued = new ConcurrentQueue<string>();
+        var ended = new ConcurrentQueue<TransferEnded>();
+        var looks = new ConcurrentQueue<LookAtSource>();
+        var routes = new Routes();
+        new TransfersFeature(At("/t")).Register(routes);
+        routes.Request<Emit, bool>((e, turn) =>
+        {
+            foreach (var fact in e.Facts)
+            {
+                turn.Publish(fact);
+            }
+
+            return true;
+        });
+        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) { queued.Enqueue(q); } });
+        routes.Observe<TransferRequeued>(f => requeued.Enqueue(f.Transfer.SourcePath));
+        routes.Observe<TransferEnded>(ended.Enqueue);
+        routes.Effect<LookAtSource>(looks.Enqueue);
+        await using var rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
+
+        await rig.AskAsync(new Emit([new TargetRegistered(target, "/t", new TargetConfig()),
+            new FilesAdmitted(new JobId(1), [new PlannedFile(target, new Scanned("/d/a", 1, default, "/d"), "a", "/t/a", null)], 1, true)]));
+        await SeenAsync(queued, 1);
+        var id = Assert.Single(queued).Transfer.Id;
+        await rig.AskAsync(new Emit([new RetryReady(id)]));
+        await SeenAsync(looks, 1);
+        await rig.AskAsync(new SwitchSource("/d", "/g", new("/d", "/g"), new Dictionary<string, Scanned> { ["/d/a"] = new("/g/a", 1, default, "/g") }));
+        rig.Post(new SourceLooked(id, "/d/a", Length: null));
+        await SeenAsync(looks, 2);
+        rig.Post(new SourceLooked(id, "/g/a", Length: 1));
+        await SeenAsync(requeued, 1);
+
+        Assert.Equal([("/d/a", "/d"), ("/g/a", "/g")], looks.Select(l => (l.Path, l.Volume!)));
+        Assert.Equal(["/g/a"], requeued);
+        Assert.Empty(ended);
     }
 }

@@ -126,6 +126,10 @@ internal sealed class FailuresFeature(ITargetPlaces places, EngineTimings timing
         {
             WaitForDevice(fact, turn);   // se fue: su error, sea el que sea, no es del fichero
         }
+        else if (fact.Switched)
+        {
+            turn.Publish(new RetryReady(fact.Transfer.Id));   // falló el disco de antes: del nuevo, sin gastar un intento
+        }
         else if (fact.Permanent)
         {
             Count(fact, turn);

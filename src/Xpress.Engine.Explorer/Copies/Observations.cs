@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Xpress.Engine.Copy;
 using Xpress.Engine.Explorer.Devices;
@@ -18,6 +19,8 @@ internal sealed class Observations : IAsyncDisposable
     private readonly DiskObserver _observer;
     private readonly Channel<bool> _asked = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Task _working;
+    // Los que ya se escuchan y de los que se olvidó lo que se sabía de antes: hasta entonces, eso puede ser viejo.
+    private readonly ConcurrentDictionary<Observation, bool> _upToDate = [];
     private volatile IReadOnlyDictionary<TargetId, Observation> _targets = new Dictionary<TargetId, Observation>();
 
     public Observations(CopyEngine engine, DeviceTable devices, DiskObserver observer)
@@ -31,7 +34,7 @@ internal sealed class Observations : IAsyncDisposable
     public void LookAgain() => _asked.Writer.TryWrite(true);
 
     /// <summary>Si de esa carpeta se cuenta todo lo que pasa: entonces lo que se sabe de ella vale.</summary>
-    public bool Covers(string folder) => _targets.Values.Any(o => o.IsListening && o.Started.IsCompletedSuccessfully && FilePath.IsIn(o.Folder, folder));
+    public bool Covers(string folder) => _targets.Values.Any(o => o.IsListening && _upToDate.ContainsKey(o) && FilePath.IsIn(o.Folder, folder));
 
     /// <summary>Observa una carpeta que se va a abrir, hasta que se cierre. Null si no se puede o ya se observa con todo su disco.</summary>
     public async Task<IDisposable?> OpenAsync(string folder)
@@ -89,6 +92,7 @@ internal sealed class Observations : IAsyncDisposable
             }
             else
             {
+                _upToDate.TryRemove(old, out _);
                 old.Dispose();
             }
         }
@@ -117,6 +121,7 @@ internal sealed class Observations : IAsyncDisposable
         }
 
         _devices.InUse(observation.Folder)?.Doubt(observation.Folder);
+        _upToDate[observation] = true;
         try
         {
             await _engine.Target(target).RefreshAsync().ConfigureAwait(false);

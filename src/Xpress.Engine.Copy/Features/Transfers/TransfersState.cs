@@ -30,6 +30,9 @@ internal sealed class TransfersState
     /// <summary>Su destino no contesta: fallan en cuanto se corten.</summary>
     public HashSet<TransferId> Hanging { get; } = [];
 
+    /// <summary>Se están leyendo de un disco que se cambió por otro: si fallan, se intentan del nuevo.</summary>
+    public HashSet<TransferId> Switched { get; } = [];
+
     /// <summary>Tiradas canceladas: lo que aún se planifique de ellas nace cancelado.</summary>
     public HashSet<JobId> CancelledJobs { get; } = [];
 

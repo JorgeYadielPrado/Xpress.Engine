@@ -24,7 +24,7 @@ internal sealed class TransfersWorker(IInbox inbox, BackgroundWork work, IDevice
 
             length = null;   // no se puede ni mirar: cuenta como que no está
         }
-        inbox.Post(new SourceLooked(look.Id, length, IsAway: length is null && look.Volume is { } volume && !IsThere(volume)));
+        inbox.Post(new SourceLooked(look.Id, look.Path, length, IsAway: length is null && look.Volume is { } volume && !IsThere(volume)));
     }
 
     private bool IsThere(string volume)

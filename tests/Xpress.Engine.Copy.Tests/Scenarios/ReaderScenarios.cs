@@ -530,6 +530,34 @@ public sealed class ReaderScenarios
         Assertions.SameTree(Path.Combine(disks.D.Path, "A"), Path.Combine(disks.Targets[0].Path, "A"));
     }
 
+    // Se cambia mientras lee uno del de antes, y esa lectura falla: del nuevo aún no se ha intentado, y no gasta su intento.
+    [Fact]
+    public async Task What_the_old_disk_fails_to_read_after_the_switch_is_read_from_the_new_one()
+    {
+        using var disks = Copies(4);
+        using var reading = new ManualResetEventSlim();
+        using var switched = new ManualResetEventSlim();
+        disks.OnRead = path =>
+        {
+            if (disks.VolumeOf(path) == disks.D.Path)
+            {
+                reading.Set();
+                switched.Wait(_timeout, Ct);
+                throw new IOException("El disco falló (simulado).");
+            }
+        };
+        await using var engine = Engines.Create(disks.Setup);
+        var target = await engine.AddTargetAsync(disks.Targets[0].Path, _byReader);
+        var job = engine.Copy([Path.Combine(disks.D.Path, "A")], [target], new CopySetup { Retries = 0 });
+        await QueuedAsync(engine, target, 4);
+        await WaitUntilAsync(() => Task.FromResult(reading.IsSet), "lee del de antes");
+
+        Assert.True((await engine.SwitchAsync(disks.D.Path, disks.G.Path)).Switched);
+        switched.Set();
+        Assert.Equal(new Outcome(4, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        Assertions.SameTree(Path.Combine(disks.G.Path, "Copias", "A"), Path.Combine(disks.Targets[0].Path, "A"));
+    }
+
     // Lo que falló también cambia: al reintentarlo se busca en el nuevo.
     [Fact]
     public async Task What_failed_is_read_from_the_new_disk_when_retried()

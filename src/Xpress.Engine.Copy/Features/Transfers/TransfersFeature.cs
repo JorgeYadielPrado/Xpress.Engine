@@ -29,6 +29,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         routes.Fact<TransferStarted>((f, _) =>
         {
             _state.Running.Add(f.Transfer.Id);
+            _state.Switched.Remove(f.Transfer.Id);   // desde aquí se lee del que tenga ahora
             _state.Kept.Remove(f.Transfer.Id);   // su parcial lo toma quien lo sigue
         });
         routes.Fact<TargetWentOffline>((f, turn) =>
@@ -126,6 +127,11 @@ internal sealed class TransfersFeature(TargetRegistry targets)
 
             var now = before with { Info = before.Info with { SourcePath = there.FullPath, LastWriteUtc = there.LastWriteUtc }, LastWriteUtc = there.LastWriteUtc, Volume = there.Volume };
             _state.Open[now.Info.Id] = now;
+            if (_state.Running.Contains(now.Info.Id))
+            {
+                _state.Switched.Add(now.Info.Id);
+            }
+
             (files, bytes) = (files + 1, bytes + now.Info.Length);
             if (!parked.Contains(now.Info.Id))
             {
@@ -293,7 +299,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             }
             else
             {
-                turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network, failed.Device));
+                turn.Publish(new AttemptFailed(attempt.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network, failed.Device, _state.Switched.Remove(failed.Id)));
             }
 
             return;
@@ -397,6 +403,13 @@ internal sealed class TransfersFeature(TargetRegistry targets)
             return;
         }
 
+        // Se miró en el disco de antes y mientras se cambió: lo que diga ya no vale.
+        if (looked.Path != open.Info.SourcePath)
+        {
+            turn.Run(new LookAtSource(looked.Id, open.Info.SourcePath, open.Volume));
+            return;
+        }
+
         if (looked.IsAway)
         {
             turn.Publish(new AttemptFailed(open.Info, ReasonCode.SourceUnavailable, null, Permanent: false, Network: true));   // esperará a que vuelva
@@ -446,6 +459,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         _state.Cancelling.Remove(id);
         _state.Replaced.Remove(id);
         _state.Hanging.Remove(id);
+        _state.Switched.Remove(id);
         if (_state.Kept.Remove(id))
         {
             turn.Run(new DropKept(id));

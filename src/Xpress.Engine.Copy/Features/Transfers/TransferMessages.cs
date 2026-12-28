@@ -66,7 +66,8 @@ internal sealed record WriteFailed(TransferId Id, ReasonCode Code, string? Detai
 /// Un intento falló sin que nadie lo cortara. La transferencia sigue abierta y fuera de toda cola: quien
 /// lleva los reintentos decide si vuelve (<c>RetryReady</c>) o se da por fallida (<c>GaveUp</c>).
 /// </summary>
-internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent, bool Network = false, FaultKind Device = FaultKind.Other) : IFact;
+/// <param name="Switched">Se leía de un disco que ya se cambió por otro: del nuevo aún no se ha intentado.</param>
+internal sealed record AttemptFailed(TransferInfo Transfer, ReasonCode Code, string? Detail, bool Permanent, bool Network = false, FaultKind Device = FaultKind.Other, bool Switched = false) : IFact;
 
 /// <summary>
 /// Dejó de copiarse sin que nadie la cancelara (su destino se fue, o está parado y estorbaba): vuelve a la cola en su sitio,
@@ -141,4 +142,4 @@ internal sealed record LookAtSource(TransferId Id, string Path, string? Volume) 
 
 /// <summary>Lo que hay ahora en el origen: su tamaño, o null si ya no está.</summary>
 /// <param name="IsAway">No está ni su disco: el fichero no falta, falta el origen entero.</param>
-internal sealed record SourceLooked(TransferId Id, long? Length, bool IsAway = false) : ICommand;
+internal sealed record SourceLooked(TransferId Id, string Path, long? Length, bool IsAway = false) : ICommand;

@@ -134,7 +134,32 @@ public sealed class KnowTests
 
         await explorer.SetViewAsync(DeviceType.Disk, new DiskView());
         Assert.Equal("Dentro fuera.bin nueva.bin vista.bin", await Names(explorer, photos));
-        Assert.Single((await explorer.SearchAsync("fuera", dir.Path, cancel: Ct)).Entries);
+        var outside = await explorer.SearchAsync("fuera", dir.Path, cancel: Ct);
+        Assert.Equal((1, 0), (outside.Entries.Count, outside.Unread));
+    }
+
+    // Al salir de virtual se empieza a observar el disco, y lo que se sabía de antes no vale ni un momento: se busque cuando se busque, sale lo que hay.
+    [Fact]
+    public async Task What_was_known_in_virtual_is_never_trusted_when_the_disk_starts_to_be_watched()
+    {
+        using var dir = new TempDir("disk");
+        dir.File("Fotos/vista.bin", 10);
+        await using var engine = TestDisk.Engine(dir);
+        await engine.AddTargetAsync(dir.Path);
+        var (explorer, _) = Open(engine, dir, _virtual);
+        await using var __ = explorer;
+        for (var round = 0; round < 25; round++)
+        {
+            await explorer.SetViewAsync(DeviceType.Disk, _virtual);
+            await explorer.ListAsync(dir.Path);
+            await explorer.ListAsync(In(dir.Path, "Fotos"));
+            dir.File($"Fotos/fuera{round}.bin", 10);
+
+            await explorer.SetViewAsync(DeviceType.Disk, new DiskView());
+            await Task.Delay(round, Ct);
+            var found = await explorer.SearchAsync($"fuera{round}.bin", dir.Path, cancel: Ct);
+            Assert.Equal((1, 0), (found.Entries.Count, found.Unread));
+        }
     }
 
     [Fact]
