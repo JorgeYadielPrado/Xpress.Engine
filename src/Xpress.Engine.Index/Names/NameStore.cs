@@ -14,6 +14,7 @@ internal sealed class NameStore
     public const int Root = -1;
 
     private const int _start = 1024;
+    private const int _littleBy = 8;
 
     public Lock Sync { get; } = new();
 
@@ -37,6 +38,9 @@ internal sealed class NameStore
     internal byte[] FoldedNames = new byte[_start * 16];
 
     private const byte _goneMark = 0x80;
+
+    /// <summary>Al faltar sitio, crece esta parte de lo que ocupa. Leyéndose, el doble, que se copia menos; ya entero, poco, que casi no cambia.</summary>
+    private int _growBy = 1;
 
     public bool IsHere(int id) => (Kinds[id] & _goneMark) == 0;
 
@@ -155,10 +159,17 @@ internal sealed class NameStore
         return children;
     }
 
+    /// <summary>Ya se leyó entero: suelta el sitio que le sobra.</summary>
+    public void Trim()
+    {
+        Fit(Count, NameAt[Count], FoldedAt[Count]);
+        _growBy = _littleBy;
+    }
+
     /// <summary>Lo que se cargó de un fichero ya está en sus bloques: solo falta contarlo.</summary>
     internal void Loaded(int count)
     {
-        Count = count;
+        (Count, _growBy) = (count, _littleBy);
         for (var id = 0; id < count; id++)
         {
             if (IsHere(id))
@@ -174,25 +185,22 @@ internal sealed class NameStore
 
     private void Grow(int entries, int letters)
     {
-        if (Count + entries > Parents.Length)
-        {
-            var size = Math.Max(Count + entries, Parents.Length * 2);
-            Array.Resize(ref Parents, size);
-            Array.Resize(ref NameAt, size + 1);
-            Array.Resize(ref FoldedAt, size + 1);
-            Array.Resize(ref Lengths, size);
-            Array.Resize(ref Times, size);
-            Array.Resize(ref Kinds, size);
-        }
-        var folded = FoldedAt[Count] + letters + entries;
-        if (NameAt[Count] + letters > Names.Length)
-        {
-            Array.Resize(ref Names, Math.Max(NameAt[Count] + letters, Names.Length * 2));
-        }
+        var (count, names, folded) = (Count + entries, NameAt[Count] + letters, FoldedAt[Count] + letters + entries);
+        Fit(Room(Parents.Length, count), Room(Names.Length, names), Room(FoldedNames.Length, folded));
+    }
 
-        if (folded > FoldedNames.Length)
-        {
-            Array.Resize(ref FoldedNames, Math.Max(folded, FoldedNames.Length * 2));
-        }
+    private int Room(int has, int needs) => needs <= has ? has : Math.Max(needs, has + (has / _growBy));
+
+    private void Fit(int count, int names, int folded)
+    {
+        // Con el tamaño que ya tienen no se copia nada.
+        Array.Resize(ref Parents, count);
+        Array.Resize(ref NameAt, count + 1);
+        Array.Resize(ref FoldedAt, count + 1);
+        Array.Resize(ref Lengths, count);
+        Array.Resize(ref Times, count);
+        Array.Resize(ref Kinds, count);
+        Array.Resize(ref Names, names);
+        Array.Resize(ref FoldedNames, folded);
     }
 }

@@ -69,6 +69,17 @@ public sealed class IndexTests
     }
 
     [Fact]
+    public async Task Spare_ram_is_returned_after_reading_and_asked_again_if_it_could_not()
+    {
+        var asked = 0;
+        await using var kit = new Kit(change: o => o with { ReturnRam = () => Task.FromResult(Interlocked.Increment(ref asked) == 2) });
+        await kit.AddAsync();
+        await UntilAsync(() => Volatile.Read(ref asked) == 2);
+        await Task.Delay(400, Ct);
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
     public async Task Wildcards_choose_by_how_a_name_starts_or_ends()
     {
         await using var kit = new Kit();

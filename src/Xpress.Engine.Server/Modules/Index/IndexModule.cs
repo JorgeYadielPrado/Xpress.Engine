@@ -14,6 +14,7 @@ internal static class IndexModule
         {
             Folder = folder,
             WaitQuiet = s.GetRequiredService<IDiskTraffic>().WaitQuietAsync,
+            ReturnRam = s.GetRequiredService<ISpareRam>().ReturnAsync,
             HasTable = path => hasTables && NtfsDisk.Is(path),
         }))
         .AddSingleton<IndexErrors>();

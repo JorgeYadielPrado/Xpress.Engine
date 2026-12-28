@@ -160,6 +160,8 @@ internal sealed class TableReader
                     }
                 }
             }
+
+            store.Trim();
         }
 
         return store;

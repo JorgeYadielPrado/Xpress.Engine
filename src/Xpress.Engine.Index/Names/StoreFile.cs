@@ -49,30 +49,32 @@ internal static class StoreFile
                 return null;
             }
 
-            var all = File.ReadAllBytes(path);
-            var data = all.AsSpan(0, all.Length - SHA256.HashSizeInBytes);
-            if (!SHA256.HashData(data).AsSpan().SequenceEqual(all.AsSpan(data.Length)))
-            {
-                return null;
-            }
-
-            var head = MemoryMarshal.Cast<byte, long>(data[.._headLength]);
+            // Directo a sus bloques: traerlo entero para repartirlo después ocuparía el doble.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 0, FileOptions.SequentialScan);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var head = Take<long>(file, hash, _headLength / sizeof(long));
             if (head[0] != _version)
             {
                 return null;
             }
 
-            var rest = data[_headLength..];
             var store = new NameStore();
-            var count = (int)head[2];
-            store.Parents = Take<int>(ref rest, count);
-            store.NameAt = Take<int>(ref rest, count + 1);
-            store.FoldedAt = Take<int>(ref rest, count + 1);
-            store.Lengths = Take<long>(ref rest, count);
-            store.Times = Take<long>(ref rest, count);
-            store.Kinds = Take<byte>(ref rest, count);
-            store.Names = Take<byte>(ref rest, store.NameAt[count]);
-            store.FoldedNames = Take<byte>(ref rest, store.FoldedAt[count]);
+            var count = checked((int)head[2]);
+            store.Parents = Take<int>(file, hash, count);
+            store.NameAt = Take<int>(file, hash, count + 1);
+            store.FoldedAt = Take<int>(file, hash, count + 1);
+            store.Lengths = Take<long>(file, hash, count);
+            store.Times = Take<long>(file, hash, count);
+            store.Kinds = Take<byte>(file, hash, count);
+            store.Names = Take<byte>(file, hash, store.NameAt[count]);
+            store.FoldedNames = Take<byte>(file, hash, store.FoldedAt[count]);
+            var seal = new byte[SHA256.HashSizeInBytes];
+            file.ReadExactly(seal);
+            if (file.Position != file.Length || !hash.GetHashAndReset().AsSpan().SequenceEqual(seal))
+            {
+                return null;
+            }
+
             store.Loaded(count);
             return new Saved(store, new DateTimeOffset(head[1], TimeSpan.Zero));
         }
@@ -82,11 +84,18 @@ internal static class StoreFile
         }
     }
 
-    private static T[] Take<T>(ref Span<byte> rest, int count) where T : unmanaged
+    private static T[] Take<T>(FileStream file, IncrementalHash hash, int count) where T : unmanaged
     {
-        var size = count * Marshal.SizeOf<T>();
-        var taken = MemoryMarshal.Cast<byte, T>(rest[..size]).ToArray();
-        rest = rest[size..];
+        // En uno roto, la cuenta puede ser cualquiera: no se pide memoria para más de lo que hay.
+        if (count < 0 || (long)count * Marshal.SizeOf<T>() > file.Length - file.Position)
+        {
+            throw new EndOfStreamException();
+        }
+
+        var taken = GC.AllocateUninitializedArray<T>(count);
+        var bytes = MemoryMarshal.AsBytes(taken.AsSpan());
+        file.ReadExactly(bytes);
+        hash.AppendData(bytes);
         return taken;
     }
 

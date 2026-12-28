@@ -84,6 +84,34 @@ public sealed class NamesTests
         Assert.Null(StoreFile.Read(path));
         File.WriteAllBytes(path, [1, 2, 3]);
         Assert.Null(StoreFile.Read(path));
+        bytes[40] ^= 1;
+        File.WriteAllBytes(path, bytes);
+        Assert.NotNull(StoreFile.Read(path));
+        File.WriteAllBytes(path, bytes[..^5]);   // a medias
+        Assert.Null(StoreFile.Read(path));
+        File.WriteAllBytes(path, [.. bytes, 0]);   // con algo de más
+        Assert.Null(StoreFile.Read(path));
+        BitConverter.TryWriteBytes(bytes.AsSpan(16), 2_000_000_000L);   // una cuenta imposible
+        File.WriteAllBytes(path, bytes);
+        Assert.Null(StoreFile.Read(path));
+    }
+
+    [Fact]
+    public void Letting_go_of_the_spare_room_loses_nothing()
+    {
+        var store = Sample();
+        store.Trim();
+        Assert.Equal((store.Count, store.NameAt[store.Count], store.FoldedAt[store.Count]), (store.Parents.Length, store.Names.Length, store.FoldedNames.Length));
+
+        for (var i = 0; i < 100; i++)   // y sigue creciendo
+        {
+            var more = new NameBatch();
+            more.Add($"nuevo {i}.mkv", isFolder: false, 1, 0);
+            store.Add(0, more);
+        }
+
+        Assert.Equal((103, 1, 137L), (store.Files, store.Folders, store.Bytes));
+        Assert.Equal(["Serie", Path.Combine("Serie", "Cap 2.mkv"), "suelto.txt", Path.Combine("Serie", "nuevo 99.mkv")], new[] { 0, 2, 3, 103 }.Select(store.PathOf));
     }
 
     /// <summary>El lector rápido de cada sistema ve lo mismo que el de siempre.</summary>

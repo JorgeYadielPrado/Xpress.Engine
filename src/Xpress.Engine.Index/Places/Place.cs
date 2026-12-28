@@ -41,6 +41,8 @@ internal sealed class Place : IAsyncDisposable
     /// <summary>Hasta cuándo se sabe que está al día, donde nadie avisa de los cambios.</summary>
     private DateTimeOffset? _sureAt;
     private DateTimeOffset? _unsavedSince;
+    /// <summary>Leer o guardar dejó RAM suelta, sin devolver.</summary>
+    private bool _hasSpareRam;
 
     /// <param name="moved">Su disco volvió en otra ruta: hay que guardar la lista.</param>
     public Place(SavedPlace saved, IndexOptions options, PlaceList list, VolumeTurns turns, IFolderReader reader, Action moved)
@@ -154,6 +156,11 @@ internal sealed class Place : IAsyncDisposable
                 SaveStamp();
             }
 
+            if (_hasSpareRam)
+            {
+                _hasSpareRam = !await _options.ReturnRam().ConfigureAwait(false);
+            }
+
             await _touched.WaitAsync(_options.LookEvery, cancel).ConfigureAwait(false);
         }
     }
@@ -237,6 +244,11 @@ internal sealed class Place : IAsyncDisposable
             throw new IOException(spot.Path);
         }
 
+        lock (fresh.Sync)
+        {
+            fresh.Trim();
+        }
+
         (_store, _readAt, _sureAt) = (fresh, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
         Save();
     }
@@ -310,6 +322,7 @@ internal sealed class Place : IAsyncDisposable
             return;
         }
 
+        _hasSpareRam = true;
         try
         {
             StoreFile.Write(_list.NamesOf(_saved.Id), _store, readAt);

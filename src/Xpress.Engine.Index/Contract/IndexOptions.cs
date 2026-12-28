@@ -13,6 +13,12 @@ internal sealed record IndexOptions
     public Func<string, CancellationToken, Task> WaitQuiet { get; init; } = (_, _) => Task.CompletedTask;
 
     /// <summary>
+    /// Devuelve al sistema la RAM que se soltó, que leer y guardar un disco entero deja mucha. Dice si se pudo: si no, se le pide luego. Por
+    /// defecto, no se hace nada.
+    /// </summary>
+    public Func<Task<bool>> ReturnRam { get; init; } = () => Task.FromResult(true);
+
+    /// <summary>
     /// De ese disco (su raíz), alguien con permisos entrega la tabla de nombres y luego lo que cambia: no hace falta recorrerlo. Por defecto, de ninguno.
     /// </summary>
     public Func<string, bool> HasTable { get; init; } = _ => false;

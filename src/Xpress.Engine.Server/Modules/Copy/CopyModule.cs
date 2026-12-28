@@ -34,6 +34,7 @@ internal static class CopyModule
         .AddSingleton<ReaderFinder>()
         .AddSingleton<CopyErrors>()
         .AddSingleton<IDiskTraffic, DiskTraffic>()
+        .AddSingleton<ISpareRam, SpareRam>()
         .AddSingleton<SavedSessions>()
         .AddSingleton<SessionContinuer>()
         .AddHostedService<ReturningDevices>()
