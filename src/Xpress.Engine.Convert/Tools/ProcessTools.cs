@@ -96,12 +96,12 @@ internal sealed class ProcessTools(ConvertOptions options) : ITools
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }   // ya acabó
     }
 
-    /// <summary>Usa todo el procesador que sobre, pero no se lo quita a quien está copiando ni a la ventana.</summary>
+    /// <summary>La más baja: usa lo que sobre, y no se lo quita a quien está copiando ni a lo demás del equipo.</summary>
     private static void StepAside(Process process)
     {
         try
         {
-            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            process.PriorityClass = ProcessPriorityClass.Idle;
         }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }   // ya acabó, o el sistema no deja: va con la normal
     }

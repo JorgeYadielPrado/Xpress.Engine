@@ -170,6 +170,7 @@ export interface ConvertProfile {
 export interface ConvertSettings {
   parallel?: number;
   isPaused?: boolean;
+  threads?: number;
 }
 
 export interface CopyFavoriteRequest {

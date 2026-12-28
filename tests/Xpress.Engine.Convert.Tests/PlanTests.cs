@@ -121,7 +121,7 @@ public sealed class PlanTests
     {
         var means = Means.Of(_fullHd with { Codec = codec }, Enum.Parse<Acceleration>(wanted), Enum.Parse<Acceleration>(encoder));
         Assert.Equal(isExpected, means.ReadsWithCard);
-        var command = CommandBuilder.Convert(Media([]), new ConvertProfile(), new PickedTracks([], null, []), PreparedFiles.None, means, "/y/peli.mp4").ToList();
+        var command = CommandBuilder.Convert(Media([]), new ConvertProfile(), new PickedTracks([], null, []), PreparedFiles.None, means, 1, "/y/peli.mp4").ToList();
         var at = command.IndexOf("-hwaccel");
         Assert.Equal(isExpected, at >= 0 && at < command.IndexOf("-i"));
     }
@@ -133,7 +133,17 @@ public sealed class PlanTests
     [InlineData("H264", "Intel", "veryfast")]
     [InlineData("H264", "Amd", "speed")]
     public void Without_saying_anything_it_goes_fast(string codec, string encoder, string expected) =>
-        Assert.Contains(expected, VideoArguments.Of(_fullHd, new ConvertProfile(Video: new VideoProfile(Enum.Parse<VideoCodec>(codec))), Enum.Parse<Acceleration>(encoder)));
+        Assert.Contains(expected, VideoArguments.Of(_fullHd, new ConvertProfile(Video: new VideoProfile(Enum.Parse<VideoCodec>(codec))), Enum.Parse<Acceleration>(encoder), 1));
+
+    /// <summary>x265 no mira «-threads»: sin esto usaría todos los núcleos.</summary>
+    [Fact]
+    public void H265_is_told_its_threads_its_own_way()
+    {
+        var profile = new ConvertProfile(Video: new VideoProfile(VideoCodec.Hevc));
+        Assert.Contains("pools=2", VideoArguments.Of(_fullHd, profile, Acceleration.Off, 2));
+        Assert.DoesNotContain("-x265-params", VideoArguments.Of(_fullHd, profile, Acceleration.Off, 0));
+        Assert.DoesNotContain("-x265-params", VideoArguments.Of(_fullHd, profile, Acceleration.Nvidia, 2));
+    }
 
     [Theory]
     [InlineData("Mpeg1", 1150, "2300k")]
@@ -141,7 +151,7 @@ public sealed class PlanTests
     public void A_disc_is_read_without_stumbling(string codec, int kbps, string buffer)
     {
         var video = new VideoProfile(Enum.Parse<VideoCodec>(codec), Kbps: kbps);
-        var arguments = string.Join(' ', VideoArguments.Of(_fullHd, new ConvertProfile(OutputFormat.Mpg, video), Acceleration.Off));
+        var arguments = string.Join(' ', VideoArguments.Of(_fullHd, new ConvertProfile(OutputFormat.Mpg, video), Acceleration.Off, 1));
         Assert.Contains($"-minrate {kbps}k -maxrate {kbps}k -bufsize {buffer} -g 15", arguments, StringComparison.Ordinal);
         Assert.Contains("-trellis 2", arguments, StringComparison.Ordinal);
     }
@@ -172,7 +182,7 @@ public sealed class PlanTests
     public void An_avi_spends_its_bits_on_the_picture(string effort, bool isRefined)
     {
         var profile = new ConvertProfile(OutputFormat.Avi, new VideoProfile(Kbps: 1200, Effort: Enum.Parse<Effort>(effort)));
-        var arguments = string.Join(' ', VideoArguments.Of(_fullHd, profile, Acceleration.Off));
+        var arguments = string.Join(' ', VideoArguments.Of(_fullHd, profile, Acceleration.Off, 1));
         Assert.Contains("-g 250", arguments, StringComparison.Ordinal);
         Assert.Equal(isRefined, arguments.Contains("-trellis 2", StringComparison.Ordinal));
     }

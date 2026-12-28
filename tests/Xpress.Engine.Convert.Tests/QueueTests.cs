@@ -174,6 +174,21 @@ public sealed class QueueTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Each_one_uses_one_thread_unless_told_otherwise()
+    {
+        string? ThreadsOf(int at) => _tools.Conversions[at].SkipWhile(one => one != "-threads").ElementAtOrDefault(1);
+
+        await WaitAsync(Queue.Add([Request("a")])[0].Id, JobState.Done);
+        Assert.Equal("1", ThreadsOf(0));
+        Queue.Change(new ConvertSettings(Threads: 4));
+        await WaitAsync(Queue.Add([Request("b")])[0].Id, JobState.Done);
+        Assert.Equal("4", ThreadsOf(1));
+        Queue.Change(new ConvertSettings(Threads: 0));
+        await WaitAsync(Queue.Add([Request("c")])[0].Id, JobState.Done);
+        Assert.Null(ThreadsOf(2));
+    }
+
+    [Fact]
     public async Task With_everything_paused_nothing_starts()
     {
         Queue.Change(new ConvertSettings(IsPaused: true));

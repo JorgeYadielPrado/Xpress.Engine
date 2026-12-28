@@ -7,7 +7,7 @@ namespace Xpress.Engine.Server.Modules.Convert.Features.Settings;
 internal sealed class GetConvertSettings : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api.MapGet("/settings", HandleAsync)
-        .WithName("getConvertSettings").WithSummary("How many conversions run at once, and whether everything is paused.");
+        .WithName("getConvertSettings").WithSummary("How many conversions run at once, the processor threads each one uses, and whether everything is paused.");
 
     private static Task<Result<ConvertSettings>> HandleAsync(ConvertEngine engine)
     {

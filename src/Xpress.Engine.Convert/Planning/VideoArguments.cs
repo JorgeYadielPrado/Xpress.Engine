@@ -9,7 +9,7 @@ internal static class VideoArguments
     /// <summary>En kilobits: el de la norma del DVD.</summary>
     private const int _dvdBuffer = 1835;
 
-    public static IEnumerable<string> Of(VideoTrack video, ConvertProfile profile, Acceleration acceleration)
+    public static IEnumerable<string> Of(VideoTrack video, ConvertProfile profile, Acceleration acceleration, int threads)
     {
         var codec = FormatRules.VideoOf(profile);
         if (codec == VideoCodec.Copy)
@@ -26,6 +26,8 @@ internal static class VideoArguments
                 ? Fixed(kbps, codec)
                 : [.. ByQuality(wanted, codec, acceleration), .. Capped(Rates.Limit(video, wanted, codec), codec, acceleration)],
             .. KeyFrames(codec),
+            // x265 reparte el trabajo por su cuenta, sin mirar «-threads».
+            .. codec == VideoCodec.Hevc && acceleration == Acceleration.Off && threads > 0 ? ["-x265-params", $"pools={threads}"] : (string[])[],
             .. Compatible(codec, profile.Format),
         ];
     }

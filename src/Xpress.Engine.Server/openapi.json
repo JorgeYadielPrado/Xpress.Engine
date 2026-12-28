@@ -379,7 +379,7 @@
         "tags": [
           "Convert/Settings"
         ],
-        "summary": "Changes how many conversions run at once (1 to 8), or pauses everything.",
+        "summary": "Changes how many conversions run at once (1 to 8) and the processor threads each one uses (0 for all, from the next one on), or pauses everything.",
         "operationId": "changeConvertSettings",
         "requestBody": {
           "content": {
@@ -408,7 +408,7 @@
         "tags": [
           "Convert/Settings"
         ],
-        "summary": "How many conversions run at once, and whether everything is paused.",
+        "summary": "How many conversions run at once, the processor threads each one uses, and whether everything is paused.",
         "operationId": "getConvertSettings",
         "responses": {
           "200": {
@@ -6281,6 +6281,11 @@
           "isPaused": {
             "type": "boolean",
             "default": false
+          },
+          "threads": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
           }
         }
       },

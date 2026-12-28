@@ -102,7 +102,7 @@ curl -X POST http://127.0.0.1:5199/v1/convert/jobs \
 
 - **Antes de empezar**, qué pistas lleva, cuánto ocupará y un fotograma tal como quedará.
 - **Subtítulos** pegados a la imagen o en su pista, **marca de agua**, resolución, calidad y códec.
-- **La cola** se ordena, se pausa y sigue por donde iba; de 1 a 8 a la vez.
+- **La cola** se ordena, se pausa y sigue por donde iba; de 1 a 8 a la vez, con los hilos del procesador que se quiera.
 - **Solo da por hecho lo que ha comprobado**: uno a medias nunca queda con su nombre final.
 
 ## Qué más sabe hacer

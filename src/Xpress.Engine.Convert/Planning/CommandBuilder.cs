@@ -18,8 +18,10 @@ internal static class CommandBuilder
 
     private static readonly string[] _quiet = ["-hide_banner", "-nostdin", "-v", "error"];
 
+    /// <param name="threads">Los del procesador para comprimir; 0, todos.</param>
     /// <param name="output">Dónde se escribe mientras no está comprobado.</param>
-    public static IReadOnlyList<string> Convert(MediaFile media, ConvertProfile profile, PickedTracks tracks, PreparedFiles files, Means means, string output)
+    public static IReadOnlyList<string> Convert(
+        MediaFile media, ConvertProfile profile, PickedTracks tracks, PreparedFiles files, Means means, int threads, string output)
     {
         var rule = FormatRules.Of(profile.Format);
         List<string> command = [.. _quiet, "-y", "-progress", "pipe:1", "-nostats", .. _tolerant, .. ReadWith(means), "-i", media.Path];
@@ -58,7 +60,7 @@ internal static class CommandBuilder
         command.AddRange(maps);
         if (rule.Video.Length > 0)
         {
-            command.AddRange(VideoArguments.Of(media.Video!, profile, means.Encoder));
+            command.AddRange(VideoArguments.Of(media.Video!, profile, means.Encoder, threads));
         }
 
         command.AddRange(AudioArguments.Of(profile, tracks.Audio));
@@ -68,6 +70,11 @@ internal static class CommandBuilder
         if (profile.Format == OutputFormat.Mp4)
         {
             command.AddRange("-movflags", "+faststart");
+        }
+
+        if (threads > 0)
+        {
+            command.AddRange("-threads", threads.ToString(CultureInfo.InvariantCulture));
         }
 
         command.AddRange("-f", rule.Muxer, output);

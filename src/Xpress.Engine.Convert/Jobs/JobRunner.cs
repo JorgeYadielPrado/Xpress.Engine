@@ -30,12 +30,12 @@ internal sealed class JobRunner(ITools tools, MediaReader reader, Hardware hardw
     /// <summary>Con menos no se empieza, y si falla con menos, es que se llenó.</summary>
     private const long _leastRoom = 50L * 1024 * 1024;
 
-    public async Task<Outcome> RunAsync(ConvertRequest request, IJobListener listener, Brake brake, CancellationToken cancel)
+    public async Task<Outcome> RunAsync(ConvertRequest request, int threads, IJobListener listener, Brake brake, CancellationToken cancel)
     {
         var partial = request.Output + Unfinished;
         try
         {
-            var outcome = await ConvertAsync(request, partial, listener, brake, cancel).ConfigureAwait(false);
+            var outcome = await ConvertAsync(request, threads, partial, listener, brake, cancel).ConfigureAwait(false);
             if (outcome.Problem is not null)
             {
                 Forget(partial);
@@ -56,7 +56,8 @@ internal sealed class JobRunner(ITools tools, MediaReader reader, Hardware hardw
         }
     }
 
-    private async Task<Outcome> ConvertAsync(ConvertRequest request, string partial, IJobListener listener, Brake brake, CancellationToken cancel)
+    private async Task<Outcome> ConvertAsync(
+        ConvertRequest request, int threads, string partial, IJobListener listener, Brake brake, CancellationToken cancel)
     {
         var analysis = await reader.ReadAsync(request.Source, cancel).ConfigureAwait(false);
         if (analysis.Media is not { } media)
@@ -120,7 +121,7 @@ internal sealed class JobRunner(ITools tools, MediaReader reader, Hardware hardw
         Task<ToolResult> RunAsync(Means with)
         {
             var progress = new ProgressReader(media.Seconds, listener.Advanced);
-            var arguments = CommandBuilder.Convert(media, profile, tracks!, files, with, partial);
+            var arguments = CommandBuilder.Convert(media, profile, tracks!, files, with, threads, partial);
             return tools.RunAsync(new ToolCommand(Tool.Ffmpeg, arguments, folder.FullPath, progress.Read, brake), cancel);
         }
     }

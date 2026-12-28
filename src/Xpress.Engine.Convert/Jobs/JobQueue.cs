@@ -57,7 +57,11 @@ internal sealed class JobQueue : IAsyncDisposable
 
     public void Change(ConvertSettings settings) => Change(() =>
     {
-        _settings = settings with { Parallel = Math.Clamp(settings.Parallel, 1, ConvertSettings.MostParallel) };
+        _settings = settings with
+        {
+            Parallel = Math.Clamp(settings.Parallel, 1, ConvertSettings.MostParallel),
+            Threads = Math.Clamp(settings.Threads, 0, ConvertSettings.MostThreads),
+        };
         foreach (var job in _jobs)
         {
             job.Run?.Brake.Set(_settings.IsPaused || job.Now.State is JobState.Paused or JobState.Waiting);
@@ -205,17 +209,17 @@ internal sealed class JobQueue : IAsyncDisposable
 
             job.Run = new Job.Running(new CancellationTokenSource(), new Brake(_time), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
             job.Now = job.Now with { State = JobState.Converting, StartedAt = _time.GetUtcNow() };
-            var run = job.Run;
-            _ = Task.Run(() => RunAsync(job, run));   // se espera por su Ended
+            var (run, threads) = (job.Run, _settings.Threads);
+            _ = Task.Run(() => RunAsync(job, run, threads));   // se espera por su Ended
         }
     }
 
-    private async Task RunAsync(Job job, Job.Running run)
+    private async Task RunAsync(Job job, Job.Running run, int threads)
     {
         Outcome? outcome = null;
         try
         {
-            outcome = await _runner.RunAsync(job.Now.Request, new Listener(this, job), run.Brake, run.Cancel.Token).ConfigureAwait(false);
+            outcome = await _runner.RunAsync(job.Now.Request, threads, new Listener(this, job), run.Brake, run.Cancel.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }   // null: se canceló
         finally

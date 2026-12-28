@@ -135,6 +135,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `RereadEvery` | 1 h | Donde el sistema no avisa de los cambios (red), cada cuánto se lee entero |
 | **Convertir** | | |
 | `Parallel` | 2, hasta 8 | Cuántos a la vez |
+| `Threads` | 1 | Hilos del procesador con que comprime cada uno; 0, todos. Con más tarda menos, pero el equipo va más cargado |
 | `StallTimeout` | 2 min | Sin avanzar ni gastar procesador, se da por atascado |
 | `Format` | `Mp4` | Con `Auto`: H.264 y AAC en MP4, MKV y TS; MPEG-4 y MP3 en AVI; MPEG-2 y MP2 en MPG |
 | `Width` · `Height` · `Fit` | los suyos · `Inside` | Nunca se agranda ni se deforma si no se pide |
@@ -171,7 +172,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 
 ## Convertir
 
-- **FFmpeg va en sus propios procesos**, con menos prioridad que la copia. Si se cae o se cuelga, falla solo ese fichero. Se le pasa la orden dato a
+- **FFmpeg va en sus propios procesos**, con la prioridad más baja. Si se cae o se cuelga, falla solo ese fichero. Se le pasa la orden dato a
   dato, sin comillas, y los subtítulos se copian antes con un nombre sencillo y en UTF-8: un nombre raro no la rompe.
 - **Un fichero está hecho cuando se ha comprobado.** Se escribe en `<nombre>.xpart`; al acabar se mira que dure lo mismo que el original y tenga su
   imagen y su sonido, y solo entonces se le pone su nombre. El porcentaje nunca decide nada, y un original cortado se dice, no se entrega.
