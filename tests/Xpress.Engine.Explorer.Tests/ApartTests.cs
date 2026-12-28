@@ -101,6 +101,36 @@ public sealed class ApartTests
         Assert.Equal(3, Assertions.Files(usb.Path).Count);
     }
 
+    /// <summary>Leído entero no es terminado: espera a que esté escrito.</summary>
+    [Fact]
+    public async Task At_the_end_it_waits_for_what_is_read_but_not_written()
+    {
+        using var src = new TempDir("src");
+        using var usb = new TempDir("usb");
+        var card = src.File("a.jpg", 1_000, seed: 1);
+        var slow = new SlowClient();
+        await using var engine = CopyEngine.Create(new EngineOptions { SharedChunk = 64 * 1024 }, new EngineServices { Throttle = slow });
+        await using var explorer = TestDisk.Explorer(engine);
+        var target = await engine.AddTargetAsync(usb.Path);
+        var film = engine.Copy([src.File("peli.mkv", 4 * 1024 * 1024, seed: 2)], [target]);
+        while (slow.Writes < 3)
+        {
+            await Task.Delay(10, Ct);
+        }
+
+        var operation = explorer.Paste([card], usb.Path, _apart with { Apart = Apart.AfterWork });
+        while (slow.Writes < 40)
+        {
+            Assert.False(File.Exists(In(usb.Path, "a.jpg")));
+            await Task.Delay(10, Ct);
+        }
+
+        Assert.Equal((false, OperationState.Waiting), (film.Completion.IsCompleted, operation.State));
+        slow.IsFree = true;
+        Assert.Equal(1, (await DoneAsync(operation)).Files);
+        Assert.True(film.Completion.IsCompleted);
+    }
+
     [Fact]
     public async Task What_is_already_the_same_stays_and_what_changed_is_replaced()
     {
