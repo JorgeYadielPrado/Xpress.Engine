@@ -105,9 +105,8 @@ public sealed class StallScenarios
         Assert.All((await job.EventsAsync()).Where(e => e.Kind == "FileFailed"), f => Assert.Equal("Stalled", f.Code));
         Assertions.NoPartials(a.Path);
         hang.SetResult();
-        await Task.Delay(200, Ct);
-        // Lo abandonado despierta y se limpia; un equipo cargado tarda más en hacerlo.
-        for (var until = DateTime.UtcNow + _timeout; DateTime.UtcNow < until && Directory.EnumerateFiles(a.Path, "*.xpart", SearchOption.AllDirectories).Any();)
+        // Lo abandonado despierta, se limpia y devuelve su memoria: se espera a que pase, tarde lo que tarde el equipo.
+        for (var until = DateTime.UtcNow + _timeout; DateTime.UtcNow < until && (engine.RamInUse != 0 || Directory.EnumerateFiles(a.Path, "*.xpart", SearchOption.AllDirectories).Any());)
         {
             await Task.Delay(50, Ct);
         }
