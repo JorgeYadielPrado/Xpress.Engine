@@ -131,7 +131,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `Readers` | 4 | Carpetas que se leen a la vez cuando alguien pide leerlo otra vez |
 | `HasTable` | ninguno | De qué discos entregan la tabla desde fuera; en el servidor, los NTFS si arranca con `--ntfs-tables` |
 | `TablePatience` | 30 s | Cuánto se espera a que la entreguen antes de leer por carpetas |
-| `UpdateEvery` · `SaveEvery` | 2 s · 1 min | Cuánto se juntan los cambios antes de mirarlos y antes de guardarlos |
+| `UpdateEvery` · `SaveEvery` | 2 s · 30 min | Cuánto se juntan los cambios antes de mirarlos y antes de guardarlos. Al irse el disco y al cerrar se guarda siempre |
 | `RereadEvery` | 1 h | Donde el sistema no avisa de los cambios (red), cada cuánto se lee entero |
 | **Convertir** | | |
 | `Parallel` | 2, hasta 8 | Cuántos a la vez |

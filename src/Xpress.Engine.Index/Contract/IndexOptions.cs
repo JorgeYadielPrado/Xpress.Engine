@@ -38,8 +38,11 @@ internal sealed record IndexOptions
     /// <summary>Cada cuánto se mira si un disco se fue o volvió. Por defecto, 3 segundos.</summary>
     public TimeSpan LookEvery { get; init; } = TimeSpan.FromSeconds(3);
 
-    /// <summary>Cuánto pasa como mucho entre un cambio y guardarlo. Por defecto, un minuto.</summary>
-    public TimeSpan SaveEvery { get; init; } = TimeSpan.FromMinutes(1);
+    /// <summary>
+    /// Cuánto pasa como mucho entre un cambio y guardarlo; al irse el disco y al cerrar se guarda siempre. Por defecto, 30 minutos: se escribe la lista
+    /// entera, y en el disco del sistema siempre cambia algo.
+    /// </summary>
+    public TimeSpan SaveEvery { get; init; } = TimeSpan.FromMinutes(30);
 
     /// <summary>Cuánto se juntan los cambios antes de mirar sus carpetas otra vez. Por defecto, 2 segundos.</summary>
     public TimeSpan UpdateEvery { get; init; } = TimeSpan.FromSeconds(2);

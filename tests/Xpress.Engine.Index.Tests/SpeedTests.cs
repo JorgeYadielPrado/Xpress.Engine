@@ -6,6 +6,8 @@ namespace Xpress.Engine.Index.Tests;
 
 /// <summary>Buscar se nota al escribir: dos millones de nombres se repasan en menos de lo que se tarda en pulsar otra tecla.</summary>
 [Trait("Category", "Speed")]
+[Collection(nameof(SpeedTests))]
+[CollectionDefinition(nameof(SpeedTests), DisableParallelization = true)]   // con las demás a la vez se mide lo que hacen ellas
 public sealed class SpeedTests
 {
     [Fact]

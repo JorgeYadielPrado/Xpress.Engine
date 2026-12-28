@@ -248,6 +248,20 @@ public sealed class IndexTests
     }
 
     [Fact]
+    public async Task What_changed_is_saved_when_the_disk_leaves()
+    {
+        await using var kit = new Kit();
+        await kit.AddAsync();
+        kit.Disk.File("peli.mkv", 1);
+        await UntilAsync(() => kit.Names("peli").Length == 1);
+        Directory.Delete(kit.Disk.Path, recursive: true);
+        await UntilAsync(() => kit.Place.State == PlaceState.Away);
+
+        await using var after = new DiskIndex(kit.Options, kit.Reader);   // como si se hubiera ido la luz: el otro no se cerró
+        await UntilAsync(() => after.Search(new IndexQuery("peli")).Entries.Count == 1);
+    }
+
+    [Fact]
     public async Task After_a_restart_it_searches_at_once_even_unplugged()
     {
         await using var kit = new Kit();
