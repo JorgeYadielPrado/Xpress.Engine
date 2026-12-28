@@ -7,11 +7,12 @@ internal sealed record OperationStarted(long Operation);
 
 /// <summary>Una operación, como la ve la app.</summary>
 /// <param name="Paths">Lo que se pidió.</param>
+/// <param name="Folders">A qué carpetas, si es copiar o mover.</param>
 /// <param name="Files">Los ya vistos.</param>
 /// <param name="Total">Los que son; crece mientras se cuentan.</param>
 /// <param name="Result">Cómo acabó; no viene hasta entonces.</param>
 internal sealed record OperationView(
-    long Id, WorkKind Kind, OperationState State, IReadOnlyList<string> Paths, int Files, int Total, long Bytes, long TotalBytes, OperationView.Outcome? Result)
+    long Id, WorkKind Kind, OperationState State, IReadOnlyList<string> Paths, IReadOnlyList<string> Folders, int Files, int Total, long Bytes, long TotalBytes, OperationView.Outcome? Result)
 {
     /// <param name="Files">Los hechos.</param>
     /// <param name="Failed">Lo que no se pudo; lo demás se hizo igual.</param>
@@ -24,7 +25,7 @@ internal sealed record OperationView(
         var state = work.State;
         var progress = await work.ProgressAsync();
         var result = state == OperationState.Done ? await work.Completion : null;
-        return new OperationView(operation.Id, work.Kind, state, work.Paths, progress.Files, progress.Total, progress.Bytes, progress.TotalBytes,
+        return new OperationView(operation.Id, work.Kind, state, work.Paths, work.Folders, progress.Files, progress.Total, progress.Bytes, progress.TotalBytes,
             result is null ? null : new Outcome(result.Files, result.Bytes, Failure.Of(result.Failed), result.Cancelled));
     }
 }

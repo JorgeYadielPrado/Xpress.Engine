@@ -5990,6 +5990,14 @@
           }
         }
       },
+      "Apart": {
+        "enum": [
+          "no",
+          "now",
+          "afterWork"
+        ],
+        "default": "no"
+      },
       "AudioCodec": {
         "enum": [
           "auto",
@@ -8551,6 +8559,7 @@
           "kind",
           "state",
           "paths",
+          "folders",
           "files",
           "total",
           "bytes",
@@ -8570,6 +8579,12 @@
             "$ref": "#/components/schemas/OperationState"
           },
           "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folders": {
             "type": "array",
             "items": {
               "type": "string"
@@ -8668,6 +8683,9 @@
           },
           "existing": {
             "$ref": "#/components/schemas/Existing"
+          },
+          "apart": {
+            "$ref": "#/components/schemas/Apart"
           }
         }
       },
@@ -12814,6 +12832,7 @@
           "recycle",
           "copy",
           "move",
+          "apart",
           "rename",
           "sync",
           "remove",

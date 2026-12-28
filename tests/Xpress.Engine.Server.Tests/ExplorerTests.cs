@@ -66,6 +66,8 @@ public sealed class ExplorerTests : IDisposable
         var pasted = await server.EndedAsync(await server.PostAsync("copy/explorer/paste", new { paths = new[] { file }, folders = new[] { _other.Path, folder }, existing = "keepBoth" }));
         Assert.Equal(("copy", 2), ((string)pasted["kind"]!, (int)pasted["result"]!["files"]!));
         Assert.Equal(["b (2).txt", "b.txt"], Assertions.Files(_other.Path).Order());
+        var apart = await server.EndedAsync(await server.PostAsync("copy/explorer/paste", new { paths = new[] { file }, folders = new[] { folder }, existing = "replace", apart = "now" }));
+        Assert.Equal(("apart", folder, 0), ((string)apart["kind"]!, (string)apart["folders"]![0]!, apart["result"]!["failed"]!.AsArray().Count));
 
         var deleted = await server.EndedAsync(await server.PostAsync("copy/explorer/delete", new { paths = new[] { folder } }));
         Assert.Equal((1, 0), ((int)deleted["result"]!["files"]!, deleted["result"]!["failed"]!.AsArray().Count));

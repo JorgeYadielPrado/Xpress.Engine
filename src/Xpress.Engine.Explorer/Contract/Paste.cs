@@ -11,6 +11,22 @@ internal sealed record PasteOptions
 
     /// <summary>Qué se hace si allí ya hay algo con ese nombre. Por defecto se guardan los dos: nunca se pierde nada sin pedirlo.</summary>
     public Existing Existing { get; init; } = Existing.KeepBoth;
+
+    /// <summary>Copiar sin que sea trabajo del destino: no sale en su lista, sus cuentas ni su historial. No se puede mover así. Por defecto no.</summary>
+    public Apart Apart { get; init; }
+}
+
+/// <summary>Copiar aparte del trabajo del destino, y cuándo.</summary>
+internal enum Apart
+{
+    /// <summary>Es trabajo suyo, como todo. Por defecto.</summary>
+    No,
+
+    /// <summary>Ya: lo que se le esté copiando espera en su byte y sigue después. Nunca se escriben dos cosas a la vez en un disco.</summary>
+    Now,
+
+    /// <summary>Cuando ya no le quede nada por copiar.</summary>
+    AfterWork,
 }
 
 /// <summary>Ya hay algo con ese nombre.</summary>

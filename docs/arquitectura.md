@@ -153,6 +153,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 - **Explorador:** `Views/` (mirar, buscar, medir), `Changes/` (crear, renombrar, borrar), `Copies/` (pegar, quitar tirando), `Tools/` (comparar,
   repetidos, sumas, renombrar en grupo), `Devices/` (cada tipo de sitio) y `Contract/`. En modo virtual, mirar sale de la memoria: no toca el
   dispositivo. Lo largo es una operación que se sigue y se cancela.
+  Copiar aparte (`Copies/ApartSender`) no pasa por la cola: escribe con la escritura del motor esperando, y no cuenta en nada.
 - **Observador:** junta los avisos del sistema y los entrega por lotes.
 - **Dispositivos:** `Detection/`, `Phones/`, `Network/` y `Platforms/`. Se pregunta a cada volumen con plazo: uno colgado no frena la lista.
 

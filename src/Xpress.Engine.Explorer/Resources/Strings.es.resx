@@ -29,4 +29,5 @@
   <data name="OnlyCopied" xml:space="preserve"><value>«{0}» no se movió: de este dispositivo solo se puede copiar.</value></data>
   <data name="SameDevice" xml:space="preserve"><value>«{0}» no se copió: este dispositivo no puede copiarse a sí mismo.</value></data>
   <data name="CannotWrite" xml:space="preserve"><value>En este dispositivo no se puede escribir.</value></data>
+  <data name="ApartOnlyCopies" xml:space="preserve"><value>Lo que se copia aparte no se puede mover: solo copiar.</value></data>
 </root>

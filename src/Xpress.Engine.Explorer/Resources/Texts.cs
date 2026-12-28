@@ -33,6 +33,7 @@ internal enum TextKey
     OnlyCopied,
     SameDevice,
     CannotWrite,
+    ApartOnlyCopies,
 }
 
 /// <summary>Los textos del explorador: todo lo que puede ver una persona sale de aquí. El neutro es el inglés.</summary>

@@ -84,6 +84,8 @@ export interface AnalyzeFileResponse {
   problem: Problem | null;
 }
 
+export type Apart = 'no' | 'now' | 'afterWork';
+
 export type AudioCodec = 'auto' | 'aac' | 'mp3' | 'mp2' | 'ac3' | 'copy';
 
 export interface AudioProfile {
@@ -695,6 +697,7 @@ export interface OperationView {
   kind: WorkKind;
   state: OperationState;
   paths: string[];
+  folders: string[];
   files: number;
   total: number;
   bytes: number;
@@ -716,6 +719,7 @@ export interface PastePathsRequest {
   folders: string[];
   move?: boolean;
   existing?: Existing;
+  apart?: Apart;
 }
 
 export type PathConflicts = 'replace' | 'keepFirst';
@@ -1633,7 +1637,7 @@ export type WatermarkEffect = 'none' | 'fade' | 'fromLeft' | 'fromRight' | 'from
 
 export type WatermarkPlace = 'topLeft' | 'top' | 'topRight' | 'left' | 'center' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight';
 
-export type WorkKind = 'delete' | 'recycle' | 'copy' | 'move' | 'rename' | 'sync' | 'remove' | 'learn' | 'compare' | 'duplicates' | 'checksums' | 'check';
+export type WorkKind = 'delete' | 'recycle' | 'copy' | 'move' | 'apart' | 'rename' | 'sync' | 'remove' | 'learn' | 'compare' | 'duplicates' | 'checksums' | 'check';
 
 export type WorkState = 'queued' | 'copying' | 'done' | 'failed' | 'noRoom';
 

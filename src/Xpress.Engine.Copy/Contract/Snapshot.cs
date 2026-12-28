@@ -97,6 +97,9 @@ internal sealed record TargetSnapshot(
     /// <summary>Pausado, pero aún acaba el fichero que tenía.</summary>
     public bool IsPausing => PausesAtNextFile && Running.Count > 0;
 
+    /// <summary>Le queda algo por copiar: en curso, en cola, esperando un reintento o recopiando.</summary>
+    public bool HasWork => Running.Count > 0 || Files.FilesTotal > Files.FilesDone || Files.FilesReplacing > 0;
+
     private long Writing => Running.Sum(r => Math.Min(r.Written, r.Length));
 
     /// <summary>Lo que se ve avanzar: lo que está (lo que se va a reemplazar cuenta como por copiar) y lo escrito de lo que está en curso.</summary>
@@ -112,7 +115,7 @@ internal sealed record TargetSnapshot(
     {
         get
         {
-            var open = Files.FilesDone < Files.FilesTotal || Files.FilesReplacing > 0 || Running.Count > 0;
+            var open = HasWork;
             if (ProgressTotal <= 0)
             {
                 return open ? 0 : 100;

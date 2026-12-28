@@ -12,7 +12,8 @@ internal sealed class PastePaths : IEndpoint
     /// <param name="Folders">A cuáles: pueden ser de discos distintos.</param>
     /// <param name="Move">Mover en vez de copiar.</param>
     /// <param name="Existing">Qué se hace si ya hay algo con ese nombre.</param>
-    internal sealed record Request(IReadOnlyList<string> Paths, IReadOnlyList<string> Folders, bool Move = false, Existing Existing = Existing.KeepBoth);
+    /// <param name="Apart">Copiar sin que sea trabajo del destino (ni en su lista, ni en sus cuentas, ni en su historial) y cuándo. No con <paramref name="Move"/>.</param>
+    internal sealed record Request(IReadOnlyList<string> Paths, IReadOnlyList<string> Folders, bool Move = false, Existing Existing = Existing.KeepBoth, Apart Apart = Apart.No);
 
     public void Map(IEndpointRouteBuilder api) => api.MapPost("/explorer/paste", HandleAsync)
         .WithName("pastePaths").WithSummary("Copies or moves paths to some folders in the background.")
@@ -25,6 +26,6 @@ internal sealed class PastePaths : IEndpoint
             return Task.FromResult<Result<OperationStarted>>(refused);
         }
 
-        return Task.FromResult<Result<OperationStarted>>(operations.Add(explorer.Paste(request.Paths, request.Folders, new PasteOptions { Move = request.Move, Existing = request.Existing })));
+        return Task.FromResult<Result<OperationStarted>>(operations.Add(explorer.Paste(request.Paths, request.Folders, new PasteOptions { Move = request.Move, Existing = request.Existing, Apart = request.Apart })));
     }
 }

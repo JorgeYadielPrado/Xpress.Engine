@@ -23,6 +23,9 @@ internal sealed class Operation
     /// <summary>Lo que se pidió.</summary>
     public IReadOnlyList<string> Paths { get; }
 
+    /// <summary>A qué carpetas, si es copiar o mover.</summary>
+    public IReadOnlyList<string> Folders { get; init; } = [];
+
     public OperationState State => Completion.IsCompleted ? OperationState.Done : _tally.Begun ? OperationState.Running : OperationState.Waiting;
 
     public Task<OperationProgress> ProgressAsync() => _tally.ProgressAsync();

@@ -8,7 +8,7 @@ namespace Xpress.Engine.Explorer.Changes;
 /// Pasa cosas de un panel a otro. Mover dentro de un disco es cambiar de sitio, al momento; todo lo demás lo copia el motor: a varios
 /// discos leyendo una vez, sin que uno lento frene a los otros.
 /// </summary>
-internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender sender, PastePlanner planner)
+internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender sender, ApartSender apart, PastePlanner planner)
 {
     public Operation Start(IReadOnlyList<string> paths, IReadOnlyList<string> folders, PasteOptions options)
     {
@@ -21,13 +21,26 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
                 throw Texts.Error(m => new ArgumentException(m), TextKey.InsideItself, FilePath.Name(item));
             }
         }
-        return new Operation(options.Move ? OperationKind.Move : OperationKind.Copy, items, async (tally, cancel) =>
+
+        if (options.Apart != Apart.No && options.Move)
         {
-            tally.Begin();
+            throw Texts.Error(m => new ArgumentException(m), TextKey.ApartOnlyCopies);
+        }
+
+        return new Operation(options.Apart != Apart.No ? OperationKind.Apart : options.Move ? OperationKind.Move : OperationKind.Copy, items, async (tally, cancel) =>
+        {
+            if (options.Apart == Apart.No)
+            {
+                tally.Begin();
+            }
+
             var here = options.Move && to.Count == 1 ? items.Where(i => devices.Of(i) == devices.Of(to[0])).ToHashSet(Paths.Comparer) : [];
             await Task.WhenAll(MoveHereAsync([.. items.Where(here.Contains)], to[0], options, tally, cancel),
                 CopyAsync([.. items.Where(i => !here.Contains(i))], to, options, tally, cancel)).ConfigureAwait(false);
-        });
+        })
+        {
+            Folders = to,
+        };
     }
 
     /// <summary>Dentro del mismo disco: no se copia nada.</summary>
@@ -106,7 +119,9 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { tally.Failed(empty, e.Message, files: 0); }
         }
-        await sender.SendAsync([.. plans.SelectMany(p => p.Pieces)], options.Move, tally, cancel).ConfigureAwait(false);
+
+        IReadOnlyList<(Item, string)> pieces = [.. plans.SelectMany(p => p.Pieces)];
+        await (options.Apart != Apart.No ? apart.SendAsync(pieces, options.Apart, tally, cancel) : sender.SendAsync(pieces, options.Move, tally, cancel)).ConfigureAwait(false);
         return plans;
     }
 

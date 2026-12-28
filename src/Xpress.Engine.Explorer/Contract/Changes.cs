@@ -31,6 +31,9 @@ internal enum OperationKind
     /// <summary>Mover.</summary>
     Move,
 
+    /// <summary>Copiar sin que sea trabajo del destino (<see cref="PasteOptions.Apart"/>).</summary>
+    Apart,
+
     /// <summary>Cambiar muchos nombres.</summary>
     Rename,
 

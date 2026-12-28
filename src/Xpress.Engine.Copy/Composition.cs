@@ -55,6 +55,7 @@ internal sealed class Composition
     public required SyncPreview Preview { get; init; }
     public required DropPlacer Placer { get; init; }
     public required DiskCheck Disk { get; init; }
+    public required ApartCopier Apart { get; init; }
     public required Coordinator Coordinator { get; init; }
     public required BackgroundWork Work { get; init; }
     public required EventHub<CopyEvent> Events { get; init; }
@@ -184,6 +185,7 @@ internal sealed class Composition
             Preview = new SyncPreview(probes, scanner, devices, options.CopyEmptyFiles, language),
             Placer = new DropPlacer(inbox, scanner, language),
             Disk = new DiskCheck(probes, devices, options.StallTimeout),
+            Apart = new ApartCopier(devices, guard, options, time, closing.Token),
             Coordinator = new Coordinator(inbox, routes, time, faults.Add),
             Work = work,
             Events = events,

@@ -11,6 +11,6 @@ internal sealed class ShownTargets(SeenDevices devices)
     /// Uno oculto, solo mientras trabaja.
     /// </summary>
     public IEnumerable<TargetSnapshot> In(EngineSnapshot now) => now.Targets.Where(t =>
-        (t.IsConnected || TargetStates.HasWork(t))
+        (t.IsConnected || t.HasWork)
         && (devices.At(t.Root) is not { Visible: false } || TargetStates.StateOf(t) is TargetState.Copy or TargetState.Queued or TargetState.Paused));
 }

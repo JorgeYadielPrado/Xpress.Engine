@@ -181,6 +181,29 @@ public sealed class PhoneTests
     }
 
     [Fact]
+    public async Task What_goes_apart_waits_for_the_file_and_goes_before_the_next_one()
+    {
+        using var src = new TempDir("src");
+        var show = Show(src, 3, 400_000);
+        var card = src.File("Cartel/a.jpg", 200_000, seed: 9);
+        await using var kit = new Kit();
+        await kit.Explorer.ListAsync(_root);
+        var (job, go) = await kit.UploadAsync(show);
+        var operation = kit.Explorer.Paste([card], _root, new PasteOptions { Apart = Apart.Now, Existing = Existing.Replace });
+        Assert.Equal(OperationState.Waiting, operation.State);   // espera al fichero
+        Assert.DoesNotContain("a.jpg", kit.Phone.Files.Keys);
+
+        kit.Phone.BeforeWrite = null;
+        go.Set();
+        var done = await operation.Completion.WaitAsync(Limit, Ct);
+        Assert.Equal((1, 0), (done.Files, done.Failed.Count));
+        Assert.Equal(3, (await job.Ends()).Completed);
+        Assert.Equal(0, kit.Phone.Reverts);   // ningún fichero se cortó
+        Assert.Equal(File.ReadAllBytes(card), kit.Phone.Files["a.jpg"]);
+        Assert.Equal(3, await Assert.Single(await kit.Engine.TargetsAsync()).WorkCountAsync());
+    }
+
+    [Fact]
     public async Task What_it_has_can_be_pasted_in_a_folder_of_this_computer()
     {
         using var dst = new TempDir("dst");

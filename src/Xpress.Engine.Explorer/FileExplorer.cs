@@ -54,7 +54,7 @@ internal sealed class FileExplorer : IAsyncDisposable
         _deleter = new Deleter(devices, guard, options.RecycleBin is { } bin ? bin.Recycle : null);
         _planner = new PastePlanner(devices, copies);
         _sender = new CopySender(engine, options.TargetFor);
-        _paster = new Paster(devices, guard, _sender, _planner);
+        _paster = new Paster(devices, guard, _sender, new ApartSender(engine, devices, guard), _planner);
         _remover = new DropRemover(engine, devices, guard, _deleter);
         Tools = new FileTools(new BatchRenamer(devices, guard), new FolderComparer(devices), new Syncer(_deleter, _paster), new DuplicateFinder(devices, walker), new Checksummer(devices, walker))
         {

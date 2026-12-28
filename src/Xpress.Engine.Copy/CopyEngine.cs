@@ -213,6 +213,19 @@ internal sealed class CopyEngine : IAsyncDisposable
     public IDeviceTree? TreeAt(string path) => _parts.Devices.At(path).Tree;
 
     /// <summary>
+    /// Copia un fichero aparte: no es trabajo de ningún destino, así que no sale en su lista, sus cuentas ni su historial. Llega entero o no queda
+    /// nada, en lugar del que hubiera. No avisa a nadie: en un destino, dentro de <see cref="CopyTarget.ChangeAsync"/>.
+    /// </summary>
+    /// <param name="root">La raíz del aparato de <paramref name="destination"/>: si no está, falla.</param>
+    /// <param name="wrote">Lo que lleva escrito, según avanza.</param>
+    /// <exception cref="IOException">No se pudo; <see cref="Describe(Exception)"/> dice por qué.</exception>
+    public Task CopyApartAsync(string source, string destination, string root, Action<long> wrote, CancellationToken cancel = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return _parts.Apart.CopyAsync(source, destination, root, wrote, cancel);
+    }
+
+    /// <summary>
     /// Cierra el motor: corta lo que está en marcha (los parciales se quitan), y toda tirada termina con
     /// lo que no acabó como cancelado.
     /// </summary>
