@@ -591,6 +591,7 @@ export interface ListFolderResponse {
   totalBytes: number | null;
   skippedCount: number;
   fromMemory: boolean;
+  looksDamaged: boolean;
 }
 
 export interface ListJobsItem {

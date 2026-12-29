@@ -66,7 +66,7 @@ internal sealed class FolderReader(DeviceTable devices, CopyView copies, CopyWat
         // Dentro de una que se salta se entró a propósito: ahí se ve todo. Y nunca se esconde lo que se está copiando.
         var hides = device.View.HideSkipped && !options.Skipped && !device.IsSkipped(folder);
         var hidden = hides ? entries.RemoveAll(e => e is { IsSkipped: true, Pending: 0 }) : 0;
-        return new Listing(folder, ListingRules.Sort(entries, options), opened.Space, hidden, opened.FromMemory);
+        return new Listing(folder, ListingRules.Sort(entries, options), opened.Space, hidden, opened.FromMemory, device.LooksDamaged);
     }
 
     private static Entry Known(Device device, Entry entry)

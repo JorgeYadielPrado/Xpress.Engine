@@ -8472,7 +8472,8 @@
           "freeBytes",
           "totalBytes",
           "skippedCount",
-          "fromMemory"
+          "fromMemory",
+          "looksDamaged"
         ],
         "type": "object",
         "properties": {
@@ -8510,6 +8511,9 @@
             "format": "int32"
           },
           "fromMemory": {
+            "type": "boolean"
+          },
+          "looksDamaged": {
             "type": "boolean"
           }
         }

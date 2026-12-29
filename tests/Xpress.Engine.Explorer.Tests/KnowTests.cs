@@ -63,7 +63,17 @@ public sealed class KnowTests
 
         Assert.Equal("LOSBUK~1 b.mp3", await Names(explorer, dir.Path));
         Assert.Equal("a.mp3", await Names(explorer, In(dir.Path, "LOSBUK~1")));
-        Assert.Equal(("LOSBUK~1", 1, 1_000L), (await explorer.ListAsync(dir.Path)).Entries.Select(e => (e.Name, e.Items!.Value, e.Size!.Value)).First());
+        var seen = await explorer.ListAsync(dir.Path);
+        Assert.Equal(("LOSBUK~1", 1, 1_000L), seen.Entries.Select(e => (e.Name, e.Items!.Value, e.Size!.Value)).First());
+        Assert.True(seen.LooksDamaged);
+
+        // Lo reparan: se vuelve a mirar de verdad, también lo que se recordaba.
+        disk.Repeats = false;
+        dir.File("FOUND.000", 5);
+        await explorer.ListAsync(dir.Path);
+        await explorer.ListAsync(In(dir.Path, "LOSBUK~1"));
+        var repaired = await explorer.ListAsync(dir.Path);
+        Assert.Equal((false, true), (repaired.LooksDamaged, repaired.Entries.Any(e => e.Name == "FOUND.000")));
     }
 
     // Con lo que se recuerda, solo se enseña lo que se sabe: el txt lo tiene que apuntar quien lo crea.

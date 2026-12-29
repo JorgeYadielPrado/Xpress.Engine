@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Xpress.Engine.Explorer;
+using Xpress.Engine.Explorer.Devices;
 using Xpress.Engine.Server.Shared;
 using Xpress.Engine.Server.Shared.Errors;
 
@@ -17,6 +18,10 @@ internal sealed class ExplorerErrorHandler(ServerTexts texts) : IExceptionHandle
         else if (error is UnauthorizedAccessException)
         {
             await context.AnswerAsync(texts.Error(StatusCodes.Status409Conflict, "AccessDenied"));
+        }
+        else if (DiskDamage.IsSaidBy(error))
+        {
+            await context.AnswerAsync(new Error(StatusCodes.Status503ServiceUnavailable, "DeviceDamaged", error.Message));
         }
         else if (error is IOException and not BadHttpRequestException)
         {

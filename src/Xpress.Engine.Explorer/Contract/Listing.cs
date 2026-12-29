@@ -67,7 +67,8 @@ internal sealed record Entry(string Path, bool IsFolder, long Length, DateTime? 
 /// <param name="Space">El espacio del disco, si se sabe. De memoria, el de la última vez que se miró.</param>
 /// <param name="SkippedCount">Las carpetas que hay y no se enseñan (<see cref="DiskView.HideSkipped"/>).</param>
 /// <param name="FromMemory">Es lo que se sabía, sin mirar el disco.</param>
-internal sealed record Listing(string Folder, IReadOnlyList<Entry> Entries, Space? Space, int SkippedCount = 0, bool FromMemory = false);
+/// <param name="LooksDamaged">El disco parece dañado: en esta carpeta, o en otra de él, se vio algo que solo pasa así.</param>
+internal sealed record Listing(string Folder, IReadOnlyList<Entry> Entries, Space? Space, int SkippedCount = 0, bool FromMemory = false, bool LooksDamaged = false);
 
 /// <summary>El espacio de un disco, en bytes.</summary>
 internal sealed record Space(long Free, long Total);

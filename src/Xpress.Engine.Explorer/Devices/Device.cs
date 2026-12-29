@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Explorer.Devices;
@@ -18,6 +19,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     private readonly SemaphoreSlim _turn = new(1);
     private IReadOnlyList<string> _skipped = [];
     private Space? _space;
+    private readonly ConcurrentDictionary<string, bool> _damaged = new(Paths.Comparer);
 
     public string Root => root;
 
@@ -34,6 +36,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     public FolderMemory Memory => memory;
 
     public DeviceTraits Traits => files.Traits;
+
+    /// <summary>En alguna carpeta hay algo que solo pasa en un disco dañado. Se sabe hasta que se lee otra vez y está bien.</summary>
+    public bool LooksDamaged => !_damaged.IsEmpty;
 
     /// <summary>Lo pedido y sin acabar.</summary>
     public OpenEdits Edits { get; } = new(news);
@@ -63,7 +68,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     public async Task<Opened> OpenAsync(string folder)
     {
-        if (View.FromMemory && Remembered(folder) is { } known)
+        if (View.FromMemory && !_damaged.ContainsKey(folder) && Remembered(folder) is { } known)
         {
             return known;
         }
@@ -164,7 +169,9 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         try
         {
             var (isHere, seen, space) = await answer.ConfigureAwait(false);
-            seen = seen with { Items = Once(seen.Items) };
+            var once = Once(seen.Items);
+            Judge(reading.Folder, isDamaged: once?.Count < seen.Items?.Count);
+            seen = seen with { Items = once };
             if (isHere && seen is { IsOld: false, IsBusy: false })
             {
                 memory.End(reading, seen.Items);
@@ -172,9 +179,31 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
             return (isHere, seen, space);
         }
+        catch (Exception e) when (DiskDamage.IsSaidBy(e))
+        {
+            Judge(reading.Folder, isDamaged: true);
+            throw;
+        }
         finally
         {
             memory.Abandon(reading);
+        }
+    }
+
+    private void Judge(string folder, bool isDamaged)
+    {
+        if (Traits.OneThingAtATime)
+        {
+            return;   // en un celular dos cosas pueden llamarse igual
+        }
+
+        if (isDamaged)
+        {
+            _damaged[folder] = true;
+        }
+        else if (_damaged.TryRemove(folder, out _))
+        {
+            Doubt(root);   // lo repararon: lo demás pudo cambiar también
         }
     }
 
