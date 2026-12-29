@@ -13,6 +13,7 @@ internal sealed class LaneWriting(PipelineContext io)
         var to = new FileAddress(spec.Id, spec.Target, spec.Root, spec.Destination);
         var kept = io.Kept.Take(spec.Id);
         var writing = kept?.Writing;
+        var began = kept?.Source ?? default;   // cómo era el origen al empezar lo escrito
         try
         {
             token.ThrowIfCancellationRequested();
@@ -34,10 +35,11 @@ internal sealed class LaneWriting(PipelineContext io)
                     throw new ReasonException(ReasonCode.IncompleteWrite);   // su parcial ya no está
                 }
 
+                began = now;
                 writing = new FileWriting(io, to, now.Length);
                 await lane.WhenOpenAsync(() => writing.StartAsync(spec.Write, now.LastWriteUtc)).ConfigureAwait(false);
             }
-            else if (now != kept!.Source || writing.Written != spec.From)
+            else if (now != began || writing.Written != spec.From)
             {
                 throw new ReasonException(ReasonCode.SourceChanged);
             }
@@ -74,7 +76,7 @@ internal sealed class LaneWriting(PipelineContext io)
             io.Chains.Track(lane.AbandonAsync());
             if (e is OperationCanceledException && writing is { HasStarted: true } && io.Tokens.Keeps(spec.Id) && !io.Closing.IsCancellationRequested)
             {
-                Keep(spec.Id, writing, await lane.Source.ConfigureAwait(false));
+                Keep(spec.Id, writing, began);   // sin volver a mirar el origen: puede no contestar, o ser ya otro
                 return;
             }
             await FileWriting.FailedAsync(io, to, writing, source, e).ConfigureAwait(false);
