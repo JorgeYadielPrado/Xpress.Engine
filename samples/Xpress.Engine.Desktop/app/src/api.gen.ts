@@ -666,6 +666,7 @@ export interface LoadQueueFileRequest {
 
 export interface LoadQueueFileResponse {
   added: number;
+  prepared: number;
   already: number;
   missing: number;
   refused: number;
@@ -914,6 +915,8 @@ export interface ReadQueueFileRequest {
 
 export interface ReadQueueFileResponse {
   found: number;
+  drafts: number;
+  otherProfile: number;
   missing: string[];
   missingImages: string[];
   canStay: boolean;

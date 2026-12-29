@@ -12,13 +12,14 @@ internal sealed class LoadQueueFile : IEndpoint
     internal sealed record Request(string Path, CarryPlace Place, string? Folder = null);
 
     /// <param name="Added">Los que entraron en la cola.</param>
+    /// <param name="Prepared">Los que se preparan, también los que ya se preparaban.</param>
     /// <param name="Already">Los que ya estaban convertidos, o en la cola.</param>
     /// <param name="Missing">Los que no se encuentran.</param>
     /// <param name="Refused">Los que saldrían encima de su original.</param>
-    internal sealed record Response(int Added, int Already, int Missing, int Refused);
+    internal sealed record Response(int Added, int Prepared, int Already, int Missing, int Refused);
 
     public void Map(IEndpointRouteBuilder api) => api.MapPost("/queue-file/load", HandleAsync)
-        .WithName("loadQueueFile").WithSummary("Queues what is left of a saved queue, skips what is already converted and keeps the file up to date from here on.")
+        .WithName("loadQueueFile").WithSummary("Queues what is left of a saved queue, prepares what was being prepared, skips what is already converted and keeps the file up to date from here on.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status409Conflict);
 
     private static async Task<Result<Response>> HandleAsync(Request request, ConvertEngine engine, ConvertErrors errors)
@@ -34,6 +35,6 @@ internal sealed class LoadQueueFile : IEndpoint
         }
 
         var (load, problem) = await engine.Carrier.LoadAsync(request.Path, request.Place, request.Folder);
-        return load is null ? errors.Of(problem!.Value) : new Response(load.Added, load.Already, load.Missing, load.Refused);
+        return load is null ? errors.Of(problem!.Value) : new Response(load.Added, load.Prepared, load.Already, load.Missing, load.Refused);
     }
 }

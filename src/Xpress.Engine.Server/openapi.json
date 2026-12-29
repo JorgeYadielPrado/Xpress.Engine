@@ -10,7 +10,7 @@
         "tags": [
           "Convert/Carrying"
         ],
-        "summary": "Queues what is left of a saved queue, skips what is already converted and keeps the file up to date from here on.",
+        "summary": "Queues what is left of a saved queue, prepares what was being prepared, skips what is already converted and keeps the file up to date from here on.",
         "operationId": "loadQueueFile",
         "requestBody": {
           "content": {
@@ -112,7 +112,7 @@
         "tags": [
           "Convert/Carrying"
         ],
-        "summary": "Writes what is left to convert to a file, to go on with it on another computer, and keeps that file up to date.",
+        "summary": "Writes what is left to convert and what is being prepared to a file, to go on with it on another computer, and keeps that file up to date.",
         "operationId": "saveQueueFile",
         "requestBody": {
           "content": {
@@ -8795,6 +8795,7 @@
       "LoadQueueFileResponse": {
         "required": [
           "added",
+          "prepared",
           "already",
           "missing",
           "refused"
@@ -8802,6 +8803,10 @@
         "type": "object",
         "properties": {
           "added": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "prepared": {
             "type": "integer",
             "format": "int32"
           },
@@ -9825,6 +9830,8 @@
       "ReadQueueFileResponse": {
         "required": [
           "found",
+          "drafts",
+          "otherProfile",
           "missing",
           "missingImages",
           "canStay"
@@ -9832,6 +9839,14 @@
         "type": "object",
         "properties": {
           "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "drafts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otherProfile": {
             "type": "integer",
             "format": "int32"
           },

@@ -46,6 +46,21 @@ internal sealed class DraftList
         }
     }
 
+    /// <summary>Se pidió algo que la cambia. Se avisa ya sin el candado: quien escucha pregunta cómo queda.</summary>
+    public event Action? Changed;
+
+    /// <summary>Cómo está ahora.</summary>
+    public SavedDrafts Now
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return new SavedDrafts(_profiles, [.. _drafts.Values.Select(entry => entry.Now)]);
+            }
+        }
+    }
+
     private sealed class Entry(Draft now)
     {
         public Draft Now { get; set; } = now;
@@ -216,9 +231,11 @@ internal sealed class DraftList
             Save();
             Tell();
         }
+
+        Changed?.Invoke();
     }
 
-    private void Save() => _store.Save(new SavedDrafts(_profiles, [.. _drafts.Values.Select(entry => entry.Now)]));
+    private void Save() => _store.Save(Now);
 
     private void Mark(Entry entry) => _watches.ForEach(watch => watch.Changed.Add(entry.Now.Source));
 

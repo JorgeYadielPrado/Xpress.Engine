@@ -33,11 +33,11 @@ internal sealed class ConvertEngine : IAsyncDisposable
         _analyzer = new Analyzer(reader);
         _previews = new PreviewMaker(tools, reader, workFolder);
         Queue = new JobQueue(new JobRunner(tools, reader, hardware, new OutputCheck(reader), workFolder), Saved("queue.json", SavedQueue.Empty), options.Time);
-        Carrier = new QueueCarrier(Queue, Saved("carried.json", Followed.Nothing));
-        Queue.Start();
         _reader = new DraftReader(_analyzer, tools, () => Queue.Settings.Readers, options.Time);
         _drafts = Saved("drafts.json", SavedDrafts.Empty);
         Drafts = new DraftList(_drafts, _reader.Ask);
+        Carrier = new QueueCarrier(Queue, Drafts, Saved("carried.json", Followed.Nothing));
+        Queue.Start();
         _reader.Start(Drafts);
 
         SavedFile<T> Saved<T>(string name, T empty)
@@ -46,7 +46,7 @@ internal sealed class ConvertEngine : IAsyncDisposable
 
     public JobQueue Queue { get; }
 
-    /// <summary>Se lleva la cola a otro equipo, y la trae.</summary>
+    /// <summary>Se lleva a otro equipo la cola y lo que se prepara, y los trae.</summary>
     public QueueCarrier Carrier { get; }
 
     /// <summary>Lo que se prepara para convertir.</summary>

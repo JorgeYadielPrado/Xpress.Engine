@@ -37,11 +37,18 @@ internal static class CarriedReader
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (null, CarryProblem.QueueNotReadable); }
     }
 
-    private static bool IsWhole(CarriedQueue queue) => queue.Videos is { } videos && videos.All(video =>
+    private static bool IsWhole(CarriedQueue queue) => queue is { Videos: { } videos, Drafts: { } drafts } && videos.All(IsWhole) && drafts.All(IsWhole);
+
+    private static bool IsWhole(CarriedVideo? video) =>
         video is { Under.Length: > 0, Request: { Source.Length: > 0, Output.Length: > 0, Profile: { } profile } }
         && CarriedPaths.NameOf(video.Under).Length > 0
         && profile.Watermark is null or { Image.Length: > 0 }
-        && video.Request.SubtitleTracks?.Contains(null!) != true
-        && video.Request.AudioTracks?.Contains(null!) != true
-        && ProfileCheck.BadField(profile) is null);
+        && HasNoGaps(video.Request.SubtitleTracks)
+        && HasNoGaps(video.Request.AudioTracks)
+        && ProfileCheck.BadField(profile) is null;
+
+    private static bool IsWhole(CarriedDraft? draft) =>
+        draft is { Source.Length: > 0, Relative.Length: > 0, Choice: { } choice } && HasNoGaps(choice.SubtitleTracks) && HasNoGaps(choice.AudioTracks);
+
+    private static bool HasNoGaps(IReadOnlyList<string>? tracks) => tracks?.Contains(null!) != true;
 }

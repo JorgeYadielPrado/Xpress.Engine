@@ -1,4 +1,4 @@
-using Xpress.Engine.Convert.Carrying;
+using Xpress.Engine.Convert.Media;
 using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Convert.Tests;
@@ -10,6 +10,7 @@ public sealed class CarryTests : IAsyncDisposable
     private readonly FakeTools _tools = new();
     private readonly List<ConvertEngine> _engines = [];
     private string _disk;
+    private ConvertEngine? _stranger;
 
     public CarryTests() => _disk = Path.Combine(_dir.Path, "E");
 
@@ -65,7 +66,14 @@ public sealed class CarryTests : IAsyncDisposable
             return FakeTools.Written(command);
         };
 
-    private async Task<int> LeftAsync() => (await QueueCarrier.LookAsync(QueueFile, TestContext.Current.CancellationToken)).Look is { } look ? look.Found + look.Missing.Count : -1;
+    /// <summary>Lo que diría un equipo que no tiene nada.</summary>
+    private async Task<(CarriedLook? Look, CarryProblem? Problem)> LookAsync()
+    {
+        _stranger ??= Open("stranger");
+        return await _stranger.Carrier.LookAsync(QueueFile, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<int> LeftAsync() => (await LookAsync()).Look is { } look ? look.Found + look.Drafts + look.Missing.Count : -1;
 
     private async Task UntilLeftAsync(int count)
     {
@@ -95,12 +103,12 @@ public sealed class CarryTests : IAsyncDisposable
         MoveDisk("F");
         _tools.Convert = (command, _) => Task.FromResult(FakeTools.Written(command));
         var shop = Open("shop");
-        var (look, _) = await QueueCarrier.LookAsync(QueueFile, TestContext.Current.CancellationToken);
+        var (look, _) = await LookAsync();
         Assert.Equal((2, 0, true), (look!.Found, look.Missing.Count, look.CanStay));
         Assert.Empty(shop.Queue.Jobs);
 
         var (load, _) = await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Same, null);
-        Assert.Equal(new CarriedLoad(2, 0, 0, 0), load);
+        Assert.Equal(new CarriedLoad(2, 0, 0, 0, 0), load);
         await UntilAsync(() => shop.Queue.Jobs.All(job => job.State == JobState.Done));
         var second = shop.Queue.Jobs[0].Request;
         Assert.Equal((Path.Combine(_disk, "in", "b.mkv"), Path.Combine(_disk, "out", "b.mp4")), (second.Source, second.Output));
@@ -138,11 +146,11 @@ public sealed class CarryTests : IAsyncDisposable
         Video("out/a.mp4");
         File.Delete(Path.Combine(_disk, "in", "c.mkv"));
 
-        Assert.Equal("c.mkv", Assert.Single((await QueueCarrier.LookAsync(QueueFile, TestContext.Current.CancellationToken)).Look!.Missing));
-        Assert.Equal(new CarriedLoad(1, 1, 1, 0), (await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Same, null)).Load);
+        Assert.Equal("c.mkv", Assert.Single((await LookAsync()).Look!.Missing));
+        Assert.Equal(new CarriedLoad(1, 0, 1, 1, 0), (await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Same, null)).Load);
         Assert.Equal(2, await LeftAsync());
         // Cargarla dos veces no la dobla.
-        Assert.Equal(new CarriedLoad(0, 1, 1, 0), (await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Same, null)).Load);
+        Assert.Equal(new CarriedLoad(0, 0, 1, 1, 0), (await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Same, null)).Load);
         Assert.Single(shop.Queue.Jobs);
         await shop.Queue.CancelAsync(shop.Queue.Jobs.Select(job => job.Id).ToHashSet());
         await UntilLeftAsync(1);
@@ -164,7 +172,7 @@ public sealed class CarryTests : IAsyncDisposable
         await CloseAsync(home);
         MoveDisk("F");
 
-        Assert.Equal("gone.png", Path.GetFileName(Assert.Single((await QueueCarrier.LookAsync(QueueFile, TestContext.Current.CancellationToken)).Look!.MissingImages)));
+        Assert.Equal("gone.png", Path.GetFileName(Assert.Single((await LookAsync()).Look!.MissingImages)));
         var other = Path.Combine(_dir.Path, "other");
         await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Folder, other);
         var (first, second) = (shop.Queue.Jobs[0].Request, shop.Queue.Jobs[1].Request);
@@ -223,7 +231,7 @@ public sealed class CarryTests : IAsyncDisposable
             await File.WriteAllTextAsync(QueueFile, text, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(problem, (await QueueCarrier.LookAsync(QueueFile, TestContext.Current.CancellationToken)).Problem.ToString());
+        Assert.Equal(problem, (await LookAsync()).Problem.ToString());
         Assert.Equal(problem, (await Open("home").Carrier.LoadAsync(QueueFile, CarryPlace.Beside, null)).Problem.ToString());
     }
 
@@ -240,6 +248,85 @@ public sealed class CarryTests : IAsyncDisposable
         var chosen = Path.Combine(_dir.Path, "chosen");
         await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Folder, chosen);
         Assert.Equal(Path.Combine(chosen, "x.mp4"), shop.Queue.Jobs[0].Request.Output);
+    }
+
+    private static DraftProfiles Using(string common, params string[] others) =>
+        new(common, others.Append(common).ToDictionary(name => name, _ => new DraftProfile(new ConvertProfile())));
+
+    private static (FoundFile, DraftChoice) Prepared(string path, DraftChoice? choice = null) => (new FoundFile(path, Path.Combine("in", Path.GetFileName(path)), 1000), choice ?? new DraftChoice());
+
+    [Fact]
+    public async Task What_was_being_prepared_is_prepared_again_as_it_was()
+    {
+        var home = Open("home");
+        home.Drafts.Use(Using("tele", "dvd", "mine"));
+        var subtitle = Video("in/b.es.srt");
+        home.Drafts.Add([Prepared(Video("in/a.mkv")), Prepared(Video("in/b.mkv"), new("dvd", ["2"], [subtitle], true, "Ana")), Prepared(Video("in/c.mkv"), new("mine")), Prepared(Video("in/d.mkv"))]);
+        Assert.Equal(4, (await home.Carrier.SaveAsync(QueueFile)).Count);
+
+        // Lo que se cambia y lo que se quita después también vale.
+        home.Drafts.Choose(new Dictionary<string, DraftChoice> { [Path.Combine(_disk, "in", "a.mkv")] = new(Notes: "Luis") });
+        home.Drafts.Remove([Path.Combine(_disk, "in", "d.mkv")]);
+        await CloseAsync(home);
+        MoveDisk("F");
+        File.Delete(Path.Combine(_disk, "in", "c.mkv"));
+        Video("in/e.mkv");
+
+        var shop = Open("shop");
+        shop.Drafts.Use(Using("dvd"));
+        var look = (await shop.Carrier.LookAsync(QueueFile, TestContext.Current.CancellationToken)).Look!;
+        Assert.Equal((0, 2, 1, "c.mkv", false), (look.Found, look.Drafts, look.OtherProfile, Assert.Single(look.Missing), look.CanStay));
+        Assert.Equal(new CarriedLoad(0, 2, 0, 1, 0), (await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Beside, null)).Load);
+
+        var (a, b) = (shop.Drafts.Now.Drafts[0], shop.Drafts.Now.Drafts[1]);
+        Assert.Equal((Path.Combine(_disk, "in", "a.mkv"), Path.Combine("in", "a.mkv"), 1000, null, "Luis"), (a.Source, a.Relative, a.Length, a.Choice.Profile, a.Choice.Notes));
+        // El de todos en este equipo ya es el suyo.
+        Assert.Equal((null, "2", Path.Combine(_disk, "in", "b.es.srt"), true, "Ana"),
+            (b.Choice.Profile, Assert.Single(b.Choice.AudioTracks!), Assert.Single(b.Choice.SubtitleTracks!), b.Choice.IsForced, b.Choice.Notes));
+        shop.Drafts.Remove([a.Source, b.Source]);
+        await UntilLeftAsync(1);
+    }
+
+    [Fact]
+    public async Task A_profile_the_other_computer_has_but_does_not_use_for_all_stays_on_its_videos()
+    {
+        var (home, shop) = (Open("home"), Open("shop"));
+        home.Drafts.Use(Using("tele"));
+        home.Drafts.Add([Prepared(Video("in/a.mkv"))]);
+        await home.Carrier.SaveAsync(QueueFile);
+        shop.Drafts.Use(Using("dvd", "tele"));
+        await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Beside, null);
+        Assert.Equal("tele", Assert.Single(shop.Drafts.Now.Drafts).Choice.Profile);
+    }
+
+    [Fact]
+    public async Task What_was_being_prepared_and_is_sent_to_convert_leaves_the_file_only_when_converted()
+    {
+        Hold("b.mp4");
+        var home = Open("home");
+        home.Drafts.Add([Prepared(Video("in/a.mkv")), Prepared(Video("in/b.mkv")), Prepared(Video("in/c.mkv"))]);
+        await home.Carrier.SaveAsync(QueueFile);
+        home.Queue.Add([Request("a"), Request("b")]);
+        home.Drafts.Remove([Path.Combine(_disk, "in", "a.mkv"), Path.Combine(_disk, "in", "b.mkv")]);
+        await UntilLeftAsync(2);
+        await CloseAsync(home);
+        var look = (await LookAsync()).Look!;
+        Assert.Equal((1, 1, true), (look.Found, look.Drafts, look.CanStay));
+    }
+
+    [Theory]
+    [InlineData("../../x.mkv")]
+    [InlineData("/x.mkv")]
+    public async Task A_tampered_file_never_gives_folders_that_go_out(string relative)
+    {
+        var (home, shop) = (Open("home"), Open("shop"));
+        home.Drafts.Add([Prepared(Video("in/a.mkv"))]);
+        await home.Carrier.SaveAsync(QueueFile);
+        var text = await File.ReadAllTextAsync(QueueFile, TestContext.Current.CancellationToken);
+        Assert.Contains("\"in/a.mkv\"", text);
+        await File.WriteAllTextAsync(QueueFile, text.Replace("\"Relative\":\"in/a.mkv\"", $"\"Relative\":\"{relative}\""), TestContext.Current.CancellationToken);
+        await shop.Carrier.LoadAsync(QueueFile, CarryPlace.Beside, null);
+        Assert.Equal("a.mkv", Assert.Single(shop.Drafts.Now.Drafts).Relative);
     }
 
     public async ValueTask DisposeAsync()

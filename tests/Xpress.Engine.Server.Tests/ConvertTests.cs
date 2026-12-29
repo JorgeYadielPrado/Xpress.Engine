@@ -210,7 +210,7 @@ public sealed class ConvertTests
         Assert.Equal(1, (int)(await home.PostAsync("convert/queue-file", new { path })).Body!["count"]!);
 
         var look = (await shop.PostAsync("convert/queue-file/read", new { path })).Body!;
-        Assert.Equal((1, 0, true), ((int)look["found"]!, look["missing"]!.AsArray().Count, (bool)look["canStay"]!));
+        Assert.Equal((1, 0, 0, true), ((int)look["found"]!, (int)look["drafts"]!, look["missing"]!.AsArray().Count, (bool)look["canStay"]!));
         Assert.Equal(400, (await shop.PostAsync("convert/queue-file/load", new { path, place = "folder" })).Status);
         Assert.Equal(1, (int)(await shop.PostAsync("convert/queue-file/load", new { path, place = "same" })).Body!["added"]!);
         Assert.Equal(Path.Combine(dir.Path, "a.mp4"), (string)(await shop.GetAsync("convert/jobs")).Body![0]!["output"]!);

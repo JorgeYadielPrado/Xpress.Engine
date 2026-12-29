@@ -1,3 +1,5 @@
+using Xpress.Engine.Convert.Media;
+
 namespace Xpress.Engine.Convert.Carrying;
 
 /// <summary>
@@ -14,8 +16,15 @@ internal sealed class CarriedPaths(string file)
     public CarriedVideo Pack(ConvertRequest request, string under) =>
         new(request, FromHere(request.Source), FromHere(request.Output), request.Profile.Watermark is { } mark ? FromHere(mark.Image) : null, under);
 
+    /// <param name="common">El perfil de los que no tienen uno suyo.</param>
+    public CarriedDraft Pack(Draft draft, string? common) =>
+        new(draft.Source, FromHere(draft.Source), Plain(draft.Relative), draft.Choice with { Profile = draft.Choice.Profile ?? common });
+
     /// <returns>Dónde está aquí; null si no está.</returns>
     public string? FindSource(CarriedVideo video) => Find(video.SourceFromHere, video.Request.Source);
+
+    /// <inheritdoc cref="FindSource(CarriedVideo)"/>
+    public string? FindSource(CarriedDraft draft) => Find(draft.SourceFromHere, draft.Source);
 
     /// <returns>Su marca de agua, si lleva y no está.</returns>
     public string? MissingImage(CarriedVideo video) =>
@@ -39,15 +48,30 @@ internal sealed class CarriedPaths(string file)
                 CarryPlace.Beside => Path.Combine(beside, NameOf(video.Under)),
                 _ => Inside(folder!, video.Under),
             },
-            // Un subtítulo suelto se pide por su ruta, y siempre está junto al vídeo.
-            SubtitleTracks = request.SubtitleTracks?.Select(track => track.IndexOfAny(_separators) < 0 ? track : Path.Combine(beside, NameOf(track))).ToList(),
+            SubtitleTracks = Loose(request.SubtitleTracks, beside),
             Profile = mark is null ? request.Profile : request.Profile with { Watermark = mark with { Image = Find(video.ImageFromHere, mark.Image) ?? mark.Image } },
         };
+    }
+
+    /// <summary>Uno de los que se preparaban, con las rutas de este equipo.</summary>
+    /// <param name="source">Dónde está aquí.</param>
+    public static (FoundFile File, DraftChoice Choice) Unpack(CarriedDraft draft, string source)
+    {
+        // Viene de fuera, y de ahí salen las subcarpetas de lo convertido: nada que se salga.
+        var folders = draft.Relative.Split(_separators);
+        var isPlain = !Path.IsPathRooted(draft.Relative) && folders.All(name => name is not ("" or "." or "..") && !name.Contains(':'));
+        return (new FoundFile(source, isPlain ? Path.Combine(folders) : Path.GetFileName(source), new FileInfo(source).Length),
+            draft.Choice with { SubtitleTracks = Loose(draft.Choice.SubtitleTracks, Path.GetDirectoryName(source)!) });
     }
 
     /// <summary>Dónde sale cada uno dentro de la carpeta que comparten todos, para repetir sus subcarpetas en otra.</summary>
     public static IEnumerable<string> Under(IReadOnlyList<string> outputs)
     {
+        if (outputs.Count == 0)
+        {
+            return [];
+        }
+
         var shared = Path.GetDirectoryName(outputs[0])!;
         while (outputs.Any(output => !IsInside(shared, output)))
         {
@@ -63,6 +87,10 @@ internal sealed class CarriedPaths(string file)
     }
 
     public static string NameOf(string path) => path[(path.LastIndexOfAny(_separators) + 1)..];
+
+    /// <summary>Un subtítulo suelto se pide por su ruta, y siempre está junto al vídeo.</summary>
+    private static List<string>? Loose(IReadOnlyList<string>? tracks, string beside) =>
+        tracks?.Select(track => track.IndexOfAny(_separators) < 0 ? track : Path.Combine(beside, NameOf(track))).ToList();
 
     private string? Find(string? fromHere, string full) =>
         ToHere(fromHere) is { } here && File.Exists(here) ? here
