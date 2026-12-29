@@ -174,7 +174,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
             seen = seen with { Items = once };
             if (isHere && seen is { IsOld: false, IsBusy: false })
             {
-                memory.End(reading, seen.Items);
+                TellAll(memory.End(reading, seen.Items));
             }
 
             return (isHere, seen, space);
@@ -293,7 +293,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
     public void Arrived(Item item)
     {
         Own.Add(item.Path, isThere: true);
-        memory.Put(item);
+        TellAll(memory.Put(item));
         Tell(item.Path);
     }
 
@@ -338,7 +338,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
             if (now is { } item)
             {
-                memory.Put(item);
+                TellAll(memory.Put(item));
             }
             else
             {
@@ -363,6 +363,14 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
 
     /// <summary>De una carpeta se sabe más que antes, aunque en ella no haya cambiado nada.</summary>
     public void TellChanged(string folder) => news.Tell(folder);
+
+    private void TellAll(IReadOnlyList<string> folders)
+    {
+        foreach (var folder in folders)
+        {
+            news.Tell(folder);
+        }
+    }
 
     private void Tell(string path)
     {

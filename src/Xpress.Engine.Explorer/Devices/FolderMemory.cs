@@ -182,7 +182,8 @@ internal sealed class FolderMemory(string root, int maxFolders)
     }
 
     /// <param name="items">Lo leído. Null si la carpeta no está.</param>
-    public void End(Reading reading, IReadOnlyList<Item>? items)
+    /// <returns>Las que no sabían de ella y ahora sí.</returns>
+    public IReadOnlyList<string> End(Reading reading, IReadOnlyList<Item>? items)
     {
         lock (_sync)
         {
@@ -194,7 +195,10 @@ internal sealed class FolderMemory(string root, int maxFolders)
             else if (!reading.IsOld)
             {
                 Keep(reading.Folder, items);
+                return Exists(reading.Folder);
             }
+
+            return [];
         }
     }
 
@@ -207,31 +211,47 @@ internal sealed class FolderMemory(string root, int maxFolders)
         }
     }
 
-    /// <summary>Está ahí. Si no se conocía la carpeta que lo contiene, solo se apunta que en la de más arriba hay una nueva.</summary>
-    public void Put(Item item)
+    /// <summary>Está ahí, y también las carpetas que lo llevan: la que se conocía sin ellas las gana. Contesta las que han ganado una.</summary>
+    public IReadOnlyList<string> Put(Item item)
     {
         lock (_sync)
         {
-            for (var path = item.Path; FilePath.Parent(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
+            if (FilePath.Parent(item.Path) is not { } parent || !FilePath.IsIn(root, parent))
             {
-                Touch(parent);
-                if (!_folders.TryGetValue(parent, out var folder))
-                {
-                    continue;
-                }
-
-                if (path == item.Path)
-                {
-                    folder.Put(item);
-                }
-                else if (folder.Find(path) is null)
-                {
-                    folder.Put(Item.NewFolder(path));
-                }
-
-                return;
+                return [];
             }
+
+            Touch(parent);
+            _folders.GetValueOrDefault(parent)?.Put(item);
+            return Exists(parent);
         }
+    }
+
+    /// <summary>
+    /// Esa carpeta está ahí: se apunta en las de más arriba que no la tuvieran, hasta una que ya. Que se conozca por dentro no quiere decir que se
+    /// sepa de ella fuera: puede que la mirara alguien recién creada por una copia.
+    /// </summary>
+    private List<string> Exists(string folder)
+    {
+        List<string> grown = [];
+        for (var path = folder; !Paths.Comparer.Equals(path, root) && FilePath.Parent(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
+        {
+            Touch(parent);
+            if (!_folders.TryGetValue(parent, out var above))
+            {
+                continue;
+            }
+
+            if (above.Find(path) is not null)
+            {
+                break;
+            }
+
+            above.Put(Item.NewFolder(path));
+            grown.Add(parent);
+        }
+
+        return grown;
     }
 
     /// <summary>Ya no está, ni lo de dentro.</summary>
@@ -247,6 +267,11 @@ internal sealed class FolderMemory(string root, int maxFolders)
                     folder.Remove(path);
                 }
             }
+            foreach (var reading in _reading.Where(r => FilePath.IsIn(path, r.Folder)))
+            {
+                reading.IsOld = true;   // se leía cuando aún estaba
+            }
+
             Drop(path);
         }
     }

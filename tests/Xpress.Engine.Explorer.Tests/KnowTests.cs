@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 using Xpress.Engine.Explorer.Devices;
@@ -74,6 +75,42 @@ public sealed class KnowTests
         await explorer.ListAsync(In(dir.Path, "LOSBUK~1"));
         var repaired = await explorer.ListAsync(dir.Path);
         Assert.Equal((false, true), (repaired.LooksDamaged, repaired.Entries.Any(e => e.Name == "FOUND.000")));
+    }
+
+    // Se ve la raíz de memoria y se copia algo a una carpeta que no había. Sale, también si alguien miró ya la carpeta nueva por dentro.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_new_folder_that_a_copy_makes_is_seen_from_memory(bool isLookedAt, bool isAfter)
+    {
+        using var src = new TempDir("src");
+        using var dir = new TempDir("disk");
+        dir.File("Temp 17/17x04.mp4", 10);
+        src.File("Temp 18/18x01.mp4", 1_000);
+        await using var engine = TestDisk.Engine(src, dir);
+        var target = await engine.AddTargetAsync(dir.Path);
+        var (explorer, _) = Open(engine, dir, _virtual);
+        await using var _1 = explorer;
+        var changed = new ConcurrentQueue<string>();
+        var listening = Task.Run(async () => { await foreach (var folder in explorer.ReadChangesAsync(Ct)) { changed.Enqueue(folder); } }, Ct);
+        Assert.Equal("Temp 17", await Names(explorer, dir.Path));
+
+        Directory.CreateDirectory(In(dir.Path, "Temp 18"));   // la crea el motor antes de su primer fichero
+        if (isLookedAt && !isAfter)
+        {
+            await explorer.ListAsync(In(dir.Path, "Temp 18"));
+        }
+
+        await engine.Copy([In(src.Path, "Temp 18")], [target], new CopyOptions { Structure = new Structure(StructureMode.KeepFolder) }).Completion.WaitAsync(_timeout, Ct);
+        if (isAfter)
+        {
+            await explorer.ListAsync(In(dir.Path, "Temp 18"));
+        }
+
+        Assert.Equal("Temp 17 Temp 18", await Names(explorer, dir.Path));
+        Assert.Equal("18x01.mp4", await Names(explorer, In(dir.Path, "Temp 18")));
+        Assert.True(SpinWait.SpinUntil(() => changed.Contains(dir.Path), _timeout), "quien la enseña no se entera");
     }
 
     // Con lo que se recuerda, solo se enseña lo que se sabe: el txt lo tiene que apuntar quien lo crea.
@@ -399,6 +436,16 @@ public sealed class KnowTests
         Assert.False(memory.TryLook(In(_root, "Dentro", "de"), out _));
         Assert.True(memory.TryLook(In(_root, "b"), out var none));
         Assert.Null(none);
+    }
+
+    [Fact]
+    public void A_folder_known_inside_is_known_from_outside_too()
+    {
+        var memory = new FolderMemory(_root, 10);
+        Read(memory, _root, AFile("a"));
+        Read(memory, In(_root, "Nueva"), AFile("Nueva", "1"));   // la miró alguien antes de que se supiera de ella
+        memory.Put(AFile("Nueva", "2"));
+        Assert.Equal(["a", "Nueva"], memory.Find(_root)!.Select(i => Path.GetFileName(i.Path)));
     }
 
     [Fact]

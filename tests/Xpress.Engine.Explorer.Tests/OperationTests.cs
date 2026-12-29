@@ -229,7 +229,8 @@ public sealed class OperationTests
         Assert.Equal(["mañana.txt", "Otra canción.txt"], (await explorer.ListAsync(await Listed("Música"))).Entries.Select(e => e.Name.Normalize()));
 
         var done = await explorer.Delete([await Listed("Música"), await Listed("Niño")]).Completion.WaitAsync(_timeout, Ct);
-        Assert.Equal((3, 0), (done.Files, done.Failed.Count));
+        Assert.Empty(done.Failed);
+        Assert.True(done.Files is 3 or 6, $"{done.Files}");   // macOS le pone a veces a cada uno su «._», y también se cuenta
         Assert.Empty(disk.Listed(""));
     }
 
