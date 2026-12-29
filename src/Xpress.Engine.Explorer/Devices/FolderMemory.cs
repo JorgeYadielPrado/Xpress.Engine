@@ -59,6 +59,9 @@ internal sealed class FolderMemory(string root, int maxFolders)
     {
         public string Folder => folder;
         public bool IsOld { get; set; }
+
+        /// <summary>Carpetas suyas que se sabe que están y que lo leído puede no traer: llegaron mientras.</summary>
+        public HashSet<string> Newer { get; } = new(Paths.Comparer);
     }
 
     private readonly Lock _sync = new();
@@ -182,7 +185,7 @@ internal sealed class FolderMemory(string root, int maxFolders)
     }
 
     /// <param name="items">Lo leído. Null si la carpeta no está.</param>
-    /// <returns>Las que no sabían de ella y ahora sí.</returns>
+    /// <returns>Las que han ganado una carpeta que no traían: las de más arriba, o ella misma.</returns>
     public IReadOnlyList<string> End(Reading reading, IReadOnlyList<Item>? items)
     {
         lock (_sync)
@@ -195,7 +198,7 @@ internal sealed class FolderMemory(string root, int maxFolders)
             else if (!reading.IsOld)
             {
                 Keep(reading.Folder, items);
-                return Exists(reading.Folder);
+                return [.. reading.Newer.SelectMany(Exists).Concat(Exists(reading.Folder)).Distinct(Paths.Comparer)];
             }
 
             return [];
@@ -236,7 +239,11 @@ internal sealed class FolderMemory(string root, int maxFolders)
         List<string> grown = [];
         for (var path = folder; !Paths.Comparer.Equals(path, root) && FilePath.Parent(path) is { } parent && FilePath.IsIn(root, parent); path = parent)
         {
-            Touch(parent);
+            foreach (var reading in _reading.Where(r => Paths.Comparer.Equals(r.Folder, parent)))
+            {
+                reading.Newer.Add(path);
+            }
+
             if (!_folders.TryGetValue(parent, out var above))
             {
                 continue;
@@ -286,7 +293,10 @@ internal sealed class FolderMemory(string root, int maxFolders)
                 reading.IsOld = true;
             }
 
-            return Drop(folder);
+            // Puede no conocerse ella, o faltar una de en medio, y quedar las de dentro: hay que mirarlas todas.
+            List<string> dropped = [.. _folders.Keys.Where(f => FilePath.IsIn(folder, f))];
+            dropped.ForEach(f => DropOne(f));
+            return dropped;
         }
     }
 
@@ -325,35 +335,27 @@ internal sealed class FolderMemory(string root, int maxFolders)
 
     private static bool IsPartial(Item item) => !item.IsFolder && PartNames.IsPart(item.Path);
 
-    private List<string> Drop(string path)
+    private void Drop(string path)
     {
-        List<string> dropped = [];
         if (_forgotSome)
         {
             // Puede faltar una de en medio y quedar las de dentro: hay que mirarlas todas.
-            dropped.AddRange(_folders.Keys.Where(f => FilePath.IsIn(path, f)));
-            foreach (var inside in dropped)
+            foreach (var inside in _folders.Keys.Where(f => FilePath.IsIn(path, f)).ToList())
             {
                 DropOne(inside);
             }
 
-            return dropped;
+            return;
         }
+
         var open = new Stack<string>([path]);
         while (open.TryPop(out var next))
         {
-            if (DropOne(next) is not { } folder)
-            {
-                continue;
-            }
-
-            dropped.Add(next);
-            foreach (var inside in folder.Inside.Folders)
+            foreach (var inside in DropOne(next)?.Inside.Folders ?? [])
             {
                 open.Push(inside);
             }
         }
-        return dropped;
     }
 
     private Folder? DropOne(string path)

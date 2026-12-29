@@ -448,6 +448,26 @@ public sealed class KnowTests
         Assert.Equal(["a", "Nueva"], memory.Find(_root)!.Select(i => Path.GetFileName(i.Path)));
     }
 
+    // Que llegue algo más abajo no estropea la lectura de una de arriba: se guarda, y con la carpeta nueva.
+    [Fact]
+    public void A_new_folder_below_does_not_spoil_what_is_being_read_above()
+    {
+        var memory = new FolderMemory(_root, 10);
+        var reading = memory.Begin(_root);
+        Read(memory, In(_root, "Nueva"), AFile("Nueva", "1"));
+        Assert.Equal([_root], memory.End(reading, [AFile("a")]));   // se leyó antes de que estuviera
+        Assert.Equal(["a", "Nueva"], memory.Find(_root)!.Select(i => Path.GetFileName(i.Path)));
+    }
+
+    [Fact]
+    public void Forgetting_a_disk_forgets_everything_in_it()
+    {
+        var memory = new FolderMemory(_root, 10);
+        Read(memory, In(_root, "a", "b"), AFile("a", "b", "f"));   // ni la raíz ni «a» se conocen
+        Assert.Equal([In(_root, "a", "b")], memory.Forget(_root));
+        Assert.Equal(0, memory.Count);
+    }
+
     [Fact]
     public void Past_the_limit_the_oldest_is_forgotten_but_never_the_root()
     {
