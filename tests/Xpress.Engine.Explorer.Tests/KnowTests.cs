@@ -19,11 +19,14 @@ public sealed class KnowTests
         private readonly LocalDisk _disk = new(root, editor, _ => null);
         public int Reads;
 
+        /// <summary>Contesta varias veces lo mismo, como una memoria dañada.</summary>
+        public bool Repeats { get; set; }
+
         public bool IsHere() => _disk.IsHere();
         public IReadOnlyList<Item>? List(string folder)
         {
             Interlocked.Increment(ref Reads);
-            return _disk.List(folder);
+            return _disk.List(folder) is { } items && Repeats ? [.. items, .. items, .. items] : _disk.List(folder);
         }
         public Item? Look(string path) => _disk.Look(path);
         public Stream Open(string path) => _disk.Open(path);
@@ -43,6 +46,25 @@ public sealed class KnowTests
         string.Join(' ', (await explorer.ListAsync(folder, options)).Entries.Select(e => e.Name));
 
     private static readonly DiskView _virtual = new() { FromMemory = true, Ahead = Ahead.Off };
+
+    // Cuatro carpetas «LOSBUK~1» en una memoria dañada: se abre igual, y cada nombre sale una vez.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Repeated_names_do_not_stop_a_folder_from_opening(bool fromMemory)
+    {
+        using var dir = new TempDir("disk");
+        dir.File("LOSBUK~1/a.mp3", 1_000);
+        dir.File("b.mp3", 500);
+        await using var engine = TestDisk.Engine(dir);
+        var (explorer, disk) = Open(engine, dir, fromMemory ? _virtual : null);
+        await using var _ = explorer;
+        disk.Repeats = true;
+
+        Assert.Equal("LOSBUK~1 b.mp3", await Names(explorer, dir.Path));
+        Assert.Equal("a.mp3", await Names(explorer, In(dir.Path, "LOSBUK~1")));
+        Assert.Equal(("LOSBUK~1", 1, 1_000L), (await explorer.ListAsync(dir.Path)).Entries.Select(e => (e.Name, e.Items!.Value, e.Size!.Value)).First());
+    }
 
     // Con lo que se recuerda, solo se enseña lo que se sabe: el txt lo tiene que apuntar quien lo crea.
     [Fact]

@@ -137,7 +137,21 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         (await ReadAsync(memory.Begin(folder), calls.AskPatientlyAsync(() => (true, new Glimpse(files.List(folder)), (Space?)null))).ConfigureAwait(false)).Seen.Items;
 
     /// <summary>Lo mismo sin apuntarlo: para mirar algo que otro aún está copiando.</summary>
-    public async Task<IReadOnlyList<Item>> PeekAsync(string folder) => await calls.AskPatientlyAsync(() => files.List(folder)).ConfigureAwait(false) ?? [];
+    public async Task<IReadOnlyList<Item>> PeekAsync(string folder) => Once(await calls.AskPatientlyAsync(() => files.List(folder)).ConfigureAwait(false)) ?? [];
+
+    /// <summary>
+    /// Una sola vez cada ruta. En una memoria dañada puede haber varias cosas con el mismo nombre, y en un celular también: por la ruta solo se llega a una.
+    /// </summary>
+    private static IReadOnlyList<Item>? Once(IReadOnlyList<Item>? items)
+    {
+        if (items is null)
+        {
+            return null;
+        }
+
+        var seen = new HashSet<string>(items.Count, Paths.Comparer);
+        return items.All(i => seen.Add(i.Path)) ? items : [.. items.DistinctBy(i => i.Path, Paths.Comparer)];
+    }
 
     /// <summary>Lo que tiene dentro un fichero. Hay que cerrarlo.</summary>
     /// <exception cref="IOException">El aparato no deja leer, o el fichero no se puede abrir.</exception>
@@ -150,6 +164,7 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         try
         {
             var (isHere, seen, space) = await answer.ConfigureAwait(false);
+            seen = seen with { Items = Once(seen.Items) };
             if (isHere && seen is { IsOld: false, IsBusy: false })
             {
                 memory.End(reading, seen.Items);
