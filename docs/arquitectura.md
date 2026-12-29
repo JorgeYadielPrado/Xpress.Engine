@@ -169,6 +169,9 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
   con el observador y mira solo las carpetas que cambiaron. Un disco colgado solo se para a sí mismo.
 - **Un disco que se va** se sigue buscando, marcado como no conectado, y al volver se reconoce aunque cambie de letra (nombre, formato y tamaño) y se
   lee otra vez. No se escribe nada en él.
+- **Un disco que no se deja leer lo dice** (`Reading/DiskFault`, `PlaceInfo.Problem`): a la segunda lectura seguida que falla, o al acabar una con
+  carpetas que el disco no dejó leer. Solo cuentan los errores del propio disco, no la falta de permiso ni lo que ya no está. Se quita al leerlo bien o
+  si se va. En un disco NTFS leído por su tabla no se recorren carpetas: ahí solo se sabe si falla entero.
 - **No molesta a la copia:** en cada disco se lee un solo sitio a la vez y, si se está copiando en él, va carpeta a carpeta con esperas
   (`IDiskTraffic`, que contesta el módulo de copiar).
 - **No entra** lo oculto, lo del sistema ni los enlaces a carpetas; desde un disco no se pasa a otro montado dentro.

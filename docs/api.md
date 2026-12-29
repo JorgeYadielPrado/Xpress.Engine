@@ -102,7 +102,7 @@ en el propio dispositivo, para reconocerla después o en otro equipo.
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /list?path=…` | Una carpeta, con orden y filtro; `remembered=true` da al instante lo que se recuerda |
+| `GET /list?path=…` | Una carpeta, con orden y filtro; `remembered=true` da al instante lo que se recuerda. `looksDamaged` dice que el disco parece dañado: Windows lo dice al leerlo, o en una carpeta hay nombres repetidos. Si por eso no se deja leer, el error es `DeviceDamaged` |
 | `GET /search` · `GET /flatten` · `POST /measure` | Buscar, ver todo junto, cuánto ocupa |
 | `PUT /watched` | Qué carpetas tiene abiertas la app: las que cambian llegan por el canal (`changedFolders`). Se pide antes de leerlas |
 | `POST /folders` · `POST /rename` | Crear carpeta, cambiar un nombre. En un celular ocupado espera al fichero en curso; mientras, sale marcado en la lista |
