@@ -292,7 +292,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
         }
         else if (!failed.Cancelled)
         {
-            open.Stage = Stage.Queued;
+            open.BackToQueue();
             var isSwitched = open.IsSwitched;
             open.IsSwitched = false;
             turn.Publish(new AttemptFailed(open.Info, failed.Code, failed.Detail, failed.Permanent, failed.Network, failed.Device, isSwitched));
@@ -346,7 +346,7 @@ internal sealed class TransfersFeature(TargetRegistry targets)
 
     private static void Requeue(OpenTransfer open, Turn turn)
     {
-        open.Stage = Stage.Queued;
+        open.BackToQueue();
         turn.Publish(new TransferRequeued(open.Info));
     }
 

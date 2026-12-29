@@ -113,6 +113,44 @@ public sealed class TransfersTests
         Assert.Equal(("/g/2/a", "/g"), (queued.Last().Transfer.SourcePath, queued.Last().Volume));
     }
 
+    // Su destino no contestaba, y contestó: el intento falla por lo suyo y se repite. Si luego una pausa lo corta, sigue; no «no contesta».
+    [Fact]
+    public async Task What_survives_a_hung_target_is_not_failed_by_a_later_pause()
+    {
+        var target = new TargetId(1);
+        var (queued, requeued, ended) = (new ConcurrentQueue<TransferInfo>(), new ConcurrentQueue<TransferInfo>(), new ConcurrentQueue<TransferEnded>());
+        var routes = new Routes();
+        new TransfersFeature(At("/t")).Register(routes);
+        routes.Request<Emit, bool>((e, turn) =>
+        {
+            foreach (var fact in e.Facts)
+            {
+                turn.Publish(fact);
+            }
+
+            return true;
+        });
+        routes.Observe<TransfersQueued>(f => { foreach (var q in f.Transfers) { queued.Enqueue(q.Transfer); } });
+        routes.Observe<TransferRequeued>(f => requeued.Enqueue(f.Transfer));
+        routes.Observe<TransferEnded>(ended.Enqueue);
+        routes.Effect<Xpress.Engine.Copy.Features.Pipeline.StopTransfer>(_ => { });
+        await using var rig = new Rig(routes, TimeProvider.System, (e, _) => throw e);
+
+        await rig.AskAsync(new Emit([new TargetRegistered(target, "/t", new TargetConfig()),
+            new FilesAdmitted(new JobId(1), [new PlannedFile(target, new Scanned("/d/a", 1, default, "/d"), "a", "/t/a", null)], 1, true)]));
+        await SeenAsync(queued, 1);
+        var one = Assert.Single(queued);
+        await rig.AskAsync(new Emit([new TransferStarted(one), new TargetHung(target)]));
+        rig.Post(new WriteFailed(one.Id, ReasonCode.Other, null, Cancelled: false));
+        await rig.AskAsync(new Emit([new TransferStarted(one)]));
+        rig.Post(new WriteFailed(one.Id, ReasonCode.Other, null, Cancelled: true));   // la pausa
+        await rig.AskAsync(new Emit([]));
+        await SeenAsync(requeued, 1);
+
+        Assert.Empty(ended);
+        Assert.Single(requeued);
+    }
+
     // Antes de reintentarlo se mira su origen, y mientras se cambia de disco: que en el de antes ya no esté no lo da por perdido.
     [Fact]
     public async Task What_was_looked_at_in_the_old_disk_is_looked_at_again_in_the_new_one()

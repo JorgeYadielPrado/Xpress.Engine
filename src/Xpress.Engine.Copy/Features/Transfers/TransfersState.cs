@@ -57,6 +57,16 @@ internal sealed class OpenTransfer(TransferInfo info, string relative, DateTime 
         Cut = reason;
         return true;
     }
+
+    /// <summary>Su intento acabó y vuelve a la cola: que entonces no contestara su destino ya no cuenta.</summary>
+    public void BackToQueue()
+    {
+        Stage = Stage.Queued;
+        if (Cut == CutReason.Hung)
+        {
+            Cut = CutReason.None;
+        }
+    }
 }
 
 /// <summary>
