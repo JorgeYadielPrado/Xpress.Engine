@@ -69,6 +69,18 @@ internal sealed class DeviceAliases(DeviceChoices choices, Lookalikes lookalikes
                 continue;
             }
 
+            // Se le puso mientras se hacía destino: aún no lo sabe.
+            var chosen = choices.Of(device.Info.Id);
+            if (chosen.IsAliasPending && chosen.Alias != (target.Alias ?? "") && chosen.AliasMark is { } mark && await MarkOfAsync(device) == mark)
+            {
+                var alias = chosen.Alias is "" ? null : chosen.Alias;
+                var its = engine.Target(target.Id);
+                its.SetAlias(alias);
+                its.SetLabels(DeviceLabels.Of(device with { Alias = alias }));
+                Marked(device.Info, alias);
+                continue;
+            }
+
             Marked(device.Info, target.Alias);
             if (Settled(choices.Of(device.Info.Id)) != choices.Of(device.Info.Id))
             {

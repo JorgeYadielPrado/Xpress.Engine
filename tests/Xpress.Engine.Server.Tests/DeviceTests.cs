@@ -82,8 +82,20 @@ public sealed class DeviceTests : IDisposable
 
         devices.Unplug(_disk.Path);
         devices.Plug(_usb.Path, id: "puerto", serial: "1");
-        var first = (await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == _usb.Path && one["target"] is not null))[0]!;
-        Assert.Equal(("puerto", "ANA", false), ((string)first["id"]!, (string?)first["alias"], (bool)first["canDelete"]!));
+        await NamedAsync(server, _usb.Path, "ANA");
+        var first = await OnlyAsync(server, _usb.Path);
+        Assert.Equal(("puerto", false), ((string)first["id"]!, (bool)first["canDelete"]!));
+    }
+
+    // Se le pone nombre justo mientras se hace destino: su destino no se entera entonces, pero lo acaba llevando.
+    [Fact]
+    public async Task One_named_while_it_is_attached_ends_with_its_alias()
+    {
+        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path, id: "a", serial: "1").Source);
+        await NamedAsync(server, _usb.Path, null);
+        await server.Aliases.NameAsync(server.Devices.Now[0], "ANA");
+        await MarkedAsync(_usb.Path, "ANA");
+        await NamedAsync(server, _usb.Path, "ANA");
     }
 
     [Fact]
