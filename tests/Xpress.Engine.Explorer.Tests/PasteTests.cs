@@ -173,6 +173,49 @@ public sealed class PasteTests
         }
     }
 
+    /// <summary>Dos con el mismo nombre, de dos carpetas: se pregunta, y ninguno desaparece sin haberlo elegido.</summary>
+    [Theory]
+    [InlineData(true, "KeepBoth")]
+    [InlineData(true, "Skip")]
+    [InlineData(true, "Replace")]
+    [InlineData(false, "KeepBoth")]
+    [InlineData(false, "Skip")]
+    [InlineData(false, "Replace")]
+    public async Task Two_with_the_same_name_end_as_asked_and_none_is_lost(bool sameDisk, string existing)
+    {
+        using var a = new TempDir("a");
+        using var b = new TempDir("b");
+        var other = sameDisk ? a : b;
+        Write(a, "Uno/foto.jpg", "primera");
+        Write(other, "Dos/foto.jpg", "la segunda");
+        Write(a, "Uno/Viaje/x.txt", "x primera");
+        Write(a, "Uno/Viaje/solo1.txt", "solo 1");
+        Write(other, "Dos/Viaje/x.txt", "x la segunda");
+        Write(other, "Dos/Viaje/Sub/solo2.txt", "solo 2");
+        Directory.CreateDirectory(In(a.Path, "Uno", "Viaje", "Vacía"));
+        var to = Directory.CreateDirectory(In(a.Path, "Tres")).FullName;
+        await using var engine = TestDisk.Engine(a, b);
+        await using var explorer = TestDisk.Explorer(engine);
+        string[] sources = [In(a.Path, "Uno", "foto.jpg"), In(other.Path, "Dos", "foto.jpg"), In(a.Path, "Uno", "Viaje"), In(other.Path, "Dos", "Viaje")];
+        Assert.Equal(["foto.jpg", "Viaje"], (await explorer.ClashesAsync(sources, to)).Select(c => c.There.Name));
+
+        var done = await DoneAsync(explorer.Paste(sources, to, new PasteOptions { Move = true, Existing = Enum.Parse<Existing>(existing) }));
+        Assert.Empty(done.Failed);
+        if (existing == "KeepBoth")
+        {
+            Assert.Equal(["Viaje (2)/Sub/solo2.txt", "Viaje (2)/x.txt", "Viaje/Vacía/", "Viaje/solo1.txt", "Viaje/x.txt", "foto (2).jpg", "foto.jpg"], Tree(to));
+            Assert.Equal(("primera", "la segunda"), (Text(In(to, "foto.jpg")), Text(In(to, "foto (2).jpg"))));
+            Assert.Equal(("x primera", "x la segunda"), (Text(In(to, "Viaje", "x.txt")), Text(In(to, "Viaje (2)", "x.txt"))));
+            return;
+        }
+
+        // El que no entra se queda donde estaba, entero.
+        var (stays, enters) = existing == "Skip" ? (In(other.Path, "Dos"), "primera") : (In(a.Path, "Uno"), "la segunda");
+        Assert.Equal(["Viaje/Sub/solo2.txt", "Viaje/Vacía/", "Viaje/solo1.txt", "Viaje/x.txt", "foto.jpg"], Tree(to));
+        Assert.Equal((enters, "x " + enters), (Text(In(to, "foto.jpg")), Text(In(to, "Viaje", "x.txt"))));
+        Assert.Equal(["Viaje/x.txt", "foto.jpg"], Tree(stays));
+    }
+
     [Fact]
     public async Task Moving_in_the_same_disk_copies_nothing_and_what_was_delivered_still_counts()
     {

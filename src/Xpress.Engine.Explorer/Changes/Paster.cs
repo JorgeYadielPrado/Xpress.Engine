@@ -35,8 +35,21 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
             }
 
             var here = options.Move && to.Count == 1 ? items.Where(i => devices.Of(i) == devices.Of(to[0])).ToHashSet(Paths.Comparer) : [];
-            await Task.WhenAll(MoveHereAsync([.. items.Where(here.Contains)], to[0], options, tally, cancel),
-                CopyAsync([.. items.Where(i => !here.Contains(i))], to, options, tally, cancel)).ConfigureAwait(false);
+            // De dos discos y con el mismo nombre: o los reparte un solo plan, o el segundo mira cuando el primero ya está.
+            var both = PastePlanner.Repeated(items);
+            both.IntersectWith(items.Where(i => !here.Contains(i)).Select(i => Paths.Fold(FilePath.Name(i))));
+            if (options.Existing != Existing.KeepBoth)
+            {
+                here.RemoveWhere(i => both.Contains(Paths.Fold(FilePath.Name(i))));
+            }
+
+            var moving = MoveHereAsync([.. items.Where(here.Contains)], to[0], options, tally, cancel);
+            if (both.Count > 0)
+            {
+                await moving.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+
+            await Task.WhenAll(moving, CopyAsync([.. items.Where(i => !here.Contains(i))], to, options, tally, cancel)).ConfigureAwait(false);
         })
         {
             Folders = to,
@@ -53,13 +66,14 @@ internal sealed class Paster(DeviceTable devices, CopyGuard guard, CopySender se
 
         var device = devices.Of(folder);
         var plan = await planner.PlanAsync(items, folder, options, whole: true, tally, cancel).ConfigureAwait(false);
-        if (plan.Pieces.Count == 0)
+        if (plan.Pieces.Count == 0 && plan.EmptyFolders.Count == 0)
         {
             return;
         }
 
         await using var permit = await guard.AskAsync([.. items, .. plan.Pieces.Select(p => p.To)], cancel).ConfigureAwait(false);
         await device.EnsureFolderAsync(folder).ConfigureAwait(false);
+        await CreateEmptyAsync([plan], tally, cancel).ConfigureAwait(false);
         foreach (var (item, to) in plan.Pieces)
         {
             cancel.ThrowIfCancellationRequested();
