@@ -3,23 +3,16 @@ using Xpress.Engine.Copy.Core;
 namespace Xpress.Engine.Copy.Features.Connection;
 
 /// <summary>
-/// La E/S de la conexión: mirar los destinos, vigilar uno tras un error y dejar su marca. Todo con plazo
+/// La E/S de la conexión: mirar los destinos y vigilar uno tras un error. Todo con plazo
 /// (<see cref="EngineTimings.ProbeTimeout"/>): lo colgado cuenta como «no se sabe» (o «no responde») y
 /// se sigue vigilando aparte (<see cref="ProbeKit.Abandoned"/>), que cerrar el motor no espera.
 /// </summary>
-internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan patience)
+internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
 {
-    /// <summary>
-    /// Windows no deja cambiar un fichero mientras alguien lo lee, aunque sea un instante: el antivirus, o quien mira la nota.
-    /// </summary>
-    private const int _markerTries = 5;
-    private static readonly TimeSpan _markerWait = TimeSpan.FromMilliseconds(100);
-
     public void Register(Routes routes)
     {
         routes.Effect<WatchTargets>(watch => kit.Work.Track(WatchAsync(watch.Looks)));
         routes.Effect<CheckDevice>(check => kit.Work.Track(CheckAsync(check)));
-        routes.Effect<WriteMarker>(write => kit.Work.Track(WriteMarkerAsync(write)));
         routes.Effect<CleanParts>(clean => kit.Work.Track(kit.TryAsync(() =>
         {
             foreach (var part in clean.Parts)
@@ -82,34 +75,5 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices, TimeSpan 
             await Task.Delay(kit.Timings.DeviceProbeEvery, kit.Time).ConfigureAwait(false);
         }
         kit.Inbox.Post(new DeviceChecked(check.Target, Responds: true));
-    }
-
-    private async Task WriteMarkerAsync(WriteMarker write)
-    {
-        for (var left = _markerTries; ; left--)
-        {
-            // No es mirar: se asegura en el aparato, y uno lento tarda. Sin marca no se le reconocería.
-            var (answered, written) = await kit.TryAsync(() => TryWriteMarker(write), patience).ConfigureAwait(false);
-            if (written || !answered || left == 1)
-            {
-                kit.Inbox.Post(new MarkerWritten(write, answered && written));
-                return;
-            }
-
-            await Task.Delay(_markerWait, kit.Time).ConfigureAwait(false);
-        }
-    }
-
-    private bool TryWriteMarker(WriteMarker write)
-    {
-        try
-        {
-            devices.At(write.Root).Marker.Write(write.Root, write.Session, write.Alias, write.Note);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 }

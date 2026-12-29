@@ -12,7 +12,10 @@ internal sealed record TargetCameBack(TargetId Target, string OldRoot, string Ne
 /// Si un destino puede escribir: conectado, y con su marca ya puesta (o sin marca configurada). Quien
 /// lleva las puertas de cada destino (la pausa) lo junta con lo suyo.
 /// </summary>
-internal sealed record TargetReadiness(TargetId Target, bool Online, bool Marked) : IFact;
+internal sealed record TargetReadiness(TargetId Target, bool Online, bool Marked) : IFact
+{
+    public static TargetReadiness Of(Target target) => new(target.Id, target.IsConnected, target.IsMarked);
+}
 
 /// <summary>Un intento falló en este destino: ¿sigue ahí? (una vigilancia por destino, no por fichero).</summary>
 internal sealed record DeviceInDoubt(TargetId Target) : IFact;
@@ -57,17 +60,6 @@ internal sealed record CheckDevice(TargetId Target, string Root) : IEffect;
 /// <summary>Lo que dio la vigilancia de un destino.</summary>
 internal sealed record DeviceChecked(TargetId Target, bool Responds) : ICommand;
 
-/// <summary>Dejar la marca de sesión en la raíz de un destino.</summary>
-/// <param name="Alias">El nombre que se le puso.</param>
-/// <param name="Note">La nota del cliente. Null: la que tenga.</param>
-internal sealed record WriteMarker(TargetId Target, string Root, Guid Session, string? Alias, string? Note) : IEffect;
-
-/// <summary>Se intentó dejar la marca: si quedó.</summary>
-internal sealed record MarkerWritten(WriteMarker Asked, bool Written) : ICommand;
-
-/// <summary>Cambiar la nota que un destino lleva en su marca.</summary>
-internal sealed record SetNote(TargetId Target, string Note) : ICommand;
-
 /// <summary>El propio destino dijo que ya no atiende, aunque el sistema aún lo vea.</summary>
 internal sealed record DeviceGone(TargetId Target) : IFact;
 
@@ -76,9 +68,6 @@ internal sealed record PartLeft(TargetId Target, string Part) : ICommand;
 
 /// <summary>Quitar parciales que quedaron en un destino que volvió (rutas relativas a su raíz).</summary>
 internal sealed record CleanParts(string Root, IReadOnlyList<string> Parts) : IEffect;
-
-/// <summary>La marca de sesión de un destino quedó en su dispositivo.</summary>
-internal sealed record MarkerPlaced(TargetId Target) : IFact;
 
 /// <summary>Dónde está un destino ahora; null si no está (desconectado o retirado).</summary>
 internal sealed record GetPlace(TargetId Target) : IRequest<string?>;

@@ -71,6 +71,7 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
 |---|---|
 | `Targets` | Los destinos registrados y quién es cada dispositivo |
 | `Connection` | Si cada destino está; una sonda por destino, nunca una por fichero |
+| `Marker` | La marca de sesión de cada destino, con su alias y su nota |
 | `Pause` | La pausa de cada destino, la general y las paradas de dentro |
 | `Changes` | El permiso para que otro (el explorador) toque un destino mientras se copia |
 | `Failures`, `Retry` | Qué pasa cuando un intento falla; volver a copiar lo fallido |

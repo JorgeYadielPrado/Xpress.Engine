@@ -9,6 +9,7 @@ using Xpress.Engine.Copy.Features.History;
 using Xpress.Engine.Copy.Features.Inventory;
 using Xpress.Engine.Copy.Features.Jobs;
 using Xpress.Engine.Copy.Features.KeepAwake;
+using Xpress.Engine.Copy.Features.Marker;
 using Xpress.Engine.Copy.Features.Memory;
 using Xpress.Engine.Copy.Features.Move;
 using Xpress.Engine.Copy.Features.NoRoom;
@@ -91,6 +92,7 @@ internal sealed class Composition
         var targets = new TargetRegistry();
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
+        new MarkerFeature(targets).Register(routes);   // justo detrás: quien pregunte si va a empezar ya ve que se está escribiendo
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);
@@ -142,7 +144,8 @@ internal sealed class Composition
         var probes = new ProbeKit(inbox, work, abandoned, options.Timings, time);
         new PlanningWorker(probes, scanner, options.PlanBatch, options.StallTimeout, closing.Token).Register(routes);
         new FailuresWorker(probes, devices).Register(routes);
-        new ConnectionWorker(probes, devices, options.StallTimeout).Register(routes);
+        new ConnectionWorker(probes, devices).Register(routes);
+        new MarkerWorker(probes, devices, options.StallTimeout).Register(routes);
         var finder = new SourceFinder(probes, volumes, devices, options.StallTimeout);
         new ReadersWorker(probes, finder).Register(routes);
         new AlreadyThereWorker(probes, devices, options.StallTimeout).Register(routes);
