@@ -91,8 +91,7 @@ internal sealed class FolderWalk(IFileFilter? filter, FileAttributes toSkip, Fun
         }
     }
 
-    private static bool IsIn(string folder, string path) =>
-        Paths.Comparer.Equals(folder, path) || path.StartsWith(Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar, Paths.Comparison);
+    private static bool IsIn(string folder, string path) => Paths.Comparer.Equals(folder, path) || Paths.IsUnder(folder, path);
 
     /// <summary>La misma carpeta, sin enlaces en su ruta.</summary>
     private static string Real(string path)
