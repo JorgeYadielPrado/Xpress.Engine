@@ -8,6 +8,9 @@ namespace Xpress.Engine.Convert.Saving;
 internal sealed class SavedFile<T>(string path, T empty, Func<Task<bool>>? mayWrite = null)
     where T : class
 {
+    private static readonly TimeSpan _shortest = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan _longest = TimeSpan.FromMilliseconds(640);
+
     private readonly Lock _sync = new();
     private T? _next;
     private Task _writing = Task.CompletedTask;
@@ -79,7 +82,19 @@ internal sealed class SavedFile<T>(string path, T empty, Func<Task<bool>>? mayWr
             file.Flush(flushToDisk: true);
         }
 
-        File.Move(temp, path, overwrite: true);
+        // Windows no deja cambiarlo mientras alguien lo lee, aunque sea un instante: otro equipo que lo mira, o el antivirus.
+        for (var wait = _shortest; ; wait *= 2)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && wait <= _longest)
+            {
+                await Task.Delay(wait).ConfigureAwait(false);
+            }
+        }
     }
 
     private async Task TryWriteAsync(T saved)
