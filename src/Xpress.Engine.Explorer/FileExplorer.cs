@@ -175,6 +175,9 @@ internal sealed class FileExplorer : IAsyncDisposable
     /// <exception cref="IOException">Ya hay algo con ese nombre.</exception>
     public Task<string> CreateFolderAsync(string parent, string name) => _namer.CreateFolderAsync(parent, name);
 
+    /// <summary>Deja al lado de algo un txt vacío con su nombre. Contesta su ruta. Si ya hay uno, no lo toca. En un celular no se puede.</summary>
+    public Task<string> CreateNoteAsync(string path) => _namer.CreateNoteAsync(path);
+
     /// <summary>Cambia el nombre de un fichero o una carpeta. Contesta su ruta nueva. Lo que el motor entregó ahí sigue contando.</summary>
     /// <exception cref="IOException">Ya hay algo con ese nombre, o ya no está.</exception>
     /// <exception cref="InvalidOperationException">Se está copiando, o es la carpeta de un destino.</exception>

@@ -42,6 +42,9 @@ internal interface IFileEditor
 
     public void CreateFolder(string path);
 
+    /// <summary>Crea un fichero vacío. Si ya hay uno, no lo toca.</summary>
+    public void CreateFile(string path);
+
     /// <summary>Cambia de nombre o de carpeta, dentro del aparato.</summary>
     /// <param name="replace">Si allí hay otro fichero, lo sustituye. Sin esto, falla.</param>
     public void Move(Item from, string to, bool replace);

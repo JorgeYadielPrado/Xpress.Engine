@@ -59,6 +59,7 @@ public sealed class ExplorerTests : IDisposable
         Assert.True(Directory.Exists(folder));
         file = (string)(await server.PostAsync("copy/explorer/rename", new { path = file, name = "b.txt" })).Body!["path"]!;
         Assert.Equal("b.txt", Path.GetFileName(file));
+        Assert.True(File.Exists((string)(await server.PostAsync("copy/explorer/notes", new { path = folder })).Body!["path"]!));
 
         _other.File("b.txt", 9);
         var clash = Assert.Single((await server.PostAsync("copy/explorer/paste/preview", new { paths = new[] { file }, folder = _other.Path })).Body!.AsArray())!;

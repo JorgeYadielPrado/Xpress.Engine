@@ -5,7 +5,7 @@ using Xpress.Engine.Explorer.Devices;
 namespace Xpress.Engine.Explorer.Changes;
 
 /// <summary>
-/// Crear una carpeta y cambiar un nombre. Es un momento: no espera el turno del disco, se hace mientras borra o copia. Un aparato que hace una sola
+/// Crear una carpeta o un txt y cambiar un nombre. Es un momento: no espera el turno del disco, se hace mientras borra o copia. Un aparato que hace una sola
 /// cosa a la vez lo hace al acabar el fichero que sube, antes del siguiente; mientras, los paneles ya lo enseñan.
 /// </summary>
 internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guard)
@@ -39,6 +39,25 @@ internal sealed class Namer(DeviceTable devices, CopyView copies, CopyGuard guar
         await FreeAsync(device, path).ConfigureAwait(false);
         await device.CreateFolderAsync(path).ConfigureAwait(false);
         return path;
+    }
+
+    /// <summary>Un txt vacío al lado de algo, con su nombre. Eso puede no estar ya.</summary>
+    public async Task<string> CreateNoteAsync(string path)
+    {
+        path = FilePath.Full(path);
+        Requested.NotWholeDisk(devices, path);
+        var device = devices.Of(path);
+        if (device.Traits.OneThingAtATime)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), TextKey.CannotWrite);
+        }
+
+        await ConnectedAsync(device).ConfigureAwait(false);
+        // El punto de una carpeta es parte de su nombre: «Vol. 1» no pierde nada.
+        var isFolder = await device.CheckAsync(path).ConfigureAwait(false) is { IsFolder: true };
+        var note = FilePath.Join(FilePath.Parent(path)!, (isFolder ? FilePath.Name(path) : Path.GetFileNameWithoutExtension(path)) + ".txt");
+        await device.CreateFileAsync(note).ConfigureAwait(false);
+        return note;
     }
 
     public async Task<string> RenameAsync(string path, string name)

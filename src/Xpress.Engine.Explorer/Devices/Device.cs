@@ -171,6 +171,16 @@ internal sealed class Device(string root, IFileDevice files, DeviceCalls calls, 
         Arrived(Item.NewFolder(path));
     }
 
+    /// <summary>Un fichero vacío. Si ya había uno se queda como está, y también se apunta: puede que no se supiera de él.</summary>
+    public async Task CreateFileAsync(string path)
+    {
+        await EditAsync(e => e.CreateFile(path)).ConfigureAwait(false);
+        if (await CheckAsync(path).ConfigureAwait(false) is { } item)
+        {
+            Arrived(item);
+        }
+    }
+
     /// <summary>Que esté, con las de arriba que falten. Si ya está, nada.</summary>
     public async Task EnsureFolderAsync(string path)
     {

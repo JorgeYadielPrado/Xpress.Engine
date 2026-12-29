@@ -33,6 +33,8 @@ internal sealed class PhoneDevice(string root, MtpTargetDriver driver) : IFileDe
 
     public void CreateFolder(string path) => driver.CreateFolder(Inside(path));
 
+    public void CreateFile(string path) => throw new NotSupportedException();
+
     public void Move(Item from, string to, bool replace) => driver.Move(Inside(from.Path), Inside(to));
 
     public void Delete(Item item) => driver.Delete(Inside(item.Path));

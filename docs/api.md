@@ -106,6 +106,7 @@ en el propio dispositivo, para reconocerla después o en otro equipo.
 | `GET /search` · `GET /flatten` · `POST /measure` | Buscar, ver todo junto, cuánto ocupa |
 | `PUT /watched` | Qué carpetas tiene abiertas la app: las que cambian llegan por el canal (`changedFolders`). Se pide antes de leerlas |
 | `POST /folders` · `POST /rename` | Crear carpeta, cambiar un nombre. En un celular ocupado espera al fichero en curso; mientras, sale marcado en la lista |
+| `POST /notes` | Un txt vacío al lado de algo, con su nombre; si ya hay uno, no lo toca |
 | `POST /skip` | Unas carpetas pasan a saltarse en todos los de su tipo, o vuelven |
 | `POST /delete` · `/paste` · `/learn` | Operaciones. De un celular se puede pegar en cualquier otro sitio, pero no mover. Con `apart`, `/paste` copia sin que sea trabajo del destino: ni en su lista, ni en sus cuentas, ni en su historial. `now`, ya (lo que se copiaba espera en su byte y sigue); `afterWork`, cuando no le quede nada |
 | `POST /open` | Abrir un fichero o una carpeta en este equipo, o enseñarlo en su carpeta |

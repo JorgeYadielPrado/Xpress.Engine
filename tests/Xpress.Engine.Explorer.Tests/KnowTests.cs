@@ -44,6 +44,31 @@ public sealed class KnowTests
 
     private static readonly DiskView _virtual = new() { FromMemory = true, Ahead = Ahead.Off };
 
+    // Con lo que se recuerda, solo se enseña lo que se sabe: el txt lo tiene que apuntar quien lo crea.
+    [Fact]
+    public async Task A_note_shows_at_once_and_never_touches_one_that_was_there()
+    {
+        using var dir = new TempDir("disk");
+        dir.File("Show/e1.mkv", 10);
+        dir.File("Show/e2.mkv", 10);
+        dir.File("Show/Vol. 1/x.bin", 10);
+        await using var engine = TestDisk.Engine(dir);
+        var (explorer, disk) = Open(engine, dir, _virtual);
+        await using var _ = explorer;
+        var show = In(dir.Path, "Show");
+        Assert.Equal("Vol. 1 e1.mkv e2.mkv", await Names(explorer, show));
+        var other = dir.File("Show/e2.txt", 7);   // de otro programa: aún no se sabe
+        var reads = disk.Reads;
+
+        Assert.Equal(In(show, "e1.txt"), await explorer.CreateNoteAsync(In(show, "e1.mkv")));
+        await explorer.CreateNoteAsync(In(show, "e2.mkv"));
+        await explorer.CreateNoteAsync(In(show, "Vol. 1"));
+        await explorer.CreateNoteAsync(In(show, "e0.mkv"));   // el que se acaba de borrar
+
+        Assert.Equal("Vol. 1 e0.txt e1.mkv e1.txt e2.mkv e2.txt Vol. 1.txt", await Names(explorer, show));
+        Assert.Equal((reads, 7L), (disk.Reads, new FileInfo(other).Length));
+    }
+
     [Fact]
     public async Task What_was_learned_shows_its_size_before_entering_and_enters_without_reading()
     {

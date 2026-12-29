@@ -10,6 +10,14 @@ internal sealed class LocalEditor(string root, IDeviceTree tree) : IFileEditor
 
     public void CreateFolder(string path) => Directory.CreateDirectory(path);
 
+    public void CreateFile(string path)
+    {
+        if (!Path.Exists(path))
+        {
+            new FileStream(path, FileMode.CreateNew).Dispose();
+        }
+    }
+
     public void Move(Item from, string to, bool replace)
     {
         if (from.IsFolder)

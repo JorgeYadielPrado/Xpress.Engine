@@ -241,6 +241,14 @@ export interface CreateFolderResponse {
   path: string;
 }
 
+export interface CreateNoteRequest {
+  path: string;
+}
+
+export interface CreateNoteResponse {
+  path: string;
+}
+
 export interface DaySummary {
   day: string;
   files: number;
@@ -1068,6 +1076,12 @@ export interface ResultOfCopyStarted {
 export interface ResultOfCreateFolderResponse {
   ok: boolean;
   data?: CreateFolderResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfCreateNoteResponse {
+  ok: boolean;
+  data?: CreateNoteResponse | null;
   error?: Error | null;
 }
 

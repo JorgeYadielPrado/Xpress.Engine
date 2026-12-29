@@ -43,6 +43,12 @@ internal static class TestDisk
             disk.CreateFolder(path);
         }
 
+        public void CreateFile(string path)
+        {
+            MustBeTemporary(path);
+            disk.CreateFile(path);
+        }
+
         public void Move(Item from, string to, bool replace)
         {
             MustBeTemporary(from.Path);
