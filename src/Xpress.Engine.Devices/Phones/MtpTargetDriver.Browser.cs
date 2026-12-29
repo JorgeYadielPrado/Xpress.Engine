@@ -189,7 +189,7 @@ internal sealed partial class MtpTargetDriver
         {
             try
             { lease.Run(s => s.Delete(entry.Id)); }   // con lo de dentro (DeleteWithRecursion)
-            catch (Exception e) when (entry.IsFolder && IsDeviceError(e) && !MtpPhone.IsBusy(e))
+            catch (Exception e) when (entry.IsFolder && IsDeviceError(e) && !PhoneErrors.IsBusy(e))
             {
                 // Hay teléfonos que no borran una carpeta con cosas dentro: se vacía y se vuelve a probar.
             }

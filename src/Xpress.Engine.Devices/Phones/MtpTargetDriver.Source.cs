@@ -86,8 +86,8 @@ internal sealed partial class MtpTargetDriver
         {
             return operation();
         }
-        catch (Exception e) when (MtpPhone.IsBusy(e)) { throw Busy(e); }
-        catch (Exception e) when (MtpPhone.IsUnreachable(e)) { throw Gone(e); }
+        catch (Exception e) when (PhoneErrors.IsBusy(e)) { throw Busy(e); }
+        catch (Exception e) when (PhoneErrors.IsUnreachable(e)) { throw Gone(e); }
         catch (Exception e) when (e is COMException or InvalidOperationException) { throw new IOException(e.Message, e); }
     }
 

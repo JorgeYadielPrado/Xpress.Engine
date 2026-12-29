@@ -119,12 +119,12 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree, IDri
             lease.Copying(write.Path);
             return new Part(lease, upload, write, folder, folderPath, name, ProbeWait);
         }
-        catch (Exception e) when (MtpPhone.IsBusy(e))
+        catch (Exception e) when (PhoneErrors.IsBusy(e))
         {
             lease.Dispose();
             throw Busy(e);
         }
-        catch (Exception e) when (MtpPhone.IsUnreachable(e))
+        catch (Exception e) when (PhoneErrors.IsUnreachable(e))
         {
             lease.Dispose();
             throw Gone(e);
@@ -307,8 +307,8 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree, IDri
                 {
                     lease.Once(_ => upload.Write(piece.Span));
                 }
-                catch (Exception e) when (MtpPhone.IsBusy(e)) { throw Busy(e); }
-                catch (Exception e) when (MtpPhone.IsUnreachable(e)) { throw Gone(e); }
+                catch (Exception e) when (PhoneErrors.IsBusy(e)) { throw Busy(e); }
+                catch (Exception e) when (PhoneErrors.IsUnreachable(e)) { throw Gone(e); }
             }
             _written += data.Length;
             return ValueTask.CompletedTask;
@@ -350,11 +350,11 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree, IDri
                 lease.Forget(folder);
                 return ValueTask.CompletedTask;
             }
-            catch (Exception e) when (MtpPhone.IsBusy(e))
+            catch (Exception e) when (PhoneErrors.IsBusy(e))
             {
                 throw Busy(e);
             }
-            catch (Exception e) when (MtpPhone.IsUnreachable(e))
+            catch (Exception e) when (PhoneErrors.IsUnreachable(e))
             {
                 throw Gone(e);
             }

@@ -38,33 +38,14 @@ internal sealed class MtpPhone(IMtpConnector connector)
     private long _hungUntilTicks;
     private volatile bool _gone;
 
-    // Solo con el candado: ids de carpetas por ruta y lo que hay en cada carpeta ya mirada.
-    private readonly Dictionary<string, string> _folders = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Dictionary<string, MtpEntry>> _listings = new(StringComparer.Ordinal);
-    // Solo con el candado: la ruta («almacenamiento/ruta») de cada carpeta cuyo id se conoce.
-    private readonly Dictionary<string, string> _pathOf = new(StringComparer.Ordinal);
-
-    // Con _sync (hoja), sin el candado del teléfono: lo último que se vio en cada carpeta, por ruta.
-    // Sobrevive a Drop: es lo que enseña el explorador mientras el teléfono está ocupado.
-    private readonly Dictionary<string, Seen> _seen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PhoneFolders _folders = new();
     private volatile string? _copying;
-
-    /// <summary>Lo que se vio en una carpeta y cuándo.</summary>
-    internal sealed record Seen(IReadOnlyList<MtpEntry> Entries, DateTime AtUtc);
 
     /// <summary>El fichero que se está copiando ahora, a él o desde él (su ruta dentro del almacenamiento), o null.</summary>
     public string? Copying => _copying;
 
-    /// <summary>Lo último que se vio en esa carpeta (ruta con «/», «» la raíz), o null si nunca se miró.</summary>
-    public Seen? SeenAt(string storageId, string path)
-    {
-        lock (_sync)
-        {
-            return _seen.TryGetValue(Key(storageId, path), out var seen) ? seen : null;
-        }
-    }
-
-    private static string Key(string storageId, string path) => storageId + "/" + path;
+    /// <inheritdoc cref="PhoneFolders.SeenAt"/>
+    public PhoneFolders.Seen? SeenAt(string storageId, string path) => _folders.SeenAt(storageId, path);
 
     /// <summary>Lo que puede tardar una operación antes de darla por colgada. Por defecto, 60 s.</summary>
     public TimeSpan Watchdog { get; init; } = TimeSpan.FromSeconds(60);
@@ -160,17 +141,6 @@ internal sealed class MtpPhone(IMtpConnector connector)
         return new Lease(this, pnpId) { Patience = patience };
     }
 
-    /// <summary>«Ocupado» de WPD (ERROR_BUSY, 0x800700AA): otro está usando el teléfono ahora.</summary>
-    internal static bool IsBusy(Exception e) => e.HResult == unchecked((int)0x800700AA) || e.InnerException is { } inner && IsBusy(inner);
-
-    /// <summary>
-    /// El teléfono dejó de atender aunque Windows aún lo enumere (se está desconectando o reconectando):
-    /// ERROR_DEVICE_UNREACHABLE (0x80070141), ERROR_GEN_FAILURE (0x8007001F),
-    /// ERROR_DEVICE_NOT_CONNECTED (0x8007048F) o ERROR_NOT_READY (0x80070015). No es un fallo del fichero.
-    /// </summary>
-    internal static bool IsUnreachable(Exception e) => e.HResult is unchecked((int)0x80070141) or unchecked((int)0x8007001F)
-        or unchecked((int)0x8007048F) or unchecked((int)0x80070015) || e.InnerException is { } inner && IsUnreachable(inner);
-
     /// <summary>
     /// No atiende: durante <see cref="HungPause"/> se da por que no está, como al colgarse. Así el motor lo
     /// ve desconectado y no reabre una sesión que vuelve a fallar en cada intento.
@@ -238,7 +208,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                 {
                     return Once(operation);
                 }
-                catch (Exception e) when (IsBusy(e) && (until is { } limit ? DateTime.UtcNow < limit : attempt < _busyAttempts))
+                catch (Exception e) when (PhoneErrors.IsBusy(e) && (until is { } limit ? DateTime.UtcNow < limit : attempt < _busyAttempts))
                 {
                     var pause = _busyPause * attempt;
                     Thread.Sleep(pause < _longestBusyPause ? pause : _longestBusyPause);
@@ -263,7 +233,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
             {
                 return operation(session, () => watch.Change(_phone.Watchdog, Timeout.InfiniteTimeSpan));
             }
-            catch (Exception e) when (IsBusy(e))
+            catch (Exception e) when (PhoneErrors.IsBusy(e))
             {
                 throw;   // ocupado no es un fallo de la conexión: se queda abierta
             }
@@ -277,7 +247,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
             catch (Exception e)
             {
                 _phone.Drop();
-                if (IsUnreachable(e))
+                if (PhoneErrors.IsUnreachable(e))
                 {
                     _phone.OnUnreachable();
                 }
@@ -292,87 +262,21 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
         public void Once(Action<IMtpSession> operation) => Once(s => { operation(s); return true; });
 
-        /// <summary>Lo que hay en una carpeta, por nombre (de la caché si ya se miró).</summary>
-        public Dictionary<string, MtpEntry> List(string folderId)
-        {
-            if (_phone._listings.TryGetValue(folderId, out var known))
-            {
-                return known;
-            }
-
-            var entries = Run((s, beat) => s.Children(folderId, beat));
-            var byName = new Dictionary<string, MtpEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in entries)
-            {
-                byName.TryAdd(entry.Name, entry);
-            }
-
-            _phone._listings[folderId] = byName;
-            if (_phone._pathOf.TryGetValue(folderId, out var key))
-            {
-                lock (_phone._sync)
-                {
-                    _phone._seen[key] = new Seen([.. byName.Values], DateTime.UtcNow);
-                }
-            }
-
-            return byName;
-        }
+        /// <summary>Lo que hay en una carpeta, por nombre (de lo recordado si ya se miró).</summary>
+        public Dictionary<string, MtpEntry> List(string folderId) =>
+            _phone._folders.Listing(folderId) ?? _phone._folders.Listed(folderId, Run((s, beat) => s.Children(folderId, beat)));
 
         /// <summary>Se empieza a copiar ese fichero, a él o desde él (o null: ya no se copia nada).</summary>
         public void Copying(string? path) => _phone._copying = path;
 
-        /// <summary>
-        /// Una carpeta se renombró o se borró: se olvidan su id, los de dentro y lo que se vio en ellas.
-        /// </summary>
-        public void ForgetTree(string storageId, string path)
-        {
-            var key = Key(storageId, path);
-            bool Under(string k) => k.Equals(key, StringComparison.OrdinalIgnoreCase) || k.StartsWith(key + "/", StringComparison.OrdinalIgnoreCase);
-            foreach (var k in _phone._folders.Keys.Where(Under).ToList())
-            {
-                var id = _phone._folders[k];
-                _phone._folders.Remove(k);
-                _phone._listings.Remove(id);
-                _phone._pathOf.Remove(id);
-            }
-            lock (_phone._sync)
-            {
-                foreach (var k in _phone._seen.Keys.Where(Under).ToList())
-                {
-                    _phone._seen.Remove(k);
-                }
-            }
-        }
+        /// <inheritdoc cref="PhoneFolders.ForgetTree"/>
+        public void ForgetTree(string storageId, string path) => _phone._folders.ForgetTree(storageId, path);
 
-        /// <summary>
-        /// Se creó <paramref name="entry"/> en esa carpeta: se apunta en lo ya visto, sin volver a leer
-        /// la carpeta entera del teléfono (con miles de fotos, eso tarda).
-        /// </summary>
-        public void Added(string parentId, MtpEntry entry)
-        {
-            if (_phone._listings.TryGetValue(parentId, out var known))
-            {
-                known[entry.Name] = entry;
-                if (_phone._pathOf.TryGetValue(parentId, out var parentKey))
-                {
-                    lock (_phone._sync)
-                    {
-                        _phone._seen[parentKey] = new Seen([.. known.Values], DateTime.UtcNow);
-                    }
-                }
-            }
-            if (entry.IsFolder && _phone._pathOf.TryGetValue(parentId, out var key))
-            {
-                var path = (key.EndsWith('/') ? key : key + "/") + entry.Name;   // la raíz es «almacenamiento/»
-                _phone._folders[path] = entry.Id;
-                _phone._pathOf[entry.Id] = path;
-                _phone._listings.TryAdd(entry.Id, new(StringComparer.OrdinalIgnoreCase));   // recién creada: vacía
-            }
-        }
+        /// <inheritdoc cref="PhoneFolders.Added"/>
+        public void Added(string parentId, MtpEntry entry) => _phone._folders.Added(parentId, entry);
 
-        /// <summary>La carpeta ya cambió (se subió, borró o renombró algo): se volverá a mirar.</summary>
-        public void Forget(string folderId) => _phone._listings.Remove(folderId);
+        /// <inheritdoc cref="PhoneFolders.Forget"/>
+        public void Forget(string folderId) => _phone._folders.Forget(folderId);
 
         /// <summary>
         /// El id de una carpeta (ruta relativa con «/», vacía para la raíz del almacenamiento), o null si
@@ -380,16 +284,15 @@ internal sealed class MtpPhone(IMtpConnector connector)
         /// </summary>
         public string? Folder(string storageId, string path, bool create)
         {
-            _phone._pathOf.TryAdd(storageId, Key(storageId, ""));
+            _phone._folders.Knows(storageId, "", storageId);
             if (path.Length == 0)
             {
                 return storageId;
             }
 
-            var key = storageId + "/" + path;
-            if (_phone._folders.TryGetValue(key, out var cached))
+            if (_phone._folders.IdOf(storageId, path) is { } known)
             {
-                return cached;
+                return known;
             }
 
             var current = storageId;
@@ -397,8 +300,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
             foreach (var part in path.Split('/'))
             {
                 walked = walked.Length == 0 ? part : walked + "/" + part;
-                var walkedKey = storageId + "/" + walked;
-                if (_phone._folders.TryGetValue(walkedKey, out var id))
+                if (_phone._folders.IdOf(storageId, walked) is { } id)
                 {
                     current = id;
                     continue;
@@ -423,8 +325,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
                     id = Run(s => s.CreateFolder(parent, part));
                     Forget(parent);
                 }
-                _phone._folders[walkedKey] = id;
-                _phone._pathOf[id] = walkedKey;
+                _phone._folders.Knows(storageId, walked, id);
                 current = id;
             }
             return current;
@@ -531,9 +432,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
             _session = null;
         }
         _pnpId = null;
-        _folders.Clear();
-        _listings.Clear();
-        _pathOf.Clear();   // lo visto (_seen) se queda: es la caché del explorador
+        _folders.ForgetIds();
         if (session is null)
         {
             return;
