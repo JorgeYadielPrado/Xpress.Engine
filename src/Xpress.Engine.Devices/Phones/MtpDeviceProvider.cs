@@ -381,7 +381,8 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                 TotalBytes: storage.Capacity,
                 FreeBytes: Math.Clamp(storage.Free, 0, storage.Capacity),
                 Model: model.Length == 0 ? null : model,
-                Identity: DeviceIdentity.Of(("mtp-serial", serial), ("storage", storageKey), ("pnp", pnpId))));
+                Identity: DeviceIdentity.Of(("mtp-serial", serial), ("storage", storageKey), ("pnp", pnpId),
+                    (DeviceIdentity.Unique, IsOwn(serial) ? $"{serial}|{storageKey}" : null))));
         }
         return result;
     }
@@ -402,6 +403,13 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
 
         return result;
     }
+
+    /// <summary>
+    /// Ese número de serie es de un solo celular. Algunos muy baratos traen el de fábrica sin cambiar («0123456789ABCDEF»,
+    /// «00000000»), igual en todos: con ese no se puede asegurar cuál es.
+    /// </summary>
+    private static bool IsOwn(string? serial) =>
+        serial is { Length: >= 6 } && serial.Distinct().Count() > 3 && !"0123456789ABCDEF0123456789ABCDEF".Contains(serial, StringComparison.OrdinalIgnoreCase);
 
     private static string StorageKey(WpdStorage storage) => Clean(storage.PersistentId) ?? storage.ObjectId;
 

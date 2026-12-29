@@ -45,6 +45,22 @@ public sealed class MtpDeviceProviderTests
         Assert.DoesNotContain(" · ", sd.Label);
     }
 
+    // Con su propio número de serie es él en cualquier puerto; con uno de fábrica, igual en todos, no se puede asegurar.
+    [Theory]
+    [InlineData("6EECC92C01313A87984B462435DE971D", true)]
+    [InlineData("R58N123ABCD", true)]
+    [InlineData("0123456789ABCDEF", false)]
+    [InlineData("000000000000", false)]
+    [InlineData(null, false)]
+    public void A_phone_is_known_for_sure_only_by_a_serial_of_its_own(string? serial, bool isSure)
+    {
+        DeviceIdentity At(string pnp) =>
+            Assert.Single(MtpDeviceProvider.Describe(pnp, Phone(serial, "Spark", new WpdStorage("s1", "{a}", "Interno", null, 10 * _gb, 5 * _gb)))).Identity;
+
+        Assert.Equal(isSure, At("puerto-1").IsSurely(At("puerto-2")));
+        Assert.Equal(isSure, At("puerto-1").Matches(At("puerto-2")));
+    }
+
     [Fact]
     public void A_usb_stick_that_windows_also_shows_as_a_portable_device_is_never_read_as_a_phone()
     {
@@ -199,7 +215,7 @@ public sealed class MtpDeviceProviderTests
         Assert.Single(provider.List());
     }
 
-    private static WpdDevice Phone(string serial, string name, params WpdStorage[] storages) =>
+    private static WpdDevice Phone(string? serial, string name, params WpdStorage[] storages) =>
         new("MTP: 1.00", serial, "samsung", "SM-G991B", name, storages);
 
     private sealed class FakeWpd : IWpd

@@ -192,6 +192,11 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
     {
         var old = target.Device.Root;
         target.ComeBack(root);
+        if (how is ReconnectHow.Identity or ReconnectHow.Path)
+        {
+            target.Mark.Outdated();   // se le reconoció sin su marca: se le vuelve a poner
+        }
+
         turn.Publish(new TargetCameBack(target.Id, old, root, how));
         // Los parciales que no se pudieron quitar cuando se fue: se quitan ahora, en su raíz de ahora.
         if (target.Watch.Leftovers.Count > 0)

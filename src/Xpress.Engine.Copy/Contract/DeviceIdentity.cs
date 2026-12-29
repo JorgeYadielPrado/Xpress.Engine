@@ -8,6 +8,12 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 internal sealed class DeviceIdentity
 {
+    /// <summary>
+    /// La clave de un dato que solo tiene ese aparato, el mismo siempre y en cualquier puerto (el número de serie de un celular, con su
+    /// almacén). Quien la da asegura que no hay otro igual: si no trae marca, basta con ella, sin buscar ficheros suyos.
+    /// </summary>
+    public const string Unique = "unique";
+
     /// <summary>Sin datos: nunca coincide con otra.</summary>
     public static DeviceIdentity Empty { get; } = new([]);
 
@@ -26,12 +32,24 @@ internal sealed class DeviceIdentity
 
     public bool IsEmpty => Values.Count == 0;
 
+    /// <summary>Trae un dato que solo tiene él.</summary>
+    public bool IsUnique => Values.ContainsKey(Unique);
+
+    /// <summary>Es ese aparato, con certeza.</summary>
+    public bool IsSurely(DeviceIdentity other) =>
+        Values.TryGetValue(Unique, out var mine) && other.Values.TryGetValue(Unique, out var theirs) && string.Equals(mine, theirs, StringComparison.Ordinal);
+
     /// <summary>
     /// El mismo dispositivo según sus datos: al menos una clave en común y <b>todas</b> las comunes iguales.
-    /// Dos memorias con el mismo número de serie y distinto <c>VolumeSerial</c> no coinciden.
+    /// Dos memorias con el mismo número de serie y distinto <c>VolumeSerial</c> no coinciden. Si los dos traen <see cref="Unique"/>, decide ella sola.
     /// </summary>
     public bool Matches(DeviceIdentity other)
     {
+        if (IsUnique && other.IsUnique)
+        {
+            return IsSurely(other);
+        }
+
         var common = 0;
         foreach (var (key, value) in Values)
         {

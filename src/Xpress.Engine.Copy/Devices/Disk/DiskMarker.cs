@@ -118,14 +118,32 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
         }
     }
 
+    /// <summary>
+    /// Si el fichero está. Lanza si el aparato no contesta (se va, está volviendo): <see cref="File.Exists"/> diría que no está, y un
+    /// disco con su marca pasaría por otro.
+    /// </summary>
+    private static bool IsThere(string path)
+    {
+        try
+        {
+            File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+    }
+
     public MarkerSeen Look(string root)
     {
         try
         {
             var path = PathIn(root);
-            if (!File.Exists(path))
+            if (!IsThere(path))
             {
-                return new(true, null);
+                // Desmontado, lo que falta es la raíz: no se sabe si la tiene.
+                return new(Directory.Exists(root), null);
             }
 
             var lines = TextIn(path).ReplaceLineEndings("\n").Split('\n').Take(_own).ToList();

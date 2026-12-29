@@ -167,7 +167,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree, IDri
 
     /// <summary>
     /// La marca, o false si el teléfono está pero no dejó leerla (ocupado por Windows u otro programa,
-    /// sin respuesta): no es lo mismo que no tenerla. Sin teléfono o sin la raíz, no hay marca (true, null).
+    /// sin respuesta, recién colgado) o ya no está: no es lo mismo que no tenerla.
     /// </summary>
     public bool TryReadMarker(out Guid? marker)
     {
@@ -175,7 +175,7 @@ internal sealed partial class MtpTargetDriver : ITargetDriver, IDriverTree, IDri
         var where = _locate();
         if (where is null || !RootExists())
         {
-            return true;
+            return false;   // decir que no la tiene lo daría por otro al volver
         }
 
         try

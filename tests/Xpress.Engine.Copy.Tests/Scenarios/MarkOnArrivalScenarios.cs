@@ -61,6 +61,15 @@ public sealed class MarkOnArrivalScenarios : IDisposable
         finally { Directory.Delete(letter); }
     }
 
+    // Se va, o aún está volviendo: decir que no tiene marca lo haría pasar por otro.
+    [Fact]
+    public void One_that_does_not_answer_does_not_say_it_has_no_mark()
+    {
+        Assert.Equal(new MarkerSeen(true, null), Disks.At(_usb.Path).Marker.Look(_usb.Path));
+        var gone = Path.Combine(_usb.Path, "fuera");
+        Assert.Equal(new MarkerSeen(false, null), Disks.At(gone).Marker.Look(gone));
+    }
+
     // Un disco clonado trae la marca del otro: ni es él ni se llama como él.
     [Fact]
     public async Task A_copied_mark_gives_neither_the_target_nor_the_alias()

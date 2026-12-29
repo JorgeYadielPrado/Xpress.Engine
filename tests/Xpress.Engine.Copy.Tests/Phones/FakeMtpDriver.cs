@@ -238,17 +238,21 @@ internal sealed class FakeMtpDriver : ITargetDriver, IDriverSource
     /// <summary>Ocupado por otro programa (Windows recién conectado, 0x800700AA): no deja leer la marca.</summary>
     public volatile bool MarkerBusy;
 
+    /// <summary>Le borran la marca.</summary>
+    public void LoseMarker()
+    {
+        lock (_sync)
+        {
+            _objects.Remove(Paths.SessionMarker);
+        }
+    }
+
     public bool TryReadMarker(out Guid? marker)
     {
         marker = null;
-        if (RootExists() && MarkerBusy)
+        if (!RootExists() || MarkerBusy)
         {
             return false;
-        }
-
-        if (!RootExists())
-        {
-            return true;
         }
 
         lock (_sync)

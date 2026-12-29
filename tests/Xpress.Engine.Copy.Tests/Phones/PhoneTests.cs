@@ -160,6 +160,33 @@ public sealed class PhoneTests
         Ok(show, phone);
     }
 
+    // Se suelta antes del primer fichero y vuelve por otro puerto, sin marca: sigue en su fila con lo que le faltaba.
+    [Fact]
+    public async Task One_that_left_with_nothing_copied_comes_back_as_the_same_target()
+    {
+        using var src = new TempDir("src");
+        var show = Show(src, 4, 600_000);
+        var phone = Phone();
+        await using var engine = NewEngine();
+        var target = await engine.AddTargetAsync(phone, Small, At("port-1"));
+        _ = Once(phone, 0, 0, phone.Unplug);
+        var job = engine.Copy([show], [target]);
+        await UntilAsync(async () => !await target.IsConnectedAsync(), "desconectado");
+        Assert.DoesNotContain(phone.Files.Keys, k => !k.EndsWith(".xpart", StringComparison.Ordinal));
+
+        phone.LoseMarker();
+        phone.Plug();
+        Assert.Equal(target, await engine.AddTargetAsync(new OtherConnection(phone), Small, At("port-2")));
+
+        Assert.Equal(4, (await job.Ends()).Completed);
+        Assert.Single(await engine.TargetsAsync());
+        Assert.True(phone.HasMarker, "su marca se le vuelve a poner");
+        await UntilAsync(() => !HasPartials(phone.Files), "sin parciales");
+        Ok(show, phone);
+
+        static DeviceData At(string port) => new() { Identity = DeviceIdentity.Of((DeviceIdentity.Unique, "C541A071|SID-10001"), ("pnp", port)) };
+    }
+
     [Fact]
     public async Task A_marker_that_cannot_be_read_does_not_disconnect_it()
     {

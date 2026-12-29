@@ -105,6 +105,41 @@ public sealed class TargetDoorTests
         Assert.Null(Decide([], "/usb", session, valid: false).Adopt);
     }
 
+    private static DeviceIdentity Phone(string unique, string port) => DeviceIdentity.Of((DeviceIdentity.Unique, unique), ("pnp", port));
+
+    // Un celular que se fue sin nada copiado y vuelve por otro puerto: no hay ficheros que lo prueben, pero su número de serie basta.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void One_with_data_only_it_has_comes_back_without_files_nor_its_marker(bool markerEver)
+    {
+        var a = Entry("mtp://A/int", connected: false, markerEver, identity: Phone("A|int", "port-1"));
+        var back = Decide(new() { [_a] = a }, "mtp://A/int", identity: Phone("A|int", "port-2"));
+        Assert.Equal(new Registration(Arrival.Back, _a, ReconnectHow.Identity), back);
+        Assert.Equal(Arrival.New, Decide(new() { [_a] = a }, "mtp://A/sd", identity: Phone("A|sd", "port-1")).Arrival);
+    }
+
+    [Fact]
+    public void Its_marker_rules_over_data_only_it_has()
+    {
+        var a = Entry("mtp://A/int", connected: false, markerEver: true, identity: Phone("A|int", "port-1"));
+        var b = Entry("mtp://B/int", connected: false, markerEver: true, identity: Phone("B|int", "port-1"));
+        var targets = new Dictionary<TargetId, Target> { [_a] = a, [_b] = b };
+        Assert.Equal(new Registration(Arrival.Back, _b, ReconnectHow.Marker), Decide(targets, "mtp://A/int", b.Session, Phone("A|int", "port-1")));
+        Assert.Equal(Arrival.New, Decide(targets, "mtp://A/int", Guid.NewGuid(), Phone("A|int", "port-1")).Arrival);
+    }
+
+    [Fact]
+    public void One_with_data_only_it_has_stays_when_its_marker_is_deleted()
+    {
+        var a = Entry("mtp://A/int", connected: true, markerEver: true, identity: Phone("A|int", "port-1"));
+        a.Mark.Missing = TargetDoor.MissingMarkerLimit;
+        Assert.Equal(new Registration(Arrival.Same, _a), Decide(new() { [_a] = a }, "mtp://A/int", identity: Phone("A|int", "port-2")));
+        Assert.Equal(Verdict.Keep, TargetDoor.Judge(a, There(null)));
+        Assert.Equal(Verdict.Disconnect, TargetDoor.Judge(a, There(Guid.NewGuid())));
+        Assert.Equal(Verdict.Disconnect, TargetDoor.Judge(a, _gone));
+    }
+
     // ───────── los que ya están ─────────
 
     private static readonly Guid _session = Guid.NewGuid();

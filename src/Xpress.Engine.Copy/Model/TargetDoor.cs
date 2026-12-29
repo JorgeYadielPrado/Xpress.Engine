@@ -67,7 +67,8 @@ internal enum Verdict
 /// <summary>
 /// La puerta: la única que reconoce un aparato, al llegar uno y al volver a mirar los que ya están. Pura. La marca que
 /// lleva escrita manda: es ese destino, con certeza. Sin marca, solo destinos desconectados que nunca la tuvieron, por
-/// sus datos y con ficheros suyos presentes; si son varios, no se adivina. Ante la duda, no es él.
+/// sus datos y con ficheros suyos presentes; si son varios, no se adivina. Ante la duda, no es él. Uno sin marca con un
+/// dato que solo tiene él (<see cref="DeviceIdentity.Unique"/>) no deja duda.
 /// </summary>
 internal static class TargetDoor
 {
@@ -108,7 +109,14 @@ internal static class TargetDoor
             }
         }
 
-        // 3. Sin marca: por identidad y ficheros presentes, solo desconectados que nunca la tuvieron, o que la traen estropeada.
+        // 3. Sin marca, un dato que solo tiene él: es ese, aunque se fuera sin nada copiado. Si hubiera dos, el que tiene trabajo.
+        var sure = targets.Where(t => marker is null && !t.Value.IsConnected && t.Value.Device.Data.Identity.IsSurely(identity)).OrderBy(t => t.Value.Work.IsEmpty).FirstOrDefault();
+        if (sure.Value is not null)
+        {
+            return new(Arrival.Back, sure.Key, ReconnectHow.Identity, displaced);
+        }
+
+        // 4. Sin marca: por identidad y ficheros presentes, solo desconectados que nunca la tuvieron, o que la traen estropeada.
         List<TargetId> candidates = marker is null && !identity.IsEmpty
             ? [.. device.Evidenced.Where(id => targets.TryGetValue(id, out var t) && IsCandidate(t, identity, device.Damaged))]
             : [];
@@ -117,7 +125,7 @@ internal static class TargetDoor
             return new(Arrival.Back, candidates[0], ReconnectHow.Identity, displaced);
         }
 
-        // 4. Nuevo. Con la marca válida de una sesión que este motor no tiene, sigue con ella.
+        // 5. Nuevo. Con la marca válida de una sesión que este motor no tiene, sigue con ella.
         var twin = owner.Value is not null ? owner.Key
             : identity.IsEmpty ? (TargetId?)null
             : targets.Where(t => t.Value.IsConnected && t.Key != displaced && t.Value.Device.Data.Identity.Matches(identity)).Select(t => (TargetId?)t.Key).FirstOrDefault();
@@ -138,6 +146,11 @@ internal static class TargetDoor
     /// </summary>
     private static bool IsSameDevice(Target existing, Guid? marker, DeviceIdentity identity)
     {
+        if (marker is null && existing.Device.Data.Identity.IsSurely(identity))
+        {
+            return true;
+        }
+
         if (existing.Marked is not null || (marker is not null && existing.Mark.WasEver))
         {
             return marker is { } its && existing.IsKnownBy(its);
@@ -179,7 +192,8 @@ internal static class TargetDoor
                 return Verdict.Disconnect;   // otro dispositivo en su ruta
             }
 
-            return target.Mark.Missing >= MissingMarkerLimit ? Verdict.Disconnect : Verdict.Keep;
+            // Uno que no puede ser otro sigue siendo él aunque le borren la marca.
+            return !target.Device.Data.Identity.IsUnique && target.Mark.Missing >= MissingMarkerLimit ? Verdict.Disconnect : Verdict.Keep;
         }
         if (seen.Root == RootAnswer.Gone || !seen.MarkerRead)
         {

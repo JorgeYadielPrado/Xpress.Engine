@@ -204,10 +204,30 @@ public sealed class MtpTargetDriverTests
         phone.Unplug();
         provider.Refresh();
         Assert.False(driver.RootExists());
-        Assert.True(driver.TryReadMarker(out var marker) && marker is null);
+        Assert.False(driver.TryReadMarker(out _), "no está: su marca no se sabe");
         Assert.False(driver.DeletePart("Show/e0.bin.xpart"));
         Assert.Null(driver.FreeSpace());
         Assert.Equal(ReasonCode.TargetDisconnected, Assert.Throws<ReasonException>(() => driver.Stat(["a"])).Code);
+    }
+
+    // Recién colgado se da por ausente un rato, aunque siga en la lista: decir entonces que no tiene marca lo haría pasar por otro celular.
+    [Fact]
+    public async Task A_phone_that_just_hung_does_not_say_it_has_no_marker()
+    {
+        var phone = new FakeMtpPhone();
+        var provider = new MtpDeviceProvider(phone, phone) { Watchdog = TimeSpan.FromMilliseconds(100) };
+        provider.Refresh();
+        var driver = provider.DriverFor(FakeMtpPhone.Root)!;
+        var session = Guid.NewGuid();
+        driver.WriteMarker(session);
+        Assert.True(driver.TryReadMarker(out var marker) && marker == session);
+
+        phone.Hang();
+        await Assert.ThrowsAnyAsync<Exception>(() => PutAsync(driver, "Show/e0.bin", 2_000));
+
+        Assert.Single(provider.List());
+        Assert.False(driver.RootExists());
+        Assert.False(driver.TryReadMarker(out _));
     }
 
     [Fact]
