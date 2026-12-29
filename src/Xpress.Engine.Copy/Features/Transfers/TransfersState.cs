@@ -1,7 +1,63 @@
 namespace Xpress.Engine.Copy.Features.Transfers;
 
-/// <summary>Una transferencia abierta (en cola o en curso). Las terminadas no se guardan.</summary>
-internal sealed record OpenTransfer(TransferInfo Info, string Relative, DateTime LastWriteUtc = default, string? Volume = null);
+/// <summary>Por dónde va una transferencia abierta.</summary>
+internal enum Stage
+{
+    /// <summary>En cola, a la espera de su reintento o de que se quite su parcial.</summary>
+    Queued,
+
+    /// <summary>Se está copiando.</summary>
+    Running,
+
+    /// <summary>En la cola, con su parcial a medias.</summary>
+    Kept,
+}
+
+/// <summary>Por qué se corta una transferencia, de menos a más: si hay varias razones, manda la última.</summary>
+internal enum CutReason
+{
+    None,
+
+    /// <summary>Su destino no contesta: falla en cuanto se corte.</summary>
+    Hung,
+
+    /// <summary>Otro fichero ocupa su ruta: termina como sustituida.</summary>
+    Replaced,
+
+    /// <summary>La cancelaron: termina como cancelada, falle o no mientras tanto.</summary>
+    Cancelled,
+}
+
+/// <summary>Una transferencia abierta (en cola o en curso), con todo lo que se sabe de ella. Las terminadas no se guardan.</summary>
+internal sealed class OpenTransfer(TransferInfo info, string relative, DateTime lastWriteUtc, string? volume)
+{
+    public TransferInfo Info { get; set; } = info;
+    public string Relative { get; } = relative;
+    public DateTime LastWriteUtc { get; set; } = lastWriteUtc;
+    public string? Volume { get; set; } = volume;
+    public Stage Stage { get; set; }
+
+    /// <summary>Por qué se corta. Termina cuando su escritura conteste.</summary>
+    public CutReason Cut { get; private set; }
+
+    /// <summary>Se lee de un disco que se cambió por otro: si falla, se intenta del nuevo.</summary>
+    public bool IsSwitched { get; set; }
+
+    public bool IsRunning => Stage == Stage.Running;
+    public bool IsCancelled => Cut == CutReason.Cancelled;
+
+    /// <summary>Se corta por esa razón. Falso si ya se cortaba por esa o por otra que manda más.</summary>
+    public bool CutFor(CutReason reason)
+    {
+        if (Cut >= reason)
+        {
+            return false;
+        }
+
+        Cut = reason;
+        return true;
+    }
+}
 
 /// <summary>
 /// Las transferencias abiertas. Qué ruta de un destino es de cuál lo lleva el destino (<see cref="TargetWork"/>).
@@ -12,26 +68,8 @@ internal sealed class TransfersState
 
     public Dictionary<TransferId, OpenTransfer> Open { get; } = [];
 
-    /// <summary>Sustituidos mientras se copiaban: terminan como tales cuando su escritura conteste.</summary>
-    public HashSet<TransferId> Replaced { get; } = [];
-
     /// <summary>Lo que espera, sin estar en cola, a que se corte el que ocupa su ruta (por el id de ese).</summary>
     public Dictionary<TransferId, QueuedTransfer> Parked { get; } = [];
-
-    /// <summary>Las que se están copiando (las demás esperan en una cola).</summary>
-    public HashSet<TransferId> Running { get; } = [];
-
-    /// <summary>Esperan en la cola con su parcial a medias (<see cref="WritePaused"/>).</summary>
-    public HashSet<TransferId> Kept { get; } = [];
-
-    /// <summary>Canceladas mientras se copiaban: terminan como canceladas cuando su escritura conteste.</summary>
-    public HashSet<TransferId> Cancelling { get; } = [];
-
-    /// <summary>Su destino no contesta: fallan en cuanto se corten.</summary>
-    public HashSet<TransferId> Hanging { get; } = [];
-
-    /// <summary>Se están leyendo de un disco que se cambió por otro: si fallan, se intentan del nuevo.</summary>
-    public HashSet<TransferId> Switched { get; } = [];
 
     /// <summary>Tiradas canceladas: lo que aún se planifique de ellas nace cancelado.</summary>
     public HashSet<JobId> CancelledJobs { get; } = [];
