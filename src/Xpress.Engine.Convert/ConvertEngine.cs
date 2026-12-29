@@ -1,20 +1,24 @@
+using Xpress.Engine.Convert.Drafts;
 using Xpress.Engine.Convert.Jobs;
 using Xpress.Engine.Convert.Media;
 using Xpress.Engine.Convert.Planning;
 using Xpress.Engine.Convert.Previews;
+using Xpress.Engine.Convert.Saving;
 using Xpress.Engine.Convert.Tools;
 
 namespace Xpress.Engine.Convert;
 
 /// <summary>
 /// La fachada del motor de convertir: monta las piezas y le pasa a cada una lo suyo. No decide nada; lo que es de los trabajos se le pide a
-/// su cola (<see cref="Queue"/>).
+/// su cola (<see cref="Queue"/>) y lo que se prepara, a su lista (<see cref="Drafts"/>).
 /// </summary>
 internal sealed class ConvertEngine : IAsyncDisposable
 {
     private readonly ToolsSurvey _tools;
     private readonly Analyzer _analyzer;
     private readonly PreviewMaker _previews;
+    private readonly DraftReader _reader;
+    private readonly SavedFile<SavedDrafts> _drafts;
 
     public ConvertEngine(ConvertOptions options) : this(options, new ProcessTools(options)) { }
 
@@ -27,11 +31,21 @@ internal sealed class ConvertEngine : IAsyncDisposable
         _tools = new ToolsSurvey(tools, hardware);
         _analyzer = new Analyzer(reader);
         _previews = new PreviewMaker(tools, reader, workFolder);
-        Queue = new JobQueue(new JobRunner(tools, reader, hardware, new OutputCheck(reader), workFolder), new JobStore(options.Folder), options.Time);
+        Queue = new JobQueue(new JobRunner(tools, reader, hardware, new OutputCheck(reader), workFolder), Saved("queue.json", SavedQueue.Empty), options.Time);
         Queue.Start();
+        _reader = new DraftReader(_analyzer, tools, () => Queue.Settings.Readers, options.Time);
+        _drafts = Saved("drafts.json", SavedDrafts.Empty);
+        Drafts = new DraftList(_drafts, _reader.Ask);
+        _reader.Start(Drafts);
+
+        SavedFile<T> Saved<T>(string name, T empty)
+            where T : class => new(Path.Combine(options.Folder, name), empty);
     }
 
     public JobQueue Queue { get; }
+
+    /// <summary>Lo que se prepara para convertir.</summary>
+    public DraftList Drafts { get; }
 
     /// <summary>Los formatos que salen y qué admite cada uno, el de serie primero.</summary>
     public static IReadOnlyList<FormatInfo> Formats => FormatRules.All;
@@ -43,9 +57,10 @@ internal sealed class ConvertEngine : IAsyncDisposable
     /// <summary>Con qué cuenta este equipo. La primera vez prueba las tarjetas, y tarda un momento.</summary>
     public Task<ToolsInfo> LookAtToolsAsync(CancellationToken cancel = default) => _tools.LookAsync(cancel);
 
-    /// <summary>Qué hay en un fichero y, con lo que se quiere hacer, qué pistas irán, cuánto ocupará y si se puede.</summary>
-    /// <param name="request">Su salida no se mira.</param>
-    public Task<Analysis> AnalyzeAsync(ConvertRequest request, CancellationToken cancel) => _analyzer.AnalyzeAsync(request, cancel);
+    /// <summary>Qué hay en unos ficheros y, con lo que se quiere hacer, qué pistas irán, cuánto ocuparán y si se puede. En el mismo orden.</summary>
+    /// <param name="requests">Su salida no se mira.</param>
+    public Task<IReadOnlyList<Analysis>> AnalyzeAsync(IReadOnlyList<ConvertRequest> requests, CancellationToken cancel) =>
+        _analyzer.AnalyzeAsync(requests, Queue.Settings.Readers, cancel);
 
     /// <summary>Un fotograma en JPEG, tal como quedará, con la marca y la letra de los subtítulos.</summary>
     /// <param name="second">En qué momento; null, hacia el principio, pasada la entrada.</param>
@@ -53,5 +68,10 @@ internal sealed class ConvertEngine : IAsyncDisposable
     public Task<Preview> PreviewAsync(string source, ConvertProfile profile, double? second, string? sample, CancellationToken cancel) =>
         _previews.MakeAsync(source, profile, second, sample, cancel);
 
-    public ValueTask DisposeAsync() => Queue.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _reader.DisposeAsync().ConfigureAwait(false);
+        await _drafts.FlushAsync().ConfigureAwait(false);
+        await Queue.DisposeAsync().ConfigureAwait(false);
+    }
 }

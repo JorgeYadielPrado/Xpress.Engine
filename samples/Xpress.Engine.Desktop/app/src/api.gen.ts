@@ -9,6 +9,16 @@ export interface AcceleratedCodec {
 
 export type Acceleration = 'off' | 'auto' | 'nvidia' | 'intel' | 'amd' | 'apple';
 
+export interface AddDraftsRequest {
+  paths: string[];
+  folders?: string[] | null;
+}
+
+export interface AddDraftsResponse {
+  count: number;
+  isCut: boolean;
+}
+
 export interface AddFavoriteRequest {
   paths?: string[] | null;
   device?: string | null;
@@ -69,19 +79,15 @@ export interface AddTargetResponse {
 
 export type Ahead = 'off' | 'root' | 'two' | 'full';
 
-export interface AnalyzeFileRequest {
+export interface AnalyzeFilesItem {
   source: string;
-  profile: ConvertProfile;
-  audioTracks?: string[] | null;
-  subtitleTracks?: string[] | null;
+  state: DraftState;
+  look: Look;
 }
 
-export interface AnalyzeFileResponse {
-  media: MediaFile | null;
-  estimate: SizeEstimate | null;
-  audioTracks: string[];
-  subtitleTracks: string[];
-  problem: Problem | null;
+export interface AnalyzeFilesRequest {
+  sources: string[];
+  profile: DraftProfile;
 }
 
 export type Apart = 'no' | 'now' | 'afterWork';
@@ -140,6 +146,10 @@ export interface CheckRenamesRequest {
 
 export type ChecksumKind = 'sha256' | 'md5' | 'sha1' | 'sha512';
 
+export interface ChooseForDraftsRequest {
+  choices: Record<string, DraftChoice>;
+}
+
 export interface ClearNoRoomResponse {
   removed: number;
 }
@@ -177,6 +187,7 @@ export interface ConvertSettings {
   parallel?: number;
   isPaused?: boolean;
   threads?: number;
+  readers?: number;
 }
 
 export interface CopyFavoriteRequest {
@@ -322,6 +333,27 @@ export interface DiskViewSettings {
   skip?: string[];
   hideSkipped?: boolean;
 }
+
+export interface DraftChoice {
+  profile?: string | null;
+  audioTracks?: string[] | null;
+  subtitleTracks?: string[] | null;
+  isForced?: boolean;
+  notes?: string | null;
+}
+
+export interface DraftProfile {
+  profile: ConvertProfile;
+  largestBytes?: number | null;
+  leastSaving?: number | null;
+}
+
+export interface DraftProfiles {
+  common: string | null;
+  all: Record<string, DraftProfile>;
+}
+
+export type DraftState = 'reading' | 'good' | 'tooBig' | 'littleSaving' | 'impossible';
 
 export type Effort = 'fast' | 'balanced' | 'best';
 
@@ -624,6 +656,14 @@ export interface ListWorkItem {
   source: string | null;
 }
 
+export interface Look {
+  media: MediaFile | null;
+  estimate: SizeEstimate | null;
+  audioTracks: string[];
+  subtitleTracks: string[];
+  problem: Problem | null;
+}
+
 export interface Lookalike {
   id: string;
   alias: string;
@@ -834,6 +874,17 @@ export interface Problem {
   detail: string | null;
 }
 
+export interface PutBackDraftsFile {
+  source: string;
+  relative: string;
+  length: number;
+  choice: DraftChoice;
+}
+
+export interface PutBackDraftsRequest {
+  files: PutBackDraftsFile[];
+}
+
 export interface ReadDeviceNoteResponse {
   session: string | null;
   at: string | null;
@@ -869,6 +920,10 @@ export interface ReconnectTargetRequest {
 export interface RefreshTargetResponse {
   files: number;
   bytes: number;
+}
+
+export interface RemoveDraftsRequest {
+  sources: string[];
 }
 
 export interface RemoveHelperResponse {
@@ -921,6 +976,12 @@ export interface Result {
   error?: Error | null;
 }
 
+export interface ResultOfAddDraftsResponse {
+  ok: boolean;
+  data?: AddDraftsResponse | null;
+  error?: Error | null;
+}
+
 export interface ResultOfAddHelperResponse {
   ok: boolean;
   data?: AddHelperResponse | null;
@@ -930,12 +991,6 @@ export interface ResultOfAddHelperResponse {
 export interface ResultOfAddTargetResponse {
   ok: boolean;
   data?: AddTargetResponse | null;
-  error?: Error | null;
-}
-
-export interface ResultOfAnalyzeFileResponse {
-  ok: boolean;
-  data?: AnalyzeFileResponse | null;
   error?: Error | null;
 }
 
@@ -1068,6 +1123,12 @@ export interface ResultOfListMemoryPresetsResponse {
 export interface ResultOfListOfAddJobsItem {
   ok: boolean;
   data?: AddJobsItem[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfAnalyzeFilesItem {
+  ok: boolean;
+  data?: AnalyzeFilesItem[] | null;
   error?: Error | null;
 }
 
@@ -1618,6 +1679,23 @@ export interface VideoTrack {
   frameRate: number;
   kbps: number | null;
   isHdr: boolean;
+}
+
+export interface WatchDraftsItem {
+  source: string;
+  relative: string;
+  length: number;
+  choice: DraftChoice;
+  state: DraftState;
+  isReady: boolean;
+  look: Look | null;
+}
+
+export interface WatchDraftsResponse {
+  isAll: boolean;
+  common: string | null;
+  drafts: WatchDraftsItem[];
+  gone: string[];
 }
 
 export interface WatchFoldersRequest {

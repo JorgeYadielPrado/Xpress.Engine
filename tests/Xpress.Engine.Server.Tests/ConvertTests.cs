@@ -41,13 +41,47 @@ public sealed class ConvertTests
         Assert.False((bool)(await server.GetAsync("convert/tools")).Body!["isReady"]!);
         var found = (await server.PostAsync("convert/files", new { paths = new[] { Path.Combine(dir.Path, "Serie") } })).Body!["files"]!.AsArray();
         Assert.Equal(Path.Combine("Serie", "T1", "a.mkv"), (string)Assert.Single(found)!["relative"]!);
-        Assert.Equal("toolsMissing", (string)(await server.PostAsync("convert/analyze", new { source, profile = _mp4 })).Body!["problem"]!["code"]!);
+        Assert.Equal("toolsMissing", (string)(await server.PostAsync("convert/analyze", new { sources = new[] { source }, profile = new { profile = _mp4 } })).Body![0]!["look"]!["problem"]!["code"]!);
         Assert.Equal(409, (await server.PostAsync("convert/preview", new { source, profile = _mp4 })).Status);
 
         var id = await AddAsync(server, source, Path.Combine(dir.Path, "a.mp4"));
         var job = await WaitAsync(server, id, "failed");
         Assert.Equal("toolsMissing", (string)job["problem"]!["code"]!);
         Assert.NotEqual("ToolsMissing", (string)job["problem"]!["message"]!);
+    }
+
+    [Fact]
+    public async Task What_is_being_prepared_is_told_by_its_channel()
+    {
+        await using var server = await TestServer.StartAsync();
+        using var dir = new TempDir("videos");
+        var (a, b) = (dir.File("Serie/a.mkv", 10), dir.File("Serie/b.mkv", 10));
+        await using var live = server.WatchAsync(TestContext.Current.CancellationToken, "convert/drafts/live").GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        Assert.True(await live.MoveNextAsync());
+        Assert.True((bool)live.Current["isAll"]!);
+        Assert.Empty(live.Current["drafts"]!.AsArray());
+
+        Assert.Equal(200, (await server.PutAsync("convert/drafts/profiles", new { common = "tv", all = new { tv = new { profile = _mp4, leastSaving = 10 } } })).Status);
+        var added = (await server.PostAsync("convert/drafts", new { paths = new[] { Path.Combine(dir.Path, "Serie") } })).Body!;
+        Assert.Equal((2, false), ((int)added["count"]!, (bool)added["isCut"]!));
+        await UntilAsync(news => news["drafts"]!.AsArray().Count == 2);
+        Assert.Equal(("tv", "reading", false), ((string)live.Current["common"]!, (string)live.Current["drafts"]![0]!["state"]!, (bool)live.Current["drafts"]![0]!["isReady"]!));
+
+        await server.PutAsync("convert/drafts/choices", new { choices = new Dictionary<string, object> { [a] = new { isForced = true, notes = "mío" } } });
+        await UntilAsync(news => news["drafts"]!.AsArray() is [{ } only] && (string)only["source"]! == a && (bool)only["isReady"]! && (string)only["choice"]!["notes"]! == "mío");
+        await server.PostAsync("convert/drafts/remove", new { sources = new[] { b } });
+        await UntilAsync(news => news["gone"]!.AsArray() is [{ } gone] && (string)gone! == b);
+        Assert.Equal(400, (await server.PutAsync("convert/drafts/profiles", new { all = new { Bad = new { profile = new { format = "mp4", video = new { quality = 900 } } } } })).Status);
+        Assert.Equal(400, (await server.PostAsync("convert/drafts/back", new { files = new[] { new { source = "a.mkv", relative = "a.mkv", length = 1, choice = new { } } } })).Status);
+
+        async Task UntilAsync(Func<JsonNode, bool> isIt)
+        {
+            do
+            {
+                Assert.True(await live.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+            }
+            while (!isIt(live.Current));
+        }
     }
 
     [Fact]
@@ -133,7 +167,7 @@ public sealed class ConvertTests
     public async Task A_wrong_value_says_which_one(string body, string field)
     {
         await using var server = await TestServer.StartAsync();
-        var (status, error) = await server.PostTextAsync("convert/analyze", OperatingSystem.IsWindows() ? body.Replace("/x/", "C:/x/") : body, "application/json");
+        var (status, error) = await server.PostTextAsync("convert/preview", OperatingSystem.IsWindows() ? body.Replace("/x/", "C:/x/") : body, "application/json");
         Assert.Equal((400, "InvalidRequest"), (status, (string)error!["code"]!));
         Assert.True(error["fields"]!.AsObject().ContainsKey(field));
     }
@@ -151,7 +185,7 @@ public sealed class ConvertTests
         }
 
         await using var server = await TestServer.StartAsync(tools: tools);
-        var seen = (await server.PostAsync("convert/analyze", new { source, profile = _mp4 })).Body!;
+        var seen = (await server.PostAsync("convert/analyze", new { sources = new[] { source }, profile = new { profile = _mp4 } })).Body![0]!["look"]!;
         Assert.Equal((320, "1"), ((int)seen["media"]!["video"]!["width"]!, (string)seen["audioTracks"]![0]!));
         Assert.True((long)seen["estimate"]!["bytes"]! > 0);
         Assert.StartsWith("data:image/jpeg;base64,", (string)(await server.PostAsync("convert/preview", new { source, profile = _mp4, sample = "Hola" })).Body!["image"]!);

@@ -86,9 +86,9 @@ internal sealed class TestServer : IAsyncDisposable
     public async Task<int> AddTargetAsync(string path) => (int)(await PostAsync("copy/targets", new { path })).Body!["id"]!;
 
     /// <summary>El canal en vivo: cada aviso, según llega.</summary>
-    public async IAsyncEnumerable<JsonNode> WatchAsync([EnumeratorCancellation] CancellationToken cancel = default)
+    public async IAsyncEnumerable<JsonNode> WatchAsync([EnumeratorCancellation] CancellationToken cancel = default, string channel = "copy/live")
     {
-        await using var stream = await _http.GetStreamAsync("copy/live", cancel);
+        await using var stream = await _http.GetStreamAsync(channel, cancel);
         await foreach (var item in SseParser.Create(stream).EnumerateAsync(cancel))
         {
             yield return JsonNode.Parse(item.Data)!;

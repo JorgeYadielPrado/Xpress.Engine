@@ -5,18 +5,18 @@
     "version": "v1"
   },
   "paths": {
-    "/v1/convert/analyze": {
+    "/v1/convert/drafts": {
       "post": {
         "tags": [
-          "Convert/Files"
+          "Convert/Drafts"
         ],
-        "summary": "What is inside a file and what it would become with a profile: tracks, size, and whether it can be done.",
-        "operationId": "analyzeFile",
+        "summary": "Adds what can be converted from some paths to the list being prepared, and answers before looking inside; the channel tells what is found.",
+        "operationId": "addDrafts",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnalyzeFileRequest"
+                "$ref": "#/components/schemas/AddDraftsRequest"
               }
             }
           },
@@ -28,7 +28,217 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultOfAnalyzeFileResponse"
+                  "$ref": "#/components/schemas/ResultOfAddDraftsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/drafts/profiles": {
+      "put": {
+        "tags": [
+          "Convert/Drafts"
+        ],
+        "summary": "The profiles used while preparing, by name, and which one is used by the files without their own.",
+        "operationId": "changeDraftProfiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftProfiles"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/drafts/choices": {
+      "put": {
+        "tags": [
+          "Convert/Drafts"
+        ],
+        "summary": "Changes what is chosen for some of the files being prepared: profile, tracks, and whether to convert them anyway.",
+        "operationId": "chooseForDrafts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseForDraftsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/drafts/back": {
+      "post": {
+        "tags": [
+          "Convert/Drafts"
+        ],
+        "summary": "Puts files back on the list being prepared, with what had been chosen for each one.",
+        "operationId": "putBackDrafts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBackDraftsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/drafts/remove": {
+      "post": {
+        "tags": [
+          "Convert/Drafts"
+        ],
+        "summary": "Takes files off the list being prepared; the files themselves are not touched.",
+        "operationId": "removeDrafts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveDraftsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/drafts/live": {
+      "get": {
+        "tags": [
+          "Convert/Drafts"
+        ],
+        "summary": "A channel that stays open with the files being prepared: the whole list first, then only what changes.",
+        "operationId": "watchDrafts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WatchDraftsResponse"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/analyze": {
+      "post": {
+        "tags": [
+          "Convert/Files"
+        ],
+        "summary": "What is inside some files and what they would become with a profile: tracks, size, and whether it can be done and is worth it.",
+        "operationId": "analyzeFiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeFilesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfAnalyzeFilesItem"
                 }
               }
             }
@@ -5677,6 +5887,45 @@
         ],
         "default": "auto"
       },
+      "AddDraftsRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "folders": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AddDraftsResponse": {
+        "required": [
+          "count",
+          "isCut"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isCut": {
+            "type": "boolean"
+          }
+        }
+      },
       "AddFavoriteRequest": {
         "type": "object",
         "properties": {
@@ -5903,90 +6152,40 @@
           "full"
         ]
       },
-      "AnalyzeFileRequest": {
+      "AnalyzeFilesItem": {
         "required": [
           "source",
-          "profile"
+          "state",
+          "look"
         ],
         "type": "object",
         "properties": {
           "source": {
             "type": "string"
           },
-          "profile": {
-            "$ref": "#/components/schemas/ConvertProfile"
+          "state": {
+            "$ref": "#/components/schemas/DraftState"
           },
-          "audioTracks": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "subtitleTracks": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
+          "look": {
+            "$ref": "#/components/schemas/Look"
           }
         }
       },
-      "AnalyzeFileResponse": {
+      "AnalyzeFilesRequest": {
         "required": [
-          "media",
-          "estimate",
-          "audioTracks",
-          "subtitleTracks",
-          "problem"
+          "sources",
+          "profile"
         ],
         "type": "object",
         "properties": {
-          "media": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/MediaFile"
-              }
-            ]
-          },
-          "estimate": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SizeEstimate"
-              }
-            ]
-          },
-          "audioTracks": {
+          "sources": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "subtitleTracks": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "problem": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Problem"
-              }
-            ]
+          "profile": {
+            "$ref": "#/components/schemas/DraftProfile"
           }
         }
       },
@@ -6211,6 +6410,20 @@
         ],
         "default": "sha256"
       },
+      "ChooseForDraftsRequest": {
+        "required": [
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "choices": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DraftChoice"
+            }
+          }
+        }
+      },
       "ClearNoRoomResponse": {
         "required": [
           "removed"
@@ -6379,6 +6592,11 @@
             "type": "integer",
             "format": "int32",
             "default": 1
+          },
+          "readers": {
+            "type": "integer",
+            "format": "int32",
+            "default": 2
           }
         }
       },
@@ -6989,6 +7207,100 @@
             "type": "boolean"
           }
         }
+      },
+      "DraftChoice": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "audioTracks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "subtitleTracks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "isForced": {
+            "type": "boolean",
+            "default": false
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DraftProfile": {
+        "required": [
+          "profile"
+        ],
+        "type": "object",
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/ConvertProfile"
+          },
+          "largestBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "leastSaving": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DraftProfiles": {
+        "required": [
+          "common",
+          "all"
+        ],
+        "type": "object",
+        "properties": {
+          "common": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "all": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DraftProfile"
+            }
+          }
+        }
+      },
+      "DraftState": {
+        "enum": [
+          "reading",
+          "good",
+          "tooBig",
+          "littleSaving",
+          "impossible"
+        ]
       },
       "Effort": {
         "enum": [
@@ -8299,6 +8611,60 @@
           }
         }
       },
+      "Look": {
+        "required": [
+          "media",
+          "estimate",
+          "audioTracks",
+          "subtitleTracks",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "media": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MediaFile"
+              }
+            ]
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SizeEstimate"
+              }
+            ]
+          },
+          "audioTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subtitleTracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Problem"
+              }
+            ]
+          }
+        }
+      },
       "Lookalike": {
         "required": [
           "id",
@@ -9159,6 +9525,44 @@
           }
         }
       },
+      "PutBackDraftsFile": {
+        "required": [
+          "source",
+          "relative",
+          "length",
+          "choice"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "relative": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/DraftChoice"
+          }
+        }
+      },
+      "PutBackDraftsRequest": {
+        "required": [
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PutBackDraftsFile"
+            }
+          }
+        }
+      },
       "ReadDeviceNoteResponse": {
         "required": [
           "session",
@@ -9354,6 +9758,20 @@
           }
         }
       },
+      "RemoveDraftsRequest": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "RemoveHelperResponse": {
         "required": [
           "removed"
@@ -9527,6 +9945,37 @@
           }
         }
       },
+      "ResultOfAddDraftsResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddDraftsResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfAddHelperResponse": {
         "required": [
           "ok"
@@ -9574,37 +10023,6 @@
               },
               {
                 "$ref": "#/components/schemas/AddTargetResponse"
-              }
-            ]
-          },
-          "error": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Error"
-              }
-            ]
-          }
-        }
-      },
-      "ResultOfAnalyzeFileResponse": {
-        "required": [
-          "ok"
-        ],
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "data": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/AnalyzeFileResponse"
               }
             ]
           },
@@ -10287,6 +10705,36 @@
             ],
             "items": {
               "$ref": "#/components/schemas/AddJobsItem"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfAnalyzeFilesItem": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AnalyzeFilesItem"
             }
           },
           "error": {
@@ -12761,6 +13209,81 @@
           }
         }
       },
+      "WatchDraftsItem": {
+        "required": [
+          "source",
+          "relative",
+          "length",
+          "choice",
+          "state",
+          "isReady",
+          "look"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "relative": {
+            "type": "string"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/DraftChoice"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DraftState"
+          },
+          "isReady": {
+            "type": "boolean"
+          },
+          "look": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Look"
+              }
+            ]
+          }
+        }
+      },
+      "WatchDraftsResponse": {
+        "required": [
+          "isAll",
+          "common",
+          "drafts",
+          "gone"
+        ],
+        "type": "object",
+        "properties": {
+          "isAll": {
+            "type": "boolean"
+          },
+          "common": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchDraftsItem"
+            }
+          },
+          "gone": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "WatchFoldersRequest": {
         "required": [
           "folders"
@@ -12944,6 +13467,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Convert/Drafts"
+    },
     {
       "name": "Convert/Files"
     },

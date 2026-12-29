@@ -1,3 +1,4 @@
+using Xpress.Engine.Convert.Saving;
 using Xpress.Engine.Convert.Tools;
 
 namespace Xpress.Engine.Convert.Jobs;
@@ -9,14 +10,14 @@ namespace Xpress.Engine.Convert.Jobs;
 internal sealed class JobQueue : IAsyncDisposable
 {
     private readonly JobRunner _runner;
-    private readonly JobStore _store;
+    private readonly SavedFile<SavedQueue> _store;
     private readonly TimeProvider _time;
     private readonly Lock _sync = new();
     private readonly List<Job> _jobs;
     private ConvertSettings _settings;
     private bool _isClosed;
 
-    public JobQueue(JobRunner runner, JobStore store, TimeProvider time)
+    public JobQueue(JobRunner runner, SavedFile<SavedQueue> store, TimeProvider time)
     {
         (_runner, _store, _time) = (runner, store, time);
         var saved = store.Read();
@@ -61,6 +62,7 @@ internal sealed class JobQueue : IAsyncDisposable
         {
             Parallel = Math.Clamp(settings.Parallel, 1, ConvertSettings.MostParallel),
             Threads = Math.Clamp(settings.Threads, 0, ConvertSettings.MostThreads),
+            Readers = Math.Clamp(settings.Readers, 1, ConvertSettings.MostReaders),
         };
         foreach (var job in _jobs)
         {

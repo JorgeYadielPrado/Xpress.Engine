@@ -44,7 +44,7 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         var job = await EndAsync(_engine, new ConvertRequest(source, Output(name), profile, audio, subtitles));
         Assert.True(job.State == JobState.Done, $"{job.Problem}: {job.Detail}");
         Assert.Equal([Output(name)], Directory.GetFiles(Path.Combine(_dir.Path, "out")));
-        return (await _engine.AnalyzeAsync(new ConvertRequest(Output(name), "", new ConvertProfile()), Cancel)).Media!;
+        return (await _engine.AnalyzeAsync([new ConvertRequest(Output(name), "", new ConvertProfile())], Cancel))[0].Media!;
     }
 
     [Theory]
@@ -92,7 +92,7 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
     public async Task Fixed_rate_lands_where_it_was_said()
     {
         var profile = new ConvertProfile(Video: new VideoProfile(Kbps: 600, NeverRaise: false, Acceleration: Acceleration.Off), Audio: new AudioProfile(Kbps: 128, Normalize: true, VolumeDb: 2));
-        var said = (await _engine.AnalyzeAsync(new ConvertRequest(_samples.Rich, "", profile), Cancel)).Estimate!;
+        var said = (await _engine.AnalyzeAsync([new ConvertRequest(_samples.Rich, "", profile)], Cancel))[0].Estimate!;
         var made = await ConvertAsync(_samples.Rich, "a.mp4", profile);
         Assert.True(said.IsExact);
         Assert.InRange(made.Length, said.Bytes * 0.7, said.Bytes * 1.3);
@@ -113,7 +113,7 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
     [InlineData("mkv")]
     public async Task The_first_picked_tracks_are_the_main_ones(string format)
     {
-        var media = (await _engine.AnalyzeAsync(new ConvertRequest(_samples.Rich, "", new ConvertProfile()), Cancel)).Media!;
+        var media = (await _engine.AnalyzeAsync([new ConvertRequest(_samples.Rich, "", new ConvertProfile())], Cancel))[0].Media!;
         var (sounds, texts) = (media.Audio.Reverse().ToList(), media.Subtitles.Where(one => !one.IsImage).Reverse().ToList());
         Assert.True(sounds.Count > 1 && texts.Count > 1);
 

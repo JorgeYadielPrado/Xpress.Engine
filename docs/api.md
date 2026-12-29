@@ -174,11 +174,15 @@ Vídeo y audio con FFmpeg. El motor no guarda perfiles ni inventa nombres: cada 
 | `GET /tools` | Si está FFmpeg, su versión y qué tarjetas comprimen de verdad en este equipo (las prueba; la primera vez tarda un momento) |
 | `GET /formats` | Los formatos que salen y qué códecs admite cada uno, el de serie primero |
 | `POST /files` | Lo que se puede convertir de unas rutas, mirando dentro de las carpetas: solo vídeo y sonido, por su extensión. Con `folders`, solo lo que lleve alguno de esos nombres en su ruta, sin mirar mayúsculas ni tildes; `relative` sirve para repetir su árbol en otro sitio. Como mucho, 5.000 |
-| `POST /analyze` | De un fichero y un perfil: qué pistas lleva y qué lleva escrito (`tags`: título, artista, álbum y número), cuáles irían, cuánto ocupará (`isExact` con una tasa fija) y, en `problem`, por qué no se puede |
+| `POST /drafts` | Añade a lo que se prepara lo que se puede convertir de unas rutas y contesta sin esperar a que se mire por dentro. Se puede pedir más en cualquier momento: va detrás |
+| `GET /drafts/live` | Un canal abierto (SSE): primero la lista entera y después solo lo que cambia, junto. De cada uno, qué lleva dentro, qué pistas irían, cuánto ocupará, si merece la pena (`state`) y si se puede mandar ya (`isReady`) |
+| `PUT /drafts/profiles` · `PUT /drafts/choices` | Los perfiles, por su nombre, con lo que deja fuera cada uno (`largestBytes`, `leastSaving`) y cuál es el de todos; y lo elegido a mano en unos ficheros: perfil, pistas, convertirlo de todas formas y unas `notes` que el motor guarda y no mira. Se vuelve a mirar solo lo que cambia |
+| `POST /drafts/remove` · `/back` | Quitar ficheros de la lista, y devolverlos con lo que tenían elegido |
+| `POST /analyze` | De unos ficheros y un perfil, sin tocar la lista: qué pistas llevan y qué llevan escrito (`tags`: título, artista, álbum y número), cuáles irían, cuánto ocuparán (`isExact` con una tasa fija), si merece la pena y, en `problem`, por qué no se puede |
 | `POST /preview` | Un fotograma tal como quedará, con la marca y la letra de los subtítulos, listo para una imagen |
 | `GET /jobs` · `POST /jobs` | La cola, en su orden; poner ficheros con un perfil y, en `profileName`, cómo se llama, que la cola devuelve con sus ajustes. Contesta uno a uno cuál no se admitió y por qué. Se pregunta cada segundo mientras se mira |
 | `POST /jobs/pause` · `/resume` · `/cancel` · `/retry` · `/remove` · `/move` | Con los ids elegidos. `resume` los pone a esperar su turno, y siguen por donde iban; `cancel` contesta cuando no queda nada a medias; `remove` no toca lo ya convertido |
-| `GET /settings` · `PUT /settings` | Cuántos van a la vez (de 1 a 8), los hilos de cada uno (`threads`; 0, todos) y pararlo todo |
+| `GET /settings` · `PUT /settings` | Cuántos van a la vez (de 1 a 8), los hilos de cada uno (`threads`; 0, todos), cuántos se miran a la vez al prepararlos (`readers`, de 1 a 8) y pararlo todo |
 
 Un perfil es `{ "format": "mp4" }`; lo que no se dice va de serie ([valores](arquitectura.md#valores-por-defecto)). Con `format: "mp3"` sale solo el
 sonido y con `"srt"`, solo los subtítulos.

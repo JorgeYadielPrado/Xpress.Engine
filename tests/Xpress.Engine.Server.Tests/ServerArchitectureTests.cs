@@ -65,7 +65,8 @@ public sealed partial class ServerArchitectureTests
         var routes = Sources.All.Where(f => RouteUse().IsMatch(f.Text)).ToList();
         Assert.NotEmpty(routes);
         Assert.Empty(routes.Where(f => !f.Text.Contains(": IEndpoint", StringComparison.Ordinal)).Select(f => f.Name));
-        Assert.Equal(["Modules/Copy/Features/Live/WatchLive.cs"], routes.Where(f => !ResultUse().IsMatch(f.Text)).Select(f => f.Name));   // un canal, no una respuesta
+        Assert.Equal(["Modules/Convert/Features/Drafts/WatchDrafts.cs", "Modules/Copy/Features/Live/WatchLive.cs"],   // canales, no respuestas
+            routes.Where(f => !ResultUse().IsMatch(f.Text)).Select(f => f.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]

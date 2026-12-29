@@ -19,11 +19,14 @@ internal sealed class ConvertOptions
 /// <param name="Parallel">Cuántos se convierten a la vez.</param>
 /// <param name="Threads">Cuántos hilos del procesador usa cada uno al comprimir; 0, todos los que haya. Vale para los que empiecen después.</param>
 /// <param name="IsPaused">No empieza ninguno más; los que van, se paran.</param>
-internal sealed record ConvertSettings(int Parallel = 2, bool IsPaused = false, int Threads = 1)
+/// <param name="Readers">Cuántos se miran a la vez al prepararlos.</param>
+internal sealed record ConvertSettings(int Parallel = 2, bool IsPaused = false, int Threads = 1, int Readers = 2)
 {
     public const int MostParallel = 8;
 
     public const int MostThreads = 64;
+
+    public const int MostReaders = 8;
 }
 
 /// <summary>Con qué cuenta este equipo.</summary>

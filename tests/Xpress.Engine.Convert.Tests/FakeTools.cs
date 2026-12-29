@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Xpress.Engine.Convert.Tools;
 
@@ -13,6 +14,12 @@ internal sealed class FakeTools : ITools
 
     /// <summary>Lo que dura cada fichero, por su nombre. De serie, 100 segundos.</summary>
     public Func<string, double> SecondsOf { get; set; } = _ => 100;
+
+    /// <summary>Lo que hace antes de contestar qué hay en un fichero, con su nombre. De serie, nada.</summary>
+    public Func<string, CancellationToken, Task> Look { get; set; } = (_, _) => Task.CompletedTask;
+
+    /// <summary>Los que se miraron, según acabaron.</summary>
+    public ConcurrentQueue<string> Looked { get; } = [];
 
     /// <summary>Lo que hace al convertir. De serie, escribe el resultado y acaba bien.</summary>
     public Func<ToolCommand, CancellationToken, Task<ToolResult>> Convert { get; set; } = (command, _) => Task.FromResult(Written(command));
@@ -37,6 +44,9 @@ internal sealed class FakeTools : ITools
     {
         if (command.Tool == Tool.Ffprobe)
         {
+            var name = Path.GetFileName(command.Arguments[^1]);
+            await Look(name, cancel);
+            Looked.Enqueue(name);
             return new ToolResult(0, Encoding.UTF8.GetBytes(Probe(command.Arguments[^1])), "");
         }
 

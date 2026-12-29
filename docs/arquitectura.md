@@ -139,6 +139,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | **Convertir** | | |
 | `Parallel` | 2, hasta 8 | Cuántos a la vez |
 | `Threads` | 1 | Hilos del procesador con que comprime cada uno; 0, todos. Con más tarda menos, pero el equipo va más cargado |
+| `Readers` | 2, hasta 8 | Cuántos se miran a la vez al prepararlos |
 | `StallTimeout` | 2 min | Sin avanzar ni gastar procesador, se da por atascado |
 | `Format` | `Mp4` | Con `Auto`: H.264 y AAC en MP4, MKV y TS; MPEG-4 y MP3 en AVI; MPEG-2 y MP2 en MPG |
 | `Width` · `Height` · `Fit` | los suyos · `Inside` | Nunca se agranda ni se deforma si no se pide |
@@ -184,6 +185,9 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 - **La cola** (`Jobs/JobQueue`) se guarda en el disco, asegurada: tras un apagón sigue sola, y lo que iba empieza de cero. Si matan al motor,
   FFmpeg muere con él (en Windows, `Platforms/Windows/WindowsFamily`). Pausar detiene el proceso donde esté y deja su hueco a otro;
   cancelar vuelve cuando ya no queda nada suyo.
+- **Lo que se prepara** (`Drafts/`) es una lista del motor, no de la interfaz. Pedir nunca espera: `DraftList` lo apunta, lo deja en un canal y
+  `DraftReader` lo mira, de dos en dos (`Readers`). Se puede añadir mientras se mira lo anterior. Se guarda en el disco, y quien la mira recibe
+  la lista una vez y luego solo lo que cambia.
 - **La tarjeta gráfica** se prueba comprimiendo de verdad una muestra, no por su nombre.
 - **Por hacer:** probarlo en Windows con NVIDIA, Intel y AMD.
 
