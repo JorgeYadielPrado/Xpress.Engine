@@ -12,5 +12,9 @@ internal static class ConvertTexts
     private static readonly ResourceManager _strings = new("Xpress.Engine.Convert.Resources.Strings", typeof(ConvertTexts).Assembly);
 
     /// <summary>Por qué no se pudo, dicho para quien lo usa.</summary>
-    public static string Of(ConvertProblem problem, CultureInfo culture) => _strings.GetString(problem.ToString(), culture) ?? problem.ToString();
+    public static string Of(ConvertProblem problem, CultureInfo culture) => Text(problem.ToString(), culture);
+
+    public static string Of(CarryProblem problem, CultureInfo culture) => Text(problem.ToString(), culture);
+
+    private static string Text(string key, CultureInfo culture) => _strings.GetString(key, culture) ?? key;
 }

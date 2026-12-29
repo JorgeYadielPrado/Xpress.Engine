@@ -182,6 +182,8 @@ Vídeo y audio con FFmpeg. El motor no guarda perfiles ni inventa nombres: cada 
 | `POST /preview` | Un fotograma tal como quedará, con la marca y la letra de los subtítulos, listo para una imagen |
 | `GET /jobs` · `POST /jobs` | La cola, en su orden; poner ficheros con un perfil y, en `profileName`, cómo se llama, que la cola devuelve con sus ajustes. Contesta uno a uno cuál no se admitió y por qué. Se pregunta cada segundo mientras se mira |
 | `POST /jobs/pause` · `/resume` · `/cancel` · `/retry` · `/remove` · `/move` | Con los ids elegidos. `resume` los pone a esperar su turno, y siguen por donde iban; `cancel` contesta cuando no queda nada a medias; `remove` no toca lo ya convertido |
+| `POST /queue-file` | Guarda en un fichero (`path`) lo que falta por convertir, para seguir en otro equipo. Desde ahí se tiene al día solo: lo convertido sale de él. Si está en el disco de los vídeos, da igual con qué letra se conecte |
+| `POST /queue-file/read` · `/load` | Qué trae una cola guardada (`found`, `missing`, `missingImages`), sin añadir nada; y seguir con ella. `place` dice dónde sale: `same`, donde salía, si era ese disco (`canStay`); `beside`, junto a cada original; `folder`, en `folder`, con sus subcarpetas. Lo ya convertido no se repite, y el fichero pasa a ser de quien lo carga |
 | `GET /settings` · `PUT /settings` | Cuántos van a la vez (de 1 a 8), los hilos de cada uno (`threads`; 0, todos), cuántos se miran a la vez al prepararlos (`readers`, de 1 a 8) y pararlo todo |
 
 Un perfil es `{ "format": "mp4" }`; lo que no se dice va de serie ([valores](arquitectura.md#valores-por-defecto)). Con `format: "mp3"` sale solo el

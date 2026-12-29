@@ -47,6 +47,42 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
         return (await _engine.AnalyzeAsync([new ConvertRequest(Output(name), "", new ConvertProfile())], Cancel))[0].Media!;
     }
 
+    /// <summary>Dos equipos y un disco externo: en el primero se va la corriente a mitad y el segundo hace lo que falta, con el disco en otra letra.</summary>
+    [Fact]
+    public async Task Cut_in_the_middle_the_rest_comes_out_in_another_computer()
+    {
+        string[] names = ["a", "b", "c", "d"];
+        var (before, after) = (Path.Combine(_dir.Path, "E"), Path.Combine(_dir.Path, "F"));
+        Directory.CreateDirectory(before);
+        foreach (var name in names)
+        {
+            File.Copy(_samples.Rich, Path.Combine(before, name + ".mkv"));
+        }
+
+        await using (var home = Open(Samples.ToolsFolder))
+        {
+            home.Queue.Change(new ConvertSettings(Parallel: 1));
+            home.Queue.Add([.. names.Select(name => new ConvertRequest(Path.Combine(before, name + ".mkv"), Path.Combine(before, "out", name + ".mp4"), new ConvertProfile()))]);
+            await home.Carrier.SaveAsync(Path.Combine(before, "cola.json"));
+            while (home.Queue.Jobs[1].State != JobState.Converting)
+            {
+                await Task.Delay(5, Cancel);
+            }
+        }
+
+        Directory.Move(before, after);
+        var (load, _) = await _engine.Carrier.LoadAsync(Path.Combine(after, "cola.json"), CarryPlace.Same, null);
+        Assert.InRange(load!.Added, 2, 3);
+        while (!_engine.Queue.Jobs.All(job => job.State is JobState.Done or JobState.Failed))
+        {
+            await Task.Delay(20, Cancel);
+        }
+
+        Assert.Equal(names.Select(name => Path.Combine(after, "out", name + ".mp4")), Directory.GetFiles(Path.Combine(after, "out")).Order());
+        var made = await _engine.AnalyzeAsync([.. names.Select(name => new ConvertRequest(Path.Combine(after, "out", name + ".mp4"), "", new ConvertProfile()))], Cancel);
+        Assert.All(made, one => Assert.InRange(one.Media!.Seconds!.Value, Samples.Seconds - 0.3, Samples.Seconds + 0.6));
+    }
+
     [Theory]
     [InlineData("mp4", "h264", "aac")]
     [InlineData("mkv", "h264", "aac")]

@@ -1,15 +1,13 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Xpress.Engine.Convert.Saving;
 
 /// <summary>Una lista en el disco. Se escribe por detrás: muchos cambios seguidos son una sola escritura, con lo último.</summary>
 /// <param name="empty">Lo que hay si aún no se guardó nada, o si no se entiende.</param>
-internal sealed class SavedFile<T>(string path, T empty)
+/// <param name="mayWrite">Se pregunta antes de cada escritura; sin él, siempre se puede.</param>
+internal sealed class SavedFile<T>(string path, T empty, Func<Task<bool>>? mayWrite = null)
     where T : class
 {
-    private static readonly JsonSerializerOptions _json = new() { Converters = { new JsonStringEnumConverter() } };
-
     private readonly Lock _sync = new();
     private T? _next;
     private Task _writing = Task.CompletedTask;
@@ -18,7 +16,7 @@ internal sealed class SavedFile<T>(string path, T empty)
     {
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), _json) ?? empty : empty;
+            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), SavedJson.Options) ?? empty : empty;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return empty; }   // no se entiende: se empieza de nuevo
     }
@@ -70,21 +68,29 @@ internal sealed class SavedFile<T>(string path, T empty)
     }
 
     /// <summary>Entero o nada: un apagón deja el de antes.</summary>
+    public static async Task WriteAsync(string path, T saved)
+    {
+        var temp = path + ".tmp";
+        var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
+        await using (file.ConfigureAwait(false))
+        {
+            await file.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(saved, SavedJson.Options)).ConfigureAwait(false);
+            // Sin esto, un apagón puede dejar el nombre bueno con el contenido a medias.
+            file.Flush(flushToDisk: true);
+        }
+
+        File.Move(temp, path, overwrite: true);
+    }
+
     private async Task TryWriteAsync(T saved)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var temp = path + ".tmp";
-            var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
-            await using (file.ConfigureAwait(false))
+            if (mayWrite is null || await mayWrite().ConfigureAwait(false))
             {
-                await file.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(saved, _json)).ConfigureAwait(false);
-                // Sin esto, un apagón puede dejar el nombre bueno con el contenido a medias.
-                file.Flush(flushToDisk: true);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await WriteAsync(path, saved).ConfigureAwait(false);
             }
-
-            File.Move(temp, path, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // sin sitio para guardarla, se sigue trabajando; se vuelve a intentar al próximo cambio
     }

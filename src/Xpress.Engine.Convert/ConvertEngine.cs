@@ -1,3 +1,4 @@
+using Xpress.Engine.Convert.Carrying;
 using Xpress.Engine.Convert.Drafts;
 using Xpress.Engine.Convert.Jobs;
 using Xpress.Engine.Convert.Media;
@@ -32,6 +33,7 @@ internal sealed class ConvertEngine : IAsyncDisposable
         _analyzer = new Analyzer(reader);
         _previews = new PreviewMaker(tools, reader, workFolder);
         Queue = new JobQueue(new JobRunner(tools, reader, hardware, new OutputCheck(reader), workFolder), Saved("queue.json", SavedQueue.Empty), options.Time);
+        Carrier = new QueueCarrier(Queue, Saved("carried.json", Followed.Nothing));
         Queue.Start();
         _reader = new DraftReader(_analyzer, tools, () => Queue.Settings.Readers, options.Time);
         _drafts = Saved("drafts.json", SavedDrafts.Empty);
@@ -43,6 +45,9 @@ internal sealed class ConvertEngine : IAsyncDisposable
     }
 
     public JobQueue Queue { get; }
+
+    /// <summary>Se lleva la cola a otro equipo, y la trae.</summary>
+    public QueueCarrier Carrier { get; }
 
     /// <summary>Lo que se prepara para convertir.</summary>
     public DraftList Drafts { get; }
@@ -73,5 +78,6 @@ internal sealed class ConvertEngine : IAsyncDisposable
         await _reader.DisposeAsync().ConfigureAwait(false);
         await _drafts.FlushAsync().ConfigureAwait(false);
         await Queue.DisposeAsync().ConfigureAwait(false);
+        await Carrier.DisposeAsync().ConfigureAwait(false);
     }
 }

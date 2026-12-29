@@ -5,6 +5,159 @@
     "version": "v1"
   },
   "paths": {
+    "/v1/convert/queue-file/load": {
+      "post": {
+        "tags": [
+          "Convert/Carrying"
+        ],
+        "summary": "Queues what is left of a saved queue, skips what is already converted and keeps the file up to date from here on.",
+        "operationId": "loadQueueFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadQueueFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfLoadQueueFileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/queue-file/read": {
+      "post": {
+        "tags": [
+          "Convert/Carrying"
+        ],
+        "summary": "Tells what a saved queue brings and what of it is not on this computer, without adding anything.",
+        "operationId": "readQueueFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadQueueFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfReadQueueFileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/convert/queue-file": {
+      "post": {
+        "tags": [
+          "Convert/Carrying"
+        ],
+        "summary": "Writes what is left to convert to a file, to go on with it on another computer, and keeps that file up to date.",
+        "operationId": "saveQueueFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQueueFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfSaveQueueFileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/convert/drafts": {
       "post": {
         "tags": [
@@ -6376,6 +6529,13 @@
           }
         }
       },
+      "CarryPlace": {
+        "enum": [
+          "same",
+          "beside",
+          "folder"
+        ]
+      },
       "CheckChecksumsRequest": {
         "required": [
           "list"
@@ -8611,6 +8771,54 @@
           }
         }
       },
+      "LoadQueueFileRequest": {
+        "required": [
+          "path",
+          "place"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/CarryPlace"
+          },
+          "folder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LoadQueueFileResponse": {
+        "required": [
+          "added",
+          "already",
+          "missing",
+          "refused"
+        ],
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "already": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Look": {
         "required": [
           "media",
@@ -9602,6 +9810,47 @@
           "paused",
           "away"
         ]
+      },
+      "ReadQueueFileRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadQueueFileResponse": {
+        "required": [
+          "found",
+          "missing",
+          "missingImages",
+          "canStay"
+        ],
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingImages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canStay": {
+            "type": "boolean"
+          }
+        }
       },
       "ReasonCode": {
         "enum": [
@@ -11290,6 +11539,37 @@
           }
         }
       },
+      "ResultOfLoadQueueFileResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LoadQueueFileResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfMeasurePathsResponse": {
         "required": [
           "ok"
@@ -11507,6 +11787,37 @@
           }
         }
       },
+      "ResultOfReadQueueFileResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadQueueFileResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfRefreshTargetResponse": {
         "required": [
           "ok"
@@ -11678,6 +11989,37 @@
               },
               {
                 "$ref": "#/components/schemas/RetryTargetResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfSaveQueueFileResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SaveQueueFileResponse"
               }
             ]
           },
@@ -11921,6 +12263,29 @@
               "integer"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "SaveQueueFileRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "SaveQueueFileResponse": {
+        "required": [
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -13467,6 +13832,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Convert/Carrying"
+    },
     {
       "name": "Convert/Drafts"
     },

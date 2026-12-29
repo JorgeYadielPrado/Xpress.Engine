@@ -136,6 +136,8 @@ export interface CancelReaderResponse {
   cancelled: number;
 }
 
+export type CarryPlace = 'same' | 'beside' | 'folder';
+
 export interface CheckChecksumsRequest {
   list: string;
 }
@@ -656,6 +658,19 @@ export interface ListWorkItem {
   source: string | null;
 }
 
+export interface LoadQueueFileRequest {
+  path: string;
+  place: CarryPlace;
+  folder?: string | null;
+}
+
+export interface LoadQueueFileResponse {
+  added: number;
+  already: number;
+  missing: number;
+  refused: number;
+}
+
 export interface Look {
   media: MediaFile | null;
   estimate: SizeEstimate | null;
@@ -892,6 +907,17 @@ export interface ReadDeviceNoteResponse {
 }
 
 export type ReaderState = 'reading' | 'waitingWriters' | 'waitingTargets' | 'finished' | 'paused' | 'away';
+
+export interface ReadQueueFileRequest {
+  path: string;
+}
+
+export interface ReadQueueFileResponse {
+  found: number;
+  missing: string[];
+  missingImages: string[];
+  canStay: boolean;
+}
 
 export type ReasonCode = 'other' | 'emptyFile' | 'sameFile' | 'sameDevice' | 'sourceDisconnected' | 'alreadyQueued' | 'alreadyThere' | 'sourceMissing' | 'sourceChanged' | 'incompleteWrite' | 'diskFull' | 'fileTooLarge' | 'invalidName' | 'pathTooLong' | 'noRoom' | 'sourceUnavailable' | 'stalled' | 'targetDisconnected' | 'alreadyOnTarget' | 'pathTaken' | 'replaced' | 'rootScope' | 'sourceIncomplete' | 'deleteFailed' | 'moveFailed' | 'targetUnreadable' | 'movedInPlace' | 'sourceMoved' | 'moveIncomplete' | 'moveCancelled' | 'sourceChangedBeforeRemoval' | 'removeFailed' | 'sourceSwitched' | 'helperMismatch' | 'targetHung' | 'deviceBusy' | 'markerUnreadable' | 'unbufferedNotSupported' | 'engineClosed' | 'deletedOutside' | 'copiedOutside' | null;
 
@@ -1240,6 +1266,12 @@ export interface ResultOfListSessionsResponse {
   error?: Error | null;
 }
 
+export interface ResultOfLoadQueueFileResponse {
+  ok: boolean;
+  data?: LoadQueueFileResponse | null;
+  error?: Error | null;
+}
+
 export interface ResultOfMeasurePathsResponse {
   ok: boolean;
   data?: MeasurePathsResponse | null;
@@ -1282,6 +1314,12 @@ export interface ResultOfReadDeviceNoteResponse {
   error?: Error | null;
 }
 
+export interface ResultOfReadQueueFileResponse {
+  ok: boolean;
+  data?: ReadQueueFileResponse | null;
+  error?: Error | null;
+}
+
 export interface ResultOfRefreshTargetResponse {
   ok: boolean;
   data?: RefreshTargetResponse | null;
@@ -1315,6 +1353,12 @@ export interface ResultOfRequeueNoRoomResponse {
 export interface ResultOfRetryTargetResponse {
   ok: boolean;
   data?: RetryTargetResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfSaveQueueFileResponse {
+  ok: boolean;
+  data?: SaveQueueFileResponse | null;
   error?: Error | null;
 }
 
@@ -1364,6 +1408,14 @@ export interface RetryJobsRequest {
 
 export interface RetryTargetResponse {
   copy: number | null;
+}
+
+export interface SaveQueueFileRequest {
+  path: string;
+}
+
+export interface SaveQueueFileResponse {
+  count: number;
 }
 
 export interface SaveUnfinishedRequest {

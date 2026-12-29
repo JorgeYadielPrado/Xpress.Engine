@@ -18,6 +18,9 @@ internal sealed class ConvertErrors(ServerTexts texts)
     /// <summary>Lo que se pidió no se puede con ese fichero.</summary>
     public Error Of(ConvertProblem problem) => new(StatusCodes.Status409Conflict, problem.ToString(), ConvertTexts.Of(problem, texts.Language));
 
+    /// <summary>La cola no se pudo guardar en ese fichero, o traer de él.</summary>
+    public Error Of(CarryProblem problem) => new(StatusCodes.Status409Conflict, problem.ToString(), ConvertTexts.Of(problem, texts.Language));
+
     /// <param name="detail">Lo que dijo FFmpeg, si dijo algo.</param>
     /// <returns>Null si no le pasa nada.</returns>
     public Problem? Tell(ConvertProblem? problem, string? detail = null) =>

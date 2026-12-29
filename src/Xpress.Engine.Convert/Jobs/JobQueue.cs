@@ -30,6 +30,9 @@ internal sealed class JobQueue : IAsyncDisposable
         }
     }
 
+    /// <summary>Algo cambió, con todos como quedan. Se avisa con el candado cogido: quien escucha no espera ni llama a la cola.</summary>
+    public event Action<IReadOnlyList<ConvertJob>>? Changed;
+
     public ConvertSettings Settings
     {
         get
@@ -188,7 +191,9 @@ internal sealed class JobQueue : IAsyncDisposable
         {
             change();
             Fill();
-            _store.Save(new SavedQueue(_settings, [.. _jobs.Select(job => job.Now)]));
+            ConvertJob[] now = [.. _jobs.Select(job => job.Now)];
+            _store.Save(new SavedQueue(_settings, now));
+            Changed?.Invoke(now);
         }
     }
 

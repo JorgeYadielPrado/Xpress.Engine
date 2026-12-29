@@ -25,4 +25,10 @@
   <data name="Incomplete" xml:space="preserve"><value>The result is shorter than the original, so it was discarded. The original may be cut off.</value></data>
   <data name="TracksLost" xml:space="preserve"><value>The result has no picture or no sound, so it was discarded.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Something went wrong.</value></data>
+  <data name="NothingLeft" xml:space="preserve"><value>Nothing is left to convert.</value></data>
+  <data name="QueueNotWritable" xml:space="preserve"><value>The queue could not be written there.</value></data>
+  <data name="QueueNotReadable" xml:space="preserve"><value>That file cannot be read.</value></data>
+  <data name="NotAQueue" xml:space="preserve"><value>That file is not a conversion queue, or it is broken.</value></data>
+  <data name="NewerQueue" xml:space="preserve"><value>That queue was written by a newer version.</value></data>
+  <data name="NoSamePlace" xml:space="preserve"><value>What it converted did not go to that disk: choose another place.</value></data>
 </root>

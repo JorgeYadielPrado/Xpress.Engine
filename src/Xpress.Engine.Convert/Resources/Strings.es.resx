@@ -25,4 +25,10 @@
   <data name="Incomplete" xml:space="preserve"><value>El resultado dura menos que el original y se descartó. Puede que el original esté cortado.</value></data>
   <data name="TracksLost" xml:space="preserve"><value>Al resultado le falta la imagen o el sonido y se descartó.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo salió mal.</value></data>
+  <data name="NothingLeft" xml:space="preserve"><value>No queda nada por convertir.</value></data>
+  <data name="QueueNotWritable" xml:space="preserve"><value>No se pudo guardar la cola ahí.</value></data>
+  <data name="QueueNotReadable" xml:space="preserve"><value>Ese fichero no se puede leer.</value></data>
+  <data name="NotAQueue" xml:space="preserve"><value>Ese fichero no es una cola de conversión, o está roto.</value></data>
+  <data name="NewerQueue" xml:space="preserve"><value>Esa cola la guardó una versión más nueva.</value></data>
+  <data name="NoSamePlace" xml:space="preserve"><value>Lo convertido no salía en ese disco: elige otro sitio.</value></data>
 </root>
