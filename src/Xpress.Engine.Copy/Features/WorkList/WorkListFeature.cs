@@ -29,6 +29,13 @@ internal sealed class WorkListFeature(TargetRegistry targets)
             }
         });
         routes.Fact<AttemptFailed>((f, _) => Set(f.Transfer, WorkState.Queued));   // espera su reintento
+        routes.Fact<TransferResized>((f, _) =>
+        {
+            if (_targets.TryGetValue(f.Transfer.TargetId, out var work) && work.ById.TryGetValue(f.Transfer.Id, out var node))
+            {
+                node.Value.Length = f.Transfer.Length;
+            }
+        });
         routes.Fact<TransferEnded>(OnEnded);
         routes.Fact<SessionRenewed>((f, _) => _targets.Remove(f.Target));   // sin trabajo abierto: solo quedaba lo entregado
         routes.Request<GetWork, IReadOnlyList<WorkItem>>((r, _) =>
