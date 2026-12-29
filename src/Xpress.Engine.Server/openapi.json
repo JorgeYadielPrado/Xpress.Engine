@@ -9541,6 +9541,16 @@
               "null",
               "string"
             ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlaceProblem"
+              }
+            ]
           }
         }
       },
@@ -9551,6 +9561,23 @@
           "changes"
         ],
         "default": "nothing"
+      },
+      "PlaceProblem": {
+        "required": [
+          "at",
+          "folders"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "folders": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "PlaceState": {
         "enum": [

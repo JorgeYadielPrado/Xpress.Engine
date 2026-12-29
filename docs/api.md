@@ -153,6 +153,9 @@ nada indexado hasta que se añade.
 | `PUT /places/{id}/table?stamp=…` · `POST /places/{id}/changes` | Para un programa con permisos de administrador: entrega los nombres de un disco NTFS, que así no se recorre ([abajo](#discos-ntfs)) |
 | `GET /search?text=…` | Unas palabras en cualquier orden, sin tildes ni mayúsculas; al menos una en el nombre, las demás pueden estar en sus carpetas. Una palabra con `*` (cualquier cosa) o `?` (una letra) es el nombre entero: `*.mp4` es lo que acaba así. Con `kind`, `minLength`, `maxLength`, `place`, `order` (`best`, `name`, `length`, `modified`), `descending` y `limit`; con `inPath=true` sale también lo que solo lleva las palabras en sus carpetas. El mismo fichero en varios discos sale una vez, con sus `copies` |
 
+Un sitio conectado que no se lee bien lo dice en `problem`: desde cuándo (`at`) y cuántas carpetas no dejó leer el disco (`folders`; 0, el sitio entero).
+Lo que se busca puede no estar al día. No cuentan las carpetas sin permiso ni un disco que se desenchufa, y se quita solo al leerlo bien.
+
 ### Discos NTFS
 
 NTFS guarda todos los nombres de un disco en una tabla, y lo que cambia, en un diario. Windows solo deja leerlos a un administrador, y el servidor no lo

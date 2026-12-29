@@ -827,9 +827,15 @@ export interface PlaceInfo {
   readAt: string | null;
   needs?: PlaceNeed;
   stamp?: string | null;
+  problem?: PlaceProblem | null;
 }
 
 export type PlaceNeed = 'nothing' | 'table' | 'changes';
+
+export interface PlaceProblem {
+  at: string;
+  folders: number;
+}
 
 export type PlaceState = 'reading' | 'ready' | 'updating' | 'away';
 

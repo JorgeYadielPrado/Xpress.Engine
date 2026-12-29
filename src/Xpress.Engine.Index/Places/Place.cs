@@ -14,6 +14,9 @@ internal sealed class Place : IAsyncDisposable
     private const double _mostGone = 0.25;
     private const int _fewGone = 50_000;
 
+    /// <summary>Un fallo suelto puede ser un disco que se está yendo: con el segundo seguido, no se deja leer.</summary>
+    private const int _failuresToTell = 2;
+
     private static readonly TimeSpan _closePatience = TimeSpan.FromSeconds(2);
 
     /// <summary>Devolver la RAM para el programa unos milisegundos: no más a menudo.</summary>
@@ -39,6 +42,8 @@ internal sealed class Place : IAsyncDisposable
     /// <summary>No basta con los cambios: hay que tener el disco entero otra vez.</summary>
     private volatile bool _mustReadAll;
     private volatile string? _stamp;
+    private volatile PlaceProblem? _problem;
+    private int _failures;
     private string? _savedStamp;
     private DateTimeOffset? _readAt;
     /// <summary>Hasta cuándo se sabe que está al día, donde nadie avisa de los cambios.</summary>
@@ -73,7 +78,7 @@ internal sealed class Place : IAsyncDisposable
         lock (store.Sync)
         {
             return new PlaceInfo(saved.Id, saved.Path, saved.Mark is { Label.Length: > 0 } mark ? mark.Label : null, _state, store.Files, store.Folders, store.Bytes, _readAt,
-                _deliveries.Need, _stamp);
+                _deliveries.Need, _stamp, _problem);
         }
     }
 
@@ -93,12 +98,18 @@ internal sealed class Place : IAsyncDisposable
             try
             {
                 await StepAsync(_closing.Token).ConfigureAwait(false);
+                _failures = 0;
             }
             catch (OperationCanceledException) when (_closing.IsCancellationRequested) { }
             catch (Exception)
             {
                 // Un disco que se quita a media lectura, uno estropeado o algo que nadie previó: se empieza otra vez, y lo que se sabía sigue valiendo.
                 _mustRead = true;
+                if (++_failures >= _failuresToTell)
+                {
+                    Tell(folders: 0);
+                }
+
                 await Task.Delay(_options.LookEvery, _closing.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
@@ -126,7 +137,7 @@ internal sealed class Place : IAsyncDisposable
                 Save();   // puede no volver en días
             }
 
-            (_state, _mustRead) = (PlaceState.Away, true);
+            (_state, _mustRead, _problem) = (PlaceState.Away, true, null);
             await _touched.WaitAsync(_options.LookEvery, cancel).ConfigureAwait(false);
             return;
         }
@@ -223,6 +234,11 @@ internal sealed class Place : IAsyncDisposable
         }
 
         (_stamp, _sureAt) = (delivery.Stamp, DateTimeOffset.UtcNow);
+        if (delivery.Table is not null || _problem is { Folders: 0 })
+        {
+            _problem = null;
+        }
+
         if (delivery.Table is not null)
         {
             Save();
@@ -238,14 +254,9 @@ internal sealed class Place : IAsyncDisposable
             _store = fresh;   // la primera vez se busca en lo que ya va leído
         }
 
-        if (isAsked)
-        {
-            await _trees.ReadAsync(fresh, spot.Path, NameStore.Root, cancel).ConfigureAwait(false);
-        }
-        else
-        {
-            await ReadCalmlyAsync(fresh, spot, cancel).ConfigureAwait(false);
-        }
+        var unread = isAsked
+            ? await _trees.ReadAsync(fresh, spot.Path, NameStore.Root, cancel).ConfigureAwait(false)
+            : await ReadCalmlyAsync(fresh, spot, cancel).ConfigureAwait(false);
 
         // Si lo quitaron a media lectura, lo de dentro salió vacío sin error: no vale.
         if (await _finder.FindAsync(spot.Path, spot.Mark, wasThere: false, cancel).ConfigureAwait(false) != spot)
@@ -259,20 +270,40 @@ internal sealed class Place : IAsyncDisposable
         }
 
         (_store, _readAt, _sureAt) = (fresh, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        if (unread > 0)
+        {
+            Tell(unread);
+        }
+        else
+        {
+            _problem = null;
+        }
+
         Save();
+    }
+
+    /// <summary>El mismo de antes sigue siendo el mismo: no es uno nuevo por volver a leer.</summary>
+    private void Tell(int folders)
+    {
+        if (_problem?.Folders != folders)
+        {
+            _problem = new PlaceProblem(DateTimeOffset.UtcNow, folders);
+        }
     }
 
     /// <summary>
     /// Lee entero un disco sin acapararlo. Tarda, así que lo que cambia mientras se va viendo en lo que ya se sabía, si se sabía algo, y al final se
     /// mira también en lo nuevo, que pudo pasar por ahí antes del cambio.
     /// </summary>
-    private async Task ReadCalmlyAsync(NameStore fresh, VolumeFinder.Spot spot, CancellationToken cancel)
+    /// <returns>Cuántas carpetas no dejó leer el disco.</returns>
+    private async Task<int> ReadCalmlyAsync(NameStore fresh, VolumeFinder.Spot spot, CancellationToken cancel)
     {
         var pace = new CalmPace(_options.Rest);
         var changed = new HashSet<string>();
         var looked = Stopwatch.GetTimestamp();
-        await _trees.ReadAsync(fresh, spot.Path, NameStore.Root, cancel, RestAsync).ConfigureAwait(false);
+        var unread = await _trees.ReadAsync(fresh, spot.Path, NameStore.Root, cancel, RestAsync).ConfigureAwait(false);
         await _updater.UpdateAsync(fresh, spot.Path, changed, cancel).ConfigureAwait(false);
+        return unread;
 
         async Task RestAsync(TimeSpan work)
         {

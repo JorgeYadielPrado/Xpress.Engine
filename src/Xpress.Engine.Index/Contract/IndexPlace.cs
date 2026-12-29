@@ -28,10 +28,16 @@ internal enum PlaceNeed
     Changes,
 }
 
+/// <summary>Un sitio que no se pudo leer bien estando conectado: puede faltar algo al buscar.</summary>
+/// <param name="At">Desde cuándo.</param>
+/// <param name="Folders">Cuántas carpetas no dejó leer el disco; 0, el sitio entero.</param>
+internal sealed record PlaceProblem(DateTimeOffset At, int Folders);
+
 /// <summary>Un disco o una carpeta del índice, en un instante.</summary>
 /// <param name="Path">Dónde está ahora; si no está conectado, dónde estuvo.</param>
 /// <param name="Volume">El nombre de su disco, si se sabe: dice cuál hay que enchufar.</param>
 /// <param name="ReadAt">Cuándo se leyó entero por última vez.</param>
 /// <param name="Stamp">Hasta dónde está al día, en palabras de quien entrega: el motor solo lo guarda. Null si nunca le entregaron nada.</param>
+/// <param name="Problem">Null si se lee bien. Se quita al leerlo bien, o si el disco se va.</param>
 internal sealed record PlaceInfo(Guid Id, string Path, string? Volume, PlaceState State, int Files, int Folders, long Bytes, DateTimeOffset? ReadAt,
-    PlaceNeed Needs = PlaceNeed.Nothing, string? Stamp = null);
+    PlaceNeed Needs = PlaceNeed.Nothing, string? Stamp = null, PlaceProblem? Problem = null);

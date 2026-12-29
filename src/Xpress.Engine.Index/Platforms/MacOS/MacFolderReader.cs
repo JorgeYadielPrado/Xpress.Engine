@@ -83,7 +83,8 @@ internal sealed unsafe partial class MacFolderReader : IFolderReader
     /// <summary>Una fecha imposible (la que deja un disco estropeado) vale la primera.</summary>
     private static long Ticks(long seconds) => seconds is < 0 or > 253_402_300_799 ? DateTime.UnixEpoch.Ticks : DateTime.UnixEpoch.Ticks + seconds * TimeSpan.TicksPerSecond;
 
-    private static IOException Failed(string folder) => new($"{folder}: {Marshal.GetLastPInvokeErrorMessage()}");
+    /// <summary>Con su errno, como los de .NET: dice si fue el disco.</summary>
+    private static IOException Failed(string folder) => new($"{folder}: {Marshal.GetLastPInvokeErrorMessage()}", Marshal.GetLastPInvokeError());
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Attributes
