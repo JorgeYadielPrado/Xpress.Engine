@@ -116,7 +116,7 @@ internal sealed class DriverReader(ITargetDriver driver) : IDeviceReader
         : entry.IsFolder ? new SourceSeen(true) : new SourceSeen(false, new FileSeen(entry.Length, entry.LastWriteUtc)));
 
     /// <summary>Él no sabe de ocultos: lo es lo que empieza por un punto, como en su propio explorador.</summary>
-    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter filter) => Said(() => Source.Inside(In(folder), entry =>
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter filter, Action<string, Exception> unread) => Said(() => Source.Inside(In(folder), entry =>
     {
         var hidden = Paths.HasDotName(entry.Path) ? FileAttributes.Hidden : 0;
         return entry.IsFolder ? filter.IncludeFolder(Out(entry.Path), FileAttributes.Directory | hidden) : filter.IncludeFile(Out(entry.Path), hidden, entry.Length);

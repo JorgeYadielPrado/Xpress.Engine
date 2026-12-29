@@ -1,4 +1,3 @@
-using System.IO.Enumeration;
 using Xpress.Engine.Copy.Platforms;
 
 namespace Xpress.Engine.Copy;
@@ -6,28 +5,30 @@ namespace Xpress.Engine.Copy;
 /// <summary>Recorrer, mover y borrar en un disco.</summary>
 internal sealed class DiskTree(IDiskFiles system) : IDeviceTree
 {
-    private static EnumerationOptions Options(TreeLook look) => new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = look != TreeLook.EverythingOrFail,
-        AttributesToSkip = look == TreeLook.Visible ? Paths.Hidden | FileAttributes.ReparsePoint : 0,
-    };
+    private const FileAttributes _notVisible = Paths.Hidden | FileAttributes.ReparsePoint;
 
-    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null)
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter = null) => Files(folder, look, filter, null);
+
+    /// <param name="unread">A quién se le dice la carpeta que no se deja leer. Null: se salta la que no da permiso, y lo demás lanza.</param>
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter? filter, Action<string, Exception>? unread)
     {
-        var top = new DirectoryInfo(folder);
-        if (look == TreeLook.Visible && !IsRealFolder(top))
+        if (look == TreeLook.Visible && !IsRealFolder(new DirectoryInfo(folder)))
         {
             return [];
         }
 
-        return new FileSystemEnumerable<FoundFile>(folder, (ref entry) => Found((FileInfo)entry.ToFileSystemInfo()), Options(look))
-        {
-            ShouldIncludePredicate = (ref entry) => !entry.IsDirectory && filter?.IncludeFile(entry.ToFullPath(), entry.Attributes, entry.Length) != false,
-            ShouldRecursePredicate = (ref entry) => filter?.IncludeFolder(entry.ToFullPath(), entry.Attributes) != false,
-        };
+        return new FolderWalk(filter, look == TreeLook.Visible ? _notVisible : 0, IsSkipped).Files(folder);
 
-        static FoundFile Found(FileInfo file) => new(file.FullName, file.Length, file.LastWriteTimeUtc);
+        bool IsSkipped(string path, Exception why)
+        {
+            if (look == TreeLook.EverythingOrFail)
+            {
+                return false;
+            }
+
+            unread?.Invoke(path, why);
+            return unread is not null || why is UnauthorizedAccessException;
+        }
     }
 
     private static bool IsRealFolder(DirectoryInfo folder) => folder.Exists && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint);
@@ -80,7 +81,7 @@ internal sealed class DiskTree(IDiskFiles system) : IDeviceTree
 
         try
         {
-            foreach (var inside in top.EnumerateDirectories("*", Options(TreeLook.Visible)).OrderByDescending(d => d.FullName.Length).ToList())
+            foreach (var inside in top.EnumerateDirectories("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = _notVisible }).OrderByDescending(d => d.FullName.Length).ToList())
             {
                 if (stop.IsCancellationRequested)
                 {

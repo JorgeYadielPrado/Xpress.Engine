@@ -125,7 +125,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         stop.ThrowIfCancellationRequested();
         if (seen is not { } what)
         {
-            var isAway = failed is null && !devices.At(volume).Presence.RootExists(volume);
+            var isAway = failed is null && IsAway(volume);
             stop.ThrowIfCancellationRequested();
             // A un disco se le espera; a un celular, no.
             progress.Failures.Enqueue(failed ?? (isAway && DevicePath.IsAddress(volume) ? new ScanFailure(thrown, ReasonCode.SourceDisconnected, null)
@@ -134,9 +134,16 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             return;
         }
         var isFolder = what.IsFolder;
+        List<ScanFailure> unread = [];
         try
         {
-            List<SourceFile> found = [.. Expand(thrown, what, volume, scan.Strict, progress).Where(s => !progress.Before.Contains(s.FullPath))];
+            List<SourceFile> found = [.. Expand(thrown, what, volume, scan.Strict, progress, (path, why) => unread.Add(new ScanFailure(path, ReasonCode.Other, why.Message))).Where(s => !progress.Before.Contains(s.FullPath))];
+            if (unread.Count > 0 && IsAway(volume))
+            {
+                Wait();   // no es que no se deje leer: se lo llevaron a mitad
+                return;
+            }
+
             await WhileStoppedAsync(scan, progress, stop, () =>
             {
                 foreach (var source in found)
@@ -157,18 +164,35 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             progress.Done[thrown] = true;
             return;
         }
-        catch (Exception e) when (e is UnauthorizedAccessException || (e is IOException && (scan.Strict || DevicePath.IsAddress(thrown))))
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             stop.ThrowIfCancellationRequested();
+            if (!DevicePath.IsAddress(volume) && IsAway(volume))
+            {
+                Wait();
+                return;
+            }
+
             progress.Failures.Enqueue(new ScanFailure(thrown, ReasonCode.Other, e.Message));   // hay algo que no se pudo ver
         }
+        unread.ForEach(progress.Failures.Enqueue);
         if (isFolder)
         {
             progress.Folders.Enqueue(new ScannedFolder(thrown, volume));
         }
 
         progress.Done[thrown] = true;
+
+        // Se recorre entero cuando vuelva.
+        void Wait()
+        {
+            stop.ThrowIfCancellationRequested();
+            progress.Failures.Enqueue(new ScanFailure(thrown, ReasonCode.SourceMissing, null, volume));
+            progress.Done[thrown] = true;
+        }
     }
+
+    private bool IsAway(string volume) => !devices.At(volume).Presence.RootExists(volume);
 
     /// <summary>Por dónde se ordena lo tirado: una carpeta, por lo que lleva dentro.</summary>
     private string PlaceOf(string thrown, ScanProgress progress)
@@ -211,7 +235,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
     private ITimer? Alive(string path, ScanProgress progress) => DevicePath.IsAddress(path) ? time.CreateTimer(_ => progress.Beat(), null, _beat, _beat) : null;
 
     /// <summary>Los ficheros de lo tirado en orden natural, sin parciales ni marcas del motor. En una carpeta, los que deja el filtro.</summary>
-    private IEnumerable<SourceFile> Expand(string thrown, SourceSeen what, string volume, bool strict, ScanProgress progress)
+    private IEnumerable<SourceFile> Expand(string thrown, SourceSeen what, string volume, bool strict, ScanProgress progress, Action<string, Exception> unread)
     {
         if (!what.IsFolder)
         {
@@ -223,7 +247,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             yield break;
         }
         using var alive = Alive(thrown, progress);
-        var found = devices.At(thrown).Reader.Files(thrown, strict ? TreeLook.EverythingOrFail : TreeLook.Everything, filter)
+        var found = devices.At(thrown).Reader.Files(thrown, strict ? TreeLook.EverythingOrFail : TreeLook.Everything, filter, unread)
             .Where(f =>
             {
                 progress.Beat();   // una carpeta enorme tarda, pero avanza

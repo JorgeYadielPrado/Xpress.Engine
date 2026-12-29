@@ -211,7 +211,8 @@ internal interface IDeviceReader
     public SourceSeen? Look(string path);
 
     /// <summary>Los ficheros que hay que copiar de una carpeta, con los de dentro (<see cref="IDeviceTree.Files"/>).</summary>
-    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter filter);
+    /// <param name="unread">Se le dice cada carpeta de dentro que no se pudo leer y por qué: lo demás sale igual.</param>
+    public IEnumerable<FoundFile> Files(string folder, TreeLook look, IFileFilter filter, Action<string, Exception> unread);
 
     public IOpenFile Open(string path);
 }
