@@ -176,7 +176,8 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 
 ## Convertir
 
-- **FFmpeg va en sus propios procesos**, con la prioridad más baja. Si se cae o se cuelga, falla solo ese fichero. Se le pasa la orden dato a
+- **FFmpeg va en sus propios procesos**, con la prioridad más baja; mirar un fichero (ffprobe), con la normal, que es un
+  momento y alguien lo espera. Si se cae o se cuelga, falla solo ese fichero. Se le pasa la orden dato a
   dato, sin comillas, y los subtítulos se copian antes con un nombre sencillo y en UTF-8: un nombre raro no la rompe.
 - **Un fichero está hecho cuando se ha comprobado.** Se escribe en `<nombre>.xpart`; al acabar se mira que dure lo mismo que el original y tenga su
   imagen y su sonido, y solo entonces se le pone su nombre. El porcentaje nunca decide nada, y un original cortado se dice, no se entrega.

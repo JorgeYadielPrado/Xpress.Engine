@@ -79,7 +79,11 @@ internal sealed class ProcessTools(ConvertOptions options) : ITools
 
         var process = Process.Start(start)!;
         DieTogether(process);
-        StepAside(process);
+        if (CanWait(command.Tool))
+        {
+            StepAside(process);
+        }
+
         return process;
     }
 
@@ -95,6 +99,9 @@ internal sealed class ProcessTools(ConvertOptions options) : ITools
         }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }   // ya acabó
     }
+
+    /// <summary>Convertir puede esperar. Mirar un fichero, no: es un momento y hay alguien delante; detrás de una conversión se quedaría sin turno.</summary>
+    internal static bool CanWait(Tool tool) => tool == Tool.Ffmpeg;
 
     /// <summary>La más baja: usa lo que sobre, y no se lo quita a quien está copiando ni a lo demás del equipo.</summary>
     private static void StepAside(Process process)
