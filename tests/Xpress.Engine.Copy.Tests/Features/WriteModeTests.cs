@@ -77,9 +77,10 @@ public sealed class WriteModeTests
         var disk = new Refuses();
         await using var engine = CopyEngine.Create(null, new EngineServices { Throttle = disk });
         var target = await engine.AddTargetAsync(dst.Path, new TargetConfig { WriteMode = WriteMode.Unbuffered });
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var log = Phones.PhoneKit.Log(engine);
         Assert.Equal(1, (await engine.Copy([file], [target]).Completion.WaitAsync(TimeSpan.FromSeconds(30), Ct)).Failed);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), "sin reintentos");
+        await Phones.PhoneKit.UntilAsync(() => log.OfType<FileFailed>().Any(), "se dice que falló");
+        Assert.Empty(log.OfType<FileRetrying>());
         Assertions.NoPartials(dst.Path);
 
         disk.On = false;

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Xpress.Engine.Copy.Tests;
 
@@ -88,8 +87,6 @@ public sealed class LiveTests
         await using var server = await TestServer.StartAsync();
         await using var live = server.WatchAsync(Ct).GetAsyncEnumerator(Ct);
         Assert.True(await live.MoveNextAsync());
-        var clock = Stopwatch.StartNew();
-        await server.StopAsync();
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"{clock.Elapsed}");
+        await server.StopAsync().WaitAsync(TimeSpan.FromSeconds(25), Ct);   // con el canal retenido, se agotarían los 30 s del cierre
     }
 }

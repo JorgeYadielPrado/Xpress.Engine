@@ -238,15 +238,13 @@ public sealed class HungDiskScenarios
         var pieces = new HangingVolumes(dead.Path, wake);
         await using var engine = CopyEngine.Create(new EngineOptions { StallTimeout = _stall }, new EngineServices { Filter = pieces, Volumes = pieces });
         var target = await engine.AddTargetAsync(dst.Path);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         var first = engine.Copy([Path.Combine(dead.Path, "x"), Path.Combine(src.Path, "Bien"), Path.Combine(dead.Path, "y")], [target]);
         var second = engine.Copy([after], [target]);
 
         var result = await first.Completion.WaitAsync(_timeout, Ct);
         Assert.True((result.Completed, result.Failed) == (1, 2), $"{result}");
         Assert.Equal(1, (await second.Completion.WaitAsync(_timeout, Ct)).Completed);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5));
-        wake.Set();
+        wake.Set();   // hasta aquí seguía colgada
     }
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)

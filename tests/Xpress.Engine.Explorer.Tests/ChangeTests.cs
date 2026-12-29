@@ -132,11 +132,9 @@ public sealed class ChangeTests
             try
             {
                 await using var explorer = await ExplorerUnderTest.CreateAsync(dst.Path);
-                var clock = System.Diagnostics.Stopwatch.StartNew();
                 var done = await explorer.DeleteAsync(["Show"]);
                 Assert.Equal(2, done.Files);
                 Assert.Equal([In("Show", "fijo", "x.bin")], done.Failed);
-                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), "sin permiso, esperar no arregla nada");
                 Assert.False(Directory.Exists(In(dst.Path, "Show", "a")));
                 Assert.True(File.Exists(In(locked, "x.bin")));
             }

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Xpress.Engine.Copy;
 
 namespace Xpress.Engine.Devices.Tests;
@@ -23,10 +22,12 @@ public sealed class VolumeProviderTests
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "En Windows no hay otra forma de nombrar la misma raíz.");
         using var answer = new ManualResetEventSlim();
+        var asked = 0;
         var provider = new Volumes([_good, _other], root =>
         {
             if (root == _other)
             {
+                Interlocked.Increment(ref asked);
                 answer.Wait(TimeSpan.FromSeconds(30));
             }
 
@@ -35,13 +36,12 @@ public sealed class VolumeProviderTests
         { AnswerLimit = TimeSpan.FromMilliseconds(500) };
 
         Assert.Equal([_good], provider.List().Select(d => d.Root));
-        var clock = Stopwatch.StartNew();
         for (var i = 0; i < 3; i++)
         {
             Assert.Contains(provider.List(), d => d.Root == _good);
         }
 
-        Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(500), $"se le volvió a esperar: {clock.Elapsed}");
+        Assert.Equal(1, Volatile.Read(ref asked));
 
         answer.Set();
         Assert.True(SpinWait.SpinUntil(() => provider.List().Count == 2, TimeSpan.FromSeconds(10)), "al contestar no salió");

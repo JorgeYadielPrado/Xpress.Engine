@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Xpress.Engine.Copy;
 using Xpress.Engine.Devices.Phones;
 
@@ -200,10 +199,11 @@ public sealed class MtpDeviceProviderTests
         wpd.Gate = gate;
         var provider = new MtpDeviceProvider(wpd) { Interval = TimeSpan.Zero };
 
-        var watch = Stopwatch.StartNew();
-        Assert.Empty(provider.List());   // la lectura sigue colgada en segundo plano
-        Assert.Empty(provider.List());
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
+        // La lectura sigue colgada en segundo plano: si la lista la esperara, no volvería.
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Empty(await Task.Run(provider.List, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        }
 
         gate.Set();
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);

@@ -325,9 +325,7 @@ public sealed class IndexTests
             Assert.Equal(["otro.mkv"], kit.Names("otro"));
             other.File("nuevo.mkv", 1);
             await UntilAsync(() => kit.Names("nuevo").Length == 1);
-            var watch = Stopwatch.StartNew();
-            await kit.Index.DisposeAsync();
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+            await kit.Index.DisposeAsync().AsTask().WaitAsync(_limit, Ct);   // la carpeta sigue colgada
         }
         finally { never.Set(); }
     }

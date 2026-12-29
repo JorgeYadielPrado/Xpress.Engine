@@ -95,6 +95,8 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
   lento; en `Throughput`, los rápidos se adelantan. Lo que no se usa vuelve al sistema cada 5 s copiando y a los 2 s sin copiar.
 - **Una sola cosa pesada por disco:** para borrar o mover en un destino, su escritura espera en el mismo byte y luego sigue. No se ve ni corta nada.
 - **Pausa a mano:** espera en su byte. Solo se corta si otros necesitan su RAM o su lector.
+- **Quién es el que vuelve:** manda su marca. Si no se deja leer, no se da de alta y se vuelve a intentar: no es lo mismo que no tenerla. Sin marca, un celular
+  se reconoce por su número de serie y su almacén; lo demás, por su identidad y ficheros suyos.
 - **Nada espera sin plazo:** una operación de disco que no responde se abandona (`IoGuard`) y suelta lo suyo cuando vuelve.
 
 ## Valores por defecto

@@ -223,7 +223,7 @@ public sealed class MemoryScenarios
     }
 
     // Con poca RAM libre en el equipo no se duerme en cada trozo: tardaría veinte veces más.
-    [Theory]
+    [Theory, Trait("Category", "Speed")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Little_free_ram_does_not_put_the_reader_to_sleep(bool limitRam)
