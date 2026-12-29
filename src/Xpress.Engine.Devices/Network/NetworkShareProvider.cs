@@ -1,3 +1,5 @@
+using Xpress.Engine.Copy;
+
 namespace Xpress.Engine.Devices;
 
 /// <summary>
@@ -22,6 +24,9 @@ internal sealed class NetworkShareProvider : IDeviceProvider
 
     /// <summary>Con una lista fija de carpetas.</summary>
     public NetworkShareProvider(params string[] shares) : this(() => shares) { }
+
+    /// <summary>Con qué se miden las esperas. Por defecto, el del equipo.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
 
     /// <summary>Cada cuánto se revisa una carpeta que responde. Por defecto, 5 s.</summary>
     public TimeSpan Interval { get; init; } = TimeSpan.FromSeconds(5);
@@ -60,7 +65,7 @@ internal sealed class NetworkShareProvider : IDeviceProvider
     public IReadOnlyList<DeviceInfo> List()
     {
         var shares = Normalized();
-        var now = DateTime.UtcNow;
+        var now = Time.Steady();
         lock (_sync)
         {
             foreach (var gone in _probes.Keys.Where(k => !shares.Contains(k)).ToList())
@@ -78,7 +83,7 @@ internal sealed class NetworkShareProvider : IDeviceProvider
                 if (probe.Running)
                 {
                     // Un servidor colgado puede tardar minutos en devolver el error: no responde.
-                    if (now - probe.StartedUtc > ProbeTimeout)
+                    if (now - probe.Started > ProbeTimeout)
                     {
                         probe.Info = null;
                         probe.Error = null;
@@ -86,13 +91,13 @@ internal sealed class NetworkShareProvider : IDeviceProvider
                     }
                     continue;
                 }
-                if (now < probe.NextUtc)
+                if (now < probe.Next)
                 {
                     continue;
                 }
 
                 probe.Running = true;
-                probe.StartedUtc = now;
+                probe.Started = now;
                 // Sin esperarla: la lista nunca se frena por un servidor. Lo que responda sale en la
                 // siguiente. Check nunca lanza: todo fallo queda anotado en la carpeta.
                 _ = Task.Run(() => Check(path, probe));
@@ -120,7 +125,7 @@ internal sealed class NetworkShareProvider : IDeviceProvider
             probe.Error = info is null ? error : null;
             probe.NotResponding = info is null;
             probe.CheckedUtc = DateTime.UtcNow;
-            probe.NextUtc = probe.CheckedUtc.Value + (info is null ? RetryInterval : Interval);
+            probe.Next = Time.Steady() + (info is null ? RetryInterval : Interval);
             probe.Running = false;
         }
     }
@@ -157,11 +162,11 @@ internal sealed class NetworkShareProvider : IDeviceProvider
     private sealed class Probe
     {
         public bool Running;
-        public DateTime StartedUtc;
+        public DateTimeOffset Started;
         public DeviceInfo? Info;
         public string? Error;
         public bool NotResponding;
         public DateTime? CheckedUtc;
-        public DateTime NextUtc;
+        public DateTimeOffset Next;
     }
 }

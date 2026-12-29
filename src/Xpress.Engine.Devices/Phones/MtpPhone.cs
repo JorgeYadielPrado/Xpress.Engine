@@ -59,6 +59,9 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// </summary>
     public TimeSpan IdleClose { get; init; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>Con qué se miden las esperas. Por defecto, el del equipo.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
+
     private Timer? _idleTimer;
     private long _releasedTicks;
 
@@ -77,7 +80,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     // Se soltó el teléfono: si nadie lo vuelve a coger en IdleClose, se cierra la conexión.
     private void Released()
     {
-        Interlocked.Exchange(ref _releasedTicks, DateTime.UtcNow.Ticks);
+        Interlocked.Exchange(ref _releasedTicks, Time.Steady().Ticks);
         if (IdleClose == Timeout.InfiniteTimeSpan)
         {
             return;
@@ -105,7 +108,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
         try
         {
-            var idle = DateTime.UtcNow - new DateTime(Interlocked.Read(ref _releasedTicks), DateTimeKind.Utc);
+            var idle = Time.Steady() - new DateTimeOffset(Interlocked.Read(ref _releasedTicks), TimeSpan.Zero);
             if (idle < IdleClose || _copying is not null)
             {
                 lock (_sync)
@@ -121,7 +124,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     }
 
     /// <summary>¿Se colgó hace poco? Entonces «no está».</summary>
-    public bool Hung => DateTime.UtcNow.Ticks < Interlocked.Read(ref _hungUntilTicks);
+    public bool Hung => Time.Steady().Ticks < Interlocked.Read(ref _hungUntilTicks);
 
     /// <summary>El último error al cancelar una operación colgada (para el diagnóstico).</summary>
     public Exception? LastCancelError { get; private set; }
@@ -145,7 +148,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// No atiende: durante <see cref="HungPause"/> se da por que no está, como al colgarse. Así el motor lo
     /// ve desconectado y no reabre una sesión que vuelve a fallar en cada intento.
     /// </summary>
-    private void OnUnreachable() => Interlocked.Exchange(ref _hungUntilTicks, (DateTime.UtcNow + HungPause).Ticks);
+    private void OnUnreachable() => Interlocked.Exchange(ref _hungUntilTicks, (Time.Steady() + HungPause).Ticks);
 
     private const int _busyAttempts = 5;
     private static readonly TimeSpan _busyPause = TimeSpan.FromMilliseconds(250);
@@ -201,14 +204,14 @@ internal sealed class MtpPhone(IMtpConnector connector)
 
         private T Run<T>(Func<IMtpSession, Action, T> operation)
         {
-            var until = DateTime.UtcNow + Patience;
+            var until = _phone.Time.Steady() + Patience;
             for (var attempt = 1; ; attempt++)
             {
                 try
                 {
                     return Once(operation);
                 }
-                catch (Exception e) when (PhoneErrors.IsBusy(e) && (until is { } limit ? DateTime.UtcNow < limit : attempt < _busyAttempts))
+                catch (Exception e) when (PhoneErrors.IsBusy(e) && (until is { } limit ? _phone.Time.Steady() < limit : attempt < _busyAttempts))
                 {
                     var pause = _busyPause * attempt;
                     Thread.Sleep(pause < _longestBusyPause ? pause : _longestBusyPause);
@@ -451,7 +454,7 @@ internal sealed class MtpPhone(IMtpConnector connector)
     /// <summary>Una operación no vuelve: se suelta y el teléfono pasa a «no está» un momento.</summary>
     private void OnHang(IMtpSession session)
     {
-        Interlocked.Exchange(ref _hungUntilTicks, (DateTime.UtcNow + HungPause).Ticks);
+        Interlocked.Exchange(ref _hungUntilTicks, (Time.Steady() + HungPause).Ticks);
         try
         {
             session.Cancel();

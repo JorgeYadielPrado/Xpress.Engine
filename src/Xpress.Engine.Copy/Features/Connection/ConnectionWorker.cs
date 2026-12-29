@@ -52,7 +52,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
     /// <summary>Vigila el destino durante el plazo: en cuanto deja de responder, se desconectó.</summary>
     private async Task CheckAsync(CheckDevice check)
     {
-        var until = kit.Time.GetUtcNow() + kit.Timings.DeviceProbeWindow;
+        var until = kit.Time.Steady() + kit.Timings.DeviceProbeWindow;
         while (true)
         {
             var (answered, responds) = await kit.AskAgainAsync((nameof(CheckDevice), check.Root), () => devices.At(check.Root).Presence.Responds(check.Root)).ConfigureAwait(false);
@@ -67,7 +67,7 @@ internal sealed class ConnectionWorker(ProbeKit kit, IDevices devices)
                 kit.Inbox.Post(new DeviceChecked(check.Target, Responds: false));
                 return;
             }
-            if (kit.Time.GetUtcNow() >= until)
+            if (kit.Time.Steady() >= until)
             {
                 break;
             }

@@ -156,6 +156,36 @@ public sealed class CoordinatorTests
         await Assert.ThrowsAsync<ObjectDisposedException>(() => coordinator.AskAsync(new Read()));
     }
 
+    // Un equipo sin pila arranca en otro año y luego se pone en hora: lo que esperaba no puede esperar un año.
+    [Theory]
+    [InlineData(-365)]
+    [InlineData(365)]
+    public async Task Changing_the_clock_does_not_change_a_wait(int days)
+    {
+        var time = new ManualTime();
+        var fired = 0;
+        var (coordinator, _, _, _, _) = Build(r =>
+        {
+            r.Command<Ping>((_, _) => Interlocked.Increment(ref fired));
+            r.Request<Schedule, int>((_, turn) =>
+            {
+                turn.After(TimeSpan.FromSeconds(10), new Ping("a"));
+                return 0;
+            });
+        }, time);
+        await using var _ = coordinator;
+        await coordinator.AskAsync(new Schedule()).WaitAsync(_limit, Ct);
+        await Settle(coordinator);
+
+        time.Changed = TimeSpan.FromDays(days);
+        time.Advance(TimeSpan.FromSeconds(9));
+        await Settle(coordinator);
+        Assert.Equal(0, Volatile.Read(ref fired));
+        time.Advance(TimeSpan.FromSeconds(1));
+        await Settle(coordinator);
+        Assert.Equal(1, Volatile.Read(ref fired));
+    }
+
     [Fact]
     public async Task Timers_deliver_in_due_order_and_a_key_replaces_the_previous_wait()
     {

@@ -31,7 +31,7 @@ internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Langua
         {
             if (f.From == 0)
             {
-                _started[f.Transfer.Id] = time.GetUtcNow();
+                _started[f.Transfer.Id] = time.Steady();
             }
         });
         routes.Observe<TransferEnded>(f =>
@@ -54,7 +54,7 @@ internal sealed class HistoryWorker(IHistorySink sink, TimeProvider time, Langua
         });
         routes.Observe<FileDelivered>(f =>
         {
-            var took = _started.Remove(f.Transfer.Id, out var at) ? time.GetUtcNow() - at : TimeSpan.Zero;
+            var took = _started.Remove(f.Transfer.Id, out var at) ? time.Steady() - at : TimeSpan.Zero;
             Note(f.Transfer.TargetId, HistoryEvent.Copied, f.Relative, f.Transfer.SourcePath, f.Transfer.Length,
                 e => e with { IsRecopy = f.IsRecopy, Ms = Math.Max(0, (long)took.TotalMilliseconds) });
         });

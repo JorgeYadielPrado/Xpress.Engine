@@ -106,7 +106,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
     {
         var root = command.Device.Root;
         var identity = command.Device.Data.Identity;
-        var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Now - at <= markerValidity);
+        var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Date - at <= markerValidity);
         var decision = TargetDoor.Decide(targets.All, new Newcomer(root, command.Marker, valid, identity)
         {
             Moved = command.Moved,

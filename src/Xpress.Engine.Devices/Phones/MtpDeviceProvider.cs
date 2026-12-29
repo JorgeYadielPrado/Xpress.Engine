@@ -25,7 +25,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     private readonly Lock _sync = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private bool _running;
-    private DateTime _nextUtc;
+    private DateTimeOffset _next;
     private string? _listError;
 
     internal MtpDeviceProvider(IWpd wpd, IMtpConnector? connector = null)
@@ -73,7 +73,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
 
             if (!_phones.TryGetValue(parts[0], out var phone))
             {
-                _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause, IdleClose = IdleClose };
+                _phones[parts[0]] = phone = new MtpPhone(_connector) { Watchdog = Watchdog, HungPause = HungPause, IdleClose = IdleClose, Time = Time };
             }
 
             var driver = new MtpTargetDriver(root, phone, () => Locate(root)) { ProbeWait = PhoneWait };
@@ -100,6 +100,9 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     }
 
     private const string _scheme = "mtp://";
+
+    /// <summary>Con qué se miden las esperas. Por defecto, el del equipo.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
 
     /// <summary>Lo que puede tardar una operación con el teléfono antes de darla por colgada y cancelarla. Por defecto, 60 s.</summary>
     public TimeSpan Watchdog { get; init; } = TimeSpan.FromSeconds(60);
@@ -148,8 +151,8 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
     {
         lock (_sync)
         {
-            var now = DateTime.UtcNow;
-            if (!_running && now >= _nextUtc)
+            var now = Time.Steady();
+            if (!_running && now >= _next)
             {
                 _running = true;
                 // Sin esperarla: lo que se lea sale en la siguiente lista. Refresh nunca lanza.
@@ -164,7 +167,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                         lock (_sync)
                         {
                             _running = false;
-                            _nextUtc = DateTime.UtcNow + Interval;
+                            _next = Time.Steady() + Interval;
                         }
                     }
                 });
@@ -201,7 +204,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
         }
         _listError = null;
 
-        var now = DateTime.UtcNow;
+        var now = Time.Steady();
         List<string> due;
         lock (_sync)
         {
@@ -218,7 +221,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                 }
             }
 
-            due = ids.Where(id => now >= _entries[id].NextUtc).ToList();
+            due = ids.Where(id => now >= _entries[id].Next).ToList();
         }
 
         foreach (var id in due)
@@ -239,7 +242,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                 {
                     if (_entries.TryGetValue(id, out var busy))
                     {
-                        busy.NextUtc = DateTime.UtcNow + RetryInterval;
+                        busy.Next = Time.Steady() + RetryInterval;
                     }
                 }
 
@@ -273,7 +276,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
                     entry.Locations = Locations(id, read);
                     entry.PhoneKey ??= PhoneKey(id, read);
                 }
-                entry.NextUtc = DateTime.UtcNow + (error is not null || entry.Devices.Count == 0 ? RetryInterval : InfoInterval);
+                entry.Next = Time.Steady() + (error is not null || entry.Devices.Count == 0 ? RetryInterval : InfoInterval);
             }
             if (error is null)
             {
@@ -416,7 +419,7 @@ internal sealed class MtpDeviceProvider : IDeviceProvider
         public Dictionary<string, MtpLocation> Locations = [];
         /// <summary>La clave de su teléfono (para leerlo por el candado de su driver), en cuanto se sabe.</summary>
         public string? PhoneKey;
-        public DateTime NextUtc;
+        public DateTimeOffset Next;
         public string? Error;
     }
 }

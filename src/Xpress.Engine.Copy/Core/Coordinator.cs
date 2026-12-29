@@ -95,7 +95,7 @@ internal sealed class Coordinator : IAsyncDisposable
             // El temporizador ya disparó: al cerrar el lote se vuelve a programar, aunque disparase
             // un pelo antes de hora y no venciera nada.
             _armedFor = null;
-            foreach (var due in _timers.TakeDue(_time.GetUtcNow()))
+            foreach (var due in _timers.TakeDue(_time.Steady()))
             {
                 Handle(due);
             }
@@ -103,7 +103,7 @@ internal sealed class Coordinator : IAsyncDisposable
             return;
         }
 
-        _turn.Begin(_time.GetUtcNow());
+        _turn.Begin(_time.Steady(), _time.GetUtcNow());
         try
         {
             switch (message)
@@ -198,7 +198,7 @@ internal sealed class Coordinator : IAsyncDisposable
             _wake.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             return;
         }
-        var wait = due - _time.GetUtcNow();
+        var wait = due - _time.Steady();
         _wake.Change(wait < TimeSpan.Zero ? TimeSpan.Zero : wait, Timeout.InfiniteTimeSpan);
     }
 

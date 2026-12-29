@@ -45,7 +45,7 @@ internal sealed class WriteMeter(TimeProvider time) : IWriteMeter, IWriteCounts
     }
 
     public IDisposable Asks(TargetId target) =>
-        _asks[target] = new Ask(time.GetUtcNow(), ask => _asks.TryRemove(KeyValuePair.Create(target, ask)));
+        _asks[target] = new Ask(time.Steady(), ask => _asks.TryRemove(KeyValuePair.Create(target, ask)));
 
     public DateTimeOffset? AskedAt(TargetId target) => _asks.TryGetValue(target, out var ask) ? ask.At : null;
 

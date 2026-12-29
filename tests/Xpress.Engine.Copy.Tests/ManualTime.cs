@@ -14,7 +14,20 @@ internal sealed class ManualTime(DateTimeOffset? start = null) : TimeProvider
     {
         lock (_sync)
         {
-            return _now;
+            return _now + Changed;
+        }
+    }
+
+    /// <summary>Lo que alguien movió la hora del equipo: no cambia lo que se espera.</summary>
+    public TimeSpan Changed { get; set; }
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp()
+    {
+        lock (_sync)
+        {
+            return _now.Ticks;
         }
     }
 

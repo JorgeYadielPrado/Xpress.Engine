@@ -12,8 +12,11 @@ internal sealed class Turn
 
     internal Turn(TimerQueue timers) => _timers = timers;
 
-    /// <summary>La hora del turno: la misma para todo lo que pasa en él.</summary>
+    /// <summary>Cuándo es el turno, para medir y esperar (<see cref="SteadyTime"/>): el mismo para todo lo que pasa en él.</summary>
     public DateTimeOffset Now { get; private set; }
+
+    /// <summary>La fecha y la hora del equipo en este turno. Pueden cambiarlas: no sirven para esperar.</summary>
+    public DateTimeOffset Date { get; private set; }
 
     /// <summary>Publica un hecho: reaccionan las features suscritas, en este mismo turno y en orden.</summary>
     public void Publish(IFact fact)
@@ -46,9 +49,9 @@ internal sealed class Turn
     /// <summary>Quita la espera con esa clave, si la hay.</summary>
     public bool CancelTimer(object key) => _timers.Cancel(key);
 
-    internal void Begin(DateTimeOffset now)
+    internal void Begin(DateTimeOffset now, DateTimeOffset date)
     {
-        Now = now;
+        (Now, Date) = (now, date);
         _facts.Clear();
         _effects.Clear();
     }
