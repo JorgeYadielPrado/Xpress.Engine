@@ -8,7 +8,7 @@ internal sealed class DiskFiles(IDiskFiles system) : IDeviceFiles
     public FileSeen? Look(string path)
     {
         var file = new FileInfo(path);
-        return file.Exists ? new FileSeen(file.Length, file.LastWriteTimeUtc) : null;
+        return file.Exists ? new FileSeen(file.Length, FileDates.Of(file)) : null;
     }
 
     public bool MayBeThere(string path)

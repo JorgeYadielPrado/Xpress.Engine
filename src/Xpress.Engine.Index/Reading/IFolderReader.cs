@@ -43,7 +43,17 @@ internal sealed class FolderReader : IFolderReader
             return false;
         }
 
-        found.Add(buffer[..length], entry.IsDirectory, entry.IsDirectory ? 0 : entry.Length, entry.LastWriteTimeUtc.UtcTicks);
+        found.Add(buffer[..length], entry.IsDirectory, entry.IsDirectory ? 0 : entry.Length, Ticks(ref entry));
         return true;
+    }
+
+    /// <summary>Un disco dañado puede decir una fecha imposible: vale como si no tuviera.</summary>
+    private static long Ticks(ref FileSystemEntry entry)
+    {
+        try
+        {
+            return entry.LastWriteTimeUtc.UtcTicks;
+        }
+        catch (ArgumentOutOfRangeException) { return DateTime.UnixEpoch.Ticks; }
     }
 }

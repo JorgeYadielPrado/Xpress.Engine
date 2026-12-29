@@ -15,7 +15,16 @@ internal sealed class RenameRun(Device device, CopyPermit permit, Tally tally)
     public async Task RunAsync(string folder, IReadOnlyList<RenameStep> steps, string spare, CancellationToken cancel)
     {
         // Por el nombre que tienen ahora: dónde está cada uno, de quién se dice, y a dónde va.
-        var left = steps.ToDictionary(s => Paths.Fold(FilePath.Name(s.Path)), s => (Now: s.Path, Step: s), Paths.Comparer);
+        var left = new Dictionary<string, (string Now, RenameStep Step)>(Paths.Comparer);
+        foreach (var step in steps)
+        {
+            // El mismo nombre con los acentos escritos de otra forma: no se sabe de cuál se habla.
+            if (!left.TryAdd(Paths.Fold(FilePath.Name(step.Path)), (step.Path, step)))
+            {
+                tally.Failed(step.Path, Texts.Format(TextKey.AlreadyExists, FilePath.Name(step.Path)), files: 1);
+            }
+        }
+
         var free = new Queue<string>(left.Where(s => !Waits(s.Key, s.Value.Step)).Select(s => s.Key));
         // A cada uno le espera como mucho otro: el que quiere su nombre.
         var next = left.Where(s => Waits(s.Key, s.Value.Step)).GroupBy(s => Paths.Fold(s.Value.Step.NewName), s => s.Key, Paths.Comparer).ToDictionary(g => g.Key, g => g.ToList(), Paths.Comparer);

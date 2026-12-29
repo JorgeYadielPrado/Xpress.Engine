@@ -10,7 +10,12 @@ internal static class ListingRules
     /// <summary>Una carpeta: lo que tiene, y lo que aún no ha llegado.</summary>
     public static IEnumerable<Entry> Merge(string folder, IReadOnlyList<Item> items, CopiesIn copies, ViewOptions options, bool fromMemory)
     {
-        var entries = Files(items, copies.Files, options.Hidden, fromMemory).ToDictionary(e => e.Path, Paths.Comparer);
+        var entries = new Dictionary<string, Entry>(items.Count, Paths.Comparer);
+        foreach (var entry in Files(items, copies.Files, options.Hidden, fromMemory))
+        {
+            entries.TryAdd(entry.Path, entry);   // puede llegar un fichero a donde hay una carpeta con su nombre: se ve lo que hay
+        }
+
         foreach (var inside in copies.Folders)
         {
             var path = FilePath.Join(folder, inside.Name);

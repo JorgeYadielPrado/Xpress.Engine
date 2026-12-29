@@ -37,7 +37,8 @@ internal sealed class DropRemover(CopyEngine engine, DeviceTable devices, CopyGu
         {
             cancel.ThrowIfCancellationRequested();
             var device = devices.Of(folder.Key);
-            var there = (await device.ListAsync(folder.Key).ConfigureAwait(false) ?? []).Where(i => !i.IsFolder).ToDictionary(i => Paths.Fold(i.Path), Paths.Comparer);
+            var there = (await device.ListAsync(folder.Key).ConfigureAwait(false) ?? []).Where(i => !i.IsFolder)
+                .DistinctBy(i => Paths.Fold(i.Path), Paths.Comparer).ToDictionary(i => Paths.Fold(i.Path), Paths.Comparer);
             foreach (var file in folder)
             {
                 if (!there.TryGetValue(Paths.Fold(file.Key), out var item))

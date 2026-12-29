@@ -25,7 +25,7 @@ internal sealed class SyncFolders : IEndpoint
             return found.Error;
         }
 
-        var actions = request.Steps.ToDictionary(s => s.Path, s => s.Action);
+        var actions = request.Steps.DistinctBy(s => s.Path).ToDictionary(s => s.Path, s => s.Action);
         List<SyncStep> steps = [.. found.Data.All.Where(d => actions.ContainsKey(d.Path)).Select(d => new SyncStep(d, actions[d.Path]))];
         string[] deletesIn = [.. steps.Select(s => s.Action switch { SyncAction.DeleteLeft => found.Data.Left, SyncAction.DeleteRight => found.Data.Right, _ => "" }).Where(f => f.Length > 0).Distinct()];
         if (devices.RefusesDelete(deletesIn) is { } refused)

@@ -26,7 +26,7 @@ internal sealed class LocalDisk(string root, IFileEditor editor, Func<string, Di
             var attributes = File.GetAttributes(path);
             var isFolder = attributes.HasFlag(FileAttributes.Directory);
             var info = new FileInfo(path);
-            return ToItem(path, isFolder, isFolder || !info.Exists ? 0 : info.Length, info.LastWriteTimeUtc, attributes);
+            return ToItem(path, isFolder, isFolder || !info.Exists ? 0 : info.Length, FileDates.Of(info), attributes);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
@@ -39,8 +39,8 @@ internal sealed class LocalDisk(string root, IFileEditor editor, Func<string, Di
     private static FileSystemEnumerable<Item> Read(string folder) =>
         new(folder, ToItem, new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false });   // lo oculto se decide al enseñarlo
 
-    private static Item ToItem(ref FileSystemEntry e) => ToItem(e.ToSpecifiedFullPath(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.UtcDateTime, e.Attributes);
+    private static Item ToItem(ref FileSystemEntry e) => ToItem(e.ToSpecifiedFullPath(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, FileDates.Of(ref e), e.Attributes);
 
-    private static Item ToItem(string path, bool isFolder, long length, DateTime lastWriteUtc, FileAttributes attributes) =>
-        new(path, isFolder, length, lastWriteUtc, (attributes & Paths.Hidden) != 0, attributes.HasFlag(FileAttributes.ReparsePoint));
+    private static Item ToItem(string path, bool isFolder, long length, DateTime? lastWriteUtc, FileAttributes attributes) =>
+        new(path, isFolder, length, lastWriteUtc ?? DateTime.MinValue, (attributes & Paths.Hidden) != 0, attributes.HasFlag(FileAttributes.ReparsePoint));
 }

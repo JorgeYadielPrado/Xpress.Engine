@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy;
 /// </summary>
 internal readonly record struct Stamp(long Length, DateTime LastWriteUtc)
 {
-    public static Stamp Of(FileInfo file) => new(file.Length, file.LastWriteTimeUtc);
+    public static Stamp Of(FileInfo file) => new(file.Length, FileDates.Of(file) ?? default);
 
     /// <summary>Mismo tamaño y misma fecha, con margen (FAT guarda la hora de 2 en 2 segundos).</summary>
     public bool IsSame(Stamp other, TimeSpan tolerance) =>

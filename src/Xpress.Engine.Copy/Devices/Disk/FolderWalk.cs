@@ -105,5 +105,5 @@ internal sealed class FolderWalk(IFileFilter? filter, FileAttributes toSkip, Fun
         return Directory.ResolveLinkTarget(here, returnFinalTarget: true) is { } target ? Real(target.FullName) : here;
     }
 
-    private static FoundFile Found(FileInfo file) => new(file.FullName, file.Length, file.LastWriteTimeUtc);
+    private static FoundFile Found(FileInfo file) => new(file.FullName, file.Length, FileDates.Of(file));
 }
