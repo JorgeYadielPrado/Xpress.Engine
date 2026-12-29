@@ -99,6 +99,7 @@ public sealed class BadFolderTests
     [Fact]
     public async Task A_disk_that_leaves_while_it_is_looked_at_is_waited_for()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "No deja mover una carpeta que se está mirando.");
         using var pc = new TempDir("pc");
         using var dst = new TempDir("dst");
         pc.File("E/Show/a.bin", 1000);
