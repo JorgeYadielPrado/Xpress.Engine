@@ -94,8 +94,15 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
             return "";
         }
 
-        var text = File.ReadAllText(path).Split('\n', _own + 1);
+        var text = TextIn(path).Split('\n', _own + 1);
         return text.Length > _own ? text[_own] : "";
+    }
+
+    /// <summary>Se puede leer también mientras quien la escribe la asegura.</summary>
+    private static string TextIn(string path)
+    {
+        using var text = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return text.ReadToEnd();
     }
 
     public DateTimeOffset? WrittenAt(string root)
@@ -121,7 +128,7 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
                 return new(true, null);
             }
 
-            var lines = File.ReadLines(path).Take(_own).ToList();
+            var lines = TextIn(path).ReplaceLineEndings("\n").Split('\n').Take(_own).ToList();
             var own = lines.Count == _own && lines[0] == _header ? lines[1].Split(_between, 2) : [];
             return own.Length > 0 && Guid.TryParse(own[0], out var id)
                 ? new(true, id, Alias: own.Length > 1 ? TargetMark.CleanAlias(own[1]) : null) : new(true, null, Damaged: true);
