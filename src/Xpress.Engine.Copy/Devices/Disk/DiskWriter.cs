@@ -55,13 +55,36 @@ internal sealed class DiskWriter(IDiskFiles system, IIoErrors errors) : IDeviceW
     {
         try
         {
-            return system.DeleteFile(part);
+            try
+            {
+                return system.DeleteFile(part);
+            }
+            catch (UnauthorizedAccessException) when (Unlock(part))
+            {
+                return system.DeleteFile(part);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             System.Diagnostics.Trace.TraceWarning(e.Message);   // se queda: nunca engaña a nadie, no tiene su nombre final
             return false;
         }
+    }
+
+    /// <summary>
+    /// Windows no deja borrar ni sustituir uno de solo lectura: se le quita. Contesta si lo era. Se mira solo cuando se niega, para
+    /// no añadir otra operación de disco por fichero.
+    /// </summary>
+    internal static bool Unlock(string path)
+    {
+        var file = new FileInfo(path);
+        if (file is not { Exists: true, IsReadOnly: true })
+        {
+            return false;
+        }
+
+        file.IsReadOnly = false;
+        return true;
     }
 }
 
@@ -106,7 +129,14 @@ internal class DiskPart(IDiskFiles system, PartFile file) : IPart
             File.SetLastWriteTimeUtc(Path, lastWriteUtc);
         }
 
-        File.Move(Path, Part.Destination, overwrite: true);
+        try
+        {
+            File.Move(Path, Part.Destination, overwrite: true);
+        }
+        catch (UnauthorizedAccessException) when (DiskWriter.Unlock(Part.Destination))
+        {
+            File.Move(Path, Part.Destination, overwrite: true);
+        }
     }
 
     /// <summary>Ya cerrado, lo que falte para que sea el fichero.</summary>
