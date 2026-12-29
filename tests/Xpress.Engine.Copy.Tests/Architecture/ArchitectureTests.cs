@@ -17,6 +17,17 @@ public sealed class ArchitectureTests
         Assert.True(violations.Count == 0, string.Join('\n', violations));
     }
 
+    /// <summary>El tamaño se vigila en todas las librerías, no solo en la de copiar.</summary>
+    [Fact]
+    public void No_file_of_any_library_grows_too_much()
+    {
+        var tooLong = SourcesIn(Path.Combine(RepoRoot(), "src"))
+            .Where(f => SourceRules.CodeLines(f) > SourceRules.MaxLines)
+            .Select(f => $"{f.Path}: {SourceRules.CodeLines(f)} líneas (máximo {SourceRules.MaxLines}).")
+            .ToList();
+        Assert.True(tooLong.Count == 0, string.Join('\n', tooLong));
+    }
+
     [Fact]
     public void No_class_has_more_than_five_dependencies()
     {
@@ -81,9 +92,10 @@ public sealed class ArchitectureTests
         Assert.Empty(SourceRules.Check([file]));
     }
 
-    internal static IReadOnlyList<SourceFile> EngineSources()
+    internal static IReadOnlyList<SourceFile> EngineSources() => SourcesIn(Path.Combine(RepoRoot(), "src", "Xpress.Engine.Copy"));
+
+    private static List<SourceFile> SourcesIn(string root)
     {
-        var root = Path.Combine(RepoRoot(), "src", "Xpress.Engine.Copy");
         var sep = Path.DirectorySeparatorChar;
         return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal) && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal))

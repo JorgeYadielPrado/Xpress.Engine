@@ -35,6 +35,9 @@ internal static partial class SourceRules
     /// </summary>
     public const int MaxFacadeLines = 180;
 
+    /// <summary>Las que dicen algo: una llave sola o una línea en blanco no hacen más largo un fichero.</summary>
+    public static int CodeLines(SourceFile file) => file.Text.Split('\n').Count(line => line.Trim() is not ("" or "{" or "}"));
+
     /// <summary>Ficheros que pueden usar <c>lock</c>, con su porqué. Todo lo demás es del coordinador.</summary>
     public static readonly IReadOnlyDictionary<string, string> LockAllowed = new Dictionary<string, string>
     {
@@ -105,8 +108,7 @@ internal static partial class SourceRules
                 yield return $"{file.Path}: usa 'partial'; una clase por responsabilidad, sin trocearla.";
             }
 
-            // Solo las que dicen algo: una llave sola o una línea en blanco no hacen más largo un fichero.
-            var lines = file.Text.Split('\n').Count(line => line.Trim() is not ("" or "{" or "}"));
+            var lines = CodeLines(file);
             // Lo que ve quien usa el motor solo valida y pide: si crece, es que se le está metiendo lógica.
             var max = file.Path is "CopyEngine.cs" || file.Path.StartsWith("Api/", StringComparison.Ordinal) ? MaxFacadeLines : MaxLines;
             if (lines > max)
