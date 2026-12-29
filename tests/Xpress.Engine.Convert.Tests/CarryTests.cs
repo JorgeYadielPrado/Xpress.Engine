@@ -31,6 +31,7 @@ public sealed class CarryTests : IAsyncDisposable
 
     private string Video(string name)
     {
+        name = name.Replace('/', Path.DirectorySeparatorChar);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_disk, name))!);
         File.WriteAllBytes(Path.Combine(_disk, name), new byte[1000]);
         return Path.Combine(_disk, name);
