@@ -278,10 +278,11 @@ public sealed class DeviceTests : IDisposable
         for (var limit = DateTime.UtcNow.AddSeconds(15); ; await Task.Delay(20, TestContext.Current.CancellationToken))
         {
             var target = (await server.GetAsync("copy/targets")).Body!.AsArray().FirstOrDefault(t => (string)t!["root"]! == root && (bool)t["isConnected"]!);
-            if (target?["kind"] is not null)
+            // Uno que vuelve trae su etiqueta de antes: hasta que se engancha, él aún no dice cómo se llama.
+            if (target?["kind"] is not null && (string?)(await OnlyAsync(server, root))["alias"] is var its && (its is not null || alias is null))
             {
                 Assert.Equal(alias, (string?)target["alias"]);
-                Assert.Equal(alias, (string?)(await OnlyAsync(server, root))["alias"]);
+                Assert.Equal(alias, its);
                 return;
             }
 
