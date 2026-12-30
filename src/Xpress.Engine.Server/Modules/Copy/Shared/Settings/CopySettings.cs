@@ -45,6 +45,7 @@ internal sealed record CopySettings
         SmallFiles = Files.SmallFiles,
         SmallFileLimit = Files.SmallFileLimit,
         AutoRequeueNoRoom = Files.AutoRequeueNoRoom,
+        KeepNoRoom = Files.KeepNoRoom,
     };
 
     /// <summary>Con qué se añade un dispositivo: las memorias y los celulares, por su cuenta; los discos comparten lector.</summary>
@@ -58,7 +59,7 @@ internal sealed record CopySettings
     /// Con qué se pega en un disco que no es un destino. No se deja en él la marca de sesión: pegar no escribe nada que no se pidió.
     /// </summary>
     /// <param name="kind">Null, no es un dispositivo conocido.</param>
-    public TargetConfig ForPasting(DeviceKind? kind) => (kind is { } known ? ForDevice(known) : ForTarget()) with { SessionMarker = false, AutoRequeueNoRoom = false };
+    public TargetConfig ForPasting(DeviceKind? kind) => (kind is { } known ? ForDevice(known) : ForTarget()) with { SessionMarker = false, AutoRequeueNoRoom = false, KeepNoRoom = true };
 
     /// <summary>Lanza si el motor no los acepta.</summary>
     public void Check()
@@ -72,11 +73,24 @@ internal sealed record CopySettings
     }
 
     /// <summary>Lo que se puede cambiar mientras copia.</summary>
-    public Task ApplyAsync(CopyEngine engine)
+    public async Task ApplyAsync(CopyEngine engine)
     {
         engine.Culture = Culture;
         engine.SetPauseLimit(PauseLimit);
-        return engine.Memory.ApplyAsync(Profile);
+        await engine.Memory.ApplyAsync(Profile);
+        await ApplyNoRoomAsync(engine);
+    }
+
+    /// <summary>Lo que no cabe, en los destinos que ya hay. En los de pegar (sin marca) no: siguen como <see cref="ForPasting"/>.</summary>
+    public async Task ApplyNoRoomAsync(CopyEngine engine)
+    {
+        foreach (var target in await engine.TargetsAsync())
+        {
+            if (await target.ConfigAsync() is { SessionMarker: true })
+            {
+                target.SetNoRoom(Files.KeepNoRoom, Files.AutoRequeueNoRoom);
+            }
+        }
     }
 
     /// <summary>Si hay algo que solo vale al arrancar y no es lo que había entonces.</summary>

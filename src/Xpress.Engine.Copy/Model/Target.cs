@@ -11,7 +11,7 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     public IDevice Device { get; private set; } = device;
 
     /// <summary>La que dio el cliente; lo que no dijo, como es el aparato.</summary>
-    public TargetConfig Config { get; } = config.On(device);
+    public TargetConfig Config { get; private set; } = config.On(device);
 
     /// <summary>La copia de ahora: la que dice su marca.</summary>
     public Guid Session { get; private set; } = session;
@@ -72,6 +72,9 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
 
     /// <summary>Tuvo la marca en su aparato: solo se le reconoce por ella.</summary>
     public bool OnlyByMark => Config.SessionMarker && Mark.WasEver;
+
+    /// <summary>Desde ahora, qué se hace con lo que no quepa.</summary>
+    public void SetNoRoom(bool keep, bool autoRequeue) => Config = Config with { KeepNoRoom = keep, AutoRequeueNoRoom = autoRequeue };
 
     public void Leave()
     {

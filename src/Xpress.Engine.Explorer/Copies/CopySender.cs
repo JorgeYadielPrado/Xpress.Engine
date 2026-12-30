@@ -71,6 +71,9 @@ internal sealed class CopySender(CopyEngine engine, Func<string, TargetConfig> t
             case FilesNoRoom e:
                 tally.Failed(rootOf(e.TargetId), await engine.DescribeAsync(e).ConfigureAwait(false), e.Files);
                 break;
+            case FilesLeftOut e:
+                tally.Failed(rootOf(e.TargetId), await engine.DescribeAsync(e).ConfigureAwait(false), e.Files);
+                break;
             case SourceKept { Code: ReasonCode.MoveCancelled }:
                 break;   // se queda porque se canceló
             case SourceKept e:

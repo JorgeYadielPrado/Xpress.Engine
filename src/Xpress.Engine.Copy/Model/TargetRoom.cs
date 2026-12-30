@@ -38,6 +38,8 @@ internal sealed class TargetRoom
     /// <summary>Todo lo que espera sitio, también lo que se está volviendo a planificar.</summary>
     public IReadOnlyList<SavedFile> ToSave() => [.. _entries.Select(e => new SavedFile(e.Source, e.Relative, e.Length))];
 
+    public bool Has(string relative) => _byPath.ContainsKey(relative);
+
     public bool HasEntries => _entries.Count > 0;
 
     /// <summary>Bytes de lo que espera sitio.</summary>

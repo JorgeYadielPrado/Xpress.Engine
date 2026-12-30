@@ -16,11 +16,12 @@ namespace Xpress.Engine.Copy.Features.NoRoom;
 /// <summary>
 /// «No caben»: sabe el espacio de cada destino y corta en orden lo que no cabe de cada lote que entra
 /// (<see cref="NoRoomRules"/>). Lo cortado espera en la lista de su destino, que no es un fallo, y vuelve a
-/// planificarse a mano o solo, cuando cabe el primero.
+/// planificarse a mano o solo, cuando cabe el primero. Si su destino no lo guarda, se descarta.
 /// </summary>
 internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timings, JobIds ids)
 {
     private readonly HashSet<TargetId> _cut = [];
+    private readonly Dictionary<TargetId, (int Files, long Bytes)> _leftOut = [];   // lo descartado de este recorrido
     private long _cutScan = -1;
     private int _entering;   // lotes planificados que aún no han entrado
     private bool _scheduled;
@@ -107,6 +108,11 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
             ? [.. t.Room.Listed.Select(e => new NoRoomItem(e.Id, e.Relative, e.Source, e.Length))] : []);
         routes.Request<RequeueNoRoom, bool>((r, turn) => targets.Find(r.Target) is { } t && Requeue(t, r.Job, auto: false, turn, r.Only));
         routes.Request<ClearNoRoom, int>(OnClear);
+        routes.Command<SetNoRoom>((c, turn) => On(c.Target, t =>
+        {
+            t.SetNoRoom(c.Keep, c.AutoRequeue);
+            Look(t, turn);   // puede haber sitio para lo que ya esperaba
+        }));
     }
 
     private void On(TargetId id, Action<Target> change)
@@ -160,14 +166,41 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
         {
             _cutScan = plan.Scan;
             _cut.Clear();
+            _leftOut.Clear();
         }
         var files = NoRoomRules.Admit(plan.Files, id => targets.Find(id)?.RoomLeft, targets.IsGoingTo, _cut);
         turn.Publish(new PlanCut(plan with { Files = files }));
-        foreach (var group in files.Where(f => f.Skip == ReasonCode.NoRoom).GroupBy(f => f.Target))
+        foreach (var group in files.Where(f => f.Skip == ReasonCode.NoRoom).GroupBy(f => (f.Target, Waits: Waits(f.Target, plan.Job, f.Relative))))
         {
-            turn.Publish(new NoRoomCut(plan.Job, group.Key, group.Count(), group.Sum(f => f.Source.Length)));
+            var (count, bytes) = (group.Count(), group.Sum(f => f.Source.Length));
+            if (group.Key.Waits)
+            {
+                turn.Publish(new NoRoomCut(plan.Job, group.Key.Target, count, bytes));
+            }
+            else
+            {
+                var before = _leftOut.GetValueOrDefault(group.Key.Target);
+                _leftOut[group.Key.Target] = (before.Files + count, before.Bytes + bytes);
+            }
         }
+
+        if (!plan.Last)
+        {
+            return;
+        }
+
+        // Se avisa una vez, aunque el recorrido llegue en lotes.
+        foreach (var (target, (count, bytes)) in _leftOut)
+        {
+            turn.Publish(new NoRoomLeftOut(plan.Job, target, count, bytes));
+        }
+
+        _leftOut.Clear();
     }
+
+    /// <summary>Si espera sitio o se descarta. Lo que ya esperaba (también el de una sesión guardada, sin tirada) sigue esperando.</summary>
+    private bool Waits(TargetId id, JobId job, string relative) =>
+        targets.Find(id) is not { } target || target.Config.KeepNoRoom || job == default || target.Room.Has(relative);
 
     private void OnTaken(FilesTaken taken, Turn turn)
     {
@@ -204,7 +237,14 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
 
         if (ended.Ending == Ending.NoRoom)
         {
-            t.Room.Add(new NoRoomEntry(ended.Transfer.Id, ended.Relative, ended.Transfer.SourcePath, ended.Transfer.Length));
+            if (Waits(t.Id, ended.Transfer.JobId, ended.Relative))
+            {
+                t.Room.Add(new NoRoomEntry(ended.Transfer.Id, ended.Relative, ended.Transfer.SourcePath, ended.Transfer.Length));
+            }
+            else
+            {
+                turn.Publish(new NoRoomDropped(t.Id, [ended.Transfer.Id]));
+            }
         }
         else if (ended.IsAlreadyThere)
         {
@@ -255,7 +295,7 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
     /// </summary>
     private void AutoRequeue(Target target, Turn turn)
     {
-        if (!target.Config.AutoRequeueNoRoom || !target.IsConnected || _entering > 0)
+        if (!target.Config.KeepNoRoom || !target.Config.AutoRequeueNoRoom || !target.IsConnected || _entering > 0)
         {
             return;
         }

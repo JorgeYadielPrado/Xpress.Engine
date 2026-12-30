@@ -81,7 +81,12 @@ internal sealed record TargetConfig
     public SmallFileCopy SmallFiles { get; init; } = SmallFileCopy.Direct;
 
     /// <summary>
-    /// Lo que no cabe entra solo cuando hay sitio (alguien borró algo). Si no, espera a que se pida. Por
+    /// Lo que no cabe espera en su lista «No caben». Si no, se descarta: ni sale en ella ni se copia después. Por defecto, sí.
+    /// </summary>
+    public bool KeepNoRoom { get; init; } = true;
+
+    /// <summary>
+    /// Lo que espera en «No caben» entra solo cuando hay sitio (alguien borró algo). Si no, espera a que se pida. Por
     /// defecto, sí.
     /// </summary>
     public bool AutoRequeueNoRoom { get; init; } = true;

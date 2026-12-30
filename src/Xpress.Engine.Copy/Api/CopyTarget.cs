@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Changes;
 using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Inventory;
+using Xpress.Engine.Copy.Features.NoRoom;
 using Xpress.Engine.Copy.Features.Pause;
 using Xpress.Engine.Copy.Features.Retry;
 using Xpress.Engine.Copy.Features.Targets;
@@ -102,6 +103,9 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// <summary>Cancela todo lo que le falta, también lo que no cabía y lo que aún se está leyendo. Lo que se escribía se corta y su parcial se quita.</summary>
     public void Cancel() => _inbox.Post(new CancelTarget(Id));
 
+    /// <summary>Su configuración de ahora. Null si se retiró.</summary>
+    public Task<TargetConfig?> ConfigAsync() => _inbox.AskAsync(new GetConfig(Id));
+
     /// <summary>Cambia su prioridad (por defecto 0): con más, su lector lo atiende antes.</summary>
     public void SetPriority(int priority) => _inbox.Post(new SetPriority(Id, priority));
 
@@ -177,6 +181,11 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
 
     /// <summary>Lo que no cupo: verlo, volver a encolarlo o vaciarlo.</summary>
     public NoRoomList NoRoom => new(Id, _inbox, _jobs);
+
+    /// <summary>Cambia qué se hace desde ahora con lo que no quepa. Lo que ya espera en «No caben» se queda.</summary>
+    /// <param name="keep">Espera en «No caben»; si no, se descarta (<see cref="TargetConfig.KeepNoRoom"/>).</param>
+    /// <param name="autoRequeue">Entra solo cuando hay sitio (<see cref="TargetConfig.AutoRequeueNoRoom"/>).</param>
+    public void SetNoRoom(bool keep, bool autoRequeue) => _inbox.Post(new SetNoRoom(Id, keep, autoRequeue));
 
     // ───────── lo que hay en él ─────────
 

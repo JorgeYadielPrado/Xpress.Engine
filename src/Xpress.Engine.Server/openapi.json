@@ -7859,6 +7859,10 @@
             "type": "boolean",
             "default": true
           },
+          "keepNoRoom": {
+            "type": "boolean",
+            "default": true
+          },
           "skipIdentical": {
             "type": "boolean",
             "default": true

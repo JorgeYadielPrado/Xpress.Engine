@@ -98,6 +98,9 @@ internal sealed record SetLabels(TargetId Target, IReadOnlyDictionary<string, st
 /// <summary>Las etiquetas de un destino cambiaron.</summary>
 internal sealed record TargetLabeled(TargetId Target, IReadOnlyDictionary<string, string> Labels) : IFact;
 
+/// <summary>La configuración de ahora de un destino.</summary>
+internal sealed record GetConfig(TargetId Target) : IRequest<TargetConfig?>;
+
 /// <summary>Cambia cómo se escribe en un destino lo próximo que se empiece. Contesta null, o por qué no.</summary>
 internal sealed record SetWriteMode(TargetId Target, WriteMode Mode) : IRequest<TextKey?>;
 

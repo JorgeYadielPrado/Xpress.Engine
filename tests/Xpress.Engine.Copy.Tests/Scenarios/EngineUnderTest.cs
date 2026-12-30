@@ -195,6 +195,7 @@ internal sealed class EngineUnderTest : IEngineUnderTest
             SmallFiles = setup.SmallFilesShared ? SmallFileCopy.Shared : SmallFileCopy.Direct,
             SessionMarker = !setup.NoSessionMarker,
             AutoRequeueNoRoom = !setup.ManualNoRoom,
+            KeepNoRoom = !setup.DropNoRoom,
             WriteMode = setup.Unbuffered ? WriteMode.Unbuffered : WriteMode.Buffered,
         };
         if (setup.IsolatedRead is { } own)
@@ -404,6 +405,7 @@ internal sealed class EngineUnderTest : IEngineUnderTest
             SourceRemoved r => new Observed("SourceRemoved", r.Recycled ? "Recycled" : "Deleted", r.Path, null),
             SourceKept k => new Observed("SourceKept", k.Code.ToString(), k.Path, k.Reason),
             FilesNoRoom n => new Observed("FilesNoRoom", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            FilesLeftOut n => new Observed("FilesLeftOut", n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture), null, n.Bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             NoRoomRequeued n => new Observed("NoRoomRequeued", n.Auto ? "Auto" : "Manual", null, n.Files.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             TargetDisconnected d => new Observed("TargetDisconnected", null, d.Root, null),
             TargetReconnected r => new Observed("TargetReconnected", r.How.ToString(), r.NewRoot, null),

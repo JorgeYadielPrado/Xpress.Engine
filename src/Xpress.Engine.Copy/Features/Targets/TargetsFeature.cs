@@ -65,6 +65,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             target.WriteMode = r.Mode;
             return null;
         });
+        routes.Request<GetConfig, TargetConfig?>((r, _) => targets.Find(r.Target)?.Config);
         routes.Command<SetPriority>((c, turn) =>
         {
             if (targets.All.ContainsKey(c.Target))

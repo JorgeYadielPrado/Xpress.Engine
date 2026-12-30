@@ -20,6 +20,7 @@ internal static class EventTexts
             FileRequeued x => Of("FileRequeued", x.Transfer, x.Reason),
             FileCancelled x => Of("FileCancelled", x.Transfer),
             FilesNoRoom x => Say("FilesNoRoom", name(x.TargetId), x.Files, Texts.Size(x.Bytes, culture)),
+            FilesLeftOut x => Say(x.Files == 1 ? "FileLeftOut" : "FilesLeftOut", name(x.TargetId), x.Files, Texts.Size(x.Bytes, culture)),
             NoRoomRequeued x => Say("NoRoomRequeued", name(x.TargetId), x.Files),
             FailedRequeued x => Say("FailedRequeued", name(x.TargetId), x.Files),
             FileDeleted x => Say("FileDeleted", x.Path, name(x.TargetId)),

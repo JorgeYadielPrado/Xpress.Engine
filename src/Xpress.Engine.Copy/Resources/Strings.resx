@@ -104,6 +104,8 @@
   <data name="Event_FileRequeued" xml:space="preserve"><value>{0} back in the queue of {1}: {2}</value></data>
   <data name="Event_FileCancelled" xml:space="preserve"><value>{0} cancelled on {1}.</value></data>
   <data name="Event_FilesNoRoom" xml:space="preserve"><value>Files that do not fit on {0}: {1} ({2}).</value></data>
+  <data name="Event_FileLeftOut" xml:space="preserve"><value>{0}: {1} file does not fit and is not copied ({2}).</value></data>
+  <data name="Event_FilesLeftOut" xml:space="preserve"><value>{0}: {1} files do not fit and are not copied ({2}).</value></data>
   <data name="Event_NoRoomRequeued" xml:space="preserve"><value>Files that did not fit, back in the queue of {0}: {1}.</value></data>
   <data name="Event_FailedRequeued" xml:space="preserve"><value>Failed files back in the queue of {0}: {1}.</value></data>
   <data name="Event_FileDeleted" xml:space="preserve"><value>{0} deleted from {1}.</value></data>

@@ -124,6 +124,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `IsolatedRead` | trozo de 2 MB, 200 MB de RAM | Lo que lee por delante uno aislado |
 | `WriteMode` | `Buffered` | Con la caché del sistema |
 | `SmallFiles` | `Direct`, hasta 1 MB | Cómo van los pequeños |
+| `KeepNoRoom` | sí | Lo que no cabe espera en su lista. Si no, se descarta |
 | `AutoRequeueNoRoom` | sí | Lo que no cupo vuelve solo cuando hay sitio |
 | `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` en cuanto se conecta. Lleva la sesión, su alias y la nota del cliente (`DeviceNotes`), si puso alguna. Si trae la de otra copia, esa se conserva hasta que se le copie algo. El servidor guarda copia del alias, y solo lo devuelve si es suyo con certeza: un disco, por su número de serie; una memoria, además, por el del volumen. En la duda da los que puede ser (`maybe`) y lo dice una persona |
 | **Memoria** | | |
