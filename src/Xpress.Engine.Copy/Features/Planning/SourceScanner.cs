@@ -127,8 +127,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         {
             var isAway = failed is null && IsAway(volume);
             stop.ThrowIfCancellationRequested();
-            // A un disco se le espera; a un celular, no.
-            progress.Failures.Enqueue(failed ?? (isAway && DevicePath.IsAddress(volume) ? new ScanFailure(thrown, ReasonCode.SourceDisconnected, null)
+            progress.Failures.Enqueue(failed ?? (isAway && !devices.ComesBack(volume) ? new ScanFailure(thrown, ReasonCode.SourceDisconnected, null)
                 : new ScanFailure(thrown, ReasonCode.SourceMissing, null, isAway ? volume : null)));
             progress.Done[thrown] = true;
             return;
@@ -159,6 +158,12 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         catch (ReasonException e) when (IsSilent(e))
         {
             stop.ThrowIfCancellationRequested();
+            if (IsAwaited(e, volume))
+            {
+                Wait();
+                return;
+            }
+
             progress.Silent[DevicePath.LineOf(thrown)!] = e.Code;
             progress.Failures.Enqueue(new ScanFailure(thrown, e.Code, null));
             progress.Done[thrown] = true;
@@ -167,7 +172,7 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             stop.ThrowIfCancellationRequested();
-            if (!DevicePath.IsAddress(volume) && IsAway(volume))
+            if (devices.ComesBack(volume) && IsAway(volume))
             {
                 Wait();
                 return;
@@ -216,6 +221,10 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             using var alive = Alive(path, progress);
             return (devices.At(path).Reader.Look(path), null);
         }
+        catch (ReasonException e) when (IsAwaited(e, volumes.RootOf(path)))
+        {
+            return (null, new ScanFailure(path, ReasonCode.SourceMissing, null, volumes.RootOf(path)));
+        }
         catch (ReasonException e) when (phone is not null && IsSilent(e))
         {
             progress.Silent[phone] = e.Code;
@@ -226,6 +235,9 @@ internal sealed class SourceScanner(IVolumes volumes, IDevices devices, IFileFil
             return (null, new ScanFailure(path, ReasonCode.Other, e.Message));
         }
     }
+
+    /// <summary>No está, pero va a volver: se recorre entero entonces.</summary>
+    private bool IsAwaited(ReasonException e, string volume) => e.Code == ReasonCode.SourceDisconnected && devices.ComesBack(volume);
 
     private static bool IsSilent(ReasonException e) => e.Code is ReasonCode.DeviceBusy or ReasonCode.SourceDisconnected;
 

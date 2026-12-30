@@ -27,7 +27,7 @@ internal sealed partial class MtpTargetDriver
     });
 
     /// <inheritdoc/>
-    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants) =>
+    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants, Action<string, Exception> unread) =>
         Ask(SourceWait, (lease, where) => ListWith(lease, where, folder, recursive: true, wants)) ?? [];
 
     /// <inheritdoc/>

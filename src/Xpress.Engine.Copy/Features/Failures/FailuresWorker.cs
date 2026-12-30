@@ -10,6 +10,6 @@ internal sealed class FailuresWorker(ProbeKit kit, IDevices devices)
     private async Task ProbeAsync(string volume)
     {
         var (answered, there) = await kit.AskAgainAsync((nameof(ProbeSource), volume), () => devices.At(volume).Presence.RootExists(volume)).ConfigureAwait(false);
-        kit.Inbox.Post(new SourceProbed(volume, answered && there));
+        kit.Inbox.Post(new SourceProbed(volume, answered && there, devices.ComesBack(volume)));
     }
 }

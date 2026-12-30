@@ -24,6 +24,7 @@ internal static class PhoneKit
             ProbeTimeout = probe ?? TimeSpan.FromSeconds(2),
             ProbeBackoff = TimeSpan.FromMilliseconds(100),
             BusyPause = TimeSpan.FromMilliseconds(100),
+            SourceProbeEvery = TimeSpan.FromMilliseconds(50),
         },
     });
 

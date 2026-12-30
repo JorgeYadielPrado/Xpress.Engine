@@ -95,7 +95,7 @@ internal sealed class CopyEngine : IAsyncDisposable
 
     /// <summary>
     /// Se puede copiar desde un aparato que no es una carpeta (un celular), por las rutas de dentro de su raíz, sin que sea un destino. Solo copiar:
-    /// de él no se quita nada, y si se va, lo suyo falla sin esperarlo.
+    /// de él no se quita nada, y si se va, se le espera solo si dice que vuelve (<see cref="DriverAbilities.ComesBack"/>).
     /// </summary>
     public void Connect(ITargetDriver source)
     {

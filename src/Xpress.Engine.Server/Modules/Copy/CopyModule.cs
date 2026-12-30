@@ -9,6 +9,7 @@ using Xpress.Engine.Server.Modules.Copy.Features.Readers;
 using Xpress.Engine.Server.Modules.Copy.Features.Sessions;
 using Xpress.Engine.Server.Modules.Copy.Features.Shell;
 using Xpress.Engine.Server.Modules.Copy.Shared;
+using Xpress.Engine.Server.Modules.Copy.Shared.Computers;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Modules.Copy.Shared.Drops;
 using Xpress.Engine.Server.Modules.Copy.Shared.Favorites;
@@ -52,6 +53,8 @@ internal static class CopyModule
         .AddSingleton<DeviceWatcher>()
         .AddHostedService(s => s.GetRequiredService<DeviceWatcher>())
         .AddHostedService<BufferedFallback>()
+        .AddSingleton<GivenPaths>()
+        .AddSingleton<ComputerSources>()
         .AddSingleton<DropRules>()
         .AddSingleton<RecentDrops>()
         .AddSingleton<DropStarter>()

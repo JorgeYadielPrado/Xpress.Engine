@@ -48,7 +48,7 @@ public sealed class WatchdogTests
             new PauseFeature(_targets).Register(routes);
             new TransfersFeature(_targets).Register(routes);
             new FailuresFeature(_targets, new EngineTimings()).Register(routes);
-            new DispatchFeature(_targets, new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, 1L << 30, 1L << 28, 0, 0, false), 7 * 1024 * 1024).Register(routes);
+            new DispatchFeature(_targets, Disks.Everywhere(), new MemoryProfile(MemoryPreset.Advanced, MemoryMode.Bounded, 1L << 30, 1L << 28, 0, 0, false), 7 * 1024 * 1024).Register(routes);
             new WatchdogFeature(_limit).Register(routes);
             routes.Request<Emit, bool>((e, turn) => { foreach (var fact in e.Facts) { turn.Publish(fact); } return true; });
             routes.Observe<TransferEnded>(f => { lock (Ended) { Ended.Add(f); } });

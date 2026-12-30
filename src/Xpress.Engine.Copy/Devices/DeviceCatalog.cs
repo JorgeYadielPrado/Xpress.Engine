@@ -6,6 +6,9 @@ namespace Xpress.Engine.Copy;
 internal interface IDevices
 {
     public IDevice At(string path);
+
+    /// <summary>Si se va mientras se copia de él, se le espera. A una dirección con la que nadie sabe hablar, no: nada dice que vaya a volver.</summary>
+    public bool ComesBack(string volume) => At(volume).Can is var can && can.ComesBack && !(can.IsFolder && DevicePath.IsAddress(volume));
 }
 
 /// <summary>

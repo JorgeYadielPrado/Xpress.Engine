@@ -22,6 +22,9 @@ internal sealed class TestServer : IAsyncDisposable
     private TestServer(WebApplication app, TempDir? data) =>
         (_app, _http, _data) = (app, new HttpClient { BaseAddress = new Uri(app.Urls.Single() + "/v1/") }, data);
 
+    /// <summary>Donde contesta, con «/v1».</summary>
+    public Uri Address => new(_http.BaseAddress!.AbsoluteUri.TrimEnd('/'));
+
     /// <summary>Su motor, para preparar lo que la API no deja pedir.</summary>
     public CopyEngine Engine => _app.Services.GetRequiredService<CopyEngine>();
 

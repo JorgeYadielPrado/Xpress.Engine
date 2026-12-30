@@ -14,6 +14,9 @@ internal sealed record CopyFolders(string Root)
     /// <summary>Las carpetas de red.</summary>
     public string Shares => Path.Combine(Root, "shares.json");
 
+    /// <summary>Lo que otro equipo puede leer de este.</summary>
+    public string Given => Path.Combine(Root, "given.json");
+
     public string Favorites => Path.Combine(Root, "favorites.json");
 
     /// <summary>Lo último que se copió.</summary>

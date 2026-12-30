@@ -6,6 +6,8 @@ namespace Xpress.Engine.Server.Modules.Copy.Shared;
 /// <summary>Los errores previstos de copiar. Los que da el motor van por <see cref="CopyErrorHandler"/>.</summary>
 internal sealed class CopyErrors(ServerTexts texts)
 {
+    public Error ComputerNotValid => texts.Error(StatusCodes.Status400BadRequest, nameof(ComputerNotValid));
+
     public Error CopyNotFound => texts.NotFound(nameof(CopyNotFound));
 
     public Error DeleteNotAllowed => texts.Error(StatusCodes.Status409Conflict, nameof(DeleteNotAllowed));
@@ -28,6 +30,12 @@ internal sealed class CopyErrors(ServerTexts texts)
     public Error NoUnfinishedCopy => texts.NotFound(nameof(NoUnfinishedCopy));
 
     public Error NoteTooLong(int longest) => new(StatusCodes.Status400BadRequest, nameof(NoteTooLong), texts.Text(nameof(NoteTooLong), longest));
+
+    /// <summary>El otro equipo pide algo que no se le dio.</summary>
+    public Error NotGiven => texts.Error(StatusCodes.Status403Forbidden, nameof(NotGiven));
+
+    /// <summary>A otro equipo solo se le da lo que está en una carpeta de este.</summary>
+    public Error OnlyFromDisks => texts.Error(StatusCodes.Status400BadRequest, nameof(OnlyFromDisks));
 
     public Error OperationNotEnded => texts.Error(StatusCodes.Status409Conflict, nameof(OperationNotEnded));
 

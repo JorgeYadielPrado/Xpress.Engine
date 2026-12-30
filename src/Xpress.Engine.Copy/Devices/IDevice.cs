@@ -59,6 +59,12 @@ internal sealed record DeviceAbilities
 
     /// <summary>Solo copia por su cuenta.</summary>
     public bool OnlyIsolated { get; init; }
+
+    /// <summary>Si se va mientras se copia de él, se le espera.</summary>
+    public bool ComesBack { get; init; } = true;
+
+    /// <summary>Leer desde cualquier byte: lo que se cortó sigue donde iba.</summary>
+    public bool ReadsFromAnyByte { get; init; } = true;
 }
 
 /// <summary>Qué es un aparato que el sistema monta como una carpeta. Lo dice el cliente, que lo detecta: el motor no adivina.</summary>

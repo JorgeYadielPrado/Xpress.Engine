@@ -98,6 +98,20 @@ en el propio dispositivo, para reconocerla después o en otro equipo.
 | `GET /devices/note?id=…` · `PUT /devices/note?id=…` | Un texto tuyo escrito en el dispositivo, junto a su marca de sesión: viaja con él y otro equipo lo lee. El motor no lo mira. Se escribe ya; si trae la marca de otra copia, con su primer fichero. Hasta 32.768 caracteres. Un celular no lo guarda |
 | `GET /shares` · `POST /shares` · `DELETE /shares?path=…` | Carpetas de red: cada una es un dispositivo mientras responde |
 
+### Copiar de otro equipo (`/given`, `/computers`)
+
+El que tiene los ficheros los **da**; el que los quiere se **conecta** a él y copia o pega como de un disco, con `POST /copies` o `/explorer/paste`. La API
+solo escucha en su equipo: llevar una petición de uno a otro es cosa de quien la usa.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /given` · `DELETE /given?name=…` | En el que da: qué se puede leer de él (cada cosa y lo de dentro) y dejar de darlo; sin `name`, todo. Contesta cómo se llama cada una (`names`) y en qué discos están (`disks`). Se recuerda al reiniciar |
+| `GET /given/entry` · `/given/folder` · `/given/files` · `/given/content` | Lo que le pide el otro, con `name`: cómo es algo, qué tiene una carpeta, todos sus ficheros, y los bytes de uno desde `from`. Lo que no se dio: `NotGiven` |
+| `PUT /computers/{id}` | En el que copia: dónde contesta el otro (`url`, con `/v1`), su `key` y los `disks` de lo que dio. Otra vez, cambia por dónde se le habla sin cortar lo que se copia. Desde ya valen las rutas `computer://{id}/{name}` |
+| `DELETE /computers/{id}` | No se copia más de él: lo que quedaba falla |
+
+Si no se llega a él (no contesta, o quien está en medio dice 502 o 504) se le espera; con 401 o 403, no. De otro equipo no se mueve: solo se copia.
+
 ### Explorador (`/explorer`)
 
 | Ruta | Qué hace |

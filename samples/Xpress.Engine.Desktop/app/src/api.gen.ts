@@ -175,6 +175,12 @@ export interface CompareFoldersRequest {
   hidden?: boolean;
 }
 
+export interface ConnectComputerRequest {
+  url: string;
+  disks: string[];
+  key?: string | null;
+}
+
 export type ConvertProblem = 'toolsMissing' | 'sourceMissing' | 'notMedia' | 'noVideo' | 'noAudio' | 'noSubtitles' | 'trackMissing' | 'subtitleNotInFormat' | 'codecNotInFormat' | 'watermarkMissing' | 'outputExists' | 'outputIsSource' | 'outputTaken' | 'outputNotWritable' | 'noRoom' | 'stalled' | 'toolFailed' | 'incomplete' | 'tracksLost' | 'unexpected';
 
 export interface ConvertProfile {
@@ -369,6 +375,10 @@ export type Effort = 'fast' | 'balanced' | 'best';
 
 export type EntryEdit = 'none' | 'creating' | 'renaming' | 'deleting' | null;
 
+export interface EntryFound {
+  entry: GivenEntry | null;
+}
+
 export type EntryKind = 'other' | 'folder' | 'video' | 'audio' | 'image';
 
 export type EntryState = 'none' | 'delivered' | 'copying' | 'queued' | 'failed' | 'partial' | null;
@@ -430,6 +440,7 @@ export interface FileSettings {
   smallFiles?: SmallFileCopy;
   smallFileLimit?: number;
   autoRequeueNoRoom?: boolean;
+  keepNoRoom?: boolean;
   skipIdentical?: boolean;
   conflicts?: PathConflicts;
   repeats?: RepeatedFiles;
@@ -444,6 +455,15 @@ export interface FindDuplicatesRequest {
 export interface FindFilesRequest {
   paths: string[];
   folders?: string[] | null;
+}
+
+export interface FolderListed {
+  entries: GivenEntry[] | null;
+}
+
+export interface FolderWalked {
+  files: GivenEntry[] | null;
+  unread: UnreadFolder[];
 }
 
 export interface ForgetWorkRequest {
@@ -572,6 +592,24 @@ export interface GetHealthResponse {
   last: string | null;
   lastAt: string | null;
   processMemory: number;
+}
+
+export interface GivenEntry {
+  name: string;
+  isFolder: boolean;
+  length: number;
+  lastWriteUtc: string | null;
+  isHidden?: boolean;
+  isLink?: boolean;
+}
+
+export interface GivePathsRequest {
+  paths: string[];
+}
+
+export interface GivePathsResponse {
+  names: string[];
+  disks: string[];
 }
 
 export type HistoryEvent = 'copied' | 'failed' | 'deleted' | 'moved';
@@ -1098,9 +1136,27 @@ export interface ResultOfDaySummary {
   error?: Error | null;
 }
 
+export interface ResultOfEntryFound {
+  ok: boolean;
+  data?: EntryFound | null;
+  error?: Error | null;
+}
+
 export interface ResultOfFavoriteView {
   ok: boolean;
   data?: FavoriteView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFolderListed {
+  ok: boolean;
+  data?: FolderListed | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFolderWalked {
+  ok: boolean;
+  data?: FolderWalked | null;
   error?: Error | null;
 }
 
@@ -1155,6 +1211,12 @@ export interface ResultOfGetDuplicatesResponse {
 export interface ResultOfGetHealthResponse {
   ok: boolean;
   data?: GetHealthResponse | null;
+  error?: Error | null;
+}
+
+export interface ResultOfGivePathsResponse {
+  ok: boolean;
+  data?: GivePathsResponse | null;
   error?: Error | null;
 }
 
@@ -1704,6 +1766,11 @@ export interface UnbufferedSettings {
   network?: boolean;
   external?: boolean;
   memories?: boolean;
+}
+
+export interface UnreadFolder {
+  name: string;
+  why: string;
 }
 
 export interface UpdateDeviceRequest {

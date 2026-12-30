@@ -90,6 +90,9 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
 - **Desde un celular** (`IDriverSource`): hace una sola cosa a la vez, así que cada fichero se lee una vez para todos, también para los
   aislados, y nunca mientras se escribe en él; ocupado, espera su turno sin frenar lo demás. Solo se copia: no se mueve ni se borra nada de él.
   Si se desconecta no se le espera: lo suyo falla con `SourceDisconnected`.
+- **Desde otro equipo:** es un origen más, con su dirección (`computer://id/disco/…`) y solo para leer. El otro da unas rutas y nada más se puede
+  leer de él; cada fichero es una sola petición. Un tropiezo de la red sigue por el byte en que iba; si no se llega a él, se le espera como a un
+  disco (`DriverAbilities.ComesBack`), sin gastar intentos. Si contesta que ya no deja, lo que queda falla.
 - **Pequeños** (hasta 1 MB, en discos): cada disco los copia él mismo, enteros. Escribir varios a la vez en un disco mecánico es más lento.
 - **Memoria:** antes de empezar, cada lectura reserva su RAM del techo. En `Bounded`, un fichero que no cabe entero va al paso de su destino más
   lento; en `Throughput`, los rápidos se adelantan. Lo que no se usa vuelve al sistema cada 5 s copiando y a los 2 s sin copiar.
