@@ -71,6 +71,8 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
             }
         });
         routes.Fact<TransferEnded>(OnEnded);
+        // Cancelar es todo: si se quedara, entraría en el sitio que deja lo cancelado.
+        routes.Fact<TargetCancelled>((f, turn) => On(f.Target, t => Drop(t, [.. t.Room.Entries.Select(e => e.Id)], turn)));
         routes.Fact<WorkRemoved>((f, _) =>
         {
             foreach (var target in targets.All.Values)
@@ -290,7 +292,11 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
             return 0;
         }
 
-        List<TransferId> ids = [.. target.Room.Listed.Select(e => e.Id)];
+        return Drop(target, [.. target.Room.Listed.Select(e => e.Id)], turn);
+    }
+
+    private static int Drop(Target target, IReadOnlyList<TransferId> ids, Turn turn)
+    {
         if (ids.Count == 0)
         {
             return 0;
@@ -301,7 +307,7 @@ internal sealed class NoRoomFeature(TargetRegistry targets, EngineTimings timing
             target.Room.Remove(id);
         }
 
-        turn.Publish(new NoRoomDropped(request.Target, ids));
+        turn.Publish(new NoRoomDropped(target.Id, ids));
         return ids.Count;
     }
 }

@@ -21,7 +21,7 @@ internal sealed record NoRoomCut(JobId Job, TargetId Target, int Files, long Byt
 /// <summary>Lo de «No caben» de un destino vuelve a planificarse en esa tirada.</summary>
 internal sealed record Requeued(JobId Job, TargetId Target, int Files, long Bytes, bool Auto) : IFact;
 
-/// <summary>Estas filas dejan de esperar sitio (se vació la lista, o su origen ya no está).</summary>
+/// <summary>Estas filas dejan de esperar sitio (se vació la lista, se canceló su destino, o su origen ya no está).</summary>
 internal sealed record NoRoomDropped(TargetId Target, IReadOnlyList<TransferId> Ids) : IFact;
 
 /// <summary>Un destino al que preguntarle el espacio libre.</summary>

@@ -99,7 +99,7 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// <summary>Si se ve en pausa (la suya o la general).</summary>
     public Task<bool> IsPausedAsync() => _inbox.AskAsync(new GetPaused(Id));
 
-    /// <summary>Cancela todo lo que tiene abierto. Lo que se escribía se corta y su parcial se quita.</summary>
+    /// <summary>Cancela todo lo que le falta, también lo que no cabía y lo que aún se está leyendo. Lo que se escribía se corta y su parcial se quita.</summary>
     public void Cancel() => _inbox.Post(new CancelTarget(Id));
 
     /// <summary>Cambia su prioridad (por defecto 0): con más, su lector lo atiende antes.</summary>

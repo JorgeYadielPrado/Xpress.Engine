@@ -134,6 +134,42 @@ public sealed class NoRoomScenarios
         Assert.Empty(await engine.NoRoomAsync(b));
     }
 
+    // Cancelar es todo: el sitio que deja lo cancelado no lo ocupa lo que no cabía.
+    [Fact]
+    public async Task Cancelling_the_target_also_drops_what_did_not_fit()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, 300_000, 200_000, 100_000);
+        var disk = new Disk(450_000);
+        var looks = 0;
+        await using var engine = Engines.Create(new EngineSetup
+        {
+            FreeSpaceInterval = TimeSpan.FromMilliseconds(20),
+            FreeSpace = root =>
+            {
+                Interlocked.Increment(ref looks);
+                return disk.Free(root);
+            },
+        });
+        var target = await engine.AddTargetAsync(dst.Path);
+        engine.Pause(target);
+        var job = engine.Copy([show], [target]);
+        await WaitUntilAsync(async () => (await engine.NoRoomAsync(target)).Count == 2, "uno en cola y dos que no caben");
+
+        engine.Cancel(target);
+        await job.Completion.WaitAsync(_timeout, Ct);
+        Assert.Empty(await engine.NoRoomAsync(target));
+        Assert.Equal(0, await engine.WorkCountAsync(target));
+
+        // Se mira el espacio varias veces más, y ya cabrían.
+        engine.Resume(target);
+        var before = Volatile.Read(ref looks);
+        await WaitUntilAsync(() => Task.FromResult(Volatile.Read(ref looks) > before + 5), "se vuelve a mirar el espacio");
+        Assert.Equal(0, await engine.WorkCountAsync(target));
+        Assert.Empty(Assertions.Files(dst.Path));
+    }
+
     // Se elige cuál: ese entra aunque vaya detrás, y los demás siguen esperando.
     [Fact]
     public async Task Only_the_chosen_one_is_requeued()
