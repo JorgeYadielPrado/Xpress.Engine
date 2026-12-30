@@ -66,6 +66,7 @@ public sealed class ComputerTests
 
         var again = await world.Taker.FinishedAsync(await world.CopyAsync(address));
         Assert.Equal((0, 2), ((int)again["result"]!["completed"]!, (int)again["result"]!["skipped"]!));
+        Assert.Empty((await world.Taker.GetAsync("copy/recent")).Body!.AsArray());   // no se podría repetir
     }
 
     [Fact]

@@ -13,13 +13,18 @@ internal sealed class ComputerSources(CopyEngine engine, FileExplorer explorer, 
     private readonly ConcurrentDictionary<string, ComputerLink> _links = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, bool> _disks = new(StringComparer.OrdinalIgnoreCase);
 
+    private const string _scheme = "computer://";
+
+    /// <summary>De otro equipo: solo se puede leer mientras él deja.</summary>
+    public static bool Has(string path) => path.StartsWith(_scheme, StringComparison.OrdinalIgnoreCase);
+
     public void Connect(string id, Uri url, string? key, IReadOnlyList<string> disks)
     {
         var link = _links.GetOrAdd(id, _ => new ComputerLink(texts, json.Value.SerializerOptions));
         link.Open(url, key);
         foreach (var disk in disks)
         {
-            var root = $"computer://{id}/{disk}";
+            var root = $"{_scheme}{id}/{disk}";
             if (_disks.TryAdd(root, true))
             {
                 engine.Connect(new ComputerDisk(root, disk, link));
