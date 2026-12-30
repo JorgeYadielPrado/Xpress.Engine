@@ -22,7 +22,7 @@ public sealed class DeviceUuidScenarios : IDisposable
         target.Pause();
         var left = engine.Copy([_src.File("falta.bin", 50_000)], [target]);
         await UntilAsync(async () => await target.WorkCountAsync() > 0, "le falta uno");
-        Directory.Move(At("E"), At("fuera"));
+        await MoveAsync("E", "fuera");
         await UntilAsync(async () => !await target.IsConnectedAsync(), "se fue");
         return (target, left);
     }
@@ -30,7 +30,7 @@ public sealed class DeviceUuidScenarios : IDisposable
     /// <summary>Vuelve: hay un solo destino, es el de antes y termina lo que le faltaba.</summary>
     private async Task IsBackAsync(CopyEngine engine, CopyTarget target, CopyJob left, string letter)
     {
-        Directory.Move(At("fuera"), At(letter));
+        await MoveAsync("fuera", letter);
         Assert.Equal(target, await engine.AddTargetAsync(At(letter)));
         Assert.Single((await engine.SnapshotAsync()).Targets);
         target.Resume();
@@ -95,9 +95,9 @@ public sealed class DeviceUuidScenarios : IDisposable
         var (target, left) = await PulledHalfwayAsync(here);
         for (var i = 0; i < 5; i++)
         {
-            Directory.Move(At("fuera"), At($"L{i}"));
+            await MoveAsync("fuera", $"L{i}");
             Assert.Equal(target, await here.AddTargetAsync(At($"L{i}")));
-            Directory.Move(At($"L{i}"), At("fuera"));
+            await MoveAsync($"L{i}", "fuera");
             await UntilAsync(async () => !await target.IsConnectedAsync(), "se fue");
         }
 
@@ -144,7 +144,7 @@ public sealed class DeviceUuidScenarios : IDisposable
 
         if (!together)
         {
-            Directory.Move(At("E"), At("fuera"));
+            await MoveAsync("E", "fuera");
             await UntilAsync(async () => !await target.IsConnectedAsync(), "se fue");
         }
 
@@ -168,7 +168,7 @@ public sealed class DeviceUuidScenarios : IDisposable
         var mark = Path.Combine(At("fuera"), Paths.SessionMarker);
         File.SetAttributes(mark, FileAttributes.Normal);
         await File.WriteAllTextAsync(mark, $"XPRESS-COPY-SESSION\n{Guid.NewGuid():D}\n", Ct);
-        Directory.Move(At("fuera"), At("F"));
+        await MoveAsync("fuera", "F");
 
         await using var after = CopyEngine.Create();
         if (isThere)
@@ -188,6 +188,25 @@ public sealed class DeviceUuidScenarios : IDisposable
         Guid? uuid = null;
         await UntilAsync(() => Task.FromResult((uuid = DiskUuid.Read(At(letter))) is not null), "su uuid");
         return uuid;
+    }
+
+    /// <summary>
+    /// Quitarla o ponerla es mover su carpeta. Windows no deja mientras se escribe algo dentro, así que se espera a que
+    /// quede libre; si el motor la dejara cogida, falla.
+    /// </summary>
+    private Task MoveAsync(string from, string to) => UntilAsync(() => Task.FromResult(Moved(At(from), At(to))), $"mover {from} a {to}");
+
+    private static bool Moved(string from, string to)
+    {
+        try
+        {
+            Directory.Move(from, to);
+            return true;
+        }
+        catch (IOException) when (OperatingSystem.IsWindows() && Directory.Exists(from) && !Directory.Exists(to))
+        {
+            return false;
+        }
     }
 
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)

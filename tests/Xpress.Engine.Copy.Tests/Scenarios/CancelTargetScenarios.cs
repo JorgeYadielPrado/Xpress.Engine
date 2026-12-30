@@ -120,7 +120,7 @@ public sealed class CancelTargetScenarios
 
         await ahead.Completion.WaitAsync(_timeout, Ct);
         Assert.Equal(0, (await job.Completion.WaitAsync(_timeout, Ct)).Completed);
-        Assert.Equal([Path.Combine("Show", "extra.bin")], Assertions.Files(dst.Path));
+        Assert.Equal(["Show/extra.bin"], Assertions.Files(dst.Path));
     }
 
     [Fact]
