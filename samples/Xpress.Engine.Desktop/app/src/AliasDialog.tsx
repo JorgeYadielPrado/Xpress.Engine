@@ -3,7 +3,7 @@ import { api } from './api';
 
 /**
  * Poner o quitar el alias de un dispositivo (Pepe, Ana…). Con alias, Destinos
- * enseñan el alias en lugar del nombre del disco. Se recuerda al volver a conectarlo.
+ * enseñan el alias en lugar del nombre del disco. Dura mientras el motor está en marcha.
  */
 export function AliasDialog({ device, onDone, fail }: {
   device: { id: string; name: string; alias?: string | null };

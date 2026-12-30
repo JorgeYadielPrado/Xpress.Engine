@@ -2,7 +2,7 @@ using Xpress.Engine.Copy.Core;
 
 namespace Xpress.Engine.Copy.Features.Marker;
 
-/// <summary>Escribe la marca de un destino, con plazo y contestando siempre.</summary>
+/// <summary>Escribe la marca y el uuid de un destino, con plazo y contestando siempre.</summary>
 internal sealed class MarkerWorker(ProbeKit kit, IDevices devices, TimeSpan patience)
 {
     /// <summary>
@@ -11,9 +11,15 @@ internal sealed class MarkerWorker(ProbeKit kit, IDevices devices, TimeSpan pati
     private const int _tries = 5;
     private static readonly TimeSpan _wait = TimeSpan.FromMilliseconds(100);
 
-    public void Register(Routes routes) => routes.Effect<WriteMarker>(write => kit.Work.Track(WriteAsync(write)));
+    public void Register(Routes routes)
+    {
+        routes.Effect<WriteMarker>(write => kit.Work.Track(WriteAsync(
+            () => devices.At(write.Root).Marker.Write(write.Root, write.Session, write.Note), isThere => new MarkerWritten(write, isThere))));
+        routes.Effect<WriteUuid>(write => kit.Work.Track(WriteAsync(
+            () => devices.At(write.Root).Marker.Identify(write.Root, write.Uuid), isThere => new UuidWritten(write, isThere))));
+    }
 
-    private async Task WriteAsync(WriteMarker write)
+    private async Task WriteAsync(Action write, Func<bool, ICommand> answer)
     {
         for (var left = _tries; ; left--)
         {
@@ -21,7 +27,7 @@ internal sealed class MarkerWorker(ProbeKit kit, IDevices devices, TimeSpan pati
             var (answered, written) = await kit.TryAsync(() => TryWrite(write), patience).ConfigureAwait(false);
             if (written || !answered || left == 1)
             {
-                kit.Inbox.Post(new MarkerWritten(write, answered && written));
+                kit.Inbox.Post(answer(answered && written));
                 return;
             }
 
@@ -29,11 +35,11 @@ internal sealed class MarkerWorker(ProbeKit kit, IDevices devices, TimeSpan pati
         }
     }
 
-    private bool TryWrite(WriteMarker write)
+    private static bool TryWrite(Action write)
     {
         try
         {
-            devices.At(write.Root).Marker.Write(write.Root, write.Session, write.Alias, write.Note);
+            write();
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

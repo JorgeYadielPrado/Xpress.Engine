@@ -71,7 +71,7 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
 |---|---|
 | `Targets` | Los destinos registrados y quién es cada dispositivo |
 | `Connection` | Si cada destino está; una sonda por destino, nunca una por fichero |
-| `Marker` | La marca de sesión de cada destino, con su alias y su nota |
+| `Marker` | Lo que lleva escrito cada destino: su uuid (`.xpress-device`), que no cambia nunca, y la marca de sesión, con su nota |
 | `Pause` | La pausa de cada destino, la general y las paradas de dentro |
 | `Changes` | El permiso para que otro (el explorador) toque un destino mientras se copia |
 | `Failures`, `Retry` | Qué pasa cuando un intento falla; volver a copiar lo fallido |
@@ -98,7 +98,7 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
   lento; en `Throughput`, los rápidos se adelantan. Lo que no se usa vuelve al sistema cada 5 s copiando y a los 2 s sin copiar.
 - **Una sola cosa pesada por disco:** para borrar o mover en un destino, su escritura espera en el mismo byte y luego sigue. No se ve ni corta nada.
 - **Pausa a mano:** espera en su byte. Solo se corta si otros necesitan su RAM o su lector.
-- **Quién es el que vuelve:** manda su marca. Si no se deja leer, no se da de alta y se vuelve a intentar: no es lo mismo que no tenerla. Sin marca, un celular
+- **Quién es el que vuelve:** manda su uuid (`.xpress-device`), que se le escribe una vez, vale en cualquier equipo y no cambia; con otro número de volumen, se lo copiaron de otro y no es él. Sin uuid, sus números de serie de volumen y de aparato juntos, o su marca. Si no se deja leer, no se da de alta y se vuelve a intentar: no es lo mismo que no tenerla. Sin marca, un celular
   se reconoce por su número de serie y su almacén; lo demás, por su identidad y ficheros suyos.
 - **Nada espera sin plazo:** una operación de disco que no responde se abandona (`IoGuard`) y suelta lo suyo cuando vuelve.
 
@@ -129,7 +129,7 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `SmallFiles` | `Direct`, hasta 1 MB | Cómo van los pequeños |
 | `KeepNoRoom` | sí | Lo que no cabe espera en su lista. Si no, se descarta |
 | `AutoRequeueNoRoom` | sí | Lo que no cupo vuelve solo cuando hay sitio |
-| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` en cuanto se conecta. Lleva la sesión, su alias y la nota del cliente (`DeviceNotes`), si puso alguna. Si trae la de otra copia, esa se conserva hasta que se le copie algo. El servidor guarda copia del alias, y solo lo devuelve si es suyo con certeza: un disco, por su número de serie; una memoria, además, por el del volumen. En la duda da los que puede ser (`maybe`) y lo dice una persona |
+| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` en cuanto se conecta. Lleva la sesión y la nota del cliente (`DeviceNotes`), si puso alguna. También se le deja su uuid en `.xpress-device`. Si trae la de otra copia, esa se conserva hasta que se le copie algo. El alias no se escribe en él ni lo guarda el servidor: lo recuerda quien lo usa, por el uuid |
 | **Memoria** | | |
 | `Preset` · `Mode` · `Blocks` | `Advanced` · `Bounded` · `Managed` | |
 | `ProcessRam` + `ExtraRam` | 512 MB + 256 MB | Por destino compartido |

@@ -48,8 +48,9 @@ internal enum RootAnswer
 
 /// <summary>Lo visto de un destino.</summary>
 /// <param name="MarkerRead">Se pudo leer la marca (no es lo mismo que no tenerla).</param>
+/// <param name="Uuid">Qué aparato dice ser.</param>
 /// <param name="Evidence">Alguno de los ficheros de la muestra está, con su tamaño.</param>
-internal sealed record TargetSeen(TargetId Target, RootAnswer Root, bool MarkerRead, Guid? Marker, bool Evidence, bool Damaged = false);
+internal sealed record TargetSeen(TargetId Target, RootAnswer Root, bool MarkerRead, Guid? Marker, bool Evidence, bool Damaged = false, Guid? Uuid = null);
 
 /// <summary>Lo que contestaron los destinos mirados.</summary>
 internal sealed record TargetsWatched(IReadOnlyList<TargetSeen> Seen) : ICommand;

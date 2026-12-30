@@ -332,7 +332,9 @@ export interface DeviceView {
   readsAhead: boolean | null;
   ahead: DeviceViewAheadNow | null;
   problem: string | null;
-  maybe: Lookalike[] | null;
+  uuid: string | null;
+  volume: string | null;
+  disk: string | null;
 }
 
 export interface DeviceViewAheadNow {
@@ -614,6 +616,11 @@ export interface GivePathsResponse {
 
 export type HistoryEvent = 'copied' | 'failed' | 'deleted' | 'moved';
 
+export interface IdentifyDeviceRequest {
+  uuid: string;
+  id?: string | null;
+}
+
 export type JobState = 'waiting' | 'converting' | 'checking' | 'paused' | 'done' | 'failed' | 'cancelled';
 
 export interface LearnFolderRequest {
@@ -653,6 +660,14 @@ export interface ListJobsItem {
   startedAt: string | null;
   endedAt: string | null;
   took: number | null;
+}
+
+export interface ListKeptAliasesKept {
+  id: string;
+  alias: string;
+  volume: string | null;
+  disk: string | null;
+  bytes: number | null;
 }
 
 export interface ListMemoryPresetsLevel {
@@ -725,11 +740,6 @@ export interface Look {
   audioTracks: string[];
   subtitleTracks: string[];
   problem: Problem | null;
-}
-
-export interface Lookalike {
-  id: string;
-  alias: string;
 }
 
 export interface MeasurePathsRequest {
@@ -1274,6 +1284,12 @@ export interface ResultOfListOfListJobsItem {
   error?: Error | null;
 }
 
+export interface ResultOfListOfListKeptAliasesKept {
+  ok: boolean;
+  data?: ListKeptAliasesKept[] | null;
+  error?: Error | null;
+}
+
 export interface ResultOfListOfListNoRoomItem {
   ok: boolean;
   data?: ListNoRoomItem[] | null;
@@ -1720,6 +1736,7 @@ export interface TargetView {
   secondsLeft: number | null;
   ram: TargetViewRamNow;
   copying: TargetViewCopyingFile[];
+  uuid: string | null;
 }
 
 export interface TargetViewCopyingFile {

@@ -84,7 +84,7 @@ internal enum ReconnectHow
     /// <summary>Sin marca nunca: en su ruta, con ficheros de la sesión presentes.</summary>
     Path,
 
-    /// <summary>Por su identidad y ficheros de la sesión presentes.</summary>
+    /// <summary>Por su uuid, por sus números de serie, o por su identidad y ficheros de la sesión presentes.</summary>
     Identity,
 
     /// <summary>Lo reenganchó el cliente a mano.</summary>

@@ -11,6 +11,9 @@ internal sealed record CopyFolders(string Root)
     /// <summary>De qué volumen es cada id.</summary>
     public string Volumes => Path.Combine(Root, "volumes.json");
 
+    /// <summary>El id de cada uuid.</summary>
+    public string Uuids => Path.Combine(Root, "uuids.json");
+
     /// <summary>Las carpetas de red.</summary>
     public string Shares => Path.Combine(Root, "shares.json");
 

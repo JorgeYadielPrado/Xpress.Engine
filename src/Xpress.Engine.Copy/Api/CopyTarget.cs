@@ -48,15 +48,30 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     public async Task ReconnectAsync(string root)
     {
         var full = _devices.Existing(root);
-        if (await _inbox.AskAsync(new ReconnectTarget(Id, full, await IsSameDiskAsync(full).ConfigureAwait(false))).ConfigureAwait(false) is { } refused)
+        var seen = await Task.Run(() => _devices.At(full).Marker.Look(full)).ConfigureAwait(false);
+        if (await _inbox.AskAsync(new ReconnectTarget(Id, full, await IsSameDiskAsync(full).ConfigureAwait(false), seen.Uuid)).ConfigureAwait(false) is { } refused)
         {
             throw Texts.Error(m => new InvalidOperationException(m), refused, full);
         }
     }
 
+    /// <summary>
+    /// Lo que hay aquí es ese aparato: desde ahora lo lleva escrito. Si aquel esperaba en otro destino, vuelve a él, y este se retira.
+    /// </summary>
+    public async Task IdentifyAsync(Guid uuid)
+    {
+        if (await _inbox.AskAsync(new IdentifyTarget(Id, uuid)).ConfigureAwait(false) is { } refused)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), refused);
+        }
+    }
+
+    /// <summary>Se comprobó que es él, y estos son sus números de serie: el de su volumen cambia al formatearlo.</summary>
+    public void SetIdentity(DeviceIdentity identity) => _inbox.Post(new SetIdentity(Id, identity));
+
     private async Task<bool> IsSameDiskAsync(string root) =>
         await SessionAsync().ConfigureAwait(false) is { } session
-        && await _inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is { } now
+        && await _inbox.AskAsync(new WhereIs(session)).ConfigureAwait(false) is { } now
         && !Paths.Comparer.Equals(now, root)
         && await Task.Run(() => _devices.At(root).Marker.IsSame(root, now)).ConfigureAwait(false);
 

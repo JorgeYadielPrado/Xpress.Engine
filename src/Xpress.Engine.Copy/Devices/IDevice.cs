@@ -87,6 +87,9 @@ internal sealed record DeviceData
     /// <summary>Lo que lo distingue de otro igual (número de serie…): con esto se le reconoce sin marca.</summary>
     public DeviceIdentity Identity { get; init; } = DeviceIdentity.Empty;
 
+    /// <summary>Qué aparato es, si se sabe y no lo lleva escrito (se lo borraron): es ese destino, y se le vuelve a poner. Null, no se sabe.</summary>
+    public Guid? Uuid { get; init; }
+
     public string? Label { get; init; }
 
     public string? Model { get; init; }
@@ -101,8 +104,9 @@ internal sealed record DeviceData
 /// <param name="Read">El aparato dejó leer. Si no (ocupado, desconectándose), no se sabe nada: no es lo mismo que no tenerla.</param>
 /// <param name="Session">La sesión que dice.</param>
 /// <param name="Damaged">Está, pero estropeada (se sacó mientras se escribía): es de una copia nuestra, no se sabe de cuál.</param>
-/// <param name="Alias">El nombre que se le puso al aparato: va con él, esté donde esté.</param>
-internal readonly record struct MarkerSeen(bool Read, Guid? Session, bool Damaged = false, string? Alias = null);
+/// <param name="Uuid">Qué aparato es: no cambia nunca. Null, no lo lleva aún.</param>
+/// <param name="OldAlias">El nombre que le dejaron ahí las versiones de antes: puede ser de otro equipo.</param>
+internal readonly record struct MarkerSeen(bool Read, Guid? Session, bool Damaged = false, Guid? Uuid = null, string? OldAlias = null);
 
 /// <summary>La marca de sesión en la raíz de un aparato.</summary>
 internal interface IDeviceMarker
@@ -114,9 +118,11 @@ internal interface IDeviceMarker
     public DateTimeOffset? WrittenAt(string root);
 
     /// <summary>La deja, ya asegurada en el aparato: si lo sacan un momento después, tiene que estar.</summary>
-    /// <param name="alias">El nombre que se le puso; null, ninguno.</param>
     /// <param name="note">Lo que el cliente quiere dejar escrito detrás; null, lo que hubiera. Un aparato que no sabe guardarlo no lo guarda.</param>
-    public void Write(string root, Guid session, string? alias = null, string? note = null);
+    public void Write(string root, Guid session, string? note = null);
+
+    /// <summary>Le deja escrito qué aparato es. Solo a uno que no lo dice, o que lo dice porque se lo copiaron de otro.</summary>
+    public void Identify(string root, Guid uuid) => throw new NotSupportedException();
 
     /// <summary>
     /// Si dos raíces son el mismo disco visto por dos caminos (su letra y su nombre interno): lo que se escribe en una aparece en la otra. Dos

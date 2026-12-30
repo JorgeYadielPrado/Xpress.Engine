@@ -1278,6 +1278,77 @@
         }
       }
     },
+    "/v1/copy/devices/uuid": {
+      "put": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "Tells which device a connected one is: it gets its uuid and its id back, and goes on with its pending work.",
+        "operationId": "identifyDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifyDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/devices": {
       "get": {
         "tags": [
@@ -1302,7 +1373,7 @@
         "tags": [
           "Copy/Devices"
         ],
-        "summary": "Changes the kind, the alias, or what is allowed on a device; it is remembered.",
+        "summary": "Changes the kind, the alias, or what is allowed on a device; all but the alias is remembered.",
         "operationId": "updateDevice",
         "parameters": [
           {
@@ -1351,6 +1422,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/devices/aliases": {
+      "get": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "The aliases an older version kept here, to be moved to whoever remembers them now.",
+        "operationId": "listKeptAliases",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfListKeptAliasesKept"
                 }
               }
             }
@@ -7730,7 +7822,9 @@
           "readsAhead",
           "ahead",
           "problem",
-          "maybe"
+          "uuid",
+          "volume",
+          "disk"
         ],
         "type": "object",
         "properties": {
@@ -7822,14 +7916,24 @@
               "string"
             ]
           },
-          "maybe": {
+          "uuid": {
             "type": [
               "null",
-              "array"
+              "string"
             ],
-            "items": {
-              "$ref": "#/components/schemas/Lookalike"
-            }
+            "format": "uuid"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "disk": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8994,6 +9098,24 @@
           "moved"
         ]
       },
+      "IdentifyDeviceRequest": {
+        "required": [
+          "uuid"
+        ],
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "JobState": {
         "enum": [
           "waiting",
@@ -9220,6 +9342,43 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ListKeptAliasesKept": {
+        "required": [
+          "id",
+          "alias",
+          "volume",
+          "disk",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "disk": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -9531,21 +9690,6 @@
                 "$ref": "#/components/schemas/Problem"
               }
             ]
-          }
-        }
-      },
-      "Lookalike": {
-        "required": [
-          "id",
-          "alias"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "alias": {
-            "type": "string"
           }
         }
       },
@@ -12001,6 +12145,36 @@
           }
         }
       },
+      "ResultOfListOfListKeptAliasesKept": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ListKeptAliasesKept"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListOfListNoRoomItem": {
         "required": [
           "ok"
@@ -13927,7 +14101,8 @@
           "bytesLeft",
           "secondsLeft",
           "ram",
-          "copying"
+          "copying",
+          "uuid"
         ],
         "type": "object",
         "properties": {
@@ -14026,6 +14201,13 @@
             "items": {
               "$ref": "#/components/schemas/TargetViewCopyingFile"
             }
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

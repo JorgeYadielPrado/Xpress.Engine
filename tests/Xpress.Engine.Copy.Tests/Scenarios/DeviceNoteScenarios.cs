@@ -68,7 +68,7 @@ public sealed class DeviceNoteScenarios
         Assert.Equal(_note, (await NoteAsync(engine, usb.Path, n => n.Session == next)).Text);
         engine.Notes.Write(target, "");
         await NoteAsync(engine, usb.Path, n => n.Text.Length == 0);
-        Assert.Equal(["a.bin", Paths.SessionMarker], Directory.GetFiles(usb.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal).Reverse());
+        Assert.Equal(["a.bin"], Assertions.Files(usb.Path));
     }
 
     // Una sesión nueva mientras se escribe la nota: al final manda la sesión de ahora, siempre.

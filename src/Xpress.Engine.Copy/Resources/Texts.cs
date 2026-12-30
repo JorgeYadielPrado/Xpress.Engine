@@ -38,6 +38,7 @@ internal enum TextKey
     JobFinished,
     SessionMarkerValidityPositive,
     TargetHasWork,
+    DeviceIsConnected,
     TargetStillConnected,
     TargetPathInUse,
     NoteTooLong,

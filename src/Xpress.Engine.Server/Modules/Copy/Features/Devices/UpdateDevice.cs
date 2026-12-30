@@ -11,7 +11,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Devices;
 internal sealed class UpdateDevice : IEndpoint
 {
     /// <param name="Kind">Qué es. Las carpetas que se crean en él cambian ya; cómo se copia, al volver a conectarlo, y cómo se mira, al arrancar otra vez.</param>
-    /// <param name="Alias">El nombre que se le pone; vacío, se le quita.</param>
+    /// <param name="Alias">El nombre que se le pone; vacío, se le quita. Este no se guarda: lo recuerda quien lo usa, por su uuid.</param>
     /// <param name="Visible">Es un destino en cuanto se conecta.</param>
     /// <param name="CanDelete">Se puede borrar en él.</param>
     /// <param name="CanMove">Se puede mover lo que hay en él; si no, solo se copia. Mover borra el original: también hace falta que se pueda borrar.</param>
@@ -19,7 +19,7 @@ internal sealed class UpdateDevice : IEndpoint
     internal sealed record Request(DeviceKind? Kind = null, string? Alias = null, bool? Visible = null, bool? CanDelete = null, bool? CanMove = null, bool? ReadsAhead = null);
 
     public void Map(IEndpointRouteBuilder api) => api.MapPatch("/devices", HandleAsync)
-        .WithName("updateDevice").WithSummary("Changes the kind, the alias, or what is allowed on a device; it is remembered.")
+        .WithName("updateDevice").WithSummary("Changes the kind, the alias, or what is allowed on a device; all but the alias is remembered.")
         .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
 
     private static async Task<Result> HandleAsync(string id, Request request, SeenDevices devices, DeviceAliases aliases, DeviceChoices choices, DeviceAttacher attacher, DeviceWatcher watcher, CopyEngine engine, FileExplorer explorer)
@@ -42,11 +42,7 @@ internal sealed class UpdateDevice : IEndpoint
         List<CopyTarget> targets = [.. (await engine.SnapshotAsync()).Targets.Where(t => found.Data.Holds(t.Root) && DeviceLabels.KindIn(t.Labels) is not null).Select(t => engine.Target(t.Id))];
         if (request.Alias is not null)
         {
-            await aliases.NameAsync(found.Data, TargetMark.CleanAlias(request.Alias));
-        }
-        else if (request.Visible == false && found.Data.Alias is { } its)
-        {
-            await aliases.NameAsync(found.Data, its);   // deja de ser destino: nadie más mirará su marca
+            await aliases.NameAsync(info, TargetMark.CleanAlias(request.Alias));
         }
 
         if (devices.Find(id) is { Ok: true, Data: { } device })

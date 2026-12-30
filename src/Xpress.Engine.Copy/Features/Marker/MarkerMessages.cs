@@ -3,9 +3,17 @@ using Xpress.Engine.Copy.Core;
 namespace Xpress.Engine.Copy.Features.Marker;
 
 /// <summary>Dejar la marca de sesión en la raíz de un destino.</summary>
-/// <param name="Alias">El nombre que se le puso.</param>
 /// <param name="Note">La nota del cliente. Null: la que tenga.</param>
-internal sealed record WriteMarker(TargetId Target, string Root, Guid Session, string? Alias, string? Note) : IEffect;
+internal sealed record WriteMarker(TargetId Target, string Root, Guid Session, string? Note) : IEffect;
+
+/// <summary>Dejarle escrito a un destino qué aparato es.</summary>
+internal sealed record WriteUuid(TargetId Target, string Root, Guid Uuid) : IEffect;
+
+/// <summary>Se intentó: si quedó.</summary>
+internal sealed record UuidWritten(WriteUuid Asked, bool Written) : ICommand;
+
+/// <summary>Un destino conectado no lleva escrito qué aparato es.</summary>
+internal sealed record UuidMissing(TargetId Target) : IFact;
 
 /// <summary>Se intentó dejar la marca: si quedó.</summary>
 internal sealed record MarkerWritten(WriteMarker Asked, bool Written) : ICommand;

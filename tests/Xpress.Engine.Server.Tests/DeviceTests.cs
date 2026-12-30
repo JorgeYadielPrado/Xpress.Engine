@@ -59,7 +59,7 @@ public sealed class DeviceTests : IDisposable
         await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
         {
             var device = (await UntilAsync(server, d => d[0]!["target"] is not null))[0]!;
-            Assert.Equal(("ANA", "external", "memory", false), ((string)device["alias"]!, (string)device["kind"]!, (string)device["detectedKind"]!, (bool)device["canDelete"]!));
+            Assert.Equal((null, "external", "memory", false), ((string?)device["alias"], (string)device["kind"]!, (string)device["detectedKind"]!, (bool)device["canDelete"]!));
             Assert.False((bool)(await TargetAsync(server))["isIsolated"]!);   // ahora copia como un disco
         }
     }
@@ -70,7 +70,7 @@ public sealed class DeviceTests : IDisposable
     {
         var devices = new FakeDevices().Plug(_usb.Path, id: "puerto", serial: "1");
         await using var server = await TestServer.StartAsync(devices: devices.Source);
-        await UntilAsync(server, d => d[0]!["target"] is not null);
+        await UntilAsync(server, d => d[0]!["uuid"] is not null);
         await server.PatchAsync("copy/devices?id=puerto", new { alias = "Ana", canDelete = false, canMove = false });
 
         devices.Unplug(_usb.Path);
@@ -87,61 +87,124 @@ public sealed class DeviceTests : IDisposable
         Assert.Equal(("puerto", false), ((string)first["id"]!, (bool)first["canDelete"]!));
     }
 
-    // Se le pone nombre justo mientras se hace destino: su destino no se entera entonces, pero lo acaba llevando.
+    // Lo recuerda quien lo usa: aquí no se guarda ni se escribe en él, que puede acabar en otro negocio.
     [Fact]
-    public async Task One_named_while_it_is_attached_ends_with_its_alias()
-    {
-        await using var server = await TestServer.StartAsync(devices: new FakeDevices().Plug(_usb.Path, id: "a", serial: "1").Source);
-        await NamedAsync(server, _usb.Path, null);
-        await server.Aliases.NameAsync(server.Devices.Now[0], "ANA");
-        await MarkedAsync(_usb.Path, "ANA");
-        await NamedAsync(server, _usb.Path, "ANA");
-    }
-
-    [Fact]
-    public async Task The_alias_goes_in_its_mark_and_comes_back_if_the_mark_is_deleted()
+    public async Task The_alias_is_neither_kept_nor_written_in_it()
     {
         using var data = new TempDir("data");
-        using var elsewhere = new TempDir("data");
         var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1", disk: "SN");
         await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
         {
             await NameAsync(server, "a", "Ana");
-            File.Delete(Path.Combine(_usb.Path, Paths.SessionMarker));   // con ella puesta
-            await MarkedAsync(_usb.Path, "ANA");
+            await UntilAsync(server, d => d[0]!["uuid"] is not null);
         }
 
-        await using (var other = await TestServer.StartAsync(data: elsewhere.Path, devices: devices.Source))
-        {
-            await NamedAsync(other, _usb.Path, "ANA");
-        }
-
-        File.Delete(Path.Combine(_usb.Path, Paths.SessionMarker));
-        await using (var again = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
-        {
-            await NamedAsync(again, _usb.Path, "ANA");
-            await MarkedAsync(_usb.Path, "ANA");
-        }
+        Assert.DoesNotContain(Directory.GetFiles(data.Path, "devices.json", SearchOption.AllDirectories), f => File.ReadAllText(f).Contains("ANA", StringComparison.Ordinal));
+        Assert.DoesNotContain("ANA", Assertions.MarkText(_usb.Path), StringComparison.Ordinal);
+        await using var again = await TestServer.StartAsync(data: data.Path, devices: devices.Source);
+        await NamedAsync(again, _usb.Path, null);
     }
 
-    // Del mismo lote: sin número de serie propio y con el mismo de volumen. No hay con qué saber cuál es.
+    // El que guardaba la versión de antes se sigue viendo hasta que lo recuerde quien lo usa; el que escribió otro negocio, no.
+    [Theory]
+    [InlineData("ANA", null, "ANA")]
+    [InlineData("PEDRO", null, null)]
+    [InlineData("PEDRO", "SN", "ANA")]
+    public async Task The_alias_kept_by_the_version_before_is_still_known(string written, string? disk, string? shown)
+    {
+        using var data = new TempDir("data");
+        await File.WriteAllTextAsync(Path.Combine(_usb.Path, Paths.SessionMarker), $"XPRESS-COPY-SESSION\n{Guid.NewGuid():D}\t{written}\n", TestContext.Current.CancellationToken);
+        Directory.CreateDirectory(Path.Combine(data.Path, "copy"));
+        await File.WriteAllTextAsync(Path.Combine(data.Path, "copy", "devices.json"),
+            $$"""{ "a": { "alias": "ANA", "aliasVolume": "1", "aliasBytes": 1000{{(disk is null ? "" : $", \"aliasDisk\": \"{disk}\"")}} } }""", TestContext.Current.CancellationToken);
+        await using var server = await TestServer.StartAsync(data: data.Path, devices: new FakeDevices().Plug(_usb.Path, id: "a", serial: "1", disk: disk).Source);
+        await NamedAsync(server, _usb.Path, shown);
+
+        await server.PatchAsync("copy/devices?id=a", new { alias = "" });
+        await NamedAsync(server, _usb.Path, null);
+    }
+
+    // Del mismo lote: sin número de serie propio y con el mismo de volumen. Cada una lleva su uuid.
     [Fact]
-    public async Task One_equal_in_everything_does_not_take_the_alias()
+    public async Task One_equal_in_everything_is_another()
     {
         var devices = new FakeDevices().Plug(_usb.Path, id: "puerto", serial: "1");
         await using var server = await TestServer.StartAsync(devices: devices.Source);
         await NameAsync(server, "puerto", "Ana");
+        await UntilAsync(server, d => d[0]!["uuid"] is not null);
 
         devices.Unplug(_usb.Path);
         devices.Plug(_disk.Path, id: "puerto", serial: "1");
+        var other = (await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == _disk.Path && one["uuid"] is not null && (string)one["id"]! != "puerto"))[0]!;
+        Assert.StartsWith("puerto#", (string)other["id"]!, StringComparison.Ordinal);
         await NamedAsync(server, _disk.Path, null);
-        Assert.Equal("ANA", (string)(await DoubtfulAsync(server))["maybe"]![0]!["alias"]!);   // lo tiene que decir una persona
-        await server.PatchAsync("copy/devices?id=puerto", new { alias = "" });
-        Assert.Null((await OnlyAsync(server, _disk.Path))["maybe"]);
 
         devices.Unplug(_disk.Path);
         devices.Plug(_usb.Path, id: "puerto", serial: "1");
         await NamedAsync(server, _usb.Path, "ANA");
+        Assert.Equal("puerto", (string)(await OnlyAsync(server, _usb.Path))["id"]!);
+    }
+
+    // Sin número de serie, Windows le da otro id en otro puerto: por su uuid sigue siendo el que era, con lo que se eligió para él.
+    [Fact]
+    public async Task In_another_port_it_keeps_its_id()
+    {
+        var devices = new FakeDevices().Plug(_usb.Path, id: "puerto-1", serial: "1");
+        await using var server = await TestServer.StartAsync(devices: devices.Source);
+        await UntilAsync(server, d => d[0]!["uuid"] is not null);
+        await server.PatchAsync("copy/devices?id=puerto-1", new { canDelete = false });
+
+        devices.Unplug(_usb.Path);
+        await NoneAsync(server);
+        devices.Plug(_usb.Path, id: "puerto-2", serial: "1");
+        var device = await OnlyAsync(server, _usb.Path);
+        Assert.Equal(("puerto-1", false), ((string)device["id"]!, (bool)device["canDelete"]!));
+    }
+
+    // Lo que le pasó a un cliente: se quita a mitad, en otro negocio con el motor empiezan otra sesión, y vuelve. Una sola fila, y termina.
+    [Theory]
+    [InlineData(true)]   // por su uuid
+    [InlineData(false)]   // sin él: por sus números de serie
+    public async Task Pulled_halfway_and_used_in_another_shop_it_is_still_one_row(bool hasUuid)
+    {
+        var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1", disk: "SN");
+        await using var here = await TestServer.StartAsync(devices: devices.Source);
+        var target = (int)(await UntilAsync(here, d => d[0]!["uuid"] is not null && d[0]!["target"] is not null))[0]!["target"]!;
+        await here.PatchAsync("copy/devices?id=a", new { alias = "Pepe" });
+        await here.PostAsync($"copy/targets/{target}/pause");
+        var copy = (long)(await here.PostAsync("copy/copies", new { paths = new[] { _src.File("falta.bin", 10) }, targets = new[] { target } })).Body!["id"]!;
+        for (var limit = DateTime.UtcNow.AddSeconds(15); (int)(await TargetAsync(here))["files"]!["total"]! == 0; await Task.Delay(20, TestContext.Current.CancellationToken))
+        {
+            Assert.True(DateTime.UtcNow < limit, "no entró");
+        }
+
+        var away = _usb.Path + "-fuera";
+        devices.Unplug(_usb.Path);
+        Directory.Move(_usb.Path, away);
+        await NoneAsync(here);
+        await using (var there = await TestServer.StartAsync(devices: new FakeDevices().Plug(away, id: "x", serial: "1", disk: "SN").Source))
+        {
+            var its = (await UntilAsync(there, d => d[0]!["target"] is not null && d[0]!["uuid"] is not null))[0]!;
+            Assert.Null(its["alias"]);
+            await there.PatchAsync("copy/devices?id=x", new { alias = "Pedro" });
+            await there.PostAsync($"copy/targets/{its["target"]}/new-session", new { });
+            await there.FinishedAsync((long)(await there.PostAsync("copy/copies", new { paths = new[] { _src.File("de-alli.bin", 10) }, targets = new[] { (int)its["target"]! } })).Body!["id"]!);
+        }
+
+        if (!hasUuid)
+        {
+            File.Delete(Path.Combine(away, Paths.DeviceUuid));
+        }
+
+        var back = Path.Combine(_disk.Path, "otra-letra");
+        Directory.Move(away, back);
+        devices.Plug(back, id: "a", serial: "1", disk: "SN");
+        await OnlyAsync(here, back);
+        var only = Assert.Single((await here.GetAsync("copy/targets")).Body!.AsArray())!;
+        Assert.Equal((target, "PEPE", back), ((int)only["id"]!, (string?)only["alias"], (string)only["root"]!));
+        await here.PostAsync($"copy/targets/{target}/resume");
+        await here.FinishedAsync(copy);
+        Assert.Contains($"{Path.GetFileName(_src.Path)}/falta.bin", Assertions.Files(back));
     }
 
     [Theory]
@@ -155,131 +218,178 @@ public sealed class DeviceTests : IDisposable
         var kind = isDisk ? DeviceKind.External : DeviceKind.Memory;
         var devices = new FakeDevices().Plug(_usb.Path, kind, id: "a", serial: "1", disk: before);
         await using var server = await TestServer.StartAsync(devices: devices.Source);
-        await NameAsync(server, "a", "Ana");
+        await UntilAsync(server, d => d[0]!["uuid"] is not null);
         await server.PatchAsync("copy/devices?id=a", new { canDelete = false });
 
         devices.Unplug(_usb.Path);
         devices.Plug(_disk.Path, kind, id: "a", serial: "2", disk: after);
-        await NamedAsync(server, _disk.Path, keeps ? "ANA" : null);
+        await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == _disk.Path && one["uuid"] is not null);
         Assert.Equal(!keeps, (bool)(await OnlyAsync(server, _disk.Path))["canDelete"]!);
-    }
-
-    [Fact]
-    public async Task Formatted_somebody_says_which_one_it_is()
-    {
-        var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1");
-        await using var server = await TestServer.StartAsync(devices: devices.Source);
-        await NameAsync(server, "a", "Ana");
-
-        // Otra que mide lo suyo no se le parece: en un lector entran tarjetas de todos.
-        devices.Unplug(_usb.Path);
-        devices.Plug(_src.Path, id: "a", serial: "3", bytes: 5000);
-        await NamedAsync(server, _src.Path, null);
-        Assert.Null((await OnlyAsync(server, _src.Path))["maybe"]);
-
-        devices.Unplug(_src.Path);
-        devices.Plug(_disk.Path, id: "a", serial: "2");
-        await NamedAsync(server, _disk.Path, null);
-        var doubtful = await DoubtfulAsync(server);
-        Assert.Equal(("a#2", "a", "ANA"), ((string)doubtful["id"]!, (string)doubtful["maybe"]![0]!["id"]!, (string)doubtful["maybe"]![0]!["alias"]!));
-
-        await server.PatchAsync("copy/devices?id=a%232", new { alias = "Ana" });
-        await MarkedAsync(_disk.Path, "ANA");
-        Assert.Null((await OnlyAsync(server, _disk.Path))["maybe"]);
-
-        // Ya se sabe cuál era: no se vuelve a preguntar por ella.
-        using var another = new TempDir("usb");
-        devices.Unplug(_disk.Path);
-        devices.Plug(another.Path, id: "a", serial: "1");
-        await NamedAsync(server, another.Path, null);
-        Assert.Equal("a#2", (string)Assert.Single((await DoubtfulAsync(server))["maybe"]!.AsArray())!["id"]!);
     }
 
     // Formateada desde un programa que lo cuenta: es la misma sesión de trabajo, y se sabe cuál es.
     [Fact]
-    public async Task Formatted_and_told_it_keeps_its_alias()
+    public async Task Formatted_and_told_it_is_the_same()
     {
         var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1");
         await using var server = await TestServer.StartAsync(devices: devices.Source);
         await NameAsync(server, "a", "Ana");
         var target = (int)(await OnlyAsync(server, _usb.Path))["target"]!;
 
+        var uuid = (string)(await UntilAsync(server, d => d[0]!["uuid"] is not null))[0]!["uuid"]!;
+
         File.Delete(Path.Combine(_usb.Path, Paths.SessionMarker));
+        File.Delete(Path.Combine(_usb.Path, Paths.DeviceUuid));
         await server.PostAsync($"copy/targets/{target}/new-session", new { });
         devices.Swap(_usb.Path, id: "a", serial: "2");
-        await MarkedAsync(_usb.Path, "ANA");
-        var device = (await UntilAsync(server, d => (string)d[0]!["id"]! == "a#2" && d[0]!["alias"] is not null))[0]!;
-        Assert.Equal(("ANA", target, null), ((string)device["alias"]!, (int)device["target"]!, device["maybe"]));
+        Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => File.Exists(Path.Combine(_usb.Path, Paths.DeviceUuid)), TimeSpan.FromSeconds(15))));
+        var device = (await UntilAsync(server, d => (string?)d[0]!["volume"] == "2" && d[0]!["uuid"] is not null))[0]!;
+        Assert.Equal(("a", "ANA", target, uuid), ((string)device["id"]!, (string)device["alias"]!, (int)device["target"]!, (string)device["uuid"]!));
     }
 
-    private static async Task<JsonNode> DoubtfulAsync(TestServer server) => (await UntilAsync(server, d => d[0]!["maybe"] is not null))[0]!;
-
-    // Llena o protegida: el de ahora manda sobre el que dice su marca, y se escribe en cuanto se pueda.
-    [Theory]
-    [InlineData("Beto", "BETO")]
-    [InlineData("", null)]
-    public async Task One_that_could_not_be_written_is_not_lost(string alias, string? shown)
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Los permisos son otros.");
-        using var data = new TempDir("data");
-        var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1");
-        try
-        {
-            await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
-            {
-                await NameAsync(server, "a", "Ana");
-                Writable(false);
-                await server.PatchAsync("copy/devices?id=a", new { alias });
-                await NamedAsync(server, _usb.Path, shown);
-            }
-
-            Assert.Contains("ANA", Assertions.MarkText(_usb.Path), StringComparison.Ordinal);
-            await using (var again = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
-            {
-                await NamedAsync(again, _usb.Path, shown);
-            }
-
-            Writable(true);
-            await using var last = await TestServer.StartAsync(data: data.Path, devices: devices.Source);
-            await NamedAsync(last, _usb.Path, shown);
-            Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => Assertions.MarkText(_usb.Path)?.Contains("ANA", StringComparison.Ordinal) == false, TimeSpan.FromSeconds(10))));
-        }
-        finally { Writable(true); }
-
-        void Writable(bool can)
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(_usb.Path, UnixFileMode.UserRead | UnixFileMode.UserExecute | (can ? UnixFileMode.UserWrite : 0));
-            }
-        }
-    }
-
-    // Uno que no es destino: nadie mira su marca.
+    // Al formatearla cambia su número de volumen: si luego se quita y se pone, sigue siendo ella.
     [Fact]
-    public async Task One_that_is_hidden_keeps_its_alias()
+    public async Task Formatted_and_told_it_is_the_same_when_it_comes_back()
     {
-        using var data = new TempDir("data");
         var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1");
-        await using (var server = await TestServer.StartAsync(data: data.Path, devices: devices.Source))
+        await using var server = await TestServer.StartAsync(devices: devices.Source);
+        await UntilAsync(server, d => d[0]!["uuid"] is not null);
+        var target = (int)(await OnlyAsync(server, _usb.Path))["target"]!;
+        File.Delete(Path.Combine(_usb.Path, Paths.SessionMarker));
+        File.Delete(Path.Combine(_usb.Path, Paths.DeviceUuid));
+        await server.PostAsync($"copy/targets/{target}/new-session", new { });
+        devices.Swap(_usb.Path, id: "a", serial: "2");
+        await UntilAsync(server, d => (string?)d[0]!["volume"] == "2" && d[0]!["uuid"] is not null && (string)d[0]!["id"]! == "a");
+        await PendingAsync(server, target);
+
+        var back = await MoveAsync(server, devices, _usb.Path);
+        devices.Plug(back, id: "a", serial: "2");
+        Assert.Equal(("a", target), ((string)(await OnlyAsync(server, back))["id"]!, (int)(await OnlyAsync(server, back))["target"]!));
+        Assert.Single((await server.GetAsync("copy/targets")).Body!.AsArray());
+    }
+
+    // La formatean fuera a mitad de copia: no se sabe cuál es hasta que alguien lo dice. Entonces es ella, con lo suyo, y termina.
+    [Fact]
+    public async Task Told_which_one_it_is_it_goes_back_to_its_row()
+    {
+        var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1");
+        await using var server = await TestServer.StartAsync(devices: devices.Source);
+        var uuid = (string)(await UntilAsync(server, d => d[0]!["uuid"] is not null))[0]!["uuid"]!;
+        var target = (int)(await OnlyAsync(server, _usb.Path))["target"]!;
+        await server.PatchAsync("copy/devices?id=a", new { canDelete = false });
+        await PendingAsync(server, target);
+
+        var back = await MoveAsync(server, devices, _usb.Path);
+        Directory.Delete(back, recursive: true);
+        Directory.CreateDirectory(back);
+        devices.Plug(back, id: "a", serial: "2");
+        var other = (await UntilAsync(server, d => d[0]!["uuid"] is not null && d[0]!["target"] is not null))[0]!;
+        Assert.Equal(("a#2", true), ((string)other["id"]!, (string)other["uuid"]! != uuid));
+        Assert.Equal(2, (await server.GetAsync("copy/targets")).Body!.AsArray().Count);
+
+        Assert.Equal(200, (await server.PutAsync("copy/devices/uuid?id=a%232", new { uuid })).Status);
+        var device = (await UntilAsync(server, d => (string?)d[0]!["uuid"] == uuid && (string)d[0]!["id"]! == "a"))[0]!;
+        Assert.Equal((target, false), ((int)device["target"]!, (bool)device["canDelete"]!));
+        Assert.Single((await server.GetAsync("copy/targets")).Body!.AsArray());
+        await server.PostAsync($"copy/targets/{target}/resume");
+        await server.FinishedAsync(1);
+        Assert.Contains($"{Path.GetFileName(_src.Path)}/falta.bin", Assertions.Files(back));
+
+        // Y ya no hay que volver a decirlo.
+        devices.Unplug(back);
+        await NoneAsync(server);
+        devices.Plug(back, id: "a", serial: "2");
+        Assert.Equal("a", (string)(await OnlyAsync(server, back))["id"]!);
+        Assert.Equal(404, (await server.PutAsync("copy/devices/uuid?id=otro", new { uuid })).Status);
+    }
+
+    // Le borran el fichero con el motor apagado: sus dos números de serie dicen que es ella, y se le escribe el suyo, no otro.
+    [Theory]
+    [InlineData(false, "1")]
+    [InlineData(true, "2")]   // un disco, aunque lo formateen
+    public async Task Without_its_uuid_its_serials_give_it_back(bool isDisk, string serial)
+    {
+        var kind = isDisk ? DeviceKind.External : DeviceKind.Memory;
+        using var data = new TempDir("data");
+        string uuid;
+        await using (var server = await TestServer.StartAsync(data: data.Path, devices: new FakeDevices().Plug(_usb.Path, kind, id: "a", serial: "1", disk: "SN").Source))
         {
-            await NameAsync(server, "a", "Ana");
-            await server.PatchAsync("copy/devices?id=a", new { visible = false });
+            uuid = (string)(await UntilAsync(server, d => d[0]!["uuid"] is not null))[0]!["uuid"]!;
         }
 
-        await using var again = await TestServer.StartAsync(data: data.Path, devices: devices.Source);
-        await UntilAsync(again, d => (string?)d[0]!["alias"] == "ANA" && d[0]!["target"] is null);
+        File.Delete(Path.Combine(_usb.Path, Paths.DeviceUuid));
+        await using var again = await TestServer.StartAsync(data: data.Path, devices: new FakeDevices().Plug(_usb.Path, kind, id: "a", serial: serial, disk: "SN").Source);
+        var device = (await UntilAsync(again, d => d[0]!["uuid"] is not null))[0]!;
+        Assert.Equal(("a", uuid), ((string)device["id"]!, (string)device["uuid"]!));
+    }
+
+    [Fact]
+    public async Task The_aliases_of_the_version_before_can_be_taken_away()
+    {
+        using var data = new TempDir("data");
+        Directory.CreateDirectory(Path.Combine(data.Path, "copy"));
+        await File.WriteAllTextAsync(Path.Combine(data.Path, "copy", "devices.json"),
+            """{ "a": { "alias": "ANA", "aliasVolume": "1", "aliasDisk": "SN", "aliasBytes": 1000 }, "b": { "canDelete": false } }""", TestContext.Current.CancellationToken);
+        await using var server = await TestServer.StartAsync(data: data.Path, devices: new FakeDevices().Source);
+        var one = Assert.Single((await server.GetAsync("copy/devices/aliases")).Body!.AsArray())!;
+        Assert.Equal(("a", "ANA", "1", "SN", 1000), ((string)one["id"]!, (string)one["alias"]!, (string)one["volume"]!, (string)one["disk"]!, (int)one["bytes"]!));
+    }
+
+    // Se quita una y se pone otra en la misma letra, antes de que nadie lo note.
+    [Fact]
+    public async Task Changed_for_another_in_a_moment_each_one_is_still_itself()
+    {
+        var devices = new FakeDevices().Plug(_usb.Path, id: "a", serial: "1");
+        await using var server = await TestServer.StartAsync(devices: devices.Source);
+        await UntilAsync(server, d => d[0]!["uuid"] is not null);
+        var target = (int)(await OnlyAsync(server, _usb.Path))["target"]!;
+        await PendingAsync(server, target);
+
+        var away = _usb.Path + "-fuera";
+        Directory.Move(_usb.Path, away);
+        Directory.CreateDirectory(_usb.Path);
+        devices.Swap(_usb.Path, id: "b", serial: "2");
+        var other = (await UntilAsync(server, d => (string?)d[0]!["volume"] == "2" && d[0]!["uuid"] is not null && d[0]!["target"] is not null && (int)d[0]!["target"]! != target))[0]!;
+        Assert.Equal("b", (string)other["id"]!);
+
+        devices.Unplug(_usb.Path);
+        await NoneAsync(server);
+        var back = Path.Combine(_disk.Path, "otra-letra");
+        Directory.Move(away, back);
+        devices.Plug(back, id: "a", serial: "1");
+        var device = await OnlyAsync(server, back);
+        Assert.Equal(("a", target), ((string)device["id"]!, (int)device["target"]!));
+    }
+
+    /// <summary>Le deja algo por copiar: así, al quitarlo, espera a que vuelva.</summary>
+    private async Task PendingAsync(TestServer server, int target)
+    {
+        await server.PostAsync($"copy/targets/{target}/pause");
+        await server.PostAsync("copy/copies", new { paths = new[] { _src.File("falta.bin", 10) }, targets = new[] { target } });
+        for (var limit = DateTime.UtcNow.AddSeconds(15); (int)(await TargetAsync(server))["files"]!["total"]! == 0; await Task.Delay(20, TestContext.Current.CancellationToken))
+        {
+            Assert.True(DateTime.UtcNow < limit, "no entró");
+        }
+    }
+
+    /// <summary>Lo quita y dice dónde va a estar: en otra letra.</summary>
+    private async Task<string> MoveAsync(TestServer server, FakeDevices devices, string root)
+    {
+        var away = root + "-fuera";
+        devices.Unplug(root);
+        Directory.Move(root, away);
+        await NoneAsync(server);
+        var back = Path.Combine(_disk.Path, "otra-letra");
+        Directory.Move(away, back);
+        return back;
     }
 
     private static async Task NameAsync(TestServer server, string id, string alias)
     {
         await UntilAsync(server, d => d[0]!["target"] is not null);
         await server.PatchAsync($"copy/devices?id={id}", new { alias });
-        await MarkedAsync((string)(await server.GetAsync("copy/devices")).Body![0]!["root"]!, alias.ToUpperInvariant());
+        await UntilAsync(server, d => (string?)d[0]!["alias"] == alias.ToUpperInvariant());
     }
-
-    private static async Task MarkedAsync(string root, string has) =>
-        Assert.True(await Task.Run(() => SpinWait.SpinUntil(() => Assertions.MarkText(root)?.Contains(has, StringComparison.Ordinal) == true, TimeSpan.FromSeconds(15))), $"sin «{has}» en la marca");
 
     private static async Task<JsonNode> OnlyAsync(TestServer server, string root) =>
         (await UntilAsync(server, d => d is [{ } one] && (string)one["root"]! == root && one["target"] is not null))[0]!;
@@ -442,6 +552,14 @@ public sealed class DeviceTests : IDisposable
     }
 
     private static async Task<JsonNode> TargetAsync(TestServer server) => Assert.Single((await server.GetAsync("copy/targets")).Body!.AsArray())!;
+
+    private static async Task NoneAsync(TestServer server)
+    {
+        for (var limit = DateTime.UtcNow.AddSeconds(15); (await server.GetAsync("copy/devices")).Body!.AsArray().Count > 0; await Task.Delay(20, TestContext.Current.CancellationToken))
+        {
+            Assert.True(DateTime.UtcNow < limit, "sigue conectado");
+        }
+    }
 
     /// <summary>Espera a que los dispositivos estén así.</summary>
     private static async Task<JsonArray> UntilAsync(TestServer server, Func<JsonArray, bool> ready)

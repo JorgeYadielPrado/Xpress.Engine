@@ -12,9 +12,10 @@ namespace Xpress.Engine.Copy.Features.Targets;
 /// <param name="MarkedAt">Cuándo se escribió esa marca.</param>
 /// <param name="Moved">El destino de esa marca figura en otra raíz, y ya no está allí: es este.</param>
 /// <param name="Damaged">Su marca está estropeada.</param>
-/// <param name="Alias">El alias que dice su marca.</param>
+/// <param name="Uuid">Qué aparato dice ser.</param>
 /// <param name="Evidenced">Candidatos por identidad (<see cref="FindByIdentity"/>) con ficheros suyos en esta raíz.</param>
 /// <param name="IsSame">El destino de esa marca está en otra raíz, y es este mismo disco visto por otro camino.</param>
+/// <param name="Known">No lo dice, pero se sabe cuál es.</param>
 internal sealed record RegisterTarget(
     IDevice Device,
     TargetConfig Config,
@@ -22,12 +23,13 @@ internal sealed record RegisterTarget(
     DateTimeOffset? MarkedAt = null,
     bool Moved = false,
     bool Damaged = false,
-    string? Alias = null,
+    Guid? Uuid = null,
     IReadOnlyList<TargetId>? Evidenced = null,
-    bool IsSame = false) : IRequest<TargetId>;
+    bool IsSame = false,
+    Guid? Known = null) : IRequest<TargetId>;
 
-/// <summary>Dónde está conectado el destino de esa marca. Null: no lo hay, o no está conectado.</summary>
-internal sealed record WhereIsSession(Guid Session) : IRequest<string?>;
+/// <summary>Dónde está conectado el destino de esa marca o con ese uuid. Null: no lo hay, o no está conectado.</summary>
+internal sealed record WhereIs(Guid? Session, Guid? Uuid = null) : IRequest<string?>;
 
 /// <summary>Un destino desconectado que podría ser el dispositivo que llega, con lo que dejó en él (para probarlo).</summary>
 internal sealed record IdentityCandidate(TargetId Target, IReadOnlyList<(string Relative, long Length)> Sample);
@@ -69,7 +71,17 @@ internal sealed record Duplicated(TargetId NewTarget, TargetId Existing) : IFact
 /// se retira. Contesta null si se hizo, o por qué no.
 /// </summary>
 /// <param name="IsSame">Es el mismo disco por otro camino (le dieron letra): vale también conectado.</param>
-internal sealed record ReconnectTarget(TargetId Target, string Root, bool IsSame = false) : IRequest<TextKey?>;
+/// <param name="Uuid">Qué aparato dice ser el de esa raíz.</param>
+internal sealed record ReconnectTarget(TargetId Target, string Root, bool IsSame = false, Guid? Uuid = null) : IRequest<TextKey?>;
+
+/// <summary>
+/// El aparato de un destino conectado es ese. Si otro lo esperaba desconectado, vuelve a él y este sobra; con algo copiado ya, sigue donde
+/// está y solo se le pone. Contesta null si se hizo, o por qué no.
+/// </summary>
+internal sealed record IdentifyTarget(TargetId Target, Guid Uuid) : IRequest<TextKey?>;
+
+/// <summary>Se vio que un destino conectado es quien dice, y estos son sus números de serie: el del volumen cambia al formatearlo.</summary>
+internal sealed record SetIdentity(TargetId Target, DeviceIdentity Identity) : ICommand;
 
 /// <summary>Empieza una sesión nueva en un destino sin trabajo abierto: lo entregado se olvida. Contesta la sesión, o por qué no.</summary>
 internal sealed record ResetSession(TargetId Target) : IRequest<(Guid? Session, TextKey? Error)>;

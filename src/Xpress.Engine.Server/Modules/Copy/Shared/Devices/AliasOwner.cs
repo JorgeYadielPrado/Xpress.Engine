@@ -3,18 +3,18 @@ using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 
 namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
-/// <summary>De quién es el alias que hay guardado aquí. El id no basta: Windows da a veces el mismo a dos memorias.</summary>
+/// <summary>De quién es el alias que guardaba aquí la versión de antes. El id no basta: Windows da a veces el mismo a dos memorias.</summary>
 internal static class AliasOwner
 {
-    /// <summary>Lo elegido, con ese alias y de quién es; null, sin él.</summary>
-    public static DeviceChoice Give(DeviceChoice choice, DeviceInfo info, string? alias, bool isPending) => choice with
+    /// <summary>Lo elegido, ya sin alias.</summary>
+    public static DeviceChoice Forget(DeviceChoice choice) => choice with
     {
-        Alias = alias,
-        AliasVolume = alias is null ? null : VolumeIds.VolumeOf(info),
-        AliasDisk = alias is null ? null : VolumeIds.DiskOf(info),
-        AliasBytes = alias is null ? null : info.TotalBytes,
+        Alias = null,
+        AliasVolume = null,
+        AliasDisk = null,
+        AliasBytes = null,
         AliasMark = null,
-        IsAliasPending = isPending,
+        IsAliasPending = false,
     };
 
     public static bool IsSameVolume(DeviceInfo info, DeviceChoice chosen) => chosen.AliasVolume is { } volume && volume == VolumeIds.VolumeOf(info);

@@ -58,6 +58,7 @@ internal static class Assertions
 {
     /// <summary>La marca de sesión del motor en la raíz de un destino: no es contenido copiado.</summary>
     public const string SessionMarker = ".xpress-session";
+    public const string DeviceUuid = ".xpress-device";
 
     /// <summary>Lo que dice la marca, sin estorbar a quien la escribe. Null: no está, o la tiene abierta el motor y hay que volver a mirar.</summary>
     public static string? MarkText(string root)
@@ -76,7 +77,7 @@ internal static class Assertions
     /// <summary>Lo que hay en un destino, sin la marca (tampoco a medio escribir), con rutas relativas y '/'.</summary>
     public static List<string> Files(string root) =>
         Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(f => !System.IO.Path.GetFileName(f).StartsWith(SessionMarker, StringComparison.Ordinal))
+            .Where(f => !System.IO.Path.GetFileName(f).StartsWith(SessionMarker, StringComparison.Ordinal) && !System.IO.Path.GetFileName(f).StartsWith(DeviceUuid, StringComparison.Ordinal))
             .Select(f => System.IO.Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
             .ToList();

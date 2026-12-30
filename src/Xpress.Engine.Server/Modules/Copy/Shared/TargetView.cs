@@ -15,10 +15,11 @@ namespace Xpress.Engine.Server.Modules.Copy.Shared;
 /// <param name="IsSlow">Lleva un rato sin contestar.</param>
 /// <param name="Free">Lo que le queda libre; no viene si no se sabe.</param>
 /// <param name="FreeAfter">Lo que le quedará al acabar.</param>
+/// <param name="Uuid">Qué aparato es, también desconectado; no viene si no lo lleva escrito.</param>
 /// <param name="SecondsLeft">Lo que le falta; no viene si no se sabe.</param>
 internal sealed record TargetView(
     int Id, Guid Session, string Root, string Name, string? Alias, DeviceKind? Kind, TargetState State, bool IsIsolated, bool IsConnected, bool IsPaused, bool IsPausing, bool IsSlow, int Priority, double Percent,
-    TargetView.FileTotals Files, TargetView.SpeedNow Speed, long? Free, long? FreeAfter, long BytesLeft, int? SecondsLeft, TargetView.RamNow Ram, IReadOnlyList<TargetView.CopyingFile> Copying)
+    TargetView.FileTotals Files, TargetView.SpeedNow Speed, long? Free, long? FreeAfter, long BytesLeft, int? SecondsLeft, TargetView.RamNow Ram, IReadOnlyList<TargetView.CopyingFile> Copying, Guid? Uuid)
 {
     /// <param name="Total">Los que hay y los que faltan.</param>
     /// <param name="NoRoom">Los que no caben: no cuentan en los demás.</param>
@@ -38,5 +39,5 @@ internal sealed record TargetView(
             t.Files.BytesDone, t.Files.BytesTotal, t.Room.NoRoomBytes),
         new SpeedNow(Math.Round(t.Speed.Average), Math.Round(t.Speed.Current), (int)t.Speed.Working.TotalSeconds),
         t.FreeNow, t.FreeAfter, t.BytesRemaining, (int?)t.Eta?.TotalSeconds, new RamNow(t.Ram.InUse, t.Ram.Limit),
-        [.. t.Running.Select(r => new CopyingFile(r.Id.Value, r.DestinationPath, r.Written, r.Length))]);
+        [.. t.Running.Select(r => new CopyingFile(r.Id.Value, r.DestinationPath, r.Written, r.Length))], t.Uuid);
 }

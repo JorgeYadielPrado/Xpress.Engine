@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Core;
+using Xpress.Engine.Copy.Features.Marker;
 using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Targets;
 
@@ -99,7 +100,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
         var looks = targets.All
             .Where(d => d.Value.Watch.QuietUntil <= turn.Now)
             .Select(d => new TargetLook(d.Key, d.Value.Device.Root, d.Value.IsConnected,
-                ReadMarker: !d.Value.IsConnected || d.Value.Marked is not null, d.Value.Proof.Files))
+                ReadMarker: !d.Value.IsConnected || d.Value.Marked is not null || d.Value.IsUuidThere, d.Value.Proof.Files))
             .ToList();
         if (looks.Count == 0)
         {
@@ -135,9 +136,19 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
                 case Verdict.BackByMarker:
                     Back(target, target.Device.Root, ReconnectHow.Marker, turn);
                     break;
+                case Verdict.BackByUuid:
+                    Back(target, target.Device.Root, ReconnectHow.Identity, turn);
+                    break;
                 case Verdict.BackByPath:
                     Back(target, target.Device.Root, ReconnectHow.Path, turn);
                     break;
+            }
+
+            // Se lo borraron con él puesto, y se sabe que es él.
+            if (target.IsConnected && verdict != Verdict.Disconnect && seen.MarkerRead && seen.Uuid is null && target.IsUuidThere && seen.Marker == target.Marked)
+            {
+                target.LostUuid();
+                turn.Publish(new UuidMissing(target.Id));
             }
         }
         Schedule(turn);
@@ -192,7 +203,7 @@ internal sealed class ConnectionFeature(TargetRegistry targets, EngineTimings ti
     {
         var old = target.Device.Root;
         target.ComeBack(root);
-        if (how is ReconnectHow.Identity or ReconnectHow.Path)
+        if (how is not ReconnectHow.Marker)
         {
             target.Mark.Outdated();   // se le reconoció sin su marca: se le vuelve a poner
         }

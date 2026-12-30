@@ -93,6 +93,7 @@ internal sealed class Composition
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
         new MarkerFeature(targets).Register(routes);   // justo detrás: quien pregunte si va a empezar ya ve que se está escribiendo
+        new UuidFeature(targets).Register(routes);
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);

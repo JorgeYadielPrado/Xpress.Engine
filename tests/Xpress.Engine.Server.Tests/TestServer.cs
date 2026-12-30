@@ -28,11 +28,6 @@ internal sealed class TestServer : IAsyncDisposable
     /// <summary>Su motor, para preparar lo que la API no deja pedir.</summary>
     public CopyEngine Engine => _app.Services.GetRequiredService<CopyEngine>();
 
-    /// <summary>Los nombres de los dispositivos, para ponerlos a mitad de lo que no se puede parar desde la API.</summary>
-    public DeviceAliases Aliases => _app.Services.GetRequiredService<DeviceAliases>();
-
-    public SeenDevices Devices => _app.Services.GetRequiredService<SeenDevices>();
-
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
     /// <param name="data">Su carpeta de datos, para arrancar otro con lo que dejó este. Sin ella, una suya.</param>
     /// <param name="devices">Los que hay conectados. Sin ellos, ninguno: nunca los del equipo.</param>

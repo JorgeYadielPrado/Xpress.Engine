@@ -3,8 +3,8 @@ using Xpress.Engine.Copy.Features.Connection;
 namespace Xpress.Engine.Copy.Tests.Features;
 
 /// <summary>
-/// Quién es el aparato que llega y si los que están siguen siendo ellos (<see cref="TargetDoor"/>), sin disco: la marca
-/// manda; sin ella, sus datos completos y ficheros presentes, y nunca entre dos; ante la duda, no es él.
+/// Quién es el aparato que llega y si los que están siguen siendo ellos (<see cref="TargetDoor"/>), sin disco: el uuid
+/// manda; sin él, la marca y sus números de serie; sin nada de eso, sus datos completos y ficheros presentes, y nunca entre dos; ante la duda, no es él.
 /// </summary>
 public sealed class TargetDoorTests
 {
@@ -77,11 +77,47 @@ public sealed class TargetDoorTests
         Assert.Equal(Arrival.New, Decide(new() { [_a] = a }, "/new", identity: DeviceIdentity.Of(("SerialNumber", "AAA"), ("VolumeSerial", "2222")), evidenced: _a).Arrival);
     }
 
-    [Fact]
-    public void A_session_that_had_its_marker_is_never_recognised_without_it()
+    private static readonly DeviceIdentity _sure = DeviceIdentity.Of(("DiskSerial", "AAA"), ("VolumeSerial", "1111"), ("VolumeGuid", "x"));
+
+    // Le borraron lo que llevaba escrito, o es de una versión sin uuid y otro equipo le escribió su sesión.
+    [Theory, InlineData(false), InlineData(true)]
+    public void Its_two_serial_numbers_bring_it_back_whatever_its_marker_says(bool another)
     {
-        var a = Entry("/old", connected: false, markerEver: true, identity: _usb);
-        Assert.Equal(Arrival.New, Decide(new() { [_a] = a }, "/new", identity: _usb, evidenced: _a).Arrival);
+        var a = Entry("/old", connected: false, markerEver: true, identity: _sure);
+        Guid? marker = another ? Guid.NewGuid() : null;
+        Registration At(string disk, string volume) => Decide(new() { [_a] = a }, "/new", marker, DeviceIdentity.Of(("DiskSerial", disk), ("VolumeSerial", volume), ("VolumeGuid", "y")), valid: true);
+        Assert.Equal(new Registration(Arrival.Back, _a, ReconnectHow.Identity), At("AAA", "1111"));
+        Assert.Equal(Arrival.New, At("AAA", "2222").Arrival);   // otra tarjeta en el mismo lector
+        Assert.Equal(Arrival.New, At("BBB", "1111").Arrival);   // otra del mismo lote
+    }
+
+    private static Registration DecideBy(Guid uuid, Dictionary<TargetId, Target> targets, DeviceIdentity? identity = null, Guid? marker = null) =>
+        TargetDoor.Decide(targets, new Newcomer("/new", marker, true, identity ?? DeviceIdentity.Empty) { Uuid = uuid });
+
+    [Fact]
+    public void Its_uuid_brings_it_back_with_the_marker_of_another_computer()
+    {
+        var (uuid, a) = (Guid.NewGuid(), Entry("/old", connected: false, markerEver: true, identity: _sure));
+        a.IsNamed(uuid);
+        var targets = new Dictionary<TargetId, Target> { [_a] = a };
+        Assert.Equal(new Registration(Arrival.Back, _a, ReconnectHow.Identity), DecideBy(uuid, targets, _sure, Guid.NewGuid()));
+        Assert.Equal(new Registration(Arrival.Back, _a, ReconnectHow.Marker), DecideBy(uuid, targets, _sure, a.Session));
+        // Le copiaron los ficheros ocultos de aquella, o es otra que lleva su marca: no es ella.
+        Assert.Equal(Arrival.New, DecideBy(uuid, targets, DeviceIdentity.Of(("DiskSerial", "BBB"), ("VolumeSerial", "2222")), a.Session).Arrival);
+        Assert.Equal(Arrival.New, DecideBy(Guid.NewGuid(), targets, _sure, a.Session).Arrival);
+    }
+
+    [Fact]
+    public void A_connected_one_is_judged_by_its_uuid()
+    {
+        var a = Entry("/usb", connected: true, markerEver: true);
+        var uuid = Guid.NewGuid();
+        a.IsNamed(uuid);
+        Assert.Equal(Verdict.Keep, TargetDoor.Judge(a, There(Guid.NewGuid()) with { Uuid = uuid }));
+        Assert.Equal(Verdict.Disconnect, TargetDoor.Judge(a, There(a.Session) with { Uuid = Guid.NewGuid() }));
+        a.Leave();
+        Assert.Equal(Verdict.BackByUuid, TargetDoor.Judge(a, There(Guid.NewGuid()) with { Uuid = uuid }));
+        Assert.Equal(Verdict.Keep, TargetDoor.Judge(a, There(a.Session) with { Uuid = Guid.NewGuid() }));
     }
 
     [Fact]
