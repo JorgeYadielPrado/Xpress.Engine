@@ -1,0 +1,88 @@
+# Compila la app de escritorio Tauri para Windows x64 en GitHub Actions.
+# El instalador queda disponible en Actions > ejecucion > Artifacts.
+name: Desktop Windows (Tauri)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "Directory.*"
+      - "global.json"
+      - "samples/Xpress.Engine.Desktop/**"
+      - ".github/workflows/desktop-windows.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Instalador Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Preparar .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: samples/Xpress.Engine.Desktop/app/package-lock.json
+
+      - name: Preparar Rust para Windows MSVC
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-pc-windows-msvc
+
+      - name: Instalar NSIS
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+
+      # Tauri espera el sidecar con el nombre exacto del triple de Windows.
+      - name: Publicar el servidor Xpress autocontenido
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "samples/Xpress.Engine.Desktop/app"
+          $serverOut = Join-Path $env:RUNNER_TEMP "xpress-server"
+          dotnet publish src/Xpress.Engine.Server -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=none `
+            -o $serverOut
+          if ($LASTEXITCODE -ne 0) { throw "Falló la publicación del servidor Xpress." }
+
+          $binaries = Join-Path $app "src-tauri/binaries"
+          New-Item -ItemType Directory -Force -Path $binaries | Out-Null
+          Copy-Item (Join-Path $serverOut "Xpress.Engine.Server.exe") (Join-Path $binaries "xpress-engine-server-x86_64-pc-windows-msvc.exe") -Force
+
+      - name: Instalar dependencias de la interfaz
+        working-directory: samples/Xpress.Engine.Desktop/app
+        run: npm ci --no-audit --no-fund
+
+      - name: Compilar Tauri y crear instalador NSIS
+        working-directory: samples/Xpress.Engine.Desktop/app
+        run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
+
+      - name: Publicar instalador para descargar
+        uses: actions/upload-artifact@v7
+        with:
+          name: Xpress-Engine-Demo-Windows-x64
+          path: samples/Xpress.Engine.Desktop/app/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
