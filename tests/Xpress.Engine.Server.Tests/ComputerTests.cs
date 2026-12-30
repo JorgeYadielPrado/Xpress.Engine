@@ -70,6 +70,31 @@ public sealed class ComputerTests
     }
 
     [Fact]
+    public async Task What_came_from_it_can_be_taken_out_dropping_it_again()
+    {
+        await using var world = await World.NewAsync();
+        world.Src.File("Serie/uno.bin", 1000);
+        world.Src.File("Serie/dos.bin", 10, seed: 2);
+        var address = await world.GiveAsync(world.Src.Path);
+        await world.Taker.FinishedAsync(await world.CopyAsync(address));
+        var mine = Path.Combine(world.At(world.Src.Path), "Serie", "mío.bin");
+        await File.WriteAllTextAsync(mine, "no vino de allí", Ct);
+        var request = new { paths = new[] { address }, targets = new[] { world.Target } };
+
+        var plan = (await world.Taker.PostAsync("copy/removals/preview", request)).Body![0]!;
+        Assert.Equal((2, 0), ((int)plan["files"]!, (int)plan["missing"]!));
+        Assert.Equal(200, (await world.Taker.PostAsync("copy/removals", request)).Status);
+
+        while (Directory.GetFiles(Path.GetDirectoryName(mine)!).Length > 1)
+        {
+            await Task.Delay(20, Ct);
+        }
+
+        Assert.True(File.Exists(mine));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(world.Src.Path, "Serie")).Length);
+    }
+
+    [Fact]
     public async Task Many_small_files_use_few_connections()
     {
         await using var world = await World.NewAsync();
