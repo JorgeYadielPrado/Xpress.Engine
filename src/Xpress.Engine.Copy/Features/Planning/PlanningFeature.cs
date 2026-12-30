@@ -81,6 +81,19 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles,
                 Finish(open, [], turn);
             }
         });
+        // Lo que se lea desde ahora ya no va a ese destino. Si no va a ninguno, no se espera a nadie.
+        routes.Fact<TargetCancelled>((f, turn) =>
+        {
+            foreach (var open in _scanning.Values.Where(o => o.Scan.Targets.Any(t => t.Id == f.Target)).ToList())
+            {
+                open.Scan = open.Scan with { Targets = [.. open.Scan.Targets.Where(t => t.Id != f.Target)] };
+                if (open.IsWaiting && open.Scan.Targets.Count == 0)
+                {
+                    StopWaiting(open, turn);
+                    Finish(open, [], turn);
+                }
+            }
+        });
         routes.Fact<JobEnded>((f, turn) =>
         {
             _cancelled.Remove(f.Id);
@@ -121,7 +134,7 @@ internal sealed class PlanningFeature(ITargetPlaces places, bool copyEmptyFiles,
         }
 
         var away = scan.Failures.Where(f => f.Away is not null || f.Code == ReasonCode.DeviceBusy).ToList();
-        if (away.Count > 0 && !_cancelled.Contains(scan.Job))
+        if (away.Count > 0 && open.Scan.Targets.Count > 0 && !_cancelled.Contains(scan.Job))
         {
             Wait(open, scan, away, turn);
             return;

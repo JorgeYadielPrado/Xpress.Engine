@@ -34,6 +34,23 @@ internal sealed class UnplannedDrops
         });
         routes.Fact<JobCancelled>((f, _) => _waiting.Remove(f.Job));
         routes.Fact<JobEnded>((f, _) => _waiting.Remove(f.Id));
+        routes.Fact<TargetCancelled>((f, _) =>
+        {
+            foreach (var drops in _waiting.Values)
+            {
+                foreach (var (scan, drop) in drops.ToList())
+                {
+                    if (Without(drop, f.Target) is { } left)
+                    {
+                        drops[scan] = left;
+                    }
+                    else
+                    {
+                        drops.Remove(scan);
+                    }
+                }
+            }
+        });
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var drop in _waiting.OrderBy(w => w.Key.Value).SelectMany(w => w.Value.Values))
@@ -48,6 +65,22 @@ internal sealed class UnplannedDrops
                 }
             }
         });
+    }
+
+    /// <summary>Lo tirado, sin ese destino. Null si no iba a ningún otro.</summary>
+    private static IFact? Without(IFact drop, TargetId target)
+    {
+        switch (drop)
+        {
+            case PathsToPlan paths:
+                List<TargetId> left = [.. paths.Targets.Where(t => t != target)];
+                return left.Count == 0 ? null : paths with { Targets = left };
+            case FixedToPlan files:
+                List<TargetId> others = [.. files.Targets.Where(t => t != target)];
+                return others.Count == 0 ? null : files with { Targets = others };
+            default:
+                return drop;
+        }
     }
 
     /// <summary>De estos ya se sabe a dónde van: son pendientes como los demás.</summary>

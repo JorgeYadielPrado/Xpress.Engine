@@ -23,12 +23,19 @@ internal sealed class SyncFeature(ITargetPlaces places, ITargetWork work)
         routes.Fact<JobCancelled>((f, turn) =>
         {
             _cancelled.Add(f.Job);
-            foreach (var (scan, plan) in _running)
+            foreach (var (scan, plan) in _running.Where(r => r.Value.Job == f.Job))
             {
-                if (plan.Job == f.Job)
+                foreach (var target in plan.Sync!.Scopes.Keys)
                 {
-                    turn.Run(new StopSync(scan));
+                    turn.Run(new StopSync(scan, target));
                 }
+            }
+        });
+        routes.Fact<TargetCancelled>((f, turn) =>
+        {
+            foreach (var (scan, _) in _running.Where(r => r.Value.Sync!.Scopes.ContainsKey(f.Target)))
+            {
+                turn.Run(new StopSync(scan, f.Target));
             }
         });
         routes.Fact<JobEnded>((f, _) => _cancelled.Remove(f.Id));

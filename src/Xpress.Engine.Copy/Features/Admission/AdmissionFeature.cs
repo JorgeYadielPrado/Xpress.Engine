@@ -56,10 +56,17 @@ internal sealed class AdmissionFeature
         {
             if (Current(AdmissionStep.Entering, f.Scan) is { } held)
             {
-                turn.Publish(new CutDue(held.Plan with { Files = f.Files }));
+                turn.Publish(new CutDue(held.Wanted(f.Files)));
             }
         });
         routes.Fact<PlanCut>((f, turn) => turn.Publish(new FilesAdmitted(f.Plan.Job, f.Plan.Files, f.Plan.Scan, f.Plan.Last)));
+        routes.Fact<TargetCancelled>((f, _) =>
+        {
+            foreach (var held in _held)
+            {
+                held.Cancelled.Add(f.Target);
+            }
+        });
         routes.Fact<FilesTaken>((_, turn) =>
         {
             _held.Dequeue();
@@ -83,12 +90,12 @@ internal sealed class AdmissionFeature
         if (held.NeedsSync)
         {
             held.Step = AdmissionStep.Syncing;   // le toca: todo lo de antes ya está contado, y lo de después espera
-            turn.Publish(new SyncDue(held.Plan));
+            turn.Publish(new SyncDue(held.Wanted()));
         }
         else if (held.RoomKnown)
         {
             held.Step = AdmissionStep.Entering;
-            turn.Publish(new SiftDue(held.Plan));
+            turn.Publish(new SiftDue(held.Wanted()));
         }
     }
 }
