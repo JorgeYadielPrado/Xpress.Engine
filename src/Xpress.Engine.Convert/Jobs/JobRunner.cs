@@ -27,6 +27,9 @@ internal sealed class JobRunner(ITools tools, MediaReader reader, Hardware hardw
 {
     public const string Unfinished = ".xpart";
 
+    /// <summary>Al final del nombre de uno que dura menos que su original: se entrega lo que hay, y se ve que no está bien.</summary>
+    private const string _cutShort = " - ERROR";
+
     /// <summary>Con menos no se empieza, y si falla con menos, es que se llenó.</summary>
     private const long _leastRoom = 50L * 1024 * 1024;
 
@@ -111,6 +114,13 @@ internal sealed class JobRunner(ITools tools, MediaReader reader, Hardware hardw
         listener.Checking();
         if (await check.FindProblemAsync(partial, media, profile, tracks!, cancel).ConfigureAwait(false) is { } problem)
         {
+            if (problem == ConvertProblem.Incomplete)
+            {
+                cancel.ThrowIfCancellationRequested();
+                File.Move(partial, CutShort(request.Output), overwrite: true);   // el de otro intento
+                return new Outcome(problem, Acceleration: means.Encoder);
+            }
+
             return new Outcome(problem, Detail(result), Acceleration: means.Encoder);
         }
 
@@ -137,6 +147,9 @@ internal sealed class JobRunner(ITools tools, MediaReader reader, Hardware hardw
         var wanted = (profile.Video ?? new()).Acceleration;
         return Means.Of(media.Video!, wanted, await hardware.ChooseAsync(wanted, codec).ConfigureAwait(false));
     }
+
+    private static string CutShort(string output) =>
+        Path.Combine(Path.GetDirectoryName(output)!, Path.GetFileNameWithoutExtension(output) + _cutShort + Path.GetExtension(output));
 
     private static Outcome Failed(ToolResult result, ConvertRequest request) => new(
         result.IsStalled ? ConvertProblem.Stalled
