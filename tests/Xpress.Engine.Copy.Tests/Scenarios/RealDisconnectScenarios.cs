@@ -71,6 +71,66 @@ public sealed class RealDisconnectScenarios
         }
     }
 
+    /// <summary>Una memoria FAT32 que se quita a mitad varias veces, y cada vez vuelve con algo cambiado: siempre es la misma, y la copia termina.</summary>
+    [Fact]
+    public async Task Pulled_again_and_again_with_its_files_changed_it_is_always_the_same()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("XPRESS_REAL_DISCONNECT") == "1" && !OperatingSystem.IsLinux(), "Solo con XPRESS_REAL_DISCONNECT=1 en macOS o Windows.");
+        using var src = new TempDir("src");
+        for (var i = 0; i < 12; i++)
+        {
+            src.File($"Show/e{i:00}.bin", 6 * 1024 * 1024, seed: i);
+        }
+
+        await using var disk = await VirtualDisk.CreateAsync("XPUUID", isFat: true);
+        var writes = 0;
+        var pulls = new[] { 12, 30, 48 }.ToDictionary(at => at, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        var tap = new IoTap
+        {
+            BeforeWrite = () =>
+            {
+                if (pulls.TryGetValue(Interlocked.Increment(ref writes), out var pull))
+                {
+                    pull.TrySetResult();
+                }
+
+                return Task.Delay(100);
+            },
+        };
+        await using var engine = Engines.Create(new EngineSetup { SharedChunk = 1024 * 1024, Tap = tap });
+        var setup = new TargetSetup { Isolated = true, IsolatedRead = (1024 * 1024, 8L * 1024 * 1024) };
+        var target = await engine.AddTargetAsync(disk.Root, setup);
+        var job = engine.Copy([Path.Combine(src.Path, "Show")], [target]);
+        var uuid = "";
+
+        // En otro equipo empezaron otra copia; le borraron la marca; le borraron el uuid.
+        Action<string>[] changes =
+        [
+            root =>
+            {
+                uuid = File.ReadAllText(Path.Combine(root, Paths.DeviceUuid));
+                File.Delete(Path.Combine(root, Paths.SessionMarker));
+                File.WriteAllText(Path.Combine(root, Paths.SessionMarker), $"XPRESS-COPY-SESSION\n{Guid.NewGuid():D}\n");
+            },
+            root => File.Delete(Path.Combine(root, Paths.SessionMarker)),
+            root => File.Delete(Path.Combine(root, Paths.DeviceUuid)),
+        ];
+        foreach (var (pull, change) in pulls.Values.Zip(changes))
+        {
+            await pull.Task.WaitAsync(_timeout, Ct);
+            await disk.DetachAsync();
+            await UntilAsync(async () => !await engine.IsConnectedAsync(target), "desconectado");
+            var root = await disk.AttachAsync();
+            change(root);
+            Assert.Equal(target.Handle, (await engine.AddTargetAsync(root, setup)).Handle);
+        }
+
+        Assert.Equal(new Outcome(12, 0, 0, 0), await job.Completion.WaitAsync(_timeout, Ct));
+        await UntilAsync(() => Task.FromResult(File.Exists(Path.Combine(disk.Root, Paths.DeviceUuid))), "vuelve a llevar su uuid");
+        Assert.Equal(uuid, await File.ReadAllTextAsync(Path.Combine(disk.Root, Paths.DeviceUuid), Ct));
+        Assertions.NoPartials(disk.Root);
+    }
+
     private static async Task UntilAsync(Func<Task<bool>> condition, string what)
     {
         var limit = DateTime.UtcNow + _timeout;
@@ -88,17 +148,17 @@ public sealed class RealDisconnectScenarios
 
         public string Root { get; private set; } = "";
 
-        public static async Task<VirtualDisk> CreateAsync(string label)
+        public static async Task<VirtualDisk> CreateAsync(string label, bool isFat = false)
         {
             var disk = new VirtualDisk(new TempDir("disk"), label);
             if (OperatingSystem.IsMacOS())
             {
-                await RunAsync("hdiutil", "create", "-size", "200m", "-fs", "ExFAT", "-volname", label, "-o", disk._image);
+                await RunAsync("hdiutil", "create", "-size", "200m", "-fs", isFat ? "MS-DOS FAT32" : "ExFAT", "-volname", label, "-o", disk._image);
             }
             else
             {
                 await DiskPartAsync($"create vdisk file=\"{disk._image}\" maximum=200 type=expandable", $"select vdisk file=\"{disk._image}\"",
-                    "attach vdisk", "create partition primary", $"format fs=exfat quick label={label}", "assign", "detach vdisk");
+                    "attach vdisk", "create partition primary", $"format fs={(isFat ? "fat32" : "exfat")} quick label={label}", "assign", "detach vdisk");
             }
 
             await disk.AttachAsync();

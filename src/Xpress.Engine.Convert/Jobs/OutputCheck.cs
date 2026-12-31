@@ -30,6 +30,14 @@ internal sealed class OutputCheck(MediaReader reader)
             return ConvertProblem.TracksLost;
         }
 
-        return source.Seconds is { } seconds && seconds - (media.Seconds ?? 0) > MarginOf(seconds) ? ConvertProblem.Incomplete : null;
+        if (source.Seconds is not { } seconds || seconds - (media.Seconds ?? 0) <= MarginOf(seconds))
+        {
+            return null;
+        }
+
+        // Si el disco del original se fue a mitad, FFmpeg también acaba «bien»: no es que estuviera cortado.
+        return !File.Exists(source.Path) ? ConvertProblem.SourceMissing
+            : media.Seconds > 0 ? ConvertProblem.Incomplete
+            : ConvertProblem.TracksLost;
     }
 }

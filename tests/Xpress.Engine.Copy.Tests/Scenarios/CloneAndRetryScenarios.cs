@@ -135,9 +135,9 @@ public sealed class CloneAndRetryScenarios
         Assert.Equal(4, await engine.WorkCountAsync(target));
     }
 
-    // Lo que falló hacia un disco que luego se va y vuelve se copia solo; lo definitivo, no.
-    [Theory, InlineData(false), InlineData(true)]
-    public async Task What_failed_is_copied_by_itself_when_the_device_comes_back_unless_it_was_definitive(bool permanent)
+    // Lo que falló hacia un disco que luego se va y vuelve se copia solo; lo definitivo y lo de un destino cancelado, no.
+    [Theory, InlineData(false, false), InlineData(true, false), InlineData(false, true)]
+    public async Task What_failed_is_copied_by_itself_when_the_device_comes_back_unless_it_was_definitive_or_cancelled(bool permanent, bool cancelled)
     {
         using var src = new TempDir("src");
         using var a = new TempDir("a");
@@ -153,12 +153,17 @@ public sealed class CloneAndRetryScenarios
         var target = await engine.AddTargetAsync(a.Path);
         await engine.Copy([show], [target], new CopySetup { Retries = 0 }).Completion.WaitAsync(_timeout, Ct);
 
+        if (cancelled)
+        {
+            engine.Cancel(target);
+        }
+
         Volatile.Write(ref away, 1);
         await WaitUntilAsync(async () => !await engine.IsConnectedAsync(target), "se va");
         Volatile.Write(ref away, 0);
         await WaitUntilAsync(async () => await engine.IsConnectedAsync(target), "vuelve");
 
-        if (permanent)
+        if (permanent || cancelled)
         {
             await Task.Delay(500, Ct);
             Assert.Single(await engine.WorkAsync(target), w => w.State == "Failed");

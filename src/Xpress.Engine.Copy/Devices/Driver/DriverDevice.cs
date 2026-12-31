@@ -15,6 +15,8 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
         Unbuffered = driver.Can.Unbuffered,
         StopsMidFile = !driver.Can.OneThingAtATime,
         OnlyIsolated = driver.Can.OneThingAtATime,
+        ComesBack = driver.Can.ComesBack,
+        ReadsFromAnyByte = driver.Can.ReadsFromAnyByte,
     };
 
     public IDeviceProbe Presence => this;
@@ -48,7 +50,7 @@ internal sealed class DriverDevice(ITargetDriver driver, DeviceData data, IDevic
 
     public DateTimeOffset? WrittenAt(string root) => driver.MarkerWrittenUtc();
 
-    public void Write(string root, Guid session, string? alias, string? note) => driver.WriteMarker(session);
+    public void Write(string root, Guid session, string? note) => driver.WriteMarker(session);
 
     /// <summary>En él solo cabe la sesión.</summary>
     public DeviceNote? Note(string root) => null;
@@ -120,6 +122,14 @@ internal sealed class DriverReader(ITargetDriver driver) : IDeviceReader
     {
         var hidden = Paths.HasDotName(entry.Path) ? FileAttributes.Hidden : 0;
         return entry.IsFolder ? filter.IncludeFolder(Out(entry.Path), FileAttributes.Directory | hidden) : filter.IncludeFile(Out(entry.Path), hidden, entry.Length);
+    }, (path, why) =>
+    {
+        if (look == TreeLook.EverythingOrFail)
+        {
+            throw why;
+        }
+
+        unread(Out(path), why);
     })).Where(e => !e.IsFolder).Select(e => new FoundFile(Out(e.Path), e.Length, e.LastWriteUtc));
 
     public IOpenFile Open(string path) => new OpenFile(Said(() => Source.Open(In(path))));

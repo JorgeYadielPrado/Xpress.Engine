@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Xpress.Engine.Copy;
 using Xpress.Engine.Copy.Tests;
 
 namespace Xpress.Engine.Server.Tests;
@@ -71,6 +72,29 @@ public sealed class SettingsTests
             await server.FinishedAsync((long)(await server.PostAsync("copy/copies", new { paths = new[] { path }, targets = new[] { target }, into, structure = "noStructure" })).Body!["id"]!);
 
         async Task<int> RecopiedAsync() => (int)(await server.GetAsync("copy/targets")).Body!.AsArray().Single(t => (int)t!["id"]! == target)!["files"]!["recopied"]!;
+    }
+
+    // Vale también en los destinos que ya hay; en los de pegar no, que siguen a su manera.
+    [Fact]
+    public async Task What_does_not_fit_is_treated_as_set_also_where_it_was_already_copying()
+    {
+        using var usb = new TempDir("usb");
+        using var later = new TempDir("later");
+        using var pasted = new TempDir("pasted");
+        await using var server = await TestServer.StartAsync();
+        var target = server.Engine.Target(new TargetId(await server.AddTargetAsync(usb.Path)));
+        var paste = await server.Engine.AddTargetAsync(pasted.Path, new TargetConfig { SessionMarker = false, AutoRequeueNoRoom = false });
+
+        await server.PatchAsync("copy/settings", new { files = new { autoRequeueNoRoom = false } });
+        Assert.Equal((true, false), await OfAsync(target));
+        await server.PatchAsync("copy/settings", new { files = new { keepNoRoom = false } });
+        Assert.Equal((false, false), await OfAsync(target));
+        Assert.Equal((false, false), await OfAsync(server.Engine.Target(new TargetId(await server.AddTargetAsync(later.Path)))));
+        await server.PatchAsync("copy/settings", new { files = new { keepNoRoom = true, autoRequeueNoRoom = true } });
+        Assert.Equal((true, true), await OfAsync(target));
+        Assert.Equal((true, false), await OfAsync(paste));
+
+        static async Task<(bool, bool)> OfAsync(CopyTarget target) => await target.ConfigAsync() is { } its ? (its.KeepNoRoom, its.AutoRequeueNoRoom) : default;
     }
 
     [Fact]

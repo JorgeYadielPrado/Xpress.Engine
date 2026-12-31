@@ -35,8 +35,8 @@ internal sealed record SyncRequest(
 /// <summary>Borrar y mover en unos destinos (E/S: su trabajador).</summary>
 internal sealed record SyncTargets(long Scan, IReadOnlyList<SyncRequest> Targets) : IEffect;
 
-/// <summary>Dejarlo en cuanto se pueda: se canceló la tirada.</summary>
-internal sealed record StopSync(long Scan) : IEffect;
+/// <summary>Dejar ese destino en cuanto se pueda: se canceló, o se canceló la tirada.</summary>
+internal sealed record StopSync(long Scan, TargetId Target) : IEffect;
 
 /// <summary>Lo hecho en un destino.</summary>
 /// <param name="Refused">Por qué no se tocó (o se dejó a medias).</param>

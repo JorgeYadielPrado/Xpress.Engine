@@ -134,6 +134,42 @@ public sealed class NoRoomScenarios
         Assert.Empty(await engine.NoRoomAsync(b));
     }
 
+    // Cancelar es todo: el sitio que deja lo cancelado no lo ocupa lo que no cabía.
+    [Fact]
+    public async Task Cancelling_the_target_also_drops_what_did_not_fit()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, 300_000, 200_000, 100_000);
+        var disk = new Disk(450_000);
+        var looks = 0;
+        await using var engine = Engines.Create(new EngineSetup
+        {
+            FreeSpaceInterval = TimeSpan.FromMilliseconds(20),
+            FreeSpace = root =>
+            {
+                Interlocked.Increment(ref looks);
+                return disk.Free(root);
+            },
+        });
+        var target = await engine.AddTargetAsync(dst.Path);
+        engine.Pause(target);
+        var job = engine.Copy([show], [target]);
+        await WaitUntilAsync(async () => (await engine.NoRoomAsync(target)).Count == 2, "uno en cola y dos que no caben");
+
+        engine.Cancel(target);
+        await job.Completion.WaitAsync(_timeout, Ct);
+        Assert.Empty(await engine.NoRoomAsync(target));
+        Assert.Equal(0, await engine.WorkCountAsync(target));
+
+        // Se mira el espacio varias veces más, y ya cabrían.
+        engine.Resume(target);
+        var before = Volatile.Read(ref looks);
+        await WaitUntilAsync(() => Task.FromResult(Volatile.Read(ref looks) > before + 5), "se vuelve a mirar el espacio");
+        Assert.Equal(0, await engine.WorkCountAsync(target));
+        Assert.Empty(Assertions.Files(dst.Path));
+    }
+
     // Se elige cuál: ese entra aunque vaya detrás, y los demás siguen esperando.
     [Fact]
     public async Task Only_the_chosen_one_is_requeued()
@@ -256,6 +292,72 @@ public sealed class NoRoomScenarios
 
         Assert.DoesNotContain(engine.Seen, e => e.Kind == "NoRoomRequeued");
         Assert.Equal([Rel(2)], await Waiting(engine, target));
+    }
+
+    // «No entra»: lo que no cabe no espera ni vuelve aunque luego haya sitio; se avisa una vez.
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task What_does_not_fit_can_be_left_out_for_good(bool isolated)
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, 100_000, 500_000, 200_000);
+        var disk = new Disk(450_000);
+        var looks = 0;
+        await using var engine = Engines.Create(new EngineSetup
+        {
+            FreeSpaceInterval = TimeSpan.FromMilliseconds(20),
+            FreeSpace = root =>
+            {
+                Interlocked.Increment(ref looks);
+                return disk.Free(root);
+            },
+        });
+        var target = await engine.AddTargetAsync(dst.Path, new TargetSetup { Isolated = isolated, DropNoRoom = true });
+
+        var job = engine.Copy([show], [target]);
+        Assert.Equal(new Outcome(1, 0, 0, 0, NoRoom: 2), await job.Completion.WaitAsync(_timeout, Ct));
+        Assert.Empty(await engine.NoRoomAsync(target));
+        Assert.Equal(["Done"], (await engine.WorkAsync(target)).Select(w => w.State));
+        var events = await job.EventsAsync();
+        Assert.DoesNotContain(events, e => e.Kind == "FilesNoRoom");
+        Assert.Equal(("2", "700000"), Assert.Single(events, e => e.Kind == "FilesLeftOut") is var left ? (left.Code, left.Text) : default);
+
+        disk.Capacity = 10_000_000;
+        var before = Volatile.Read(ref looks);
+        await WaitUntilAsync(() => Task.FromResult(Volatile.Read(ref looks) > before + 5), "se vuelve a mirar el espacio");
+        Assert.Equal(1, await engine.WorkCountAsync(target));
+
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);   // tirado otra vez, entra
+        Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
+    }
+
+    // Se cambia con el destino ya puesto: lo que esperaba sigue ahí, y lo de después se descarta.
+    [Fact]
+    public async Task Leaving_out_can_be_set_later_and_what_waited_stays()
+    {
+        using var src = new TempDir("src");
+        using var dst = new TempDir("dst");
+        var show = MakeShow(src, 100_000, 500_000);
+        src.File("Otra/z.bin", 600_000, seed: 9);
+        var disk = new Disk(450_000);
+        await using var engine = Engines.Create(new EngineSetup { FreeSpace = disk.Free, FreeSpaceInterval = TimeSpan.FromMilliseconds(20) });
+        var target = await engine.AddTargetAsync(dst.Path);
+        await engine.Copy([show], [target]).Completion.WaitAsync(_timeout, Ct);
+        Assert.Equal([Rel(1)], await Waiting(engine, target));
+
+        var handle = (CopyTarget)target.Handle;
+        handle.SetNoRoom(keep: false, autoRequeue: true);
+        await engine.Copy([Path.Combine(src.Path, "Otra")], [target]).Completion.WaitAsync(_timeout, Ct);
+        Assert.Equal([Rel(1)], await Waiting(engine, target));
+
+        // Pedido a mano y sigue sin caber: no se pierde.
+        await (await engine.RequeueNoRoomAsync(target))!.Completion.WaitAsync(_timeout, Ct);
+        Assert.Equal([Rel(1)], await Waiting(engine, target));
+
+        disk.Capacity = 10_000_000;
+        handle.SetNoRoom(keep: true, autoRequeue: true);
+        await WaitUntilAsync(async () => (await engine.NoRoomAsync(target)).Count == 0 && (await engine.WorkAsync(target)).All(w => w.State == "Done"), "entra solo");
+        Assertions.SameTree(show, Path.Combine(dst.Path, "Show"));
     }
 
     // Quitar una fila, vaciar; tirar otra vez lo mismo no la duplica.

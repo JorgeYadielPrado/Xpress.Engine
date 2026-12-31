@@ -27,6 +27,9 @@ internal sealed record FileRequeued(DateTimeOffset At, TransferInfo Transfer, Re
 /// <summary>De una tirada, esto no cabe en un destino: quedó en su lista «No caben» (no es un fallo).</summary>
 internal sealed record FilesNoRoom(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes) : CopyEvent(At);
 
+/// <summary>De una tirada, esto no cabe en un destino que no lo guarda (<see cref="TargetConfig.KeepNoRoom"/>): no se copia.</summary>
+internal sealed record FilesLeftOut(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes) : CopyEvent(At);
+
 /// <summary>Lo de «No caben» se volvió a planificar en una tirada nueva: a mano o, con <paramref name="Auto"/>, solo.</summary>
 internal sealed record NoRoomRequeued(DateTimeOffset At, JobId JobId, TargetId TargetId, int Files, long Bytes, bool Auto) : CopyEvent(At);
 
@@ -81,7 +84,7 @@ internal enum ReconnectHow
     /// <summary>Sin marca nunca: en su ruta, con ficheros de la sesión presentes.</summary>
     Path,
 
-    /// <summary>Por su identidad y ficheros de la sesión presentes.</summary>
+    /// <summary>Por su uuid, por sus números de serie, o por su identidad y ficheros de la sesión presentes.</summary>
     Identity,
 
     /// <summary>Lo reenganchó el cliente a mano.</summary>

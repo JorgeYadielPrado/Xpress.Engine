@@ -80,12 +80,38 @@ public sealed class QueueTests : IAsyncDisposable
         Assert.Empty(Directory.GetFiles(Path.Combine(_dir.Path, "out")));
     }
 
+    /// <summary>El original suele estar cortado: se dice, pero lo que había no se tira. Convertirlo otra vez cambia el mismo.</summary>
     [Fact]
-    public async Task What_ends_well_but_is_cut_short_is_discarded()
+    public async Task What_is_cut_short_is_said_and_kept_with_error_in_its_name()
     {
         _tools.SecondsOf = name => name.Contains(".mp4") ? 60 : 100;
-        var job = await WaitAsync(Queue.Add([Request("a")])[0].Id, JobState.Failed, JobState.Done);
-        Assert.Equal(ConvertProblem.Incomplete, job.Problem);
+        HashSet<Guid> id = [Queue.Add([Request("a")])[0].Id!.Value];
+        for (var times = 0; times < 2; times++, Queue.Retry(id))
+        {
+            var job = await WaitAsync(id.First(), JobState.Failed, JobState.Done);
+            Assert.Equal((JobState.Failed, ConvertProblem.Incomplete, null), (job.State, job.Problem, job.Detail));
+            Assert.Equal([OutputOf("a - ERROR")], Directory.GetFiles(Path.Combine(_dir.Path, "out")));
+        }
+    }
+
+    [Theory]
+    [InlineData(0, false, nameof(ConvertProblem.TracksLost))]
+    [InlineData(60, true, nameof(ConvertProblem.SourceMissing))]
+    public async Task An_empty_one_or_one_whose_original_went_away_is_discarded(double seconds, bool goesAway, string problem)
+    {
+        _tools.SecondsOf = name => name.Contains(".mp4") ? seconds : 100;
+        var request = Request("a");
+        _tools.Convert = (command, _) =>
+        {
+            if (goesAway)
+            {
+                File.Delete(request.Source);
+            }
+
+            return Task.FromResult(FakeTools.Written(command));
+        };
+        var job = await WaitAsync(Queue.Add([request])[0].Id, JobState.Failed, JobState.Done);
+        Assert.Equal(problem, job.Problem.ToString());
         Assert.Empty(Directory.GetFiles(Path.Combine(_dir.Path, "out")));
     }
 

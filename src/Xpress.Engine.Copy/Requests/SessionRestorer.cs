@@ -61,13 +61,14 @@ internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter
     private async Task<IReadOnlyList<FoundTarget>> FindAsync(SavedSession session)
     {
         var empty = await kit.Inbox.AskAsync(new GetEmptyRoots()).ConfigureAwait(false);
-        var looked = await Task.WhenAll(session.Targets.Select(t => t.Root).Concat(empty).Distinct(Paths.Comparer).Select(async root =>
+        var looked = await Task.WhenAll(session.Targets.Select(t => t.Root).Concat(empty.Select(e => e.Root)).Distinct(Paths.Comparer).Select(async root =>
             (Root: root, Seen: (await kit.TryAsync(() => devices.At(root).Presence.RootExists(root) ? devices.At(root).Marker.Look(root) : new MarkerSeen(false, null)).ConfigureAwait(false)).Value)))
             .ConfigureAwait(false);
         var found = new List<FoundTarget>();
         foreach (var target in session.Targets)
         {
-            var root = looked.FirstOrDefault(l => l.Seen.Session == target.Session).Root;
+            var identity = DeviceIdentity.From(target.Identity);
+            var root = looked.FirstOrDefault(l => IsIt(l.Seen, IdentityAt(l.Root))).Root;
             // Sin marca nunca, o estropeada: en su ruta, sin la de otro y con ficheros suyos.
             if (root is null && looked.Any(l => Paths.Comparer.Equals(l.Root, target.Root) && l.Seen is { Read: true, Session: null } seen && (!target.HadMarker || seen.Damaged)))
             {
@@ -77,8 +78,15 @@ internal sealed class SessionRestorer(ProbeKit kit, IDevices devices, JobStarter
                     root = target.Root;
                 }
             }
-            found.Add(new FoundTarget(target, root));
+            found.Add(new FoundTarget(target, root, looked.FirstOrDefault(l => l.Root == root).Seen));
+
+            // Su uuid o, si uno de los dos no lo tiene, su marca o sus números de serie.
+            bool IsIt(MarkerSeen seen, DeviceIdentity its) => seen.Uuid is { } uuid && target.Uuid is { } known
+                ? uuid == known && !identity.IsAnotherVolume(its)
+                : seen.Session == target.Session || (seen.Read && identity.IsSameDisk(its));
         }
         return found;
+
+        DeviceIdentity IdentityAt(string root) => empty.FirstOrDefault(e => Paths.Comparer.Equals(e.Root, root)).Identity ?? DeviceIdentity.Empty;
     }
 }

@@ -55,6 +55,7 @@ Los textos y la documentación van en español; el código, en inglés.
 | Copiar / Diferencias / Espejo / Sincronización | `CopyMode.Copy` / `Differences` / `Mirror` / `Sync` |
 | quitar tirando | `Removals` (API), `RemovalPlan` (explorador) |
 | marca de sesión | `.xpress-session` |
+| uuid del dispositivo | `.xpress-device` (`Paths.DeviceUuid`) |
 | sesión guardada (para retomar) | `SavedSession`, `Features/Session` |
 | lista de trabajo | `WorkList` |
 | foto (estado para la interfaz) | `EngineSnapshot` |

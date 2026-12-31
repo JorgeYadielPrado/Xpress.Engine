@@ -7,7 +7,7 @@ using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
 /// <summary>Hace destino a un dispositivo: cómo se copia a él lo dicen los ajustes de su tipo.</summary>
-internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, DeviceSource source, FileExplorer explorer, SeenDevices seen, DeviceAliases aliases, Lookalikes lookalikes, ServerTexts texts)
+internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, DeviceSource source, FileExplorer explorer, SeenDevices seen, VolumeIds ids, ServerTexts texts, ILogger<DeviceTargets> log)
 {
     /// <summary>El destino que ya es, o uno nuevo si aún no lo era.</summary>
     public async Task<TargetId> OfAsync(Device device) =>
@@ -21,13 +21,14 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
         {
             Kind = isolated ? Xpress.Engine.Copy.DeviceKind.Memory : Xpress.Engine.Copy.DeviceKind.Disk,
             Identity = info.Identity,
+            Uuid = ids.UuidFor(info),
             Label = info.Label,
             Model = info.Model,
             Format = info.FileSystem,
             TotalBytes = info.TotalBytes,
         };
         var config = settings.Current.ForDevice(device.Kind);
-        var mark = await aliases.MarkOfAsync(device);   // antes de que se le ponga una
+        var before = await engine.SnapshotAsync();
         CopyTarget target;
         if (device.IsFolder)
         {
@@ -41,19 +42,17 @@ internal sealed class DeviceTargets(CopyEngine engine, SettingsStore settings, D
             explorer.Connect(info.Root, link.Files, link.Driver);
         }
 
-        if (aliases.For(info, mark) is { } its)
+        var isBack = before.Targets.Any(t => t.Id == target.Id);
+        log.LogInformation("{Root} is target {Target}: {Arrival}. Uuid {Uuid}, volume {Volume}, disk {Disk}", info.Root, target.Id.Value, isBack ? "back" : "new",
+            device.Uuid, VolumeIds.VolumeOf(info), VolumeIds.DiskOf(info));
+
+        // Uno que vuelve conserva el suyo hasta que se diga cuál es.
+        if (device.Alias is { } its)
         {
             target.SetAlias(its);
         }
-        else if (device.IsFolder && mark is null)
-        {
-            lookalikes.Doubt(info, seen.Now.Where(d => d.Info.Root != info.Root).Select(d => d.Alias).ToHashSet());
-        }
 
-        var alias = await target.AliasAsync();
-        aliases.Marked(info, alias);
-
-        target.SetLabels(DeviceLabels.Of(device with { Alias = alias }));
+        target.SetLabels(DeviceLabels.Of(device with { Alias = await target.AliasAsync() }));
 
         await explorer.SetAheadAsync(info.Root, device.ReadsAhead);
         return target;

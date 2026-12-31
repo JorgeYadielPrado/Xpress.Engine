@@ -1,6 +1,6 @@
 namespace Xpress.Engine.Copy.Tests.Scenarios;
 
-/// <summary>La marca se escribe al conectar: un disco es un solo destino, y su alias va en ella y no es de nadie más.</summary>
+/// <summary>La marca se escribe al conectar: un disco es un solo destino. Su alias no va en ella: es de quien lo puso.</summary>
 public sealed class MarkOnArrivalScenarios : IDisposable
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
@@ -24,18 +24,18 @@ public sealed class MarkOnArrivalScenarios : IDisposable
     }
 
     [Fact]
-    public async Task It_is_written_without_copying_anything_and_carries_the_alias()
+    public async Task It_is_written_without_copying_anything_and_the_alias_stays_here()
     {
         await using (var engine = CopyEngine.Create())
         {
             var target = await engine.AddTargetAsync(_usb.Path);
             await MarkAsync(_usb, $"{await target.SessionAsync():D}");
             target.SetAlias("Ana");
-            await MarkAsync(_usb, "ANA");
+            Assert.Equal("ANA", await target.AliasAsync());
         }
 
         await using var elsewhere = CopyEngine.Create();
-        Assert.Equal("ANA", await (await elsewhere.AddTargetAsync(_usb.Path)).AliasAsync());
+        Assert.Null(await (await elsewhere.AddTargetAsync(_usb.Path)).AliasAsync());
     }
 
     [Fact]
@@ -77,12 +77,12 @@ public sealed class MarkOnArrivalScenarios : IDisposable
         await using var engine = CopyEngine.Create();
         var target = await engine.AddTargetAsync(_usb.Path);
         target.SetAlias("Ana");
-        await File.WriteAllTextAsync(MarkOf(_other), await MarkAsync(_usb, "ANA"), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(MarkOf(_other), await MarkAsync(_usb, $"{await target.SessionAsync():D}"), TestContext.Current.CancellationToken);
 
         var clone = await engine.AddTargetAsync(_other.Path);
         Assert.NotEqual(target, clone);
         Assert.Null(await clone.AliasAsync());
-        Assert.DoesNotContain("ANA", await MarkAsync(_other, $"{await clone.SessionAsync():D}"), StringComparison.Ordinal);
+        await MarkAsync(_other, $"{await clone.SessionAsync():D}");
         await Assert.ThrowsAsync<InvalidOperationException>(() => target.ReconnectAsync(_other.Path));
     }
 
@@ -91,17 +91,18 @@ public sealed class MarkOnArrivalScenarios : IDisposable
     public async Task One_that_brings_the_mark_of_another_copy_keeps_it_until_something_is_copied()
     {
         var theirs = Guid.NewGuid();
-        await File.WriteAllTextAsync(MarkOf(_usb), $"XPRESS-COPY-SESSION\n{theirs:D}\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(MarkOf(_usb), $"XPRESS-COPY-SESSION\n{theirs:D}\tANA\nsu nota", TestContext.Current.CancellationToken);
         File.SetLastWriteTimeUtc(MarkOf(_usb), DateTime.UtcNow.AddYears(-1));
 
         await using var engine = CopyEngine.Create();
         var target = await engine.AddTargetAsync(_usb.Path);
         Assert.NotEqual(theirs, await target.SessionAsync());
-        target.SetAlias("Ana");
         Assert.Contains($"{theirs:D}", await MarkAsync(_usb, "ANA"), StringComparison.Ordinal);
 
         await engine.Copy([_src.File("a.bin", 5_000)], [target]).Completion.WaitAsync(_timeout, TestContext.Current.CancellationToken);
-        await MarkAsync(_usb, $"{await target.SessionAsync():D}\tANA");
+        // El alias que dejó una versión de antes, y la nota, se conservan: allí aún los leen.
+        await MarkAsync(_usb, $"{await target.SessionAsync():D}\tANA\nsu nota");
+        Assert.Null(await target.AliasAsync());
     }
 
     public void Dispose()

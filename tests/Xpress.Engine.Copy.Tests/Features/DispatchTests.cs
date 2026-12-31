@@ -385,7 +385,7 @@ public sealed class DispatchTests
         private DispatchRig(MemoryProfile memory)
         {
             var routes = new Routes();
-            new DispatchFeature(_places, memory, _chunk).Register(routes);
+            new DispatchFeature(_places, Disks.Everywhere(), memory, _chunk).Register(routes);
             routes.Command<Emit>((e, turn) => { foreach (var fact in e.Facts) { turn.Publish(fact); } turn.Publish(new Barrier()); });
             routes.Observe<Barrier>(_ => _barrier?.TrySetResult());
             routes.Effect<ReadShared>(r => { lock (_reads) { _reads.Add(r); } });

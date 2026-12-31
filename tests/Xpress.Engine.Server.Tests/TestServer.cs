@@ -22,13 +22,11 @@ internal sealed class TestServer : IAsyncDisposable
     private TestServer(WebApplication app, TempDir? data) =>
         (_app, _http, _data) = (app, new HttpClient { BaseAddress = new Uri(app.Urls.Single() + "/v1/") }, data);
 
+    /// <summary>Donde contesta, con «/v1».</summary>
+    public Uri Address => new(_http.BaseAddress!.AbsoluteUri.TrimEnd('/'));
+
     /// <summary>Su motor, para preparar lo que la API no deja pedir.</summary>
     public CopyEngine Engine => _app.Services.GetRequiredService<CopyEngine>();
-
-    /// <summary>Los nombres de los dispositivos, para ponerlos a mitad de lo que no se puede parar desde la API.</summary>
-    public DeviceAliases Aliases => _app.Services.GetRequiredService<DeviceAliases>();
-
-    public SeenDevices Devices => _app.Services.GetRequiredService<SeenDevices>();
 
     /// <param name="before">Lo que se le añade antes de arrancar.</param>
     /// <param name="data">Su carpeta de datos, para arrancar otro con lo que dejó este. Sin ella, una suya.</param>

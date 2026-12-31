@@ -175,6 +175,12 @@ export interface CompareFoldersRequest {
   hidden?: boolean;
 }
 
+export interface ConnectComputerRequest {
+  url: string;
+  disks: string[];
+  key?: string | null;
+}
+
 export type ConvertProblem = 'toolsMissing' | 'sourceMissing' | 'notMedia' | 'noVideo' | 'noAudio' | 'noSubtitles' | 'trackMissing' | 'subtitleNotInFormat' | 'codecNotInFormat' | 'watermarkMissing' | 'outputExists' | 'outputIsSource' | 'outputTaken' | 'outputNotWritable' | 'noRoom' | 'stalled' | 'toolFailed' | 'incomplete' | 'tracksLost' | 'unexpected';
 
 export interface ConvertProfile {
@@ -326,7 +332,9 @@ export interface DeviceView {
   readsAhead: boolean | null;
   ahead: DeviceViewAheadNow | null;
   problem: string | null;
-  maybe: Lookalike[] | null;
+  uuid: string | null;
+  volume: string | null;
+  disk: string | null;
 }
 
 export interface DeviceViewAheadNow {
@@ -368,6 +376,10 @@ export type DraftState = 'reading' | 'good' | 'tooBig' | 'littleSaving' | 'impos
 export type Effort = 'fast' | 'balanced' | 'best';
 
 export type EntryEdit = 'none' | 'creating' | 'renaming' | 'deleting' | null;
+
+export interface EntryFound {
+  entry: GivenEntry | null;
+}
 
 export type EntryKind = 'other' | 'folder' | 'video' | 'audio' | 'image';
 
@@ -430,6 +442,7 @@ export interface FileSettings {
   smallFiles?: SmallFileCopy;
   smallFileLimit?: number;
   autoRequeueNoRoom?: boolean;
+  keepNoRoom?: boolean;
   skipIdentical?: boolean;
   conflicts?: PathConflicts;
   repeats?: RepeatedFiles;
@@ -444,6 +457,15 @@ export interface FindDuplicatesRequest {
 export interface FindFilesRequest {
   paths: string[];
   folders?: string[] | null;
+}
+
+export interface FolderListed {
+  entries: GivenEntry[] | null;
+}
+
+export interface FolderWalked {
+  files: GivenEntry[] | null;
+  unread: UnreadFolder[];
 }
 
 export interface ForgetWorkRequest {
@@ -574,7 +596,30 @@ export interface GetHealthResponse {
   processMemory: number;
 }
 
+export interface GivenEntry {
+  name: string;
+  isFolder: boolean;
+  length: number;
+  lastWriteUtc: string | null;
+  isHidden?: boolean;
+  isLink?: boolean;
+}
+
+export interface GivePathsRequest {
+  paths: string[];
+}
+
+export interface GivePathsResponse {
+  names: string[];
+  disks: string[];
+}
+
 export type HistoryEvent = 'copied' | 'failed' | 'deleted' | 'moved';
+
+export interface IdentifyDeviceRequest {
+  uuid: string;
+  id?: string | null;
+}
 
 export type JobState = 'waiting' | 'converting' | 'checking' | 'paused' | 'done' | 'failed' | 'cancelled';
 
@@ -615,6 +660,14 @@ export interface ListJobsItem {
   startedAt: string | null;
   endedAt: string | null;
   took: number | null;
+}
+
+export interface ListKeptAliasesKept {
+  id: string;
+  alias: string;
+  volume: string | null;
+  disk: string | null;
+  bytes: number | null;
 }
 
 export interface ListMemoryPresetsLevel {
@@ -687,11 +740,6 @@ export interface Look {
   audioTracks: string[];
   subtitleTracks: string[];
   problem: Problem | null;
-}
-
-export interface Lookalike {
-  id: string;
-  alias: string;
 }
 
 export interface MeasurePathsRequest {
@@ -1098,9 +1146,27 @@ export interface ResultOfDaySummary {
   error?: Error | null;
 }
 
+export interface ResultOfEntryFound {
+  ok: boolean;
+  data?: EntryFound | null;
+  error?: Error | null;
+}
+
 export interface ResultOfFavoriteView {
   ok: boolean;
   data?: FavoriteView | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFolderListed {
+  ok: boolean;
+  data?: FolderListed | null;
+  error?: Error | null;
+}
+
+export interface ResultOfFolderWalked {
+  ok: boolean;
+  data?: FolderWalked | null;
   error?: Error | null;
 }
 
@@ -1158,6 +1224,12 @@ export interface ResultOfGetHealthResponse {
   error?: Error | null;
 }
 
+export interface ResultOfGivePathsResponse {
+  ok: boolean;
+  data?: GivePathsResponse | null;
+  error?: Error | null;
+}
+
 export interface ResultOfListFolderResponse {
   ok: boolean;
   data?: ListFolderResponse | null;
@@ -1209,6 +1281,12 @@ export interface ResultOfListOfGetCheckedFilesResponse {
 export interface ResultOfListOfListJobsItem {
   ok: boolean;
   data?: ListJobsItem[] | null;
+  error?: Error | null;
+}
+
+export interface ResultOfListOfListKeptAliasesKept {
+  ok: boolean;
+  data?: ListKeptAliasesKept[] | null;
   error?: Error | null;
 }
 
@@ -1658,6 +1736,7 @@ export interface TargetView {
   secondsLeft: number | null;
   ram: TargetViewRamNow;
   copying: TargetViewCopyingFile[];
+  uuid: string | null;
 }
 
 export interface TargetViewCopyingFile {
@@ -1704,6 +1783,11 @@ export interface UnbufferedSettings {
   network?: boolean;
   external?: boolean;
   memories?: boolean;
+}
+
+export interface UnreadFolder {
+  name: string;
+  why: string;
 }
 
 export interface UpdateDeviceRequest {

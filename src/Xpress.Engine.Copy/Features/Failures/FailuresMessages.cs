@@ -30,7 +30,8 @@ internal sealed record SourceAway(string Volume, bool IsAway, bool Forgotten = f
 internal sealed record ProbeSource(string Volume) : IEffect;
 
 /// <summary>Lo que contestó la sonda del origen.</summary>
-internal sealed record SourceProbed(string Volume, bool Responds) : ICommand;
+/// <param name="ComesBack">Si no responde, se le espera.</param>
+internal sealed record SourceProbed(string Volume, bool Responds, bool ComesBack = true) : ICommand;
 
 /// <summary>Le toca volver a mirar un origen caído (lo entrega el temporizador central).</summary>
 internal sealed record ProbeSourceDue(string Volume) : ICommand;

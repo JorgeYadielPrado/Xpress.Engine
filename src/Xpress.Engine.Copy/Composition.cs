@@ -93,6 +93,7 @@ internal sealed class Composition
         new TargetsFeature(targets, devices, options.SessionMarkerValidity, options.SharedChunk).Register(routes);
         new ConnectionFeature(targets, options.Timings).Register(routes);
         new MarkerFeature(targets).Register(routes);   // justo detrás: quien pregunte si va a empezar ya ve que se está escribiendo
+        new UuidFeature(targets).Register(routes);
         new ChangesFeature(targets).Register(routes);
         var meter = new WriteMeter(time);
         new ProgressFeature(meter, options.Timings.SlowAfter).Register(routes);
@@ -115,7 +116,7 @@ internal sealed class Composition
         new WorkListFeature(targets).Register(routes);
         new SessionFeature(options.Timings, store is not null).Register(routes);
         new ReadersFeature(options.PauseLimit).Register(routes);
-        new DispatchFeature(targets, memory, options.SharedChunk).Register(routes);
+        new DispatchFeature(targets, devices, memory, options.SharedChunk).Register(routes);
         new WatchdogFeature(WatchdogFeature.LimitFor(options.StallTimeout)).Register(routes);
         KeepAwakeWorker? awake = null;
         if (options.KeepAwake)

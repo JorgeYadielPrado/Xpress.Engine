@@ -6,7 +6,7 @@ namespace Xpress.Engine.Copy.Features.Failures;
 /// <summary>
 /// Los orígenes que se van. Cuando algo falla se mira primero si su origen sigue ahí; si no, lo suyo espera sin gastar intentos y sin
 /// límite, no se le pide nada más, y al volver sigue solo. También se espera al de algo tirado que no se pudo ni recorrer. Una sonda por
-/// volumen, no por fichero. A un celular no se le espera: quien lo trajo se lo pudo llevar.
+/// volumen, no por fichero. Al que no va a volver (<see cref="DeviceAbilities.ComesBack"/>: un celular) no se le espera.
 /// </summary>
 internal sealed class LostSources(TimeSpan probeEvery)
 {
@@ -107,7 +107,7 @@ internal sealed class LostSources(TimeSpan probeEvery)
 
     /// <summary>
     /// Lo que dijo la sonda. No está: esperan, y se vuelve a mirar dentro de un rato, las veces que haga falta. Volvió: siguen. Se devuelven los
-    /// que no esperan: los de uno que estaba (el fallo no era suyo, hay que mirar el destino) y los de un celular que no está.
+    /// que no esperan: los de uno que estaba (el fallo no era suyo, hay que mirar el destino) y los de uno al que no se espera.
     /// </summary>
     public IReadOnlyList<AttemptFailed> Probed(SourceProbed probed, Turn turn)
     {
@@ -134,9 +134,15 @@ internal sealed class LostSources(TimeSpan probeEvery)
 
             return [];
         }
-        if (DevicePath.IsAddress(probed.Volume))
+        if (!probed.ComesBack)
         {
             _watches.Remove(probed.Volume);
+            _wanted.Remove(probed.Volume);
+            if (watch.Down)
+            {
+                turn.Publish(new SourceAway(probed.Volume, IsAway: false));   // se le esperaba, y ya no: nadie más lo espera
+            }
+
             return watch.Held;
         }
 

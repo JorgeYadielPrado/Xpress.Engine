@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy.Core;
+using Xpress.Engine.Copy.Features.Marker;
 using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Session;
 using Xpress.Engine.Copy.Features.Transfers;
@@ -17,8 +18,12 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         routes.Request<RegisterTarget, TargetId>(OnRegister);
         routes.Request<FindByIdentity, IReadOnlyList<IdentityCandidate>>((r, _) =>
             [.. targets.All.Where(t => TargetDoor.IsCandidate(t.Value, r.Identity, r.Damaged)).Select(t => new IdentityCandidate(t.Key, t.Value.Proof.Files))]);
-        routes.Request<WhereIsSession, string?>((r, _) => targets.All.Values.FirstOrDefault(t => t.IsConnected && t.IsKnownBy(r.Session))?.Device.Root);
+        routes.Request<WhereIs, string?>((r, _) => targets.All.Values
+            .Where(t => t.IsConnected && ((r.Session is { } session && t.IsKnownBy(session)) || (r.Uuid is { } uuid && t.IsUuidThere && t.Uuid == uuid)))
+            .OrderByDescending(t => t.IsUuidThere && t.Uuid == r.Uuid).FirstOrDefault()?.Device.Root);
         routes.Request<ReconnectTarget, TextKey?>(OnReconnect);
+        routes.Request<IdentifyTarget, TextKey?>(OnIdentify);
+        routes.Command<SetIdentity>((c, _) => On(c.Target, t => t.Has(c.Identity)));
         routes.Request<ResetSession, (Guid?, TextKey?)>(OnReset);
         routes.Request<GetSession, Guid?>((r, _) => targets.Find(r.Target)?.Session);
         routes.Request<ListTargets, IReadOnlyList<TargetId>>((_, _) => [.. targets.All.Keys.OrderBy(id => id.Value)]);
@@ -31,14 +36,15 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             turn.Publish(new AliasChanged(c.Target));
         }));
         routes.Request<RestoreTargets, IReadOnlyList<TargetId>>((r, turn) => [.. r.Targets.Select(t => Restore(t, turn))]);
-        routes.Request<GetEmptyRoots, IReadOnlyList<string>>((_, _) => [.. targets.All.Values.Where(t => t is { IsConnected: true, Used: false }).Select(t => t.Device.Root)]);
+        routes.Request<GetEmptyRoots, IReadOnlyList<(string, DeviceIdentity)>>((_, _) =>
+            [.. targets.All.Values.Where(t => t is { IsConnected: true, Used: false }).Select(t => (t.Device.Root, t.Identity))]);
         routes.Fact<Collecting>((f, _) =>
         {
             foreach (var (id, t) in targets.All)
             {
                 var draft = f.Draft.Of(id);
-                (draft.Session, draft.Root, draft.Config, draft.Device, draft.Alias) = (t.Session, t.Device.Root, t.Config with { WriteMode = t.WriteMode }, t.Device.Data, t.Alias);
-                (draft.HadMarker, draft.Labels) = (t.OnlyByMark, t.Labels);
+                (draft.Session, draft.Root, draft.Config, draft.Device, draft.Alias) = (t.Session, t.Device.Root, t.Config with { WriteMode = t.WriteMode }, t.Device.Data with { Identity = t.Identity }, t.Alias);
+                (draft.HadMarker, draft.Labels, draft.Uuid) = (t.OnlyByMark, t.Labels, t.IsUuidThere ? t.Uuid : null);
             }
         });
         routes.Command<SetLabels>((c, turn) => On(c.Target, t => Label(t, c.Labels, turn)));
@@ -65,6 +71,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             target.WriteMode = r.Mode;
             return null;
         });
+        routes.Request<GetConfig, TargetConfig?>((r, _) => targets.Find(r.Target)?.Config);
         routes.Command<SetPriority>((c, turn) =>
         {
             if (targets.All.ContainsKey(c.Target))
@@ -109,6 +116,8 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         var valid = command.Marker is not null && (command.MarkedAt is not { } at || turn.Date - at <= markerValidity);
         var decision = TargetDoor.Decide(targets.All, new Newcomer(root, command.Marker, valid, identity)
         {
+            Uuid = command.Uuid,
+            Known = command.Known,
             Moved = command.Moved,
             IsSame = command.IsSame,
             Damaged = command.Damaged,
@@ -122,11 +131,11 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         switch (decision.Arrival)
         {
             case Arrival.Same:
-                targets.Find(decision.Target!.Value)?.Arrives(command.Device);
+                Arrives(targets.All[decision.Target!.Value], command);
+                turn.Publish(new UuidMissing(decision.Target.Value));
                 return decision.Target.Value;
             case Arrival.Back:
-                Named(decision.Target!.Value, command.Alias);
-                targets.Find(decision.Target!.Value)?.Arrives(command.Device);
+                Arrives(targets.All[decision.Target!.Value], command);
                 turn.Publish(new TargetReclaimed(decision.Target!.Value, root, decision.How));
                 return decision.Target.Value;
         }
@@ -138,12 +147,21 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             target.Mark.Placed();
         }
 
-        // La marca de otro que está conectado es una copia: ni es suya ni lo es el alias que dice.
+        // El uuid de otro destino es una copia: se le pone el suyo.
+        if (command.Uuid is { } uuid && !targets.All.Values.Any(t => t != target && t.IsUuidThere && t.Uuid == uuid))
+        {
+            target.IsNamed(uuid);
+        }
+        else if (command.Known is { } known && !targets.All.Values.Any(t => t != target && t.Uuid == known))
+        {
+            target.Is(known);
+        }
+
+        // La marca de otro que está conectado es una copia: no es suya.
         var isCopy = command.Marker is { } its && targets.All.Values.Any(t => t != target && t.IsConnected && t.IsKnownBy(its));
         if (!isCopy)
         {
             target.Mark.Brought = decision.Adopt is null ? command.Marker : null;
-            Named(id, command.Alias);
         }
 
         turn.Publish(new TargetRegistered(id, root, target.Config, target.Session, Adopted: decision.Adopt is not null, Identity: identity,
@@ -166,12 +184,25 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
         return id;
     }
 
-    /// <summary>El alias que trae su marca. Sin él, se queda el que tuviera.</summary>
-    private void Named(TargetId id, string? alias) => On(id, t =>
+    /// <summary>Es ese destino: se le habla por aquí, y su uuid es el que lleve. Si no lleva, se le pone.</summary>
+    private static void Arrives(Target target, RegisterTarget command)
     {
-        t.Mark.Alias = alias;
-        t.Alias = alias ?? t.Alias;
-    });
+        target.Arrives(command.Device);
+        target.Has(command.Device.Data.Identity);
+        Carries(target, command.Uuid);
+    }
+
+    private static void Carries(Target target, Guid? uuid)
+    {
+        if (uuid is { } its)
+        {
+            target.IsNamed(its);
+        }
+        else
+        {
+            target.LostUuid();
+        }
+    }
 
     /// <summary>
     /// Un destino de una sesión guardada. Si esa sesión ya está en el motor, es ese; si no, uno nuevo con ella.
@@ -195,9 +226,18 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             }
 
             target = targets.Add(devices.Make(root, new DeviceData { Kind = saved.Kind, Identity = DeviceIdentity.From(saved.Identity) }), saved.Config, saved.Session, online);
-            // El que dice ahora el aparato manda sobre el que se guardó.
             target.Alias = there.Select(t => t.Alias).FirstOrDefault(a => a is not null) ?? saved.Alias;
-            if (saved.HadMarker && online)
+            if ((found.Seen.Uuid ?? saved.Uuid) is { } uuid)
+            {
+                target.IsNamed(uuid);
+                if (online && found.Seen.Uuid is null)
+                {
+                    target.LostUuid();
+                }
+            }
+
+            var isMarked = online && saved.HadMarker && found.Seen.Session == saved.Session;
+            if (isMarked)
             {
                 target.Mark.Placed();
             }
@@ -206,7 +246,7 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
                 target.Mark.WasThere();
             }
 
-            turn.Publish(new TargetRegistered(target.Id, root, target.Config, saved.Session, Adopted: online && saved.HadMarker, online, saved.HadMarker, target.Device.Data.Identity));
+            turn.Publish(new TargetRegistered(target.Id, root, target.Config, saved.Session, Adopted: isMarked, online, saved.HadMarker, target.Identity));
             if (saved.Labels is { Count: > 0 } labels)
             {
                 Label(target, labels, turn);
@@ -255,7 +295,41 @@ internal sealed class TargetsFeature(TargetRegistry targets, DeviceCatalog devic
             turn.Publish(new TargetDisplaced(command.Target));
         }
 
+        Carries(target, command.Uuid);
         turn.Publish(new TargetReclaimed(command.Target, root, ReconnectHow.Manual));
+        return null;
+    }
+
+    private TextKey? OnIdentify(IdentifyTarget command, Turn turn)
+    {
+        if (targets.Find(command.Target) is not { } target)
+        {
+            return TextKey.UnknownTarget;
+        }
+
+        var others = targets.All.Values.Where(t => t != target && t.Uuid == command.Uuid).ToList();
+        if (others.Exists(t => t.IsConnected))
+        {
+            return TextKey.DeviceIsConnected;
+        }
+
+        if (target.Uuid == command.Uuid || !target.IsConnected)
+        {
+            return null;
+        }
+
+        if (target.Used || others.OrderBy(t => t.Work.IsEmpty).FirstOrDefault() is not { } its)
+        {
+            target.Is(command.Uuid);
+            turn.Publish(new UuidMissing(target.Id));
+            return null;
+        }
+
+        Retire(target.Id, turn);
+        its.Arrives(target.Device);
+        its.Has(target.Identity);
+        its.LostUuid();
+        turn.Publish(new TargetReclaimed(its.Id, target.Device.Root, ReconnectHow.Manual));
         return null;
     }
 

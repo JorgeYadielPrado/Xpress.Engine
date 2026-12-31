@@ -1,4 +1,5 @@
 using Xpress.Engine.Copy;
+using Xpress.Engine.Server.Modules.Copy.Shared.Computers;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 using Xpress.Engine.Server.Shared;
 
@@ -25,7 +26,11 @@ internal sealed class DropStarter(CopyEngine engine, TargetFinder targets, DropR
 
         var copy = engine.Copy(request.Paths, to.Data, await rules.OptionsAsync(request));
         running.Add(copy, moving: request.Move is null ? null : request.Paths);
-        await recent.NoteAsync(request);
+        if (!request.Paths.Any(ComputerSources.Has))
+        {
+            await recent.NoteAsync(request);   // lo de otro equipo no se puede repetir: ya no dejará leerlo
+        }
+
         return new CopyStarted(copy.Id.Value);
     }
 }

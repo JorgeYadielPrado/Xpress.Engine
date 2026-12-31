@@ -13,8 +13,8 @@ namespace Xpress.Engine.Copy.Features.Retry;
 
 /// <summary>
 /// Lo que falló y se puede volver a copiar, por destino: a mano, todo; solo, cuando el destino se fue y
-/// volvió, lo que no falló por un error definitivo (seguramente fue por la desconexión). Va en una tirada
-/// nueva, con sus mismas rutas. Sigue en la lista hasta que entra en cola o llega.
+/// volvió, lo que no falló por un error definitivo (seguramente fue por la desconexión), si no se canceló. Va en
+/// una tirada nueva, con sus mismas rutas. Sigue en la lista hasta que entra en cola o llega.
 /// </summary>
 internal sealed class RetryFeature(JobIds ids)
 {
@@ -45,6 +45,17 @@ internal sealed class RetryFeature(JobIds ids)
             }
         });
         routes.Fact<SessionRenewed>((f, _) => _failed.Remove(f.Target));
+        // Cancelado: lo que falló sigue en la lista y se puede pedir a mano, pero ya no vuelve solo.
+        routes.Fact<TargetCancelled>((f, _) =>
+        {
+            if (_failed.TryGetValue(f.Target, out var failed))
+            {
+                foreach (var (path, failure) in failed.ToList())
+                {
+                    failed[path] = failure with { Permanent = true };
+                }
+            }
+        });
         routes.Fact<TargetCameBack>((f, turn) => Again(f.Target, turn));
         routes.Fact<TargetAnswers>((f, turn) => Again(f.Target, turn));
         routes.Fact<Collecting>((f, _) =>

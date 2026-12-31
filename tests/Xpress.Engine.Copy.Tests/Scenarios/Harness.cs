@@ -150,6 +150,9 @@ public sealed record TargetSetup
     /// <summary>Lo que no cabe solo entra cuando se pide (por defecto, solo).</summary>
     public bool ManualNoRoom { get; init; }
 
+    /// <summary>Lo que no cabe se descarta (por defecto, espera).</summary>
+    public bool DropNoRoom { get; init; }
+
     /// <summary>Datos del dispositivo (clave, valor): sin marca, lo reconocen si vuelve en otra ruta.</summary>
     public IReadOnlyList<(string Key, string Value)>? Identity { get; init; }
 }

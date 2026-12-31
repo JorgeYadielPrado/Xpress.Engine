@@ -1,14 +1,13 @@
 using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Jobs;
-using Xpress.Engine.Copy.Features.Progress;
 using Xpress.Engine.Copy.Features.Targets;
 using Xpress.Engine.Copy.Features.Transfers;
 
 namespace Xpress.Engine.Copy.Features.Marker;
 
 /// <summary>
-/// La marca de sesión de cada destino, y en ella su alias y la nota del cliente. Se deja en cuanto se conecta; si ya trae otra, antes del
+/// La marca de sesión de cada destino, y en ella la nota del cliente. Se deja en cuanto se conecta; si ya trae otra, antes del
 /// primer fichero. Con ella se le reconoce al volver: eso lo decide <see cref="TargetDoor"/>.
 /// </summary>
 internal sealed class MarkerFeature(TargetRegistry targets)
@@ -28,27 +27,12 @@ internal sealed class MarkerFeature(TargetRegistry targets)
         routes.Fact<TargetCameBack>(OnCameBack);
         routes.Fact<SessionRenewed>(OnRenewed);
         routes.Command<MarkerWritten>(OnWritten);
-        routes.Fact<AliasChanged>((f, turn) =>
-        {
-            if (targets.Find(f.Target) is { } target)
-            {
-                target.Mark.IsAliasRefused = false;
-                Rewrite(target, turn);
-            }
-        });
         routes.Command<SetNote>((c, turn) =>
         {
             if (targets.Find(c.Target) is { } target)
             {
                 target.Mark.Note = c.Note;
                 Rewrite(target, turn);
-            }
-        });
-        routes.Fact<PhotoTaken>((f, _) =>
-        {
-            foreach (var (id, target) in targets.All)
-            {
-                f.Draft.Of(id).CarriesAlias = target.CarriesAlias;
             }
         });
     }
@@ -69,7 +53,6 @@ internal sealed class MarkerFeature(TargetRegistry targets)
         }
 
         Ensure(target.Id, turn);
-        target.Mark.IsAliasRefused = false;
         Rewrite(target, turn);
     }
 
@@ -89,24 +72,20 @@ internal sealed class MarkerFeature(TargetRegistry targets)
         Write(target, turn);
     }
 
-    /// <summary>
-    /// Un alias o una nota nuevos se llevan a la marca que ya está. Sin marca todavía, irán con ella; sin el aparato, cuando vuelva. A uno que
-    /// trae la de otra copia, un alias se le escribe ya, sin quitarle esa copia.
-    /// </summary>
+    /// <summary>Una nota nueva se lleva a la marca que ya está. Sin marca todavía, irá con ella; sin el aparato, cuando vuelva.</summary>
     private static void Rewrite(Target target, Turn turn)
     {
         var mark = target.Mark;
-        if (target.IsConnected && !mark.IsWriting && ((mark.IsOnDevice && mark.Note is not null) || (target.Marked is not null && mark.Alias != target.Alias && !mark.IsAliasRefused)))
+        if (target.IsConnected && mark is { IsWriting: false, IsOnDevice: true, Note: not null })
         {
-            Write(target, turn, mark.IsOnDevice ? null : mark.Brought);
+            Write(target, turn);
         }
     }
 
-    private static void Write(Target target, Turn turn, Guid? brought = null)
+    private static void Write(Target target, Turn turn)
     {
-        var session = brought ?? target.Session;
         target.Mark.IsWriting = true;
-        turn.Run(new WriteMarker(target.Id, target.Device.Root, session, target.Alias, target.Mark.Note));
+        turn.Run(new WriteMarker(target.Id, target.Device.Root, target.Session, target.Mark.Note));
     }
 
     private void OnWritten(MarkerWritten written, Turn turn)
@@ -118,30 +97,10 @@ internal sealed class MarkerFeature(TargetRegistry targets)
         }
 
         target.Mark.IsWriting = false;
-        // Si el aparato no los guarda, no se insiste: ni el alias ni la nota frenan nada.
-        target.Mark.IsAliasRefused = !written.Written && asked.Alias == target.Alias;
-        if (written.Written)
-        {
-            target.Mark.Alias = asked.Alias;
-        }
-
+        // Si el aparato no la guarda, no se insiste: la nota no frena nada.
         if (target.Mark.Note == asked.Note && target.IsConnected)
         {
             target.Mark.Note = null;
-        }
-
-        if (asked.Session == target.Mark.Brought)
-        {
-            if (target.Mark.IsNeeded)
-            {
-                Ensure(target.Id, turn);   // se le tiró algo mientras
-            }
-            else
-            {
-                Rewrite(target, turn);
-            }
-
-            return;
         }
 
         if (asked.Session != target.Session)

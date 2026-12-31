@@ -58,7 +58,7 @@ internal sealed class PhotoTarget
 {
     public string? Root { get; set; }
     public string? Alias { get; set; }
-    public bool CarriesAlias { get; set; }
+    public Guid? Uuid { get; set; }
     public Guid Session { get; set; }
     public bool IsConnected { get; set; }
     public bool IsPaused { get; set; }
@@ -75,7 +75,7 @@ internal sealed class PhotoTarget
     public int Priority { get; set; }
     public bool PausesAtNextFile { get; set; }
 
-    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow, Labels, Session, CarriesAlias);
+    public TargetSnapshot Build(TargetId id) => new(id, Root!, Alias, IsConnected, IsPaused, Files, FilesFailed, Endings, Room, Speed, Running, Ram, Read, Priority, PausesAtNextFile, IsSlow, Labels, Session, Uuid);
 }
 
 /// <summary>Un disco de origen, mientras se toma la foto.</summary>

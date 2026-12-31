@@ -83,6 +83,7 @@ internal sealed class NotifyWorker(ITargetPlaces places, TimeProvider time, Lang
         });
         routes.Observe<FailedBack>(f => Send(f.Job, new FailedRequeued(Now, f.Job, f.Target, f.Files, f.Auto)));
         routes.Observe<NoRoomCut>(f => Send(f.Job, new FilesNoRoom(Now, f.Job, f.Target, f.Files, f.Bytes)));
+        routes.Observe<NoRoomLeftOut>(f => Send(f.Job, new FilesLeftOut(Now, f.Job, f.Target, f.Files, f.Bytes)));
         routes.Observe<Requeued>(f => Send(f.Job, new NoRoomRequeued(Now, f.Job, f.Target, f.Files, f.Bytes, f.Auto)));
         routes.Observe<SessionAdopted>(f => hub.Publish(new SessionFound(Now, f.Id, f.Session, f.MarkedAt)));
         routes.Observe<SessionRenewed>(f => hub.Publish(new SessionReset(Now, f.Target, f.Session)));

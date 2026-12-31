@@ -829,6 +829,86 @@
         }
       }
     },
+    "/v1/copy/computers/{id}": {
+      "put": {
+        "tags": [
+          "Copy/Computers"
+        ],
+        "summary": "Says how to reach another computer, to copy from it what it gave.",
+        "operationId": "connectComputer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectComputerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Copy/Computers"
+        ],
+        "summary": "Nothing else is copied from that computer; what was left fails.",
+        "operationId": "disconnectComputer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/copies/{id}/paths": {
       "post": {
         "tags": [
@@ -1198,6 +1278,77 @@
         }
       }
     },
+    "/v1/copy/devices/uuid": {
+      "put": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "Tells which device a connected one is: it gets its uuid and its id back, and goes on with its pending work.",
+        "operationId": "identifyDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifyDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/copy/devices": {
       "get": {
         "tags": [
@@ -1222,7 +1373,7 @@
         "tags": [
           "Copy/Devices"
         ],
-        "summary": "Changes the kind, the alias, or what is allowed on a device; it is remembered.",
+        "summary": "Changes the kind, the alias, or what is allowed on a device; all but the alias is remembered.",
         "operationId": "updateDevice",
         "parameters": [
           {
@@ -1271,6 +1422,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/devices/aliases": {
+      "get": {
+        "tags": [
+          "Copy/Devices"
+        ],
+        "summary": "The aliases an older version kept here, to be moved to whoever remembers them now.",
+        "operationId": "listKeptAliases",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfListOfListKeptAliasesKept"
                 }
               }
             }
@@ -2609,6 +2781,327 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/given": {
+      "post": {
+        "tags": [
+          "Copy/Given"
+        ],
+        "summary": "Lets another computer read some paths of this one, and what is inside them.",
+        "operationId": "givePaths",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GivePathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfGivePathsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Copy/Given"
+        ],
+        "summary": "Stops letting another computer read a path; without a name, any of them.",
+        "operationId": "stopGiving",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/given/folder": {
+      "get": {
+        "tags": [
+          "Copy/Given"
+        ],
+        "summary": "What a given folder has, one level deep.",
+        "operationId": "listGiven",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFolderListed"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/given/entry": {
+      "get": {
+        "tags": [
+          "Copy/Given"
+        ],
+        "summary": "What a given path is like now; the name of its disk is also accepted.",
+        "operationId": "lookAtGiven",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfEntryFound"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/given/content": {
+      "get": {
+        "tags": [
+          "Copy/Given"
+        ],
+        "summary": "The bytes of a given file, from one of them on.",
+        "operationId": "readGiven",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/copy/given/files": {
+      "get": {
+        "tags": [
+          "Copy/Given"
+        ],
+        "summary": "Every file inside a given folder, at any depth.",
+        "operationId": "walkGiven",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOfFolderWalked"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -6735,6 +7228,30 @@
           }
         }
       },
+      "ConnectComputerRequest": {
+        "required": [
+          "url",
+          "disks"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "disks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ConvertProblem": {
         "enum": [
           "toolsMissing",
@@ -7305,7 +7822,9 @@
           "readsAhead",
           "ahead",
           "problem",
-          "maybe"
+          "uuid",
+          "volume",
+          "disk"
         ],
         "type": "object",
         "properties": {
@@ -7397,14 +7916,24 @@
               "string"
             ]
           },
-          "maybe": {
+          "uuid": {
             "type": [
               "null",
-              "array"
+              "string"
             ],
-            "items": {
-              "$ref": "#/components/schemas/Lookalike"
-            }
+            "format": "uuid"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "disk": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7571,6 +8100,24 @@
           "deleting",
           null
         ]
+      },
+      "EntryFound": {
+        "required": [
+          "entry"
+        ],
+        "type": "object",
+        "properties": {
+          "entry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GivenEntry"
+              }
+            ]
+          }
+        }
       },
       "EntryKind": {
         "enum": [
@@ -7859,6 +8406,10 @@
             "type": "boolean",
             "default": true
           },
+          "keepNoRoom": {
+            "type": "boolean",
+            "default": true
+          },
           "skipIdentical": {
             "type": "boolean",
             "default": true
@@ -7913,6 +8464,47 @@
             ],
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "FolderListed": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GivenEntry"
+            }
+          }
+        }
+      },
+      "FolderWalked": {
+        "required": [
+          "files",
+          "unread"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GivenEntry"
+            }
+          },
+          "unread": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadFolder"
             }
           }
         }
@@ -8427,6 +9019,77 @@
           }
         }
       },
+      "GivenEntry": {
+        "required": [
+          "name",
+          "isFolder",
+          "length",
+          "lastWriteUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean"
+          },
+          "length": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastWriteUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isHidden": {
+            "type": "boolean",
+            "default": false
+          },
+          "isLink": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "GivePathsRequest": {
+        "required": [
+          "paths"
+        ],
+        "type": "object",
+        "properties": {
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "GivePathsResponse": {
+        "required": [
+          "names",
+          "disks"
+        ],
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "disks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "HistoryEvent": {
         "enum": [
           "copied",
@@ -8434,6 +9097,24 @@
           "deleted",
           "moved"
         ]
+      },
+      "IdentifyDeviceRequest": {
+        "required": [
+          "uuid"
+        ],
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "JobState": {
         "enum": [
@@ -8661,6 +9342,43 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ListKeptAliasesKept": {
+        "required": [
+          "id",
+          "alias",
+          "volume",
+          "disk",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "volume": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "disk": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -8972,21 +9690,6 @@
                 "$ref": "#/components/schemas/Problem"
               }
             ]
-          }
-        }
-      },
-      "Lookalike": {
-        "required": [
-          "id",
-          "alias"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "alias": {
-            "type": "string"
           }
         }
       },
@@ -10736,6 +11439,37 @@
           }
         }
       },
+      "ResultOfEntryFound": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntryFound"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfFavoriteView": {
         "required": [
           "ok"
@@ -10752,6 +11486,68 @@
               },
               {
                 "$ref": "#/components/schemas/FavoriteView"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfFolderListed": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FolderListed"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfFolderWalked": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FolderWalked"
               }
             ]
           },
@@ -11046,6 +11842,37 @@
           }
         }
       },
+      "ResultOfGivePathsResponse": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GivePathsResponse"
+              }
+            ]
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
       "ResultOfListFolderResponse": {
         "required": [
           "ok"
@@ -11304,6 +12131,36 @@
             ],
             "items": {
               "$ref": "#/components/schemas/ListJobsItem"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Error"
+              }
+            ]
+          }
+        }
+      },
+      "ResultOfListOfListKeptAliasesKept": {
+        "required": [
+          "ok"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ListKeptAliasesKept"
             }
           },
           "error": {
@@ -13244,7 +14101,8 @@
           "bytesLeft",
           "secondsLeft",
           "ram",
-          "copying"
+          "copying",
+          "uuid"
         ],
         "type": "object",
         "properties": {
@@ -13343,6 +14201,13 @@
             "items": {
               "$ref": "#/components/schemas/TargetViewCopyingFile"
             }
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -13518,6 +14383,21 @@
           "memories": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "UnreadFolder": {
+        "required": [
+          "name",
+          "why"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
           }
         }
       },
@@ -14021,6 +14901,9 @@
       "name": "Convert/Tools"
     },
     {
+      "name": "Copy/Computers"
+    },
+    {
       "name": "Copy/Copies"
     },
     {
@@ -14031,6 +14914,9 @@
     },
     {
       "name": "Copy/Favorites"
+    },
+    {
+      "name": "Copy/Given"
     },
     {
       "name": "Copy/Health"

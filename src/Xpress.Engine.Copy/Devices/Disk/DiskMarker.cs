@@ -5,8 +5,8 @@ namespace Xpress.Engine.Copy;
 /// <summary>
 /// La marca de sesión: un fichero oculto en la raíz del dispositivo con el id de la sesión que le copia.
 /// Reconoce el dispositivo con certeza si se desconecta y vuelve, y que otro dispositivo en su ruta no es
-/// él. Se deja al conectarlo y se queda al terminar. Junto al id va su alias, y detrás la nota del cliente, si puso alguna: el
-/// motor no la mira.
+/// él. Se deja al conectarlo y se queda al terminar. Detrás va la nota del cliente, si puso alguna: el motor no la mira.
+/// Otro equipo puede escribirle la suya encima: qué aparato es lo dice <see cref="DiskUuid"/>.
 /// </summary>
 internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
 {
@@ -15,43 +15,22 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
     /// <summary>Las líneas del motor: la cabecera y la sesión.</summary>
     private const int _own = 2;
 
-    /// <summary>Entre la sesión y el alias, en la misma línea.</summary>
+    /// <summary>Entre la sesión y el alias que dejaban las versiones de antes en la misma línea. Se conserva: aún lo leen.</summary>
     private const char _between = '\t';
 
     private static string PathIn(string root) => Path.Combine(root, Paths.SessionMarker);
 
-    /// <summary>
-    /// Se escribe aparte y se le da su nombre entera: la que había sirve hasta que está la nueva, aunque lo saquen a la mitad.
-    /// </summary>
-    public void Write(string root, Guid session, string? alias, string? note)
+    public void Write(string root, Guid session, string? note)
     {
         var path = PathIn(root);
-        var part = PartNames.For(path);
-        try
-        {
-            File.WriteAllText(part, $"{_header}\n{session:D}{(alias is null ? "" : _between + alias)}\n{note ?? NoteIn(path)}");
-            // Cambiar solo la nota no rejuvenece la sesión: su fecha dice hasta cuándo se puede seguir con ella.
-            if (Look(root).Session == session)
-            {
-                File.SetLastWriteTimeUtc(part, File.GetLastWriteTimeUtc(path));
-            }
-
-            system.Secure(part);
-            system.Hide(part);
-            if (File.Exists(path))
-            {
-                File.SetAttributes(path, FileAttributes.Normal);
-            }
-
-            File.Move(part, path, overwrite: true);
-            system.Secure(path);
-        }
-        catch
-        {
-            File.Delete(part);
-            throw;
-        }
+        // Cambiar solo la nota no rejuvenece la sesión: su fecha dice hasta cuándo se puede seguir con ella.
+        DateTime? date = Look(root).Session == session ? File.GetLastWriteTimeUtc(path) : null;
+        var text = HiddenFile.Read(path)?.Split('\n', _own + 1) ?? [];
+        var alias = text.Length >= _own && text[1].Split(_between, 2) is [_, var its] ? _between + its : "";
+        HiddenFile.Write(system, path, $"{_header}\n{session:D}{alias}\n{note ?? (text.Length > _own ? text[_own] : "")}", date);
     }
+
+    public void Identify(string root, Guid uuid) => DiskUuid.Write(system, root, uuid);
 
     public bool IsSame(string root, string other)
     {
@@ -87,23 +66,7 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
         Look(root) is { Session: { } session } ? new DeviceNote(session, WrittenAt(root), NoteIn(PathIn(root))) : null;
 
     /// <summary>Tal como se dejó, también con sus líneas.</summary>
-    private static string NoteIn(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return "";
-        }
-
-        var text = TextIn(path).Split('\n', _own + 1);
-        return text.Length > _own ? text[_own] : "";
-    }
-
-    /// <summary>Se puede leer también mientras quien la escribe la asegura.</summary>
-    private static string TextIn(string path)
-    {
-        using var text = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-        return text.ReadToEnd();
-    }
+    private static string NoteIn(string path) => HiddenFile.Read(path)?.Split('\n', _own + 1) is { Length: > _own } text ? text[_own] : "";
 
     public DateTimeOffset? WrittenAt(string root)
     {
@@ -118,38 +81,21 @@ internal sealed class DiskMarker(IDiskFiles system) : IDeviceMarker
         }
     }
 
-    /// <summary>
-    /// Si el fichero está. Lanza si el aparato no contesta (se va, está volviendo): <see cref="File.Exists"/> diría que no está, y un
-    /// disco con su marca pasaría por otro.
-    /// </summary>
-    private static bool IsThere(string path)
-    {
-        try
-        {
-            File.GetAttributes(path);
-            return true;
-        }
-        catch (FileNotFoundException)
-        {
-            return false;
-        }
-    }
-
     public MarkerSeen Look(string root)
     {
         try
         {
-            var path = PathIn(root);
-            if (!IsThere(path))
+            var uuid = DiskUuid.Read(root);
+            if (HiddenFile.Read(PathIn(root)) is not { } text)
             {
                 // Desmontado, lo que falta es la raíz: no se sabe si la tiene.
-                return new(Directory.Exists(root), null);
+                return new(Directory.Exists(root), null, Uuid: uuid);
             }
 
-            var lines = TextIn(path).ReplaceLineEndings("\n").Split('\n').Take(_own).ToList();
+            var lines = text.ReplaceLineEndings("\n").Split('\n').Take(_own).ToList();
             var own = lines.Count == _own && lines[0] == _header ? lines[1].Split(_between, 2) : [];
             return own.Length > 0 && Guid.TryParse(own[0], out var id)
-                ? new(true, id, Alias: own.Length > 1 ? TargetMark.CleanAlias(own[1]) : null) : new(true, null, Damaged: true);
+                ? new(true, id, Uuid: uuid, OldAlias: own.Length > 1 ? TargetMark.CleanAlias(own[1]) : null) : new(true, null, Damaged: true, Uuid: uuid);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

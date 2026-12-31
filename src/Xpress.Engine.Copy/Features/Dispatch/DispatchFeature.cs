@@ -20,14 +20,16 @@ namespace Xpress.Engine.Copy.Features.Dispatch;
 internal sealed class DispatchFeature
 {
     private readonly ITargetPlaces _places;
+    private readonly IDevices _devices;
     private readonly DispatchState _state;
     private readonly TargetTurns _targets;
     private readonly ReaderTurns _readers;
     private readonly HeldTargets _held;
 
-    public DispatchFeature(ITargetPlaces places, MemoryProfile memory, int chunk)
+    public DispatchFeature(ITargetPlaces places, IDevices devices, MemoryProfile memory, int chunk)
     {
         _places = places;
+        _devices = devices;
         _state = new DispatchState(places, memory);
         _targets = new TargetTurns(_state);
         _readers = new ReaderTurns(_state, chunk);
@@ -351,7 +353,7 @@ internal sealed class DispatchFeature
 
         Stop(waiting);
         _state.Dequeue(waiting);
-        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer, From = DevicePath.IsAddress(waiting.Volume) ? 0 : fact.From }));   // de un celular, siempre desde el principio
+        _state.Enqueue(_state.Put(waiting with { Info = fact.Transfer, From = _devices.At(waiting.Volume).Can.ReadsFromAnyByte ? fact.From : 0 }));
         Dispatch(turn);
     }
 

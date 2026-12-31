@@ -74,7 +74,7 @@ internal sealed record RunningFile(TransferId Id, string DestinationPath, long W
 /// <param name="IsSlow">Lleva un rato sin contestar a una escritura (<see cref="TargetSlow"/>).</param>
 /// <param name="Labels">Lo que el cliente anotó de él (<see cref="CopyTarget.SetLabels"/>).</param>
 /// <param name="Session">Su sesión: la de su marca y la que lleva el historial.</param>
-/// <param name="CarriesAlias">Su marca dice ya el alias de ahora, o que no tiene.</param>
+/// <param name="Uuid">Qué aparato es: lo lleva escrito y no cambia nunca. Null, no lo lleva (un celular, uno que no deja escribir).</param>
 internal sealed record TargetSnapshot(
     TargetId Id,
     string Root,
@@ -94,7 +94,7 @@ internal sealed record TargetSnapshot(
     bool IsSlow = false,
     IReadOnlyDictionary<string, string>? Labels = null,
     Guid Session = default,
-    bool CarriesAlias = false)
+    Guid? Uuid = null)
 {
     /// <summary>Pausado, pero aún acaba el fichero que tenía.</summary>
     public bool IsPausing => PausesAtNextFile && Running.Count > 0;

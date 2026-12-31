@@ -11,7 +11,7 @@ namespace Xpress.Engine.Server.Shared;
 internal static class AccessKey
 {
     private const string _variable = "XPRESS_ENGINE_KEY";
-    private const string _header = "X-Api-Key";
+    public const string Header = "X-Api-Key";
 
     /// <summary>Para el canal en vivo desde una página: <c>EventSource</c> no puede mandar cabeceras.</summary>
     private const string _query = "key";
@@ -33,5 +33,5 @@ internal static class AccessKey
     }
 
     private static string Given(HttpRequest request) =>
-        request.Headers[_header].ToString() is { Length: > 0 } header ? header : request.Query[_query].ToString();
+        request.Headers[Header].ToString() is { Length: > 0 } header ? header : request.Query[_query].ToString();
 }

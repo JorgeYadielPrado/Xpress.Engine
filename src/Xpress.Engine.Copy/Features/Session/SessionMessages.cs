@@ -24,7 +24,7 @@ internal sealed record SaveSession : IEffect;
 internal sealed record SessionSaved(bool Saved, TimeSpan Took) : ICommand;
 
 /// <summary>Un destino de una sesión guardada, y dónde está ahora (null: no está).</summary>
-internal sealed record FoundTarget(SavedTarget Saved, string? Root);
+internal sealed record FoundTarget(SavedTarget Saved, string? Root, MarkerSeen Seen = default);
 
 /// <summary>Da de alta los destinos de una sesión guardada, con lo que tenían. Contesta sus ids, en el mismo orden.</summary>
 internal sealed record RestoreTargets(IReadOnlyList<FoundTarget> Targets) : IRequest<IReadOnlyList<TargetId>>;
@@ -33,7 +33,7 @@ internal sealed record RestoreTargets(IReadOnlyList<FoundTarget> Targets) : IReq
 internal sealed record TargetRestored(TargetId Target, SavedTarget Saved) : IFact;
 
 /// <summary>Las raíces de los destinos conectados que aún no tienen nada (puede ser el disco de una sesión guardada).</summary>
-internal sealed record GetEmptyRoots : IRequest<IReadOnlyList<string>>;
+internal sealed record GetEmptyRoots : IRequest<IReadOnlyList<(string Root, DeviceIdentity Identity)>>;
 
 /// <summary>Un origen que se movía y a qué destinos (ya con su id) le falta o le falló.</summary>
 /// <param name="Lost">Algún destino suyo no se puede seguir: el origen se queda.</param>
@@ -91,6 +91,7 @@ internal sealed class DraftTarget
     public string? Alias { get; set; }
     public IReadOnlyDictionary<string, string>? Labels { get; set; }
     public bool HadMarker { get; set; }
+    public Guid? Uuid { get; set; }
     public IReadOnlyList<SavedFile> Delivered { get; set; } = [];
     public List<SavedFile> Pending { get; } = [];
 
@@ -120,5 +121,5 @@ internal sealed class DraftTarget
 
     public SavedTarget Build() => new(Session, Root!, Config, Device.Identity.Values, Alias, HadMarker, Delivered,
         [.. InOrder().DistinctBy(f => f.Path, Paths.Comparer)],   // lo que vuelve a planificarse sale también de su lista de antes
-        Failed, NoRoom, CopiedAndGone, Device.Kind, Labels);
+        Failed, NoRoom, CopiedAndGone, Device.Kind, Labels, Uuid);
 }

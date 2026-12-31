@@ -22,7 +22,7 @@
   <data name="NoRoom" xml:space="preserve"><value>No cabe en el disco.</value></data>
   <data name="Stalled" xml:space="preserve"><value>Dejó de avanzar. Puede que el disco no conteste.</value></data>
   <data name="ToolFailed" xml:space="preserve"><value>FFmpeg no pudo convertirlo.</value></data>
-  <data name="Incomplete" xml:space="preserve"><value>El resultado dura menos que el original y se descartó. Puede que el original esté cortado.</value></data>
+  <data name="Incomplete" xml:space="preserve"><value>Dura menos que el original, que puede estar cortado. Se guardó con «ERROR» al final del nombre.</value></data>
   <data name="TracksLost" xml:space="preserve"><value>Al resultado le falta la imagen o el sonido y se descartó.</value></data>
   <data name="Unexpected" xml:space="preserve"><value>Algo salió mal.</value></data>
   <data name="NothingLeft" xml:space="preserve"><value>No queda nada por convertir.</value></data>

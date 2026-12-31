@@ -118,7 +118,7 @@ public sealed class MtpTargetDriverTests
         Assert.True(source.Find("")!.IsFolder);
         Assert.True(source.Find("DCIM/Camera")!.IsFolder);
         Assert.Null(source.Find("DCIM/no está"));
-        Assert.Equal(["DCIM/Camera", "DCIM/Camera/a.jpg"], source.Inside("DCIM", e => !e.Path.EndsWith(".oculto", StringComparison.Ordinal)).Select(e => e.Path).Order());
+        Assert.Equal(["DCIM/Camera", "DCIM/Camera/a.jpg"], source.Inside("DCIM", e => !e.Path.EndsWith(".oculto", StringComparison.Ordinal), (_, _) => { }).Select(e => e.Path).Order());
 
         using (var reading = source.Open("DCIM/Camera/a.jpg"))
         {

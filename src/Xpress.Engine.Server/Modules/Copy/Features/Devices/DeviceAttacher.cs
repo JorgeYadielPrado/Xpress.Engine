@@ -31,6 +31,12 @@ internal sealed class DeviceAttacher(CopyEngine engine, SeenDevices seen, Device
         var now = (await engine.SnapshotAsync()).Targets;
         foreach (var device in devices)
         {
+            // Lleva escrito que es él: su número de volumen, si lo formatearon, es el de ahora.
+            if (device.TargetIn(now) is { IsConnected: true, Uuid: { } uuid } its && uuid == device.Uuid)
+            {
+                engine.Target(its.Id).SetIdentity(device.Info.Identity);
+            }
+
             if (device.Visible && !IsRefused(device) && !_going.ContainsKey(device.Info.Root) && device.TargetIn(now) is not { IsConnected: true })
             {
                 _going[device.Info.Root] = Task.Run(() => TryAttachAsync(device));

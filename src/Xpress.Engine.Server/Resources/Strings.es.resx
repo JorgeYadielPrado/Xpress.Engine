@@ -60,4 +60,9 @@
   <data name="TableNotExpected" xml:space="preserve"><value>De ese disco no se espera la tabla.</value></data>
   <data name="TableBroken" xml:space="preserve"><value>La tabla del disco llegó incompleta.</value></data>
   <data name="SearchEmpty" xml:space="preserve"><value>Falta qué buscar.</value></data>
+  <data name="ComputerNotValid" xml:space="preserve"><value>A ese equipo no se puede llegar así.</value></data>
+  <data name="NotGiven" xml:space="preserve"><value>Eso no se compartió con este equipo.</value></data>
+  <data name="OnlyFromDisks" xml:space="preserve"><value>Solo se pueden mandar ficheros y carpetas de los discos de este equipo.</value></data>
+  <data name="ComputerGone" xml:space="preserve"><value>Ese equipo ya no está conectado.</value></data>
+  <data name="ComputerRefused" xml:space="preserve"><value>El otro equipo no lo permite.</value></data>
 </root>

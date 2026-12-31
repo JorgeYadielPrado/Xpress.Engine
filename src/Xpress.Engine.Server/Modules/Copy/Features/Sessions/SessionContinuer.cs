@@ -1,6 +1,7 @@
 using Xpress.Engine.Copy;
 using Xpress.Engine.Server.Modules.Copy.Shared;
 using Xpress.Engine.Server.Modules.Copy.Shared.Devices;
+using Xpress.Engine.Server.Modules.Copy.Shared.Settings;
 using Xpress.Engine.Server.Shared;
 
 namespace Xpress.Engine.Server.Modules.Copy.Features.Sessions;
@@ -9,7 +10,7 @@ namespace Xpress.Engine.Server.Modules.Copy.Features.Sessions;
 /// Sigue sesiones guardadas, de una en una: dos veces la misma no la sigue dos veces. La que se sigue deja de estar guardada,
 /// que ahora es trabajo en curso. Si movía algo de donde ya no se deja mover, no sigue y se queda guardada.
 /// </summary>
-internal sealed class SessionContinuer(CopyEngine engine, SavedSessions sessions, RunningCopies running, SeenDevices devices)
+internal sealed class SessionContinuer(CopyEngine engine, SavedSessions sessions, RunningCopies running, SeenDevices devices, SettingsStore settings)
 {
     /// <param name="Copies">Las copias con las que sigue.</param>
     internal sealed record Continued(IReadOnlyList<long> Copies);
@@ -54,6 +55,7 @@ internal sealed class SessionContinuer(CopyEngine engine, SavedSessions sessions
             }
 
             var copies = await engine.RestoreAsync(session.Data);
+            await settings.Current.ApplyNoRoomAsync(engine);   // la sesión trae los de cuando se guardó
             foreach (var copy in copies)
             {
                 running.Add(copy, moving);

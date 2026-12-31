@@ -2,6 +2,7 @@ using Xpress.Engine.Copy.Core;
 using Xpress.Engine.Copy.Features.Changes;
 using Xpress.Engine.Copy.Features.Connection;
 using Xpress.Engine.Copy.Features.Inventory;
+using Xpress.Engine.Copy.Features.NoRoom;
 using Xpress.Engine.Copy.Features.Pause;
 using Xpress.Engine.Copy.Features.Retry;
 using Xpress.Engine.Copy.Features.Targets;
@@ -47,15 +48,30 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     public async Task ReconnectAsync(string root)
     {
         var full = _devices.Existing(root);
-        if (await _inbox.AskAsync(new ReconnectTarget(Id, full, await IsSameDiskAsync(full).ConfigureAwait(false))).ConfigureAwait(false) is { } refused)
+        var seen = await Task.Run(() => _devices.At(full).Marker.Look(full)).ConfigureAwait(false);
+        if (await _inbox.AskAsync(new ReconnectTarget(Id, full, await IsSameDiskAsync(full).ConfigureAwait(false), seen.Uuid)).ConfigureAwait(false) is { } refused)
         {
             throw Texts.Error(m => new InvalidOperationException(m), refused, full);
         }
     }
 
+    /// <summary>
+    /// Lo que hay aquí es ese aparato: desde ahora lo lleva escrito. Si aquel esperaba en otro destino, vuelve a él, y este se retira.
+    /// </summary>
+    public async Task IdentifyAsync(Guid uuid)
+    {
+        if (await _inbox.AskAsync(new IdentifyTarget(Id, uuid)).ConfigureAwait(false) is { } refused)
+        {
+            throw Texts.Error(m => new InvalidOperationException(m), refused);
+        }
+    }
+
+    /// <summary>Se comprobó que es él, y estos son sus números de serie: el de su volumen cambia al formatearlo.</summary>
+    public void SetIdentity(DeviceIdentity identity) => _inbox.Post(new SetIdentity(Id, identity));
+
     private async Task<bool> IsSameDiskAsync(string root) =>
         await SessionAsync().ConfigureAwait(false) is { } session
-        && await _inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is { } now
+        && await _inbox.AskAsync(new WhereIs(session)).ConfigureAwait(false) is { } now
         && !Paths.Comparer.Equals(now, root)
         && await Task.Run(() => _devices.At(root).Marker.IsSame(root, now)).ConfigureAwait(false);
 
@@ -99,8 +115,11 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
     /// <summary>Si se ve en pausa (la suya o la general).</summary>
     public Task<bool> IsPausedAsync() => _inbox.AskAsync(new GetPaused(Id));
 
-    /// <summary>Cancela todo lo que tiene abierto. Lo que se escribía se corta y su parcial se quita.</summary>
+    /// <summary>Cancela todo lo que le falta, también lo que no cabía y lo que aún se está leyendo. Lo que se escribía se corta y su parcial se quita.</summary>
     public void Cancel() => _inbox.Post(new CancelTarget(Id));
+
+    /// <summary>Su configuración de ahora. Null si se retiró.</summary>
+    public Task<TargetConfig?> ConfigAsync() => _inbox.AskAsync(new GetConfig(Id));
 
     /// <summary>Cambia su prioridad (por defecto 0): con más, su lector lo atiende antes.</summary>
     public void SetPriority(int priority) => _inbox.Post(new SetPriority(Id, priority));
@@ -177,6 +196,11 @@ internal sealed class CopyTarget : IEquatable<CopyTarget>
 
     /// <summary>Lo que no cupo: verlo, volver a encolarlo o vaciarlo.</summary>
     public NoRoomList NoRoom => new(Id, _inbox, _jobs);
+
+    /// <summary>Cambia qué se hace desde ahora con lo que no quepa. Lo que ya espera en «No caben» se queda.</summary>
+    /// <param name="keep">Espera en «No caben»; si no, se descarta (<see cref="TargetConfig.KeepNoRoom"/>).</param>
+    /// <param name="autoRequeue">Entra solo cuando hay sitio (<see cref="TargetConfig.AutoRequeueNoRoom"/>).</param>
+    public void SetNoRoom(bool keep, bool autoRequeue) => _inbox.Post(new SetNoRoom(Id, keep, autoRequeue));
 
     // ───────── lo que hay en él ─────────
 

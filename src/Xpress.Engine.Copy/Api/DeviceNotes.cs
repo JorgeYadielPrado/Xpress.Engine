@@ -17,6 +17,9 @@ internal sealed class DeviceNotes
     public async Task<DeviceNote?> ReadAsync(string root) =>
         (await _kit.TryAsync(() => _devices.At(root).Marker.Note(root)).ConfigureAwait(false)).Value;
 
+    /// <summary>Qué lleva escrito el aparato de esa raíz, sea destino o no: quién es y qué copia lleva. Sin <c>Read</c>, no se sabe todavía.</summary>
+    public async Task<MarkerSeen> LookAsync(string root) => (await _kit.TryAsync(() => _devices.At(root).Marker.Look(root)).ConfigureAwait(false)).Value;
+
     /// <summary>
     /// Cambia la de un destino (vacía, la quita). Encola y vuelve: se escribe ya si tiene marca, o con ella al copiarle algo. Se conserva
     /// al empezar otra sesión. Si el aparato no la guarda (lleno, solo lectura, un celular), no pasa nada.

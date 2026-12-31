@@ -242,11 +242,13 @@ public sealed class RealTests : IClassFixture<Samples>, IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_cut_original_is_never_given_as_good()
+    public async Task A_cut_original_is_never_given_as_good_but_what_there_is_is_kept()
     {
         var job = await EndAsync(_engine, new ConvertRequest(_samples.Broken, Output("a.mp4"), new ConvertProfile()));
         Assert.Equal((JobState.Failed, ConvertProblem.Incomplete), (job.State, job.Problem));
-        Assert.Empty(Directory.GetFiles(Path.Combine(_dir.Path, "out")));
+        Assert.Equal([Output("a - ERROR.mp4")], Directory.GetFiles(Path.Combine(_dir.Path, "out")));
+        var made = await _engine.AnalyzeAsync([new ConvertRequest(Output("a - ERROR.mp4"), "", new ConvertProfile())], Cancel);
+        Assert.InRange(made[0].Media!.Seconds!.Value, 0.1, Samples.Seconds - 0.5);
     }
 
     [Fact]

@@ -18,10 +18,13 @@ internal sealed record PlanCut(FilesPlanned Plan) : IFact;
 /// <summary>De una tirada, estos ficheros no caben en un destino.</summary>
 internal sealed record NoRoomCut(JobId Job, TargetId Target, int Files, long Bytes) : IFact;
 
+/// <summary>De una tirada, estos ficheros no caben en un destino y se descartan: no esperan.</summary>
+internal sealed record NoRoomLeftOut(JobId Job, TargetId Target, int Files, long Bytes) : IFact;
+
 /// <summary>Lo de «No caben» de un destino vuelve a planificarse en esa tirada.</summary>
 internal sealed record Requeued(JobId Job, TargetId Target, int Files, long Bytes, bool Auto) : IFact;
 
-/// <summary>Estas filas dejan de esperar sitio (se vació la lista, o su origen ya no está).</summary>
+/// <summary>Estas filas dejan de esperar sitio (se vació la lista, se canceló su destino, o su origen ya no está).</summary>
 internal sealed record NoRoomDropped(TargetId Target, IReadOnlyList<TransferId> Ids) : IFact;
 
 /// <summary>Un destino al que preguntarle el espacio libre.</summary>
@@ -43,6 +46,9 @@ internal sealed record GetNoRoom(TargetId Target) : IRequest<IReadOnlyList<NoRoo
 
 /// <summary>Vuelve a planificar lo que no cupo, en la tirada <paramref name="Job"/>. Contesta false si no había nada.</summary>
 internal sealed record RequeueNoRoom(TargetId Target, JobId Job, IReadOnlyCollection<TransferId>? Only = null) : IRequest<bool>;
+
+/// <summary>Qué se hace desde ahora con lo que no quepa en un destino (<see cref="CopyTarget.SetNoRoom"/>).</summary>
+internal sealed record SetNoRoom(TargetId Target, bool Keep, bool AutoRequeue) : ICommand;
 
 /// <summary>Vacía la lista de un destino. Contesta cuántos había.</summary>
 internal sealed record ClearNoRoom(TargetId Target) : IRequest<int>;

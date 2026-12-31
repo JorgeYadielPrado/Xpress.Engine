@@ -6,7 +6,7 @@ using DeviceKind = Xpress.Engine.Devices.DeviceKind;
 namespace Xpress.Engine.Server.Modules.Copy.Shared.Devices;
 
 /// <summary>Lo que se eligió para un dispositivo. Lo que no, es lo suyo de serie.</summary>
-/// <param name="Alias">Copia del que va en su marca, por si se la borran. Vacío, se le quitó y aún no se ha escrito.</param>
+/// <param name="Alias">El que guardaba la versión de antes: solo se lee, hasta que lo recuerde quien lo usa (<see cref="DeviceAliases"/>).</param>
 /// <param name="AliasVolume">De qué volumen es el alias: el id no basta, que Windows da a veces el mismo a dos memorias.</param>
 /// <param name="AliasDisk">De qué aparato es: su número de serie, que no cambia al formatearlo.</param>
 /// <param name="AliasBytes">Lo que mide: formateada, es lo único que sigue diciendo de una memoria.</param>
@@ -21,9 +21,8 @@ internal sealed class DeviceChoices(CopyFolders folders, IOptions<JsonOptions> j
 
     public DeviceChoice Of(string id) => _all.Current.GetValueOrDefault(id) ?? new DeviceChoice();
 
-    /// <summary>Los que se llaman de alguna forma y tienen el mismo id de Windows, sin contar lo que se le añade para distinguirlos.</summary>
-    public IReadOnlyList<KeyValuePair<string, DeviceChoice>> NamedLike(string id) =>
-        [.. _all.Current.Where(c => !string.IsNullOrEmpty(c.Value.Alias) && VolumeIds.OfWindows(c.Key).Equals(VolumeIds.OfWindows(id), StringComparison.OrdinalIgnoreCase))];
+    /// <summary>Los que aún tienen un alias de la versión de antes.</summary>
+    public IEnumerable<KeyValuePair<string, DeviceChoice>> Named => _all.Current.Where(c => !string.IsNullOrEmpty(c.Value.Alias));
 
     public Task ChangeAsync(string id, Func<DeviceChoice, DeviceChoice> change) => _all.ChangeAsync(now =>
     {

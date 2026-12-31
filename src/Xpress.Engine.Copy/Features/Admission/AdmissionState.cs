@@ -26,6 +26,23 @@ internal sealed class HeldPlan(long ticket, FilesPlanned plan)
     /// <summary>Falta borrar y mover en sus destinos (<see cref="FilesPlanned.Sync"/>).</summary>
     public bool NeedsSync { get; set; } = plan.Sync is not null;
 
+    /// <summary>Los destinos que se cancelaron mientras esperaba.</summary>
+    public HashSet<TargetId> Cancelled { get; } = [];
+
+    /// <summary>El lote sin lo de los destinos cancelados: es lo que se le da a quien le toque.</summary>
+    /// <param name="files">Lo que queda de él, si alguien ya quitó algo.</param>
+    public FilesPlanned Wanted(IReadOnlyList<PlannedFile>? files = null)
+    {
+        var plan = files is null ? Plan : Plan with { Files = files };
+        return Cancelled.Count == 0
+            ? plan
+            : plan with
+            {
+                Files = [.. plan.Files.Where(f => !Cancelled.Contains(f.Target))],
+                Sync = plan.Sync is { } order ? order with { Scopes = order.Scopes.Where(s => !Cancelled.Contains(s.Key)).ToDictionary() } : null,
+            };
+    }
+
     /// <summary>Ya se sabe el espacio de sus destinos.</summary>
     public bool RoomKnown { get; set; }
 }

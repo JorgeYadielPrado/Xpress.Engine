@@ -46,7 +46,7 @@ internal sealed class FakeMtpDriver : ITargetDriver, IDriverSource
 
     public string Root { get; }
 
-    public DriverAbilities Can { get; } = new() { OneThingAtATime = true };
+    public DriverAbilities Can { get; init; } = new() { OneThingAtATime = true };
 
     // ───────── lo que miran las pruebas ─────────
 
@@ -288,7 +288,7 @@ internal sealed class FakeMtpDriver : ITargetDriver, IDriverSource
         }
     }
 
-    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants)
+    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants, Action<string, Exception> unread)
     {
         lock (_sync)
         {

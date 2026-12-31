@@ -11,7 +11,7 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     public IDevice Device { get; private set; } = device;
 
     /// <summary>La que dio el cliente; lo que no dijo, como es el aparato.</summary>
-    public TargetConfig Config { get; } = config.On(device);
+    public TargetConfig Config { get; private set; } = config.On(device);
 
     /// <summary>La copia de ahora: la que dice su marca.</summary>
     public Guid Session { get; private set; } = session;
@@ -19,7 +19,7 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>Cómo se escribe en él lo próximo que se empiece.</summary>
     public WriteMode WriteMode { get; set; } = config.WriteMode;
 
-    /// <summary>El nombre que se le puso. Va en su marca: es del aparato, no de la letra en que esté.</summary>
+    /// <summary>El nombre que se le puso. Lo recuerda el cliente: el motor solo mientras lo tiene.</summary>
     public string? Alias { get; set; }
     public string Name => Alias ?? Device.Root;
 
@@ -27,6 +27,15 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     public IReadOnlyDictionary<string, string> Labels { get; set; } = new Dictionary<string, string>();
 
     public bool IsConnected { get; private set; } = connected;
+
+    /// <summary>Sus números de serie. El de su volumen cambia si lo formatean: son los de la última vez que se supo que era él.</summary>
+    public DeviceIdentity Identity { get; private set; } = device.Data.Identity;
+
+    /// <summary>Qué aparato es: el suyo no cambia nunca. Null, aún no se le ha puesto.</summary>
+    public Guid? Uuid { get; private set; }
+
+    /// <summary>Lo lleva escrito. Si no se pudo (lleno, solo lectura), se le reconoce por lo demás.</summary>
+    public bool IsUuidThere { get; private set; }
 
     /// <summary>Lo que se le dejó escrito para reconocerlo si se va y vuelve.</summary>
     public TargetMark Mark { get; } = new();
@@ -64,14 +73,29 @@ internal sealed class Target(TargetId id, IDevice device, TargetConfig config, G
     /// <summary>Lo que tiene que decir su marca si sigue siendo él: la suya o, mientras no se le copie nada, la que trajo. Null: no lleva.</summary>
     public Guid? Marked => Mark.IsOnDevice ? Session : Mark.Brought;
 
-    /// <summary>Su alias está escrito en él: se sabrá en cualquier equipo. En lo que no es una carpeta no cabe.</summary>
-    public bool CarriesAlias => IsConnected && Device.Can.IsFolder && Marked is not null && Mark.Alias == Alias;
-
     /// <summary>Esa marca es la suya, o la que trajo.</summary>
     public bool IsKnownBy(Guid mark) => Session == mark || Mark.Brought == mark;
 
     /// <summary>Tuvo la marca en su aparato: solo se le reconoce por ella.</summary>
     public bool OnlyByMark => Config.SessionMarker && Mark.WasEver;
+
+    /// <summary>Desde ahora, qué se hace con lo que no quepa.</summary>
+    public void SetNoRoom(bool keep, bool autoRequeue) => Config = Config with { KeepNoRoom = keep, AutoRequeueNoRoom = autoRequeue };
+
+    /// <summary>Lleva escrito que es ese.</summary>
+    public void IsNamed(Guid uuid) => (Uuid, IsUuidThere) = (uuid, true);
+
+    /// <summary>Se sabe que es ese, pero no lo lleva: hay que escribírselo.</summary>
+    public void Is(Guid uuid) => (Uuid, IsUuidThere) = (uuid, false);
+
+    /// <summary>Se sabe que es él, y estos son sus números ahora.</summary>
+    public void Has(DeviceIdentity identity) => Identity = identity.IsEmpty ? Identity : identity;
+
+    /// <summary>El que se le va a escribir: el suyo de antes o, si nunca tuvo, uno nuevo.</summary>
+    public Guid ToName() => Uuid ??= Guid.NewGuid();
+
+    /// <summary>Ya no lo lleva: se lo borraron.</summary>
+    public void LostUuid() => IsUuidThere = false;
 
     public void Leave()
     {
@@ -128,12 +152,6 @@ internal sealed class TargetMark
 
     /// <summary>Se le va a copiar algo: sin poder escribirla, se sigue sin ella. Al conectarlo solo se intenta.</summary>
     public bool IsNeeded { get; set; }
-
-    /// <summary>El alias que dice.</summary>
-    public string? Alias { get; set; }
-
-    /// <summary>El de ahora no se pudo escribir (lleno, solo lectura): no se insiste hasta que cambie o vuelva a conectarse.</summary>
-    public bool IsAliasRefused { get; set; }
 
     /// <summary>Se está escribiendo.</summary>
     public bool IsWriting { get; set; }

@@ -67,6 +67,15 @@ internal sealed record DriverAbilities
 
     /// <summary>Sabe escribir sin la caché del sistema (<see cref="WriteMode.Unbuffered"/>).</summary>
     public bool Unbuffered { get; init; }
+
+    /// <summary>
+    /// Si se va, vuelve (otro equipo de la red): lo que se copia de él lo espera, como a un disco. Si no (un celular), quien lo trajo se lo
+    /// pudo llevar, y lo suyo falla.
+    /// </summary>
+    public bool ComesBack { get; init; }
+
+    /// <summary>Lee desde cualquier byte: lo que se cortó sigue donde iba. Si no, siempre desde el principio.</summary>
+    public bool ReadsFromAnyByte { get; init; }
 }
 
 /// <summary>Un fichero que escribir.</summary>
@@ -112,7 +121,8 @@ internal interface IDriverSource
 
     /// <summary>Todo lo que hay dentro de una carpeta, también en las de dentro.</summary>
     /// <param name="wants">Lo que interesa; en una carpeta que no, no se entra.</param>
-    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants);
+    /// <param name="unread">Se le dice lo de dentro que no se pudo leer y por qué: lo demás sale igual.</param>
+    public IReadOnlyList<DriverEntry> Inside(string folder, Func<DriverEntry, bool> wants, Action<string, Exception> unread);
 
     /// <summary>Abre un fichero. Mientras no se cierre, el aparato es suyo.</summary>
     public IDriverReading Open(string path);

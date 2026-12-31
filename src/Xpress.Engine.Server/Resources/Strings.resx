@@ -60,4 +60,9 @@
   <data name="TableNotExpected" xml:space="preserve"><value>That disk is not waiting for its table.</value></data>
   <data name="TableBroken" xml:space="preserve"><value>The table of the disk arrived incomplete.</value></data>
   <data name="SearchEmpty" xml:space="preserve"><value>Nothing to search for.</value></data>
+  <data name="ComputerNotValid" xml:space="preserve"><value>That computer cannot be reached like that.</value></data>
+  <data name="NotGiven" xml:space="preserve"><value>That was not shared with this computer.</value></data>
+  <data name="OnlyFromDisks" xml:space="preserve"><value>Only files and folders on the disks of this computer can be sent.</value></data>
+  <data name="ComputerGone" xml:space="preserve"><value>That computer is no longer connected.</value></data>
+  <data name="ComputerRefused" xml:space="preserve"><value>The other computer does not allow it.</value></data>
 </root>

@@ -34,7 +34,7 @@ internal enum ConvertProblem
     Stalled,
     ToolFailed,
 
-    /// <summary>Dura menos que el original: está cortado, o lo está el original.</summary>
+    /// <summary>Dura menos que el original: está cortado, o lo está el original. Se guarda con «ERROR» al final del nombre.</summary>
     Incomplete,
 
     /// <summary>Al resultado le falta la imagen o el sonido.</summary>

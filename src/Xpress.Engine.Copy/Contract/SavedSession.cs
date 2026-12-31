@@ -109,7 +109,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
 }
 
 /// <summary>Un destino de una sesión guardada.</summary>
-/// <param name="Session">La de su marca: con ella se le reconoce al volver.</param>
+/// <param name="Session">La de su marca.</param>
 /// <param name="Root">Dónde estaba.</param>
 /// <param name="HadMarker">Llegó a tener su marca: solo se le reconoce por ella.</param>
 /// <param name="Delivered">Lo que la sesión dejó en él.</param>
@@ -119,6 +119,7 @@ internal sealed record SavedSession(DateTimeOffset SavedAt, IReadOnlyList<SavedT
 /// <param name="CopiedAndGone">Rutas que la sesión copió y ya no están: volver a copiarlas no es una entrega nueva.</param>
 /// <param name="Kind">Qué dispositivo es.</param>
 /// <param name="Labels">Lo que el cliente anotó de él (<see cref="CopyTarget.SetLabels"/>).</param>
+/// <param name="Uuid">Qué aparato es: con él se le reconoce al volver. Null, no lo lleva.</param>
 internal sealed record SavedTarget(
     Guid Session,
     string Root,
@@ -132,7 +133,8 @@ internal sealed record SavedTarget(
     IReadOnlyList<SavedFile> NoRoom,
     IReadOnlyList<string>? CopiedAndGone = null,
     DeviceKind Kind = DeviceKind.Disk,
-    IReadOnlyDictionary<string, string>? Labels = null);
+    IReadOnlyDictionary<string, string>? Labels = null,
+    Guid? Uuid = null);
 
 /// <summary>Un fichero de una sesión guardada: de dónde sale y su ruta dentro del destino.</summary>
 /// <param name="LastWriteUtc">La fecha del origen cuando se tiró, si se sabe.</param>

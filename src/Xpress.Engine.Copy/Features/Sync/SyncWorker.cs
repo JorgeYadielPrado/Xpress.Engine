@@ -11,30 +11,37 @@ namespace Xpress.Engine.Copy.Features.Sync;
 /// </summary>
 internal sealed class SyncWorker(ProbeKit kit, SyncDisk disk, TimeSpan limit, CancellationToken closing)
 {
-    private readonly ConcurrentDictionary<long, CancellationTokenSource> _running = new();
+    private readonly ConcurrentDictionary<(long Scan, TargetId Target), CancellationTokenSource> _running = new();
 
     public void Register(Routes routes)
     {
         routes.Effect<SyncTargets>(sync =>
         {
-            var stop = CancellationTokenSource.CreateLinkedTokenSource(closing);
-            _running[sync.Scan] = stop;
-            kit.Work.Track(RunAsync(sync, stop));
+            foreach (var one in sync.Targets)
+            {
+                _running[(sync.Scan, one.Target)] = CancellationTokenSource.CreateLinkedTokenSource(closing);
+            }
+
+            kit.Work.Track(RunAsync(sync));
         });
         routes.Effect<StopSync>(s =>
         {
-            if (_running.TryGetValue(s.Scan, out var stop))
+            if (_running.TryGetValue((s.Scan, s.Target), out var stop))
             {
                 kit.Work.Track(stop.CancelAsync());
             }
         });
     }
 
-    private async Task RunAsync(SyncTargets sync, CancellationTokenSource stop)
+    private async Task RunAsync(SyncTargets sync)
     {
         using var stopped = await kit.Pause.StopAsync([.. sync.Targets.Select(t => t.Target)]).ConfigureAwait(false);
-        var outcomes = await Task.WhenAll(sync.Targets.Select(t => SyncAsync(t, stop.Token))).ConfigureAwait(false);
-        _running.TryRemove(sync.Scan, out _);
+        var outcomes = await Task.WhenAll(sync.Targets.Select(t => SyncAsync(t, _running[(sync.Scan, t.Target)].Token))).ConfigureAwait(false);
+        foreach (var one in sync.Targets)
+        {
+            _running.TryRemove((sync.Scan, one.Target), out _);
+        }
+
         kit.Inbox.Post(new TargetsSynced(sync.Scan, outcomes));
     }
 

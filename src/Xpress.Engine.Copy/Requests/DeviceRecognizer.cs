@@ -31,13 +31,13 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
             throw Texts.Error(m => new ArgumentException(m), why);
         }
 
-        var (read, marker, damaged, alias) = device.Marker.Look(full);
+        var (read, marker, damaged, uuid, _) = device.Marker.Look(full);
         if (!read)
         {
             throw new ReasonException(ReasonCode.MarkerUnreadable, full);
         }
 
-        var before = marker is { } session ? await BeforeAsync(session, full).ConfigureAwait(false) : Before.Nowhere;
+        var before = marker is not null || uuid is not null ? await BeforeAsync(marker, uuid, full).ConfigureAwait(false) : Before.Nowhere;
         var markedAt = marker is null ? null : device.Marker.WrittenAt(full);
         // Sin marca, los que podrían ser él por su identidad: se prueba aquí, en el disco, cuáles tienen allí sus ficheros.
         IReadOnlyList<TargetId> evidenced = [];
@@ -46,7 +46,7 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
             var candidates = await kit.Inbox.AskAsync(new FindByIdentity(device.Data.Identity, damaged)).ConfigureAwait(false);
             evidenced = [.. candidates.Where(c => device.HasAny(full, c.Sample)).Select(c => c.Target)];
         }
-        return await kit.Inbox.AskAsync(new RegisterTarget(device, config, marker, markedAt, before == Before.Left, damaged, alias, evidenced, IsSame: before == Before.Same)).ConfigureAwait(false);
+        return await kit.Inbox.AskAsync(new RegisterTarget(device, config, marker, markedAt, before == Before.Left, damaged, uuid, evidenced, IsSame: before == Before.Same, Known: uuid is null ? device.Data.Uuid : null)).ConfigureAwait(false);
     }
 
     /// <summary>Qué pasa con la otra raíz en la que figura conectado el destino de una marca.</summary>
@@ -66,9 +66,9 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
     }
 
     /// <summary>Si en la otra raíz no contestan, no se sabe: se vuelve a intentar.</summary>
-    private async Task<Before> BeforeAsync(Guid session, string root)
+    private async Task<Before> BeforeAsync(Guid? session, Guid? uuid, string root)
     {
-        if (await kit.Inbox.AskAsync(new WhereIsSession(session)).ConfigureAwait(false) is not { } before || Paths.Comparer.Equals(before, root))
+        if (await kit.Inbox.AskAsync(new WhereIs(session, uuid)).ConfigureAwait(false) is not { } before || Paths.Comparer.Equals(before, root))
         {
             return Before.Nowhere;
         }
@@ -83,7 +83,7 @@ internal sealed class DeviceRecognizer(ProbeKit kit, DeviceCatalog devices, int 
             throw new ReasonException(ReasonCode.MarkerUnreadable, before);
         }
 
-        if (seen.Session != session)
+        if (uuid is not null && seen.Uuid is not null ? seen.Uuid != uuid : seen.Session != session)
         {
             return Before.Left;
         }

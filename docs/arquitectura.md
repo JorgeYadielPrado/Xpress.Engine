@@ -71,7 +71,7 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
 |---|---|
 | `Targets` | Los destinos registrados y quién es cada dispositivo |
 | `Connection` | Si cada destino está; una sonda por destino, nunca una por fichero |
-| `Marker` | La marca de sesión de cada destino, con su alias y su nota |
+| `Marker` | Lo que lleva escrito cada destino: su uuid (`.xpress-device`), que no cambia nunca, y la marca de sesión, con su nota |
 | `Pause` | La pausa de cada destino, la general y las paradas de dentro |
 | `Changes` | El permiso para que otro (el explorador) toque un destino mientras se copia |
 | `Failures`, `Retry` | Qué pasa cuando un intento falla; volver a copiar lo fallido |
@@ -90,12 +90,15 @@ Una feature no usa otra: publica hechos y reacciona a los de las demás. Lo vigi
 - **Desde un celular** (`IDriverSource`): hace una sola cosa a la vez, así que cada fichero se lee una vez para todos, también para los
   aislados, y nunca mientras se escribe en él; ocupado, espera su turno sin frenar lo demás. Solo se copia: no se mueve ni se borra nada de él.
   Si se desconecta no se le espera: lo suyo falla con `SourceDisconnected`.
+- **Desde otro equipo:** es un origen más, con su dirección (`computer://id/disco/…`) y solo para leer. El otro da unas rutas y nada más se puede
+  leer de él; cada fichero es una sola petición. Un tropiezo de la red sigue por el byte en que iba; si no se llega a él, se le espera como a un
+  disco (`DriverAbilities.ComesBack`), sin gastar intentos. Si contesta que ya no deja, lo que queda falla.
 - **Pequeños** (hasta 1 MB, en discos): cada disco los copia él mismo, enteros. Escribir varios a la vez en un disco mecánico es más lento.
 - **Memoria:** antes de empezar, cada lectura reserva su RAM del techo. En `Bounded`, un fichero que no cabe entero va al paso de su destino más
   lento; en `Throughput`, los rápidos se adelantan. Lo que no se usa vuelve al sistema cada 5 s copiando y a los 2 s sin copiar.
 - **Una sola cosa pesada por disco:** para borrar o mover en un destino, su escritura espera en el mismo byte y luego sigue. No se ve ni corta nada.
 - **Pausa a mano:** espera en su byte. Solo se corta si otros necesitan su RAM o su lector.
-- **Quién es el que vuelve:** manda su marca. Si no se deja leer, no se da de alta y se vuelve a intentar: no es lo mismo que no tenerla. Sin marca, un celular
+- **Quién es el que vuelve:** manda su uuid (`.xpress-device`), que se le escribe una vez, vale en cualquier equipo y no cambia; con otro número de volumen, se lo copiaron de otro y no es él. Sin uuid, sus números de serie de volumen y de aparato juntos, o su marca. Si no se deja leer, no se da de alta y se vuelve a intentar: no es lo mismo que no tenerla. Sin marca, un celular
   se reconoce por su número de serie y su almacén; lo demás, por su identidad y ficheros suyos.
 - **Nada espera sin plazo:** una operación de disco que no responde se abandona (`IoGuard`) y suelta lo suyo cuando vuelve.
 
@@ -124,8 +127,9 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
 | `IsolatedRead` | trozo de 2 MB, 200 MB de RAM | Lo que lee por delante uno aislado |
 | `WriteMode` | `Buffered` | Con la caché del sistema |
 | `SmallFiles` | `Direct`, hasta 1 MB | Cómo van los pequeños |
+| `KeepNoRoom` | sí | Lo que no cabe espera en su lista. Si no, se descarta |
 | `AutoRequeueNoRoom` | sí | Lo que no cupo vuelve solo cuando hay sitio |
-| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` en cuanto se conecta. Lleva la sesión, su alias y la nota del cliente (`DeviceNotes`), si puso alguna. Si trae la de otra copia, esa se conserva hasta que se le copie algo. El servidor guarda copia del alias, y solo lo devuelve si es suyo con certeza: un disco, por su número de serie; una memoria, además, por el del volumen. En la duda da los que puede ser (`maybe`) y lo dice una persona |
+| `SessionMarker` | sí | Dejar la marca oculta `.xpress-session` en cuanto se conecta. Lleva la sesión y la nota del cliente (`DeviceNotes`), si puso alguna. También se le deja su uuid en `.xpress-device`. Si trae la de otra copia, esa se conserva hasta que se le copie algo. El alias no se escribe en él ni lo guarda el servidor: lo recuerda quien lo usa, por el uuid |
 | **Memoria** | | |
 | `Preset` · `Mode` · `Blocks` | `Advanced` · `Bounded` · `Managed` | |
 | `ProcessRam` + `ExtraRam` | 512 MB + 256 MB | Por destino compartido |
@@ -187,7 +191,8 @@ Fijos y pensados para equipos modestos. Están en `Contract/Options.cs`, `Target
   momento y alguien lo espera. Si se cae o se cuelga, falla solo ese fichero. Se le pasa la orden dato a
   dato, sin comillas, y los subtítulos se copian antes con un nombre sencillo y en UTF-8: un nombre raro no la rompe.
 - **Un fichero está hecho cuando se ha comprobado.** Se escribe en `<nombre>.xpart`; al acabar se mira que dure lo mismo que el original y tenga su
-  imagen y su sonido, y solo entonces se le pone su nombre. El porcentaje nunca decide nada, y un original cortado se dice, no se entrega.
+  imagen y su sonido, y solo entonces se le pone su nombre. El porcentaje nunca decide nada, y de un original cortado se dice y se entrega
+  lo que hay, con «ERROR» al final del nombre.
 - **La cola** (`Jobs/JobQueue`) se guarda en el disco, asegurada: tras un apagón sigue sola, y lo que iba empieza de cero. Si matan al motor,
   FFmpeg muere con él (en Windows, `Platforms/Windows/WindowsFamily`). Pausar detiene el proceso donde esté y deja su hueco a otro;
   cancelar vuelve cuando ya no queda nada suyo.

@@ -25,6 +25,7 @@ public sealed class TextsTests
         new FileSkipped(_at, _file1, ReasonCode.EmptyFile, "why"), new FileFailed(_at, _file1, ReasonCode.DiskFull, "why"),
         new FileRetrying(_at, _file1, 2, ReasonCode.Stalled, "why"), new FileRequeued(_at, _file1, ReasonCode.SourceUnavailable, "why"),
         new FileCancelled(_at, _file1), new FilesNoRoom(_at, new JobId(1), _usb, 3, 1_610_612_736), new NoRoomRequeued(_at, new JobId(1), _usb, 3, 10, true),
+        new FilesLeftOut(_at, new JobId(1), _usb, 1, 10), new FilesLeftOut(_at, new JobId(1), _usb, 3, 10),
         new FailedRequeued(_at, new JobId(1), _usb, 3, true), new FileDeleted(_at, default, _usb, "Show/e1.mkv", 1), new FileMoved(_at, default, _usb, "a", "b", 1),
         new SourceRemoved(_at, new JobId(1), "/v/a", false), new SourceRemoved(_at, new JobId(1), "/v/a", true), new SourceKept(_at, new JobId(1), "/v/a", ReasonCode.MoveCancelled, "why"),
         new TargetDisconnected(_at, _usb, "/usb"), new TargetReconnected(_at, _usb, "/usb", "/usb2", ReconnectHow.Marker),
@@ -56,6 +57,7 @@ public sealed class TextsTests
         Assert.Equal("e1.mkv copiado otra vez a USB 1.", Say(new FileCompleted(_at, _file1, IsRecopy: true), _spanish));
         Assert.Equal("Reintento 2 de e1.mkv en USB 1: why", Say(new FileRetrying(_at, _file1, 2, ReasonCode.Stalled, "why"), _spanish));
         Assert.Equal("Ficheros que no caben en USB 1: 3 (1,5 GB).", Say(new FilesNoRoom(_at, new JobId(1), _usb, 3, 1_610_612_736), _spanish));
+        Assert.Equal("USB 1: 3 ficheros no caben y no se copian (1,5 GB).", Say(new FilesLeftOut(_at, new JobId(1), _usb, 3, 1_610_612_736), _spanish));
         Assert.Equal("Files that do not fit on USB 1: 3 (1.5 GB).", Say(new FilesNoRoom(_at, new JobId(1), _usb, 3, 1_610_612_736), _english));
     }
 

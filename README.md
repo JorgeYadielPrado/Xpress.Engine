@@ -35,7 +35,7 @@ Y mira cómo va, en vivo:
 curl -N http://127.0.0.1:5199/v1/copy/live
 ```
 
-> Los discos, memorias y celulares conectados pasan solos a ser destinos: en cada uno queda una marca oculta (`.xpress-session`) para
+> Los discos, memorias y celulares conectados pasan solos a ser destinos: en cada uno quedan dos ficheros ocultos (`.xpress-session` y `.xpress-device`) para
 > reconocerlo si se desconecta. No se copia nada en ellos hasta que lo pidas, y los que ocultes no se usan.
 
 Todo contesta igual: `{ "ok": true, "data": … }` o `{ "ok": false, "error": { "code", "message" } }`. Las rutas están en
